@@ -202,6 +202,12 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/setter-hints/how-hints-are-given-today.md` — How setters give hints today, and the progressive-hint formats that
   exist (#1169, 2026-11-23). Setters hide numbered hint lists in Logic Masters descriptions and Discord spoilers; no sudoku tool
   has a hint field. Systems elsewhere reach the right hint by order, by a question list, by a human, or by reading progress.
+- `docs/research/setter-hints/what-a-puzzle-link-can-carry.md` — What a SudokuPad puzzle link can carry besides the puzzle
+  (2026-11-23, #1170). Which keys survive loading, the rules text, link length and the short link, what setting tools fill in.
+  Verdict: a custom `metadata` key survives `scl` and `fpuz` and is readable by a script but drawn nowhere. Any `scl` or `fpuz`
+  body of 1000 or more characters becomes a short link that anyone can read back. Read from 0.616.0, some run; the probe is
+  `docs/research/setter-hints/what-a-puzzle-link-can-carry-probe.mjs`.
+
 
 ## Tooling
 
