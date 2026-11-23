@@ -2,7 +2,8 @@
 
 One line per note: title, date, the question and the verdict. A note sits in the folder of what it is about: SudokuPad itself at
 the top of `docs/research/`, one script's notes in that script's folder, the repo's own tooling (fuzz, Tampermonkey, shared code,
-hosting) in `docs/research/tooling/`, and the site's own mockups in `docs/research/site/`. Paths below are from the repo root;
+hosting) in `docs/research/tooling/`, the site's own mockups in `docs/research/site/`, and a planned feature's research in its own
+folder (`docs/research/setter-hints/`). Paths below are from the repo root;
 `test/doc-paths.test.js` fails when one is missing. A note that is `see`-linked to another chains or overlaps with it.
 
 ## SudokuPad itself
@@ -193,6 +194,14 @@ The research tickets of the co-op room map (#1159), a planned script for one sha
 - `docs/research/co-op-room/transports-for-co-op.md` — What can carry actions between browsers, and what each costs (#1162,
   2026-11-23). sudokupad.app sends no CSP and no `X-Frame-Options`; an owner-run relay on Cloudflare Durable Objects or Fly.io
   is single dollars a month at 1,000 rooms a day, hosted services tens to thousands. Facts only; the pick is a later ticket.
+
+## Setter hints
+
+Research for the setter-hints map (#1167): a format for a setter's own progressive hints and a script that shows them.
+
+- `docs/research/setter-hints/how-hints-are-given-today.md` — How setters give hints today, and the progressive-hint formats that
+  exist (#1169, 2026-11-23). Setters hide numbered hint lists in Logic Masters descriptions and Discord spoilers; no sudoku tool
+  has a hint field. Systems elsewhere reach the right hint by order, by a question list, by a human, or by reading progress.
 
 ## Tooling
 
