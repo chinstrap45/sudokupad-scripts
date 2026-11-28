@@ -3,7 +3,7 @@
 // - adjustable-grid-labels-slide-2-ring.png: an 11x11 whose regions cover the inner 9x9, so label 1 is on the sudoku's first row and
 //   column, as SudokuPad's own labels put it, and the ring reads 0 and 10;
 // - adjustable-grid-labels-slide-3-settings.png: the settings dialog over the 9x9, Bottom and Right unticked and the font size 130%,
-//   saved, so the board behind it shows them, and its Pick r1c1 and Reset buttons;
+//   saved, so the board behind it shows them, and its r1c1 row with the Pick r1c1 and Reset buttons;
 // - adjustable-grid-labels-slide-4-pick.png: the ring after a pick of the cell two rows and two columns into the sudoku, so label 1 is on it and the
 //   numbers before it read 0, -1 and so on.
 // Served from the live suite's recording (live/README.md § The recording), so it costs no request to sudokupad.app.

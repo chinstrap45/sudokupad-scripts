@@ -1320,7 +1320,12 @@
     `#${DIALOG_ID} .${CLASS_PREFIX}row .${CLASS_PREFIX}option { margin: 0; }`,
     // One width for the rows' names, so the side boxes and the slider start in one column.
     `#${DIALOG_ID} .${CLASS_PREFIX}row-name { flex: none; width: 4.5em !important; margin: 0 !important; text-align: left !important; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}row input[type=range] { flex: none; width: 180px !important; margin: 0 !important; }`
+    `#${DIALOG_ID} .${CLASS_PREFIX}row input[type=range] { flex: none; width: 180px !important; margin: 0 !important; }`,
+    // The two buttons look like the footer's, a little smaller.
+    `#${DIALOG_ID} .${CLASS_PREFIX}row button { background: ${DIALOG_BUTTON_FACE} !important; color: ${DIALOG_BUTTON_INK} !important; border: 1px solid ${DIALOG_BUTTON_BORDER} !important; border-radius: 8px !important; font-size: 1rem !important; padding: 0 18px !important; height: 34px !important; line-height: 32px !important; margin: 0 !important; width: auto !important; min-width: 0 !important; flex: none; cursor: pointer; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}row button:hover { background: ${CONTROL_HOVER} !important; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}row button:active { ${PRESS_LAYER} !important; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}row button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
   ].join('\n')
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the settings at startup (lib/settings-dialog.js).
@@ -1334,7 +1339,9 @@
   const DIALOG_BODY = checkbox('show', 'Show labels') +
     `<div class="${CLASS_PREFIX}row"><span class="${CLASS_PREFIX}row-name">Sides</span>${SIDES.map((side) => checkbox(side, SIDE_NAMES[side])).join('')}</div>` +
     `<div class="${CLASS_PREFIX}row"><label class="${CLASS_PREFIX}row-name" for="${SIZE_ID}">Font size</label>` +
-    `<input type="range" id="${SIZE_ID}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
+    `<input type="range" id="${SIZE_ID}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>` +
+    // Pick and Reset act at once, on this puzzle, and are no part of the draft: Pick closes the dialog like Cancel.
+    `<div class="${CLASS_PREFIX}row"><span class="${CLASS_PREFIX}row-name">r1c1</span><button type="button" data-pick="pick">Pick r1c1</button><button type="button" data-pick="reset">Reset</button></div>`
 
   function saveAndApply (next) {
     saveSettings(savedStore, next)
@@ -1368,11 +1375,6 @@
           })
         }
       },
-      // Pick and Reset act at once, on this puzzle, and are no part of the draft: Pick closes the dialog like Cancel.
-      extraButtons: [
-        { content: 'Pick r1c1', role: 'pick', handler: () => { closeDialogKeepingGrid(dialogs); labels.run(startPick) } },
-        { content: 'Reset', role: 'reset-pick', handler: () => resetPick() }
-      ],
       restore: () => SETTING_ROWS.forEach((row) => {
         draft[row.name] = DEFAULT_SETTINGS[row.name]
         showDraft(row.name)
@@ -1396,6 +1398,16 @@
       readout.textContent = `${draft.size}%`
     }
     SETTING_ROWS.forEach((row) => showDraft(row.name))
+    body.addEventListener('click', settingsEntry.bind((event) => {
+      const button = event.target.closest('[data-pick]')
+      if (!button) return
+      if (button.dataset.pick === 'pick') {
+        closeDialogKeepingGrid(dialogs)
+        labels.run(startPick)
+      } else {
+        resetPick()
+      }
+    }))
     // `input` fires while the slider moves.
     body.addEventListener('input', settingsEntry.bind((event) => {
       const name = event.target.dataset.setting

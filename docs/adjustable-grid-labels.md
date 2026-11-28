@@ -68,7 +68,7 @@ settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the er
 
 ## The pick
 
-**Pick r1c1** and **Reset** are buttons in the settings dialog, beside Restore defaults. They act at once, on the open puzzle, and are no part
+**Pick r1c1** and **Reset** are buttons in the settings dialog, in a row of their own labelled r1c1 under Font size, apart from the Save row. They act at once, on the open puzzle, and are no part
 of the dialog's draft: Save and Cancel do not touch a pick.
 
 - **Pick r1c1** closes the dialog (as Cancel does, so unsaved choices in it are dropped) and turns **pick mode** on. The next primary
