@@ -325,4 +325,13 @@ describe('watch.yml (#1026)', () => {
   it('keeps nothing between nights: the recording is made again each run, so no Actions cache holds a version or a run time', () => {
     assert.doesNotMatch(yml, /actions\/cache/)
   })
+
+  it('has the suite save failure evidence to a folder and uploads that folder even when the watch is red (#1211)', () => {
+    const watch = stepWith(yml, 'run: npm run watch:live')
+    const dir = /LIVE_EVIDENCE_DIR: (\$\{\{ runner\.temp \}\}\/[\w-]+)/.exec(watch)?.[1]
+    assert.ok(dir, 'the watch step sets LIVE_EVIDENCE_DIR under runner.temp')
+    const upload = stepWith(yml, 'uses: actions/upload-artifact@')
+    assert.ok(upload.includes(`path: ${dir}`), 'the upload takes that folder')
+    assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
+  })
 })

@@ -32,6 +32,16 @@ jobs:
         run: npm run watch:live
         env:
           GH_TOKEN: ${{ github.token }}
+          # A red check in a file that saves evidence leaves a screenshot and a Playwright trace here (live/evidence.mjs, #1211).
+          LIVE_EVIDENCE_DIR: ${{ runner.temp }}/live-evidence
+      - name: Keep the failure evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-evidence
+          path: ${{ runner.temp }}/live-evidence
+          if-no-files-found: ignore
+          retention-days: 14
       # A step before the watch (npm ci, the Chromium install) failed, so live/watch.mjs never ran and
       # filed nothing. Same title as watch.mjs's own "did not run" issue, and filed only when none is open.
       - name: File the did-not-run issue
