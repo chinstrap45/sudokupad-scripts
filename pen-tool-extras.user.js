@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.68
+// @version      1.32.69
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.68'
+  const VERSION = '1.32.69'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -727,6 +727,13 @@
     swallowRelease(win)
   }
 
+  // SudokuPad also closes a dialog on a press on its overlay, which covers the page. The grid never saw that press, so the release would mark the cell of the pointer's last position on the grid.
+  // The listener sits on this dialog's own overlay, so it goes with the dialog and a press on any other dialog's overlay is left alone.
+  function swallowOverlayPress (dialog, win = window) {
+    const overlay = dialog?.closest?.('.dialog-overlay')
+    if (overlay) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) swallowRelease(win) })
+  }
+
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
@@ -956,6 +963,7 @@
     if (!body) return null
     const dialog = body.closest('.dialog')
     setOffNote(dialog, off)
+    swallowOverlayPress(dialog, win)
     // A press on a button as well as a field's input, since some scripts' controls are buttons (a swatch, a digit key).
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
     for (const type of ['input', 'click']) body.addEventListener(type, clearOnEdit)
@@ -1076,8 +1084,6 @@
     saved: { label: 'saved settings', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
     // The panel's settings button goes with the step, so one already showing is taken out now rather than at the next change to the page.
     settings: { label: 'settings', needs: SETTINGS_DIALOG_NEEDS, onSkip: () => syncPenPanel() },
-    // The press on the settings dialog's overlay is held back on its own, so a throw installing it costs the dialog nothing; the overlay is SudokuPad's dialog's.
-    overlay: { label: 'click outside the dialog', needs: { 'Framework.showDialog': 'function' } },
     colors: { label: 'colors', needs: { ...APP, 'Framework.app.tools.colour': 'object' } },
     // The install save runs once the app is ready and waits for the color tool to hold a palette; one that is not ready in time turns only this off, and the pen keeps SudokuPad's own colors.
     colorSave: { label: 'color save', needs: { ...APP, 'Framework.setData': 'function' } },
@@ -3347,16 +3353,6 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       cell(section('Other')) + '</div>'
   }
 
-  // SudokuPad also closes a dialog on a press on its overlay, which covers the page. The grid never
-  // saw that press, so the release would mark the cell of the pointer's last position on the grid.
-  // The overlay of this script's own dialog is told apart by the editor inside it.
-  function installOverlayPressSwallow () {
-    window.addEventListener('pointerdown', (event) => {
-      const target = event.target
-      if (target.classList && target.classList.contains('dialog-overlay') && target.querySelector(`#${DIALOG_ID}`)) swallowRelease()
-    }, true)
-  }
-
   function openDialog () {
     let set = active
     // Save writes the colors only once a preset is picked or a picker edited, so opening and saving never stands in for the install save.
@@ -3481,7 +3477,6 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     steps.colors.run(installPenPickers)
     steps.penPanel.run(installPenPanel)
     watchControls()
-    steps.overlay.run(installOverlayPressSwallow)
     effectsOf(SETTING_NAMES).forEach((effect) => effect())
     applyStyle()
     addSettingsEntry(dialogs, steps.settings, { name: 'pentoolextras', content: SCRIPT_NAME, open: openDialog })
