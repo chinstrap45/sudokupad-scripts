@@ -1,7 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS } = require('../adjustable-grid-labels.user.js')
+const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
   assert.equal(labelOf(3, 3), 1)
@@ -39,8 +40,13 @@ test('sideLabels: every row and column of an outer ring is labelled, 0 before la
   assert.deepEqual(sideLabels({ rows: 2, cols: 3 }, { row: 1, col: 2 }), { rows: ['0', '1'], cols: ['-1', '0', '1'] })
 })
 
+// A digit whose ink sits left of its advance, as a tabular "1" does, in board units from the origin: the gaps must still come out equal.
+const LOPSIDED_INK = { left: -1, right: 5, ascent: 10, descent: 0.5 }
+const ALL_SIDES = { top: true, bottom: true, left: true, right: true }
+const placedFor = (sides, ink = () => LOPSIDED_INK) => labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64, sides, ink)
+
 test('labelPlacements: four sides, the bottom matching the top and the right matching the left', () => {
-  const placed = labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64)
+  const placed = placedFor(ALL_SIDES)
   const side = (name) => placed.filter((p) => p.side === name)
   assert.deepEqual(side('left').map((p) => p.text), ['0', '1', '2'])
   assert.deepEqual(side('right').map((p) => p.text), ['0', '1', '2'])
@@ -49,29 +55,99 @@ test('labelPlacements: four sides, the bottom matching the top and the right mat
   assert.equal(placed.length, 10)
 })
 
-test('labelPlacements: each label sits beside its row or column, outside the grid on its own side', () => {
+test('labelPlacements: a side switched off has no labels, and the others keep theirs', () => {
+  const placed = placedFor({ top: true, bottom: false, left: false, right: true })
+  assert.deepEqual([...new Set(placed.map((p) => p.side))], ['top', 'right'])
+  assert.equal(placed.length, 5)
+  assert.deepEqual(placedFor({ top: false, bottom: false, left: false, right: false }), [])
+})
+
+test('labelPlacements: each label\'s ink is the same gap from the grid on all four sides, and centred on its row or column', () => {
   const size = 64
-  const placed = labelPlacements({ rows: 3, cols: 2 }, { row: 0, col: 0 }, size)
+  const width = 2 * size
+  const height = 3 * size
+  const placed = placedFor(ALL_SIDES)
   const at = (side, text) => placed.find((p) => p.side === side && p.text === text)
-  // A row label is centred on its row; a column label on its column.
-  assert.equal(at('left', '2').y, 1.5 * size)
-  assert.equal(at('right', '3').y, 2.5 * size)
-  assert.equal(at('top', '1').x, 0.5 * size)
-  assert.equal(at('bottom', '2').x, 1.5 * size)
-  // Outside the grid, which runs from 0 to cols * size across and 0 to rows * size down, and inside SudokuPad's 16-unit margin.
-  assert.ok(at('left', '1').x < 0 && at('left', '1').x > -16, `left x ${at('left', '1').x}`)
-  assert.ok(at('right', '1').x > 2 * size && at('right', '1').x < 2 * size + 16, `right x ${at('right', '1').x}`)
-  assert.ok(at('top', '1').y < 0 && at('top', '1').y > -16, `top y ${at('top', '1').y}`)
-  assert.ok(at('bottom', '1').y > 3 * size && at('bottom', '1').y < 3 * size + 16, `bottom y ${at('bottom', '1').y}`)
-  // The left labels end at their x and the right ones start there, so each reads away from the grid.
-  assert.equal(at('left', '1').anchor, 'end')
-  assert.equal(at('right', '1').anchor, 'start')
-  assert.equal(at('top', '1').anchor, 'middle')
-  assert.equal(at('bottom', '1').anchor, 'middle')
-  // The bottom mirrors the top and the right the left, about the grid.
-  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`)
-  near(at('bottom', '1').y - 3 * size, -at('top', '1').y)
-  near(at('right', '1').x - 2 * size, -at('left', '1').x)
+  // Ink box of a label drawn from its start at x on the baseline y.
+  const ink = ({ x, y }) => ({ left: x - LOPSIDED_INK.left, right: x + LOPSIDED_INK.right, top: y - LOPSIDED_INK.ascent, bottom: y + LOPSIDED_INK.descent })
+  const gaps = {
+    top: -ink(at('top', '1')).bottom,
+    bottom: ink(at('bottom', '1')).top - height,
+    left: -ink(at('left', '1')).right,
+    right: ink(at('right', '1')).left - width
+  }
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} is not ${b}`)
+  for (const side of ['bottom', 'left', 'right']) near(gaps[side], gaps.top, `${side} gap`)
+  assert.ok(gaps.top > 0 && gaps.top < 16, `the gap ${gaps.top} is outside the grid and inside SudokuPad's 16-unit margin`)
+  const middle = (box) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 })
+  near(middle(ink(at('top', '1'))).x, 0.5 * size, 'top 1 across')
+  near(middle(ink(at('bottom', '2'))).x, 1.5 * size, 'bottom 2 across')
+  near(middle(ink(at('left', '1'))).y, 1.5 * size, 'left 1 down')
+  near(middle(ink(at('right', '2'))).y, 2.5 * size, 'right 2 down')
+})
+
+test('labelPlacements: a wider label reaches further out, never into the grid', () => {
+  const wide = (text) => (text.length > 1 ? { left: 0, right: 16, ascent: 10, descent: 0 } : { left: 0, right: 8, ascent: 10, descent: 0 })
+  const placed = labelPlacements({ rows: 11, cols: 11 }, { row: 1, col: 1 }, 64, ALL_SIDES, wide)
+  const at = (side, text) => placed.find((p) => p.side === side && p.text === text)
+  assert.equal(at('left', '10').x + 16, at('left', '1').x + 8, 'the two right edges line up')
+  assert.equal(at('right', '10').x, at('right', '1').x, 'the two left edges line up')
+})
+
+test('the settings: Show labels and all four sides on, and the font size SudokuPad\'s own', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { show: true, top: true, bottom: true, left: true, right: true, size: 100 })
+  assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
+  assert.match(buildCss(DEFAULT_SETTINGS.size), /font-size: 0\.9rem;/)
+  assert.match(buildCss(150), /font-size: 1\.35rem;/)
+})
+
+test('the settings read back what was saved, each in its envelope, and a default saves as no key', () => {
+  const store = fakeStore()
+  saveSettings(store, { ...DEFAULT_SETTINGS, show: false, left: false, size: 130 })
+  assert.deepEqual(store.data, {
+    AdjustableGridLabels_show: { v: 0, data: false },
+    AdjustableGridLabels_left: { v: 0, data: false },
+    AdjustableGridLabels_fontSize: { v: 0, data: 130 }
+  })
+  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false, left: false, size: 130 })
+  saveSettings(store, DEFAULT_SETTINGS)
+  assert.deepEqual(store.data, {})
+})
+
+test('a malformed saved setting reads as its default, the others stand, and the bad value is kept aside', () => {
+  const store = fakeStore({
+    AdjustableGridLabels_top: { v: 0, data: 'no' },
+    AdjustableGridLabels_fontSize: { v: 0, data: 105 },
+    AdjustableGridLabels_show: 'off',
+    AdjustableGridLabels_right: { v: 0, data: false }
+  })
+  const { result, warnings } = quietly(() => readSettings(store))
+  assert.deepEqual(result, { ...DEFAULT_SETTINGS, right: false })
+  assert.deepEqual(store.data.AdjustableGridLabels_top_unreadable, { v: 0, data: 'no' })
+  assert.deepEqual(store.data.AdjustableGridLabels_fontSize_unreadable, { v: 0, data: 105 })
+  assert.equal(warnings.length, 3, warnings.join('\n'))
+})
+
+test('the font size takes the slider\'s steps only', () => {
+  const size = (data) => quietly(() => readSettings(fakeStore({ AdjustableGridLabels_fontSize: { v: 0, data } }))).result.size
+  assert.equal(size(SIZE_RANGE.min), SIZE_RANGE.min)
+  assert.equal(size(SIZE_RANGE.max), SIZE_RANGE.max)
+  for (const bad of [SIZE_RANGE.min - SIZE_RANGE.step, SIZE_RANGE.max + SIZE_RANGE.step, 105, '100', null, 1.5]) assert.equal(size(bad), 100, JSON.stringify(bad))
+})
+
+test('Copy settings writes every setting by its key, and Paste takes good values and skips bad ones', () => {
+  const copied = JSON.parse(copiedSettings(fakeStore({ AdjustableGridLabels_bottom: { v: 0, data: false } })))
+  assert.deepEqual(copied, {
+    AdjustableGridLabels_show: true,
+    AdjustableGridLabels_top: true,
+    AdjustableGridLabels_bottom: false,
+    AdjustableGridLabels_left: true,
+    AdjustableGridLabels_right: true,
+    AdjustableGridLabels_fontSize: 100
+  })
+  const { values, skipped } = pastedSettings(JSON.stringify({ AdjustableGridLabels_show: false, AdjustableGridLabels_top: 'yes', AdjustableGridLabels_fontSize: 120 }), READERS)
+  assert.deepEqual(values, { AdjustableGridLabels_show: false, AdjustableGridLabels_fontSize: 120 })
+  assert.equal(skipped, 1)
 })
 
 test('the label group\'s id and its r1c1 attributes, which the stream rig reads, are fixed', () => {
@@ -80,7 +156,12 @@ test('the label group\'s id and its r1c1 attributes, which the stream rig reads,
   assert.equal(R1C1_COL_ATTR, 'data-r1c1-col')
 })
 
-test('a SudokuPad with no getMinMaxRC turns the labels off', () => {
-  const roots = { Framework: { app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }, app: { puzzle: { on () {} } } }
-  assert.deepEqual([...lackingInternals(FEATURES, roots)], [['app.puzzle.getMinMaxRC', ['labels']]])
+test('a SudokuPad with no getMinMaxRC turns the labels off, and only them', () => {
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { puzzle: { on () {} } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
+})
+
+test('a SudokuPad with no showDialog turns the settings off, and only them', () => {
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
 })
