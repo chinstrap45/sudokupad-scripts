@@ -39,11 +39,11 @@ test('Text Anywhere\'s Size slider range and text size, a missing opacity read a
   assert.deepEqual(textAnywhere.noteColorSet('sudokupad', [], null, readPen).colors, SUDOKUPAD)
   assert.deepEqual(textAnywhere.noteColorSet('pen', [], null, readPen).colors, PEN)
 
-  // Copy carries the colors, the size, opacity, outline, box color, frame and font (defaults here) and no notes; Paste keeps its own values, skips a bad size or colors and counts them (a bad outline, box color, frame or font reads as its default).
+  // Copy carries the colors, the size, opacity, their slider boxes, outline, box color, frame and font (defaults here) and no notes; Paste keeps its own values, skips a bad size or colors and counts them (a bad outline, box color, frame or font reads as its default).
   const copied = JSON.parse(textAnywhere.copiedSettings(fakeStore({ TextAnywhere_colors: PEN, TextAnywhere_width: 3.5, TextAnywhere_notes_x: [text] })))
-  assert.deepEqual(copied, { TextAnywhere_colors: PEN, TextAnywhere_width: 3.5, TextAnywhere_opacity: 100, TextAnywhere_outline: 'medium', TextAnywhere_box: 'page', TextAnywhere_frame: false, TextAnywhere_font: 'proportional' })
+  assert.deepEqual(copied, { TextAnywhere_colors: PEN, TextAnywhere_width: 3.5, TextAnywhere_opacity: 100, TextAnywhere_sizeShown: true, TextAnywhere_opacityShown: true, TextAnywhere_outline: 'medium', TextAnywhere_box: 'page', TextAnywhere_frame: false, TextAnywhere_font: 'proportional' })
   const pasted = textAnywhere.pastedSettings(JSON.stringify({ ...copied, TextAnywhere_width: 99, PenToolExtras_x: 1 }), textAnywhere.READERS)
-  assert.deepEqual(pasted, { values: { TextAnywhere_colors: PEN, TextAnywhere_opacity: 100, TextAnywhere_outline: 'medium', TextAnywhere_box: 'page', TextAnywhere_frame: false, TextAnywhere_font: 'proportional' }, skipped: 1 })
+  assert.deepEqual(pasted, { values: { TextAnywhere_colors: PEN, TextAnywhere_opacity: 100, TextAnywhere_sizeShown: true, TextAnywhere_opacityShown: true, TextAnywhere_outline: 'medium', TextAnywhere_box: 'page', TextAnywhere_frame: false, TextAnywhere_font: 'proportional' }, skipped: 1 })
   assert.throws(() => textAnywhere.pastedSettings('not settings', textAnywhere.READERS))
 })
 

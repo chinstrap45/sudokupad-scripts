@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { clickAt, finishNote, gridPoint, typeText } from '../board.mjs'
-import { savedValue } from '../settings.mjs'
+import { closeDialogWith, savedValue } from '../settings.mjs'
 
-const { SIZE_SLIDER, TEXT_BOX, WIDTH_KEY, valueOf } = textAnywhere
+const { SETTINGS_BUTTON, SETTINGS_EDITOR, SIZE_SLIDER, TEXT_BOX, WIDTH_KEY, valueOf } = textAnywhere
 const A = [1.5, 1.5]
 const B = [5.5, 5.5]
 const CENTRE_BUTTON = '#control-centre'
@@ -69,6 +69,20 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
     // A "nothing happened in 400 ms" check: the release must leave the size where it stopped.
     await p.waitForTimeout(400)
     assert.equal(await p.evaluate((k) => Framework.getData(k), WIDTH_KEY), stopped)
+  })
+
+  it('a held + stops when a dialog opens, and the size stays where it stopped', async () => {
+    const width = () => p.evaluate((k) => Framework.getData(k), WIDTH_KEY)
+    await p.keyboard.down('+')
+    await p.waitForFunction((id) => Number(document.getElementById(id).value) > 7, SIZE_SLIDER.slice(1))
+    await p.click(SETTINGS_BUTTON)
+    await p.locator(SETTINGS_EDITOR).waitFor({ state: 'visible' })
+    const stopped = await width()
+    // A "nothing happened in 400 ms" check: the key is still down, and the hold must not step behind the dialog.
+    await p.waitForTimeout(400)
+    await p.keyboard.up('+')
+    assert.equal(await width(), stopped)
+    await closeDialogWith(p, 'Cancel', SETTINGS_EDITOR)
   })
 
   it('pressing - while + is held takes the hold over: the next note\'s size ramps down, and the release of - stops it', async () => {

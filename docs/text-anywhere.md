@@ -109,7 +109,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - The + (also =) and - keys, and the keypad's, step each selected text one step from its own size (the slider and the next text
   take the first one's new size), or the next text's, while no note is open and no Ctrl, Alt or Meta is held; inside an open note
   they type. A held key repeats as Pen Tool Extras' does (`docs/pen-tool-extras.md`): it stops when the key is let go, the window loses
-  focus or the tab is hidden, the tool changes, a note opens, or a drag or resize starts. A new press of a step key (+, = or -) takes
+  focus or the tab is hidden, the tool changes, a note opens, a dialog opens or a drag or resize starts. A new press of a step key (+, = or -) takes
   the hold over, so holding the plus key and then pressing the minus key ramps down until the minus key is let go. Pressing any
   other key leaves it.
 - **Opacity**: the second slider (called Transparency until 0.45.6), under the Size slider, drawn as the fade (faint to solid),
@@ -117,6 +117,12 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   `opacity`, the next text's saved under `TextAnywhere_opacity`, by the same rules as the Size slider. The opacity is the note
   element's own `opacity`, so it fades the letters, the outline, the background box and its frame together; the selection outline
   and handles sit outside the note and stay solid.
+- **Slider in panel**: the settings dialog has a Size row and an Opacity row (a slider and its value, beside the color pulldown), each
+  with a "Slider in panel" box under it, as Pen Tool Extras' Thickness and Opacity rows have. Both boxes are ticked at first. An
+  unticked box takes that slider out of the panel on Save, and leaves its row empty so the other slider keeps its place; the eye stays.
+  The choices are saved under `TextAnywhere_sizeShown` and `TextAnywhere_opacityShown` (only `false` is saved, and a value that is
+  not a boolean reads as shown), and Copy and Paste settings carry them. The + and - keys step a selected note's size, or the next
+  note's, whether or not the Size slider is in the panel.
 
 ## Colors
 
@@ -163,8 +169,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   It applies to every note, existing and new, is saved as `TextAnywhere_font`, and travels with Copy settings and Paste settings;
   a value that is neither reads as Proportional.
 - **Restore defaults** fills the draft with the pen colors (Pen colors), Proportional, the default halo, box color and box border,
-  and the default Size and Opacity of the pen panel's sliders, for Save or Cancel to decide. Save makes the size and opacity the next note's, and the sliders show them when no note is
-  selected.
+  the default Size and Opacity of the sliders and both "Slider in panel" boxes ticked, for Save or Cancel to decide. Save makes the
+  size and opacity the next note's, and the sliders show them when no note is selected.
+- **Size and Opacity** rows: the sliders of the panel, drafted in the dialog and applied on Save like the other rows, so a size or
+  opacity the panel changed meanwhile is overwritten by the dialog's if Save is pressed. See § The sliders for the boxes.
 
 ## Saved notes
 

@@ -9,6 +9,8 @@ const { BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, KEYPAD, OPACITY_KEY, OUTLINE_K
 const PRESET = `${EDITOR} select[data-role="color-choice"]`
 const SUDOKUPAD_COLORS = { 1: '#1f8020', 2: '#e87cf1', 3: '#e49632', 4: '#f53a37', 5: '#d2be32', 6: '#3d99f5', 7: '#d6d6d6', 8: '#7c7c7c', 9: '#000000' }
 
+const SIZE_SHOWN_KEY = 'TextAnywhere_sizeShown'
+const OPACITY_SHOWN_KEY = 'TextAnywhere_opacityShown'
 const HALF_PIXEL = 0.5
 const SWATCH_PX = 34
 
@@ -185,14 +187,15 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     await closeDialogWith(p, 'Cancel', EDITOR)
   })
 
-  it('Copy settings then Paste settings in a fresh page restores the colors, size, opacity, outline, box color, frame and font, and carries nothing else', async () => {
-    await read(p, (values) => Object.entries(values).forEach(([key, value]) => Framework.setData(key, value)), { [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
+  it('Copy settings then Paste settings in a fresh page restores the colors, size, opacity, their slider boxes, outline, box color, frame and font, and carries nothing else', async () => {
+    await read(p, (values) => Object.entries(values).forEach(([key, value]) => Framework.setData(key, value)), { [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OPACITY_SHOWN_KEY]: false, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
     await p.click(SETTINGS_BUTTON)
     await actButton(p, 'copy-settings').click()
     await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
     const copied = await p.evaluate(() => navigator.clipboard.readText())
-    assert.deepEqual(Object.keys(JSON.parse(copied)).sort(), [BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OPACITY_KEY, OUTLINE_KEY, WIDTH_KEY], 'colors, size, opacity, outline, box color, frame and font only')
+    assert.deepEqual(Object.keys(JSON.parse(copied)).sort(), [BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OPACITY_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, SIZE_SHOWN_KEY, WIDTH_KEY], 'colors, size, opacity, their slider boxes, outline, box color, frame and font only')
     await closeDialogWith(p, 'Cancel', EDITOR)
+    await read(p, (key) => Framework.removeData(key), OPACITY_SHOWN_KEY)
 
     const other = await open()
     try {
@@ -200,13 +203,14 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       await other.p.evaluate((t) => navigator.clipboard.writeText(t), copied)
       await other.p.click(SETTINGS_BUTTON)
       await actButton(other.p, 'paste-settings').click()
-      await other.p.locator(STATUS).filter({ hasText: 'Pasted 7 settings.' }).waitFor()
+      await other.p.locator(STATUS).filter({ hasText: 'Pasted 9 settings.' }).waitFor()
       assert.deepEqual(await savedColors(other.p), { ...SUDOKUPAD_COLORS, 2: '#123456' })
       assert.deepEqual(await dialogColors(other.p), { ...SUDOKUPAD_COLORS, 2: '#123456' })
       // A size of 3.5 is off the old menu's six sizes, and is kept as it is.
       assert.equal(await valueOf(other.p, SIZE_SLIDER), 3.5)
       assert.equal(await read(other.p, (key) => Framework.getData(key), WIDTH_KEY), 3.5, 'the pasted size is saved as it is')
-      assert.equal(await valueOf(other.p, textAnywhere.OPACITY_SLIDER), 55)
+      assert.equal(await other.p.locator(textAnywhere.OPACITY_SLIDER).count(), 0, 'the pasted box hides the Opacity slider in the panel')
+      assert.equal(await other.p.locator(SIZE_SLIDER).count(), 1)
       for (const [key, value] of [[OUTLINE_KEY, 'thin'], [BOX_KEY, 'tint'], [FRAME_KEY, true], [FONT_KEY, 'fixed']]) assert.equal(await read(other.p, (k) => Framework.getData(k), key), value, `${key} is saved as pasted`)
       // The dialog's draft was reset to the pasted looks, so none of them reads as an unsaved edit.
       for (const [role, value] of [['outline-pick', 'thin'], ['box-pick', 'tint'], ['frame-pick', 'on']]) assert.equal(await other.p.locator(`${EDITOR} button[data-role="${role}"][data-value="${value}"]`).getAttribute('aria-pressed'), 'true', role)
@@ -293,6 +297,73 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     assert.deepEqual(await savedColors(p), penColors, 'the saved colors are the pen colors')
     // Each look saved at its fallback keeps no key, so a later change of default reaches it.
     assert.deepEqual(await savedKeys(p, Object.keys(changed)), { [OUTLINE_KEY]: null, [BOX_KEY]: null, [FRAME_KEY]: null, [FONT_KEY]: null, [WIDTH_KEY]: null, [OPACITY_KEY]: null })
+  })
+
+  describe('Size and Opacity rows', { concurrency: false }, () => {
+    const slider = (look) => p.locator(`${EDITOR} input[data-role="slider"][data-look="${look}"]`)
+    const shown = (look) => p.locator(`${EDITOR} input[data-role="shown"][data-look="${look}"]`)
+    const panelSliders = () => Promise.all([SIZE_SLIDER, OPACITY_SLIDER].map((id) => p.locator(id).count()))
+
+    it('each has a slider with a Slider in panel box, ticked at first, and a change of the slider is a draft that Save keeps and Cancel drops', async () => {
+      await p.click(SETTINGS_BUTTON)
+      assert.deepEqual([await shown('sizeShown').isChecked(), await shown('opacityShown').isChecked()], [true, true])
+      assert.deepEqual([await slider('width').inputValue(), await slider('opacity').inputValue()], ['6', '100'])
+      await slider('width').fill('9')
+      await slider('opacity').fill('45')
+      assert.equal(await p.locator(`${EDITOR} output[data-readout="width"]`).textContent(), '9', 'the readout follows the slider')
+      assert.deepEqual([await valueOf(p, SIZE_SLIDER), await valueOf(p, OPACITY_SLIDER)], [6, 100], 'the panel waits for Save')
+      await closeDialogWith(p, 'Cancel', EDITOR)
+      assert.deepEqual([await valueOf(p, SIZE_SLIDER), await valueOf(p, OPACITY_SLIDER)], [6, 100], 'Cancel drops it')
+      await p.click(SETTINGS_BUTTON)
+      await slider('width').fill('9')
+      await slider('opacity').fill('45')
+      await closeDialogWith(p, 'Save', EDITOR)
+      assert.deepEqual([await valueOf(p, SIZE_SLIDER), await valueOf(p, OPACITY_SLIDER)], [9, 45])
+      assert.deepEqual(await savedKeys(p, [WIDTH_KEY, OPACITY_KEY]), { [WIDTH_KEY]: 9, [OPACITY_KEY]: 45 })
+    })
+
+    it('unticking a box and saving takes that slider out of the panel, keeps the other where it was, and keeps the choice across a reload; Cancel keeps it', async () => {
+      await p.click(SETTINGS_BUTTON)
+      await shown('sizeShown').uncheck()
+      assert.deepEqual(await panelSliders(), [1, 1], 'the panel waits for Save')
+      await closeDialogWith(p, 'Cancel', EDITOR)
+      assert.deepEqual(await panelSliders(), [1, 1])
+      await p.click(SETTINGS_BUTTON)
+      await shown('sizeShown').uncheck()
+      await closeDialogWith(p, 'Save', EDITOR)
+      assert.deepEqual(await panelSliders(), [0, 1])
+      assert.equal(await p.locator('.text-anywhere-slider').count(), 2, 'the hidden slider leaves an empty row')
+      assert.deepEqual(await savedKeys(p, [SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY]), { [SIZE_SHOWN_KEY]: false, [OPACITY_SHOWN_KEY]: null })
+      await textAnywhere.reload(p)
+      await pickTextAnywhere(p)
+      assert.deepEqual(await panelSliders(), [0, 1], 'after a reload')
+      await p.click(SETTINGS_BUTTON)
+      assert.equal(await shown('sizeShown').isChecked(), false)
+      await shown('opacityShown').uncheck()
+      await closeDialogWith(p, 'Save', EDITOR)
+      assert.deepEqual(await panelSliders(), [0, 0], 'both hidden')
+      assert.equal(await p.locator('.text-anywhere-hide-all').count(), 1, 'the eye stays')
+    })
+
+    it('Restore defaults draft ticks both boxes for Save, and a paste of the boxes shows in the dialog and the panel at once', async () => {
+      await p.click(SETTINGS_BUTTON)
+      await dialogButton(p, 'Restore defaults').click()
+      assert.deepEqual([await shown('sizeShown').isChecked(), await shown('opacityShown').isChecked()], [true, true])
+      assert.deepEqual(await panelSliders(), [0, 0], 'the panel waits for Save')
+      await closeDialogWith(p, 'Cancel', EDITOR)
+      await p.click(SETTINGS_BUTTON)
+      await p.evaluate(() => navigator.clipboard.writeText('{"TextAnywhere_sizeShown":true,"TextAnywhere_opacityShown":false}'))
+      await actButton(p, 'paste-settings').click()
+      await p.locator(STATUS).filter({ hasText: 'Pasted 2 settings.' }).waitFor()
+      assert.deepEqual([await shown('sizeShown').isChecked(), await shown('opacityShown').isChecked()], [true, false])
+      assert.deepEqual(await panelSliders(), [1, 0], 'the paste reached the panel')
+      await closeDialogWith(p, 'Cancel', EDITOR)
+      await p.click(SETTINGS_BUTTON)
+      await dialogButton(p, 'Restore defaults').click()
+      await closeDialogWith(p, 'Save', EDITOR)
+      assert.deepEqual(await panelSliders(), [1, 1], 'Save with the restored boxes shows both')
+      assert.deepEqual(await savedKeys(p, [SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY]), { [SIZE_SHOWN_KEY]: null, [OPACITY_SHOWN_KEY]: null })
+    })
   })
 
   it('a paste leaves an unsaved edit of a setting it does not hold in the draft, and replaces the ones it does', async () => {
