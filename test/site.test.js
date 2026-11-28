@@ -433,7 +433,7 @@ const DETAIL_CONTENT = [
       'Key to switch on Press T to pick the Text Anywhere tool (not while you are typing in a note, a dialog or the Letter tool).',
       'Hide all notes The eye beside the sliders hides every note to show the board, and shows them again. Placing a note shows them too, and a reload does.',
       'Erase Right-click a note, or drag with the right button across several; they erase when you let go. Or press Delete.',
-      'Kept per puzzle Notes survive a reload, for your last 50 puzzles.',
+      'Kept per puzzle Notes survive a reload, for the last 50 puzzles you opened or noted on.',
       'Settings Color presets, font (proportional or fixed width), halo, box color and border by sample; Copy and Paste to another browser.'
     ],
     leadIns: ['Typed notes anywhere', 'Formatting', 'Long notes', 'Readable over digits', 'Colors, size and opacity', 'Select and move', 'Key to switch on', 'Hide all notes', 'Erase', 'Kept per puzzle', 'Settings']

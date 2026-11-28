@@ -168,8 +168,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 
 ## Saved notes
 
-- The notes are saved per puzzle (keyed by the puzzle id, or the page URL for a puzzle with none) for the 50 puzzles noted on
-  last, under `TextAnywhere_notes_*` and `TextAnywhere_index`. They are not in the replay, and Restart and Clear all empty them.
+- The notes are saved per puzzle (keyed by the puzzle id, or the page URL for a puzzle with none) for the 50 puzzles last opened
+  or noted on, under `TextAnywhere_notes_*` and `TextAnywhere_index`. Opening a puzzle that has notes counts as using it, so a
+  puzzle you keep returning to is not pushed out by 50 others; a puzzle with no notes is not listed. They are not in the replay,
+  and Restart and Clear all empty them.
 - Restart keeps the notes it cleared (`TextAnywhere_restarted_*`), and the Undo that finds SudokuPad's undo stack empty, the one
   that brings back what Restart cleared, brings them back too; any other change to the notes, the next Restart, or loading the
   puzzle again drops them. Undo touches the notes in no other way.
