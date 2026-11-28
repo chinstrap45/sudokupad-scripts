@@ -83,11 +83,11 @@ async function startWith (p, codes, { mode, afterStart }) {
 // Opens a page of `context` on the puzzle, served from the recording, and gets it past Start Puzzle with `scripts` injected at
 // `mode` (after Start Puzzle unless it says otherwise). `seed(p, errors)` runs before the page loads, for init scripts and listeners
 // that must see the load; `expectedSkips` declares the skip lines the suite plants (`newPage`). `url` opens that puzzle on sudokupad.app
-// itself instead of the recording: one page load, for a one-off look (`npm run look -- --url`), never a suite. Returns `{ p, errors }`.
+// itself instead of the recording: one page load for a one-off look, never a suite. Returns `{ p, errors }`.
 export async function addPage (context, scripts, { mode = 'after-start', seed, expectedSkips, afterStart, url } = {}) {
   checkMode(mode)
   const codes = scripts.map(codeOf)
-  const { p, errors } = await newPage(context, { expectedSkips, live: url !== undefined })
+  const { p, errors } = await newPage(context, { expectedSkips, url })
   if (seed) await seed(p, errors)
   if (mode === 'document-idle') await injectAtIdle(p, codes)
   await gotoPuzzle(p, url)

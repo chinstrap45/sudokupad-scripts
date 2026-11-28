@@ -116,11 +116,11 @@ npm run look -- --scripts dark-page --eval probe.js
 
 ## Peeking Sven
 
-SudokuPad's peeking mascot is off on every page the harness opens (Chris, 2026-11-17 and 2026-11-28). `newPage` (so `openWith`, `addPage` and `openPage`) and `launchPersistent` call `hideSvenPeek`
+SudokuPad's peeking mascot is off on every page the harness opens (Chris, 2026-11-28). `newPage` (so `openWith`, `addPage` and `openPage`) and `launchPersistent` call `hideSvenPeek`
 (`live/page.mjs`), which plants `hidesvenpeek` in the `svencodes_settings` blob SudokuPad itself saves, before the page's scripts run: it holds across a load, `reloadWith`, a second page of
 the context and a page the suite made with `context.newPage()` in a `launchPersistent` context. A suite, `npm run look` and a screenshot script under `docs/research/` that opens its page through the harness
-therefore sets nothing of its own. A page opened with a hand-rolled `browser.newContext()` and no harness helper has the mascot: `live/harness-sven-peek.live.mjs` fails when the harness stops turning it off.
-Open a SudokuPad page through the harness (`npm run look` for a one-off, else the helpers above), never a hand-rolled Playwright page.
+therefore sets nothing of its own. `live/harness-sven-peek.live.mjs` fails when the harness stops turning it off. A page opened with a hand-rolled `browser.newContext()` is outside the harness and
+shows the mascot unless its script hides it; most screenshot scripts under `docs/research/` still do that, with `#svenpeek` CSS of their own, until #1288 moves them onto the harness.
 
 ## Errors and skip lines
 

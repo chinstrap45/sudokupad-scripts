@@ -46,8 +46,8 @@ const answerSolveCounter = (route) => route.fulfill({ status: 200, contentType: 
 // the server's own answer is this empty list (#1062).
 const REPLAY_TEST_LIST = /^https:\/\/sudokupad\.app\/assets\/replaytest\.config\.json(\?|$)/
 const answerReplayTestList = (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"puzzleids":[]}' })
-// What the recorder and the replay both route, so a stub added to one is added to the other.
-const routeStubs = async (target) => {
+// What the recorder and the replay both route, so a stub added to one is added to the other. A page that loads from the live site routes only these.
+export const routeStubs = async (target) => {
   await target.route(TRACKERS, (r) => r.abort())
   await target.route(SOLVE_COUNTER, answerSolveCounter)
   await target.route(REPLAY_TEST_LIST, answerReplayTestList)
@@ -306,10 +306,6 @@ let ready
 // match different URLs), then any sudokupad.app document rewritten to the
 // recorded puzzle's URL (one page document serves every path; the page keeps its own location), then the
 // recording, then the abort of whatever it lacks.
-// The routes for a page that loads a puzzle from the live site (`npm run look -- --url`): the trackers and the solve counter are
-// stubbed as in a replay, and every other request goes out to sudokupad.app.
-export const routeLiveSudokuPad = (target) => routeStubs(target)
-
 export async function routeSudokuPad (target) {
   ready ??= ensureRecording({ env: process.env, home: homedir(), ppid: process.ppid, record, checkVersion, warn: console.error })
   const file = await ready

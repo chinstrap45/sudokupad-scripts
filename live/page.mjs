@@ -1,7 +1,7 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { LOAD_MS, puzzleUrl, routeLiveSudokuPad, routeSudokuPad, START } from './cache.mjs'
+import { LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
 import { guardId } from '../sync-lib.js'
 import { SCRIPT_FILES, scriptSource } from './session.mjs'
 import { settle } from './settle.mjs'
@@ -61,14 +61,14 @@ export const hideSvenPeek = (target) => target.addInitScript(() => {
   window.localStorage.setItem('svencodes_settings', JSON.stringify({ ...settings, hidesvenpeek: true }))
 })
 
-// `live` loads from sudokupad.app instead of the recording (the page of `npm run look -- --url`).
-export async function newPage (context, { expectedSkips, live = false } = {}) {
+// A `url` loads that puzzle from sudokupad.app itself, so only the trackers and the solve counter are stubbed and no recording is served.
+export async function newPage (context, { expectedSkips, url } = {}) {
   const errors = []
   const p = await context.newPage()
   await hideSvenPeek(p)
   collectPageErrors(p, errors)
   collectSkipLines(p, errors, expectedSkips)
-  await (live ? routeLiveSudokuPad(p) : routeSudokuPad(p))
+  await (url === undefined ? routeSudokuPad(p) : routeStubs(p))
   return { p, errors }
 }
 

@@ -26,7 +26,7 @@ const FLAGS = ['--scripts', '--setting', '--url', '--tool', '--eval', '--screens
 const isPuzzleUrl = (text) => {
   try {
     const url = new URL(text)
-    return url.protocol === 'https:' && url.host === 'sudokupad.app' && url.pathname.length > 1
+    return url.protocol === 'https:' && url.host === 'sudokupad.app' && (url.pathname.length > 1 || url.searchParams.has('puzzleid'))
   } catch {
     return false
   }
@@ -58,7 +58,7 @@ export function parseArgs (argv, scriptFiles) {
   }) ?? scriptFiles
   if (given.eval === undefined && given.screenshot === undefined) fail('nothing to do')
   if (given.selector !== undefined && given.screenshot === undefined) fail('--selector crops a --screenshot')
-  if (given.url !== undefined && !isPuzzleUrl(given.url)) fail(`--url wants a SudokuPad puzzle URL (https://sudokupad.app/<puzzle>), got ${given.url}`)
+  if (given.url !== undefined && !isPuzzleUrl(given.url)) fail(`--url wants a SudokuPad puzzle URL (https://sudokupad.app/<puzzle> or https://sudokupad.app/?puzzleid=<puzzle>), got ${given.url}`)
   const tool = given.tool ?? 'normal'
   if (tool === 'pen' && !wanted.includes(PEN_SCRIPT)) fail(`--tool pen needs ${PEN_SCRIPT}, which turns the pen tool on`)
   return {
@@ -81,6 +81,9 @@ const seedWith = (settings, onErrors) => async (p, errors) => {
   }, settings)
 }
 
+// What `look` hands `openWith`: the settings it plants, and the puzzle URL when one is given.
+export const openOptions = (options, onErrors) => ({ seed: seedWith(options.settings, onErrors), url: options.url })
+
 async function look (options, onErrors) {
   if (options.url === undefined && !existsSync(harPath(process.env, homedir()))) {
     throw new Error('there is no recording of SudokuPad to replay: record it once with `npm run test:live:files -- live/startup.live.mjs`')
@@ -91,7 +94,7 @@ async function look (options, onErrors) {
   if (options.url === undefined) process.env.LIVE_OFFLINE = '1'
   const browser = await chromium.launch()
   try {
-    const { p } = await openWith(browser, options.scripts, { seed: seedWith(options.settings, onErrors), url: options.url })
+    const { p } = await openWith(browser, options.scripts, openOptions(options, onErrors))
     for (const script of SCRIPTS.filter((s) => options.scripts.includes(s.file))) await script.ready(p)
     try {
       await pickTool(p, options.tool)
