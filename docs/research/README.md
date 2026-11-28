@@ -44,6 +44,8 @@ hosting) in `docs/research/tooling/`, and the site's own mockups in `docs/resear
   one plain request. Verdict: the `?v=` of the assets in the puzzle page's HTML.
 - `docs/research/large-puzzle-ui-right-drag.md` — SudokuPad's "Test Large Puzzle UI" takes the right-button drag (2026-11-07). Why
   no feature relies on a right-drag (ruled; `AGENTS.md`).
+- `docs/research/sudokupad-row-col-labels.md` — SudokuPad's Show Row/Col Labels (2026-11-28). What it draws, which cell it
+  calls 1 (`getMinMaxRC`), and the Penpa UI's four-sided labels; read for Adjustable Grid Labels (#1264).
 - `docs/research/pen-reload-color.md` — A quick reload brings pen strokes back in color 1 (#681). Verdict: SudokuPad does it
   alone; no script changes the color.
 - `docs/research/sudokubank-to-sudokupad.md` — SudokuBank to SudokuPad: is a translator feasible? (2026-11-03). Dropped by Chris's
