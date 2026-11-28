@@ -6,6 +6,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { changedPaths, isAbsent, liveFilesIn, plan, reachOf, referencesOf, selectLiveFiles } from './changed.mjs'
 
+// The two tables of every script, which select the top-level live files only (#1276).
+const TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
+
 describe('referencesOf', () => {
   it('reads every relative path written as a string: import, require, createRequire and new URL alike', () => {
     const source = [
@@ -93,9 +96,9 @@ describe('selectLiveFiles', () => {
   })
 
   it('selects only the top-level live files for a change to a script table, though every live file reaches it', () => {
-    const tableReach = new Map(liveFiles.map((f) => [f, new Set(['live/scripts.mjs', 'live/all-scripts.mjs'])]))
+    const tableReach = new Map(liveFiles.map((f) => [f, new Set(TABLES)]))
     const pick = (...changed) => selectLiveFiles({ changed, liveFiles, reach: tableReach, scripts })
-    for (const table of ['live/scripts.mjs', 'live/all-scripts.mjs']) {
+    for (const table of TABLES) {
       assert.deepEqual(pick(table), { files: ['live/site-slideshow.live.mjs', 'live/startup.live.mjs'], widenedBy: null }, table)
     }
   })
@@ -190,8 +193,8 @@ describe('the real tree', () => {
 
   it('maps a script table to the top-level live files only, and a table with a script to that script\'s folder too', () => {
     const topLevel = liveFilesIn().filter((f) => !f.slice('live/'.length).includes('/'))
-    for (const table of ['live/scripts.mjs', 'live/all-scripts.mjs']) assert.deepEqual(pick(table), { files: topLevel, widenedBy: null, total: liveFilesIn().length }, table)
-    const { files } = pick('live/scripts.mjs', 'live/all-scripts.mjs', 'color-by-digit.user.js')
+    for (const table of TABLES) assert.deepEqual(pick(table), { files: topLevel, widenedBy: null, total: liveFilesIn().length }, table)
+    const { files } = pick(...TABLES, 'color-by-digit.user.js')
     assert.deepEqual(files, pick('color-by-digit.user.js').files)
     assert.ok(files.some((f) => f.startsWith('live/color-by-digit/')))
     assert.ok(!files.some((f) => f.startsWith('live/pen-tool-extras/')))

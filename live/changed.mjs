@@ -82,6 +82,7 @@ export function selectLiveFiles ({ changed, liveFiles, reach, scripts }) {
     }
     if (SCRIPT_TABLES.includes(path)) {
       for (const file of liveFiles) if (posix.dirname(file) === 'live') picked.add(file)
+      // Skips the reach below, which every live file passes through a table: it would select them all.
       continue
     }
     if (path.startsWith('site/')) {
