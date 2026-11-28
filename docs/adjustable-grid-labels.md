@@ -32,6 +32,11 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   row or column. A digit's ink sits off-centre in its box, a "1" most, so a label placed by its box (as SudokuPad's are, by
   `text-anchor`) sits further out on one side than the other. The script measures each label's ink in its computed font with a canvas (`measureText`'s
   `actualBoundingBox*`) and draws it from its start on its baseline (`text-anchor: start`, `dominant-baseline: alphabetic`).
+- **Outside the puzzle's art**: a side's labels sit just outside the furthest thing SudokuPad draws on that side, with the same
+  0.08 of a cell between the two. The script reads the bounding box of each of SudokuPad's layers in the board SVG (`#underlay`,
+  `#overlay`, the arrows, cages and the rest, never the solver's own marks (pen strokes, highlights, errors, pencil marks, candidates, values), its own label group or SudokuPad's hidden `#labels-rowcol`) at every redraw,
+  and a side's whole line moves out together by how far the drawing goes past the grid's edge there. A side where nothing is drawn
+  past the grid keeps its place, and so does a puzzle with nothing drawn outside the grid. There is no limit on how far a side moves.
 - **Look**: the font size the settings give, a percent of SudokuPad's own label size, `0.9rem` (14.4 units on a cell of 64), in
   the board's font, and `fill: currentColor`, the board's text color, which is what SudokuPad's labels compute to. With Dark Page
   the board's box stays white, so the labels stay black on it.

@@ -1,0 +1,107 @@
+/* global Framework */
+// Live check that Adjustable Grid Labels sits a side's labels outside whatever the puzzle draws past the grid (#1285): a rect planted in SudokuPad's
+// overlay layer on the recorded 9x9, a redraw by `progressloaded`, a puzzle load that clears it, and no label clipped at 100% and 200%.
+import { afterEach, beforeEach, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { openPage } from '../page.mjs'
+import { installAll, loadInPlace, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
+import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { useBrowser } from '../session.mjs'
+import { settle } from '../settle.mjs'
+import { DIALOG, LABELS, PLAIN } from './adjustable-grid-labels-fixtures.mjs'
+
+const NAME = 'Adjustable Grid Labels'
+const browser = useBrowser()
+
+// Every label's side, text and its x and y attributes, in the order the script drew them.
+const placed = (p) => p.locator(LABELS).evaluateAll((texts) => texts.map((t) => [t.textContent, Math.round(Number(t.getAttribute('x')) * 1e6) / 1e6, Math.round(Number(t.getAttribute('y')) * 1e6) / 1e6]))
+// How many labels have any of their box outside the board's own box, which clips them.
+const clipped = (p) => p.evaluate((selector) => {
+  const box = Framework.app.svgRenderer.getElem().getBoundingClientRect()
+  return [...document.querySelectorAll(selector)].filter((t) => { const r = t.getBoundingClientRect(); return !(r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom) }).length
+}, LABELS)
+// Draws a rect past the grid on the top (32 units) and the right (20), in SudokuPad's overlay layer, as a puzzle's art frame would be, then redraws as a puzzle load does.
+const plant = (p, layer = 'overlay') => p.evaluate((layerId) => {
+  const size = Framework.app.svgRenderer.constructor.CellSize
+  const overlay = document.getElementById(layerId)
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+  rect.setAttribute('id', 'planted-art')
+  rect.setAttribute('x', -3)
+  rect.setAttribute('y', -32)
+  rect.setAttribute('width', 9 * size + 3 + 20)
+  rect.setAttribute('height', 9 * size + 32 - 10)
+  overlay.appendChild(rect)
+  Framework.app.puzzle.trigger('progressloaded')
+}, layer)
+
+describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: false }, () => {
+  let context, p, errors
+
+  beforeEach(async () => { ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page) })) })
+  afterEach(async () => {
+    try {
+      assert.deepEqual(errors, [], 'no page error or skip line')
+    } finally {
+      await context?.close()
+    }
+  })
+
+  const open = async () => openPuzzleId(p, await puzzleIdFor(p, PLAIN))
+
+  it('a side with art past the grid moves out whole by that much, and the other sides stay', async () => {
+    await open()
+    const before = await settle(() => placed(p), await placed(p))
+    assert.equal(before.length, 36)
+    await plant(p)
+    const shifted = await settle(() => placed(p), before)
+    // The labels are drawn top, bottom, left, right (sides in that order), 9 each.
+    const move = (side) => shifted.slice(side * 9, side * 9 + 9).map(([, x, y], i) => [Math.round((x - before[side * 9 + i][1]) * 1e6) / 1e6, Math.round((y - before[side * 9 + i][2]) * 1e6) / 1e6])
+    assert.deepEqual(move(0), Array(9).fill([0, -32]), 'the top labels moved up by the art\'s reach')
+    assert.deepEqual(move(1), Array(9).fill([0, 0]), 'the bottom labels stayed, the art stops short of them')
+    assert.deepEqual(move(2), Array(9).fill([-3, 0]), 'the left labels moved out by the art\'s 3 units there')
+    assert.deepEqual(move(3), Array(9).fill([20, 0]), 'the right labels moved out by the art\'s reach')
+  })
+
+  it('with nothing drawn past the grid the labels sit the usual gap out: the top row\'s baseline is within 12 units of the grid', async () => {
+    await open()
+    const top = (await placed(p)).slice(0, 9)
+    assert.ok(top.every(([, , y]) => y < 0 && y > -12), JSON.stringify(top))
+  })
+
+  it('a mark in the solver\'s own pen layer past the grid moves nothing', async () => {
+    await open()
+    const before = await placed(p)
+    await plant(p, 'cell-pen')
+    assert.deepEqual(await settle(() => placed(p), before), before)
+  })
+
+  it('a puzzle that draws a line past the grid is labelled outside it from its load', async () => {
+    const art = puzzleData({ id: 'labels-reach-line', givens: [[0, 0, 1]], metadata: { title: 'labels reach line' }, lines: [{ wayPoints: [[-0.5, 0.5], [-0.5, 8.5]], color: '#cc0000', thickness: 12 }] })
+    await open()
+    const plain = await placed(p)
+    await loadInPlace(p, 'labels-reach-line', { source: await puzzleIdFor(p, art) })
+    const drawn = await settle(async () => (await placed(p))[0][2] < plain[0][2] ? 'out' : 'in', 'out')
+    assert.equal(drawn, 'out', 'the top labels are further out than on a plain grid')
+  })
+
+  it('a puzzle load that clears the art puts every label back where it was', async () => {
+    await open()
+    const before = await placed(p)
+    await plant(p)
+    assert.notDeepEqual(await settle(() => placed(p), before), before, 'the planted art moved labels')
+    await loadInPlace(p, 'labels-reach-plain', { source: await puzzleIdFor(p, PLAIN) })
+    assert.deepEqual(await settle(() => placed(p), before), before)
+  })
+
+  for (const size of ['100', '200']) {
+    it(`no label is clipped with the art past the grid at ${size}%`, async () => {
+      await open()
+      await openScriptDialog(p, NAME, DIALOG)
+      await p.locator(`${DIALOG} [data-setting="size"]`).fill(size)
+      await closeDialogWith(p, 'Save', DIALOG)
+      await plant(p)
+      await p.evaluate(() => window.dispatchEvent(new window.Event('resize')))
+      assert.equal(await settle(() => clipped(p), 0), 0, 'no label reaches outside the board\'s box')
+    })
+  }
+})

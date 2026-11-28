@@ -80,7 +80,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 
 - Numbers every row on the left and the right of the grid and every column along the top and the bottom, the bottom matching the
   top and the right the left. They start at the size of SudokuPad's own Show Row/Col Labels, take the board's text color, and sit
-  the same small gap from the grid on every side.
+  the same small gap from the grid on every side, or from the puzzle's art when it draws past the grid.
 - Row and column 1 are where SudokuPad's own labels would put them, read from SudokuPad each time the labels are drawn. On a puzzle
   with a ring of clue cells round the sudoku that is the sudoku's first row and column, unless a cage or a solution digit reaches
   the ring. The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on, so every cell has a name.

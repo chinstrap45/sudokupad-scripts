@@ -71,6 +71,21 @@ Run in headless Chromium on the recorded SudokuPad (`npm run look`), with Adjust
 - **SudokuPad's labels shown again** (run live): with the hiding rule removed, `#labels-rowcol` computes `display: inline`, an SVG
   `<g>`'s own, not `block`.
 
+## Run live for #1285 (2026-11-28, SudokuPad 0.616.0, script at 0.2.3)
+
+Chris's example, https://sudokupad.app/hba1a9t660 (a 9x9, 576 units, with an art frame): bounding boxes of the board SVG's layers in board units.
+
+| Layer | x | y |
+| --- | --- | --- |
+| `#underlay` | -28 to 605 | -31 to 607 |
+| `#overlay` | -32 to 608 | -32 to 608 |
+| the script's label group | -13 to 589 | -18 to 595 |
+
+The labels sat about 5 units outside the grid, as designed (`LABEL_GAP`), while the art reached 32 units outside it, so the numbers were drawn on the frame.
+The labels' offset from the grid is now the drawing's reach on that side plus the gap; `getBBox()` of each child of the board SVG, mapped to board units through
+`getScreenCTM()`, gives the reach. With a rect planted in `#overlay` 32 units above the grid (live test `adjustable-grid-labels-reach.live.mjs`) the top labels sit
+32 units further up and no label is outside the board's box at 100% or 200% font size after SudokuPad's resize refit.
+
 ## The Penpa UI's labels, the model Chris named
 
 Read from `~/src/penpa-edit` at b40e6fe4. Two switches in the settings dialog, "Show board coordinates" and its sub-option
