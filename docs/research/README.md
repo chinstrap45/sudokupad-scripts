@@ -163,6 +163,7 @@ Includes No Tab Letters, once its own script.
 
 - `docs/research/tooling/tampermonkey-shared-code.md` — Can the userscripts share code? (2026-11-05). What Tampermonkey offers for
   shared code. Led to the `lib/` copies; see `docs/research/tooling/shared-code-inventory.md`.
+- `docs/research/tooling/attack-78-control-pen-1211.md` — Attack 78 fails waiting for `#control-pen` on GitHub (2026-11-28). Which nights, why #1061 and #1210 are cleared, what the failure evidence will show.
 - `docs/research/tooling/shared-code-inventory.md` — Shared code inventory (2026-11-07). What is duplicated across the scripts, as
   candidates for `lib/`.
 - `docs/research/tooling/tampermonkey-in-playwright.md` — Can a test install the scripts into a real Tampermonkey? (2026-11-07).
