@@ -49,9 +49,9 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   in place of `-16 -16 608 608`), so the grid is about 5% smaller than with no labels; at 200% it grows another step above and
   below (`-32 -48 640 672`), and no label is clipped at any size the slider offers. A side with no labels gets no step. SudokuPad
   fits on its own resize, which follows every puzzle load; a Save sends a window `resize` so the board refits at once.
-  A redraw that leaves the labels reaching past the viewBox, as it does when SudokuPad's last fit came before the labels were
-  drawn out past the puzzle's art, sends a `resize` too, once per change of the labels' extent. A puzzle with nothing outside the
-  grid gets none.
+  A redraw that changes the labels' extent sends a `resize` too when they now reach past the viewBox, as they do when SudokuPad's
+  last fit came before the labels were drawn out past the puzzle's art, or when they take less room than before. A redraw that
+  changes nothing, and a puzzle with nothing outside the grid, send none.
 
 ## Settings
 

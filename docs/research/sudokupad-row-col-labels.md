@@ -88,7 +88,8 @@ The labels' offset from the grid is now the drawing's reach on that side plus th
 
 ## Run live for #1291 (2026-11-28, SudokuPad 0.616.0, script at 0.2.4)
 
-Chris's example, https://sudokupad.app/hba1a9t660 under Dark Page: the labels were cut at the white box's edge. Reproduced with `openWith` of `dark-page.user.js` and
+Chris's example, https://sudokupad.app/hba1a9t660 under Dark Page: the labels were cut at the white box's edge. Reproduced with `openWith` of
+`dark-page.user.js` and
 `adjustable-grid-labels.user.js` at each install timing:
 
 | mode | board SVG viewBox | label group extent (left, top, right, bottom) |
@@ -97,9 +98,9 @@ Chris's example, https://sudokupad.app/hba1a9t660 under Dark Page: the labels we
 | before-start | -48 -48 672 672 | -45 -50 621 627 |
 | after-start | -48 -48 672 672 | -45 -50 621 627 |
 
-At the last two, SudokuPad's fit came before the labels were drawn out past the art, so the box (-48) stopped short of the labels (-50); nothing asked for a new
-fit. The SVG's box clips what is drawn on any page, and Dark Page's white box only shows the edge. The script now sends a window `resize` when a draw changes the
-group's extent and the group reaches past the viewBox (live test `adjustable-grid-labels-refit.live.mjs`).
+At the last two, SudokuPad's fit came before the labels were drawn out past the art, so the box (-48) stopped short of the labels (-50) and nothing asked
+for a new fit. The SVG's box clips what is drawn on any page, and Dark Page's white box only shows the edge. The script now sends a window `resize` when a
+draw changes the group's extent and the labels reach past the viewBox or take less room than before (live test `adjustable-grid-labels-refit.live.mjs`).
 
 ## The Penpa UI's labels, the model Chris named
 
