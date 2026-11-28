@@ -54,8 +54,10 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
 - **The board's size**: SudokuPad fits the board to what it draws, in steps of a quarter cell (16 units), as it makes room above
   for its own labels. With all four sides on at 100% the band is 50.5 units and the viewBox is `-64 -64 704 704` on a 9x9 (SudokuPad's own, with no labels, is
   `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 100% or 200%, the largest sizes the slider offers (`live/adjustable-grid-labels/adjustable-grid-labels-settings.live.mjs`). A side with no labels gets no band and no
-  room. SudokuPad fits on its own resize, which follows every puzzle load; a change that adds or removes labels sends a window `resize` so
-  the board refits at once.
+  room. SudokuPad fits on its own resize, which follows every puzzle load. A redraw that changes the labels' extent (the band included) sends a
+  `resize` too when they now reach past the viewBox, as they do when SudokuPad's last fit came before the labels were drawn out past the puzzle's art, or
+  when they take less room than before; a redraw that changes nothing, and a puzzle with nothing outside the grid, send none. Hiding the labels sends one,
+  since no draw follows, and showing them again starts from no extent so the first draw fits.
 
 ## The button and its menu
 
