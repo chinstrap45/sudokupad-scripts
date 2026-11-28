@@ -86,6 +86,22 @@ The labels' offset from the grid is now the drawing's reach on that side plus th
 `getScreenCTM()`, gives the reach. With a rect planted in `#overlay` 32 units above the grid (live test `adjustable-grid-labels-reach.live.mjs`) the top labels sit
 32 units further up and no label is outside the board's box at 100% or 200% font size after SudokuPad's resize refit.
 
+## Run live for #1291 (2026-11-28, SudokuPad 0.616.0, script at 0.2.4)
+
+Chris's example, https://sudokupad.app/hba1a9t660 under Dark Page: the labels were cut at the white box's edge. Reproduced with `openWith` of
+`dark-page.user.js` and
+`adjustable-grid-labels.user.js` at each install timing:
+
+| mode | board SVG viewBox | label group extent (left, top, right, bottom) |
+| --- | --- | --- |
+| document-idle | -64 -64 704 704 | -45 -50 621 627 |
+| before-start | -48 -48 672 672 | -45 -50 621 627 |
+| after-start | -48 -48 672 672 | -45 -50 621 627 |
+
+At the last two, SudokuPad's fit came before the labels were drawn out past the art, so the box (-48) stopped short of the labels (-50) and nothing asked
+for a new fit. The SVG's box clips what is drawn on any page, and Dark Page's white box only shows the edge. The script now sends a window `resize` when a
+draw changes the group's extent and the labels reach past the viewBox or take less room than before (live test `adjustable-grid-labels-refit.live.mjs`).
+
 ## The Penpa UI's labels, the model Chris named
 
 Read from `~/src/penpa-edit` at b40e6fe4. Two switches in the settings dialog, "Show board coordinates" and its sub-option

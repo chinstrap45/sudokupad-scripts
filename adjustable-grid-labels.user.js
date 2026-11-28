@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.2.5
+// @version      0.2.6
 // @author       ChinStrap
 // @description  Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.2.5'
+  const VERSION = '0.2.6'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1332,6 +1332,8 @@
     }))
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
+    fitIfReaching(svg, group)
+    // After the fit: the bands are inside the group, and the fit reads the group's extent.
     hover.run(paintBands)
   }
 
@@ -1374,6 +1376,24 @@
     paintBands()
   }
 
+  // The label group's extent at the last draw, as { x, y, width, height }.
+  let drawnExtent
+  // SudokuPad's last fit of the board may predate the labels in their moved-out place, and its box then clips them. After a draw that changed the group's
+  // extent, the board is fitted again when the labels reach past the viewBox, or when they now take less room than before and the box holds more than they need.
+  // A fit triggers no redraw, and a draw that changes nothing asks for none.
+  function fitIfReaching (svg, group) {
+    const box = group.getBBox()
+    const extent = { x: rem(box.x), y: rem(box.y), width: rem(box.width), height: rem(box.height) }
+    const before = drawnExtent
+    // A redraw of the same labels measures them a fraction of a unit differently (a text box is not exact), which is not a change.
+    if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return
+    drawnExtent = extent
+    const view = svg.viewBox.baseVal
+    const reaching = extent.x < view.x || extent.y < view.y || extent.x + extent.width > view.x + view.width || extent.y + extent.height > view.y + view.height
+    const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height)
+    if (extent.width > 0 && (reaching || shrunk)) refitBoard()
+  }
+
   function applySettings (next) {
     settings = next
     labels.run(() => {
@@ -1385,8 +1405,8 @@
     hover.run(() => (settings.show && !labels.off ? startHover() : stopHover()))
   }
 
-  // SudokuPad fits the board to what it draws only on its own resize (docs/research/sudokupad-row-col-labels.md), so a saved change
-  // that adds or removes labels asks for one.
+  // SudokuPad fits the board to what it draws only on its own resize (docs/research/sudokupad-row-col-labels.md), so a change
+  // to the labels' extent asks for one.
   const refitBoard = () => window.dispatchEvent(new window.Event('resize'))
 
   // Pick mode: the next primary press on a cell makes that cell r1c1, and any other press only ends it. The press is taken in the capture phase on the window,

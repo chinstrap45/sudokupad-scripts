@@ -254,8 +254,10 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
 
   it('a pick that throws turns the pick off with a skip line, and the labels stay drawn from SudokuPad\'s rule', async () => {
     const skip = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
+    // The hover band reads the pointer's cell through the same function, so the planted throw turns it off too, and the labels stay.
+    const hoverSkip = /^adjustable-grid-labels: hover band skipped because SudokuPad changed:/
     const patch = (file, code) => file === GRID ? code.replace('function cellUnder (event) {', 'function cellUnder (event) {\n    throw new Error(\'planted\')') : code
-    await open(RING, { patch, expectedSkips: [skip] })
+    await open(RING, { patch, expectedSkips: [skip, hoverSkip] })
     await startPick(p)
     await pressCell(p, 3, 2)
     await pickModeEnded(p)
