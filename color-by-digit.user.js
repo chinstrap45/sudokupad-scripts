@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.8
+// @version      0.27.9
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.8'
+  const VERSION = '0.27.9'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1315,7 +1315,7 @@
   /* global PEN_COLOR_NUMBERS, escapeHtml, DIALOG_PURPLE, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
   // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
   const HOLD_TO_EDIT_MS = 1000
-  // A press that slides more than this many px off where it began is no longer a hold (the same slop as Color by Digit's mode-button hold).
+  // A press that slides more than this many px off where it began is no longer a hold.
   const HOLD_TO_EDIT_SLOP_PX = 10
   const SWATCH_PX = 34
   const SWATCH_GAP_PX = 4
@@ -1468,7 +1468,6 @@
       pressAt = { x: event.clientX, y: event.clientY }
       timer = setTimeout(() => {
         timer = undefined
-        pressAt = null
         holdDone = true
         if (!panel.classList.contains(toolClass)) return
         guard(() => panel.classList.contains(editing) ? exit() : enter(panel))

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.67
+// @version      1.32.68
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.67'
+  const VERSION = '1.32.68'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1484,7 +1484,7 @@
   /* global PEN_COLOR_NUMBERS, escapeHtml, DIALOG_PURPLE, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
   // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
   const HOLD_TO_EDIT_MS = 1000
-  // A press that slides more than this many px off where it began is no longer a hold (the same slop as Color by Digit's mode-button hold).
+  // A press that slides more than this many px off where it began is no longer a hold.
   const HOLD_TO_EDIT_SLOP_PX = 10
   const SWATCH_PX = 34
   const SWATCH_GAP_PX = 4
@@ -1637,7 +1637,6 @@
       pressAt = { x: event.clientX, y: event.clientY }
       timer = setTimeout(() => {
         timer = undefined
-        pressAt = null
         holdDone = true
         if (!panel.classList.contains(toolClass)) return
         guard(() => panel.classList.contains(editing) ? exit() : enter(panel))
