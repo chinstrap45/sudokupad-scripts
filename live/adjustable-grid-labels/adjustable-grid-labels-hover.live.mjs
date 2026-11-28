@@ -3,11 +3,12 @@
 // with the pointer and gone off the grid, none with the labels or a side off, the normal and the Dark Page fill, and a press still selecting the cell.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { closeDialogWith, openScriptDialog } from '../settings.mjs'
-import { gridPoint } from '../board.mjs'
-import { openWith, useBrowser } from '../session.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
+import { gridPoint, mouseDrag } from '../board.mjs'
+import { openWith, scriptSource, useBrowser } from '../session.mjs'
+import { collectWarnings } from '../page.mjs'
 import { readUntil } from '../settle.mjs'
-import { DIALOG, GROUP_ID, LABELS } from './adjustable-grid-labels-fixtures.mjs'
+import { DIALOG, GROUP_ID, LABELS, R1C1_ROW_ATTR } from './adjustable-grid-labels-fixtures.mjs'
 
 const FILE = 'adjustable-grid-labels.user.js'
 const DARK_PAGE = 'dark-page.user.js'
@@ -100,6 +101,45 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       assert.equal((await bands(p)).length, 4)
     })
 
+    it('leaving the page clears the band, and a pointer over something on top of the grid, a dialog say, shows none', async () => {
+      await hoverCell(p, 4, 4)
+      await bandsAre(p, 4)
+      // The pointer leaving the window: a `pointerout` with nothing it went to.
+      await p.evaluate(() => document.body.dispatchEvent(new window.PointerEvent('pointerout', { bubbles: true, relatedTarget: null })))
+      await bandsAre(p, 0)
+      const [x, y] = await gridPoint(p, [2.5, 2.5])
+      await p.evaluate(([cx, cy]) => {
+        const cover = document.createElement('div')
+        cover.id = 'cover-over-the-grid'
+        cover.style.cssText = `position: fixed; left: ${cx - 40}px; top: ${cy - 40}px; width: 80px; height: 80px; z-index: 9999;`
+        document.body.appendChild(cover)
+      }, [x, y])
+      await p.mouse.move(x, y)
+      await p.mouse.move(x + 5, y + 5)
+      assert.equal(await p.locator(BANDS).count(), 0, 'no band under a cover')
+    })
+
+    it('a drag across cells selects them as before, and the band follows the pointer', async () => {
+      await mouseDrag(p, [[1.5, 1.5], [1.5, 2.5], [1.5, 3.5]])
+      const selected = await p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => `${c.row},${c.col}`).sort())
+      assert.deepEqual(selected, ['1,1', '1,2', '1,3'])
+      assert.equal((await bandsAre(p, 4)).length, 4)
+    })
+
+    it('in pick mode the band still shows, and a pick keeps it on the same cell with the labels redrawn', async () => {
+      await openScriptDialog(p, NAME, DIALOG)
+      await dialogButton(p, 'Pick r1c1').click()
+      await p.locator(DIALOG).waitFor({ state: 'detached' })
+      await hoverCell(p, 3, 4)
+      const before = await bandsAre(p, 4)
+      await p.mouse.down()
+      await p.mouse.up()
+      await readUntil(() => p.evaluate(([id, attr]) => document.getElementById(id).getAttribute(attr), [GROUP_ID, R1C1_ROW_ATTR]), (row) => row === '3')
+      // The labels' text changes with the pick, so a side's depth may too: the place along the side is what stays.
+      const along = (b) => [b.side, b.side === 'top' || b.side === 'bottom' ? b.x : b.y]
+      assert.deepEqual((await bandsAre(p, 4)).map(along), before.map(along))
+    })
+
     it('a side turned off has no band, and with Show labels off there is none at all, the listeners gone', async () => {
       await openScriptDialog(p, NAME, DIALOG)
       await field(p, 'top').uncheck()
@@ -123,6 +163,23 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       await hoverCell(p, 3, 3)
       await hoverCell(p, 4, 4)
       assert.equal(await p.locator(BANDS).count(), 0)
+      assert.equal(await p.evaluate(() => window.__getElemReads), 0, 'no listener of the script ran')
+    })
+  })
+
+  describe('with the labels unable to draw', () => {
+    it('no listener of the band runs when the labels are turned off by a failure', async () => {
+      const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
+      const code = `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
+      ;({ context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, [], /^adjustable-grid-labels: /) }))
+      await p.evaluate(() => {
+        const renderer = Framework.app.svgRenderer
+        const original = renderer.getElem
+        window.__getElemReads = 0
+        renderer.getElem = function (...args) { window.__getElemReads++; return original.apply(this, args) }
+      })
+      await hoverCell(p, 3, 3)
+      await hoverCell(p, 4, 4)
       assert.equal(await p.evaluate(() => window.__getElemReads), 0, 'no listener of the script ran')
     })
   })

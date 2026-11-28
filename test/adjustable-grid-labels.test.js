@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, hoverBands, bandFill, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, hoverBands, DARK_PAGE_VAR, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -345,7 +345,7 @@ test('hoverBands: one band per side that is on, none for a side that is off', ()
 
 test('hoverBands: a top band is its column\'s cell wide less the end inset, a left band its row\'s cell tall', () => {
   const { top, left } = bySide(bandsFor({ row: 2, col: 1 }, ALL_SIDES))
-  const inset = 0.05 * 64
+  const inset = 0.04 * 64
   assert.equal(top.x, 64 + inset)
   assert.equal(top.width, 64 - 2 * inset)
   assert.equal(left.y, 128 + inset)
@@ -384,7 +384,21 @@ test('hoverBands: a band has a radius, and a cell outside the grid has none', ()
   assert.deepEqual(bandsFor({ row: -1, col: -1 }, ALL_SIDES), [])
 })
 
-test('bandFill: the normal page\'s band is a soft dark one, Dark Page\'s a soft white one', () => {
-  assert.equal(bandFill(false), 'rgba(17, 24, 39, 0.2)')
-  assert.equal(bandFill(true), 'rgba(255, 255, 255, 0.3)')
+test('hoverBands: every side\'s band encloses its label\'s ink, and a side\'s bands are as deep as its widest label', () => {
+  const inkOf = (text) => ({ left: text.length * 2, right: text.length * 8, ascent: 10, descent: 3 })
+  const placed = labelPlacements({ rows: 11, cols: 11 }, { row: 1, col: 1 }, 64, ALL_SIDES, inkOf)
+  for (const cell of [{ row: 0, col: 0 }, { row: 10, col: 10 }, { row: 5, col: 5 }]) {
+    for (const band of hoverBands(cell, 64, placed)) {
+      const label = placed.find((p) => p.side === band.side && p.index === (band.side === 'top' || band.side === 'bottom' ? cell.col : cell.row))
+      const inkBox = { x: label.x - label.ink.left, y: label.y - label.ink.ascent, right: label.x + label.ink.right, bottom: label.y + label.ink.descent }
+      assert.ok(band.x <= inkBox.x && band.y <= inkBox.y && band.x + band.width >= inkBox.right && band.y + band.height >= inkBox.bottom, `${band.side} band encloses its label ${label.text}`)
+      const widest = placed.filter((p) => p.side === band.side).map((p) => (band.side === 'left' || band.side === 'right' ? p.ink.left + p.ink.right : p.ink.ascent + p.ink.descent))
+      const depth = band.side === 'left' || band.side === 'right' ? band.width : band.height
+      assert.ok(Math.abs(depth - (Math.max(...widest) + 2 * 0.06 * 64)) < 1e-9, `${band.side} band is as deep as the side's widest label`)
+    }
+  }
+})
+
+test('the hover band reads the page color variable Dark Page sets', () => {
+  assert.equal(DARK_PAGE_VAR, require('../dark-page.user.js').PAGE_COLOR_VAR)
 })

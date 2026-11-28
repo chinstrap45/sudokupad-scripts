@@ -41,11 +41,12 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   the board's font, and `fill: currentColor`, the board's text color, which is what SudokuPad's labels compute to. With Dark Page
   the board's box stays white, so the labels stay black on it.
 - **Hover band**: while the pointer is over a cell, a rounded band sits behind that cell's row and column labels on every side that is on:
-  `rgba(17, 24, 39, .20)`, or `rgba(255, 255, 255, .30)` while Dark Page's `--dark-page-color` is set on the page. A band is a cell long less 5% of a cell at each end,
-  and as deep as its side's labels' ink plus 6% of a cell each side; it is a `rect` in the label group, drawn before the numbers, so the numbers keep their color and
-  weight, and takes no pointer. It follows the pointer only (never the selected cell), shows in pick mode, and is cleared when the pointer is off the grid or leaves the
-  page, when Show labels is off and for a side that is off. Two window listeners in the capture phase, `pointermove` and `pointerout`, only read the pointer: they stop and
-  prevent nothing. They are added while the labels show and removed when they do not. Its own guard feature, `hover band`: a failure turns the band off and leaves the labels.
+  `rgba(17, 24, 39, .20)`, or `rgba(255, 255, 255, .30)` while Dark Page's `--dark-page-color` is set on the page. A band is a cell long
+  less 4% of a cell at each end, and as deep as its side's widest label's ink plus 6% of a cell each side. It is a `rect` in the label
+  group, drawn before the numbers, so they keep their color and weight, and it takes no pointer. It follows the pointer only, never the
+  selected cell, and shows in pick mode. It is cleared when the pointer is off the grid, off the board or leaves the page, and with Show
+  labels off. Two window listeners in the capture phase, `pointermove` and `pointerout`, only read the pointer and stop nothing; they are
+  on while the labels show and off otherwise.
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
@@ -120,7 +121,7 @@ back to SudokuPad's own rule.
 
 ## When SudokuPad changes
 
-Four **features**, each turned off alone:
+Five **features**, each turned off alone:
 
 - `labels` needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`, `app.puzzle.getMinMaxRC`
   and `app.puzzle.on`. A missing one turns the labels off at startup with a skip line and the notice bar, and the style rule never
@@ -130,5 +131,7 @@ Four **features**, each turned off alone:
 - `pick`, Pick r1c1, Reset, pick mode and the saved picks, needs `Framework.getData`, `Framework.setData`, `Framework.removeData`,
   `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize` and `app.puzzle.on`. A missing one, or a throw
   in picking or in reading a saved pick, turns the pick off alone: pick mode ends, and the labels go on drawing from SudokuPad's rule.
+- `hover band` needs `Framework.app.svgRenderer.getElem` and `Framework.app.svgRenderer.constructor.CellSize`. A missing one, or a throw in the
+  band, turns the band off alone: its listeners come off and the labels go on. The labels turning off takes the band's listeners with them.
 - `settings`, the entry and the dialog, needs `Framework.addSetting`, `Framework.showDialog`, `Framework.closeDialog`,
   `Framework.setData` and `Framework.removeData`. Without one there is no entry, and the labels still draw with what was saved.
