@@ -222,3 +222,11 @@ Behavior: the README's script notes.
 - **options** — see **UI Tweaks**.
 - **UI Tweaks** — the script `ui-tweaks.user.js`. Six **options** in one dialog: Tab never switches to letters, Hide the Select
   button, Wrap buttons, Right-drag pans only when zoomed in (about **Large Puzzle UI**), Mouse wheel changes mode and the **Digit pad size**.
+
+## Co-op room (planned)
+
+Being charted on the map "a co-op room for any SudokuPad link" (#1159); no script yet.
+
+- **room** — one shared grid on one SudokuPad puzzle that two or more people solve together, opened by one person and joined
+  through a shared link. "Co-op room" where the plain sense of room (as in a note's **box**) could be meant.
+  _Avoid_: session, lobby, game.
