@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.79
+// @version      0.46.80
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.79'
+  const VERSION = '0.46.80'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -1106,6 +1106,8 @@
   /* global PEN_COLOR_NUMBERS, escapeHtml, DIALOG_PURPLE, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
   // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
   const HOLD_TO_EDIT_MS = 1000
+  // A press that slides more than this many px off where it began is no longer a hold (the same slop as Color by Digit's mode-button hold).
+  const HOLD_TO_EDIT_SLOP_PX = 10
   const SWATCH_PX = 34
   const SWATCH_GAP_PX = 4
   // The pickers over the panel's buttons, in the size SudokuPad's color tool uses for the same job.
@@ -1231,7 +1233,8 @@
 
     let timer
     let holdDone = false
-    const cancel = () => { clearTimeout(timer); timer = undefined }
+    let pressAt = null
+    const cancel = () => { clearTimeout(timer); timer = undefined; pressAt = null }
     // A press outside the panel only ends edit mode, so the click it ends with is dropped as well; the next press clears the trap.
     const swallowClick = (event) => {
       event.preventDefault()
@@ -1253,12 +1256,17 @@
       const target = event.target.closest(targets)
       if (!target) return
       const panel = target.closest(`.${toolClass}`)
+      pressAt = { x: event.clientX, y: event.clientY }
       timer = setTimeout(() => {
         timer = undefined
+        pressAt = null
         holdDone = true
         if (!panel.classList.contains(toolClass)) return
         guard(() => panel.classList.contains(editing) ? exit() : enter(panel))
       }, HOLD_TO_EDIT_MS)
+    }, true)
+    window.addEventListener('pointermove', (event) => {
+      if (pressAt && Math.hypot(event.clientX - pressAt.x, event.clientY - pressAt.y) > HOLD_TO_EDIT_SLOP_PX) cancel()
     }, true)
     window.addEventListener('pointerup', cancel, true)
     window.addEventListener('pointercancel', cancel, true)
