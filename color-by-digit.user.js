@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.6
+// @version      0.27.7
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.6'
+  const VERSION = '0.27.7'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -3030,8 +3030,21 @@
       hold = null
     }
     const setPressed = (on) => document.querySelector(BUTTON)?.classList.toggle(PRESSED_CLASS, on)
+    // A press outside the menu only closes it, so the click it ends with is dropped as well; the next press clears the trap.
+    const swallowClick = (event) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      document.removeEventListener('click', swallowClick, true)
+    }
     document.addEventListener('pointerdown', modeButton.bind((event) => {
-      if (menu && !within(event, MENU) && !onArrow(event)) closeMenu()
+      document.removeEventListener('click', swallowClick, true)
+      if (menu && !within(event, MENU) && !onArrow(event)) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (event.button === PRIMARY_BUTTON) document.addEventListener('click', swallowClick, true)
+        closeMenu()
+        return
+      }
       endHold()
       if (!onButtonProper(event) || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
       const { clientX, clientY } = event
@@ -3057,6 +3070,7 @@
       closeMenu()
     }), true)
     window.addEventListener('resize', closeMenu)
+    window.addEventListener('blur', closeMenu)
   }
 
   function saveDialog (app, oldState, draft, next) {

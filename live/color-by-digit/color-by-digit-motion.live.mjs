@@ -102,6 +102,23 @@ describe('the profile menu\'s fade after a pick, injected after Start Puzzle', {
     assert.equal(seen.some((s) => s.closing), false)
   })
 
+  it('a press outside the menu closes it and goes no further, its click included, and a window blur closes it too', async () => {
+    await openMenuOn(p)
+    // Bubble-phase listeners on the page's own body: a press the script cancels in the capture phase never reaches them.
+    await p.evaluate(() => {
+      window.reached = []
+      for (const type of ['pointerdown', 'mousedown', 'click']) document.body.addEventListener(type, () => window.reached.push(type))
+    })
+    await p.mouse.click(5, 5)
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    assert.deepEqual(await p.evaluate(() => window.reached), [], 'the outside press and its click reach nothing else')
+    await p.mouse.click(5, 5)
+    assert.deepEqual(await p.evaluate(() => window.reached.includes('click')), true, 'the next press is not swallowed')
+    await openMenuOn(p)
+    await p.evaluate(() => window.dispatchEvent(new window.Event('blur')))
+    await p.locator(MENU).waitFor({ state: 'detached' })
+  })
+
   it('a pick blinks the row, then fades the menu over 100 ms with Material\'s accelerate easing, and removes it', async () => {
     await p.evaluate(() => { window.menuSeen = [] })
     await openMenuOn(p)
