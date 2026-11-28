@@ -2,8 +2,8 @@
 
 The parts the SudokuPad scripts have in common: the settings dialog, the color block, the guard that turns off a part SudokuPad
 has broken, and how a saved value is read. Each script's own page has the rest: [Pen Tool Extras](pen-tool-extras.md), [Text
-Anywhere](text-anywhere.md), [Color by Digit](color-by-digit.md), [Auto Rules Resizer](auto-rules-resizer.md) and [Dark
-Page](dark-page.md). UI Tweaks' is the README's script notes. The words are defined in `GLOSSARY.md`.
+Anywhere](text-anywhere.md), [Color by Digit](color-by-digit.md), [Auto Rules Resizer](auto-rules-resizer.md), [Dark
+Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI Tweaks' is the README's script notes. The words are defined in `GLOSSARY.md`.
 
 ## The settings dialog
 

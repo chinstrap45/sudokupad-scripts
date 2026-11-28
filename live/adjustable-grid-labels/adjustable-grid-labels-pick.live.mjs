@@ -1,0 +1,284 @@
+/* global Framework, ToolPen */
+// Live check of Adjustable Grid Labels' pick on an outer-ring grid: Pick r1c1 and a press on a cell, the pick surviving a reload and a visit to
+// another puzzle, Reset, the cancels (Escape, a press off a cell, a press with another button), the visible pick mode, the pick press's lack of side
+// effects with Pen Tool Extras loaded in either install order and on the other scripts' buttons, a malformed saved pick, a failing pick that leaves the
+// labels drawn, and Pick r1c1 and Reset off while Show labels is.
+import { afterEach, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { openPage } from '../page.mjs'
+import { gridPoint, undoDepth } from '../board.mjs'
+import { draw, penEntries, openPenTool } from '../pen.mjs'
+import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
+import { reloadWith, useBrowser } from '../session.mjs'
+import { settle } from '../settle.mjs'
+import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
+import { DIALOG, expectedLabels, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
+
+const NAME = 'Adjustable Grid Labels'
+const PICK_LINE = '#adjustable-grid-labels-pick-line'
+const PICKING = 'html.adjustable-grid-labels-picking'
+const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
+const LINE_MODE_BUTTON = '.pen-tool-extras-mode'
+const PEN = 'pen-tool-extras.user.js'
+const GRID = 'adjustable-grid-labels.user.js'
+const browser = useBrowser()
+
+const expectedFor = ([row, col], rows = 11, cols = 11) => expectedLabels({ rows, cols, r1c1: [row, col] })
+const sidesNow = async (p) => sidesOf(await readLabels(p))
+const labelsAre = (p, want) => settle(() => sidesNow(p), want)
+const savedKeys = (p) => p.evaluate(() => Object.keys(window.localStorage).filter((k) => /AdjustableGridLabels_pick/.test(k)).sort())
+const startPick = async (p) => {
+  await openScriptDialog(p, NAME, DIALOG)
+  await dialogButton(p, 'Pick r1c1').click()
+  await p.locator(DIALOG).waitFor({ state: 'detached' })
+  await p.locator(PICK_LINE).waitFor({ state: 'visible' })
+}
+const pickModeEnded = (p) => p.locator(PICK_LINE).waitFor({ state: 'detached' })
+const pressCell = async (p, row, col, options) => p.mouse.click(...await gridPoint(p, [row + 0.5, col + 0.5]), options)
+const board = (p) => p.evaluate(() => JSON.stringify({
+  cells: Framework.app.puzzle.cells.map((c) => [c.value ?? null, c.pencilmarks, c.colours, c.pen]),
+  selected: Framework.app.puzzle.selectedCells.map((c) => `${c.row},${c.col}`)
+}))
+const cursorOnBoard = (p) => p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer')).cursor)
+const claimed = (p) => p.evaluate((name) => document.documentElement.hasAttribute(name), PRESS_CLAIMED)
+const lineMode = (p) => p.evaluate(() => ToolPen.tool.lineMode)
+// Every timer the page set before this call has run once it resolves, a zero-delay one included.
+const timersRun = (p) => p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: false }, () => {
+  let context, p, errors
+
+  afterEach(async () => {
+    try {
+      assert.deepEqual(errors, [], 'no page error or skip line')
+    } finally {
+      await context?.close()
+    }
+  })
+
+  // Every script is installed at idle, `first` ahead of the rest; `patch` and `expectedSkips` plant a break, as `installAll` and `openPage` take them.
+  const open = async (data, { first = GRID, patch, expectedSkips } = {}) => {
+    ;({ context, p, errors } = await openPage(browser(), { expectedSkips, seed: (page) => installAll(page, patch, { first }) }))
+    const id = await puzzleIdFor(p, data)
+    await openPuzzleId(p, id)
+    await settle(async () => (await readLabels(p)).top.length, data === RING ? 11 : 9)
+    return id
+  }
+
+  it('Pick r1c1 closes the dialog and a press on a cell puts label 1 on its row and column; pick mode shows only while on', async () => {
+    await open(RING)
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
+    assert.equal(await p.locator(PICK_LINE).count(), 0, 'no line before pick mode')
+    await startPick(p)
+    assert.equal(await p.locator(PICKING).count(), 1, 'the page is marked while picking')
+    assert.equal(await cursorOnBoard(p), 'crosshair')
+    assert.equal(await claimed(p), true, 'the shared marker is held')
+    await pressCell(p, 3, 2)
+    assert.deepEqual(await labelsAre(p, expectedFor([3, 2])), expectedFor([3, 2]))
+    assert.equal(await p.locator(PICK_LINE).count(), 0, 'the line is gone')
+    assert.equal(await p.locator(PICKING).count(), 0, 'the mark is gone')
+    assert.notEqual(await cursorOnBoard(p), 'crosshair')
+    assert.equal(await claimed(p), false, 'the shared marker is released')
+    assert.deepEqual((await savedKeys(p)).length, 2, 'the pick and the index are saved')
+  })
+
+  it('the pick survives a reload and a visit to another puzzle and back; another puzzle has none', async () => {
+    const ringId = await open(RING)
+    await startPick(p)
+    await pressCell(p, 0, 4)
+    assert.deepEqual(await labelsAre(p, expectedFor([0, 4])), expectedFor([0, 4]))
+    await reloadWith(p, [])
+    await settle(async () => (await readLabels(p)).top.length, 11)
+    assert.deepEqual(await labelsAre(p, expectedFor([0, 4])), expectedFor([0, 4]), 'after a reload')
+    await openPuzzleId(p, await puzzleIdFor(p, PLAIN))
+    assert.deepEqual(await labelsAre(p, expectedFor([0, 0], 9, 9)), expectedFor([0, 0], 9, 9), 'another puzzle has no pick')
+    await openPuzzleId(p, ringId)
+    assert.deepEqual(await labelsAre(p, expectedFor([0, 4])), expectedFor([0, 4]), 'back on the first puzzle')
+    await loadInPlace(p, 'labels-ring-in-place', { source: ringId })
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]), 'a puzzle loaded in the tab has its own, none')
+  })
+
+  it('Reset returns label 1 to SudokuPad\'s rule, removes the saved row, and the attributes follow', async () => {
+    await open(RING)
+    await startPick(p)
+    await pressCell(p, 5, 6)
+    assert.deepEqual(await labelsAre(p, expectedFor([5, 6])), expectedFor([5, 6]))
+    await openScriptDialog(p, NAME, DIALOG)
+    await dialogButton(p, 'Reset').click()
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
+    assert.deepEqual(await savedKeys(p), [], 'no saved row and no index entry')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('Escape ends pick mode with the labels and the saved value unchanged', async () => {
+    await open(RING)
+    await startPick(p)
+    await p.keyboard.press('Escape')
+    await pickModeEnded(p)
+    assert.equal(await p.locator(PICKING).count(), 0)
+    assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
+    assert.deepEqual(await savedKeys(p), [])
+  })
+
+  it('a key other than Escape leaves pick mode on, and the next press on a cell picks it', async () => {
+    await open(RING)
+    await startPick(p)
+    await p.keyboard.press('Shift')
+    assert.equal(await p.locator(PICK_LINE).count(), 1, 'the line is still up')
+    await pressCell(p, 2, 5)
+    assert.deepEqual(await labelsAre(p, expectedFor([2, 5])), expectedFor([2, 5]))
+  })
+
+  it('a right press on a cell ends pick mode with nothing picked, no pen line erased and nothing else changed, with the pen tool on', async () => {
+    await open(RING)
+    await draw(p, 3, { col: 2 })
+    const before = await board(p)
+    const pens = await penEntries(p)
+    assert.notDeepEqual(pens, [], 'a pen line runs through the pressed cell')
+    const depth = await undoDepth(p)
+    await startPick(p)
+    await pressCell(p, 3, 3, { button: 'right' })
+    await pickModeEnded(p)
+    assert.equal(await claimed(p), false, 'the shared marker is released')
+    assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
+    assert.deepEqual(await savedKeys(p), [])
+    assert.deepEqual(await penEntries(p), pens)
+    assert.equal(await board(p), before)
+    assert.equal(await undoDepth(p), depth)
+  })
+
+  it('a press on a cell picks it whatever element is on top of it', async () => {
+    await open(RING)
+    const [x, y] = await gridPoint(p, [3.5, 2.5])
+    await p.evaluate(([left, top]) => {
+      const cover = document.createElement('div')
+      cover.id = 'cover'
+      cover.style.cssText = `position: fixed; left: ${left - 10}px; top: ${top - 10}px; width: 20px; height: 20px; z-index: 5000;`
+      document.body.append(cover)
+    }, [x, y])
+    await startPick(p)
+    assert.equal(await p.evaluate(([left, top]) => document.elementFromPoint(left, top).id, [x, y]), 'cover', 'the element is on top of the cell')
+    await p.mouse.click(x, y)
+    assert.deepEqual(await labelsAre(p, expectedFor([3, 2])), expectedFor([3, 2]))
+  })
+
+  it('a press that is not on a cell ends pick mode and does nothing else', async () => {
+    await open(RING)
+    const before = await board(p)
+    const depth = await undoDepth(p)
+    await startPick(p)
+    // The bottom bar, off the board.
+    await p.mouse.click(600, 880)
+    await pickModeEnded(p)
+    assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
+    assert.deepEqual(await savedKeys(p), [])
+    assert.equal(await board(p), before)
+    assert.equal(await undoDepth(p), depth)
+    // Pick mode is over: the next press on a cell is SudokuPad's again and selects it.
+    await pressCell(p, 4, 4)
+    assert.equal(await settle(async () => (await board(p)) !== before, true), true, 'a later press on a cell selects it')
+  })
+
+  for (const [name, first] of [['Adjustable Grid Labels', GRID], ['Pen Tool Extras', PEN]]) {
+    it(`the pick press leaves no digit, selection, pen mark, erased line or undo step with the pen tool on and ${name} installed first`, async () => {
+      await open(RING, { first })
+      assert.equal(await openPenTool(p), true)
+      await draw(p, 3, { col: 2 })
+      const before = await board(p)
+      const pens = await penEntries(p)
+      assert.notDeepEqual(pens, [], 'a pen line runs through the pressed cell')
+      const depth = await undoDepth(p)
+      await startPick(p)
+      await pressCell(p, 3, 3)
+      assert.deepEqual(await labelsAre(p, expectedFor([3, 3])), expectedFor([3, 3]))
+      assert.equal(await board(p), before)
+      assert.deepEqual(await penEntries(p), pens)
+      assert.equal(await undoDepth(p), depth)
+    })
+  }
+
+  it('the pick press leaves the selection and every cell alone with the digit tool on, where a press on a cell selects it', async () => {
+    await open(RING)
+    const before = await board(p)
+    const depth = await undoDepth(p)
+    await startPick(p)
+    await pressCell(p, 3, 3)
+    assert.deepEqual(await labelsAre(p, expectedFor([3, 3])), expectedFor([3, 3]))
+    assert.equal(await board(p), before, 'no selection and no cell changed')
+    assert.equal(await undoDepth(p), depth)
+    await pressCell(p, 3, 3)
+    assert.equal(await settle(async () => (await board(p)) !== before, true), true, 'the next press on the cell selects it')
+  })
+
+  // A press the pick takes is default-prevented, so Color by Digit's button never sees it and its mode does not step on the release.
+  it('a press on Color by Digit\'s button ends pick mode and leaves its mode alone', async () => {
+    await open(RING)
+    const mode = await labelOn(p)
+    await startPick(p)
+    await p.locator(COLOR_BY_DIGIT_BUTTON).click()
+    await pickModeEnded(p)
+    await timersRun(p)
+    assert.equal(await labelOn(p), mode)
+  })
+
+  // The click that follows the press is dropped, so Pen Tool Extras' line mode button, which acts on a click, does nothing.
+  it('a press on Pen Tool Extras\' line mode button ends pick mode and leaves the line mode alone', async () => {
+    await open(RING)
+    assert.equal(await openPenTool(p), true)
+    const mode = await lineMode(p)
+    await startPick(p)
+    await p.locator(LINE_MODE_BUTTON).click()
+    await pickModeEnded(p)
+    await timersRun(p)
+    assert.equal(await lineMode(p), mode)
+  })
+
+  it('after a pick, a button worked by Enter still works: only the pick press\'s own click is dropped', async () => {
+    await open(RING)
+    await startPick(p)
+    await pressCell(p, 4, 4)
+    assert.deepEqual(await labelsAre(p, expectedFor([4, 4])), expectedFor([4, 4]))
+    await timersRun(p)
+    await p.evaluate(() => {
+      const button = document.createElement('button')
+      button.id = 'probe'
+      button.textContent = 'probe'
+      button.addEventListener('click', () => { button.dataset.clicks = Number(button.dataset.clicks || 0) + 1 })
+      document.body.append(button)
+      button.focus()
+    })
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator('#probe').getAttribute('data-clicks'), '1')
+  })
+
+  it('a pick that throws turns the pick off with a skip line, and the labels stay drawn from SudokuPad\'s rule', async () => {
+    const skip = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
+    const patch = (file, code) => file === GRID ? code.replace('function cellUnder (event) {', 'function cellUnder (event) {\n    throw new Error(\'planted\')') : code
+    await open(RING, { patch, expectedSkips: [skip] })
+    await startPick(p)
+    await pressCell(p, 3, 2)
+    await pickModeEnded(p)
+    assert.equal(await claimed(p), false, 'the shared marker is released')
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
+    assert.deepEqual(await savedKeys(p), [])
+  })
+
+  it('Pick r1c1 and Reset are off while the saved Show labels is off', async () => {
+    await open(RING)
+    await p.evaluate(() => Framework.setData('AdjustableGridLabels_show', { v: 0, data: false }))
+    await reloadWith(p, [])
+    await openScriptDialog(p, NAME, DIALOG)
+    assert.equal(await dialogButton(p, 'Pick r1c1').isDisabled(), true)
+    assert.equal(await dialogButton(p, 'Reset').isDisabled(), true)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('a malformed saved pick reads as no pick, with no page error', async () => {
+    const id = await open(RING)
+    await p.evaluate(([key]) => Framework.setData(key, { v: 0, data: { row: 'x', col: 1 } }), [`${PICK_PREFIX}${id}`])
+    await reloadWith(p, [])
+    await settle(async () => (await readLabels(p)).top.length, 11)
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
+  })
+})

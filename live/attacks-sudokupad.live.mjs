@@ -200,14 +200,14 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
   it('56 Blocked storage: every script loads, says what it could not save, and keeps working', async () => {
     const SAVED = [
       ['color-by-digit', 'saved settings'], ['dark-page', 'saved color'], ['auto-rules-resizer', 'settings'], ['auto-rules-resizer', 'saved sizing'],
-      ['pen-tool-extras', 'saved settings'], ['text-anywhere', 'saved notes and settings'], ['ui-tweaks', 'saved options']
+      ['pen-tool-extras', 'saved settings'], ['text-anywhere', 'saved notes and settings'], ['ui-tweaks', 'saved options'], ['adjustable-grid-labels', 'saved settings'], ['adjustable-grid-labels', 'pick']
     ]
     const said = []
     const { context, p, errors } = await openWithAllScripts(browser(), {
       expectedSkips: SAVED.map(([script, feature]) => new RegExp(`^${script}: ${feature} skipped because SudokuPad changed: SecurityError: denied$`)),
       seed: (page) => page.on('console', (m) => { if (/ skipped because SudokuPad changed: SecurityError: denied$/.test(m.text())) said.push(m.text().split(' skipped')[0]) }),
       afterStart: (p) => p.evaluate(() => {
-        const scripts = new RegExp(`^${Framework.LocalDataPrefix}_([a-z-]+-notice$|ColorByDigit_|DarkPage_|AutoRulesResizer_|TextAnywhere_|DrawTool_|UiTweaks_|EdgeMarks_|PenColor_(?!pen$|colors$))`)
+        const scripts = new RegExp(`^${Framework.LocalDataPrefix}_([a-z-]+-notice$|ColorByDigit_|DarkPage_|AutoRulesResizer_|TextAnywhere_|DrawTool_|UiTweaks_|AdjustableGridLabels_|EdgeMarks_|PenColor_(?!pen$|colors$))`)
         for (const method of ['getItem', 'setItem', 'removeItem']) {
           const original = window.Storage.prototype[method]
           window.Storage.prototype[method] = function (key, ...rest) {

@@ -1,4 +1,4 @@
-// The helpers for all six scripts on one page: opening and reloading it with every script, and the crash signals the attacks check there.
+// The helpers for every SudokuPad script on one page: opening and reloading it with every script, and the crash signals the attacks check there.
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { pickTool } from './board.mjs'

@@ -6,6 +6,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { createRequire } from 'node:module'
 import { useBrowser } from '../session.mjs'
 import { rulesWidth } from '../all-scripts.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
@@ -19,6 +20,8 @@ import { readPageState } from './page-state.mjs'
 import { plantById } from './plants.mjs'
 import { FUZZ_PUZZLES, puzzleByName, targetAt } from './puzzle-set.mjs'
 import { PICKER_BOX, SELECTED, TEXTS } from '../text-anywhere/text-anywhere-fixtures.mjs'
+
+const { SNAP_PX } = createRequire(import.meta.url)('../../text-anywhere.user.js')
 
 const run = promisify(execFile)
 const PASSING_SEEDS = [2, 3]
@@ -370,12 +373,15 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
         for (const end of [0, 2, 3]) assert.equal((await colorAfter([3, end, 0x123456, at(1, 1), 'z'])).pickers, 0, `end ${end}`)
       })
 
-      it('a drag with Shift held keeps the note on one axis, and one held still ends where a plain one does', async () => {
+      it('a drag with Shift held keeps the note on one axis, and one held still ends where a plain one does, or within Text Anywhere\'s pull of it', async () => {
         const [dx, dy] = await moved([['note shift drag', FIRST]])
         assert.ok(Math.abs(dx) > 10 && Math.abs(dy) < 1, `moved by ${dx} x ${dy}`)
         const plain = await moved([['move note', null]])
         const still = await moved([['note drag held still', FIRST]])
-        assert.ok(still.every((v, i) => Math.abs(v - plain[i]) < 0.1), `held still ${still}, plain ${plain}`)
+        // Held still, the move is slow enough for Text Anywhere's pull to a grid line within SNAP_PX screen pixels, which a plain drag passes;
+        // whether a line is that near hangs on the board's size, so the held one may end up to SNAP_PX off, in board units here, and no further.
+        const reach = SNAP_PX / await afterSteps(puzzle, [], (p) => p.evaluate(() => Framework.app.svgRenderer.getElem().getScreenCTM().a)) + 0.1
+        assert.ok(still.every((v, i) => Math.abs(v - plain[i]) <= reach), `held still ${still}, plain ${plain}, reach ${reach}`)
       })
 
       it('Escape during a resize puts the note back, and a press that loses the pointer to a blur moves nothing and raises no page error', async () => {
@@ -619,7 +625,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
       assert.deepEqual(await afterSteps(puzzle, [...frame, ['text anywhere defaults', false]], data('TextAnywhere_frame')), [true], 'Cancel after Restore defaults keeps the pasted frame')
     })
 
-    it('Copy error log and Clear answer in all six dialogs, and Clear empties a log that has a record', async () => {
+    it('Copy error log and Clear answer in every script\'s dialog, and Clear empties a log that has a record', async () => {
       const log = (p) => p.evaluate(() => window.localStorage.getItem('sudokupad-scripts-error-log'))
       const seeded = (p) => p.evaluate(() => window.localStorage.setItem('sudokupad-scripts-error-log', JSON.stringify([{ script: 'dark-page', feature: 'saved color', name: 'TypeError', message: 'seeded', stack: 'TypeError: seeded', version: '1.0.0', sudokupad: '1.0', url: 'https://sudokupad.app/' }])))
       for (let i = 0; i < ERROR_LOG_SCRIPTS.length; i++) {

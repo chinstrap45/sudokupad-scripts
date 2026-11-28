@@ -38,10 +38,12 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
 
   const rowLine = (row) => mouseDrag(p, [[row + 0.5, 1.5], [row + 0.5, 4.5]])
   const penBoxes = () => p.evaluate(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((g) => Object.values(g.getBoundingClientRect().toJSON()).map((v) => Math.round(v * 10) / 10)))
+  // Two steps, about 1.3 px a ms at a frame each, past Text Anywhere's SNAP_MAX_SPEED, so the move is never pulled to a grid line: a pull
+  // depends on how near a line the note falls, which any change in the board's size moves, and would keep the note from coming back.
   const dragBetween = async ([x0, y0], [x1, y1]) => {
     await p.mouse.move(x0, y0)
     await p.mouse.down()
-    await p.mouse.move(x1, y1, { steps: 6 })
+    await p.mouse.move(x1, y1, { steps: 2 })
     await p.mouse.up()
     await textAnywhere.frames(p)
   }

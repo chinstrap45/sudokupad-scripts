@@ -23,6 +23,7 @@ const DRAW = 'text-anywhere.html'
 // The page's address before it was renamed, kept so links already shared still reach it.
 const REDIRECT = 'draw-tool.html'
 const CBD = 'color-by-digit.html'
+const LABELS = 'adjustable-grid-labels.html'
 const PAGES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html') && f !== REDIRECT)
 // Comments are dropped first: a link inside one is not a link on the page.
 const read = name => fs.readFileSync(path.join(SITE_DIR, name), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
@@ -151,7 +152,8 @@ test(`${REDIRECT} is the one redirect page: a meta refresh and a plain link to $
 const DETAIL_PAGES = [
   { page: DETAILS, script: 'pen-tool-extras', name: 'Pen Tool Extras' },
   { page: DRAW, script: 'text-anywhere', name: 'Text Anywhere' },
-  { page: CBD, script: 'color-by-digit', name: 'Color by Digit' }
+  { page: CBD, script: 'color-by-digit', name: 'Color by Digit' },
+  { page: LABELS, script: 'adjustable-grid-labels', name: 'Adjustable Grid Labels' }
 ]
 
 for (const { page: file, script, name } of DETAIL_PAGES) {
@@ -180,7 +182,8 @@ const WARNINGS = {
   [HOME]: "These scripts can break at any time, and there are no guarantees. They rely on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break them without notice. They aren't made or supported by SudokuPad.",
   [DETAILS]: DETAILS_WARNING,
   [DRAW]: DETAILS_WARNING,
-  [CBD]: DETAILS_WARNING
+  [CBD]: DETAILS_WARNING,
+  [LABELS]: DETAILS_WARNING
 }
 
 for (const [name, text] of Object.entries(WARNINGS)) {
@@ -270,7 +273,7 @@ test(`${DETAILS} good to know says others need the script to see dashed and arro
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
 const ROWS = [
-  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Color by Digit', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Logic Masters Puzzle Preview', undefined], [PENPA_REDIRECT_NAME, undefined]
+  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Color by Digit', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Logic Masters Puzzle Preview', undefined], [PENPA_REDIRECT_NAME, undefined]
 ]
 const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
 
@@ -297,7 +300,7 @@ test('the Install button is styled once, in style.css, and shared by every page'
 })
 
 test(`${HOME}'s other rows show one picture and no pager`, () => {
-  for (const row of rowsOf(read(HOME)).filter(r => !r.includes('<h2>Text Anywhere</h2>') && !r.includes('<h2>Pen Tool Extras</h2>') && !r.includes('<h2>Color by Digit</h2>'))) {
+  for (const row of rowsOf(read(HOME)).filter(r => !r.includes('<h2>Text Anywhere</h2>') && !r.includes('<h2>Pen Tool Extras</h2>') && !r.includes('<h2>Color by Digit</h2>') && !r.includes('<h2>Adjustable Grid Labels</h2>'))) {
     assert.equal(imgs(row).length, 1)
     assert.doesNotMatch(row, /slide-caption|slideshow/)
   }
@@ -324,11 +327,11 @@ test(`${HOME}'s Logic Masters Puzzle Preview row credits juggler and says it is 
   assert.match(text, /gentle on the server/)
 })
 
-test(`${HOME} splits its rows into a SudokuPad group (the six SudokuPad scripts) and an Other group (Logic Masters Puzzle Preview, Penpa+ Redirect)`, () => {
+test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and an Other group (Logic Masters Puzzle Preview, Penpa+ Redirect)`, () => {
   const html = read(HOME)
   const groups = [...html.matchAll(/<h2 class="group">([^<]*)<\/h2>([\s\S]*?)(?=<h2 class="group">|<footer>)/g)].map(m => [m[1], rowsOf(m[2]).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])])
   assert.deepEqual(groups, [
-    ['SudokuPad', ['Pen Tool Extras', 'Text Anywhere', 'Color by Digit', 'Dark Page', 'Auto Rules Resizer', 'UI Tweaks']],
+    ['SudokuPad', ['Pen Tool Extras', 'Text Anywhere', 'Color by Digit', 'Dark Page', 'Auto Rules Resizer', 'UI Tweaks', 'Adjustable Grid Labels']],
     ['Other', ['Logic Masters Puzzle Preview', PENPA_REDIRECT_NAME]]
   ])
 })
@@ -338,7 +341,8 @@ const { SHOWS: SOURCE, syncText, escape: escapeHtml } = require('../sync-slides.
 const SHOWS = [
   { heading: 'Color by Digit', page: CBD, id: 'color-by-digit' },
   { heading: 'Pen Tool Extras', page: DETAILS, id: 'pen-tool-extras' },
-  { heading: 'Text Anywhere', page: DRAW, id: 'text-anywhere' }
+  { heading: 'Text Anywhere', page: DRAW, id: 'text-anywhere' },
+  { heading: 'Adjustable Grid Labels', page: LABELS, id: 'adjustable-grid-labels' }
 ]
 
 const showOf = html => html.split('<div class="slideshow">')[1].split(/<h2>What it adds<\/h2>|<\/section>/)[0]
@@ -450,6 +454,19 @@ const DETAIL_CONTENT = [
       'A separate digit profile Digits can follow the cell profile or use another profile.'
     ],
     leadIns: ['On and off', 'Updates as you solve', 'Colored digits', 'Profiles', 'Quick switching', 'A separate digit profile']
+  },
+  {
+    file: LABELS,
+    sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>Good to know</h2>'],
+    features: [
+      'Numbers on all four sides Row numbers on the left and the right, column numbers along the top and the bottom, so a cell\'s name is read from the nearest edge.',
+      'Starts where SudokuPad does Row and column 1 are where SudokuPad\'s own Show Row/Col Labels would put them: on a puzzle with a ring of clue cells round the sudoku, the sudoku\'s first row and column.',
+      'Every cell has a name The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on.',
+      'Pick row 1, column 1 The settings dialog\'s Pick r1c1 closes it; click a cell and that cell becomes row 1, column 1, with the numbers before it reading 0, -1 and so on. Esc, a click that is not on a cell, or a right click, cancels. Reset puts 1 back where SudokuPad does. The pick is kept for each puzzle.',
+      'One set of numbers While these numbers show, SudokuPad\'s own labels are hidden, whatever its setting.',
+      'Settings Adjustable Grid Labels in the Experimental group of SudokuPad\'s settings opens a dialog: untick a side to drop its numbers, move Font size to make them smaller or larger, or untick Show labels to turn them off and let SudokuPad\'s own labels show again if their setting is on.'
+    ],
+    leadIns: ['Numbers on all four sides', 'Starts where SudokuPad does', 'Every cell has a name', 'Pick row 1, column 1', 'One set of numbers', 'Settings']
   }
 ]
 

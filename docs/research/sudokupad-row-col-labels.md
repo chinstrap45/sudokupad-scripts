@@ -1,7 +1,7 @@
 # SudokuPad's Show Row/Col Labels: what it draws and which cell is 1 (2026-11-28)
 
 Read from `feature-labelrowscols.js` (93 lines, the same bytes with and without `?v=0.616.0`) and `script.js?v=0.616.0` on
-sudokupad.app, for #1264 (Adjustable Grid Labels). Read, not run: see "Not verified" below.
+sudokupad.app, for #1264 (Adjustable Grid Labels). Read, then run live for #1266: see "Run live" below.
 
 - **The setting**: `Framework.addSetting({ group: 'visual', name: 'labelrowscols', content: 'Show Row/Col Labels', tag: 'toggle' })`.
   A global app setting.
@@ -24,11 +24,52 @@ sudokupad.app, for #1264 (Adjustable Grid Labels). Read, not run: see "Not verif
 - **When it redraws**: when the toggle turns on, and on `app.puzzle.on('progressloaded', …)`. `renderLabels` returns early
   when the labels exist and `currentPuzzle === this.labelledPuzzle`. No resize handler: the labels are in cell units.
 
-## Not verified
+## Run live (2026-11-28, SudokuPad 0.616.0)
 
-Nothing here was watched running. A live run on a puzzle with an outer ring would settle: the labels' computed colour, which
-cell is 1 on a real such puzzle, whether `#labels-rowcol` survives `svgRenderer.clearAllLayers()` and a puzzle switch, and
-whether an outside CSS rule on `#labels-rowcol` wins over the injected one.
+Run for #1266 in headless Chromium on the recorded SudokuPad, on puzzles built with `puzzleData` (`live/puzzles.mjs`): the plain
+9x9, an 11x11 whose regions cover only the inner 9x9 (an outer ring), and the same 11x11 with a cage on `[0, 3]` and `[0, 4]`.
+Each finding below was run live; none contradicts spec #1264.
+
+- **Which cell is 1** (run live): `getMinMaxRC()` gives `[[0, 0], [8, 8]]` on the 9x9, `[[1, 1], [9, 9]]` on the ring with
+  regions only (label 1 on the sudoku's first row and column), and `[[0, 1], [9, 9]]` with the cage in the ring's top row: only
+  the row moves out, since the cage's columns are inside the sudoku's. SudokuPad's labels then read rows 1-10 and columns 1-9.
+- **The labels' colour** (run live): `fill` and `color` both compute to `rgb(0, 0, 0)`, the board SVG's own `color`. SVG text
+  fills black by default rather than inheriting `color`, so a script's label takes `fill: currentColor` to follow the board's
+  text colour. With Dark Page on, the board's box (`#svgrenderer`) keeps its white background and the labels stay black on it,
+  so Dark Page needs no special case. Font size `0.9rem`, 14.4 board units at the page's 16px root, a cell being 64.
+- **Where they sit** (run live): the board SVG's viewBox is the grid plus 16 units on every side (`-16 -16 608 608` on a 9x9),
+  with `overflow: hidden`. A row label's `x` is -2.2 and its box runs from -10.2 to -2.2; a column label's box from -18.2 to
+  -1.2 on y, so the top labels' boxes already reach 2 units past the margin. A label on the bottom or right fits in the same
+  16-unit margin; a font much larger than SudokuPad's is clipped there.
+- **The board's fit** (run live): `Framework.app.resize()` fits the board to what the board SVG draws, and grows the viewBox by 16
+  units on a side whose column labels lie above or below the grid; row labels left and right of it, inside the margin, grow
+  nothing. SudokuPad's own labels make it `-16 -32 608 624` on a 9x9, the board 654 px wide in place of 671 at the suite's
+  1200x900; labels above and below make it `-16 -32 608 640`, 637 px. The fit runs only on SudokuPad's own resize (a window
+  resize, a change of pixel ratio, and one after every puzzle load, a change in the tab included), so a group drawn after Start
+  Puzzle with no load after it, as the live suite's after-start injection does, keeps the old size until the next one.
+- **A script's own group in the board SVG** (run live): `svgRenderer.clearAllLayers()` leaves a `<g>` the script appended to
+  the board SVG in place but removes its children, as it does `#labels-rowcol`'s. A puzzle loaded in the tab through the page's
+  own loader (`loadInPlace`) keeps the group, and the puzzle triggers `reset`, `reset`, `loaded`, `progressloaded` in that
+  order, so a redraw on `loaded` or `progressloaded` comes after the clear.
+- **Hiding SudokuPad's labels** (run live): a stylesheet added after SudokuPad's with `#labels-rowcol { display: none; }` hides
+  the group (computed `display: none`, its labels 0 wide). SudokuPad's own stylesheet sets only `font-size` and `text-anchor`,
+  so nothing of SudokuPad's competes for `display`.
+
+## Run live for #1267 (2026-11-28, SudokuPad 0.616.0)
+
+Run in headless Chromium on the recorded SudokuPad (`npm run look`), with Adjustable Grid Labels' settings planted.
+
+- **Why one side's labels sat further out** (run live): the script's labels' boxes were placed symmetrically (a left "1" from
+  -10.2 to -2.2, a right one from 578.2 to 586.2 on a grid 576 wide), but a digit's ink sits off-centre in its advance, so
+  `text-anchor: end` on the left and `start` on the right left different visible gaps (about 8 px and 3 px on the slides). The
+  board font is `Tahoma, Roboto, Arial, sans-serif`. A canvas's `measureText` in the label's computed font gives the ink
+  (`actualBoundingBoxLeft`, `Right`, `Ascent`, `Descent`) in board units, since the board SVG's user unit is its CSS pixel; placed
+  by it, every side's ink gap read 5.12 units at 100%, 150% and 200%, and 3 px on the slide's pixels on all four sides.
+- **The fit and a larger font** (run live): after a window `resize`, SudokuPad's fit gave `-32 -32 640 640` on the 9x9 with labels on
+  all four sides at 100% and 150%, and `-32 -48 640 672` at 200%: it grows the viewBox in 16-unit steps to hold what is drawn, on
+  the left and right as well as above and below. No label's ink was outside the viewBox at any of the three sizes.
+- **SudokuPad's labels shown again** (run live): with the hiding rule removed, `#labels-rowcol` computes `display: inline`, an SVG
+  `<g>`'s own, not `block`.
 
 ## The Penpa UI's labels, the model Chris named
 

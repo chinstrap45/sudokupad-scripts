@@ -45,7 +45,7 @@ describe('applyPlant', () => {
 })
 
 describe('the plants against the shipped scripts', () => {
-  it('there are about ten, spread over all six scripts and both kinds of failure', () => {
+  it('there are about ten, spread over every SudokuPad script and both kinds of failure', () => {
     assert.ok(PLANTS.length >= 10 && PLANTS.length <= 14, `got ${PLANTS.length}`)
     assert.deepEqual([...new Set(PLANTS.map((p) => p.file))].sort(), scriptFiles())
     assert.deepEqual([...new Set(PLANTS.map((p) => p.kind))].sort(), ['crash', 'rule'])

@@ -7,7 +7,8 @@ import { actionList, MORE_TEXT, NOTE_SLIDERS, SIZE_KEYS, AUTO_RULES_RESIZER_TEXT
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 import { FUZZ_PUZZLES, puzzleByName } from './puzzle-set.mjs'
-import { scriptFiles } from '../../sync-lib.js'
+import { libBlockNames, scriptFiles } from '../../sync-lib.js'
+import { readFileSync } from 'node:fs'
 
 // What each real kind declares, by name.
 const KIND_SCRIPTS = Object.fromEntries(KINDS.map((k) => [k.kind, k.scripts]))
@@ -1108,7 +1109,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     assert.equal(stepOf('text anywhere defaults', false), 'Text Anywhere dialog: Restore defaults Cancel')
   })
 
-  it('an error log action presses Copy error log or Clear in the dialog of each of the six scripts', async () => {
+  it('an error log action presses Copy error log or Clear in the dialog of each script with a settings dialog', async () => {
     const seen = new Set()
     for (const a of kindOf('error log')) {
       const [, script, clear] = calls((await runOn(a)).log, 'errorLogButton')[0]
@@ -1119,7 +1120,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     assert.equal(stepOf('error log', [0, true]), 'Color by Digit dialog: Clear error log')
   })
 
-  it('every script word an action hands the env names a settings dialog of live/scripts.mjs, and the six dialogs are the six scripts', async () => {
+  it('every script word an action hands the env names a settings dialog of live/scripts.mjs, and the dialogs are every script that has one', async () => {
     const words = new Set()
     for (const kind of ['error log', 'color by digit defaults', 'text anywhere defaults', ...TEXT_SCRIPTS.map(([, , , script]) => `${script} settings text`)]) {
       for (const a of kindOf(kind)) {
@@ -1130,7 +1131,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     const dialogs = SETTINGS_SCRIPTS.map(({ entry }) => entry.toLowerCase())
     assert.deepEqual([...words].filter((w) => !dialogs.includes(w)), [], 'a word that is no dialog\'s entry')
     assert.deepEqual([...words].sort(), [...dialogs].sort(), 'every dialog is named by some action')
-    assert.deepEqual(SETTINGS_SCRIPTS.map(({ file }) => file).sort(), scriptFiles().sort())
+    assert.deepEqual(SETTINGS_SCRIPTS.map(({ file }) => file).sort(), scriptFiles().filter((file) => libBlockNames(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')).includes('settings-dialog')).sort())
   })
 
   it('a note color preset action picks a preset of the Text color pulldown, then Save or Cancel', async () => {
@@ -1389,9 +1390,9 @@ describe('a reload drawn after the settings actions (#936)', () => {
   })
 
   it('without the option the lists are the ones origin/main drew (the digests were taken there)', () => {
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '4cf41d46238aee4d86583085f731ebb9f91d28e2')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '6b7a39319437519019365b060ef5c10ecb87e719')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '4cf41d46238aee4d86583085f731ebb9f91d28e2')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), 'e641203926b58e9f8d3bc412249597244753d7b8')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '8507756869c27e724cd1e8e8884b60b7db860397')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), 'e641203926b58e9f8d3bc412249597244753d7b8')
   })
 
   it('without the option a failure shrinks along the path it did on origin/main, so a printed path still replays', () => {

@@ -133,14 +133,14 @@ returns with the dialog at rest) test the harness itself, not a script, and are 
 Every top-level attack suite is `live/attacks-*.live.mjs`, and each attack number belongs to one of them (`test/live-homes.test.mjs` checks both).
 `live/attacks-sudokupad.live.mjs` (attacks 49-56, things a player does to SudokuPad) and `live/attacks-script-clash.live.mjs`
 (attacks 57-61, scripts set against each other) are the fixed "try to break it" tests of #590, `live/attacks-replay.live.mjs` is attack 65 (SudokuPad's replay tool),
-and the rest of `live/attacks-*.live.mjs` are #628's: all six scripts on one page
+and the rest of `live/attacks-*.live.mjs` are #628's: every SudokuPad script on one page
 (`live/all-scripts.mjs`), each test named for its attack number, checking the crash signals (a skip line, a page error, a console
 error, the notice bar) and what a player expects to see. The ones for one script's own gestures are in `live/<script name>/`.
 
 - A test that finds a bug on main is marked `{ todo: '#<bug>' }` with a filed `bug` ticket, so the suite stays green; the fix
   PR removes the mark.
 - Headless Chromium has no zoom keys, so attack 54 sets the page's CSS size and pixel ratio, which is what zoom changes.
-- Attack 56 makes every key the six scripts save under throw and leaves SudokuPad's own keys alone: SudokuPad's own saves throw
+- Attack 56 makes every key the scripts save under throw and leaves SudokuPad's own keys alone: SudokuPad's own saves throw
   uncaught errors on a page whose whole localStorage is blocked, with no script loaded.
 
 ## The recording
@@ -167,7 +167,7 @@ owns it; its header comment is the full rule.
 `live/puzzles.mjs` builds a puzzle as data (`puzzleData`: any grid size, boxes, givens, `overlays`, `foglight`, `metadata.bgimage`), turns it into
 an id with the page's own compression (`puzzleIdFor`) and opens it by that id in the same tab (`openPuzzleId`); the page document is
 served from the recording whatever the path, so no new recording is needed. Give every built puzzle its own `id`: an inline `scl` puzzle has none
-and SudokuPad then saves its progress under `progress_undefined`, shared by every such puzzle. `installAll` runs all six scripts at
+and SudokuPad then saves its progress under `progress_undefined`, shared by every such puzzle. `installAll` runs every SudokuPad script at
 `DOMContentLoaded` of every load, as a userscript manager does, and answers the requests the recording lacks for the solved dialog (two icons) and for Tag
 Manager with empty files. `loadInPlace(p, id)` loads a second puzzle in the same tab through the page's own loader, with no reload, and answers Tag Manager's second load, which leaves a page error otherwise. A history move (Back, Forward) or a second puzzle leaves the pen and replay tools off again, which `startWithTools` and
 `resumeAfterHistory` turn on.
@@ -183,7 +183,7 @@ instead of waiting for Start Puzzle (#1212, `docs/research/sudokupad-already-sol
 
 ## The fuzz run
 
-`npm run test:fuzz` (#593, from #590) tries to break the six scripts with random sequences of what a user does, on real SudokuPad
+`npm run test:fuzz` (#593, from #590) tries to break the SudokuPad scripts with random sequences of what a user does, on real SudokuPad
 (`live/fuzz/`): fast-check generates a list of actions, each list runs on a page of its own with every script installed the way a userscript
 manager does, and the run fails on a crash signal. It runs for 2 minutes. It is not in `npm test`, `npm run test:live` or `land.testcmd`.
 
@@ -287,12 +287,12 @@ npm run fuzz:plants -- [--seeds <k>] [--budget <seconds per hunt>] [--seed <firs
 - **Replay check**: each catch is run again from its own path, and the table says how many did not fail again. A failure that depends on timing may not repeat.
 - **One line per run** prints as it finishes, so a killed run keeps what it found; run it under `job-run`. A failed hunt's line ends with its `replay:` command, and a
   failure that is not the plant's (a bug the shipped scripts already have) prints its error too: the table counts it only as a miss.
-- **The plants** (`plants.mjs`) are 12 one-line bugs, each `{ id, file, kind, bug, find, replace, expect }` (`bug` says it in words): `find` and `replace` are applied to the text of the script read
+- **The plants** (`plants.mjs`) are 13 one-line bugs, each `{ id, file, kind, bug, find, replace, expect }` (`bug` says it in words): `find` and `replace` are applied to the text of the script read
   from disk and injected by `installAll`, so the root `*.user.js` never hold a bug. A `find` that matches anywhere but once fails the run before any page opens
   (`plants.test.mjs` checks every plant against the shipped scripts in `npm test`). `kind` is `rule` or `crash`; `expect` matches the failure message that counts as a catch (a crash plant names its own error text), so a
   failure the real scripts already have (it prints as "other failure") is not scored.
 - **The budget** is 60 seconds a plant on each of 5 seeds, each hunt over the whole puzzle set (#679), plus a short shrink of each
-  catch for the replay check. A hunt ends at its first failure, so the 12 plants take about 45 minutes per configuration on one
+  catch for the replay check. A hunt ends at its first failure, so the 13 plants take about 50 minutes per configuration on one
   core and one Chromium (the third run in `docs/research/tooling/fuzz-planted-bugs.md` took 2 h 08 min for three).
 - **A miss** is read for its likely reason: no rule sees it, no action reaches it, the board is too empty, or timing. Add a plant by adding an entry to `plants.mjs`.
 - **Replaying a catch**: the per-run line's `replay:` command, `npm run test:fuzz -- --seed <n> --path <path> --plant <id> [--config <name>]`, replays that one list with the plant in.
@@ -338,17 +338,17 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
   mutants. A mutant is an edit of the script's text in memory, so the root `*.user.js` never change. Its id,
   `mutant:<file>:<start>-<end>:<family>`, works as `--plant <id>` of `npm run test:fuzz`, so a catch replays like a plant's; it
   names an offset, so it stops matching when the script changes.
-- **Only code a fuzz run reached.** The run first fuzzes the shipped scripts with coverage for `--coverage-runs` (40) action lists, and samples only mutants whose code ran: the edit, or for an `&&` / `||` swap the whole expression, since V8 counts the operator with its right-hand side. The sample is `--per-script` (30) mutants per script (the ticket's "30-50" read per script, so 180 in all; `--file` takes a script's short name, as `--focus` does), seeded
+- **Only code a fuzz run reached.** The run first fuzzes the shipped scripts with coverage for `--coverage-runs` (40) action lists, and samples only mutants whose code ran: the edit, or for an `&&` / `||` swap the whole expression, since V8 counts the operator with its right-hand side. The sample is `--per-script` (30) mutants per script (the ticket's "30-50" read per script, so 210 in all over seven scripts; `--file` takes a script's short name, as `--focus` does), seeded
   by `--sample-seed` (723) and drawn from the code that coverage hunt ran, each family in turn so no family fills it.
 - **Each mutant** is opened once first: one that crashes the page when it loads is a *load error*. Then it is fuzzed on `--seeds` (2) seeds for `--budget` (30) seconds each, over the whole puzzle set. Any failure catches it,
   since no message belongs to a mutant. A mutant no seed caught whose changed code (judged as above) ran in none of its hunts is *unreachable*: the hunts did not reach it, which is a shortfall of a short budget as much as of the actions, so read it as a lower bound on the misses; one whose code ran is *missed*. Each catch is replayed from its own path, and the run says how many did not repeat.
 - **The table** per script (`mutants-stats.mjs`): per family and in total, the mutants, how many were caught, missed, unreachable or load errors, the seeds that caught the fuzzed ones, and the median time to catch (a miss counts as slower than any catch).
-  Worst case it is (scripts x mutants x seeds x budget): the default 6 x 30 x 2 x 30 s is 3 hours of hunting; `--file` runs one script.
+  Worst case it is (scripts x mutants x seeds x budget): the default 7 x 30 x 2 x 30 s is 3.5 hours of hunting; `--file` runs one script.
 
 ## The pull-request fuzz
 
 `.github/workflows/fuzz-pr.yml` (#724) fuzzes a pull request for 5 minutes (`npm run test:fuzz -- --minutes 5 --shrink-minutes 3`), so a bug a change adds shows on the pull request and not in the nightly the morning after.
-It runs on a `pull_request` whose paths are one of the six `*.user.js` (not `draw-tool.user.js`), `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `sync-lib.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
+It runs on a `pull_request` whose paths are a SudokuPad script's `*.user.js` (not `draw-tool.user.js`), `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `sync-lib.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
 A change under `live/fuzz/` also runs `npm run test:fuzz:smoke` after the fuzz (the `harness` step reads the diff against the base), since the harness's own unit tests run on a fake page and the smoke is its test on the real one. A change under `live/fuzz/` alone fuzzes with no `--focus`, as a change to `lib/` does.
 
 - **It is advisory** (#1030). Main has no branch protection, so it is no required check: a red run is read, not waited on, and a merge does not wait for the 5 minutes. Three of the pull requests merged before this ruling were merged red.
