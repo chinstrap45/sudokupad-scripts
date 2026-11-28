@@ -118,7 +118,7 @@
   #switcher { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 50; background: #111; color: #fff; border-radius: 22px;
     padding: 6px 8px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .45); border: 2px dashed #f5b400; }
   #switcher button { background: #333; color: #fff; border: 0; border-radius: 50%; width: 28px; height: 28px; }
-  #switcher span { min-width: 250px; text-align: center; font-weight: 600; }
+  #switcher span { min-width: 330px; text-align: center; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -135,6 +135,7 @@
       <button class="icon" title="SudokuPad's own (inert)">&#9776;</button>
       <button class="icon" title="SudokuPad's own (inert)">&#9881;</button>
     </div>
+    <div id="slot-strip"></div>
     <div id="controls"></div>
     <div id="slot-panel" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
   </div>
@@ -149,7 +150,8 @@
 const VARIANTS = {
   A: { name: 'Button and dialog', cursor: 'outline', attrib: 'off' },
   B: { name: 'Bar above the board', cursor: 'pointer', attrib: 'off' },
-  C: { name: 'Panel with people and a log', cursor: 'badge', attrib: 'dot' }
+  C: { name: 'Panel with people and a log', cursor: 'badge', attrib: 'dot' },
+  D: { name: 'A, with a strip of names once in a room', cursor: 'outline', attrib: 'tint' }
 }
 const GIVENS = ['53..7....', '6..195...', '.98....6.', '8...6...3', '4..8.3..1', '7...2...6', '.6....28.', '...419..5', '....8..79']
 const SOLUTION = ['534678912', '672195348', '198342567', '859761423', '426853791', '713924856', '961537284', '287419635', '345286179']
@@ -246,7 +248,7 @@ const ACTIONS = {
   'open' () {
     const n = document.querySelector('#app input[data-name]'); if (n && n.value.trim()) me().name = n.value.trim()
     openRoom()
-    if (S.variant === 'A') S.ui.dialog = 'room'
+    if ('AD'.includes(S.variant)) S.ui.dialog = 'room'
     if (S.variant === 'B') { copyLink(); toast('Room open. Link copied: send it to a friend') }
   },
   'join' () {
@@ -286,7 +288,7 @@ const ACTIONS = {
 function arrive () {
   const p = me()
   if (!S.room || inRoom(p) || p.declined || p.notice) return
-  if (S.variant === 'A') S.ui.dialog = 'join'
+  if ('AD'.includes(S.variant)) S.ui.dialog = 'join'
   if (S.variant === 'B') { join(p); toast(`You joined the room as ${p.name}. Click your name to change it`) }
 }
 function copyLink () { try { navigator.clipboard.writeText(LINK).catch(() => {}) } catch (e) {} }
@@ -350,6 +352,7 @@ function renderBoard () {
       let ink = ''
       const by = cell.by && S.room && inRoom(p) ? S.people[cell.by] : null
       if (by && attribStyle() === 'ink') ink = ` style="color:${by.color}"`
+      if (by && attribStyle() === 'tint') inner += `<span class="cur-tint" style="--pc:${by.color};opacity:.22" title="${esc(by.name)}"></span>`
       if (by && attribStyle() === 'dot') inner += `<span class="who" style="background:${by.color}" title="${esc(by.name)}"></span>`
       for (const o of others) {
         if (o.sel[0] !== r || o.sel[1] !== c) continue
@@ -426,6 +429,15 @@ function renderA () {
   $('slot-dialog').innerHTML = d ? `<div id="overlay"><div class="dialog">${d}</div></div>` : ''
 }
 
+// Variant D: A's button and dialogs; once in a room a strip of names appears under the top bar.
+function renderD () {
+  renderA()
+  const p = me()
+  if (!S.room || !inRoom(p)) return
+  const chips = members().map(m => `<span class="chip${m.state === 'dropped' ? ' gone' : ''}">${dot(m, m.state === 'dropped')}${esc(m.name)}${m.id === p.id ? ' (you)' : ''}${m.state === 'dropped' ? ' …' : ''}</span>`).join('')
+  $('slot-strip').innerHTML = `<div id="roombar" class="${p.state === 'dropped' ? 'off' : ''}">${chips}<span class="grow"></span><button class="sp-btn" data-act="copy">Copy link</button></div>`
+}
+
 // Variant B: a bar above the board, always visible; no dialogs, no End.
 function renderB () {
   const p = me()
@@ -497,7 +509,7 @@ function renderDirector () {
     <h2>How the others show on the grid</h2>
     ${b('outline + name', 'cursor', 'outline', cursorStyle() === 'outline')}${b('mouse pointer', 'cursor', 'pointer', cursorStyle() === 'pointer')}${b('tint + initials', 'cursor', 'badge', cursorStyle() === 'badge')}
     <h2>Who entered what</h2>
-    ${b('not shown', 'attrib', 'off', attribStyle() === 'off')}${b('corner dot', 'attrib', 'dot', attribStyle() === 'dot')}${b('digit in their color', 'attrib', 'ink', attribStyle() === 'ink')}
+    ${b('not shown', 'attrib', 'off', attribStyle() === 'off')}${b('corner dot', 'attrib', 'dot', attribStyle() === 'dot')}${b('digit in their color', 'attrib', 'ink', attribStyle() === 'ink')}${b('cell tinted', 'attrib', 'tint', attribStyle() === 'tint')}
     <h2>State</h2>${b('reset', 'reset', '')}
     <pre>${esc(JSON.stringify({
       variant: S.variant,
@@ -511,8 +523,8 @@ function render (fromTick) {
   renderBoard()
   // A tick must not rebuild a field someone is typing in.
   if (fromTick && document.activeElement && document.activeElement.matches('#app input')) return
-  $('slot-btn').innerHTML = ''; $('slot-bar').innerHTML = ''; $('slot-panel').innerHTML = ''; $('slot-dialog').innerHTML = ''
-  ;({ A: renderA, B: renderB, C: renderC })[S.variant]()
+  $('slot-btn').innerHTML = ''; $('slot-bar').innerHTML = ''; $('slot-strip').innerHTML = ''; $('slot-panel').innerHTML = ''; $('slot-dialog').innerHTML = ''
+  ;({ A: renderA, B: renderB, C: renderC, D: renderD })[S.variant]()
   renderToasts()
   renderDirector()
   $('vlabel').textContent = `${S.variant} (${VARIANTS[S.variant].name})`
