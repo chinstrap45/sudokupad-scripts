@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.12
+// @version      0.27.13
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.12'
+  const VERSION = '0.27.13'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1308,11 +1308,36 @@
   const readCellColor = (key) => readRootColor(`--cell-color-${key}`)
   /* eslint-enable no-unused-vars */
   // </lib:palette>
+  // <lib:press-claim>
+  // Generated from lib/press-claim.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // A layer that takes the next press off the grid (a menu a press only closes, edit mode) holds this marker on `<html>` while it is open.
+  // The value counts the holders, so two open layers do not clear each other's marker, and it lives on the page so every script's copy of this module shares it.
+  // A listener that would act on that press (Pen Tool Extras' erase and mark fallback) stands down while it is set.
+  const PRESS_CLAIM_ATTRIBUTE = 'data-sudokupad-scripts-press-claimed'
+
+  const pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0
+
+  const pressIsClaimed = () => pressClaimCount() > 0
+
+  function claimPress () {
+    document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, pressClaimCount() + 1)
+    let held = true
+    return () => {
+      if (!held) return
+      held = false
+      const left = pressClaimCount() - 1
+      if (left > 0) document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, left)
+      else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE)
+    }
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:press-claim>
   // <lib:color-picker>
   // Generated from lib/color-picker.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // A script that copies in settings-dialog as well has a second `global` naming DIALOG_PURPLE, which the linter calls a redeclaration.
-  /* global PEN_COLOR_NUMBERS, escapeHtml, DIALOG_PURPLE, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
+  /* global PEN_COLOR_NUMBERS, escapeHtml, DIALOG_PURPLE, PRIMARY_BUTTON, claimPress */ // eslint-disable-line no-redeclare
   // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
   const HOLD_TO_EDIT_MS = 1000
   // A press that slides more than this many px off where it began is no longer a hold.
@@ -1410,8 +1435,11 @@
     // SudokuPad keeps one panel element and swaps its `tool-<name>` class for the next tool's, so a class watcher ends edit mode when the panel stops being this tool's.
     let leaveWatch = null
     let editPanel = null
+    let releasePress = null
 
     function exit () {
+      releasePress?.()
+      releasePress = null
       if (leaveWatch) leaveWatch.disconnect()
       leaveWatch = null
       editPanel.classList.remove(editing)
@@ -1430,6 +1458,7 @@
       })
       panel.classList.add(editing)
       editPanel = panel
+      releasePress = claimPress()
       buttons.forEach((button, i) => {
         const n = PEN_COLOR_NUMBERS[i]
         button.insertAdjacentHTML('beforebegin', `<div class="${pickerClass}" data-key="${n}"><input type="color" data-key="${n}" value="${escapeHtml(colorOf(String(n)))}"></div>`)
@@ -2920,6 +2949,8 @@
   // The menu after a pick, fading out: no longer the open menu, so a click on the arrow or the button opens a new one.
   let leavingMenu = null
   let menuTimer = null
+  // The open menu claims the press that would only close it, so Pen Tool Extras does not erase or mark under it.
+  let releaseMenuPress = null
 
   const dropLeavingMenu = () => {
     clearTimeout(menuTimer)
@@ -2929,6 +2960,8 @@
   }
   const closeMenu = () => {
     dropLeavingMenu()
+    releaseMenuPress?.()
+    releaseMenuPress = null
     menu?.remove()
     menu = null
   }
@@ -2940,6 +2973,8 @@
     const leaving = menu
     leavingMenu = leaving
     menu = null
+    releaseMenuPress?.()
+    releaseMenuPress = null
     pickedRow.style.background = ACTIVE_FILL
     menuTimer = setTimeout(() => {
       leaving.classList.add(`${CLASS_PREFIX}closing`)
@@ -2960,6 +2995,7 @@
       'box-shadow:0 10px 30px rgba(30,20,60,.28),0 0 0 1px rgba(0,0,0,.08);font:14px/1.2 sans-serif;text-align:left;user-select:none'
     menu.innerHTML = renderMenu(loadState(), paletteKeyColor, mode)
     document.body.appendChild(menu)
+    releaseMenuPress = claimPress()
     const rect = button.getBoundingClientRect()
     const left = Math.min(Math.max(rect.right - menu.offsetWidth + 8, 4), window.innerWidth - menu.offsetWidth - 4)
     menu.style.left = `${Math.max(left, 0)}px`
