@@ -266,7 +266,10 @@ const ACTIONS = {
   'view' (arg) { S.me = arg; S.ui = { dialog: null, editName: false }; S.toasts = []; arrive() },
   'sim-join' (arg) { join(S.people[arg]) },
   'sim-leave' (arg) { leave(S.people[arg]) },
-  'sim-drop' (arg) { const p = S.people[arg]; p.state = 'dropped'; announce(`${p.name} lost connection`, p.id) },
+  'sim-drop' (arg) {
+    const p = S.people[arg]; p.state = 'dropped'; announce(`${p.name} lost connection`, p.id)
+    if (p.id === S.me) toast('Connection lost. What you enter stays here and is sent when you are back')
+  },
   'sim-back' (arg) {
     const p = S.people[arg]; p.state = 'in'; announce(`${p.name} is back`, p.id)
     if (p.id === S.me) toast('Back in the room. What the others entered meanwhile is on the grid')
@@ -436,7 +439,7 @@ function renderB () {
       }
       return `<span class="chip${m.state === 'dropped' ? ' gone' : ''}">${dot(m, m.state === 'dropped')}${esc(m.name)}${m.state === 'dropped' ? ' …' : ''}</span>`
     }).join('')
-    const msg = p.state === 'dropped' ? 'Reconnecting… your entries are sent when you are back' : ''
+    const msg = p.state === 'dropped' ? 'Reconnecting…' : ''
     html = `<div id="roombar" class="${p.state === 'dropped' ? 'off' : ''}">${chips}<span class="msg grow">${msg}</span>
       ${p.state === 'dropped' ? '' : '<button class="sp-btn" data-act="copy">Copy link</button>'}<button class="sp-btn plain" data-act="leave">Leave</button></div>`
   } else if (S.room) {
