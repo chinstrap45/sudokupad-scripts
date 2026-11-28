@@ -187,13 +187,13 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     await closeDialogWith(p, 'Cancel', EDITOR)
   })
 
-  it('Copy settings then Paste settings in a fresh page restores the colors, size, opacity, their panel boxes, outline, box color, frame and font, and carries nothing else', async () => {
+  it('Copy settings then Paste settings in a fresh page restores the colors, size, opacity, their slider boxes, outline, box color, frame and font, and carries nothing else', async () => {
     await read(p, (values) => Object.entries(values).forEach(([key, value]) => Framework.setData(key, value)), { [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OPACITY_SHOWN_KEY]: false, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
     await p.click(SETTINGS_BUTTON)
     await actButton(p, 'copy-settings').click()
     await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
     const copied = await p.evaluate(() => navigator.clipboard.readText())
-    assert.deepEqual(Object.keys(JSON.parse(copied)).sort(), [BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OPACITY_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, SIZE_SHOWN_KEY, WIDTH_KEY], 'colors, size, opacity, their panel boxes, outline, box color, frame and font only')
+    assert.deepEqual(Object.keys(JSON.parse(copied)).sort(), [BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OPACITY_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, SIZE_SHOWN_KEY, WIDTH_KEY], 'colors, size, opacity, their slider boxes, outline, box color, frame and font only')
     await closeDialogWith(p, 'Cancel', EDITOR)
     await read(p, (key) => Framework.removeData(key), OPACITY_SHOWN_KEY)
 

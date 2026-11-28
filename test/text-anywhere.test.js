@@ -673,7 +673,7 @@ test('a Darker page preset the palette lacks, or an unknown one, throws', () => 
   assert.throws(() => noteColorSet('nope', [], () => undefined, () => undefined), /not a preset/)
 })
 
-test('Copy settings holds the colors, size, opacity, their panel boxes, outline, box color, frame and font, defaults included, and no notes, color pick or background', () => {
+test('Copy settings holds the colors, size, opacity, their slider boxes, outline, box color, frame and font, defaults included, and no notes, color pick or background', () => {
   const copied = JSON.parse(copiedSettings(fakeStore({ [COLORS_KEY]: hexes('#112233'), [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed', [COLOR_KEY]: 4, [NOTES_PREFIX + 'x']: [] })))
   assert.deepEqual(copied, { [COLORS_KEY]: hexes('#112233'), [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [SIZE_SHOWN_KEY]: true, [OPACITY_SHOWN_KEY]: true, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
 })
@@ -696,7 +696,7 @@ test('a pasted size or opacity that is off its slider is skipped, and a pasted o
   assert.equal(readers[OPACITY_KEY]('x'), undefined)
   assert.equal(readers[OUTLINE_KEY]('nope'), DEFAULT_OUTLINE)
   assert.equal(readers[BOX_KEY]('nope'), DEFAULT_BOX_COLOR)
-  assert.equal(readers[SIZE_SHOWN_KEY]('nope'), undefined, 'a panel box that is no boolean is refused')
+  assert.equal(readers[SIZE_SHOWN_KEY]('nope'), undefined, 'a slider box that is no boolean is refused')
   assert.equal(readers[OPACITY_SHOWN_KEY](false), false)
   assert.equal(readers[FRAME_KEY]('nope'), false)
   assert.equal(readers[FRAME_KEY](true), true)
@@ -711,7 +711,7 @@ test('changedRows lists the rows whose draft differs from the value in force', (
   assert.deepEqual(changedRows(LOOKS, { ...now, width: 9, opacity: 0.5 }, now).map((row) => row.name), ['width', 'opacity'], 'a restored size and opacity are Save\'s too')
 })
 
-test('a slider\'s panel box is saved as a boolean and reads shown when nothing usable is saved', () => {
+test('a slider\'s slider box is saved as a boolean and reads shown when nothing usable is saved', () => {
   assert.equal(readLooks(fakeStore({})).sizeShown, true)
   const saved = fakeStore({ [SIZE_SHOWN_KEY]: false, [OPACITY_SHOWN_KEY]: 'no' })
   const looks = readLooks(saved)
@@ -1988,7 +1988,7 @@ test('Copy settings carries the saved preset id with the colors, and Paste keeps
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ [COLORS_KEY]: { ...colors, preset: 'nope' } })))[COLORS_KEY], hexes('#112233'), 'and so is one saved that way')
 })
 
-test('the dialog defaults are the default of every look, the sliders\' size and opacity and their panel boxes included', () => {
+test('the dialog defaults are the default of every look, the sliders\' size and opacity and their slider boxes included', () => {
   assert.deepEqual(dialogDefaults(), { width: DEFAULT_WIDTH, opacity: DEFAULT_OPACITY, sizeShown: true, opacityShown: true, outline: 'medium', boxColor: 'page', frame: false, noteFont: 'proportional' })
 })
 

@@ -347,8 +347,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
 
   // The plant removes the size slider while the panel stays on the page, so showPanelValues throws. The SudokuPad guard holds the throw and
   // turns the feature it ran under off, with one warning; a page error it still lets through is taken out of `errors`. Either shows the plant took.
-  // The panel's redraw reads the Clear all button's element; a hidden slider is no failure (a settings box can hide one), so the plant removes the button.
-  const plantRedrawFailure = () => p.evaluate(() => document.querySelector('.text-anywhere-clear').remove())
+  const plantRedrawFailure = () => p.evaluate((slider) => document.querySelector(slider).remove(), textAnywhere.SIZE_SLIDER)
   const planted = (first, warnedBefore) => {
     const raised = errors.splice(first)
     const held = warnings.slice(warnedBefore).some((w) => /skipped because SudokuPad changed/.test(w))

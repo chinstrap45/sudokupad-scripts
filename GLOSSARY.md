@@ -33,7 +33,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **refused write** — a save the browser refuses because `localStorage` is full (`QuotaExceededError`). It is the browser's doing,
   not a SudokuPad change, so it turns no feature off.
 - **Restore defaults** — a settings dialog's button that sets the **draft** of every setting the dialog holds back to its default
-  and saves nothing. Text Anywhere's also takes the panel's Size and Opacity sliders, which Save then applies.
+  and saves nothing. Text Anywhere's also takes the dialog's Size and Opacity sliders and ticks both **slider boxes**, which Save
+  then applies.
 - **settings entry** — the row a script adds to SudokuPad's own settings dialog, in the **settings group** Experimental, that
   opens the script's dialog.
 - **skip line** — the console line a script logs when a **feature** turns itself off:
@@ -160,7 +161,7 @@ Behavior: `docs/pen-tool-extras.md`.
 - **pen page** — one of the three lists of nine pens: page 1 SudokuPad's own, page 2 dashed and page 3 **arrow lines**, all in the
   same nine colors.
 - **pen panel sliders** — Thickness and Opacity, in the pen tool's panel under the **controls row**. Each has a **slider box** in
-  the dialog that takes it out of the panel.
+  the dialog that takes it out of the panel. Text Anywhere's panel has the same for its Size and Opacity sliders.
 - **Pen Tool Extras** — the script `pen-tool-extras.user.js`. It adds customizable **pen colors**, the dashed and arrow **pen
   pages**, and marks at cell centers, on cell edges and at grid corners to SudokuPad's pen tool.
 - **reverse character** — see **direction character**.

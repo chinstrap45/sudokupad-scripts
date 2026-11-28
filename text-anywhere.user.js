@@ -193,7 +193,7 @@
   const WIDTH_KEY = KEY_PREFIX + 'width'
   const OUTLINE_KEY = KEY_PREFIX + 'outline'
   const OPACITY_KEY = KEY_PREFIX + 'opacity'
-  // Whether each slider shows in the panel, as Pen Tool Extras' "Slider in panel" boxes.
+  // The slider boxes: whether each slider shows in the panel, as Pen Tool Extras' "Slider in panel" boxes.
   const SIZE_SHOWN_KEY = KEY_PREFIX + 'sizeShown'
   const OPACITY_SHOWN_KEY = KEY_PREFIX + 'opacityShown'
   const BACKGROUND_KEY = KEY_PREFIX + 'background'
@@ -1370,7 +1370,7 @@
 
   // Each look setting is one row: its stored `key`, `read` (the one reader, saved or pasted; undefined refuses the value, and the row's fallback stands for a saved one).
   // A reader that never refuses reads a bad paste as a value on purpose.
-  // `redraws` marks the looks whose change draws the notes again; `shows` the panel boxes, which change which slider rows the panel has; the others are the sliders' values.
+  // `redraws` marks the looks whose change draws the notes again; `shows` the slider boxes, which change which slider rows the panel has; the others are the sliders' values.
   // An invalid pasted outline reads as Thick, box color as Page and frame as off, so none is counted as skipped; a font is read the same way.
   const lookRowOf = (name, key, read, extra) => ({ name, key, read, fallback: read(undefined), ...extra })
   const LOOKS = [
@@ -1392,7 +1392,7 @@
   const readLooks = (store, looks = LOOKS) => readTable(looks, store)
   const dialogDefaults = () => tableDefaults(LOOKS)
 
-  // Copy and Paste carry the colors, size, opacity, their panel boxes, outline, box color, frame and font, and not the notes, the color picked or the background button.
+  // Copy and Paste carry the colors, size, opacity, their slider boxes, outline, box color, frame and font, and not the notes, the color picked or the background button.
   const READERS = { [COLORS_KEY]: (data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) }
 
   const copiedSettings = (store, looks = LOOKS) => copiedSettingsWithColors(looks, store, COLORS_KEY, NOTE_PRESETS)
@@ -3149,10 +3149,11 @@
   }
 
   // A hidden slider keeps an empty row so the other keeps its place.
-  const sliderRowsMarkup = () => sliderRowMarkup(SLIDER_ROW_CLASS, look.sizeShown, { id: SIZE_SLIDER, label: SIZE_LABEL, range: WIDTH_RANGE, value: look.width }) +
-    sliderRowMarkup(SLIDER_ROW_CLASS, look.opacityShown, { id: OPACITY_SLIDER, label: OPACITY_LABEL, range: OPACITY_RANGE, value: look.opacity })
+  const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS)
+    .map(([id, { name, shown, label, range }]) => sliderRowMarkup(SLIDER_ROW_CLASS, look[shown], { id, label, range, value: look[name] })).join('')
 
   function showSliderRows () {
+    // A paste while another tool is current has no panel on the page.
     const sliderRows = document.querySelector(`.${SLIDER_ROWS_CLASS}`)
     if (sliderRows) sliderRows.innerHTML = sliderRowsMarkup()
   }
@@ -3201,10 +3202,9 @@
     const looks = panelValues()
     unmarkColor()
     if (looks.color !== null) keypad().querySelector(`button[data-key="${looks.color}"]`).classList.add('current')
-    const size = document.getElementById(SIZE_SLIDER)
-    const opacity = document.getElementById(OPACITY_SLIDER)
-    if (size) size.value = looks.width
-    if (opacity) opacity.value = looks.opacity
+    // A slider the dialog hid has no element; one shown and missing throws into the feature guard.
+    if (look.sizeShown) document.getElementById(SIZE_SLIDER).value = looks.width
+    if (look.opacityShown) document.getElementById(OPACITY_SLIDER).value = looks.opacity
     showBackground()
     const clear = document.querySelector(`.${CLEAR_CLASS}`)
     const label = selected.length ? DELETE_SELECTED_LABEL : CLEAR_LABEL
@@ -4013,11 +4013,13 @@
     }
   }
 
+  const dialogIsOpen = () => document.querySelector('.dialog') !== null
+
   function switchOnT (event) {
     const state = {
       tool: Framework.app.tool,
       letterMode: document.querySelector('.controls-main')?.classList.contains(LETTER_MODE_CLASS) === true,
-      dialogOpen: document.querySelector('.dialog') !== null,
+      dialogOpen: dialogIsOpen(),
       inField: typedIntoField(event)
     }
     if (!wantsTextTool(event, state)) return
@@ -4352,7 +4354,7 @@
 
   // With nothing selected a hold steps the next note's size. A dialog stops it, as Pen Tool Extras' thickness hold: a step behind this script's own dialog would be undone by its Save.
   const sizeHold = sliderKeyHold((hold) => {
-    if (textBox || drag || resizing || document.querySelector('.dialog')) return sizeHold.stop()
+    if (textBox || drag || resizing || dialogIsOpen()) return sizeHold.stop()
     const steps = heldSliderSteps(Date.now() - hold.start)
     if (steps > 0) stepSize(hold.direction, steps)
   })
