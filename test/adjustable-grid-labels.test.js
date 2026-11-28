@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, hoverBands, bandFill, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -330,4 +330,61 @@ test('drawnReach: a box with no thickness still counts, the furthest box on each
   assert.deepEqual(drawnReach([{ x: -1, y: -9, width: 100, height: 0 }], grid, 10), { top: 9, bottom: -39, left: 1, right: 49 })
   const boxes = [{ x: -5, y: -1, width: 70, height: 33 }, { x: -2, y: -8, width: 53, height: 20 }, { x: -1, y: 0, width: 66, height: 40 }]
   assert.deepEqual(drawnReach(boxes, grid, 10), { top: 8, bottom: 10, left: 5, right: 15 })
+})
+
+// The hover band: the label of the hovered cell's row and column on every side that is on, a rounded box a cell long less a small end inset each way,
+// and as deep as the side's labels' ink plus a margin each side.
+const bandsFor = (cell, sides) => hoverBands(cell, 64, placedFor(sides))
+const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
+
+test('hoverBands: one band per side that is on, none for a side that is off', () => {
+  assert.deepEqual(bandsFor({ row: 1, col: 1 }, ALL_SIDES).map((b) => b.side), ['top', 'bottom', 'left', 'right'])
+  assert.deepEqual(bandsFor({ row: 1, col: 1 }, { top: true, bottom: false, left: true, right: false }).map((b) => b.side), ['top', 'left'])
+  assert.deepEqual(bandsFor({ row: 1, col: 1 }, { top: false, bottom: false, left: false, right: false }), [])
+})
+
+test('hoverBands: a top band is its column\'s cell wide less the end inset, a left band its row\'s cell tall', () => {
+  const { top, left } = bySide(bandsFor({ row: 2, col: 1 }, ALL_SIDES))
+  const inset = 0.05 * 64
+  assert.equal(top.x, 64 + inset)
+  assert.equal(top.width, 64 - 2 * inset)
+  assert.equal(left.y, 128 + inset)
+  assert.equal(left.height, 64 - 2 * inset)
+})
+
+test('hoverBands: the band moves with the cell, a row only moving the left and right and a column only the top and bottom', () => {
+  const before = bySide(bandsFor({ row: 0, col: 0 }, ALL_SIDES))
+  const after = bySide(bandsFor({ row: 2, col: 0 }, ALL_SIDES))
+  assert.deepEqual(after.top, before.top)
+  assert.deepEqual(after.bottom, before.bottom)
+  assert.ok(Math.abs(after.left.y - before.left.y - 128) < 1e-9)
+  assert.ok(Math.abs(after.right.y - before.right.y - 128) < 1e-9)
+})
+
+test('hoverBands: a band is as deep as the label\'s ink with a margin each side, and encloses it', () => {
+  const placed = placedFor(ALL_SIDES)
+  const { top } = bySide(hoverBands({ row: 0, col: 0 }, 64, placed))
+  const label = placed.find((p) => p.side === 'top' && p.index === 0)
+  assert.equal(top.y, label.y - LOPSIDED_INK.ascent - 0.06 * 64)
+  assert.equal(top.height, LOPSIDED_INK.ascent + LOPSIDED_INK.descent + 2 * 0.06 * 64)
+})
+
+test('hoverBands: the bands of one side are as wide as that side\'s widest label, so a left column of bands lines up', () => {
+  const inkOf = (text) => ({ left: 0, right: text.length * 8, ascent: 10, descent: 0 })
+  const placed = labelPlacements({ rows: 11, cols: 11 }, { row: 1, col: 1 }, 64, ALL_SIDES, inkOf)
+  const one = bySide(hoverBands({ row: 5, col: 5 }, 64, placed)).left
+  const ten = bySide(hoverBands({ row: 10, col: 5 }, 64, placed)).left
+  assert.equal(one.x, ten.x)
+  assert.equal(one.width, ten.width)
+})
+
+test('hoverBands: a band has a radius, and a cell outside the grid has none', () => {
+  assert.ok(bandsFor({ row: 0, col: 0 }, ALL_SIDES).every((b) => b.radius > 0))
+  assert.deepEqual(bandsFor({ row: 3, col: 2 }, ALL_SIDES), [])
+  assert.deepEqual(bandsFor({ row: -1, col: -1 }, ALL_SIDES), [])
+})
+
+test('bandFill: the normal page\'s band is a soft dark one, Dark Page\'s a soft white one', () => {
+  assert.equal(bandFill(false), 'rgba(17, 24, 39, 0.2)')
+  assert.equal(bandFill(true), 'rgba(255, 255, 255, 0.3)')
 })

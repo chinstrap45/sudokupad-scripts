@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.2.4
+// @version      0.2.5
 // @author       ChinStrap
 // @description  Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.2.4'
+  const VERSION = '0.2.5'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1065,13 +1065,45 @@
     const across = (text, middle) => { const ink = inkOf(text); return { ink, x: middle - (ink.right - ink.left) / 2 } }
     const down = (text, middle) => { const ink = inkOf(text); return { ink, y: middle + (ink.ascent - ink.descent) / 2 } }
     const place = {
-      top: () => labels.cols.map((text, col) => { const { ink, x } = across(text, centre(col)); return { text, x, y: -offset('top') - ink.descent } }),
-      bottom: () => labels.cols.map((text, col) => { const { ink, x } = across(text, centre(col)); return { text, x, y: rows * cellSize + offset('bottom') + ink.ascent } }),
-      left: () => labels.rows.map((text, row) => { const { ink, y } = down(text, centre(row)); return { text, x: -offset('left') - ink.right, y } }),
-      right: () => labels.rows.map((text, row) => { const { ink, y } = down(text, centre(row)); return { text, x: cols * cellSize + offset('right') + ink.left, y } })
+      top: () => labels.cols.map((text, col) => { const { ink, x } = across(text, centre(col)); return { index: col, ink, text, x, y: -offset('top') - ink.descent } }),
+      bottom: () => labels.cols.map((text, col) => { const { ink, x } = across(text, centre(col)); return { index: col, ink, text, x, y: rows * cellSize + offset('bottom') + ink.ascent } }),
+      left: () => labels.rows.map((text, row) => { const { ink, y } = down(text, centre(row)); return { index: row, ink, text, x: -offset('left') - ink.right, y } }),
+      right: () => labels.rows.map((text, row) => { const { ink, y } = down(text, centre(row)); return { index: row, ink, text, x: cols * cellSize + offset('right') + ink.left, y } })
     }
     return SIDES.filter((side) => sides[side]).flatMap((side) => place[side]().map((label) => ({ side, ...label })))
   }
+
+  // The hover band, in cells: it stops short of its cell's edges by BAND_END_INSET along the line and stands BAND_DEPTH_MARGIN off the label's ink on each
+  // side of it, with corners rounded by BAND_RADIUS. Penpa Edit's 30px gutter has the same band (4px radius, 2px off each end, 3px off each side).
+  const BAND_END_INSET = 0.05
+  const BAND_DEPTH_MARGIN = 0.06
+  const BAND_RADIUS = 0.08
+
+  // The band behind each of the hovered cell's row and column labels in `placements` (`labelPlacements`' output, so only the sides that are on),
+  // as `{ side, x, y, width, height, radius }` in board units. A side's bands share one depth, from its labels' widest ink, so they line up.
+  // Computed here and nowhere else: the label band's depth is taken from here when it lands (#1282).
+  function hoverBands (cell, cellSize, placements) {
+    const inset = BAND_END_INSET * cellSize
+    const margin = BAND_DEPTH_MARGIN * cellSize
+    return SIDES.flatMap((side) => {
+      const onSide = placements.filter((placement) => placement.side === side)
+      const lengthwise = side === 'top' || side === 'bottom'
+      const mine = onSide.find((placement) => placement.index === (lengthwise ? cell.col : cell.row))
+      if (!mine) return []
+      // The depth runs along y for a top or bottom label and along x for a left or right one.
+      const near = (placement) => (lengthwise ? placement.y - placement.ink.ascent : placement.x - placement.ink.left)
+      const far = (placement) => (lengthwise ? placement.y + placement.ink.descent : placement.x + placement.ink.right)
+      const start = Math.min(...onSide.map(near)) - margin
+      const depth = Math.max(...onSide.map(far)) + margin - start
+      const along = mine.index * cellSize + inset
+      const length = cellSize - 2 * inset
+      const box = lengthwise ? { x: along, y: start, width: length, height: depth } : { x: start, y: along, width: depth, height: length }
+      return [{ side, ...box, radius: BAND_RADIUS * cellSize }]
+    })
+  }
+
+  const BAND_FILL = { normal: 'rgba(17, 24, 39, 0.2)', dark: 'rgba(255, 255, 255, 0.3)' }
+  const bandFill = (darkPage) => (darkPage ? BAND_FILL.dark : BAND_FILL.normal)
 
   // How far the boxes the puzzle draws (`{ x, y, width, height }` in board units) go past the grid's edge on each side, the grid being at 0,0 and `rows` by
   // `cols` cells of `cellSize`. Negative when they stop short of it; 0 for no boxes at all. An empty box has no place and counts for nothing.
@@ -1181,10 +1213,19 @@
         'app.puzzle.on': 'function'
       },
       onSkip: () => endPick?.()
+    },
+    // The band behind the hovered cell's row and column labels: a failure in it costs the band only, and the labels go on.
+    hover: {
+      label: 'hover band',
+      needs: {
+        'Framework.app.svgRenderer.getElem': 'function',
+        'Framework.app.svgRenderer.constructor.CellSize': 'number'
+      },
+      onSkip: () => stopHover()
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved, labels, settings: settingsEntry, pick } = guard.features
+  const { saved, labels, settings: settingsEntry, pick, hover } = guard.features
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const ROW_CLASS = `${CLASS_PREFIX}row`
@@ -1211,7 +1252,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, labelOf, r1c1OfRange, sideLabels, labelPlacements, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, labelOf, r1c1OfRange, sideLabels, labelPlacements, hoverBands, bandFill, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1220,6 +1261,8 @@
 
   let settings = DEFAULT_SETTINGS
   let app
+  // The labels as last drawn, which the hover band reads its boxes from.
+  let placed = []
   const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // SudokuPad's `clearAllLayers` on a puzzle load empties the group but leaves it in place; it is made again if anything removed it.
@@ -1275,7 +1318,8 @@
     const probe = document.createElementNS(SVG_NS, 'text')
     group.replaceChildren(probe)
     const inkOf = inkReader(probe)
-    group.replaceChildren(...labelPlacements({ rows, cols }, r1c1, renderer.constructor.CellSize, settings, inkOf, reach).map(({ text, x, y }) => {
+    placed = labelPlacements({ rows, cols }, r1c1, renderer.constructor.CellSize, settings, inkOf, reach)
+    group.replaceChildren(...placed.map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
@@ -1287,6 +1331,48 @@
     }))
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
+    hover.run(paintBands)
+  }
+
+  // The hover band: the pointer's cell on the board, and the bands behind that cell's labels, in the labels' own group so the labels are drawn over them.
+  const BAND_CLASS = `${CLASS_PREFIX}band`
+  // Dark Page sets this on the page; SudokuPad's own pages have none.
+  const DARK_PAGE_VAR = '--dark-page-color'
+  let hovered = null
+
+  function paintBands () {
+    const group = document.getElementById(GROUP_ID)
+    if (!group) return
+    group.querySelectorAll(`.${BAND_CLASS}`).forEach((band) => band.remove())
+    if (!hovered) return
+    const fill = bandFill(window.getComputedStyle(group).getPropertyValue(DARK_PAGE_VAR).trim() !== '')
+    const bands = hoverBands(hovered, Framework.app.svgRenderer.constructor.CellSize, placed).map(({ x, y, width, height, radius }) => {
+      const band = document.createElementNS(SVG_NS, 'rect')
+      band.setAttribute('class', BAND_CLASS)
+      for (const [name, value] of Object.entries({ x, y, width, height, rx: radius, ry: radius })) band.setAttribute(name, value)
+      band.style.fill = fill
+      band.style.pointerEvents = 'none'
+      return band
+    })
+    group.prepend(...bands)
+  }
+
+  const moveHover = (cell) => {
+    if (cell?.row === hovered?.row && cell?.col === hovered?.col) return
+    hovered = cell
+    paintBands()
+  }
+  // Both listeners only read the pointer: nothing is stopped, prevented or claimed, so a press goes where it went before.
+  const onHoverMove = hover.bind((event) => moveHover(Framework.app.svgRenderer.getElem().contains(event.target) ? cellUnder(event) : null), () => stopHover())
+  const onHoverOut = hover.bind((event) => { if (!event.relatedTarget) moveHover(null) }, () => stopHover())
+  const HOVER_LISTENERS = [['pointermove', onHoverMove], ['pointerout', onHoverOut]]
+  const HOVER_OPTIONS = { capture: true, passive: true }
+  // Added with the labels and removed with them, so none runs while they are off.
+  const startHover = () => HOVER_LISTENERS.forEach(([type, listener]) => window.addEventListener(type, listener, HOVER_OPTIONS))
+  function stopHover () {
+    HOVER_LISTENERS.forEach(([type, listener]) => window.removeEventListener(type, listener, HOVER_OPTIONS))
+    hovered = null
+    paintBands()
   }
 
   function applySettings (next) {
@@ -1297,6 +1383,7 @@
       // A puzzle not loaded yet has no `currentPuzzle`; its `progressloaded` draws.
       if (app.puzzle.currentPuzzle) draw()
     })
+    hover.run(() => (settings.show ? startHover() : stopHover()))
   }
 
   // SudokuPad fits the board to what it draws only on its own resize (docs/research/sudokupad-row-col-labels.md), so a saved change

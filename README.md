@@ -84,6 +84,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 - Row and column 1 are where SudokuPad's own labels would put them, read from SudokuPad each time the labels are drawn. On a puzzle
   with a ring of clue cells round the sudoku that is the sudoku's first row and column, unless a cage or a solution digit reaches
   the ring. The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on, so every cell has a name.
+- With the pointer over a cell, a soft band sits behind that cell's row and column numbers on every side that shows them, so a cell's place reads at a glance.
 - While its numbers show, SudokuPad's own labels are hidden by a style rule; SudokuPad's setting is never changed.
 - SudokuPad makes room for the numbers round the grid, as it does above for its own labels, so the board is a little smaller than
   with no labels.

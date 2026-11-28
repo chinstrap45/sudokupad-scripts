@@ -40,6 +40,12 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
 - **Look**: the font size the settings give, a percent of SudokuPad's own label size, `0.9rem` (14.4 units on a cell of 64), in
   the board's font, and `fill: currentColor`, the board's text color, which is what SudokuPad's labels compute to. With Dark Page
   the board's box stays white, so the labels stay black on it.
+- **Hover band**: while the pointer is over a cell, a rounded band sits behind that cell's row and column labels on every side that is on:
+  `rgba(17, 24, 39, .20)`, or `rgba(255, 255, 255, .30)` while Dark Page's `--dark-page-color` is set on the page. A band is a cell long less 5% of a cell at each end,
+  and as deep as its side's labels' ink plus 6% of a cell each side; it is a `rect` in the label group, drawn before the numbers, so the numbers keep their color and
+  weight, and takes no pointer. It follows the pointer only (never the selected cell), shows in pick mode, and is cleared when the pointer is off the grid or leaves the
+  page, when Show labels is off and for a side that is off. Two window listeners in the capture phase, `pointermove` and `pointerout`, only read the pointer: they stop and
+  prevent nothing. They are added while the labels show and removed when they do not. Its own guard feature, `hover band`: a failure turns the band off and leaves the labels.
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
