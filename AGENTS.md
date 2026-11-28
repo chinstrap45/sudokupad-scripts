@@ -72,18 +72,20 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   `TESTS_JOBS=<k>` sets the width instead; a worker sets it only after recording the parallel job (`implement/SKILL.md` § Control). A value that is not a whole number of 1 or more stops the run with exit 2.
 - Before you run `npm run test:live` or `npm run test:tampermonkey`: read `live/README.md` (§ The Tampermonkey test for the
   second); neither is in `npm test` or `land.testcmd`.
-- **The full live suite is no gate** (Chris, 2026-11-18, #1026): the nightly watch runs all of it on GitHub and files a bug when it is red. Extra run: every change also runs `npm run test:live:changed`, the live files its diff touches
-  (a path it cannot place widens it, and its last line says so; nothing touched runs nothing): before "PR up" and again at the merge. `live/README.md` § The live gate has what it selects.
-- Extra run: a change to `live/fuzz/` or to any other path `.github/workflows/fuzz-pr.yml` lists under `live/` or as a single file (the modules the fuzz loads) also runs
-  `npm run test:fuzz:smoke`, before "PR up" and again at the merge: no live file loads the fuzz, so `npm run test:live:changed` never covers it.
-- **An extra run is skipped at the merge only when the worker already ran it on the same tree** (Chris, 2026-11-28; caneff/agent-skills#2066): the merge's own skip
-  conditions hold (the base is in the head, the worker's seam run was at the head, this section reads the same) and the worker's "PR up" names that extra run by its
-  command, with a pass count and no failure, at that sha. An extra run the report does not name runs at the merge, and a moved base reruns every one. The controller
-  names each skipped run in the PR comment that records the skip.
+- **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns nothing that report names by its
+  command, with a pass count and no failure, at the PR's head, while the base is in that head. A moved base or a run the report does not name is run at the merge.
+  The controller names each run it skipped in a PR comment. GitHub's `test` check (`npm test` and lint) is the second witness on every PR.
+- Extra run: every change also runs `npm run test:live:changed`, the live files its diff touches (a path it cannot place widens it, and its last line says so;
+  nothing touched runs nothing). `live/README.md` § The live gate has what it selects. The full live suite is no gate (#1026): the nightly watch has it.
+- Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
+  `@version` alone does not: every script change raises it, and the nightly watch covers a new Tampermonkey.
+- **The fuzz smoke is no gate**: GitHub's pull-request fuzz has `npm run test:fuzz:smoke` for a change under `live/fuzz/`, advisory like the rest of that workflow.
+  Read its result on the PR when it is there; nobody waits on it or starts it on the shared box for a merge.
+- **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs only `npm test`, `npm run lint` and
+  `npm run test:live:files -- "live/<script name>/*.live.mjs"` for each script it changes, with no extra run. The spec's integration PR into `main` is an
+  ordinary change: the lines above apply to it once, against `origin/main`.
 - When your change alters behavior on purpose, first change the live tests that check the old behavior, then run them: a
   wrong expectation waits out its time limit.
-- Extra run: a change to any line of a `// ==UserScript==` header also runs `npm run test:tampermonkey`; the controller's merge
-  check runs it then too.
 - A PR names as owed only what `live/README.md` § The Tampermonkey test says the test does not cover. `crackingthecryptic.com` only redirects to
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 

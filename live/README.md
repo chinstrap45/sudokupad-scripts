@@ -20,7 +20,7 @@ skipped or rerun, so there is no list of either.
 ## The live gate (#1026)
 
 The full suite is no merge gate: on the shared box it is slow and fails on load timeouts that have nothing to do with the change. The nightly watch runs all of it (§ The daily watch).
-Before "PR up" the worker runs, and at the merge the controller reruns, the live files the change touches:
+Before "PR up" the worker runs the live files the change touches, once (`AGENTS.md` § End-to-end seam says when the merge reruns them, and what a slice of a spec runs instead):
 
 ```
 npm run test:live:changed -- [--changed <ref>] [--list]
@@ -44,7 +44,7 @@ Docs, `test/`, `.github/`, `lib/` (the scripts that embed a `lib/` file change i
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.
-None of the files above loads the fuzz, so a change to `live/fuzz/` or to a module the fuzz loads (the single-file paths of `.github/workflows/fuzz-pr.yml`) runs `npm run test:fuzz:smoke` (§ The fuzz run) as a second extra run, before "PR up" and at the merge: `AGENTS.md` § End-to-end seam states it. The pull-request fuzz runs it on GitHub only for a change under `live/fuzz/`.
+None of the files above loads the fuzz. The pull-request fuzz has `npm run test:fuzz:smoke` (§ The fuzz run) on GitHub for a change under `live/fuzz/`; it is no merge gate (`AGENTS.md` § End-to-end seam).
 
 ## Opening SudokuPad
 
@@ -394,7 +394,7 @@ so it never starts. The recipe and its caveats are `docs/research/tooling/tamper
   `tampermonkey/` beside the recording, again once it is a day old, and never committed.
 - It needs `tampermonkey.net`, `raw.githubusercontent.com` and Google's CRX endpoint (`clients2.google.com`), so it
   stays out of `npm test` and `npm run test:live`.
-- It runs when a change touches any line of a `// ==UserScript==` header, at the controller's merge check for such a PR,
+- It runs when a change touches a `// ==UserScript==` header line other than `@version` or adds a script (`AGENTS.md` § End-to-end seam),
   and every night in the daily watch, after `watch:live`, so a new Tampermonkey shows up within a day. Chromium changes
   only when `package-lock.json`'s Playwright does. A red nightly run files one `bug` issue, and none while it is open.
 - In a Tampermonkey of its own, it follows Text Anywhere's move (#711): the last copy main served from `draw-tool.user.js`,
