@@ -165,9 +165,9 @@ export const SCRIPTS = [
     name: 'Adjustable Grid Labels',
     file: 'adjustable-grid-labels.user.js',
     style: GRID_LABELS_STYLE,
+    dialog: { owns: /^AdjustableGridLabels_/, editor: '#adjustable-grid-labels-dialog', key: 'AdjustableGridLabels_fontSize', saved: 130, enveloped: true, asDefault: 100, badKey: 'AdjustableGridLabels_top', bad: 'yes' },
     ready: (p) => p.locator(GRID_LABELS).first().waitFor({ state: 'attached' }),
-    // It has no button or settings entry yet (#1267): its labels are what shows.
-    control: (p) => p.locator(GRID_LABELS).first().waitFor({ state: 'visible' }),
+    control: (p) => settingsEntry(p, /^\s*Adjustable Grid Labels\s*$/),
     // The recorded 9x9 is numbered 1 to 9 on each of the four sides, and SudokuPad's own labels, turned on, stay hidden.
     act: async (p) => {
       const nine = DIGITS.slice(0, 9).split('')
