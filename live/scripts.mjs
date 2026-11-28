@@ -26,6 +26,8 @@ export const AUTO_RULES_RESIZER_STYLE = '#auto-rules-resizer-style'
 export const GRID_LABELS_STYLE = '#adjustable-grid-labels-style'
 export const GRID_LABELS = '#adjustable-grid-labels text'
 export const GRID_LABELS_DIALOG = '#adjustable-grid-labels-dialog'
+export const GRID_LABELS_BUTTON = '#control-adjustablegridlabels'
+export const GRID_LABELS_MENU = '#adjustable-grid-labels-menu'
 // SudokuPad's own Show Row/Col Labels group, which Adjustable Grid Labels hides.
 export const SUDOKUPAD_LABELS = '#labels-rowcol'
 // Color by Digit's aria-label, `Color by Digit: ` and then the mode's word, and the mode read back off the label.

@@ -1,21 +1,19 @@
 /* global Framework, ToolPen */
-// Live check of Adjustable Grid Labels' pick on an outer-ring grid: Pick r1c1 and a press on a cell, the pick surviving a reload and a visit to
+// Live check of Adjustable Grid Labels' pick on an outer-ring grid: Pick in the menu and a press on a cell, the pick surviving a reload and a visit to
 // another puzzle, Reset, the cancels (Escape, a press off a cell, a press with another button), the visible pick mode, the pick press's lack of side
 // effects with Pen Tool Extras loaded in either install order and on the other scripts' buttons, a malformed saved pick, a failing pick that leaves the
-// labels drawn, and Pick r1c1 and Reset off while Show labels is.
+// labels drawn, and Pick and Reset off while Show labels is. Pick and Reset are the button's menu's.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
 import { gridPoint, undoDepth } from '../board.mjs'
 import { draw, penEntries, openPenTool } from '../pen.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
-import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
-import { DIALOG, expectedLabels, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
+import { expectedLabels, MENU, openMenu, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
 
-const NAME = 'Adjustable Grid Labels'
 const PICK_LINE = '#adjustable-grid-labels-pick-line'
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
@@ -29,9 +27,9 @@ const sidesNow = async (p) => sidesOf(await readLabels(p))
 const labelsAre = (p, want) => settle(() => sidesNow(p), want)
 const savedKeys = (p) => p.evaluate(() => Object.keys(window.localStorage).filter((k) => /AdjustableGridLabels_pick/.test(k)).sort())
 const startPick = async (p) => {
-  await openScriptDialog(p, NAME, DIALOG)
-  await dialogButton(p, 'Pick r1c1').click()
-  await p.locator(DIALOG).waitFor({ state: 'detached' })
+  await openMenu(p)
+  await p.locator(`${MENU} [data-act="pick"]`).click()
+  await p.locator(MENU).waitFor({ state: 'detached' })
   await p.locator(PICK_LINE).waitFor({ state: 'visible' })
 }
 const pickModeEnded = (p) => p.locator(PICK_LINE).waitFor({ state: 'detached' })
@@ -66,7 +64,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     return id
   }
 
-  it('Pick r1c1 closes the dialog and a press on a cell puts label 1 on its row and column; pick mode shows only while on', async () => {
+  it('Pick closes the menu and a press on a cell puts label 1 on its row and column; pick mode shows only while on', async () => {
     await open(RING)
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
     assert.equal(await p.locator(PICK_LINE).count(), 0, 'no line before pick mode')
@@ -104,11 +102,10 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await startPick(p)
     await pressCell(p, 5, 6)
     assert.deepEqual(await labelsAre(p, expectedFor([5, 6])), expectedFor([5, 6]))
-    await openScriptDialog(p, NAME, DIALOG)
-    await dialogButton(p, 'Reset').click()
+    await openMenu(p)
+    await p.locator(`${MENU} [data-act="reset"]`).click()
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
     assert.deepEqual(await savedKeys(p), [], 'no saved row and no index entry')
-    await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
   it('Escape ends pick mode with the labels and the saved value unchanged', async () => {
@@ -264,14 +261,13 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.deepEqual(await savedKeys(p), [])
   })
 
-  it('Pick r1c1 and Reset are off while the saved Show labels is off', async () => {
+  it('Pick and Reset are off in the menu while the saved Show labels is off', async () => {
     await open(RING)
     await p.evaluate(() => Framework.setData('AdjustableGridLabels_show', { v: 0, data: false }))
     await reloadWith(p, [])
-    await openScriptDialog(p, NAME, DIALOG)
-    assert.equal(await dialogButton(p, 'Pick r1c1').isDisabled(), true)
-    assert.equal(await dialogButton(p, 'Reset').isDisabled(), true)
-    await closeDialogWith(p, 'Cancel', DIALOG)
+    await openMenu(p)
+    assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)
+    assert.equal(await p.locator(`${MENU} [data-act="reset"]`).isDisabled(), true)
   })
 
   it('a malformed saved pick reads as no pick, with no page error', async () => {

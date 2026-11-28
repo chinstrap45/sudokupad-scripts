@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adjustable Grid Labels: SudokuPad scripts</title>
-<meta name="description" content="Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.">
+<meta name="description" content="Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Adjustable Grid Labels: SudokuPad scripts">
-<meta property="og:description" content="Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.">
-<meta property="og:image" content="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/beb62bb/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-ring.png">
+<meta property="og:description" content="Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.">
+<meta property="og:image" content="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/cd91d9b/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-ring.png">
 <meta property="og:image:width" content="680">
 <meta property="og:image:height" content="680">
 <meta property="og:image:alt" content="An 11 by 11 grid with a ring of clue cells around a 9x9 sudoku, numbered on all four sides: the sudoku's rows and columns are 1 to 9, the ring's first row and column 0 and its last 10">
@@ -24,23 +24,27 @@
   <p class="back"><a href="index.html">&larr; All SudokuPad scripts</a></p>
   <h1>Adjustable Grid Labels</h1>
   <p class="warning">This script can break at any time. It relies on SudokuPad's internals, which any update can change, and it isn't made or supported by SudokuPad. When an update breaks one part, only that part turns off, and a bar at the bottom of the page names it with a link to report it.</p>
-  <p class="lede">Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.</p>
+  <p class="lede">Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.</p>
   <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js">Install Adjustable Grid Labels</a></p>
 
   <!-- slideshow:adjustable-grid-labels -->
   <div class="slideshow">
     <div class="slide-frame">
-      <img class="slide current" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/ca6ae3b/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png" alt="A 9x9 sudoku numbered 1 to 9 along the top and the bottom and down the left and the right of the grid" width="680" height="680">
-      <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/beb62bb/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-ring.png" alt="An 11 by 11 grid with a ring of clue cells around a 9x9 sudoku, numbered on all four sides: the sudoku's rows and columns are 1 to 9, the ring's first row and column 0 and its last 10" width="680" height="680">
-      <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/27d2cd6/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-settings.png" alt="The Adjustable Grid Labels settings dialog over a 9x9: Show labels ticked, the Sides Top and Left ticked and Bottom and Right not, Font size at 130%, and an r1c1 row with Pick r1c1 and Reset buttons; behind it the board has larger numbers along the top and down the left only" width="680" height="680">
-      <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/e29a291/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-pick.png" alt="The 11 by 11 grid with a ring after a pick: the cell in the third row of the grid and its fourth column is row 1, column 1, so the numbers along the top read -2 to 8 and those down the left -1 to 9" width="680" height="680">
+      <img class="slide current" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/043d472/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png" alt="A 9x9 sudoku numbered 1 to 9 in bold along the top and the bottom and down the left and the right of the grid, each side on a light gray band" width="680" height="680">
+      <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/cd91d9b/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-ring.png" alt="An 11 by 11 grid with a ring of clue cells around a 9x9 sudoku, numbered on all four sides: the sudoku's rows and columns are 1 to 9, the ring's first row and column 0 and its last 10" width="680" height="680">
+      <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/930d576/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-menu.png" alt="The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with Top and Left filled and Bottom and Right empty, a Row 1, column 1 section with Pick and Reset, and a More settings link" width="680" height="680">
+      <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/a9c6b96/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-pick.png" alt="The 11 by 11 grid with a ring after a pick: the cell in the third row of the grid and its fourth column is row 1, column 1, so the numbers along the top read -2 to 8 and those down the left -1 to 9" width="680" height="680">
+      <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/73263cd/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-look.png" alt="The Adjustable Grid Labels settings dialog over a 9x9: Font size at 130%, a blue Color, and Bold ticked; behind it the board has larger, bold blue numbers along the top and down the left only" width="680" height="680">
+      <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/549e230/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-6-dark.png" alt="A 9x9 sudoku with Dark Page on: the numbers 1 to 9 in white on black bands along all four sides of the grid" width="680" height="680">
     </div>
     <div class="slide-bar" data-name="Adjustable Grid Labels">
       <div class="slide-captions">
         <p class="slide-caption current">Numbers on all four sides</p>
         <p class="slide-caption">A ring round the sudoku: 0 before 1, 10 after 9</p>
-        <p class="slide-caption">Pick the sides and the size, or turn the numbers off</p>
+        <p class="slide-caption">The button's menu: pick the sides, or the cell for row 1, column 1</p>
         <p class="slide-caption">Pick any cell as row 1, column 1</p>
+        <p class="slide-caption">Size, color and bold</p>
+        <p class="slide-caption">On a Dark Page the bands are black and the numbers white</p>
       </div>
     </div>
   </div>
@@ -48,20 +52,16 @@
 
   <h2>What it adds</h2>
   <ul class="features">
-    <li><strong>Numbers on all four sides</strong> <p>Row numbers on the left and the right, column numbers along the top and the bottom, so a cell's name is read from the nearest edge.</p></li>
-    <li><strong>Starts where SudokuPad does</strong> <p>Row and column 1 are where SudokuPad's own Show Row/Col Labels would put them: on a puzzle with a ring of clue cells round the sudoku, the sudoku's first row and column.</p></li>
-    <li><strong>Every cell has a name</strong> <p>The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on.</p></li>
-    <li><strong>Pick row 1, column 1</strong> <p>The settings dialog's Pick r1c1 closes it; click a cell and that cell becomes row 1, column 1, with the numbers before it reading 0, -1 and so on. Esc, a click that is not on a cell, or a right click, cancels. Reset puts 1 back where SudokuPad does. The pick is kept for each puzzle.</p></li>
-    <li><strong>One set of numbers</strong> <p>While these numbers show, SudokuPad's own labels are hidden, whatever its setting.</p></li>
-    <li><strong>Settings</strong> <p>Adjustable Grid Labels in the Experimental group of SudokuPad's settings opens a dialog: untick a side to drop its numbers, move Font size to make them smaller or larger, or untick Show labels to turn them off and let SudokuPad's own labels show again if their setting is on.</p></li>
+    <li><strong>The button</strong> <p>A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and the right, column numbers along the top and the bottom.</p></li>
+    <li><strong>Sides</strong> <p>The small arrow on the button's corner opens a menu. Its Top, Bottom, Left and Right chips switch each side on or off at once.</p></li>
+    <li><strong>Pick row 1, column 1</strong> <p>Press Pick in the menu, then click a cell: it becomes row 1, column 1, and the numbers before it read 0, -1 and so on. Esc or a click elsewhere cancels. Reset puts 1 back where SudokuPad does.</p></li>
+    <li><strong>How they look</strong> <p>More settings in the menu opens a dialog for Font size, Color and Bold. The numbers sit on a light band, or a black one with white numbers on Dark Page.</p></li>
   </ul>
 
   <h2>Good to know</h2>
   <ul class="notes">
-    <li>The numbers start at the size of SudokuPad's own labels and take the board's text color. Each sits the same small gap from the grid on every side.</li>
-    <li>SudokuPad makes room for the numbers round the grid, as it does for its own labels, so the board is a little smaller.</li>
-    <li>The sides, size and Show labels are the same on every puzzle; a pick is kept for each puzzle, for the last 50 puzzles you picked on.</li>
-    <li>The numbers follow the puzzle: they are drawn again when a puzzle opens or changes in the tab.</li>
+    <li>SudokuPad makes room for the numbers round the grid, so the board is a little smaller.</li>
+    <li>While these numbers show, SudokuPad's own labels are hidden, whatever its setting.</li>
   </ul>
   <p>More detail: <a href="https://github.com/chinstrap45/sudokupad-scripts/blob/main/docs/adjustable-grid-labels.md">the full reference</a>.</p>
   <footer><a href="index.html">&larr; All SudokuPad scripts</a> &middot; <a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>

@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.2.3
+// @version      0.3.0
 // @author       ChinStrap
-// @description  Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.
+// @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.2.3'
+  const VERSION = '0.3.0'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -62,6 +62,153 @@
   const DIALOG_PURPLE = '#6b3fa0'
   /* eslint-enable no-unused-vars */
   // </lib:plain>
+  // <lib:bottom-row>
+  // Generated from lib/bottom-row.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  const BOTTOM_ROW = '.controls-aux'
+  // SudokuPad's own rules make this row wrap and size its buttons in rem under a scale transform, so a cap in rem holds five a row at every window size, whichever script added which button. !important because an inline max-width on the row beats a stylesheet cap.
+  const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
+
+  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
+  const MIN_TARGET_PX = 24
+  const ARROW_BOX_PX = 14
+
+  // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`. `purple` is its border and glyph.
+  function arrowBoxHtml (label, title, purple) {
+    return '<span data-role="menu" role="button" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
+      'style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + 'px;height:' + ARROW_BOX_PX + 'px;' +
+      `border:1.5px solid ${purple};border-radius:3px;background:#fff;color:${purple};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
+  }
+
+  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner.
+  const arrowBoxCss = (arrow) => `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`
+  /* eslint-enable no-unused-vars */
+  // </lib:bottom-row>
+  // <lib:color-math>
+  // Generated from lib/color-math.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  const clamp255 = (x) => Math.max(0, Math.min(255, x))
+
+  // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
+  const LIGHTNESS_FACTOR = 0.75
+  const GAMUT_EDGE = 1e-6
+  const LIGHT_TEXT = '#dddddd'
+  const DARK_TEXT = '#222222'
+
+  const COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/
+  const HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/
+  const HEX_ALPHA = /^#[0-9a-f]{3}([0-9a-f])$|^#[0-9a-f]{6}([0-9a-f]{2})$/
+
+  const SAVED_HEX = /^#[0-9a-f]{6}$/i
+
+  const savedHex = (value) => typeof value === 'string' && SAVED_HEX.test(value) ? value.toLowerCase() : undefined
+
+  const alphaOf = (text) => text.endsWith('%') ? Number(text.slice(0, -1)) / 100 : Number(text)
+
+  function colorFunction (value) {
+    const fn = COLOR_FUNCTION.exec(value)
+    if (!fn) return null
+    const parts = fn[2].split(/[,/\s]+/).filter(Boolean)
+    return { kind: fn[1], args: parts.slice(0, 3), alpha: parts.length > 3 ? alphaOf(parts[3]) : undefined }
+  }
+
+  // A page lists `transparent`, or a color with alpha 0, to leave a slot empty (key 0 of each default page).
+  function isTransparent (text) {
+    if (typeof text !== 'string') return false
+    const value = text.trim().toLowerCase()
+    if (value === 'transparent') return true
+    const hex = HEX_ALPHA.exec(value)
+    if (hex) return parseInt(hex[1] ?? hex[2], 16) === 0
+    const fn = colorFunction(value)
+    return Boolean(fn && fn.alpha <= 0)
+  }
+
+  // SudokuPad's own cell color 3 is `rgb(-36, -36, -36)`, which clamps to black.
+  function parseColor (text) {
+    if (typeof text !== 'string' || isTransparent(text)) return null
+    const value = text.trim().toLowerCase()
+    const hex = HEX_DIGITS.exec(value)
+    if (hex) {
+      const digits = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1]
+      return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16))
+    }
+    const fn = colorFunction(value)
+    if (!fn || fn.kind !== 'rgb' || fn.args.length < 3) return null
+    const channels = fn.args.map(Number)
+    return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)))
+  }
+
+  const toHex = (rgb) => '#' + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, '0')).join('')
+
+  const toLinear = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }
+  const fromLinear = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
+
+  // Ottosson's published matrices. The way back returns the unclamped linear channels, so a caller can tell an out-of-gamut color.
+  function toOklab ([r, g, b]) {
+    const [lr, lg, lb] = [r, g, b].map(toLinear)
+    const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
+    const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
+    const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+    ]
+  }
+
+  function fromOklabLinear ([L, a, b]) {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+    return [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
+    ]
+  }
+
+  const inGamut = (linear) => linear.every((x) => x >= -GAMUT_EDGE && x <= 1 + GAMUT_EDGE)
+
+  // Lowering lightness at fixed chroma can leave sRGB, so chroma is reduced just far enough to fit (a bisection), which keeps the hue.
+  function darkenColor (rgb) {
+    const [L, a, b] = toOklab(rgb.map(clamp255))
+    const target = L * LIGHTNESS_FACTOR
+    let low = 1
+    if (!inGamut(fromOklabLinear([target, a, b]))) {
+      low = 0
+      let high = 1
+      for (let i = 0; i < 30; i++) {
+        const mid = (low + high) / 2
+        if (inGamut(fromOklabLinear([target, a * mid, b * mid]))) low = mid
+        else high = mid
+      }
+    }
+    const out = fromOklabLinear([target, a * low, b * low])
+    return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))))
+  }
+
+  function wcagLuminance (rgb) {
+    const [r, g, b] = rgb.map((c) => {
+      const x = c / 255
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+
+  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
+  function contrastRatio (one, other) {
+    const a = wcagLuminance(one) + 0.05
+    const b = wcagLuminance(other) + 0.05
+    return Math.max(a, b) / Math.min(a, b)
+  }
+
+  function textColorFor (background, light = LIGHT_TEXT, dark = DARK_TEXT) {
+    const rgb = parseColor(background)
+    if (!rgb) throw new RangeError(`color-math: ${background} is not a color`)
+    return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:color-math>
   // <lib:store>
   // Generated from lib/store.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1045,26 +1192,38 @@
 
   const SIDES = ['top', 'bottom', 'left', 'right']
 
-  // In cells: from the grid's edge to the nearest ink of a label, on every side. A digit's ink sits off-centre in its box (a "1" most),
-  // so a label is placed by its ink, not its box, or the gap differs from side to side.
-  const LABEL_GAP = 0.08
+  // Each side's labels sit centred on a band `band` thick outside the grid, as Penpa's sit in its board's gutter: 30px against a 19px label
+  // (penpa-edit docs/ui/desk.css), so a band is that many times the label's font size.
+  const BAND_PER_FONT = 30 / 19
 
   // Every label's text and place in board units, a cell being `cellSize`, on the sides `sides` has on. The bottom repeats the top and the
   // right the left. `inkOf(text)` is the label's ink from the start of its baseline, as a canvas measures it: `left` and `right` across,
-  // `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`).
-  function labelPlacements ({ rows, cols }, r1c1, cellSize, sides, inkOf) {
+  // `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`) with its ink centred on its band.
+  function labelPlacements ({ rows, cols }, r1c1, cellSize, sides, inkOf, band) {
     const labels = sideLabels({ rows, cols }, r1c1)
     const centre = (index) => (index + 0.5) * cellSize
-    const gap = LABEL_GAP * cellSize
-    const across = (text, middle) => { const ink = inkOf(text); return { ink, x: middle - (ink.right - ink.left) / 2 } }
-    const down = (text, middle) => { const ink = inkOf(text); return { ink, y: middle + (ink.ascent - ink.descent) / 2 } }
+    const across = (text, middle) => { const ink = inkOf(text); return middle - (ink.right - ink.left) / 2 }
+    const down = (text, middle) => { const ink = inkOf(text); return middle + (ink.ascent - ink.descent) / 2 }
+    const outside = { top: -band / 2, bottom: rows * cellSize + band / 2, left: -band / 2, right: cols * cellSize + band / 2 }
     const place = {
-      top: () => labels.cols.map((text, col) => { const { ink, x } = across(text, centre(col)); return { text, x, y: -gap - ink.descent } }),
-      bottom: () => labels.cols.map((text, col) => { const { ink, x } = across(text, centre(col)); return { text, x, y: rows * cellSize + gap + ink.ascent } }),
-      left: () => labels.rows.map((text, row) => { const { ink, y } = down(text, centre(row)); return { text, x: -gap - ink.right, y } }),
-      right: () => labels.rows.map((text, row) => { const { ink, y } = down(text, centre(row)); return { text, x: cols * cellSize + gap + ink.left, y } })
+      top: () => labels.cols.map((text, col) => ({ text, x: across(text, centre(col)), y: down(text, outside.top) })),
+      bottom: () => labels.cols.map((text, col) => ({ text, x: across(text, centre(col)), y: down(text, outside.bottom) })),
+      left: () => labels.rows.map((text, row) => ({ text, x: across(text, outside.left), y: down(text, centre(row)) })),
+      right: () => labels.rows.map((text, row) => ({ text, x: across(text, outside.right), y: down(text, centre(row)) }))
     }
     return SIDES.filter((side) => sides[side]).flatMap((side) => place[side]().map((label) => ({ side, ...label })))
+  }
+
+  // The band of each side that is on, as a rectangle in board units, the grid's edge to `band` outside it.
+  function bandRects ({ rows, cols }, cellSize, sides, band) {
+    const [width, height] = [cols * cellSize, rows * cellSize]
+    const rects = {
+      top: { x: 0, y: -band, width, height: band },
+      bottom: { x: 0, y: height, width, height: band },
+      left: { x: -band, y: 0, width: band, height },
+      right: { x: width, y: 0, width: band, height }
+    }
+    return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }))
   }
 
   // Each setting is global and kept in the store's envelope under its own key, which is also its name in Copy settings.
@@ -1101,16 +1260,21 @@
     return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col } : null
   }
 
-  // The font size is a percent of SudokuPad's own label size (`0.9rem`).
-  const SUDOKUPAD_LABEL_REM = 0.9
+  // The font size is a percent of Penpa's coordinate size: 19px on its default 38px cell (penpa-edit docs/ui/desk.css, `.ui-grid-coordinate`), half a cell,
+  // which is 32 units on SudokuPad's cell of 64 and so `2rem`, the board SVG's user unit being its CSS pixel.
+  const PENPA_LABEL_REM = 2
   const SIZE_RANGE = { min: 50, max: 200, step: 10 }
   const DEFAULT_SIZE = 100
   const savedSize = (data) => (Number.isInteger(data) && data >= SIZE_RANGE.min && data <= SIZE_RANGE.max && (data - SIZE_RANGE.min) % SIZE_RANGE.step === 0 ? data : undefined)
+  // An unset color is the page's text color, which Dark Page changes: it is saved as no key, and pasted as an empty string.
+  const savedColor = (data) => (data === '' ? '' : savedHex(data))
   const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
   const SETTING_ROWS = [
     { name: 'show', key: `${KEY_PREFIX}show`, read: savedBoolean, fallback: true },
     ...SIDES.map((side) => ({ name: side, key: KEY_PREFIX + side, read: savedBoolean, fallback: true })),
-    { name: 'size', key: `${KEY_PREFIX}fontSize`, read: savedSize, fallback: DEFAULT_SIZE }
+    { name: 'size', key: `${KEY_PREFIX}fontSize`, read: savedSize, fallback: DEFAULT_SIZE },
+    { name: 'color', key: `${KEY_PREFIX}color`, read: savedColor, fallback: '' },
+    { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: true }
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
   const DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS)
   const readSettings = (store) => readTable(SETTING_ROWS, store)
@@ -1120,14 +1284,49 @@
 
   // SVG text fills black unless told, so `currentColor` makes the labels the board's text color, which is what SudokuPad's labels
   // compute to. One rule hides SudokuPad's labels while these show; its setting is never changed.
-  const buildCss = (size) => [
-    `#${GROUP_ID} text { font-size: ${rem(SUDOKUPAD_LABEL_REM * size / 100)}rem; fill: currentColor; }`,
+  // On a Dark Page the bands are black and the numbers white, and on any other page the bands a light gray (Penpa's: `#000` and `#f3f4f6` on its dark desk, `.ui-dark`);
+  // a chosen color sets the numbers on either.
+  const BAND_LIGHT = '#f3f4f6'
+  const BAND_DARK = '#000000'
+  const NUMBERS_ON_DARK = '#f3f4f6'
+  const buildCss = ({ size, color, bold }, dark = false) => [
+    `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${color || (dark ? NUMBERS_ON_DARK : 'currentColor')}; }`,
+    `#${GROUP_ID} rect { fill: ${dark ? BAND_DARK : BAND_LIGHT}; }`,
     `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
   ].join('\n')
 
   const removeLabels = () => {
     document.getElementById(GROUP_ID)?.remove()
     document.getElementById(STYLE_ID)?.remove()
+  }
+
+  const SIDE_NAMES = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' }
+  const BUTTON_NAME = 'adjustablegridlabels'
+  const BUTTON = `#control-${BUTTON_NAME}`
+  const MENU_ID = `${CLASS_PREFIX}menu`
+  const MENU = `#${MENU_ID}`
+  const ARROW = `${BUTTON} [data-role="menu"]`
+
+  // The menu's sections: the sides as chips (a filled one is on), the pick, and the way to the settings dialog. Pick and Reset move the
+  // labels, so they are off while the labels are, or the pick is. `more` is false when the settings dialog is off.
+  function renderMenu ({ show, ...sides }, { pickOff = false, more = true } = {}) {
+    const chip = (side) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="side" data-side="${side}" aria-pressed="${sides[side]}">${SIDE_NAMES[side]}</button>`
+    const off = show && !pickOff ? '' : ' disabled'
+    return `<div class="${CLASS_PREFIX}menu-title">Sides</div><div class="${CLASS_PREFIX}chips">${SIDES.map(chip).join('')}</div>` +
+      `<div class="${CLASS_PREFIX}menu-title">Row 1, column 1</div>` +
+      `<div class="${CLASS_PREFIX}pair"><button type="button" class="${CLASS_PREFIX}strong" data-act="pick"${off}>Pick</button><button type="button" data-act="reset"${off}>Reset</button></div>` +
+      (more ? `<button type="button" class="${CLASS_PREFIX}more" data-act="more">More settings…</button>` : '')
+  }
+
+  const buttonLabel = (show) => `${SCRIPT_NAME}: ${show ? 'on' : 'off'}`
+
+  // Row and column numbers round a small grid; the arrow box sits in the lower right.
+  const iconHtml = () => {
+    const numbers = [0, 1, 2].map((i) => `<text x="${40 + i * 16}" y="30">${i + 1}</text><text x="25" y="${53 + i * 16}">${i + 1}</text>`).join('')
+    const lines = [0, 1, 2, 3].map((i) => `<path d="M${32 + i * 16} 36V84M32 ${36 + i * 16}H80"/>`).join('')
+    return '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
+      `<g fill="currentColor" style="font:700 14px sans-serif" text-anchor="middle">${numbers}</g><g stroke="currentColor" stroke-width="3" fill="none">${lines}</g></svg>` +
+      arrowBoxHtml(`${SCRIPT_NAME} menu`, 'Sides and row 1, column 1', SUDOKUPAD_PURPLE) + '</div>'
   }
 
   const FEATURES = {
@@ -1162,10 +1361,21 @@
         'app.puzzle.on': 'function'
       },
       onSkip: () => endPick?.()
+    },
+    // The bottom-row button and its menu: a failure in either costs the button only, and the labels go on.
+    button: {
+      label: 'button',
+      needs: {
+        'Framework.addControlButton': 'function',
+        'Framework.setData': 'function',
+        'Framework.removeData': 'function',
+        'app.refreshControls': 'function'
+      },
+      onSkip: () => closeMenu()
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved, labels, settings: settingsEntry, pick } = guard.features
+  const { saved, labels, settings: settingsEntry, pick, button } = guard.features
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const ROW_CLASS = `${CLASS_PREFIX}row`
@@ -1185,6 +1395,7 @@
     // One width for the rows' names, so the side boxes and the slider start in one column.
     `#${DIALOG_ID} .${CLASS_PREFIX}row-name { flex: none; width: 4.5em !important; margin: 0 !important; text-align: left !important; }`,
     `#${DIALOG_ID} .${ROW_CLASS} input[type=range] { flex: none; width: 180px !important; margin: 0 !important; }`,
+    `#${DIALOG_ID} .${ROW_CLASS} input[type=color] { flex: none; width: 44px !important; height: 30px !important; margin: 0 !important; padding: 0 !important; cursor: pointer; }`,
     ...ROW_BUTTON_RULES,
     // A little smaller than the footer's.
     `${ROW_BUTTON} { padding: 0 18px !important; height: 34px !important; line-height: 32px !important; }`,
@@ -1192,7 +1403,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, labelOf, r1c1OfRange, sideLabels, labelPlacements, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, BAND_PER_FONT, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1202,6 +1413,13 @@
   let settings = DEFAULT_SETTINGS
   let app
   const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
+
+  // Dark Page puts its page color on the body (`--dark-page-color`, dark-page.user.js); a page that color takes light text on is a dark one.
+  const DARK_PAGE_COLOR_VAR = '--dark-page-color'
+  function darkPage () {
+    const color = window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
+    return color !== '' && parseColor(color) !== null && textColorFor(color) === LIGHT_TEXT
+  }
 
   // SudokuPad's `clearAllLayers` on a puzzle load empties the group but leaves it in place; it is made again if anything removed it.
   function labelGroup (svg) {
@@ -1238,7 +1456,14 @@
     const probe = document.createElementNS(SVG_NS, 'text')
     group.replaceChildren(probe)
     const inkOf = inkReader(probe)
-    group.replaceChildren(...labelPlacements({ rows, cols }, r1c1, renderer.constructor.CellSize, settings, inkOf).map(({ text, x, y }) => {
+    const cellSize = renderer.constructor.CellSize
+    const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize)
+    const bands = bandRects({ rows, cols }, cellSize, settings, band).map(({ side, ...box }) => {
+      const rect = document.createElementNS(SVG_NS, 'rect')
+      Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))
+      return rect
+    })
+    group.replaceChildren(...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, settings, inkOf, band).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
@@ -1256,10 +1481,11 @@
     settings = next
     labels.run(() => {
       if (!settings.show) return removeLabels()
-      writeStyle(STYLE_ID, buildCss(settings.size))
+      writeStyle(STYLE_ID, buildCss(settings, darkPage()))
       // A puzzle not loaded yet has no `currentPuzzle`; its `progressloaded` draws.
       if (app.puzzle.currentPuzzle) draw()
     })
+    button.run(() => { showButtonState(); redrawMenu() })
   }
 
   // SudokuPad fits the board to what it draws only on its own resize (docs/research/sudokupad-row-col-labels.md), so a saved change
@@ -1355,7 +1581,7 @@
 
   const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
   const SIZE_ID = `${CLASS_PREFIX}size`
-  const SIDE_NAMES = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' }
+  const COLOR_ID = `${CLASS_PREFIX}color`
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the settings at startup (lib/settings-dialog.js).
   const savedStore = guard.storeFor(saved)
@@ -1366,12 +1592,12 @@
   })
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
-  const DIALOG_BODY = checkbox('show', 'Show labels') +
-    `<div class="${CLASS_PREFIX}row"><span class="${CLASS_PREFIX}row-name">Sides</span>${SIDES.map((side) => checkbox(side, SIDE_NAMES[side])).join('')}</div>` +
-    `<div class="${CLASS_PREFIX}row"><label class="${CLASS_PREFIX}row-name" for="${SIZE_ID}">Font size</label>` +
+  const DIALOG_BODY = `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${SIZE_ID}">Font size</label>` +
     `<input type="range" id="${SIZE_ID}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>` +
-    // Pick and Reset act at once, on this puzzle, and are no part of the draft: Pick closes the dialog like Cancel.
-    `<div class="${ROW_CLASS}"><span class="${CLASS_PREFIX}row-name">r1c1</span><button type="button" data-pick="pick">Pick r1c1</button><button type="button" data-pick="reset">Reset</button></div>`
+    // The button is the one way to unset the color: a color input has no empty value.
+    `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${COLOR_ID}">Color</label>` +
+    `<input type="color" id="${COLOR_ID}" data-setting="color"><output data-readout="color"></output><button type="button" data-act="page-color">Page color</button></div>` +
+    checkbox('bold', 'Bold')
 
   function saveAndApply (next) {
     saveSettings(savedStore, next)
@@ -1399,56 +1625,201 @@
         apply: (values) => {
           const pasted = withPasted(SETTING_ROWS, settings, values)
           saveAndApply(pasted)
-          showPickRow()
           SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = pasted[row.name]
-            showDraft(row.name)
+            drawDraft(row.name)
           })
         }
       },
       restore: () => SETTING_ROWS.forEach((row) => {
         draft[row.name] = DEFAULT_SETTINGS[row.name]
-        showDraft(row.name)
+        drawDraft(row.name)
       })
     })
     if (!body) return
-    const resetPick = () => {
-      pick.run(() => forgetPick(pickStore, currentPuzzleKey()))
-      labels.run(() => { if (app.puzzle.currentPuzzle) draw() })
-      setDialogStatus(body.closest('.dialog'), 'Label 1 is back where SudokuPad puts it.')
-    }
     body.innerHTML = DIALOG_BODY
-    // The pick moves the labels, so Pick r1c1 and Reset are off while the saved Show labels is, or the pick is.
-    const showPickRow = () => body.querySelectorAll('[data-pick]').forEach((button) => { button.disabled = !settings.show || pick.off })
-    showPickRow()
     const field = (name) => body.querySelector(`[data-setting="${name}"]`)
-    const readout = body.querySelector('[data-readout="size"]')
-    const showDraft = (name) => {
-      if (name !== 'size') {
-        field(name).checked = draft[name]
-        return
-      }
-      field(name).value = String(draft.size)
-      readout.textContent = `${draft.size}%`
+    const readout = (name) => body.querySelector(`[data-readout="${name}"]`)
+    // Show labels and the sides are the menu's, so the dialog has no field for them; a draft of theirs still saves.
+    const showDraft = {
+      size: () => {
+        field('size').value = String(draft.size)
+        readout('size').textContent = `${draft.size}%`
+      },
+      color: () => {
+        field('color').value = draft.color || pageTextColor()
+        readout('color').textContent = draft.color || 'page text color'
+        body.querySelector('[data-act="page-color"]').disabled = !draft.color
+      },
+      bold: () => { field('bold').checked = draft.bold }
     }
-    SETTING_ROWS.forEach((row) => showDraft(row.name))
+    const drawDraft = (name) => showDraft[name]?.()
+    SETTING_ROWS.forEach((row) => drawDraft(row.name))
     body.addEventListener('click', settingsEntry.bind((event) => {
-      const button = event.target.closest('[data-pick]')
-      if (!button) return
-      if (button.dataset.pick === 'pick') {
-        closeDialogKeepingGrid(dialogs)
-        pick.run(startPick)
-      } else {
-        resetPick()
-      }
+      if (!event.target.closest('[data-act="page-color"]')) return
+      draft.color = ''
+      drawDraft('color')
     }))
     // `input` fires while the slider moves.
     body.addEventListener('input', settingsEntry.bind((event) => {
       const name = event.target.dataset.setting
       if (!name) return
-      draft[name] = name === 'size' ? Number(event.target.value) : event.target.checked
-      if (name === 'size') showDraft(name)
+      draft[name] = name === 'size' ? Number(event.target.value) : name === 'color' ? event.target.value : event.target.checked
+      drawDraft(name)
     }))
+  }
+
+  // The color input shows the page's text color while none is chosen: what the labels compute to.
+  const pageTextColor = () => {
+    const rgb = parseColor(window.getComputedStyle(document.body).color)
+    return rgb ? toHex(rgb) : '#000000'
+  }
+
+  function resetPick () {
+    pick.run(() => forgetPick(pickStore, currentPuzzleKey()))
+    labels.run(() => { if (app.puzzle.currentPuzzle) draw() })
+  }
+
+  const ON_CLASS = `${CLASS_PREFIX}on`
+  const PRESSED_CLASS = `${CLASS_PREFIX}pressed`
+  const BUTTON_STYLE_ID = `${CLASS_PREFIX}button-style`
+  const BOTTOM_ROW_STYLE_ID = `${CLASS_PREFIX}row`
+  const MENU_BUTTON = `${MENU} button`
+  const BUTTON_CSS = [
+    `${BUTTON}.${ON_CLASS} { background: rgb(106 27 154 / .16) !important; box-shadow: inset 0 0 0 2px ${SUDOKUPAD_PURPLE}; }`,
+    `${BUTTON}.${PRESSED_CLASS} { ${PRESS_LAYER} !important; }`,
+    arrowBoxCss(ARROW),
+    `${MENU} { position: fixed; z-index: 10000; width: max-content; max-width: calc(100vw - 8px); box-sizing: border-box; padding: 8px 10px 6px; border-radius: 10px; background: #fff; color: #1d1b26; box-shadow: 0 10px 30px rgba(30, 20, 60, .28), 0 0 0 1px rgba(0, 0, 0, .08); font: 14px/1.2 sans-serif; text-align: left; user-select: none; }`,
+    `${MENU} .${CLASS_PREFIX}menu-title { margin: 6px 0 4px; font-size: 12px; font-weight: 700; color: #666; }`,
+    `${MENU} .${CLASS_PREFIX}chips, ${MENU} .${CLASS_PREFIX}pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }`,
+    `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: #1d1b26; font: inherit; cursor: pointer; }`,
+    `${MENU_BUTTON}[aria-pressed="true"], ${MENU_BUTTON}.${CLASS_PREFIX}strong { border-color: ${DIALOG_SAVE_BORDER}; background: ${DIALOG_PURPLE}; color: #fff; }`,
+    `${MENU_BUTTON}:disabled { opacity: .45; cursor: default; }`,
+    `${MENU_BUTTON}.${CLASS_PREFIX}more { display: block; margin-top: 8px; min-height: 24px; padding: 0; border: none; background: none; color: ${DIALOG_PURPLE}; text-decoration: underline; }`
+  ].join('\n')
+
+  const showButtonState = () => {
+    const element = document.querySelector(BUTTON)
+    if (!element) return
+    element.classList.toggle(ON_CLASS, settings.show)
+    element.setAttribute('aria-pressed', String(settings.show))
+    element.title = buttonLabel(settings.show)
+    element.setAttribute('aria-label', buttonLabel(settings.show))
+  }
+
+  let menu = null
+  // The open menu claims the press that would only close it (lib/press-claim.js).
+  let releaseMenuPress = null
+  let removeMenuKey = null
+
+  function closeMenu () {
+    removeMenuKey?.()
+    removeMenuKey = null
+    releaseMenuPress?.()
+    releaseMenuPress = null
+    menu?.remove()
+    menu = null
+  }
+
+  const menuMarkup = () => renderMenu(settings, { pickOff: pick.off, more: !settingsEntry.off })
+
+  function redrawMenu () {
+    if (menu) menu.innerHTML = menuMarkup()
+  }
+
+  function openMenu () {
+    closeMenu()
+    const element = document.querySelector(BUTTON)
+    if (!element) return
+    writeStyle(BUTTON_STYLE_ID, BUTTON_CSS)
+    menu = document.createElement('div')
+    menu.id = MENU_ID
+    menu.setAttribute('role', 'menu')
+    menu.innerHTML = menuMarkup()
+    document.body.appendChild(menu)
+    releaseMenuPress = claimPress()
+    const onKey = button.bind((event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      closeMenu()
+    })
+    window.addEventListener('keydown', onKey, true)
+    removeMenuKey = () => window.removeEventListener('keydown', onKey, true)
+    const rect = element.getBoundingClientRect()
+    const left = Math.min(Math.max(rect.right - menu.offsetWidth + 8, 4), window.innerWidth - menu.offsetWidth - 4)
+    menu.style.left = `${Math.max(left, 0)}px`
+    menu.style.top = `${Math.max(rect.top - menu.offsetHeight - 12, 4)}px`
+  }
+
+  // Each change saves and draws at once, and the board refits as the dialog's Save does.
+  const changeSettings = (changes) => saveAndApply({ ...settings, ...changes })
+
+  function menuAct (item) {
+    const { act, side } = item.dataset
+    if (act === 'side') changeSettings({ [side]: !settings[side] })
+    else if (act === 'reset') resetPick()
+    else if (act === 'pick') {
+      closeMenu()
+      pick.run(startPick)
+    } else {
+      closeMenu()
+      settingsEntry.run(openDialog)
+    }
+  }
+
+  // SudokuPad runs a button's handler on press, so a press on the button proper never reaches it, and the click acts instead. A mouse press on the
+  // button or arrow must not focus the button, so the keyboard stays with the puzzle.
+  function listenForButton () {
+    const within = (event, selector) => event.target.closest && event.target.closest(selector)
+    const onArrow = (event) => within(event, ARROW)
+    const onButtonProper = (event) => within(event, BUTTON) && !onArrow(event)
+    document.addEventListener('mousedown', button.bind((event) => {
+      if (onButtonProper(event)) event.stopPropagation()
+      if (onArrow(event) || onButtonProper(event) || within(event, MENU)) event.preventDefault()
+    }), true)
+    document.addEventListener('click', button.bind((event) => {
+      const item = within(event, `${MENU} [data-act]`)
+      if (!onArrow(event) && !onButtonProper(event) && !item) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (item) menuAct(item)
+      else if (onArrow(event)) menu ? closeMenu() : openMenu()
+      else changeSettings({ show: !settings.show })
+    }), true)
+    // A press outside the menu only closes it, so the click it ends with is dropped as well; the next press clears the trap.
+    const swallowClick = (event) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      document.removeEventListener('click', swallowClick, true)
+    }
+    document.addEventListener('pointerdown', button.bind((event) => {
+      document.removeEventListener('click', swallowClick, true)
+      if (menu && !within(event, MENU) && !onArrow(event)) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (event.button === PRIMARY_BUTTON) document.addEventListener('click', swallowClick, true)
+        closeMenu()
+        return
+      }
+      if (!onButtonProper(event) || event.button !== PRIMARY_BUTTON) return
+      document.querySelector(BUTTON).classList.add(PRESSED_CLASS)
+      const release = () => {
+        document.querySelector(BUTTON)?.classList.remove(PRESSED_CLASS)
+        RELEASE_EVENTS.forEach((type) => document.removeEventListener(type, release, true))
+      }
+      RELEASE_EVENTS.forEach((type) => document.addEventListener(type, release, true))
+    }), true)
+  }
+
+  // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons
+  // present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: listenForButton acts on the click.
+  function installButton () {
+    writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS)
+    writeStyle(BUTTON_STYLE_ID, BUTTON_CSS)
+    Framework.addControlButton({ parent: BOTTOM_ROW, name: BUTTON_NAME, title: buttonLabel(settings.show), content: iconHtml(), onClick () {} })
+    app.refreshControls()
+    showButtonState()
   }
 
   const start = (startedApp) => {
@@ -1465,7 +1836,18 @@
       if (picked) savePick(pickStore, currentPuzzleKey(), picked)
     })))
     applySettings(read)
+    // Dark Page can turn on, off or change its color while the page is open, and its rules are a style in the head.
+    labels.run(() => {
+      let wasDark = darkPage()
+      new window.MutationObserver(labels.bind(() => {
+        const dark = darkPage()
+        if (dark === wasDark) return
+        wasDark = dark
+        applySettings(settings)
+      })).observe(document.head, { childList: true, subtree: true, characterData: true })
+    })
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })
+    button.run(() => { installButton(); listenForButton() })
   }
   guard.start(start)
 })()

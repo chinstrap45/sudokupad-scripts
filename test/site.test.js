@@ -459,14 +459,12 @@ const DETAIL_CONTENT = [
     file: LABELS,
     sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>Good to know</h2>'],
     features: [
-      'Numbers on all four sides Row numbers on the left and the right, column numbers along the top and the bottom, so a cell\'s name is read from the nearest edge.',
-      'Starts where SudokuPad does Row and column 1 are where SudokuPad\'s own Show Row/Col Labels would put them: on a puzzle with a ring of clue cells round the sudoku, the sudoku\'s first row and column.',
-      'Every cell has a name The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on.',
-      'Pick row 1, column 1 The settings dialog\'s Pick r1c1 closes it; click a cell and that cell becomes row 1, column 1, with the numbers before it reading 0, -1 and so on. Esc, a click that is not on a cell, or a right click, cancels. Reset puts 1 back where SudokuPad does. The pick is kept for each puzzle.',
-      'One set of numbers While these numbers show, SudokuPad\'s own labels are hidden, whatever its setting.',
-      'Settings Adjustable Grid Labels in the Experimental group of SudokuPad\'s settings opens a dialog: untick a side to drop its numbers, move Font size to make them smaller or larger, or untick Show labels to turn them off and let SudokuPad\'s own labels show again if their setting is on.'
+      'The button A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and the right, column numbers along the top and the bottom.',
+      'Sides The small arrow on the button\'s corner opens a menu. Its Top, Bottom, Left and Right chips switch each side on or off at once.',
+      'Pick row 1, column 1 Press Pick in the menu, then click a cell: it becomes row 1, column 1, and the numbers before it read 0, -1 and so on. Esc or a click elsewhere cancels. Reset puts 1 back where SudokuPad does.',
+      'How they look More settings in the menu opens a dialog for Font size, Color and Bold. The numbers sit on a light band, or a black one with white numbers on Dark Page.'
     ],
-    leadIns: ['Numbers on all four sides', 'Starts where SudokuPad does', 'Every cell has a name', 'Pick row 1, column 1', 'One set of numbers', 'Settings']
+    leadIns: ['The button', 'Sides', 'Pick row 1, column 1', 'How they look']
   }
 ]
 

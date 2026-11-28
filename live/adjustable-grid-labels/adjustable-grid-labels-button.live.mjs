@@ -1,0 +1,120 @@
+/* global Framework */
+// Live check of Adjustable Grid Labels' bottom-row button on the recorded 9x9: the button and its lit state, the click that turns the labels on and off,
+// the corner arrow's menu and how it closes, the side chips, More settings, and a failure in the menu that costs the button only.
+import { afterEach, beforeEach, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { collectWarnings } from '../page.mjs'
+import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { settle } from '../settle.mjs'
+import { BUTTON, DIALOG, expectedLabels, GROUP_ID, LABELS, MENU, openMenu, readLabels, SETTING_KEYS as KEYS, sidesOf, SUDOKUPAD_LABELS } from './adjustable-grid-labels-fixtures.mjs'
+
+const FILE = 'adjustable-grid-labels.user.js'
+const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
+const browser = useBrowser()
+
+const sidesSettle = (p, want) => settle(async () => sidesOf(await readLabels(p)), want)
+const chip = (p, side) => p.locator(`${MENU} [data-side="${side}"]`)
+const viewBox = (p) => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox').split(' ').map(Number))
+const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), KEYS)
+
+describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
+  let context, p, errors
+
+  beforeEach(async () => {
+    ;({ context, p, errors } = await openWith(browser(), [FILE]))
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+  })
+  afterEach(async () => {
+    try {
+      assert.deepEqual(errors, [], 'no page error or skip line')
+    } finally {
+      await context?.close()
+    }
+  })
+
+  it('is in SudokuPad\'s bottom row and lit while the labels show', async () => {
+    assert.equal(await p.locator(`.controls-aux ${BUTTON}`).count(), 1)
+    assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), 'true')
+    assert.match(await p.locator(BUTTON).getAttribute('class'), /adjustable-grid-labels-on/)
+  })
+
+  it('a click on its body turns the labels off and on, SudokuPad\'s own labels showing while they are off, and the state survives a reload', async () => {
+    const theirs = () => p.locator(SUDOKUPAD_LABELS).evaluate((group) => window.getComputedStyle(group).display)
+    await p.evaluate(() => Framework.setSetting('labelrowscols', true))
+    await p.locator(`${SUDOKUPAD_LABELS} text`).first().waitFor({ state: 'attached' })
+    await p.locator(BUTTON).click()
+    assert.equal(await settle(() => p.locator(`#${GROUP_ID}`).count(), 0), 0, 'the label group is gone')
+    assert.notEqual(await settle(theirs, 'block'), 'none', 'SudokuPad\'s labels are no longer hidden')
+    assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), 'false')
+    assert.doesNotMatch(await p.locator(BUTTON).getAttribute('class'), /adjustable-grid-labels-on/)
+    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_show'])
+    await reloadWith(p, [FILE])
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+    assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), 'false', 'off after a reload')
+    assert.equal(await p.locator(`#${GROUP_ID}`).count(), 0)
+    await p.locator(BUTTON).click()
+    assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    assert.equal(await settle(theirs, 'none'), 'none', 'SudokuPad\'s labels are hidden again')
+    assert.deepEqual(await savedKeys(p), [])
+  })
+
+  it('the corner arrow opens the menu and a second press on it closes it; a press outside or Escape closes it too', async () => {
+    await openMenu(p)
+    await p.locator(`${BUTTON} [data-role="menu"]`).click()
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    await openMenu(p)
+    await p.mouse.click(5, 5)
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), 'true', 'a press outside only closed it')
+    await openMenu(p)
+    await p.keyboard.press('Escape')
+    await p.locator(MENU).waitFor({ state: 'detached' })
+  })
+
+  it('each side chip flips its side at once, saves it, and refits the board; the choice survives a reload', async () => {
+    await openMenu(p)
+    for (const side of ['top', 'bottom', 'left', 'right']) assert.equal(await chip(p, side).getAttribute('aria-pressed'), 'true', side)
+    await chip(p, 'top').click()
+    const noTop = { ...ALL_SIDES, top: [] }
+    assert.deepEqual(await sidesSettle(p, noTop), noTop)
+    assert.equal(await chip(p, 'top').getAttribute('aria-pressed'), 'false')
+    assert.equal(await p.locator(MENU).count(), 1, 'the menu stays open')
+    const [x, y] = await settle(() => viewBox(p), [-64, -16, 704, 656])
+    assert.deepEqual([x, y], [-64, -16], 'the board refitted with no room above')
+    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_top'])
+    await reloadWith(p, [FILE])
+    assert.deepEqual(await sidesSettle(p, noTop), noTop)
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+    await openMenu(p)
+    assert.equal(await chip(p, 'top').getAttribute('aria-pressed'), 'false')
+    await chip(p, 'top').click()
+    assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    assert.deepEqual(await savedKeys(p), [])
+  })
+
+  it('More settings closes the menu and opens the dialog', async () => {
+    await openMenu(p)
+    await p.locator(`${MENU} [data-act="more"]`).click()
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    await p.locator(DIALOG).waitFor({ state: 'visible' })
+  })
+})
+
+describe('Adjustable Grid Labels with a failing menu', () => {
+  it('turns the button off with a skip line, and the labels still draw', async () => {
+    const skip = /^adjustable-grid-labels: button skipped because SudokuPad changed:/
+    const code = scriptSource(FILE).replace('function openMenu () {', 'function openMenu () {\n    throw new Error(\'planted\')')
+    const warned = []
+    const { context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+    try {
+      await p.locator(BUTTON).waitFor({ state: 'visible' })
+      await p.locator(`${BUTTON} [data-role="menu"]`).click()
+      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      assert.deepEqual(errors, [])
+      assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    } finally {
+      await context.close()
+    }
+  })
+})

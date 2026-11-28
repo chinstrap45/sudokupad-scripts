@@ -214,7 +214,7 @@
     "slides": [
       {
         "picture": "adjustable-grid-labels-slide-1-plain.png",
-        "alt": "A 9x9 sudoku numbered 1 to 9 along the top and the bottom and down the left and the right of the grid",
+        "alt": "A 9x9 sudoku numbered 1 to 9 in bold along the top and the bottom and down the left and the right of the grid, each side on a light gray band",
         "caption": "Numbers on all four sides"
       },
       {
@@ -223,14 +223,24 @@
         "caption": "A ring round the sudoku: 0 before 1, 10 after 9"
       },
       {
-        "picture": "adjustable-grid-labels-slide-3-settings.png",
-        "alt": "The Adjustable Grid Labels settings dialog over a 9x9: Show labels ticked, the Sides Top and Left ticked and Bottom and Right not, Font size at 130%, and an r1c1 row with Pick r1c1 and Reset buttons; behind it the board has larger numbers along the top and down the left only",
-        "caption": "Pick the sides and the size, or turn the numbers off"
+        "picture": "adjustable-grid-labels-slide-3-menu.png",
+        "alt": "The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with Top and Left filled and Bottom and Right empty, a Row 1, column 1 section with Pick and Reset, and a More settings link",
+        "caption": "The button's menu: pick the sides, or the cell for row 1, column 1"
       },
       {
         "picture": "adjustable-grid-labels-slide-4-pick.png",
         "alt": "The 11 by 11 grid with a ring after a pick: the cell in the third row of the grid and its fourth column is row 1, column 1, so the numbers along the top read -2 to 8 and those down the left -1 to 9",
         "caption": "Pick any cell as row 1, column 1"
+      },
+      {
+        "picture": "adjustable-grid-labels-slide-5-look.png",
+        "alt": "The Adjustable Grid Labels settings dialog over a 9x9: Font size at 130%, a blue Color, and Bold ticked; behind it the board has larger, bold blue numbers along the top and down the left only",
+        "caption": "Size, color and bold"
+      },
+      {
+        "picture": "adjustable-grid-labels-slide-6-dark.png",
+        "alt": "A 9x9 sudoku with Dark Page on: the numbers 1 to 9 in white on black bands along all four sides of the grid",
+        "caption": "On a Dark Page the bands are black and the numbers white"
       }
     ]
   }
