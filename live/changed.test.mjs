@@ -92,6 +92,20 @@ describe('selectLiveFiles', () => {
     assert.deepEqual(select('sync-lib.js').files, ['live/startup.live.mjs'])
   })
 
+  it('selects only the top-level live files for a change to a script table, though every live file reaches it', () => {
+    const tableReach = new Map(liveFiles.map((f) => [f, new Set(['live/scripts.mjs', 'live/all-scripts.mjs'])]))
+    const pick = (...changed) => selectLiveFiles({ changed, liveFiles, reach: tableReach, scripts })
+    for (const table of ['live/scripts.mjs', 'live/all-scripts.mjs']) {
+      assert.deepEqual(pick(table), { files: ['live/site-slideshow.live.mjs', 'live/startup.live.mjs'], widenedBy: null }, table)
+    }
+  })
+
+  it('takes a script\'s folder from its own changed script, not from a table changed beside it', () => {
+    const tableReach = new Map(liveFiles.map((f) => [f, new Set(['live/scripts.mjs'])]))
+    const { files } = selectLiveFiles({ changed: ['live/scripts.mjs', 'pen-tool-extras.user.js'], liveFiles, reach: tableReach, scripts })
+    assert.deepEqual(files, ['live/pen-tool-extras/pen-two.live.mjs', 'live/pen-tool-extras/pen.live.mjs', 'live/site-slideshow.live.mjs', 'live/startup.live.mjs'])
+  })
+
   it('selects the page checks for a change under site/', () => {
     assert.deepEqual(select('site/index.html'), { files: ['live/site-slideshow.live.mjs'], widenedBy: null })
   })
@@ -172,6 +186,15 @@ describe('the real tree', () => {
     assert.ok(pick('live/session.mjs').files.includes('live/startup.live.mjs'))
     assert.ok(pick('live/board.mjs').files.length > 5)
     assert.ok(pick('live/board.mjs').files.length < liveFilesIn().length)
+  })
+
+  it('maps a script table to the top-level live files only, and a table with a script to that script\'s folder too', () => {
+    const topLevel = liveFilesIn().filter((f) => !f.slice('live/'.length).includes('/'))
+    for (const table of ['live/scripts.mjs', 'live/all-scripts.mjs']) assert.deepEqual(pick(table), { files: topLevel, widenedBy: null, total: liveFilesIn().length }, table)
+    const { files } = pick('live/scripts.mjs', 'live/all-scripts.mjs', 'color-by-digit.user.js')
+    assert.deepEqual(files, pick('color-by-digit.user.js').files)
+    assert.ok(files.some((f) => f.startsWith('live/color-by-digit/')))
+    assert.ok(!files.some((f) => f.startsWith('live/pen-tool-extras/')))
   })
 
   it('maps site/ to the slideshow check, and docs to nothing', () => {

@@ -16,6 +16,9 @@ const SITE_CHECK = 'live/site-slideshow.live.mjs'
 // What runs every live file, so a change to it runs one live file through it.
 const RUNNER_FILES = ['package.json', 'node-test.js']
 const RUNNER_CHECK = 'live/startup.live.mjs'
+// The tables of every script, loaded by nearly every suite: a change to one selects the top-level live files, which load every script through it, and no folder of its
+// own (#1276). A row changes in the same diff as its script, whose own change selects the script's folder.
+const SCRIPT_TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
 const NO_LIVE_EFFECT = [/^(docs|test|pictures|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|netlify\.toml|\.gitignore|sync-slides\.js|tag-pictures\.js)$/]
 const sorted = (files) => [...new Set(files)].sort()
 
@@ -76,6 +79,10 @@ export function selectLiveFiles ({ changed, liveFiles, reach, scripts }) {
       const folder = `live/${path.replace(/\.user\.js$/, '')}/`
       for (const file of liveFiles) if (file.startsWith(folder) || (scripts.includes(path) && posix.dirname(file) === 'live')) picked.add(file)
       placed = true
+    }
+    if (SCRIPT_TABLES.includes(path)) {
+      for (const file of liveFiles) if (posix.dirname(file) === 'live') picked.add(file)
+      continue
     }
     if (path.startsWith('site/')) {
       if (liveFiles.includes(SITE_CHECK)) picked.add(SITE_CHECK)

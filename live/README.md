@@ -35,6 +35,8 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 - a file a live file names by a relative path in a string (`./x.mjs`, `../sync-lib.js`, `createRequire(...)('../../x.user.js')`, `new URL('./y.txt', import.meta.url)`) or, from a file in a script's own folder, by a bare script name (`'dark-page.user.js'`: Pen Tool Extras' panel suite loads Dark Page):
   every live file that reaches it, through the files it loads in turn. A change to `live/session.mjs` or `lib/sudokupad.js` therefore selects nearly everything, and one to `live/board.mjs` most of it.
   A bare name in a file directly under `live/` (`scripts.mjs`, `all-scripts.mjs`) is not followed: those tables name every script and nearly every suite loads them.
+- `live/scripts.mjs` or `live/all-scripts.mjs` itself: every top-level `live/*.live.mjs`, which load every script through it, and no script's folder (#1276). A script's row changes in the same diff as
+  its script, whose own change selects its folder. What it gives up: a table change that breaks one script's folder suites while that script is untouched shows in the nightly watch, not at the merge (Chris, 2026-11-28).
 
 Docs, `test/`, `.github/`, `lib/` (the scripts that embed a `lib/` file change in the same diff) and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their own tests run in `npm test`.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
