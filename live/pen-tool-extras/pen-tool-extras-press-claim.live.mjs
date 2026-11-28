@@ -49,6 +49,7 @@ describe('a press that only closes a layer, with Pen Tool Extras and Color by Di
     await draw(p, 7, { col: 3, dx: 110, dy: 0 })
     const lines = await p.locator('.cell-pen').count()
     const depth = await undoDepth(p)
+    const entries = await penEntries(p)
     await openMenuOn(p)
     assert.equal(await claimCount(), 1, 'the open menu claims the press')
 
@@ -61,7 +62,8 @@ describe('a press that only closes a layer, with Pen Tool Extras and Color by Di
     await openMenuOn(p)
     await slidClick()
     await p.locator(MENU).waitFor({ state: 'detached' })
-    assert.equal(await undoDepth(p), depth, 'the slid click placed no mark')
+    assert.deepEqual(await penEntries(p), entries, 'the slid click placed no mark')
+    assert.equal(await undoDepth(p), depth)
     await undoAll(p)
   })
 
@@ -69,6 +71,7 @@ describe('a press that only closes a layer, with Pen Tool Extras and Color by Di
     await draw(p, 7, { col: 3, dx: 110, dy: 0 })
     const lines = await p.locator('.cell-pen').count()
     const depth = await undoDepth(p)
+    const entries = await penEntries(p)
     await holdUntil(p, '.tool-pen .controls-input button[data-key="4"]', PEN_PICKERS, { state: 'visible', timeout: extras.HOLD_WAIT_MS })
     assert.equal(await claimCount(), 1, 'edit mode claims the press')
 
@@ -81,7 +84,8 @@ describe('a press that only closes a layer, with Pen Tool Extras and Color by Di
     await holdUntil(p, '.tool-pen .controls-input button[data-key="4"]', PEN_PICKERS, { state: 'visible', timeout: extras.HOLD_WAIT_MS })
     await slidClick()
     assert.equal(await settle(() => p.locator(PEN_PICKERS).count(), 0), 0)
-    assert.equal(await undoDepth(p), depth, 'the slid click placed no mark')
+    assert.deepEqual(await penEntries(p), entries, 'the slid click placed no mark')
+    assert.equal(await undoDepth(p), depth)
   })
 
   it('once the layer is closed, the same presses act again', async () => {
