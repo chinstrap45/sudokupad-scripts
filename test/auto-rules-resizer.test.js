@@ -633,6 +633,40 @@ test('stepSizing: a capped step saves what the fit applied; a fit that bails sav
   }
 })
 
+test('stepSizing: a step told not to save applies the fit and keeps what it applied in `wanted`, and writes nothing', () => {
+  const saved = { fontOffsetPx: 1, box: noRulesDrag() }
+  const now = { puzzle: 'p', wanted: saved, applied: saved }
+  const store = countingStore()
+  stepSizing(store, now, 'box', (box) => ({ ...box, w: 30 }), () => {
+    now.applied = { ...saved, box: { ...saved.box, w: 20 } }
+    return now.applied
+  }, false)
+  assert.equal(now.wanted.box.w, 20)
+  assert.deepEqual(store.writes, [])
+})
+
+test('watchCornerDrag: release after a move ends committed; release with no move, Escape and a lost pointer end uncommitted and stop the drag', () => {
+  const ends = (act) => {
+    const corner = fakeTarget()
+    const win = fakeTarget()
+    const moves = []
+    const active = []
+    const outcomes = []
+    watchCornerDrag(corner, win, (dx, dy) => moves.push([dx, dy]), (on) => active.push(on), (committed) => outcomes.push(committed))
+    corner.fire('pointerdown', 100, 100)
+    act(win)
+    win.fire('pointermove', 300, 100)
+    win.fire('keydown', 0, 0, { key: 'Escape' })
+    win.fire('pointerup', 0, 0)
+    return { moves, active, outcomes }
+  }
+  assert.deepEqual(ends((win) => { win.fire('pointermove', 110, 100); win.fire('pointerup') }), { moves: [[10, 0]], active: [true, false], outcomes: [true] })
+  assert.deepEqual(ends((win) => win.fire('pointerup')), { moves: [], active: [true, false], outcomes: [false] })
+  assert.deepEqual(ends((win) => { win.fire('pointermove', 110, 100); win.fire('keydown', 0, 0, { key: 'Escape' }) }), { moves: [[10, 0]], active: [true, false], outcomes: [false] })
+  assert.deepEqual(ends((win) => { win.fire('pointermove', 110, 100); win.fire('pointercancel') }), { moves: [[10, 0]], active: [true, false], outcomes: [false] })
+  assert.deepEqual(ends((win) => { win.fire('keydown', 0, 0, { key: 'a' }); win.fire('pointermove', 110, 100); win.fire('pointerup') }).outcomes, [true], 'another key does nothing')
+})
+
 test('saveSizing and loadSizing: a puzzle never resized starts at the default, and another puzzle does not inherit a resized one', () => {
   const store = fakeStore()
   assert.deepEqual(loadSizing(store, 'puzzle-a'), noSizing())
@@ -716,7 +750,7 @@ function fakeTarget () {
   return {
     addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn) },
     removeEventListener: (type, fn) => { listeners[type] = (listeners[type] || []).filter((f) => f !== fn) },
-    fire: (type, x, y) => { for (const fn of [...(listeners[type] || [])]) fn({ clientX: x, clientY: y, preventDefault () {} }) }
+    fire: (type, x, y, extra = {}) => { for (const fn of [...(listeners[type] || [])]) fn({ type, clientX: x, clientY: y, preventDefault () {}, stopPropagation () {}, ...extra }) }
   }
 }
 

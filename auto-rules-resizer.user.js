@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.55
+// @version      0.7.56
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.55'
+  const VERSION = '0.7.56'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -454,8 +454,8 @@
   }
 
   // `part` is saved as the fit applied it, so a press the floor or cap cancelled, or a drag past the board, is not kept; a fit that bailed
-  // (null) leaves the saved sizing as it was.
-  function stepSizing (store, now, part, change, fit) {
+  // (null) leaves the saved sizing as it was. `save` false fits without writing, for a change saved later (#1229).
+  function stepSizing (store, now, part, change, fit, save = true) {
     const before = now.wanted
     now.wanted = { ...before, [part]: change(now.applied[part]) }
     const applied = fit()
@@ -464,7 +464,7 @@
       return
     }
     now.wanted = { ...now.wanted, [part]: applied[part] }
-    saveSizing(store, now.puzzle, now.wanted)
+    if (save) saveSizing(store, now.puzzle, now.wanted)
   }
 
   // SudokuPad's own rule in App.resize.
@@ -602,24 +602,42 @@
   // A hand dragging sideways drifts a few px up or down.
   const VERTICAL_DEAD_PX = 4
 
-  // Move and release are heard on the window, so a fast drag that outruns the corner holds.
-  function watchCornerDrag (corner, win, onMove, onActive) {
+  // Move and release are heard on the window, so a fast drag that outruns the corner holds. `onEnd(committed)` runs once when the drag ends:
+  // true for a release after a move, false for a release with no move, Escape or a lost pointer (#1229).
+  function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
     corner.addEventListener('pointerdown', (e) => {
       e.preventDefault()
       let x = e.clientX
       let y = e.clientY
       let inDeadZone = true
-      trackPointer(win, {
+      let moved = false
+      const finish = (committed) => {
+        stop()
+        win.removeEventListener('keydown', escape, CAPTURE)
+        onActive(false)
+        onEnd(committed)
+      }
+      const escape = (k) => {
+        if (k.key !== 'Escape') return
+        k.preventDefault()
+        k.stopPropagation()
+        finish(false)
+      }
+      const stop = trackPointer(win, {
         move: (m) => {
           const dx = m.clientX - x
           x = m.clientX
           if (Math.abs(m.clientY - e.clientY) >= VERTICAL_DEAD_PX) inDeadZone = false
           const dy = inDeadZone ? 0 : m.clientY - y
           if (!inDeadZone) y = m.clientY
-          if (dx || dy) onMove(dx, dy)
+          if (dx || dy) {
+            moved = true
+            onMove(dx, dy)
+          }
         },
-        end: () => onActive(false)
+        end: (up) => finish(moved && up.type === 'pointerup')
       })
+      win.addEventListener('keydown', escape, CAPTURE)
       onActive(true)
     })
   }
@@ -1566,19 +1584,22 @@
     return sizing
   }
 
-  // f+ and f-, a corner drag and Reset puzzle size are the only changes to a saved sizing. `change` takes the `part` the last fit applied
+  // f+ and f-, a corner drag, a double click on a corner and Reset puzzle size are the only changes to a saved sizing. `change` takes the `part` the last fit applied
   // (`fontOffsetPx` or `box`), so a step starts from what is on the page.
-  function changeSizing (part, change) {
+  function changeSizing (part, change, save = true) {
     const now = currentSizing()
-    stepSizing(sizingStore, now, part, change, fitPage)
+    stepSizing(sizingStore, now, part, change, fitPage, save)
   }
 
-  function restoreSizing () {
+  // `restore` takes the wanted sizing and gives what it becomes: all of it by default, or only the box.
+  function restoreSizing (restore = noSizing) {
     const now = currentSizing()
-    now.wanted = noSizing()
+    now.wanted = restore(now.wanted)
     fitPage()
     saveSizing(sizingStore, now.puzzle, now.wanted)
   }
+
+  const withoutBox = (wanted) => ({ ...wanted, box: noRulesDrag() })
 
   function installFontBar () {
     const bar = document.createElement('div')
@@ -1601,9 +1622,20 @@
     el.id = cornerId(corner)
     el.className = CORNER_CLASS
     el.style.cursor = CORNER_CURSOR[corner]
+    // The box at the press, which Escape and a lost pointer put back. A drag fits on each move but saves once, on release (#1229).
+    let pressed = null
     watchCornerDrag(el, window, (dx, dy) => dragRules(corner, dx, dy), (on) => {
       document.body.classList.toggle(DRAG_CLASS, on)
-    })
+      if (on) rulesFit.run(() => { pressed = { now: currentSizing(), box: currentSizing().wanted.box } })
+    }, (committed) => rulesFit.run(() => {
+      const { now, box } = pressed
+      if (committed) saveSizing(sizingStore, now.puzzle, now.wanted)
+      else if (now.wanted.box !== box) {
+        now.wanted = { ...now.wanted, box }
+        fitPage()
+      }
+    }))
+    el.addEventListener('dblclick', () => rulesFit.run(() => restoreSizing(withoutBox)))
     document.body.appendChild(el)
   }
 
@@ -1817,7 +1849,7 @@
       const paneSize = rules.getBoundingClientRect()
       const scale = paneScale(rules)
       const minSize = { width: RULES_MIN.width * scale, height: RULES_MIN.height * scale }
-      changeSizing('box', (box) => dragRulesBox(box, corner, dx, dy, paneSize, minSize))
+      changeSizing('box', (box) => dragRulesBox(box, corner, dx, dy, paneSize, minSize), false)
     })
   }
 
