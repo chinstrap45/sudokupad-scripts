@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.75
+// @version      0.46.76
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.75'
+  const VERSION = '0.46.76'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -3500,7 +3500,7 @@
     if (!resizing) return
     event.stopImmediatePropagation()
     if (!(event.buttons & PRIMARY_HELD) || resizedIndex() === null) {
-      endResize(event)
+      loseResize(event)
       return
     }
     if (resizing.cancelled) return
@@ -3518,9 +3518,15 @@
     writeNote(index, resized)
   }
 
+  // A pointer lost mid-resize cancels it as Escape does, so nothing the release never confirmed is saved.
+  function loseResize (event) {
+    if (!resizing.cancelled && resizedIndex() !== null) cancelResize()
+    endResize(event)
+  }
+
   function endResize (event) {
     if (!resizing) return
-    event.stopImmediatePropagation()
+    event?.stopImmediatePropagation()
     flushFrame()
     const { index, item, cancelled } = resizing
     resizing = null
@@ -4055,13 +4061,16 @@
     writeNote(index, item)
   }
 
-  // A press that never moved opens no text box. A lost pointer (a blur, a tool switch, a move with the button up) cancels an erase, so nothing goes that the release never confirmed.
-  function endGesture () {
+  // A press that never moved opens no text box. A lost pointer (a blur, a tool switch, a move with the button up) cancels an erase, a move and a resize as Escape does, so nothing is saved that the release never confirmed.
+  // A held Ctrl or Shift switches the tool for as long as it is held with the button still down, which loses nothing: `kept` lets the move end as the release would.
+  function endGesture (kept = false) {
     stopHold()
     sizeHold.stop()
     flushFrame()
     erasing = null
+    if (drag && !kept && !drag.cancelled) cancelDrag()
     if (drag) endDrag()
+    if (resizing && !kept) loseResize()
     saveNudge()
   }
 
@@ -4500,7 +4509,7 @@
       hoverPoint = null
       showHover()
       showChrome()
-      endGesture()
+      endGesture(Framework.app.prevTool === TOOL_NAME)
       if (textBox) finishText()
       selected = []
       renderNotes()
@@ -4511,8 +4520,8 @@
     // or button enters anything in a cell.
     handleToolButton (value) {
       const picked = savedColorNumber(value)
-      // A held erase keeps the notes it touched as they were at the press, and a color pick would replace them.
-      if (picked !== undefined && !erasing) pickColor(picked)
+      // A held erase, move or resize keeps the notes as they were at the press, and a color pick would be put back by its end.
+      if (picked !== undefined && !erasing && !drag && !resizing) pickColor(picked)
       return true
     },
     // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there. Shift would otherwise switch to Corner for as long as it is held (that
@@ -4587,7 +4596,7 @@
       })
       window.addEventListener('contextmenu', textTool.bind(suppressMenu))
       installColorPickers()
-      window.addEventListener('blur', textTool.bind(endGesture))
+      window.addEventListener('blur', textTool.bind(() => endGesture()))
       installSliderGuards(`.${SLIDERS_CLASS}`)
       window.addEventListener('pointerdown', textTool.bind(finishTextOnPress), { capture: true })
       window.addEventListener('mousedown', textTool.bind(openNoteOnDoubleClick), { capture: true })

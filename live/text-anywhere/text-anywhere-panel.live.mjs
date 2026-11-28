@@ -291,3 +291,59 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
     assert.deepEqual(errors, [])
   })
 })
+
+describe('Text Anywhere\'s digit keys during a gesture', { concurrency: false }, () => {
+  let context, p, errors
+  const A = [1.5, 1.5]
+
+  before(async () => {
+    ;({ context, p, errors } = await textAnywhere.open(browser()))
+    await p.evaluate((keys) => keys.forEach((k) => Framework.removeData(k)), [COLOR_KEY, WIDTH_KEY, COLORS_KEY, BACKGROUND_KEY])
+    await textAnywhere.forgetNotes(p)
+    await textAnywhere.reloadOnTextAnywhere(p)
+  })
+  after(async () => { await context.close() })
+
+  const currentKey = () => textAnywhere.currentKeys(p)
+  const BOTTOM_RIGHT = 3
+
+  it('a digit key pressed in the middle of a move leaves the note\'s color and the picked color as they were', async () => {
+    await typeText(p, A, 'A')
+    const [{ color }] = await textAnywhere.noteLooks(p)
+    const picked = await currentKey()
+    await p.mouse.click(...await gridPoint(p, A))
+    const [x, y] = await gridPoint(p, A)
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x + 40, y + 40, { steps: 5 })
+    await textAnywhere.frames(p)
+    await p.keyboard.press('6')
+    await p.mouse.up()
+    await textAnywhere.frames(p)
+    assert.equal((await textAnywhere.noteLooks(p))[0].color, color, 'the note keeps its color')
+    assert.deepEqual(await currentKey(), picked, 'the picked color did not change')
+  })
+
+  it('a digit key pressed in the middle of a resize leaves the note\'s color and the picked color as they were', async () => {
+    // Back to the default color, so this test does not lean on the pick the move test left.
+    await p.keyboard.press('2')
+    const [{ color }] = await textAnywhere.noteLooks(p)
+    const picked = await currentKey()
+    // The move above dropped the note 40 px away from where it was typed.
+    const note = await p.locator(TEXTS).boundingBox()
+    await p.mouse.click(note.x + note.width / 2, note.y + note.height / 2)
+    const handle = await p.locator(textAnywhere.HANDLES).nth(BOTTOM_RIGHT).boundingBox()
+    const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2]
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x + 30, y + 20, { steps: 5 })
+    await textAnywhere.frames(p)
+    await p.keyboard.press('6')
+    await p.mouse.up()
+    await textAnywhere.frames(p)
+    assert.equal((await textAnywhere.noteLooks(p))[0].color, color, 'the note keeps its color')
+    assert.deepEqual(await currentKey(), picked, 'the picked color did not change')
+  })
+
+  it('the page raised no error', () => { assert.deepEqual(errors, []) })
+})
