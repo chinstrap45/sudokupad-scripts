@@ -2064,8 +2064,7 @@ const LACKING_ALONE = [
   // The install save writes the colors with setData.
   ['Framework.setData', (s) => { delete s.Framework.setData }, ['saved', 'colorSave']],
   ...['addSetting', 'closeDialog'].map((name) => [`Framework.${name}`, (s) => { delete s.Framework[name] }, ['settings']]),
-  // The dialog's overlay is SudokuPad's dialog's, so it goes with showDialog.
-  ['Framework.showDialog', (s) => { delete s.Framework.showDialog }, ['settings', 'overlay']]
+  ['Framework.showDialog', (s) => { delete s.Framework.showDialog }, ['settings']]
 ]
 for (const [internal, remove, featureNames] of LACKING_ALONE) {
   test(`without ${internal}, exactly ${featureNames.join(', ')} are lacking`, () => {

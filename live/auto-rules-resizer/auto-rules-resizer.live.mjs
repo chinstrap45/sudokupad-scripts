@@ -1402,4 +1402,62 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       await opened.context.close()
     }
   })
+
+  const width = async (p) => { const r = await stable(() => pane(p)); return Math.round(r.right - r.left) }
+
+  it('a corner drag follows the pointer but saves once, on release (#1229)', async () => {
+    const opened = await startedFont(null)
+    const { p } = opened
+    try {
+      const start = await width(p)
+      let midWidth
+      let midSaved
+      await dragCorner(p, 'ur', 100, 0, async () => {
+        midWidth = await width(p)
+        midSaved = await savedSizing(p)
+      })
+      assert.equal(midWidth > start + 50, true, `the pane followed the pointer, ${start} -> ${midWidth} px`)
+      assert.equal(midSaved, null, 'nothing saved mid-drag')
+      assert.equal(await settle(async () => (await savedSizing(p)) !== null, true), true, 'saved on release')
+    } finally {
+      await opened.context.close()
+    }
+  })
+
+  it('Escape mid-drag puts the pane back and saves nothing, even after the release (#1229)', async () => {
+    const opened = await startedFont(null)
+    const { p } = opened
+    try {
+      const start = await width(p)
+      await dragCorner(p, 'ur', 100, 0, async () => {
+        assert.equal((await width(p)) > start + 50, true, 'the drag widened the pane')
+        await p.keyboard.press('Escape')
+      })
+      assert.equal(await settle(() => width(p), start), start, 'back at the width of the press')
+      assert.equal(await savedSizing(p), null)
+    } finally {
+      await opened.context.close()
+    }
+  })
+
+  it('a double-click on a corner returns to the automatic fit, keeps the font offset and saves it (#1229)', async () => {
+    const opened = await startedFont(null)
+    const { p } = opened
+    try {
+      await clickFont(p, 'f+')
+      const fitted = await width(p)
+      await dragCorner(p, 'ur', 100, 0)
+      await settle(async () => (await savedSizing(p))?.data?.box?.w > 0, true)
+      const dragged = await width(p)
+      assert.equal(dragged > fitted + 50, true, 'dragged wider')
+      await hoverPane(p)
+      await p.locator(CORNER('ur')).dblclick()
+      assert.equal(await settle(async () => (await savedSizing(p))?.data?.box?.w === 0, true), true, 'box cleared in the save')
+      assert.equal(await settle(() => width(p), fitted), fitted, 'the pane is back at the automatic fit')
+      const saved = (await savedSizing(p)).data
+      assert.equal(saved.nudgePx > 0, true, 'font offset kept')
+    } finally {
+      await opened.context.close()
+    }
+  })
 })
