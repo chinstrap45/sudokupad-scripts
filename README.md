@@ -20,7 +20,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 | Dark Page | Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/dark-page.user.js) |
 | Auto Rules Resizer | Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-rules-resizer.user.js) |
 | UI Tweaks | Small changes to SudokuPad, each chosen in a settings dialog. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/ui-tweaks.user.js) |
-| Adjustable Grid Labels | Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. [Details](https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js) |
+| Adjustable Grid Labels | Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off. [Details](https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js) |
 | Logic Masters Puzzle Preview | Show puzzle preview images inline on Logic Masters portal pages, cached between visits | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js) |
 
 Logic Masters Puzzle Preview's first version is by juggler, published here with their permission.
@@ -79,14 +79,17 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 ### Adjustable Grid Labels
 
 - Numbers every row on the left and the right of the grid and every column along the top and the bottom, the bottom matching the
-  top and the right the left. They are the size of SudokuPad's own Show Row/Col Labels and take the board's text color.
+  top and the right the left. They start at the size of SudokuPad's own Show Row/Col Labels, take the board's text color, and sit
+  the same small gap from the grid on every side.
 - Row and column 1 are where SudokuPad's own labels would put them, read from SudokuPad each time the labels are drawn. On a puzzle
   with a ring of clue cells round the sudoku that is the sudoku's first row and column, unless a cage or a solution digit reaches
   the ring. The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on, so every cell has a name.
 - While its numbers show, SudokuPad's own labels are hidden by a style rule; SudokuPad's setting is never changed.
-- SudokuPad makes room for the numbers above and below the grid, as it does above for its own labels, so the board is a little
-  smaller than with no labels.
-- It has no settings yet.
+- SudokuPad makes room for the numbers round the grid, as it does above for its own labels, so the board is a little smaller than
+  with no labels.
+- Its entry in the Experimental group of SudokuPad's settings opens a dialog with **Show labels**, a box for each of the four
+  **Sides**, and a **Font size** slider from 50% to 200% of SudokuPad's own size. Unticking Show labels takes the numbers off and
+  lets SudokuPad's own labels show again if their setting is on. The settings are global, not per puzzle, and take effect on Save.
 
 The full reference, with the page attributes that name the r1c1 cell, is [docs/adjustable-grid-labels.md](docs/adjustable-grid-labels.md).
 

@@ -3,7 +3,7 @@
 // @namespace    https://github.com/caneff/sudokupad-scripts
 // @version      0.2.0
 // @author       ChinStrap
-// @description  Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered.
+// @description  Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
@@ -1126,11 +1126,11 @@
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}option { display: flex !important; align-items: center; gap: 8px; margin: 10px 0; cursor: pointer; width: auto !important; text-align: left !important; }`,
     `#${DIALOG_ID} input[type=checkbox] { position: static !important; margin: 0 !important; flex: none; width: 18px !important; height: 18px !important; cursor: pointer; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}sides { display: flex; align-items: center; gap: 18px; margin: 10px 0; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}sides .${CLASS_PREFIX}option { margin: 0; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}size { display: grid; grid-template-columns: auto 160px 3em; column-gap: 10px; align-items: center; margin: 10px 0; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}size label { width: auto !important; margin: 0 !important; text-align: left !important; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}size input { width: 100% !important; min-width: 0; margin: 0 !important; }`
+    `#${DIALOG_ID} .${CLASS_PREFIX}row { display: flex; align-items: center; gap: 18px; margin: 10px 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}row .${CLASS_PREFIX}option { margin: 0; }`,
+    // One width for the rows' names, so the side boxes and the slider start in one column.
+    `#${DIALOG_ID} .${CLASS_PREFIX}row-name { flex: none; width: 4.5em !important; margin: 0 !important; text-align: left !important; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}row input[type=range] { flex: none; width: 180px !important; margin: 0 !important; }`
   ].join('\n')
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the settings at startup (lib/settings-dialog.js).
@@ -1142,8 +1142,8 @@
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
   const DIALOG_BODY = checkbox('show', 'Show labels') +
-    `<div class="${CLASS_PREFIX}sides"><span>Sides</span>${SIDES.map((side) => checkbox(side, SIDE_NAMES[side])).join('')}</div>` +
-    `<div class="${CLASS_PREFIX}size"><label for="${SIZE_ID}">Font size</label>` +
+    `<div class="${CLASS_PREFIX}row"><span class="${CLASS_PREFIX}row-name">Sides</span>${SIDES.map((side) => checkbox(side, SIDE_NAMES[side])).join('')}</div>` +
+    `<div class="${CLASS_PREFIX}row"><label class="${CLASS_PREFIX}row-name" for="${SIZE_ID}">Font size</label>` +
     `<input type="range" id="${SIZE_ID}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
 
   function saveAndApply (next) {
