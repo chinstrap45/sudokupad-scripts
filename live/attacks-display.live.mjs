@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { assertNoCrash, openWithAllScripts, reloadWithScripts } from './all-scripts.mjs'
 import { cellCentre, finishNote, gridPoint, mouseDrag, pickTool, typeText } from './board.mjs'
 import { penDrawnCount, penEntries } from './pen.mjs'
+import { evidenceDir, finishEvidence, startEvidence } from './evidence.mjs'
 import { settle } from './settle.mjs'
 import { timingGated } from './timing.mjs'
 import * as textAnywhere from './text-anywhere/text-anywhere-fixtures.mjs'
@@ -27,8 +28,13 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
   let context, p, errors
   beforeEach(async () => {
     ;({ context, p, errors } = await openWithAllScripts(browser()))
+    await startEvidence(context, evidenceDir())
   })
-  afterEach(async () => { await context?.close() })
+  // A red test leaves a screenshot and a trace in LIVE_EVIDENCE_DIR, which the watch sets (#1211).
+  afterEach(async (t) => {
+    await finishEvidence(context, p, evidenceDir(), t.name, t.passed)
+    await context?.close()
+  })
 
   const rowLine = (row) => mouseDrag(p, [[row + 0.5, 1.5], [row + 0.5, 4.5]])
   const penBoxes = () => p.evaluate(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((g) => Object.values(g.getBoundingClientRect().toJSON()).map((v) => Math.round(v * 10) / 10)))

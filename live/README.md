@@ -367,6 +367,8 @@ A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser loo
   that could not be read); a suite that exited 0 having run no tests (`testsRan` reads the TAP summary: no summary or `# tests 0`); and a **skipped night**: the run before this one (read with `gh run list`, which is why the workflow has `actions: read`) started more than 36 hours ago (`MISSED_NIGHT_MS`),
   so GitHub never started one. A run that never started cannot say so itself, so the next night's run does, and still runs the suite. A `gh run list` that fails or gives a time that does not parse is the same issue (a skipped night cannot be ruled out), and the suite still runs. A workflow step before the watch that fails (`npm ci`, the Chromium install) files the same issue from the workflow.
 
+**Failure evidence** (#1211): the watch sets `LIVE_EVIDENCE_DIR`, and a file that uses `live/evidence.mjs` (`attacks-display.live.mjs`) saves a screenshot and a Playwright trace (`<test name>.png`, `<test name>.zip`; open the zip with `npx playwright show-trace`) there for each test that fails. The trace has screenshots and the actions, no page snapshots or sources, so SudokuPad's code stays out of the artifact. `watch.yml` uploads the folder as the `live-evidence` artifact (14 days), also after a red watch. With the variable unset nothing is traced.
+
 It runs nightly on GitHub Actions (`.github/workflows/watch.yml`, 06:17 UTC, though GitHub often starts it hours late; `workflow_dispatch` runs it by hand), 120 minutes at most. The recording never goes in the repo, an artifact or the Actions cache.
 
 GitHub turns off a public repository's scheduled workflows after 60 days with no repository activity. To turn it
