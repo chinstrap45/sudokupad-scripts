@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: co-op room mockup (#1254)</title>
+<!--
+  PROTOTYPE, throwaway. Ticket #1254: how does a room behave for the people in it?
+  Three variants of the script's room controls on a faux SudokuPad page, switchable via ?variant=A|B|C
+  and the floating bar at the bottom. Nothing here talks to a network: the other people are simulated
+  from the dark panel on the right, which is not part of the design.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: Roboto, "Segoe UI", Arial, sans-serif; font-size: 14px; }
+  body { display: grid; grid-template-columns: 1fr 318px; overflow: hidden; background: #fff; }
+  button { font: inherit; cursor: pointer; }
+  input { font: inherit; }
+
+  /* ---------- faux SudokuPad ---------- */
+  #app { position: relative; display: flex; gap: 22px; padding: 14px 18px 60px; overflow: hidden; --cell: 60px; }
+  #left { display: flex; flex-direction: column; gap: 8px; width: calc(var(--cell) * 9 + 4px); flex: none; }
+  #right { width: 372px; display: flex; flex-direction: column; gap: 12px; }
+  #topbar { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  #topbar .title { flex: 1; line-height: 1.2; }
+  #topbar .title b { display: block; font-size: 15px; }
+  #topbar .title span { color: #666; font-size: 12px; }
+  .timer { font-size: 18px; color: #333; font-variant-numeric: tabular-nums; }
+  .icon { width: 34px; height: 34px; border: 0; border-radius: 6px; background: #eee; color: #444; font-size: 16px; }
+  #controls { display: grid; grid-template-columns: 76px repeat(3, 62px) 76px; gap: 6px; }
+  #controls button { height: 56px; border: 0; border-radius: 6px; background: #6a4bc4; color: #fff; font-size: 22px; }
+  #controls button.tool { font-size: 12px; background: #fff; color: #6a4bc4; border: 2px solid #6a4bc4; }
+  #controls button.tool.on { background: #6a4bc4; color: #fff; }
+  #controls button.side { font-size: 12px; }
+
+  #board { position: relative; width: calc(var(--cell) * 9 + 4px); height: calc(var(--cell) * 9 + 4px); border: 2px solid #000;
+    display: grid; grid-template-columns: repeat(9, var(--cell)); grid-template-rows: repeat(9, var(--cell)); user-select: none; }
+  .cell { position: relative; border: 1px solid #bbb; display: flex; align-items: center; justify-content: center;
+    font-size: 36px; color: #1d6ae5; cursor: default; }
+  .cell.given { color: #000; }
+  .cell.bx { border-right: 2px solid #000; }
+  .cell.by { border-bottom: 2px solid #000; }
+  .cell.mine { box-shadow: inset 0 0 0 4px rgba(0, 126, 255, .65); background: rgba(255, 215, 0, .25); }
+  .cell .who { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; }
+  /* others' cursors, three styles */
+  .cur-outline { position: absolute; inset: 0; border: 3px solid var(--pc); pointer-events: none; z-index: 2; }
+  .cur-outline i { position: absolute; left: -3px; top: -17px; background: var(--pc); color: #fff; font: 600 11px/16px Arial; padding: 0 5px;
+    border-radius: 3px 3px 3px 0; white-space: nowrap; }
+  .cur-tint { position: absolute; inset: 0; background: var(--pc); opacity: .28; pointer-events: none; }
+  .cur-badge { position: absolute; left: 2px; bottom: 2px; background: var(--pc); color: #fff; font: 700 10px/14px Arial; min-width: 14px;
+    text-align: center; border-radius: 3px; padding: 0 2px; z-index: 2; pointer-events: none; }
+  .cur-faint { position: absolute; inset: 0; background: var(--pc); opacity: .13; pointer-events: none; }
+  .gone { opacity: .35; filter: grayscale(.6); }
+  .ptr { position: absolute; z-index: 5; pointer-events: none; transition: left .7s ease, top .7s ease; }
+  .ptr svg { display: block; }
+  .ptr i { position: absolute; left: 14px; top: 14px; background: var(--pc); color: #fff; font: 600 11px/16px Arial; padding: 0 5px; border-radius: 3px;
+    white-space: nowrap; }
+
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--pc); vertical-align: middle; }
+  .dot.hollow { background: transparent; border: 2px solid var(--pc); }
+  .sp-btn { border: 0; border-radius: 6px; background: #6a4bc4; color: #fff; padding: 8px 14px; }
+  .sp-btn.plain { background: #eee; color: #333; }
+  .sp-btn.warn { background: #b3261e; }
+  .link { display: flex; gap: 6px; }
+  .link input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid #bbb; border-radius: 6px; background: #f6f6f6; font-size: 12px; }
+  .swatches { display: flex; gap: 6px; }
+  .swatches button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: var(--pc); box-shadow: 0 0 0 1px #bbb; }
+  .swatches button.on { box-shadow: 0 0 0 3px #222; }
+  .field { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .field input[type=text] { padding: 6px 8px; border: 1px solid #bbb; border-radius: 6px; width: 150px; }
+  .muted { color: #666; font-size: 12px; }
+
+  /* Variant A: a button and a dialog */
+  #coop-btn { white-space: nowrap; border: 2px solid #6a4bc4; background: #fff; color: #6a4bc4; border-radius: 6px; height: 34px; padding: 0 10px; font-weight: 600;
+    display: flex; align-items: center; gap: 5px; }
+  #coop-btn.off { border-color: #b26a00; color: #b26a00; }
+  #overlay { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); z-index: 20; display: flex; align-items: center; justify-content: center; }
+  .dialog { background: #fff; border-radius: 10px; padding: 20px 24px; width: 420px; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
+  .dialog h2 { margin: 0 0 10px; font-size: 19px; }
+  .dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .people { list-style: none; margin: 10px 0; padding: 0; }
+  .people li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  .people li span.st { margin-left: auto; color: #666; font-size: 12px; }
+
+  /* Variant B: a bar above the board */
+  #roombar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px; border-radius: 8px; background: #f1edfb; }
+  #roombar.off { background: #ffe9c4; }
+  #roombar .chip { display: flex; align-items: center; gap: 5px; background: #fff; border: 1px solid #ccc; border-radius: 16px; padding: 3px 9px 3px 6px; }
+  #roombar .chip.me { border-color: #6a4bc4; cursor: pointer; }
+  #roombar .chip input { width: 80px; border: 0; outline: 1px solid #6a4bc4; border-radius: 3px; padding: 0 3px; }
+  #roombar .grow { flex: 1; }
+  #roombar .msg { min-width: 0; font-size: 12px; color: #444; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Variant C: a panel under the controls */
+  #panel { border: 1px solid #bbb; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; flex: 1; max-height: 330px; }
+  #panel header { background: #6a4bc4; color: #fff; padding: 6px 10px; font-weight: 600; display: flex; }
+  #panel header.off { background: #b26a00; }
+  #panel header span { margin-left: auto; font-weight: 400; font-size: 12px; }
+  #panel .body { padding: 8px 10px; overflow: auto; }
+  #panel .people li { padding: 3px 4px; border-radius: 4px; }
+  #panel .people li:hover { background: #f1edfb; }
+  #panel .log { margin: 6px 0 0; padding: 6px 0 0; border-top: 1px solid #ddd; font-size: 12px; color: #444; max-height: 84px; overflow: auto; }
+  #panel .log div { padding: 1px 0; }
+  #panel .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  #panel .sp-btn { padding: 5px 10px; font-size: 13px; }
+
+  #toasts { position: absolute; left: 18px; bottom: 64px; z-index: 15; display: flex; flex-direction: column; gap: 6px; }
+  .toast { background: #222; color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 13px; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+
+  /* ---------- prototype furniture, not part of the design ---------- */
+  #director { background: #16181d; color: #dde; padding: 10px 12px; overflow: auto; border-left: 3px dashed #f5b400; font-size: 12.5px; }
+  #director h1 { font-size: 12px; letter-spacing: .08em; color: #f5b400; margin: 0 0 6px; }
+  #director h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8b93a7; margin: 12px 0 4px; }
+  #director button { background: #2a2f3a; color: #dde; border: 1px solid #454c5c; border-radius: 5px; padding: 4px 8px; margin: 2px 2px 2px 0; font-size: 12px; }
+  #director button.on { background: #f5b400; color: #111; border-color: #f5b400; }
+  #director button:disabled { opacity: .35; cursor: default; }
+  #director ol { margin: 0; padding-left: 18px; color: #aab; }
+  #director pre { background: #0d0f13; padding: 6px; border-radius: 5px; white-space: pre-wrap; font-size: 11px; margin: 4px 0 0; color: #9fd; }
+  #switcher { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 50; background: #111; color: #fff; border-radius: 22px;
+    padding: 6px 8px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .45); border: 2px dashed #f5b400; }
+  #switcher button { background: #333; color: #fff; border: 0; border-radius: 50%; width: 28px; height: 28px; }
+  #switcher span { min-width: 250px; text-align: center; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="left">
+    <div id="slot-bar"></div>
+    <div id="board"></div>
+  </div>
+  <div id="right">
+    <div id="topbar">
+      <div class="title"><b>Sample Classic</b><span>by a setter</span></div>
+      <span id="slot-btn"></span>
+      <span class="timer" id="timer">00:00</span>
+      <button class="icon" title="SudokuPad's own (inert)">&#9776;</button>
+      <button class="icon" title="SudokuPad's own (inert)">&#9881;</button>
+    </div>
+    <div id="controls"></div>
+    <div id="slot-panel" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
+  </div>
+  <div id="toasts"></div>
+  <div id="slot-dialog"></div>
+</div>
+
+<div id="director"></div>
+<div id="switcher"><button data-act="prev">&#8592;</button><span id="vlabel"></span><button data-act="next">&#8594;</button></div>
+
+<script>
+const VARIANTS = {
+  A: { name: 'Button and dialog', cursor: 'outline', attrib: 'off' },
+  B: { name: 'Bar above the board', cursor: 'pointer', attrib: 'off' },
+  C: { name: 'Panel with people and a log', cursor: 'badge', attrib: 'dot' }
+}
+const GIVENS = ['53..7....', '6..195...', '.98....6.', '8...6...3', '4..8.3..1', '7...2...6', '.6....28.', '...419..5', '....8..79']
+const SOLUTION = ['534678912', '672195348', '198342567', '859761423', '426853791', '713924856', '961537284', '287419635', '345286179']
+const PALETTE = ['#e0532f', '#2e9e5b', '#8a4fd6', '#c2185b', '#00838f', '#7a5c00']
+const LINK = 'https://sudokupad.app/sample1#room=7KQ2-M9XD'
+const $ = id => document.getElementById(id)
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
+let S
+function freshGrid () { return GIVENS.map(row => [...row].map(ch => ch === '.' ? { v: '', by: null } : { v: ch, given: true })) }
+function copyGrid (g) { return g.map(row => row.map(c => ({ ...c }))) }
+function reset (variant) {
+  const v = variant || new URLSearchParams(location.search).get('variant') || 'A'
+  S = {
+    variant: VARIANTS[v] ? v : 'A',
+    me: 'ana',
+    room: null, // { openedBy, grid }
+    people: {
+      ana: { id: 'ana', name: 'Ana', color: PALETTE[0], state: 'away', sel: null, own: freshGrid() },
+      ben: { id: 'ben', name: 'Ben', color: PALETTE[1], state: 'away', sel: null, own: freshGrid() },
+      cam: { id: 'cam', name: 'Cam', color: PALETTE[2], state: 'away', sel: null, own: freshGrid() }
+    },
+    bots: false,
+    cursor: null, // null = the variant's default
+    attrib: null,
+    ui: { dialog: null, editName: false },
+    toasts: [],
+    log: [],
+    seconds: 0
+  }
+  if (S.variant === 'B') { S.people.ana.name = 'Guest 1'; S.people.ben.name = 'Guest 2'; S.people.cam.name = 'Guest 3' }
+}
+const me = () => S.people[S.me]
+const inRoom = p => p.state === 'in' || p.state === 'dropped'
+const members = () => Object.values(S.people).filter(inRoom)
+const cursorStyle = () => S.cursor || VARIANTS[S.variant].cursor
+const attribStyle = () => S.attrib || VARIANTS[S.variant].attrib
+const gridFor = p => (S.room && inRoom(p)) ? S.room.grid : p.own
+const cellName = sel => sel ? `r${sel[0] + 1}c${sel[1] + 1}` : ''
+
+function toast (text) {
+  const t = { text }
+  S.toasts.push(t)
+  setTimeout(() => { S.toasts = S.toasts.filter(x => x !== t); renderToasts() }, 4500)
+}
+// Something happened in the room: the log always gets it; A and B also toast it to the person being viewed.
+function announce (text, subjectId) {
+  S.log.unshift(text)
+  if (S.variant !== 'C' && subjectId !== S.me && inRoom(me())) toast(text)
+}
+
+function openRoom () {
+  const p = me()
+  S.room = { openedBy: p.id, grid: copyGrid(p.own) }
+  p.state = 'in'
+  S.log.unshift(`${p.name} opened the room`)
+}
+function join (p) {
+  p.state = 'in'; p.notice = null; p.declined = false
+  announce(`${p.name} joined`, p.id)
+}
+function leave (p) {
+  p.own = copyGrid(S.room.grid); p.state = 'away'; p.sel = null; p.declined = true
+  announce(`${p.name} left`, p.id)
+  if (!members().length) { S.room = null; S.log.unshift('The room closed: nobody is in it') }
+}
+function endRoom (by) {
+  for (const p of members()) {
+    p.own = copyGrid(S.room.grid); p.state = 'away'; p.sel = null
+    if (p.id !== by.id) p.notice = `${by.name} ended the room`
+  }
+  S.room = null
+  S.log.unshift(`${by.name} ended the room`)
+}
+function enter (p, digit) {
+  if (!p.sel) return
+  const cell = gridFor(p)[p.sel[0]][p.sel[1]]
+  if (cell.given) return
+  cell.v = digit; cell.by = digit ? p.id : null
+  if (S.room && inRoom(p)) S.log.unshift(digit ? `${p.name} entered ${digit} in ${cellName(p.sel)}` : `${p.name} cleared ${cellName(p.sel)}`)
+}
+function botStep (p) {
+  const g = S.room.grid
+  const open = []
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (!g[r][c].given && !g[r][c].v) open.push([r, c])
+  if (!open.length) return
+  p.sel = open[Math.floor(Math.random() * open.length)]
+  if (Math.random() < 0.45) enter(p, SOLUTION[p.sel[0]][p.sel[1]])
+}
+
+const ACTIONS = {
+  // the script's own controls
+  'dlg' (arg) { S.ui.dialog = arg || null },
+  'open' () {
+    const n = document.querySelector('#app input[data-name]'); if (n && n.value.trim()) me().name = n.value.trim()
+    openRoom()
+    if (S.variant === 'A') S.ui.dialog = 'room'
+    if (S.variant === 'B') { copyLink(); toast('Room open. Link copied: send it to a friend') }
+  },
+  'join' () {
+    const n = document.querySelector('#app input[data-name]'); if (n && n.value.trim()) me().name = n.value.trim()
+    join(me()); S.ui.dialog = null
+  },
+  'alone' () { me().declined = true; S.ui.dialog = null },
+  'leave' () { leave(me()); S.ui.dialog = null },
+  'end' () { endRoom(me()); S.ui.dialog = null; toast('You ended the room. The grid stays here as your own solve') },
+  'copy' () { copyLink(); toast('Link copied') },
+  'color' (arg) { me().color = arg },
+  'notice-ok' () { me().notice = null; S.ui.dialog = null },
+  'edit-name' () { S.ui.editName = true },
+  'cell' (arg) { const [r, c] = arg.split(',').map(Number); const p = me(); p.sel = (p.sel && p.sel[0] === r && p.sel[1] === c) ? null : [r, c] },
+  'digit' (arg) { enter(me(), arg) },
+  // the dark panel: simulating the others
+  'view' (arg) { S.me = arg; S.ui = { dialog: null, editName: false }; S.toasts = []; arrive() },
+  'sim-join' (arg) { join(S.people[arg]) },
+  'sim-leave' (arg) { leave(S.people[arg]) },
+  'sim-drop' (arg) { const p = S.people[arg]; p.state = 'dropped'; announce(`${p.name} lost connection`, p.id) },
+  'sim-back' (arg) {
+    const p = S.people[arg]; p.state = 'in'; announce(`${p.name} is back`, p.id)
+    if (p.id === S.me) toast('Back in the room. What the others entered meanwhile is on the grid')
+  },
+  'sim-end' () { endRoom(S.people[S.room.openedBy]) },
+  'bots' () { S.bots = !S.bots },
+  'cursor' (arg) { S.cursor = arg },
+  'attrib' (arg) { S.attrib = arg },
+  'reset' () { reset(S.variant) },
+  'prev' () { cycle(-1) },
+  'next' () { cycle(1) }
+}
+// Opening the link: what the person being viewed meets when a room is open and they are not in it.
+function arrive () {
+  const p = me()
+  if (!S.room || inRoom(p) || p.declined || p.notice) return
+  if (S.variant === 'A') S.ui.dialog = 'join'
+  if (S.variant === 'B') { join(p); toast(`You joined the room as ${p.name}. Click your name to change it`) }
+}
+function copyLink () { try { navigator.clipboard.writeText(LINK).catch(() => {}) } catch (e) {} }
+function cycle (d) {
+  const keys = Object.keys(VARIANTS)
+  const next = keys[(keys.indexOf(S.variant) + d + keys.length) % keys.length]
+  const url = new URL(location.href); url.searchParams.set('variant', next); history.replaceState(null, '', url)
+  reset(next); render()
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]')
+  if (!el || el.disabled) return
+  ACTIONS[el.dataset.act](el.dataset.arg)
+  render()
+})
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea, [contenteditable]')) {
+    if (e.key === 'Enter' && e.target.dataset.rename !== undefined) { me().name = e.target.value.trim() || me().name; S.ui.editName = false; render() }
+    return
+  }
+  if (e.key === 'ArrowLeft') { cycle(-1) } else if (e.key === 'ArrowRight') { cycle(1) } else if (/^[1-9]$/.test(e.key)) { enter(me(), e.key); render() } else if (e.key === 'Backspace' || e.key === 'Delete') { enter(me(), ''); render() }
+})
+document.addEventListener('focusout', e => {
+  if (e.target.dataset && e.target.dataset.rename !== undefined) { me().name = e.target.value.trim() || me().name; S.ui.editName = false; render() }
+})
+
+// ---------- rendering ----------
+function dot (p, hollow) { return `<span class="dot${hollow ? ' hollow' : ''}" style="--pc:${p.color}"></span>` }
+function statusOf (p) {
+  if (p.state === 'dropped') return 'reconnecting…'
+  return [p.id === S.me ? 'you' : '', S.room && S.room.openedBy === p.id ? 'opened the room' : ''].filter(Boolean).join(', ')
+}
+function peopleList (withCell) {
+  return '<ul class="people">' + members().map(p =>
+    `<li class="${p.state === 'dropped' ? 'gone' : ''}">${dot(p, p.state === 'dropped')}<b>${esc(p.name)}</b>${withCell && p.sel ? `<span class="muted">${cellName(p.sel)}</span>` : ''}<span class="st">${statusOf(p)}</span></li>`
+  ).join('') + '</ul>'
+}
+function linkRow () { return `<div class="link"><input readonly value="${LINK}"><button class="sp-btn" data-act="copy">Copy</button></div>` }
+function nameAndColor () {
+  const p = me()
+  return `<div class="field"><label>Your name</label><input type="text" data-name value="${esc(p.name)}"></div>
+    <div class="field"><label>Your color</label><span class="swatches">${PALETTE.map(c => `<button data-act="color" data-arg="${c}" class="${c === p.color ? 'on' : ''}" style="--pc:${c}"></button>`).join('')}</span></div>`
+}
+
+function renderBoard () {
+  const p = me()
+  const g = gridFor(p)
+  const others = (S.room && inRoom(p)) ? members().filter(o => o.id !== p.id && o.sel) : []
+  const style = cursorStyle()
+  let html = ''
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const cell = g[r][c]
+      const cls = ['cell']
+      if (cell.given) cls.push('given')
+      if (c % 3 === 2 && c < 8) cls.push('bx')
+      if (r % 3 === 2 && r < 8) cls.push('by')
+      if (p.sel && p.sel[0] === r && p.sel[1] === c) cls.push('mine')
+      let inner = ''
+      let ink = ''
+      const by = cell.by && S.room && inRoom(p) ? S.people[cell.by] : null
+      if (by && attribStyle() === 'ink') ink = ` style="color:${by.color}"`
+      if (by && attribStyle() === 'dot') inner += `<span class="who" style="background:${by.color}" title="${esc(by.name)}"></span>`
+      for (const o of others) {
+        if (o.sel[0] !== r || o.sel[1] !== c) continue
+        const gone = o.state === 'dropped' ? ' gone' : ''
+        if (style === 'outline') inner += `<span class="cur-outline${gone}" style="--pc:${o.color}"><i>${esc(o.name)}</i></span>`
+        if (style === 'badge') inner += `<span class="cur-tint${gone}" style="--pc:${o.color}"></span><span class="cur-badge${gone}" style="--pc:${o.color}">${esc(o.name.slice(0, 2))}</span>`
+        if (style === 'pointer') inner += `<span class="cur-faint" style="--pc:${o.color}"></span>`
+      }
+      html += `<div class="${cls.join(' ')}" data-act="cell" data-arg="${r},${c}"><span${ink}>${cell.v}</span>${inner}</div>`
+    }
+  }
+  // Pointers are kept across renders so the move animates.
+  const board = $('board')
+  const keep = [...board.querySelectorAll('.ptr')]
+  board.innerHTML = html
+  for (const o of Object.values(S.people)) {
+    let el = keep.find(k => k.dataset.id === o.id)
+    const show = style === 'pointer' && others.includes(o)
+    if (!show) continue
+    if (!el) {
+      el = document.createElement('div'); el.className = 'ptr'; el.dataset.id = o.id
+      el.innerHTML = '<svg width="18" height="20" viewBox="0 0 18 20"><path d="M1 1 L1 16 L5 12 L8 19 L11 18 L8 11 L14 11 Z" fill="var(--pc)" stroke="#fff" stroke-width="1.2"/></svg><i></i>'
+    }
+    el.style.setProperty('--pc', o.color)
+    el.classList.toggle('gone', o.state === 'dropped')
+    el.querySelector('i').textContent = o.name
+    board.appendChild(el)
+    const cellPx = board.firstElementChild.offsetWidth
+    const left = (o.sel[1] + 0.55) * cellPx; const top = (o.sel[0] + 0.5) * cellPx
+    requestAnimationFrame(() => { el.style.left = left + 'px'; el.style.top = top + 'px' })
+  }
+}
+
+function renderControls () {
+  const tools = ['Digit', 'Corner', 'Centre', 'Color', 'Pen']
+  const side = ['Delete', 'Undo', 'Redo', 'Check', '']
+  let html = ''
+  for (let i = 0; i < 4; i++) {
+    html += `<button class="tool${i === 0 ? ' on' : ''}">${tools[i]}</button>`
+    if (i < 3) for (let d = 1; d <= 3; d++) html += `<button data-act="digit" data-arg="${i * 3 + d}">${i * 3 + d}</button>`
+    else html += `<button class="tool">${tools[4]}</button><button class="side" style="grid-column:span 2" data-act="digit" data-arg="">Delete</button>`
+    if (i < 3) html += `<button class="side">${side[i + 1]}</button>`
+  }
+  $('controls').innerHTML = html
+}
+
+// Variant A: one button by the timer; everything else is a dialog.
+function renderA () {
+  const p = me()
+  let btn
+  if (S.room && inRoom(p)) {
+    btn = `<button id="coop-btn" class="${p.state === 'dropped' ? 'off' : ''}" data-act="dlg" data-arg="room">${p.state === 'dropped' ? 'Co-op: reconnecting…' : 'Co-op'} ${members().map(m => dot(m, m.state === 'dropped')).join('')}</button>`
+  } else if (S.room) {
+    btn = '<button id="coop-btn" data-act="dlg" data-arg="join">Join room</button>'
+  } else {
+    btn = '<button id="coop-btn" data-act="dlg" data-arg="open">Co-op</button>'
+  }
+  $('slot-btn').innerHTML = btn
+  let d = ''
+  if (p.notice) {
+    d = `<h2>The room has ended</h2><p>${esc(p.notice)}. The grid stays here as your own solve.</p><div class="row"><button class="sp-btn" data-act="notice-ok">OK</button></div>`
+  } else if (S.ui.dialog === 'open' && !S.room) {
+    d = `<h2>Solve together</h2><p class="muted">Open a room on this puzzle and send its link. Everyone who joins works on one grid.</p>${nameAndColor()}
+      <div class="row"><button class="sp-btn plain" data-act="dlg">Cancel</button><button class="sp-btn" data-act="open">Open a room</button></div>`
+  } else if (S.ui.dialog === 'join' && S.room && !inRoom(p)) {
+    const o = S.people[S.room.openedBy]
+    d = `<h2>${esc(o.name)} invited you to a room</h2><p class="muted">${members().length} in the room now. Joining shows the room's grid in place of yours.</p>${nameAndColor()}
+      <div class="row"><button class="sp-btn plain" data-act="alone">Solve alone</button><button class="sp-btn" data-act="join">Join room</button></div>`
+  } else if (S.ui.dialog === 'room' && S.room && inRoom(p)) {
+    d = `<h2>Room</h2><p class="muted">Send this link. Anyone with the link and the script can join.</p>${linkRow()}${peopleList(false)}
+      <div class="row">${S.room.openedBy === p.id ? '<button class="sp-btn warn" data-act="end">End room for everyone</button>' : ''}
+      <button class="sp-btn plain" data-act="leave">Leave room</button><button class="sp-btn" data-act="dlg">Done</button></div>`
+  }
+  $('slot-dialog').innerHTML = d ? `<div id="overlay"><div class="dialog">${d}</div></div>` : ''
+}
+
+// Variant B: a bar above the board, always visible; no dialogs, no End.
+function renderB () {
+  const p = me()
+  let html
+  if (S.room && inRoom(p)) {
+    const chips = members().map(m => {
+      if (m.id === p.id) {
+        return S.ui.editName
+          ? `<span class="chip me">${dot(m)}<input data-rename value="${esc(m.name)}"></span>`
+          : `<span class="chip me" data-act="edit-name" title="Click to change your name">${dot(m)}${esc(m.name)} (you)</span>`
+      }
+      return `<span class="chip${m.state === 'dropped' ? ' gone' : ''}">${dot(m, m.state === 'dropped')}${esc(m.name)}${m.state === 'dropped' ? ' …' : ''}</span>`
+    }).join('')
+    const msg = p.state === 'dropped' ? 'Reconnecting… your entries are sent when you are back' : ''
+    html = `<div id="roombar" class="${p.state === 'dropped' ? 'off' : ''}">${chips}<span class="msg grow">${msg}</span>
+      ${p.state === 'dropped' ? '' : '<button class="sp-btn" data-act="copy">Copy link</button>'}<button class="sp-btn plain" data-act="leave">Leave</button></div>`
+  } else if (S.room) {
+    html = `<div id="roombar"><span class="msg grow">${p.notice ? esc(p.notice) : `You left the room. ${members().length} still in it.`}</span><button class="sp-btn" data-act="join">Rejoin</button></div>`
+  } else {
+    html = `<div id="roombar"><button class="sp-btn" data-act="open">Solve together</button><span class="msg grow">${p.notice ? esc(p.notice) : 'One click opens a room and copies its link'}</span></div>`
+  }
+  $('slot-bar').innerHTML = html
+}
+
+// Variant C: a panel under the controls with the people, where each one is, and a log.
+function renderC () {
+  const p = me()
+  let body
+  let head = 'Room'
+  if (S.room && inRoom(p)) {
+    head = `Room <span>${p.state === 'dropped' ? 'reconnecting…' : members().length + ' in it'}</span>`
+    body = `${peopleList(true)}${linkRow()}
+      <div class="btns"><button class="sp-btn plain" data-act="leave">Leave</button>${S.room.openedBy === p.id ? '<button class="sp-btn warn" data-act="end">End room</button>' : ''}</div>
+      <div class="log">${S.log.slice(0, 30).map(l => `<div>${esc(l)}</div>`).join('')}</div>`
+  } else if (S.room) {
+    const o = S.people[S.room.openedBy]
+    body = `<p style="margin:0 0 6px"><b>${esc(o.name)}'s room</b> is open on this puzzle, ${members().length} in it. Look around first; join when ready.</p>
+      <div class="field"><input type="text" data-name value="${esc(p.name)}"><button class="sp-btn" data-act="join">Join</button></div>
+      <p class="muted" style="margin:0">Until you join, this grid is yours alone.</p>`
+  } else {
+    body = `${p.notice ? `<p style="margin:0 0 6px"><b>${esc(p.notice)}.</b> The grid stays here as your own solve.</p>` : ''}
+      <div class="field"><input type="text" data-name value="${esc(p.name)}"><button class="sp-btn" data-act="open">Open a room</button></div>
+      <p class="muted" style="margin:0">Opens a room on this puzzle, starting from your grid as it is now.</p>`
+  }
+  $('slot-panel').innerHTML = `<div id="panel"><header class="${p.state === 'dropped' ? 'off' : ''}">${head}</header><div class="body">${body}</div></div>`
+}
+
+function renderToasts () { $('toasts').innerHTML = S.toasts.map(t => `<div class="toast">${esc(t.text)}</div>`).join('') }
+
+function renderDirector () {
+  const p = me()
+  const b = (label, act, arg, on, disabled) => `<button data-act="${act}" data-arg="${arg ?? ''}" class="${on ? 'on' : ''}" ${disabled ? 'disabled' : ''}>${label}</button>`
+  const others = Object.values(S.people).filter(o => o.id !== S.me)
+  const sim = others.map(o => {
+    const room = !!S.room
+    return `<div><b style="color:${o.color}">${esc(o.name)}</b>
+      ${b('joins', 'sim-join', o.id, false, !room || inRoom(o))}${b('leaves', 'sim-leave', o.id, false, !inRoom(o))}
+      ${b('drops', 'sim-drop', o.id, false, o.state !== 'in')}${b('is back', 'sim-back', o.id, false, o.state !== 'dropped')}</div>`
+  }).join('')
+  $('director').innerHTML = `<h1>PROTOTYPE CONTROLS &mdash; NOT THE DESIGN</h1>
+    <ol><li>Open a room with the script's control on the page.</li><li>Copy the link.</li><li>Look through Ben's browser: he has opened the link.</li>
+    <li>Join, then switch "others solve" on.</li><li>Drop someone, bring them back, drop yourself.</li><li>Leave, or end the room.</li></ol>
+    <h2>Whose browser you look through</h2>
+    ${b('Ana', 'view', 'ana', S.me === 'ana')}${b('Ben', 'view', 'ben', S.me === 'ben')}${b('Cam', 'view', 'cam', S.me === 'cam')}
+    <h2>The others</h2>${sim}
+    <div>${b('others solve', 'bots', '', S.bots)}${b('the opener ends the room', 'sim-end', '', false, !S.room || S.room.openedBy === S.me || S.variant === 'B')}</div>
+    <h2>You (${esc(p.name)})</h2>
+    ${b('my connection drops', 'sim-drop', S.me, false, p.state !== 'in')}${b('my connection is back', 'sim-back', S.me, false, p.state !== 'dropped')}
+    <h2>How the others show on the grid</h2>
+    ${b('outline + name', 'cursor', 'outline', cursorStyle() === 'outline')}${b('mouse pointer', 'cursor', 'pointer', cursorStyle() === 'pointer')}${b('tint + initials', 'cursor', 'badge', cursorStyle() === 'badge')}
+    <h2>Who entered what</h2>
+    ${b('not shown', 'attrib', 'off', attribStyle() === 'off')}${b('corner dot', 'attrib', 'dot', attribStyle() === 'dot')}${b('digit in their color', 'attrib', 'ink', attribStyle() === 'ink')}
+    <h2>State</h2>${b('reset', 'reset', '')}
+    <pre>${esc(JSON.stringify({
+      variant: S.variant,
+      viewing: S.me,
+      room: S.room ? { openedBy: S.room.openedBy, filled: S.room.grid.flat().filter(c => c.v && !c.given).length } : null,
+      people: Object.fromEntries(Object.values(S.people).map(o => [o.id, `${o.name}: ${o.state}${o.sel ? ' ' + cellName(o.sel) : ''}${o.notice ? ' (notice)' : ''}`]))
+    }, null, 1))}</pre>`
+}
+
+function render (fromTick) {
+  renderBoard()
+  // A tick must not rebuild a field someone is typing in.
+  if (fromTick && document.activeElement && document.activeElement.matches('#app input')) return
+  $('slot-btn').innerHTML = ''; $('slot-bar').innerHTML = ''; $('slot-panel').innerHTML = ''; $('slot-dialog').innerHTML = ''
+  ;({ A: renderA, B: renderB, C: renderC })[S.variant]()
+  renderToasts()
+  renderDirector()
+  $('vlabel').textContent = `${S.variant} (${VARIANTS[S.variant].name})`
+  const r = document.querySelector('#app input[data-rename]'); if (r && document.activeElement !== r) { r.focus(); r.select() }
+}
+
+setInterval(() => {
+  S.seconds++
+  $('timer').textContent = `${String(Math.floor(S.seconds / 60)).padStart(2, '0')}:${String(S.seconds % 60).padStart(2, '0')}`
+  // While the person being viewed is disconnected, nothing from the others reaches their page.
+  if (!S.bots || !S.room || me().state === 'dropped') return
+  for (const o of members()) if (o.id !== S.me && o.state === 'in') botStep(o)
+  render(true)
+}, 1100)
+
+reset()
+renderControls()
+render()
+</script>
+</body>
+</html>
