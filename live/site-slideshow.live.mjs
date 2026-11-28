@@ -14,6 +14,7 @@ const SHOWS = [
   { heading: 'Color by Digit', row: 3, details: 'color-by-digit.html', at: '.actions + .slideshow', id: 'color-by-digit' },
   { heading: 'Pen Tool Extras', row: 1, details: 'pen-tool-extras.html', at: '.actions + .slideshow', id: 'pen-tool-extras' },
   { heading: 'Text Anywhere', row: 2, details: 'text-anywhere.html', at: '.actions + .slideshow', id: 'text-anywhere' },
+  { heading: 'Adjustable Grid Labels', row: 7, details: 'adjustable-grid-labels.html', at: '.actions + .slideshow', id: 'adjustable-grid-labels' },
   { heading: 'Text Anywhere formatting', details: 'text-anywhere.html', at: 'h2 + .slideshow', id: 'text-anywhere-formatting' }
 ].map((show) => ({
   ...show,

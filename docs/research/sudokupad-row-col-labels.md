@@ -41,6 +41,11 @@ Each finding below was run live; none contradicts spec #1264.
   with `overflow: hidden`. A row label's `x` is -2.2 and its box runs from -10.2 to -2.2; a column label's box from -18.2 to
   -1.2 on y, so the top labels' boxes already reach 2 units past the margin. A label on the bottom or right fits in the same
   16-unit margin; a font much larger than SudokuPad's is clipped there.
+- **The board's fit** (run live): `Framework.app.resize()` fits the board to what the board SVG draws, and grows the viewBox by 16
+  units on a side whose column labels lie above or below the grid; row labels left and right of it, inside the margin, grow
+  nothing. SudokuPad's own labels make it `-16 -32 608 624` on a 9x9, the board 654 px wide in place of 671 at the suite's
+  1200x900; labels above and below make it `-16 -32 608 640`, 637 px. The fit runs only on SudokuPad's own resize (a window
+  resize, a change of pixel ratio), so a group drawn without one keeps the old size until then.
 - **A script's own group in the board SVG** (run live): `svgRenderer.clearAllLayers()` leaves a `<g>` the script appended to
   the board SVG in place but removes its children, as it does `#labels-rowcol`'s. A puzzle loaded in the tab through the page's
   own loader (`loadInPlace`) keeps the group, and the puzzle triggers `reset`, `reset`, `loaded`, `progressloaded` in that

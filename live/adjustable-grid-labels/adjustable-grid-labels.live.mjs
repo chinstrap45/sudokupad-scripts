@@ -67,6 +67,18 @@ describe('Adjustable Grid Labels on built puzzles, with every script installed',
     assert.equal(await p.evaluate(() => Framework.getSetting('labelrowscols')), true, 'SudokuPad\'s setting is left on')
   })
 
+  it('the board takes its size with the labels at once: SudokuPad\'s next resize leaves it as it is', async () => {
+    await open(PLAIN)
+    const want = expected({ rows: 9, cols: 9, r1c1: [0, 0] })
+    assert.deepEqual(await labelsOf(want), want)
+    const board = () => p.evaluate(() => [Framework.app.svgRenderer.getElem().getAttribute('viewBox'), Math.round(Framework.app.svgRenderer.getElem().getBoundingClientRect().width)])
+    const drawn = await board()
+    await p.evaluate(() => Framework.app.resize())
+    assert.deepEqual(await board(), drawn)
+    // SudokuPad's own fit makes room for the column labels, a margin of a quarter cell above and below the 9x9's 16-unit one.
+    assert.equal(drawn[0], '-16 -32 608 640')
+  })
+
   it('after the puzzle in the tab changes, the labels fit the new puzzle', async () => {
     const ringId = await puzzleIdFor(p, RING)
     await open(PLAIN)

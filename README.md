@@ -84,6 +84,8 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   with a ring of clue cells round the sudoku that is the sudoku's first row and column, unless a cage or a solution digit reaches
   the ring. The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on, so every cell has a name.
 - While its numbers show, SudokuPad's own labels are hidden by a style rule; SudokuPad's setting is never changed.
+- SudokuPad makes room for the numbers above and below the grid, as it does above for its own labels, so the board is a little
+  smaller than with no labels.
 - It has no settings yet.
 
 The full reference, with the page attributes that name the r1c1 cell, is [docs/adjustable-grid-labels.md](docs/adjustable-grid-labels.md).
