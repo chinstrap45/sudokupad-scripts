@@ -278,7 +278,6 @@ test('savePick: the 51st puzzle with a pick drops the oldest puzzle\'s and keeps
   assert.deepEqual(loadPick(store, 'p51'), { row: 1, col: 1 })
 })
 
-// `reach` is how far the puzzle's drawing goes past the grid's edge on each side, in board units (0 when it stays inside).
 const inkGap = (placed, side, text, reach = 0) => {
   const at = placed.find((p) => p.side === side && p.text === text)
   const size = 64
@@ -294,7 +293,8 @@ test('labelPlacements: a side whose drawing reaches past the grid has its labels
   const reach = { top: 32, bottom: 20, left: 7, right: 50 }
   const placed = placedReaching(reach)
   for (const [side, text] of [['top', '1'], ['bottom', '2'], ['left', '1'], ['right', '2']]) {
-    assert.ok(Math.abs(inkGap(placed, side, text, reach[side]) - usual) < 1e-9, `${side} sits ${usual} beyond its drawing`)
+    const got = inkGap(placed, side, text, reach[side])
+    assert.ok(Math.abs(got - usual) < 1e-9, `${side}: ${got} beyond its drawing, not ${usual}`)
   }
 })
 
@@ -323,4 +323,11 @@ test('drawnReach: how far the boxes drawn go past the grid on each side, the gri
 test('drawnReach: nothing drawn reaches nowhere, and an empty box counts for nothing', () => {
   assert.deepEqual(drawnReach([], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
   assert.deepEqual(drawnReach([{ x: 0, y: 0, width: 0, height: 0 }], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
+})
+
+test('drawnReach: a box with no thickness still counts, the furthest box on each side wins, and the right and bottom are measured against columns and rows', () => {
+  const grid = { rows: 3, cols: 5 }
+  assert.deepEqual(drawnReach([{ x: -1, y: -9, width: 100, height: 0 }], grid, 10), { top: 9, bottom: -39, left: 1, right: 49 })
+  const boxes = [{ x: -5, y: -1, width: 70, height: 33 }, { x: -2, y: -8, width: 53, height: 20 }, { x: -1, y: 0, width: 66, height: 40 }]
+  assert.deepEqual(drawnReach(boxes, grid, 10), { top: 8, bottom: 10, left: 5, right: 15 })
 })

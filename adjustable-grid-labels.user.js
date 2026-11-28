@@ -35,6 +35,8 @@
   const R1C1_COL_ATTR = 'data-r1c1-col'
   // SudokuPad's own Show Row/Col Labels group (docs/research/sudokupad-row-col-labels.md).
   const SUDOKUPAD_LABELS_ID = 'labels-rowcol'
+  // The board SVG's layers that hold the solver's own marks, not the puzzle's drawing: a pen stroke or a digit never moves the labels.
+  const SOLVER_LAYER_IDS = ['cell-highlights', 'cell-errors', 'cell-pen', 'color-by-digit-circles', 'cell-pencilmarks', 'cell-candidates', 'cell-values']
   const SVG_NS = 'http://www.w3.org/2000/svg'
 
   // <lib:plain>
@@ -1058,7 +1060,7 @@
     const labels = sideLabels({ rows, cols }, r1c1)
     const centre = (index) => (index + 0.5) * cellSize
     const gap = LABEL_GAP * cellSize
-    // From the grid's edge to the nearest ink of a side's labels: the drawing's reach, if any, and the usual gap. The one place a side's distance is.
+    // From the grid's edge to the nearest ink of a side's labels: the drawing's reach, if any, and the usual gap.
     const offset = (side) => Math.max(0, reach[side] || 0) + gap
     const across = (text, middle) => { const ink = inkOf(text); return { ink, x: middle - (ink.right - ink.left) / 2 } }
     const down = (text, middle) => { const ink = inkOf(text); return { ink, y: middle + (ink.ascent - ink.descent) / 2 } }
@@ -1243,11 +1245,13 @@
     }
   }
 
-  // The boxes of what SudokuPad draws in the board SVG, in board units: its layers, not the script's group or SudokuPad's own (hidden) row and column labels.
+  // The boxes of what the puzzle draws in the board SVG, in board units: SudokuPad's layers for it, not the solver's marks, the script's group or
+  // SudokuPad's own (hidden) row and column labels. A board with no screen matrix (not rendered) reads as nothing drawn, which is today's placement.
   function drawnBoxes (svg) {
     const toBoard = svg.getScreenCTM()?.inverse()
     if (!toBoard) return []
-    return [...svg.children].filter((child) => child.id !== GROUP_ID && child.id !== 'labels-rowcol' && typeof child.getBBox === 'function').flatMap((child) => {
+    const skipped = [GROUP_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS]
+    return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
       const { x, y, width, height } = child.getBBox()
       const matrix = toBoard.multiply(child.getScreenCTM())
       const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix))
