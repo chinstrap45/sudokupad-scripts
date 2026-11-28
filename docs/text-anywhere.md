@@ -70,7 +70,8 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   texts, and a change made there is also the next text's setting (the value picked; for a color the texts do not share, the color
   picked). Selecting texts changes no next-text setting, and a color the texts do not share shows no button picked.
 - A click on empty space, Escape, opening a text and leaving the tool end the selection, except that Escape in the middle of a
-  drag, a resize or a right-button erase puts the notes back (or removes none) and leaves the selection. Escape or Ctrl+Enter on
+  drag, a resize or a right-button erase puts the notes back (or removes none) and leaves the selection. A lost pointer (the window
+  losing focus, a tool switch, a release the page never saw) does the same, so a move or resize is saved only by its release. Escape or Ctrl+Enter on
   an open text closes it and selects it, and Enter reopens the one selected text, the caret at its end. The selection is not
   saved.
 - **Move**: a left-drag that starts on a text (the topmost) moves the selection, after the text is selected alone if it was not
@@ -123,7 +124,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   to 9 counts as none saved, so the first use's copy replaces it; beside a usable color, each entry it cannot read shows
   SudokuPad's own pen color.
 - A hold of a second on a color button puts a color picker over each button (edit mode), and a picked color recolors every note
-  already made in that number, since a note saves the number. The digit keys 1 to 9 pick one. A color button shows "Aa" in its
+  already made in that number, since a note saves the number. The digit keys 1 to 9 pick one, except in the middle of a move, a resize or an erase, when they wait. A color button shows "Aa" in its
   color.
 - The settings dialog's color pulldown (a color block) opens on the preset the colors came from, `pen` (Pen colors), `page-1` to
   `page-3` or `sudokupad`, saved as `preset` beside the colors as Pen Tool Extras' pen color preset is, and carried by Copy and

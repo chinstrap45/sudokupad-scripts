@@ -219,19 +219,18 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
   })
 
   // The window's blur stands for the solver switching window mid-drag; the release then goes to the other window.
-  it('a move cut short by the window losing focus is kept and saved', async () => {
+  it('a move cut short by the window losing focus puts the note back and saves nothing', async () => {
     const [before] = (await saved()).map((item) => item.at)
     await p.mouse.move(...await gridPoint(p, LOWER_AT))
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, [3.5, 4.5]), { steps: 8 })
     await read(() => window.dispatchEvent(new window.Event('blur')))
-    const [after] = (await saved()).map((item) => item.at)
-    assert.notDeepEqual(after, before, 'saved at the blur')
     await p.mouse.up()
+    assert.deepEqual((await saved()).map((item) => item.at), [before], 'nothing saved at the blur')
     assert.deepEqual(await texts(), ['20'])
     assert.equal(await textBoxCount(), 0)
-    await p.mouse.click(...await gridPoint(p, [3.5, 4.5]), { button: 'right' })
-    assert.deepEqual(await texts(), [])
+    await p.mouse.click(...await gridPoint(p, LOWER_AT), { button: 'right' })
+    assert.deepEqual(await texts(), [], 'the note is still where it was at the press')
   })
 
   it('with Text Anywhere current a right click on the board opens no context menu and selects no cell', async () => {

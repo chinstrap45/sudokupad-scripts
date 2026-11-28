@@ -3500,7 +3500,7 @@
     if (!resizing) return
     event.stopImmediatePropagation()
     if (!(event.buttons & PRIMARY_HELD) || resizedIndex() === null) {
-      endResize(event)
+      loseResize(event)
       return
     }
     if (resizing.cancelled) return
@@ -3518,9 +3518,15 @@
     writeNote(index, resized)
   }
 
+  // A pointer lost mid-resize cancels it as Escape does, so nothing the release never confirmed is saved.
+  function loseResize (event) {
+    if (resizing && !resizing.cancelled && resizedIndex() !== null) cancelResize()
+    endResize(event)
+  }
+
   function endResize (event) {
     if (!resizing) return
-    event.stopImmediatePropagation()
+    event?.stopImmediatePropagation()
     flushFrame()
     const { index, item, cancelled } = resizing
     resizing = null
@@ -4055,13 +4061,15 @@
     writeNote(index, item)
   }
 
-  // A press that never moved opens no text box. A lost pointer (a blur, a tool switch, a move with the button up) cancels an erase, so nothing goes that the release never confirmed.
+  // A press that never moved opens no text box. A lost pointer (a blur, a tool switch, a move with the button up) cancels an erase, a move and a resize as Escape does, so nothing is saved that the release never confirmed.
   function endGesture () {
     stopHold()
     sizeHold.stop()
     flushFrame()
     erasing = null
+    if (drag && !drag.cancelled) cancelDrag()
     if (drag) endDrag()
+    if (resizing) loseResize()
     saveNudge()
   }
 
@@ -4511,8 +4519,8 @@
     // or button enters anything in a cell.
     handleToolButton (value) {
       const picked = savedColorNumber(value)
-      // A held erase keeps the notes it touched as they were at the press, and a color pick would replace them.
-      if (picked !== undefined && !erasing) pickColor(picked)
+      // A held erase, move or resize keeps the notes as they were at the press, and a color pick would be put back by its end.
+      if (picked !== undefined && !erasing && !drag && !resizing) pickColor(picked)
       return true
     },
     // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there. Shift would otherwise switch to Corner for as long as it is held (that
