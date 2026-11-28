@@ -1,5 +1,5 @@
 'use strict'
-// One color set for Pen Tool Extras and Text Anywhere, a store read that throws in a dialog action going on to Copy in all six scripts, the title-row click
+// One color set for Pen Tool Extras and Text Anywhere, a store read that throws in a dialog action going on to Copy in every script with a settings dialog, the title-row click
 // handler with Clear through clearErrorLog, the row-read contract, the store naming every slot it kept an unreadable value in, and escapeHtml, at the `npm test` seam.
 // Blind to real SudokuPad: the Framework calls (each script's Copy wired through `runInDialog` and a blocked storage on the page),
 // rendering (the dialogs, the missing-color note, Color by Digit's unreadable note) and hold-to-edit. `npm run test:live` covers them on
@@ -16,7 +16,7 @@ const script = (file) => require(join(ROOT, file))
 const penToolExtras = script('pen-tool-extras.user.js')
 const textAnywhere = script('text-anywhere.user.js')
 const colorByDigit = script('color-by-digit.user.js')
-const COPYING_SCRIPTS = ['auto-rules-resizer.user.js', 'color-by-digit.user.js', 'dark-page.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', 'ui-tweaks.user.js']
+const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.user.js', 'color-by-digit.user.js', 'dark-page.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', 'ui-tweaks.user.js']
 
 const Framework = {}
 const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(['plain', 'sudokupad', 'write-style', 'settings-dialog'], ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework })
@@ -48,7 +48,7 @@ test('a preset set carries the page its missing pens came from, and an edit drop
   assert.deepEqual([edited.colors[4], edited.preset, edited.missing, edited.fromPreset], ['#010203', 'custom', [2, 3, 5, 6, 7, 8, 9], 'page-1'])
 })
 
-test('in each of the six scripts, Copy\'s read of a blocked storage in a dialog action throws on and leaves the feature on', () => {
+test('in each script with a settings dialog, Copy\'s read of a blocked storage in a dialog action throws on and leaves the feature on', () => {
   const guard = createGuard({ script: 'demo', name: 'Demo', version: '1.0.0', features: { saved: { label: 'saved settings', needs: {} } } })
   const feature = guard.features.saved
   const store = guard.storeFor(feature)

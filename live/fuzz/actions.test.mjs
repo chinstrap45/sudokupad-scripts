@@ -1109,7 +1109,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     assert.equal(stepOf('text anywhere defaults', false), 'Text Anywhere dialog: Restore defaults Cancel')
   })
 
-  it('an error log action presses Copy error log or Clear in the dialog of each of the six scripts', async () => {
+  it('an error log action presses Copy error log or Clear in the dialog of each script with a settings dialog', async () => {
     const seen = new Set()
     for (const a of kindOf('error log')) {
       const [, script, clear] = calls((await runOn(a)).log, 'errorLogButton')[0]
@@ -1390,9 +1390,9 @@ describe('a reload drawn after the settings actions (#936)', () => {
   })
 
   it('without the option the lists are the ones origin/main drew (the digests were taken there)', () => {
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '4cf41d46238aee4d86583085f731ebb9f91d28e2')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '6b7a39319437519019365b060ef5c10ecb87e719')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '4cf41d46238aee4d86583085f731ebb9f91d28e2')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), 'e641203926b58e9f8d3bc412249597244753d7b8')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '8507756869c27e724cd1e8e8884b60b7db860397')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), 'e641203926b58e9f8d3bc412249597244753d7b8')
   })
 
   it('without the option a failure shrinks along the path it did on origin/main, so a printed path still replays', () => {
