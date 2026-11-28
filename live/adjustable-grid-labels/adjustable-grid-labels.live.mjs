@@ -7,19 +7,11 @@ import { openPage, collectWarnings } from '../page.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
 import { openWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { GROUP_ID, NUMBERS, PLAIN, readLabels, RING, RING_CAGE, sudokupadLabels } from './adjustable-grid-labels-fixtures.mjs'
+import { expectedLabels as expected, GROUP_ID, PLAIN, readLabels, RING, RING_CAGE, sidesOf as sides, sudokupadLabels } from './adjustable-grid-labels-fixtures.mjs'
 import { GRID_LABELS_STYLE } from '../scripts.mjs'
 
 const FILE = 'adjustable-grid-labels.user.js'
 const browser = useBrowser()
-
-// Each side's numbers and the r1c1 attributes, once the labels stop changing.
-const sides = (labels) => ({ top: labels.top, bottom: labels.bottom, left: labels.left, right: labels.right, r1c1: labels.r1c1 })
-const expected = ({ rows, cols, r1c1: [row, col] }) => {
-  const across = NUMBERS(1 - col, cols - col)
-  const down = NUMBERS(1 - row, rows - row)
-  return { top: across, bottom: across, left: down, right: down, r1c1: [String(row), String(col)] }
-}
 
 describe('Adjustable Grid Labels on built puzzles, with every script installed', { concurrency: false }, () => {
   let context, p, errors

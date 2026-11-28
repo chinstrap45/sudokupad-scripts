@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adjustable Grid Labels: SudokuPad scripts</title>
-<meta name="description" content="Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off.">
+<meta name="description" content="Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Adjustable Grid Labels: SudokuPad scripts">
-<meta property="og:description" content="Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off.">
+<meta property="og:description" content="Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.">
 <meta property="og:image" content="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/beb62bb/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-ring.png">
 <meta property="og:image:width" content="680">
 <meta property="og:image:height" content="680">
@@ -24,7 +24,7 @@
   <p class="back"><a href="index.html">&larr; All SudokuPad scripts</a></p>
   <h1>Adjustable Grid Labels</h1>
   <p class="warning">This script can break at any time. It relies on SudokuPad's internals, which any update can change, and it isn't made or supported by SudokuPad. When an update breaks one part, only that part turns off, and a bar at the bottom of the page names it with a link to report it.</p>
-  <p class="lede">Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off.</p>
+  <p class="lede">Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.</p>
   <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js">Install Adjustable Grid Labels</a></p>
 
   <!-- slideshow:adjustable-grid-labels -->
@@ -51,7 +51,7 @@
     <li><strong>Numbers on all four sides</strong> <p>Row numbers on the left and the right, column numbers along the top and the bottom, so a cell's name is read from the nearest edge.</p></li>
     <li><strong>Starts where SudokuPad does</strong> <p>Row and column 1 are where SudokuPad's own Show Row/Col Labels would put them: on a puzzle with a ring of clue cells round the sudoku, the sudoku's first row and column.</p></li>
     <li><strong>Every cell has a name</strong> <p>The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on.</p></li>
-    <li><strong>Pick row 1, column 1</strong> <p>The settings dialog's Pick r1c1 closes it; click a cell and that cell becomes row 1, column 1, with the numbers before it reading 0, -1 and so on. Esc, or a click that is not on a cell, cancels. Reset puts 1 back where SudokuPad does. The pick is kept for each puzzle.</p></li>
+    <li><strong>Pick row 1, column 1</strong> <p>The settings dialog's Pick r1c1 closes it; click a cell and that cell becomes row 1, column 1, with the numbers before it reading 0, -1 and so on. Esc, a click that is not on a cell, or a right click, cancels. Reset puts 1 back where SudokuPad does. The pick is kept for each puzzle.</p></li>
     <li><strong>One set of numbers</strong> <p>While these numbers show, SudokuPad's own labels are hidden, whatever its setting.</p></li>
     <li><strong>Settings</strong> <p>Adjustable Grid Labels in the Experimental group of SudokuPad's settings opens a dialog: untick a side to drop its numbers, move Font size to make them smaller or larger, or untick Show labels to turn them off and let SudokuPad's own labels show again if their setting is on.</p></li>
   </ul>

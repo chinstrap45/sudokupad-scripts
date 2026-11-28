@@ -72,20 +72,25 @@ settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the er
 of the dialog's draft: Save and Cancel do not touch a pick.
 
 - **Pick r1c1** closes the dialog (as Cancel does, so unsaved choices in it are dropped) and turns **pick mode** on. The next primary
-  press on a cell makes that cell the r1c1 cell and redraws the labels, and ends pick mode. Escape ends it with nothing changed, and so
-  does a press that is not on a cell (off the board, or on the grid's margin or a label); that press does nothing else either.
+  press on a cell makes that cell the r1c1 cell and redraws the labels, and ends pick mode; the cell is found from the press's point, so
+  a press on a cell picks it whatever element is on top of it (a Text Anywhere note). Escape ends it with nothing changed, and so does a
+  press that is not on a cell (off the board, or on the grid's margin or a label) and a press with any other button than the primary, as
+  any press ends edit mode in the scripts with a panel; that press does nothing else either. No other key ends it.
+- **Off while Show labels is**: with the saved Show labels off, or the `pick` feature off, Pick r1c1 and Reset are disabled.
 - **Reset** forgets the puzzle's pick, so label 1 returns to `getMinMaxRC()`'s rule, and removes its saved row.
 - **Pick mode shows**: `crosshair` over the board (`html.adjustable-grid-labels-picking #svgrenderer`) and a line of text,
   `#adjustable-grid-labels-pick-line`, at the top of the page. Both are gone when pick mode ends.
-- **The pick press only picks**: a capture-phase `pointerdown` on the window, stopped and default-prevented, and the `mousedown`,
-  `touchstart`, release events and `click` that follow it are dropped until the next press, so no digit, selection, pen mark or line erase
-  results. No right-button drag is involved; only a primary press counts.
+- **The pick press only picks**: a capture-phase `pointerdown` on the window, stopped and default-prevented, which also stops its
+  `mousedown` and `mouseup`, so no digit, selection, pen mark or line erase results. The `click` that follows that press is dropped
+  too (Pen Tool Extras' panel buttons act on a click), and only that one: the drop ends once the press's release has been handled, so a
+  click a key makes later is left alone. No right-button drag is involved.
 - **Pen Tool Extras**: while pick mode is on the script holds the shared press marker (`lib/press-claim.js`,
   `data-sudokupad-scripts-press-claimed` on `<html>`), so Pen Tool Extras' window listeners stand down in any install order.
 - **Saved** per puzzle under `AdjustableGridLabels_pick_<puzzle id>` as `{ row, col }`, the picked cell's own row and column in the grid,
   not a shift from SudokuPad's rule, in a `{ v, data }` envelope (ADR 0008). The index `AdjustableGridLabels_pickIndex` keeps the newest
   50 puzzles' picks (`lib/puzzle-index.js`): the 51st drops the oldest, and a puzzle opened moves to the newest end. A puzzle with no pick
-  has no row, and Reset leaves no index entry for it. A saved pick that is not a row and column of whole numbers reads as no pick (kept
+  has no row, and Reset leaves no index entry for it. An index that is not a list of puzzle keys reads as none (kept under
+  `<key>_unreadable`, with a console warning), so the next pick starts a new one. A saved pick that is not a row and column of whole numbers reads as no pick (kept
   under `<key>_unreadable`, with a console warning), and so does one outside the grid the puzzle has now.
 - **The attributes** below follow the pick and Reset.
 
@@ -104,12 +109,15 @@ back to SudokuPad's own rule.
 
 ## When SudokuPad changes
 
-Three **features**, each turned off alone:
+Four **features**, each turned off alone:
 
 - `labels` needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`, `app.puzzle.getMinMaxRC`
   and `app.puzzle.on`. A missing one turns the labels off at startup with a skip line and the notice bar, and the style rule never
   goes in, so SudokuPad's own labels show as its setting says. A throw while drawing turns the feature off the same way and removes
   the group and the rule.
 - `saved settings` needs `Framework.getData`. Without it the labels draw with the defaults.
+- `pick`, Pick r1c1, Reset, pick mode and the saved picks, needs `Framework.getData`, `Framework.setData`, `Framework.removeData`,
+  `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize` and `app.puzzle.on`. A missing one, or a throw
+  in picking or in reading a saved pick, turns the pick off alone: pick mode ends, and the labels go on drawing from SudokuPad's rule.
 - `settings`, the entry and the dialog, needs `Framework.addSetting`, `Framework.showDialog`, `Framework.closeDialog`,
   `Framework.setData` and `Framework.removeData`. Without one there is no entry, and the labels still draw with what was saved.

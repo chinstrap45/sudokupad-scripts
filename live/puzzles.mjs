@@ -16,11 +16,13 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 // Tag Manager's script is answered with an empty one: the harness aborts it, and SudokuPad loads it again on a second
 // puzzle in a tab (it has saved progress by then) and leaves the abort an uncaught `Event` rejection that no script caused.
 // The two pictures of the solved dialog are answered with an empty one too: the recording never loaded the dialog, and a request it lacks fails the run.
-// `patch(file, code)` returns the text to inject for a script; the files on disk are never touched.
-export async function installAll (p, patch = (file, code) => code) {
+// `patch(file, code)` returns the text to inject for a script; the files on disk are never touched. `first` names a script to run ahead of the rest,
+// as a userscript manager runs the one installed first.
+export async function installAll (p, patch = (file, code) => code, { first } = {}) {
   await p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
   await p.route(/\/images\/(?:sven)?toby-icon\.png/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }))
-  await installAtIdle(p, SCRIPT_FILES.map((file) => ({ code: patch(file, scriptSource(file)) })))
+  const files = first ? [first, ...SCRIPT_FILES.filter((file) => file !== first)] : SCRIPT_FILES
+  await installAtIdle(p, files.map((file) => ({ code: patch(file, scriptSource(file)) })))
 }
 
 export async function startWithTools (p) {

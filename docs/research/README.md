@@ -67,8 +67,8 @@ together.
 
 ### Adjustable Grid Labels
 
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs` — Takes the site's two slides (#1266): a plain 9x9 and
-  an 11x11 with an outer ring, each numbered on all four sides.
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs` — Takes the site's four slides (#1266-#1268): a plain 9x9
+  and an 11x11 with an outer ring, each numbered on all four sides, the settings dialog with its r1c1 row, and the ring after a pick.
 
 ### Auto Rules Resizer
 

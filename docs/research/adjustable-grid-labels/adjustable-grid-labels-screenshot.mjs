@@ -13,7 +13,7 @@ import { chromium } from 'playwright'
 import { gotoPuzzle, newPage, startPuzzle, VIEWPORT } from '../../../live/page.mjs'
 import { installAtIdle } from '../../../live/session.mjs'
 import { CLASSIC_GIVENS, puzzleData, puzzleIdFor } from '../../../live/puzzles.mjs'
-import { RING, LABELS } from '../../../live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs'
+import { DIALOG, RING, LABELS } from '../../../live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs'
 import { gridPoint } from '../../../live/board.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../../../live/settings.mjs'
 
@@ -30,7 +30,6 @@ const PICTURED = [
 ]
 
 const SIDE = 680
-const DIALOG = '#adjustable-grid-labels-dialog'
 // One square of SIDE pixels centred on the board, so every slide is one size though the 9x9's board is narrower.
 async function shoot (p, name) {
   const box = await p.locator('#svgrenderer').boundingBox()

@@ -7,22 +7,19 @@ import { collectWarnings } from '../page.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { GROUP_ID, LABELS, NUMBERS, readLabels, SUDOKUPAD_LABELS } from './adjustable-grid-labels-fixtures.mjs'
+import { DIALOG, expectedLabels, GROUP_ID, LABELS, readLabels, SETTING_KEYS as KEYS, sidesOf, SUDOKUPAD_LABELS } from './adjustable-grid-labels-fixtures.mjs'
 
 const FILE = 'adjustable-grid-labels.user.js'
 const NAME = 'Adjustable Grid Labels'
-const DIALOG = '#adjustable-grid-labels-dialog'
-const KEYS = ['show', 'top', 'bottom', 'left', 'right', 'fontSize'].map((name) => `AdjustableGridLabels_${name}`)
-const NINE = NUMBERS(1, 9)
-const ALL_SIDES = { top: NINE, bottom: NINE, left: NINE, right: NINE }
+const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
 // SudokuPad's own label size, 0.9rem at the page's 16px root.
 const SUDOKUPAD_SIZE = '14.4px'
 const browser = useBrowser()
 
 const field = (p, name) => p.locator(`${DIALOG} [data-setting="${name}"]`)
 const openDialog = (p) => openScriptDialog(p, NAME, DIALOG)
-const sidesOf = async (p) => { const { top, bottom, left, right } = await readLabels(p); return { top, bottom, left, right } }
-const sidesSettle = (p, want) => settle(() => sidesOf(p), want)
+const sidesNow = async (p) => sidesOf(await readLabels(p))
+const sidesSettle = (p, want) => settle(() => sidesNow(p), want)
 const fontSize = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize)
 const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), KEYS)
 const viewBox = (p) => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox').split(' ').map(Number))
@@ -104,7 +101,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     await field(p, 'left').uncheck()
     await field(p, 'size').fill('200')
     await closeDialogWith(p, 'Cancel', DIALOG)
-    assert.deepEqual(await sidesOf(p), ALL_SIDES)
+    assert.deepEqual(await sidesNow(p), ALL_SIDES)
     assert.equal(await fontSize(p), SUDOKUPAD_SIZE)
     assert.deepEqual(await savedKeys(p), [])
     await openDialog(p)

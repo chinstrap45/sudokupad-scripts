@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -92,6 +92,10 @@ test('labelPlacements: a wider label reaches further out, never into the grid', 
   const at = (side, text) => placed.find((p) => p.side === side && p.text === text)
   assert.equal(at('left', '10').x + 16, at('left', '1').x + 8, 'the two right edges line up')
   assert.equal(at('right', '10').x, at('right', '1').x, 'the two left edges line up')
+  assert.ok(at('left', '10').x < at('left', '1').x, 'on the left the wider label starts further out')
+  assert.ok(at('right', '10').x + 16 > at('right', '1').x + 8, 'on the right the wider label ends further out')
+  assert.ok(at('left', '10').x + 16 < 0, 'the wider left label ends before the grid')
+  assert.ok(at('right', '10').x > 11 * 64, 'the wider right label starts past the grid')
 })
 
 test('the settings: Show labels and all four sides on, and the font size SudokuPad\'s own', () => {
@@ -150,6 +154,12 @@ test('Copy settings writes every setting by its key, and Paste takes good values
   assert.equal(skipped, 1)
 })
 
+test('the r1c1 row\'s buttons take the shared dialog\'s footer button rules, Save\'s own excepted', () => {
+  const selectors = ROW_BUTTON_RULES.map((rule) => rule.slice(0, rule.indexOf(' {')))
+  const row = '#adjustable-grid-labels-dialog .adjustable-grid-labels-row button'
+  assert.deepEqual(selectors, [row, `${row}:hover`, `${row}:active`, `${row}:focus-visible`])
+})
+
 test('the label group\'s id and its r1c1 attributes, which the stream rig reads, are fixed', () => {
   assert.equal(GROUP_ID, 'adjustable-grid-labels')
   assert.equal(R1C1_ROW_ATTR, 'data-r1c1-row')
@@ -159,6 +169,11 @@ test('the label group\'s id and its r1c1 attributes, which the stream rig reads,
 test('a SudokuPad with no getMinMaxRC turns the labels off, and only them', () => {
   const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
   assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { puzzle: { on () {} } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
+})
+
+test('a SudokuPad with no removeData turns the settings and the pick off, and leaves the labels on', () => {
+  const Framework = { getData () {}, setData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.removeData', ['settings', 'pick']]])
 })
 
 test('a SudokuPad with no showDialog turns the settings off, and only them', () => {
@@ -178,6 +193,10 @@ test('r1c1For: a pick is label 1, on the picked cell\'s own row and column, with
   assert.deepEqual(r1c1For(RANGE, pick, RING_GRID), pick)
   assert.deepEqual(sideLabels(RING_GRID, r1c1For(RANGE, pick, RING_GRID)).rows.slice(0, 4), ['-2', '-1', '0', '1'])
   assert.deepEqual(sideLabels(RING_GRID, r1c1For(RANGE, pick, RING_GRID)).cols.slice(0, 3), ['-1', '0', '1'])
+})
+
+test('r1c1For: with no pick, a malformed range from SudokuPad throws rather than giving fractional labels', () => {
+  assert.throws(() => r1c1For([[0.5, 0], [8, 8]], undefined, RING_GRID), /range/)
 })
 
 test('r1c1For: a pick outside the grid the puzzle has now reads as no pick', () => {
@@ -220,6 +239,26 @@ test('forgetPick: Reset removes the saved row and the puzzle\'s place in the ind
   assert.deepEqual(store.data[PICK_INDEX_KEY], ['b'])
   forgetPick(store, 'b')
   assert.deepEqual(store.data, {}, 'the last pick leaves no key behind')
+})
+
+test('forgetPick: an index entry left with no saved row is removed too, so it takes none of the 50 places', () => {
+  const store = fakeStore({ [PICK_INDEX_KEY]: ['a', 'b'], [PICK_PREFIX + 'b']: { v: 0, data: { row: 1, col: 1 } } })
+  forgetPick(store, 'a')
+  assert.deepEqual(store.data[PICK_INDEX_KEY], ['b'])
+})
+
+test('a malformed pick index reads as no index: a pick still saves and Reset still forgets, and the bad index is kept aside', () => {
+  for (const bad of ['x', [1, 2], { v: 0, data: 'x' }]) {
+    const store = fakeStore({ [PICK_INDEX_KEY]: bad })
+    const { warnings } = quietly(() => savePick(store, 'a', { row: 2, col: 3 }))
+    assert.deepEqual(loadPick(store, 'a'), { row: 2, col: 3 }, JSON.stringify(bad))
+    assert.deepEqual(store.data[PICK_INDEX_KEY], ['a'], JSON.stringify(bad))
+    assert.deepEqual(store.data[PICK_INDEX_KEY + '_unreadable'], bad, JSON.stringify(bad))
+    assert.equal(warnings.length, 1, warnings.join('\n'))
+    const reset = fakeStore({ [PICK_INDEX_KEY]: bad, [PICK_PREFIX + 'a']: { v: 0, data: { row: 2, col: 3 } } })
+    quietly(() => forgetPick(reset, 'a'))
+    assert.equal(PICK_PREFIX + 'a' in reset.data, false, JSON.stringify(bad))
+  }
 })
 
 test('loadPick: a malformed saved pick reads as no pick, is kept aside, and throws nothing', () => {

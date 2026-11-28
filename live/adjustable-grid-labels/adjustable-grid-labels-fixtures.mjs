@@ -3,10 +3,10 @@
 /* global Framework */
 import { createRequire } from 'node:module'
 import { puzzleData } from '../puzzles.mjs'
+import { GRID_LABELS, GRID_LABELS_DIALOG, SUDOKUPAD_LABELS } from '../scripts.mjs'
 
-export const { GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
-export const LABELS = `#${GROUP_ID} text`
-export const SUDOKUPAD_LABELS = '#labels-rowcol'
+export const { GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, SETTING_KEYS } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
+export { GRID_LABELS as LABELS, GRID_LABELS_DIALOG as DIALOG, SUDOKUPAD_LABELS }
 
 // An 11x11 whose regions cover only the inner 9x9, a ring of cells around a sudoku.
 const ringRegions = () => [1, 4, 7].flatMap((r0) => [1, 4, 7].map((c0) => [0, 1, 2].flatMap((dr) => [0, 1, 2].map((dc) => [r0 + dr, c0 + dc]))))
@@ -17,6 +17,16 @@ export const PLAIN = puzzleData({ id: 'labels-plain', givens: [[0, 0, 1]], metad
 
 const NUMBERS = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i))
 export { NUMBERS }
+
+// The labels a grid of `rows` by `cols` should have on each side with label 1 on row `row` and column `col`, and the r1c1 attributes, as `sidesOf` gives them.
+export const expectedLabels = ({ rows, cols, r1c1: [row, col] }) => {
+  const across = NUMBERS(1 - col, cols - col)
+  const down = NUMBERS(1 - row, rows - row)
+  return { top: across, bottom: across, left: down, right: down, r1c1: [String(row), String(col)] }
+}
+
+// Each side's labels and the r1c1 attributes, out of what `readLabels` read.
+export const sidesOf = ({ top, bottom, left, right, r1c1 }) => ({ top, bottom, left, right, r1c1 })
 
 // The script's labels by side, each side's texts in grid order, with whether each one shows inside the board's box and outside the grid, and the group's
 // r1c1 attributes. A side is read off where a label sits against the grid, not off anything the script names it.
@@ -50,7 +60,7 @@ export const readLabels = (p) => p.evaluate(([selector, groupId, rowAttr, colAtt
     rows,
     cols
   }
-}, [LABELS, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR])
+}, [GRID_LABELS, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR])
 
 // SudokuPad's own labels, turned on by its setting: each row and column it labels, by its index in the grid, and its text.
 export const sudokupadLabels = (p) => p.evaluate(async (selector) => {

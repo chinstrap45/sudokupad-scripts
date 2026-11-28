@@ -25,6 +25,9 @@ const UI_TWEAKS_STYLE = '#ui-tweaks-style'
 export const AUTO_RULES_RESIZER_STYLE = '#auto-rules-resizer-style'
 export const GRID_LABELS_STYLE = '#adjustable-grid-labels-style'
 export const GRID_LABELS = '#adjustable-grid-labels text'
+export const GRID_LABELS_DIALOG = '#adjustable-grid-labels-dialog'
+// SudokuPad's own Show Row/Col Labels group, which Adjustable Grid Labels hides.
+export const SUDOKUPAD_LABELS = '#labels-rowcol'
 // Color by Digit's aria-label, `Color by Digit: ` and then the mode's word, and the mode read back off the label.
 const LABEL_PREFIX = 'Color by Digit: '
 export const modeLabel = (mode) => `${LABEL_PREFIX}${mode}`
@@ -165,7 +168,7 @@ export const SCRIPTS = [
     name: 'Adjustable Grid Labels',
     file: 'adjustable-grid-labels.user.js',
     style: GRID_LABELS_STYLE,
-    dialog: { owns: /^AdjustableGridLabels_/, editor: '#adjustable-grid-labels-dialog', key: 'AdjustableGridLabels_fontSize', saved: 130, enveloped: true, asDefault: 100, badKey: 'AdjustableGridLabels_top', bad: 'yes' },
+    dialog: { owns: /^AdjustableGridLabels_/, editor: GRID_LABELS_DIALOG, key: 'AdjustableGridLabels_fontSize', saved: 130, enveloped: true, asDefault: 100, badKey: 'AdjustableGridLabels_top', bad: 'yes' },
     ready: (p) => p.locator(GRID_LABELS).first().waitFor({ state: 'attached' }),
     control: (p) => settingsEntry(p, /^\s*Adjustable Grid Labels\s*$/),
     // The recorded 9x9 is numbered 1 to 9 on each of the four sides, and SudokuPad's own labels, turned on, stay hidden.
@@ -175,8 +178,8 @@ export const SCRIPTS = [
       const all = await p.locator(GRID_LABELS).allTextContents()
       for (let side = 0; side < 4; side++) assert.deepEqual(all.slice(side * 9, side * 9 + 9), nine, `side ${side}`)
       await p.evaluate(() => Framework.setSetting('labelrowscols', true))
-      await p.locator('#labels-rowcol text').first().waitFor({ state: 'attached' })
-      assert.equal(await p.locator('#labels-rowcol').evaluate((g) => window.getComputedStyle(g).display), 'none', 'SudokuPad\'s labels are hidden')
+      await p.locator(`${SUDOKUPAD_LABELS} text`).first().waitFor({ state: 'attached' })
+      assert.equal(await p.locator(SUDOKUPAD_LABELS).evaluate((g) => window.getComputedStyle(g).display), 'none', 'SudokuPad\'s labels are hidden')
     }
   }
 ]
