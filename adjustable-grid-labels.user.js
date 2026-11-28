@@ -580,10 +580,10 @@
     labels.run(() => {
       writeStyle(STYLE_ID, CSS)
       const redraw = labels.bind(() => draw(app))
-      // A puzzle in the tab changing triggers `loaded`, then `progressloaded` once its saved progress is in.
-      app.puzzle.on('loaded', redraw)
+      // Every puzzle load, a change in the tab included, ends with `progressloaded`, after SudokuPad's `clearAllLayers` has emptied the
+      // group (docs/research/sudokupad-row-col-labels.md), with saved progress or none.
       app.puzzle.on('progressloaded', redraw)
-      // A puzzle not loaded yet has no `currentPuzzle`; its `loaded` draws.
+      // A puzzle not loaded yet has no `currentPuzzle`; its `progressloaded` draws.
       if (app.puzzle.currentPuzzle) draw(app)
     })
   }

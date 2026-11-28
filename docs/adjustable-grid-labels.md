@@ -32,7 +32,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   board's text color, which is what SudokuPad's labels compute to. With Dark Page the board's box stays white, so the labels stay
   black on it.
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
-- **When**: at startup once a puzzle is loaded, and on the puzzle's `loaded` and `progressloaded` events, so a puzzle opened or
+- **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
   are in cell units, so a window resize needs no redraw.
 
