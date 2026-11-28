@@ -342,7 +342,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       await shown('opacityShown').uncheck()
       await closeDialogWith(p, 'Save', EDITOR)
       assert.deepEqual(await panelSliders(), [0, 0], 'both hidden')
-      assert.equal(await p.locator(".text-anywhere-hide-all").count(), 1, 'the eye stays')
+      assert.equal(await p.locator('.text-anywhere-hide-all').count(), 1, 'the eye stays')
     })
 
     it('Restore defaults draft ticks both boxes for Save, and a paste of the boxes shows in the dialog and the panel at once', async () => {
