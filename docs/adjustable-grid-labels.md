@@ -35,9 +35,9 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
   are in cell units, so a window resize needs no redraw.
-- **The board's size**: each draw ends with SudokuPad's own `app.resize()`. SudokuPad fits the board to what it draws and makes room
-  for the column labels, a quarter cell above and below the grid, as it makes room above for its own labels: a 9x9 board is about
-  5% smaller than with no labels (637 px wide in place of 671 at 1200x900), and takes that size at once, not at the next resize.
+- **The board's size**: SudokuPad fits the board to what it draws and makes room for the column labels, a quarter cell above and
+  below the grid, as it makes room above for its own labels: a 9x9 board is about 5% smaller than with no labels (637 px wide in
+  place of 671 at 1200x900). SudokuPad fits on its own resize, which follows every puzzle load, so the script calls none.
 
 ## The r1c1 attributes
 
@@ -55,6 +55,6 @@ back to SudokuPad's own rule.
 ## When SudokuPad changes
 
 One **feature**, `labels`, needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`,
-`app.puzzle.getMinMaxRC`, `app.puzzle.on` and `app.resize`. A missing one turns the labels off at startup with a skip line and the notice bar,
+`app.puzzle.getMinMaxRC` and `app.puzzle.on`. A missing one turns the labels off at startup with a skip line and the notice bar,
 and the style rule never goes in, so SudokuPad's own labels show as its setting says. A throw while drawing turns the feature off
 the same way and removes the group and the rule.

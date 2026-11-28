@@ -12,8 +12,6 @@ import { GRID_LABELS_STYLE } from '../scripts.mjs'
 
 const FILE = 'adjustable-grid-labels.user.js'
 const browser = useBrowser()
-// The board SVG's viewBox and its width on screen, which SudokuPad's fit sets.
-const boardSize = (p) => p.evaluate(() => [Framework.app.svgRenderer.getElem().getAttribute('viewBox'), Math.round(Framework.app.svgRenderer.getElem().getBoundingClientRect().width)])
 
 // Each side's numbers and the r1c1 attributes, once the labels stop changing.
 const sides = (labels) => ({ top: labels.top, bottom: labels.bottom, left: labels.left, right: labels.right, r1c1: labels.r1c1 })
@@ -69,17 +67,6 @@ describe('Adjustable Grid Labels on built puzzles, with every script installed',
     assert.equal(await p.evaluate(() => Framework.getSetting('labelrowscols')), true, 'SudokuPad\'s setting is left on')
   })
 
-  it('the board takes its size with the labels at once: SudokuPad\'s next resize leaves it as it is', async () => {
-    await open(PLAIN)
-    const want = expected({ rows: 9, cols: 9, r1c1: [0, 0] })
-    assert.deepEqual(await labelsOf(want), want)
-    const drawn = await boardSize(p)
-    await p.evaluate(() => Framework.app.resize())
-    assert.deepEqual(await boardSize(p), drawn)
-    // SudokuPad's own fit makes room for the column labels, a margin of a quarter cell above and below the 9x9's 16-unit one.
-    assert.equal(drawn[0], '-16 -32 608 640')
-  })
-
   it('after the puzzle in the tab changes, the labels fit the new puzzle', async () => {
     const ringId = await puzzleIdFor(p, RING)
     await open(PLAIN)
@@ -88,9 +75,6 @@ describe('Adjustable Grid Labels on built puzzles, with every script installed',
     await loadInPlace(p, 'labels-ring-in-place', { source: ringId })
     const ring = expected({ rows: 11, cols: 11, r1c1: [1, 1] })
     assert.deepEqual(await labelsOf(ring), ring)
-    const drawn = await boardSize(p)
-    await p.evaluate(() => Framework.app.resize())
-    assert.deepEqual(await boardSize(p), drawn, 'the new puzzle\'s board took its size with the labels at once')
   })
 })
 

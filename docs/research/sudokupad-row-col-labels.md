@@ -45,7 +45,8 @@ Each finding below was run live; none contradicts spec #1264.
   units on a side whose column labels lie above or below the grid; row labels left and right of it, inside the margin, grow
   nothing. SudokuPad's own labels make it `-16 -32 608 624` on a 9x9, the board 654 px wide in place of 671 at the suite's
   1200x900; labels above and below make it `-16 -32 608 640`, 637 px. The fit runs only on SudokuPad's own resize (a window
-  resize, a change of pixel ratio), so a group drawn without one keeps the old size until then.
+  resize, a change of pixel ratio, and one after every puzzle load, a change in the tab included), so a group drawn after Start
+  Puzzle with no load after it, as the live suite's after-start injection does, keeps the old size until the next one.
 - **A script's own group in the board SVG** (run live): `svgRenderer.clearAllLayers()` leaves a `<g>` the script appended to
   the board SVG in place but removes its children, as it does `#labels-rowcol`'s. A puzzle loaded in the tab through the page's
   own loader (`loadInPlace`) keeps the group, and the puzzle triggers `reset`, `reset`, `loaded`, `progressloaded` in that

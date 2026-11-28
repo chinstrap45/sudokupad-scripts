@@ -526,8 +526,7 @@
         'Framework.app.svgRenderer.getElem': 'function',
         'Framework.app.svgRenderer.constructor.CellSize': 'number',
         'app.puzzle.getMinMaxRC': 'function',
-        'app.puzzle.on': 'function',
-        'app.resize': 'function'
+        'app.puzzle.on': 'function'
       },
       onSkip () {
         document.getElementById(GROUP_ID)?.remove()
@@ -575,9 +574,6 @@
     }))
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
-    // SudokuPad fits the board to what the board SVG draws only on its own resize, and the column labels make it add a margin above and
-    // below, as its own labels add one above: fitted now, the board takes its size with the labels at once, not at the next resize.
-    app.resize()
   }
 
   const start = (app) => {
