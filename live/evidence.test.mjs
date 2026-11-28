@@ -24,6 +24,7 @@ describe('evidence', () => {
   it('names a test as a safe file name', () => {
     assert.equal(evidenceName('attack 78: 200 notes, a grid/full'), 'attack-78-200-notes-a-grid-full')
     assert.equal(evidenceName('x'.repeat(200)).length, 80)
+    assert.equal(evidenceName(': a b :'), 'a-b')
   })
 
   it('does nothing with no directory', async () => {
@@ -31,6 +32,10 @@ describe('evidence', () => {
     await startEvidence(context, null)
     await finishEvidence(context, page, null, 'a', false)
     assert.deepEqual(calls, [])
+  })
+
+  it('a trace that cannot start does not throw', async () => {
+    await startEvidence({ tracing: { start: async () => { throw new Error('no tracing') } } }, '/x')
   })
 
   it('starts a trace, and on a failure saves a screenshot and the trace', async () => {

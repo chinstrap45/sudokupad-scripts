@@ -331,7 +331,7 @@ describe('watch.yml (#1026)', () => {
     const dir = /LIVE_EVIDENCE_DIR: (\$\{\{ runner\.temp \}\}\/[\w-]+)/.exec(watch)?.[1]
     assert.ok(dir, 'the watch step sets LIVE_EVIDENCE_DIR under runner.temp')
     const upload = stepWith(yml, 'uses: actions/upload-artifact@')
-    assert.ok(upload.includes(`path: ${dir}`), 'the upload takes that folder')
+    assert.ok(upload.split('\n').some((line) => line.trim() === `path: ${dir}`), 'the upload takes that folder')
     assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
   })
 })
