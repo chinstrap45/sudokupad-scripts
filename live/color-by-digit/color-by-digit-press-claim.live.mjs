@@ -2,13 +2,14 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
-import * as extras from './pen-tool-extras-fixtures.mjs'
+import * as extras from '../pen-tool-extras/pen-tool-extras-fixtures.mjs'
 import { holdUntil } from '../input.mjs'
 import { cellCentre, mouseDrag, undoAll, undoDepth } from '../board.mjs'
 import { draw, penEntries } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { MENU, openMenuOn } from '../color-by-digit/color-by-digit-fixtures.mjs'
+import { COLOR_BY_DIGIT_BUTTON } from '../scripts.mjs'
+import { MENU, openMenuOn } from './color-by-digit-fixtures.mjs'
 
 const PEN_PICKERS = '.tool-pen .pen-tool-extras-picker'
 const CLAIM = 'html[data-sudokupad-scripts-press-claimed]'
@@ -37,7 +38,7 @@ describe('a press that only closes a layer, with Pen Tool Extras and Color by Di
 
   before(async () => {
     ;({ context, p } = await extras.open(browser(), { scripts: [extras.SCRIPT_FILE, 'color-by-digit.user.js'] }))
-    await p.locator('#control-colorbydigit').waitFor({ state: 'visible' })
+    await p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' })
   })
   after(async () => { await context.close() })
 
