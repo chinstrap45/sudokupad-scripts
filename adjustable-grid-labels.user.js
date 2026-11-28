@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.2.4
+// @version      0.2.5
 // @author       ChinStrap
 // @description  Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off, and its Pick r1c1 makes a cell you click row 1, column 1.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.2.4'
+  const VERSION = '0.2.5'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1287,6 +1287,20 @@
     }))
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
+    fitIfReaching(svg, group)
+  }
+
+  // The group's extent at the last draw, as text. A fit follows a change of it only, so a fit that draws nothing new ends here.
+  let drawnExtent = ''
+  // SudokuPad's last fit of the board may predate the labels in their moved-out place, and its box then clips them (#1291): when the extent changed and
+  // the labels reach past the viewBox, ask for another fit, which triggers no redraw.
+  function fitIfReaching (svg, group) {
+    const { x, y, width, height } = group.getBBox()
+    const extent = [x, y, width, height].map((n) => Math.round(n * 100) / 100).join(' ')
+    if (extent === drawnExtent) return
+    drawnExtent = extent
+    const view = svg.viewBox.baseVal
+    if (width > 0 && (x < view.x || y < view.y || x + width > view.x + view.width || y + height > view.y + view.height)) refitBoard()
   }
 
   function applySettings (next) {
