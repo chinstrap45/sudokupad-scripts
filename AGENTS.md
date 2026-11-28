@@ -73,9 +73,13 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - Before you run `npm run test:live` or `npm run test:tampermonkey`: read `live/README.md` (§ The Tampermonkey test for the
   second); neither is in `npm test` or `land.testcmd`.
 - **The full live suite is no gate** (Chris, 2026-11-18, #1026): the nightly watch runs all of it on GitHub and files a bug when it is red. Extra run: every change also runs `npm run test:live:changed`, the live files its diff touches
-  (a path it cannot place widens it, and its last line says so; nothing touched runs nothing): before "PR up" and again at the merge. The merge skip rule never skips it. `live/README.md` § The live gate has what it selects.
+  (a path it cannot place widens it, and its last line says so; nothing touched runs nothing): before "PR up" and again at the merge. `live/README.md` § The live gate has what it selects.
 - Extra run: a change to `live/fuzz/` or to any other path `.github/workflows/fuzz-pr.yml` lists under `live/` or as a single file (the modules the fuzz loads) also runs
   `npm run test:fuzz:smoke`, before "PR up" and again at the merge: no live file loads the fuzz, so `npm run test:live:changed` never covers it.
+- **An extra run is skipped at the merge only when the worker already ran it on the same tree** (Chris, 2026-11-28; caneff/agent-skills#2066): the merge's own skip
+  conditions hold (the base is in the head, the worker's seam run was at the head, this section reads the same) and the worker's "PR up" names that extra run by its
+  command, with a pass count and no failure, at that sha. An extra run the report does not name runs at the merge, and a moved base reruns every one. The controller
+  names each skipped run in the PR comment that records the skip.
 - When your change alters behavior on purpose, first change the live tests that check the old behavior, then run them: a
   wrong expectation waits out its time limit.
 - Extra run: a change to any line of a `// ==UserScript==` header also runs `npm run test:tampermonkey`; the controller's merge
