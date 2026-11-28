@@ -1444,15 +1444,16 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     const opened = await startedFont(null)
     const { p } = opened
     try {
-      const start = await width(p)
       await clickFont(p, 'f+')
+      const fitted = await width(p)
       await dragCorner(p, 'ur', 100, 0)
       await settle(async () => (await savedSizing(p))?.data?.box?.w > 0, true)
       const dragged = await width(p)
-      assert.equal(dragged > start + 50, true, 'dragged wider')
+      assert.equal(dragged > fitted + 50, true, 'dragged wider')
       await hoverPane(p)
       await p.locator(CORNER('ur')).dblclick()
       assert.equal(await settle(async () => (await savedSizing(p))?.data?.box?.w === 0, true), true, 'box cleared in the save')
+      assert.equal(await settle(() => width(p), fitted), fitted, 'the pane is back at the automatic fit')
       const saved = (await savedSizing(p)).data
       assert.equal(saved.nudgePx > 0, true, 'font offset kept')
     } finally {

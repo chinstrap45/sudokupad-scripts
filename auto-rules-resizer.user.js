@@ -454,7 +454,7 @@
   }
 
   // `part` is saved as the fit applied it, so a press the floor or cap cancelled, or a drag past the board, is not kept; a fit that bailed
-  // (null) leaves the saved sizing as it was. A corner drag passes `save` false: its box is saved once, on release (#1229).
+  // (null) leaves the saved sizing as it was. `save` false fits without writing, for a change saved later (#1229).
   function stepSizing (store, now, part, change, fit, save = true) {
     const before = now.wanted
     now.wanted = { ...before, [part]: change(now.applied[part]) }
@@ -611,14 +611,17 @@
       let y = e.clientY
       let inDeadZone = true
       let moved = false
+      const finish = (committed) => {
+        stop()
+        win.removeEventListener('keydown', escape, CAPTURE)
+        onActive(false)
+        onEnd(committed)
+      }
       const escape = (k) => {
         if (k.key !== 'Escape') return
         k.preventDefault()
         k.stopPropagation()
-        stop()
-        win.removeEventListener('keydown', escape, CAPTURE)
-        onActive(false)
-        onEnd(false)
+        finish(false)
       }
       const stop = trackPointer(win, {
         move: (m) => {
@@ -632,11 +635,7 @@
             onMove(dx, dy)
           }
         },
-        end: (up) => {
-          win.removeEventListener('keydown', escape, CAPTURE)
-          onActive(false)
-          onEnd(moved && up.type === 'pointerup')
-        }
+        end: (up) => finish(moved && up.type === 'pointerup')
       })
       win.addEventListener('keydown', escape, CAPTURE)
       onActive(true)
@@ -1585,27 +1584,22 @@
     return sizing
   }
 
-  // f+ and f-, a corner drag and Reset puzzle size are the only changes to a saved sizing. `change` takes the `part` the last fit applied
+  // f+ and f-, a corner drag, a double click on a corner and Reset puzzle size are the only changes to a saved sizing. `change` takes the `part` the last fit applied
   // (`fontOffsetPx` or `box`), so a step starts from what is on the page.
   function changeSizing (part, change, save = true) {
     const now = currentSizing()
     stepSizing(sizingStore, now, part, change, fitPage, save)
   }
 
-  function restoreSizing () {
+  // `restore` takes the wanted sizing and gives what it becomes: all of it by default, or only the box.
+  function restoreSizing (restore = noSizing) {
     const now = currentSizing()
-    now.wanted = noSizing()
+    now.wanted = restore(now.wanted)
     fitPage()
     saveSizing(sizingStore, now.puzzle, now.wanted)
   }
 
-  // A double click on a corner clears the box and keeps the font offset; Reset puzzle size clears both (#1229).
-  function restoreBox () {
-    const now = currentSizing()
-    now.wanted = { ...now.wanted, box: noRulesDrag() }
-    fitPage()
-    saveSizing(sizingStore, now.puzzle, now.wanted)
-  }
+  const withoutBox = (wanted) => ({ ...wanted, box: noRulesDrag() })
 
   function installFontBar () {
     const bar = document.createElement('div')
@@ -1630,14 +1624,10 @@
     el.style.cursor = CORNER_CURSOR[corner]
     // The box at the press, which Escape and a lost pointer put back. A drag fits on each move but saves once, on release (#1229).
     let pressed = null
-    el.addEventListener('pointerdown', () => rulesFit.run(() => {
-      const now = currentSizing()
-      pressed = { now, box: now.wanted.box }
-    }))
     watchCornerDrag(el, window, (dx, dy) => dragRules(corner, dx, dy), (on) => {
       document.body.classList.toggle(DRAG_CLASS, on)
+      if (on) rulesFit.run(() => { pressed = { now: currentSizing(), box: currentSizing().wanted.box } })
     }, (committed) => rulesFit.run(() => {
-      if (!pressed) return
       const { now, box } = pressed
       if (committed) saveSizing(sizingStore, now.puzzle, now.wanted)
       else if (now.wanted.box !== box) {
@@ -1645,7 +1635,7 @@
         fitPage()
       }
     }))
-    el.addEventListener('dblclick', () => rulesFit.run(restoreBox))
+    el.addEventListener('dblclick', () => rulesFit.run(() => restoreSizing(withoutBox)))
     document.body.appendChild(el)
   }
 

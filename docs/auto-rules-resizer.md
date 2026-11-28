@@ -19,7 +19,10 @@ shrank the pane, and moved the controls column).
 
 - It is saved under `AutoRulesResizer_sizing_<puzzle>` (the puzzle's id, else its page URL) as `{ nudgePx, box }`, `nudgePx` being
   the font offset's stored name.
-- Only f+, f-, a corner drag, a double-click on a corner or Reset puzzle size changes it. A corner drag fits on each move but saves once, on release; Escape or a lost pointer restores the box as it was at the press and saves nothing, and a press with no move saves nothing. A double-click on a corner clears the box only (the pane returns to the automatic fit, inside the limits) and keeps the font offset. A window too small for all of it, or an automatic size already at
+- Only f+, f-, a corner drag, a double-click on a corner or Reset puzzle size changes it. A corner drag fits on each move but
+  saves once, on release; Escape or a lost pointer restores the box as it was at the press and saves nothing, and a press with
+  no move saves nothing. A double-click on a corner clears the box only (the pane returns to the automatic fit, inside the
+  limits) and keeps the font offset. A window too small for all of it, or an automatic size already at
   the cap, applies less of it and leaves what is saved alone.
 - A puzzle never resized has no key and starts at the default, no offset and no drag.
 - Sizings are kept for the last 50 puzzles only, the way Text Anywhere caps its notes: opening a puzzle with a sizing counts
