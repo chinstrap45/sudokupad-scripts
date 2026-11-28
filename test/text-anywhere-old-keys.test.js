@@ -26,7 +26,7 @@ const OLD_BOARD = {
   DrawTool_restarted_p2: [NOTE],
   'draw-tool-notice': DISMISSAL
 }
-const NEW_LOOKS = { width: 3.5, opacity: 55, outline: 'thin', boxColor: 'tint', frame: true, noteFont: 'fixed' }
+const NEW_LOOKS = { width: 3.5, opacity: 55, sizeShown: true, opacityShown: true, outline: 'thin', boxColor: 'tint', frame: true, noteFont: 'fixed' }
 
 test('the tool, the guard id and every saved key are Text Anywhere\'s', () => {
   const id = guardId(readFileSync(join(__dirname, '..', SCRIPT), 'utf8'))

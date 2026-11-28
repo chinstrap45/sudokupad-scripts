@@ -9,7 +9,7 @@ const { quietly, fakeStore } = require('./fake-store.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
 const { loadLib } = require('./load-lib.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, itemOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textItem, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedItem, boardView, screenPoint, SHOWN_AT, resizedItem, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook } = require('../text-anywhere.user.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, itemOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textItem, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedItem, boardView, screenPoint, SHOWN_AT, resizedItem, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 
 // The parts of an Event toolNamesFor reads: eventPhase is 0 once the browser has finished dispatching it.
@@ -673,13 +673,13 @@ test('a Darker page preset the palette lacks, or an unknown one, throws', () => 
   assert.throws(() => noteColorSet('nope', [], () => undefined, () => undefined), /not a preset/)
 })
 
-test('Copy settings holds the colors, size, opacity, outline, box color, frame and font, defaults included, and no notes, color pick or background', () => {
+test('Copy settings holds the colors, size, opacity, their panel boxes, outline, box color, frame and font, defaults included, and no notes, color pick or background', () => {
   const copied = JSON.parse(copiedSettings(fakeStore({ [COLORS_KEY]: hexes('#112233'), [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed', [COLOR_KEY]: 4, [NOTES_PREFIX + 'x']: [] })))
-  assert.deepEqual(copied, { [COLORS_KEY]: hexes('#112233'), [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
+  assert.deepEqual(copied, { [COLORS_KEY]: hexes('#112233'), [WIDTH_KEY]: 3.5, [OPACITY_KEY]: 55, [SIZE_SHOWN_KEY]: true, [OPACITY_SHOWN_KEY]: true, [OUTLINE_KEY]: 'thin', [BOX_KEY]: 'tint', [FRAME_KEY]: true, [FONT_KEY]: 'fixed' })
 })
 
 test('Copy settings leaves the colors out until they are saved', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({}))), { [WIDTH_KEY]: DEFAULT_WIDTH, [OPACITY_KEY]: DEFAULT_OPACITY, [OUTLINE_KEY]: 'medium', [BOX_KEY]: 'page', [FRAME_KEY]: false, [FONT_KEY]: 'proportional' })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({}))), { [WIDTH_KEY]: DEFAULT_WIDTH, [OPACITY_KEY]: DEFAULT_OPACITY, [SIZE_SHOWN_KEY]: true, [OPACITY_SHOWN_KEY]: true, [OUTLINE_KEY]: 'medium', [BOX_KEY]: 'page', [FRAME_KEY]: false, [FONT_KEY]: 'proportional' })
 })
 
 test('the looks table is the one list behind Paste and Copy: every row reads and copies, and the paste readers match', () => {
@@ -696,6 +696,8 @@ test('a pasted size or opacity that is off its slider is skipped, and a pasted o
   assert.equal(readers[OPACITY_KEY]('x'), undefined)
   assert.equal(readers[OUTLINE_KEY]('nope'), DEFAULT_OUTLINE)
   assert.equal(readers[BOX_KEY]('nope'), DEFAULT_BOX_COLOR)
+  assert.equal(readers[SIZE_SHOWN_KEY]('nope'), undefined, 'a panel box that is no boolean is refused')
+  assert.equal(readers[OPACITY_SHOWN_KEY](false), false)
   assert.equal(readers[FRAME_KEY]('nope'), false)
   assert.equal(readers[FRAME_KEY](true), true)
   assert.equal(readers[FONT_KEY]('nope'), DEFAULT_FONT)
@@ -707,6 +709,15 @@ test('changedRows lists the rows whose draft differs from the value in force', (
   assert.deepEqual(changedRows(LOOKS, { ...now }, now), [])
   assert.deepEqual(changedRows(LOOKS, { ...now, frame: true, noteFont: 'fixed' }, now).map((row) => row.name), ['frame', 'noteFont'])
   assert.deepEqual(changedRows(LOOKS, { ...now, width: 9, opacity: 0.5 }, now).map((row) => row.name), ['width', 'opacity'], 'a restored size and opacity are Save\'s too')
+})
+
+test('a slider\'s panel box is saved as a boolean and reads shown when nothing usable is saved', () => {
+  assert.equal(readLooks(fakeStore({})).sizeShown, true)
+  const saved = fakeStore({ [SIZE_SHOWN_KEY]: false, [OPACITY_SHOWN_KEY]: 'no' })
+  const looks = readLooks(saved)
+  assert.deepEqual([looks.sizeShown, looks.opacityShown], [false, true])
+  saveLook(saved, LOOKS.find((row) => row.name === 'sizeShown'), true)
+  assert.equal(saved.getData(SIZE_SHOWN_KEY), null, 'the default keeps no key')
 })
 
 test('the box color setting reads a preset or a #rrggbb color and anything else as Page', () => {
@@ -1977,8 +1988,8 @@ test('Copy settings carries the saved preset id with the colors, and Paste keeps
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ [COLORS_KEY]: { ...colors, preset: 'nope' } })))[COLORS_KEY], hexes('#112233'), 'and so is one saved that way')
 })
 
-test('the dialog defaults are the default of every look, the panel sliders\' size and opacity included', () => {
-  assert.deepEqual(dialogDefaults(), { width: DEFAULT_WIDTH, opacity: DEFAULT_OPACITY, outline: 'medium', boxColor: 'page', frame: false, noteFont: 'proportional' })
+test('the dialog defaults are the default of every look, the sliders\' size and opacity and their panel boxes included', () => {
+  assert.deepEqual(dialogDefaults(), { width: DEFAULT_WIDTH, opacity: DEFAULT_OPACITY, sizeShown: true, opacityShown: true, outline: 'medium', boxColor: 'page', frame: false, noteFont: 'proportional' })
 })
 
 test('saving the rows a restored draft changes writes the default size and opacity, and keeps no key for them', () => {

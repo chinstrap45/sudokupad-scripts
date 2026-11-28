@@ -10,11 +10,11 @@ const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const {
   LOOKS, READERS, tableKeys, pasteReaders, readLooks, changedRows, copiedSettings, pastedSettings, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, BOX_KEY,
-  FRAME_KEY, FONT_KEY, lookTarget, indexAfterKeep, followKept, noteChanged, textItem, FEATURES
+  FRAME_KEY, FONT_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, lookTarget, indexAfterKeep, followKept, noteChanged, textItem, FEATURES
 } = require('../text-anywhere.user.js')
 
 test('the looks table holds every saved look once, and a look added to it reaches Copy, Paste, the start load and Save\'s changed rows', () => {
-  assert.deepEqual(tableKeys(LOOKS), [WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, BOX_KEY, FRAME_KEY, FONT_KEY])
+  assert.deepEqual(tableKeys(LOOKS), [WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BOX_KEY, FRAME_KEY, FONT_KEY])
   assert.deepEqual(Object.keys(READERS), [COLORS_KEY, ...tableKeys(LOOKS)], 'Paste reads the colors and every look')
   assert.deepEqual(Object.keys(JSON.parse(copiedSettings(fakeStore()))), tableKeys(LOOKS), 'Copy carries every look')
 

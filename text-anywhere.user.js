@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.78
+// @version      0.46.79
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.78'
+  const VERSION = '0.46.79'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -193,6 +193,9 @@
   const WIDTH_KEY = KEY_PREFIX + 'width'
   const OUTLINE_KEY = KEY_PREFIX + 'outline'
   const OPACITY_KEY = KEY_PREFIX + 'opacity'
+  // Whether each slider shows in the panel, as Pen Tool Extras' "Slider in panel" boxes.
+  const SIZE_SHOWN_KEY = KEY_PREFIX + 'sizeShown'
+  const OPACITY_SHOWN_KEY = KEY_PREFIX + 'opacityShown'
   const BACKGROUND_KEY = KEY_PREFIX + 'background'
   const BOX_KEY = KEY_PREFIX + 'box'
   const FRAME_KEY = KEY_PREFIX + 'frame'
@@ -1367,12 +1370,14 @@
 
   // Each look setting is one row: its stored `key`, `read` (the one reader, saved or pasted; undefined refuses the value, and the row's fallback stands for a saved one).
   // A reader that never refuses reads a bad paste as a value on purpose.
-  // `redraws` marks the looks whose change draws the notes again; the others are the panel's sliders.
+  // `redraws` marks the looks whose change draws the notes again; `shows` the panel boxes, which change which slider rows the panel has; the others are the sliders' values.
   // An invalid pasted outline reads as Thick, box color as Page and frame as off, so none is counted as skipped; a font is read the same way.
   const lookRowOf = (name, key, read, extra) => ({ name, key, read, fallback: read(undefined), ...extra })
   const LOOKS = [
     lookRowOf('width', WIDTH_KEY, (data) => savedSliderValue(WIDTH_RANGE, data), { fallback: DEFAULT_WIDTH }),
     lookRowOf('opacity', OPACITY_KEY, (data) => savedSliderValue(OPACITY_RANGE, data), { fallback: DEFAULT_OPACITY }),
+    lookRowOf('sizeShown', SIZE_SHOWN_KEY, savedBoolean, { fallback: true, shows: true }),
+    lookRowOf('opacityShown', OPACITY_SHOWN_KEY, savedBoolean, { fallback: true, shows: true }),
     lookRowOf('outline', OUTLINE_KEY, readOutline, { redraws: true }),
     lookRowOf('boxColor', BOX_KEY, readBoxColor, { redraws: true }),
     lookRowOf('frame', FRAME_KEY, readFrame, { redraws: true }),
@@ -1387,7 +1392,7 @@
   const readLooks = (store, looks = LOOKS) => readTable(looks, store)
   const dialogDefaults = () => tableDefaults(LOOKS)
 
-  // Copy and Paste carry the colors, size, opacity, outline, box color, frame and font, and not the notes, the color picked or the background button.
+  // Copy and Paste carry the colors, size, opacity, their panel boxes, outline, box color, frame and font, and not the notes, the color picked or the background button.
   const READERS = { [COLORS_KEY]: (data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) }
 
   const copiedSettings = (store, looks = LOOKS) => copiedSettingsWithColors(looks, store, COLORS_KEY, NOTE_PRESETS)
@@ -2497,7 +2502,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, itemOpacity, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textItem, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedItem, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedItem, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
+    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, itemOpacity, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textItem, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedItem, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedItem, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
   }
   if (typeof document === 'undefined') return
 
@@ -2936,6 +2941,7 @@
     look[name] = value
     saveLook(savedData, row, value)
     if (row.redraws) showBoxes()
+    if (row.shows) showSliderRows()
   }
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
@@ -2943,6 +2949,10 @@
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}section-title { font-weight: 600; margin: 4px 0 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}pick-note { display: inline; margin: 0 0 0 8px; font-weight: 400; font-size: 0.85em; opacity: 0.8; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}slider-setting { display: grid; grid-template-columns: 4.5em 140px 2.5em auto; column-gap: 8px; align-items: center; margin: 6px 0 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}slider-setting input { width: 100%; min-width: 0; margin: 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}check-row { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 0.9em; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}check-row input { margin: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}font-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}font-row .${CLASS_PREFIX}section-title { margin: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}pick-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }`,
@@ -2970,11 +2980,10 @@
   function openDialog () {
     let draft = colorSet ?? penColorSet(readPenColor)
     let colorsEdited = false
-    // The sliders are no draft until Restore defaults sets them, so a size or opacity changed while the dialog is open is not overwritten by Save.
-    let draftLooks = Object.fromEntries(LOOKS.filter((row) => row.redraws).map(({ name }) => [name, look[name]]))
+    let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, look[name]]))
     let draftCustom = savedHex(look.boxColor) ?? BOX_WHITE
     const { pages, note: paletteNote } = dialogPalette(presets.off)
-    const editedLooks = () => changedRows(LOOKS.filter(({ name }) => name in draftLooks), draftLooks, look)
+    const editedLooks = () => changedRows(LOOKS, draftLooks, look)
     const box = settingsUi.run(() => showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -3018,19 +3027,35 @@
       colorsEdited = true
       draw()
     }
+    const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX}slider-setting">` +
+      `<label for="${CLASS_PREFIX}setting-${name}">${label}</label>` +
+      `<input type="range" id="${CLASS_PREFIX}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}">` +
+      `<output data-readout="${name}">${draftLooks[name]}</output>` +
+      `<label class="${CLASS_PREFIX}check-row"><input type="checkbox" data-role="shown" data-look="${shown}"${draftLooks[shown] ? ' checked' : ''}>Slider in panel</label></div>`
     const draw = () => {
       const options = presetChoices(draft.preset, presetOptions(pages.length), PRESET_LABELS)
       box.innerHTML = `<div class="${CLASS_PREFIX}section-title">Colors</div>` +
         renderColorBlock({ prefix: CLASS_PREFIX, label: 'Text color preset', options, swatches: COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) +
         paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) +
         (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : '') +
+        Object.values(SLIDER_LOOKS).map(sliderRowHtml).join('') +
         `<div class="${CLASS_PREFIX}font-row"><span class="${CLASS_PREFIX}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` +
         renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[color] })
     }
     draw()
+    // A slider is drafted as it moves, and not drawn again, which would end the drag.
+    box.addEventListener('input', settingsUi.bind((event) => {
+      const target = event.target
+      if (!target.matches('input[data-role="slider"]')) return
+      const name = target.dataset.look
+      const { read } = Object.values(SLIDER_LOOKS).find((slider) => slider.name === name)
+      draftLooks[name] = read(Number(target.value))
+      box.querySelector(`output[data-readout="${name}"]`).textContent = draftLooks[name]
+    }))
     box.addEventListener('change', settingsUi.bind((event) => {
       const target = event.target
-      if (target.matches('[data-role="color-choice"]')) {
+      if (target.matches('input[data-role="shown"]')) draftLooks[target.dataset.look] = target.checked
+      else if (target.matches('[data-role="color-choice"]')) {
         draft = noteColorSet(target.value, pages, readCellColor, readPenColor)
         colorsEdited = true
         draw()
@@ -3096,8 +3121,8 @@
 
   // `read` puts a value off the slider's steps on the default, where the row's reader would refuse it: a slider always sets a look.
   const SLIDER_LOOKS = {
-    [SIZE_SLIDER]: { name: 'width', read: readWidth, change: (value) => (item) => ({ ...item, size: textSizeFor(value) }) },
-    [OPACITY_SLIDER]: { name: 'opacity', read: readOpacity, change: (value) => (item) => ({ ...item, opacity: value }) }
+    [SIZE_SLIDER]: { name: 'width', shown: 'sizeShown', label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (item) => ({ ...item, size: textSizeFor(value) }) },
+    [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (item) => ({ ...item, opacity: value }) }
   }
 
   // A width the panel shows for a note is that note's, scaled to this grid; the next note's is saved in 9x9 units.
@@ -3116,6 +3141,15 @@
       applyLook((item) => steppedNote(item, direction), () => setNextLook('width', readWidth(next)))
     }
     showPanelValues()
+  }
+
+  // A hidden slider keeps an empty row so the other keeps its place.
+  const sliderRowsMarkup = () => sliderRowMarkup(SLIDER_ROW_CLASS, look.sizeShown, { id: SIZE_SLIDER, label: SIZE_LABEL, range: WIDTH_RANGE, value: look.width }) +
+    sliderRowMarkup(SLIDER_ROW_CLASS, look.opacityShown, { id: OPACITY_SLIDER, label: OPACITY_LABEL, range: OPACITY_RANGE, value: look.opacity })
+
+  function showSliderRows () {
+    const sliderRows = document.querySelector(`.${SLIDER_ROWS_CLASS}`)
+    if (sliderRows) sliderRows.innerHTML = sliderRowsMarkup()
   }
 
   function showPanel () {
@@ -3144,8 +3178,7 @@
     hideAll.addEventListener('click', textTool.bind(() => setNotesHidden(!notesHidden)))
     const sliderRows = document.createElement('div')
     sliderRows.className = SLIDER_ROWS_CLASS
-    sliderRows.innerHTML = sliderRowMarkup(SLIDER_ROW_CLASS, true, { id: SIZE_SLIDER, label: SIZE_LABEL, range: WIDTH_RANGE, value: look.width }) +
-      sliderRowMarkup(SLIDER_ROW_CLASS, true, { id: OPACITY_SLIDER, label: OPACITY_LABEL, range: OPACITY_RANGE, value: look.opacity })
+    sliderRows.innerHTML = sliderRowsMarkup()
     const sliders = document.createElement('div')
     sliders.className = SLIDERS_CLASS
     sliders.append(sliderRows, hideAll)
@@ -3163,8 +3196,10 @@
     const looks = panelValues()
     unmarkColor()
     if (looks.color !== null) keypad().querySelector(`button[data-key="${looks.color}"]`).classList.add('current')
-    document.getElementById(SIZE_SLIDER).value = looks.width
-    document.getElementById(OPACITY_SLIDER).value = looks.opacity
+    const size = document.getElementById(SIZE_SLIDER)
+    const opacity = document.getElementById(OPACITY_SLIDER)
+    if (size) size.value = looks.width
+    if (opacity) opacity.value = looks.opacity
     showBackground()
     const clear = document.querySelector(`.${CLEAR_CLASS}`)
     const label = selected.length ? DELETE_SELECTED_LABEL : CLEAR_LABEL
@@ -4310,9 +4345,9 @@
     heldArrows.add(key)
   }
 
-  // With nothing selected a hold steps the next note's size.
+  // With nothing selected a hold steps the next note's size. A dialog stops it, as Pen Tool Extras' thickness hold: a step behind this script's own dialog would be undone by its Save.
   const sizeHold = sliderKeyHold((hold) => {
-    if (textBox || drag || resizing) return sizeHold.stop()
+    if (textBox || drag || resizing || document.querySelector('.dialog')) return sizeHold.stop()
     const steps = heldSliderSteps(Date.now() - hold.start)
     if (steps > 0) stepSize(hold.direction, steps)
   })
