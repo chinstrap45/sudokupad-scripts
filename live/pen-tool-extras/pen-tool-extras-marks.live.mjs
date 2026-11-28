@@ -6,6 +6,7 @@ import * as extras from './pen-tool-extras-fixtures.mjs'
 import { collectWarnings, restartPuzzle } from '../page.mjs'
 import { dialogButton, openSettings } from '../settings.mjs'
 import { cellCentre, undoDepth } from '../board.mjs'
+import { cellOutsideDialog, OFF_DIALOG } from '../dialog-point.mjs'
 import { openPenTool, penDrawnCount, penValuesAt, plantUnchecked, setSlider } from '../pen.mjs'
 import { settle, stable, STABLE_MS } from '../settle.mjs'
 import { addPage, openWith, useBrowser } from '../session.mjs'
@@ -1055,17 +1056,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       assert.equal(x < box.x || x > box.x + box.width || y < box.y || y > box.y + box.height, true, `(${x}, ${y}) is inside the dialog`)
       await p.mouse.click(x, y)
     }
-    // A grid corner cell the open dialog does not cover: the dialog is centred over the board and can be tall enough to cover a corner.
-    const corner = async () => {
-      const box = await p.locator('.dialog').boundingBox()
-      for (const [row, col] of [[0, 0], [0, 8], [8, 8], [8, 0]]) {
-        const [x, y] = await cellCentre(p, row, col)
-        if (x < box.x || x > box.x + box.width || y < box.y || y > box.y + box.height) return [x, y]
-      }
-      throw new Error('the dialog covers every corner of the grid')
-    }
-    // The viewport's top left, which no dialog reaches.
-    const OFF_DIALOG = [2, 2]
+    const corner = () => cellOutsideDialog(p, [[0, 0], [0, 8], [8, 8], [8, 0]])
     // Counts every mouseup that reaches the page's bubble phase, after the script's capture listener.
     const countReleases = () => read(() => {
       window.__releases = 0
