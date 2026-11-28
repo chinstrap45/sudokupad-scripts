@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -276,4 +276,51 @@ test('savePick: the 51st puzzle with a pick drops the oldest puzzle\'s and keeps
   assert.deepEqual(store.data[PICK_INDEX_KEY], ids.slice(1))
   assert.equal(PICK_PREFIX + 'p1' in store.data, false)
   assert.deepEqual(loadPick(store, 'p51'), { row: 1, col: 1 })
+})
+
+// `reach` is how far the puzzle's drawing goes past the grid's edge on each side, in board units (0 when it stays inside).
+const inkGap = (placed, side, text, reach = 0) => {
+  const at = placed.find((p) => p.side === side && p.text === text)
+  const size = 64
+  const width = 2 * size
+  const height = 3 * size
+  const ink = { left: at.x - LOPSIDED_INK.left, right: at.x + LOPSIDED_INK.right, top: at.y - LOPSIDED_INK.ascent, bottom: at.y + LOPSIDED_INK.descent }
+  return { top: -ink.bottom, bottom: ink.top - height, left: -ink.right, right: ink.left - width }[side] - reach
+}
+const placedReaching = (reach) => labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64, ALL_SIDES, () => LOPSIDED_INK, reach)
+
+test('labelPlacements: a side whose drawing reaches past the grid has its labels wholly beyond it, by the usual gap', () => {
+  const usual = inkGap(placedFor(ALL_SIDES), 'top', '1')
+  const reach = { top: 32, bottom: 20, left: 7, right: 50 }
+  const placed = placedReaching(reach)
+  for (const [side, text] of [['top', '1'], ['bottom', '2'], ['left', '1'], ['right', '2']]) {
+    assert.ok(Math.abs(inkGap(placed, side, text, reach[side]) - usual) < 1e-9, `${side} sits ${usual} beyond its drawing`)
+  }
+})
+
+test('labelPlacements: a side moves out as one line, and the other sides keep their place', () => {
+  const placed = placedReaching({ top: 0, bottom: 0, left: 30, right: 0 })
+  const base = placedFor(ALL_SIDES)
+  const left = placed.filter((p) => p.side === 'left')
+  assert.equal(new Set(left.map((p) => p.x)).size, 1, 'the left labels share one x')
+  assert.deepEqual(placed.filter((p) => p.side !== 'left'), base.filter((p) => p.side !== 'left'))
+  assert.deepEqual(left.map((p) => p.y), base.filter((p) => p.side === 'left').map((p) => p.y))
+})
+
+test('labelPlacements: no reach, a reach inside the grid margin and an omitted reach all leave every label where it was', () => {
+  const base = placedFor(ALL_SIDES)
+  assert.deepEqual(placedReaching(undefined), base)
+  assert.deepEqual(placedReaching({ top: 0, bottom: 0, left: 0, right: 0 }), base)
+  assert.deepEqual(placedReaching({ top: -12, bottom: -1, left: -64, right: -0.5 }), base)
+})
+
+test('drawnReach: how far the boxes drawn go past the grid on each side, the grid being rows by cols cells of the given size', () => {
+  const boxes = [{ x: -28, y: -31, width: 633, height: 638 }, { x: -32, y: -32, width: 640, height: 640 }]
+  assert.deepEqual(drawnReach(boxes, { rows: 9, cols: 9 }, 64), { top: 32, bottom: 32, left: 32, right: 32 })
+  assert.deepEqual(drawnReach([{ x: 10, y: 10, width: 700, height: 20 }], { rows: 9, cols: 9 }, 64), { top: -10, bottom: -546, left: -10, right: 134 })
+})
+
+test('drawnReach: nothing drawn reaches nowhere, and an empty box counts for nothing', () => {
+  assert.deepEqual(drawnReach([], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
+  assert.deepEqual(drawnReach([{ x: 0, y: 0, width: 0, height: 0 }], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
 })
