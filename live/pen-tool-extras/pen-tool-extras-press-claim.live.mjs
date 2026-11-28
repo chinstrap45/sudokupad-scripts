@@ -1,6 +1,7 @@
 // A press that only closes Color by Digit's profile menu, or ends color edit mode, reaches nothing of Pen Tool Extras' (#1249).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { holdUntil } from '../input.mjs'
 import { cellCentre, mouseDrag, undoAll, undoDepth } from '../board.mjs'
@@ -27,6 +28,8 @@ describe('a press that only closes a layer, with Pen Tool Extras and Color by Di
     await p.mouse.down()
     await p.mouse.move(x + SLIDE_PX, y + SLIDE_PX, { steps: 4 })
     await p.mouse.up()
+    // The mark, when one is placed, follows the release in a later task: this waits for "nothing happened in 250 ms".
+    await sleep(250)
   }
   const rightDragAcrossLine = () => mouseDrag(p, [[7.5, 3.5], [7.5, 6.5]], { button: 'right' })
   const closeMenu = async () => { await p.keyboard.press('Escape'); await p.locator(MENU).waitFor({ state: 'detached' }) }
