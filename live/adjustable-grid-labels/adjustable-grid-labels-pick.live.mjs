@@ -158,6 +158,19 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     })
   }
 
+  it('the pick press leaves the selection and every cell alone with the digit tool on, where a press on a cell selects it', async () => {
+    await open(RING)
+    const before = await board(p)
+    const depth = await undoDepth(p)
+    await startPick(p)
+    await pressCell(p, 3, 3)
+    assert.deepEqual(await labelsAre(p, expectedFor([3, 3])), expectedFor([3, 3]))
+    assert.equal(await board(p), before, 'no selection and no cell changed')
+    assert.equal(await undoDepth(p), depth)
+    await pressCell(p, 3, 3)
+    assert.equal(await settle(async () => (await board(p)) !== before, true), true, 'the next press on the cell selects it')
+  })
+
   it('a malformed saved pick reads as no pick, with no page error', async () => {
     const id = await open(RING)
     await p.evaluate(([key]) => Framework.setData(key, { v: 0, data: { row: 'x', col: 1 } }), [`${PICK_PREFIX}${id}`])
