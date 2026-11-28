@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.72
+// @version      1.32.73
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.72'
+  const VERSION = '1.32.73'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1489,12 +1489,12 @@
   /* eslint-disable no-unused-vars */
   // A layer that takes the next press off the grid (a menu a press only closes, edit mode) holds this marker on `<html>` while it is open.
   // The value counts the holders, so two open layers do not clear each other's marker, and it lives on the page so every script's copy of this module shares it.
-  // A listener that would act on that press (Pen Tool Extras' erase and mark fallback) stands down while it is set.
+  // A listener that would act on that press stands down while the marker is present, whatever its value.
   const PRESS_CLAIM_ATTRIBUTE = 'data-sudokupad-scripts-press-claimed'
 
   const pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0
 
-  const pressIsClaimed = () => pressClaimCount() > 0
+  const pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null
 
   function claimPress () {
     document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, pressClaimCount() + 1)

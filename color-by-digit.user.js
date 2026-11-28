@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.13
+// @version      0.27.14
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.13'
+  const VERSION = '0.27.14'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1313,12 +1313,12 @@
   /* eslint-disable no-unused-vars */
   // A layer that takes the next press off the grid (a menu a press only closes, edit mode) holds this marker on `<html>` while it is open.
   // The value counts the holders, so two open layers do not clear each other's marker, and it lives on the page so every script's copy of this module shares it.
-  // A listener that would act on that press (Pen Tool Extras' erase and mark fallback) stands down while it is set.
+  // A listener that would act on that press stands down while the marker is present, whatever its value.
   const PRESS_CLAIM_ATTRIBUTE = 'data-sudokupad-scripts-press-claimed'
 
   const pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0
 
-  const pressIsClaimed = () => pressClaimCount() > 0
+  const pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null
 
   function claimPress () {
     document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, pressClaimCount() + 1)
@@ -2949,7 +2949,7 @@
   // The menu after a pick, fading out: no longer the open menu, so a click on the arrow or the button opens a new one.
   let leavingMenu = null
   let menuTimer = null
-  // The open menu claims the press that would only close it, so Pen Tool Extras does not erase or mark under it.
+  // The open menu claims the press that would only close it (lib/press-claim.js).
   let releaseMenuPress = null
 
   const dropLeavingMenu = () => {

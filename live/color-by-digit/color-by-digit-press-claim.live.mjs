@@ -33,7 +33,6 @@ describe('a press that only closes a layer, with Pen Tool Extras and Color by Di
     await sleep(250)
   }
   const rightDragAcrossLine = () => mouseDrag(p, [[7.5, 3.5], [7.5, 6.5]], { button: 'right' })
-  const closeMenu = async () => { await p.keyboard.press('Escape'); await p.locator(MENU).waitFor({ state: 'detached' }) }
   const claimCount = () => p.locator(CLAIM).count()
 
   before(async () => {
@@ -71,6 +70,14 @@ describe('a press that only closes a layer, with Pen Tool Extras and Color by Di
     await undoAll(p)
   })
 
+  it('picking a profile closes the menu and gives the press claim back', async () => {
+    await openMenuOn(p)
+    assert.equal(await claimCount(), 1)
+    await p.locator(`${MENU} [data-act=pick]`).first().click()
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    assert.equal(await claimCount(), 0)
+  })
+
   it('a press on the grid that ends color edit mode erases no line and places no mark', async () => {
     await draw(p, 7, { col: 3, dx: 110, dy: 0 })
     const lines = await p.locator('.cell-pen').count()
@@ -92,9 +99,8 @@ describe('a press that only closes a layer, with Pen Tool Extras and Color by Di
     assert.equal(await undoDepth(p), depth)
   })
 
-  it('once the layer is closed, the same presses act again', async () => {
+  it('once the layers are closed, a slid left click places a mark again', async () => {
     await undoAll(p)
-    await closeMenu().catch(() => {})
     await p.locator('.tool-pen').waitFor({ state: 'visible' })
     await slidClick()
     assert.equal((await settle(async () => (await penEntries(p)).length, 1)), 1)
