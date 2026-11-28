@@ -11,16 +11,26 @@ import { pickTool } from './board.mjs'
 import { SCRIPTS } from './scripts.mjs'
 import { openWith, SCRIPT_FILES } from './session.mjs'
 
-export const USAGE = `usage: npm run look -- [--scripts a,b] [--setting KEY=VALUE]... [--tool NAME] [--eval FILE] [--screenshot PATH [--selector CSS]]
+export const USAGE = `usage: npm run look -- [--scripts a,b] [--setting KEY=VALUE]... [--url PUZZLE_URL] [--tool NAME] [--eval FILE] [--screenshot PATH [--selector CSS]]
   --scripts     scripts to install, by file name with or without .user.js (default: all)
   --setting     a saved setting planted before the page loads; KEY is the script's own key (PenColor_thickness), VALUE the text it is saved as
+  --url         open this SudokuPad puzzle (https://sudokupad.app/<puzzle>) from the live site, not the recording: one page load, never in bulk
   --tool        the tool to select first, by its button's name: #control-<NAME> (default: normal)
   --eval        a file holding a function body, run in the page: \`return\` the result, which is printed as JSON
   --screenshot  write a picture of the page to PATH; with --selector, of the first element CSS matches
 at least one of --eval and --screenshot is required`
 
 const PEN_SCRIPT = 'pen-tool-extras.user.js'
-const FLAGS = ['--scripts', '--setting', '--tool', '--eval', '--screenshot', '--selector']
+const FLAGS = ['--scripts', '--setting', '--url', '--tool', '--eval', '--screenshot', '--selector']
+
+const isPuzzleUrl = (text) => {
+  try {
+    const url = new URL(text)
+    return url.protocol === 'https:' && url.host === 'sudokupad.app' && (url.pathname.length > 1 || url.searchParams.has('puzzleid'))
+  } catch {
+    return false
+  }
+}
 
 const fail = (why) => { throw new Error(`${why}\n${USAGE}`) }
 
@@ -48,6 +58,7 @@ export function parseArgs (argv, scriptFiles) {
   }) ?? scriptFiles
   if (given.eval === undefined && given.screenshot === undefined) fail('nothing to do')
   if (given.selector !== undefined && given.screenshot === undefined) fail('--selector crops a --screenshot')
+  if (given.url !== undefined && !isPuzzleUrl(given.url)) fail(`--url wants a SudokuPad puzzle URL (https://sudokupad.app/<puzzle> or https://sudokupad.app/?puzzleid=<puzzle>), got ${given.url}`)
   const tool = given.tool ?? 'normal'
   if (tool === 'pen' && !wanted.includes(PEN_SCRIPT)) fail(`--tool pen needs ${PEN_SCRIPT}, which turns the pen tool on`)
   return {
@@ -56,6 +67,7 @@ export function parseArgs (argv, scriptFiles) {
     eval: given.eval,
     screenshot: given.screenshot,
     selector: given.selector,
+    url: given.url,
     tool
   }
 }
@@ -69,17 +81,20 @@ const seedWith = (settings, onErrors) => async (p, errors) => {
   }, settings)
 }
 
+// What `look` hands `openWith`: the settings it plants, and the puzzle URL when one is given.
+export const openOptions = (options, onErrors) => ({ seed: seedWith(options.settings, onErrors), url: options.url })
+
 async function look (options, onErrors) {
-  if (!existsSync(harPath(process.env, homedir()))) {
+  if (options.url === undefined && !existsSync(harPath(process.env, homedir()))) {
     throw new Error('there is no recording of SudokuPad to replay: record it once with `npm run test:live:files -- live/startup.live.mjs`')
   }
   // Read before the browser opens, so a wrong path fails at once and not after the page has loaded.
   const snippet = options.eval === undefined ? undefined : readFileSync(options.eval, 'utf8')
   // Replaying never touches the network: a recording past a day old is used as it is, not checked.
-  process.env.LIVE_OFFLINE = '1'
+  if (options.url === undefined) process.env.LIVE_OFFLINE = '1'
   const browser = await chromium.launch()
   try {
-    const { p } = await openWith(browser, options.scripts, { seed: seedWith(options.settings, onErrors) })
+    const { p } = await openWith(browser, options.scripts, openOptions(options, onErrors))
     for (const script of SCRIPTS.filter((s) => options.scripts.includes(s.file))) await script.ready(p)
     try {
       await pickTool(p, options.tool)

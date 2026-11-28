@@ -1,13 +1,13 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseArgs, USAGE } from './look.mjs'
+import { openOptions, parseArgs, USAGE } from './look.mjs'
 
 const FILES = ['color-by-digit.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js']
 
 describe('parseArgs', () => {
   it('takes every script, no settings and the normal tool by default', () => {
     assert.deepEqual(parseArgs(['--screenshot', 'a.png'], FILES), {
-      scripts: FILES, settings: [], eval: undefined, screenshot: 'a.png', selector: undefined, tool: 'normal'
+      scripts: FILES, settings: [], eval: undefined, screenshot: 'a.png', selector: undefined, tool: 'normal', url: undefined
     })
   })
 
@@ -48,7 +48,33 @@ describe('parseArgs', () => {
     })
   }
 
+  it('takes a SudokuPad puzzle URL to open instead of the recorded puzzle', () => {
+    assert.equal(parseArgs(['--url', 'https://sudokupad.app/hba1a9t660', '--screenshot', 'a.png'], FILES).url, 'https://sudokupad.app/hba1a9t660')
+  })
+
+  it('takes the puzzleid form of a SudokuPad URL', () => {
+    assert.equal(parseArgs(['--url', 'https://sudokupad.app/?puzzleid=hba1a9t660', '--eval', 's.js'], FILES).url, 'https://sudokupad.app/?puzzleid=hba1a9t660')
+  })
+
+  for (const [why, url] of [
+    ['a URL on another site', 'https://example.com/hba1a9t660'],
+    ['SudokuPad over http', 'http://sudokupad.app/hba1a9t660'],
+    ['SudokuPad with no puzzle in it', 'https://sudokupad.app/'],
+    ['text that is no URL', 'hba1a9t660']
+  ]) {
+    it(`refuses --url given ${why}, ending with the usage`, () => {
+      assert.throws(() => parseArgs(['--url', url, '--eval', 's.js'], FILES), (e) => /--url wants a SudokuPad puzzle URL/.test(e.message) && e.message.endsWith(USAGE))
+    })
+  }
+
   it('lets the pen tool through when Pen Tool Extras is among the scripts', () => {
     assert.equal(parseArgs(['--tool', 'pen', '--eval', 's.js'], FILES).tool, 'pen')
+  })
+})
+
+describe('openOptions', () => {
+  it('hands openWith the puzzle URL, which is how a run opens that puzzle and not the recorded one', () => {
+    assert.equal(openOptions({ settings: [], url: 'https://sudokupad.app/hba1a9t660' }, () => {}).url, 'https://sudokupad.app/hba1a9t660')
+    assert.equal(openOptions({ settings: [] }, () => {}).url, undefined)
   })
 })

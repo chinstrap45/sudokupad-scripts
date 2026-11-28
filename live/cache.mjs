@@ -46,8 +46,8 @@ const answerSolveCounter = (route) => route.fulfill({ status: 200, contentType: 
 // the server's own answer is this empty list (#1062).
 const REPLAY_TEST_LIST = /^https:\/\/sudokupad\.app\/assets\/replaytest\.config\.json(\?|$)/
 const answerReplayTestList = (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"puzzleids":[]}' })
-// What the recorder and the replay both route, so a stub added to one is added to the other.
-const routeStubs = async (target) => {
+// What the recorder and the replay both route, so a stub added to one is added to the other. A page that loads from the live site routes only these.
+export const routeStubs = async (target) => {
   await target.route(TRACKERS, (r) => r.abort())
   await target.route(SOLVE_COUNTER, answerSolveCounter)
   await target.route(REPLAY_TEST_LIST, answerReplayTestList)
