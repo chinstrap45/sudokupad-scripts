@@ -462,9 +462,10 @@ const DETAIL_CONTENT = [
       'Numbers on all four sides Row numbers on the left and the right, column numbers along the top and the bottom, so a cell\'s name is read from the nearest edge.',
       'Starts where SudokuPad does Row and column 1 are where SudokuPad\'s own Show Row/Col Labels would put them: on a puzzle with a ring of clue cells round the sudoku, the sudoku\'s first row and column.',
       'Every cell has a name The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on.',
-      'One set of numbers While these numbers show, SudokuPad\'s own labels are hidden, whatever its setting.'
+      'One set of numbers While these numbers show, SudokuPad\'s own labels are hidden, whatever its setting.',
+      'Settings Adjustable Grid Labels in the Experimental group of SudokuPad\'s settings opens a dialog: untick a side to drop its numbers, move Font size to make them smaller or larger, or untick Show labels to turn them off and let SudokuPad\'s own labels show again if their setting is on.'
     ],
-    leadIns: ['Numbers on all four sides', 'Starts where SudokuPad does', 'Every cell has a name', 'One set of numbers']
+    leadIns: ['Numbers on all four sides', 'Starts where SudokuPad does', 'Every cell has a name', 'One set of numbers', 'Settings']
   }
 ]
 

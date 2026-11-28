@@ -7,8 +7,8 @@ The full reference. What a solver sees is in the README's script notes; this pag
 the guard and its notice bar, is in [What every script shares](shared.md).
 
 Adjustable Grid Labels draws a number beside every row and column of the grid, on all four sides, in a group of its own in the
-board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. It has no settings yet:
-the settings dialog (#1267) and the pick of the r1c1 cell (#1268) are still to come.
+board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its settings dialog picks
+the sides and the font size, or turns the labels off; the pick of the r1c1 cell (#1268) is still to come.
 
 ## Where label 1 sits
 
@@ -25,19 +25,44 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
 
 ## How the labels are drawn
 
-- **Where**: in `<g id="adjustable-grid-labels">`, the **label group**, the last child of the board SVG (`#svgrenderer`). A row
-  label ends 0.035 of a cell left of the grid (SudokuPad's own gap), or starts that far right of it; a column label is centred 0.15
-  of a cell above or below it. All sit in the board's 16-unit margin, which `overflow: hidden` clips.
-- **Look**: SudokuPad's own label size, `0.9rem` (14.4 units on a cell of 64), in the board's font, and `fill: currentColor`, the
-  board's text color, which is what SudokuPad's labels compute to. With Dark Page the board's box stays white, so the labels stay
-  black on it.
+- **Where**: in `<g id="adjustable-grid-labels">`, the **label group**, the last child of the board SVG (`#svgrenderer`), on the
+  sides the settings have on. Each label's ink is 0.08 of a cell (5.12 units) from the grid's edge on every side, and centred on its
+  row or column. A digit's ink sits off-centre in its box, a "1" most, so a label placed by its box (as SudokuPad's are, by
+  `text-anchor`) sits further out on one side than the other. The script measures each label's ink in its computed font with a canvas (`measureText`'s
+  `actualBoundingBox*`) and draws it from its start on its baseline (`text-anchor: start`, `dominant-baseline: alphabetic`).
+- **Look**: the font size the settings give, a percent of SudokuPad's own label size, `0.9rem` (14.4 units on a cell of 64), in
+  the board's font, and `fill: currentColor`, the board's text color, which is what SudokuPad's labels compute to. With Dark Page
+  the board's box stays white, so the labels stay black on it.
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
   are in cell units, so a window resize needs no redraw.
-- **The board's size**: SudokuPad fits the board to what it draws and makes room for the column labels, a quarter cell above and
-  below the grid, as it makes room above for its own labels: a 9x9 board is about 5% smaller than with no labels (637 px wide in
-  place of 671 at 1200x900). SudokuPad fits on its own resize, which follows every puzzle load, so the script calls none.
+- **The board's size**: SudokuPad fits the board to what it draws, in steps of a quarter cell (16 units), as it makes room above
+  for its own labels. With all four sides at the default size the viewBox grows a step on every side (`-32 -32 640 640` on a 9x9
+  in place of `-16 -16 608 608`), so the grid is about 5% smaller than with no labels; at 200% it grows another step above and
+  below (`-32 -48 640 672`), and no label is clipped at any size the slider offers. A side with no labels gets no step. SudokuPad
+  fits on its own resize, which follows every puzzle load; a Save sends a window `resize` so the board refits at once.
+
+## Settings
+
+The entry **Adjustable Grid Labels** in the Experimental group of SudokuPad's settings opens the script's dialog, the shared
+settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It has:
+
+| Setting | Key | Default | Values |
+| --- | --- | --- | --- |
+| Show labels | `AdjustableGridLabels_show` | on | on or off |
+| Sides: Top, Bottom, Left, Right | `AdjustableGridLabels_top`, `_bottom`, `_left`, `_right` | all on | on or off each |
+| Font size | `AdjustableGridLabels_fontSize` | 100 | 50 to 200, in steps of 10: a percent of SudokuPad's `0.9rem` |
+
+- **Global**: one value for every puzzle, saved through SudokuPad's store in a `{ v, data }` envelope (ADR 0008). A value at its
+  default is saved as no key, and Copy settings writes each one by its key, defaults included.
+- **Applied on Save**: the dialog edits a draft; Save writes it, redraws the labels and refits the board. Cancel (or Escape) drops
+  it, and Restore defaults puts the draft back to the defaults for Save to keep.
+- **Show labels off** removes the label group and the rule that hides SudokuPad's labels, so SudokuPad's own show again if its
+  Show Row/Col Labels is on, and a reader of the r1c1 attributes falls back to SudokuPad's rule. On again draws them and hides
+  SudokuPad's.
+- **A malformed saved value** (a side that is not a boolean, a size off the slider's steps) reads as its default; the value is kept
+  under `<key>_unreadable` and a console warning names it, as every script's settings do (ADR 0008). The other settings stand.
 
 ## The r1c1 attributes
 
@@ -54,7 +79,12 @@ back to SudokuPad's own rule.
 
 ## When SudokuPad changes
 
-One **feature**, `labels`, needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`,
-`app.puzzle.getMinMaxRC` and `app.puzzle.on`. A missing one turns the labels off at startup with a skip line and the notice bar,
-and the style rule never goes in, so SudokuPad's own labels show as its setting says. A throw while drawing turns the feature off
-the same way and removes the group and the rule.
+Three **features**, each turned off alone:
+
+- `labels` needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`, `app.puzzle.getMinMaxRC`
+  and `app.puzzle.on`. A missing one turns the labels off at startup with a skip line and the notice bar, and the style rule never
+  goes in, so SudokuPad's own labels show as its setting says. A throw while drawing turns the feature off the same way and removes
+  the group and the rule.
+- `saved settings` needs `Framework.getData`. Without it the labels draw with the defaults.
+- `settings`, the entry and the dialog, needs `Framework.addSetting`, `Framework.showDialog`, `Framework.closeDialog`,
+  `Framework.setData` and `Framework.removeData`. Without one there is no entry, and the labels still draw with what was saved.

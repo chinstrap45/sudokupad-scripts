@@ -221,6 +221,11 @@
         "picture": "adjustable-grid-labels-slide-2-ring.png",
         "alt": "An 11 by 11 grid with a ring of clue cells around a 9x9 sudoku, numbered on all four sides: the sudoku's rows and columns are 1 to 9, the ring's first row and column 0 and its last 10",
         "caption": "A ring round the sudoku: 0 before 1, 10 after 9"
+      },
+      {
+        "picture": "adjustable-grid-labels-slide-3-settings.png",
+        "alt": "The Adjustable Grid Labels settings dialog over a 9x9: Show labels ticked, the Sides Top and Left ticked and Bottom and Right not, and Font size at 130%; behind it the board has larger numbers along the top and down the left only",
+        "caption": "Pick the sides and the size, or turn the numbers off"
       }
     ]
   }

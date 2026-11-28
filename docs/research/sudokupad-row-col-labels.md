@@ -55,6 +55,22 @@ Each finding below was run live; none contradicts spec #1264.
   the group (computed `display: none`, its labels 0 wide). SudokuPad's own stylesheet sets only `font-size` and `text-anchor`,
   so nothing of SudokuPad's competes for `display`.
 
+## Run live for #1267 (2026-11-28, SudokuPad 0.616.0)
+
+Run in headless Chromium on the recorded SudokuPad (`npm run look`), with Adjustable Grid Labels' settings planted.
+
+- **Why one side's labels sat further out** (run live): the script's labels' boxes were placed symmetrically (a left "1" from
+  -10.2 to -2.2, a right one from 578.2 to 586.2 on a grid 576 wide), but a digit's ink sits off-centre in its advance, so
+  `text-anchor: end` on the left and `start` on the right left different visible gaps (about 8 px and 3 px on the slides). The
+  board font is `Tahoma, Roboto, Arial, sans-serif`. A canvas's `measureText` in the label's computed font gives the ink
+  (`actualBoundingBoxLeft`, `Right`, `Ascent`, `Descent`) in board units, since the board SVG's user unit is its CSS pixel; placed
+  by it, every side's ink gap read 5.12 units at 100%, 150% and 200%, and 3 px on the slide's pixels on all four sides.
+- **The fit and a larger font** (run live): after a window `resize`, SudokuPad's fit gave `-32 -32 640 640` on the 9x9 with labels on
+  all four sides at 100% and 150%, and `-32 -48 640 672` at 200%: it grows the viewBox in 16-unit steps to hold what is drawn, on
+  the left and right as well as above and below. No label's ink was outside the viewBox at any of the three sizes.
+- **SudokuPad's labels shown again** (run live): with the hiding rule removed, `#labels-rowcol` computes `display: inline`, an SVG
+  `<g>`'s own, not `block`.
+
 ## The Penpa UI's labels, the model Chris named
 
 Read from `~/src/penpa-edit` at b40e6fe4. Two switches in the settings dialog, "Show board coordinates" and its sub-option

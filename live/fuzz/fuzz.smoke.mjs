@@ -625,7 +625,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
       assert.deepEqual(await afterSteps(puzzle, [...frame, ['text anywhere defaults', false]], data('TextAnywhere_frame')), [true], 'Cancel after Restore defaults keeps the pasted frame')
     })
 
-    it('Copy error log and Clear answer in all six dialogs, and Clear empties a log that has a record', async () => {
+    it('Copy error log and Clear answer in every script\'s dialog, and Clear empties a log that has a record', async () => {
       const log = (p) => p.evaluate(() => window.localStorage.getItem('sudokupad-scripts-error-log'))
       const seeded = (p) => p.evaluate(() => window.localStorage.setItem('sudokupad-scripts-error-log', JSON.stringify([{ script: 'dark-page', feature: 'saved color', name: 'TypeError', message: 'seeded', stack: 'TypeError: seeded', version: '1.0.0', sudokupad: '1.0', url: 'https://sudokupad.app/' }])))
       for (let i = 0; i < ERROR_LOG_SCRIPTS.length; i++) {

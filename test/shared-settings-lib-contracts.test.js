@@ -1,5 +1,5 @@
 'use strict'
-// The settings table's derived helpers across the six scripts, UI Tweaks saving an option at its default by removing its key, the settings dialog's declared
+// The settings table's derived helpers across the scripts with a settings dialog, UI Tweaks saving an option at its default by removing its key, the settings dialog's declared
 // needs in every script's settings feature, writeStyle's one element by id, savedHex, the store's same-value skip, and the slider step rule and slider row.
 // Blind to real SudokuPad: the Framework calls, rendering and undo. The live suites cover them on sudokupad.app: settings-copy-paste and settings-shell (Copy, Paste and
 // the dialog shell once per migrated script) and each script's own dialog suite.
@@ -10,14 +10,14 @@ const { loadLib } = require('./load-lib.js')
 const { fakeStore } = require('./fake-store.js')
 
 const ROOT = join(__dirname, '..')
-const SCRIPTS = ['auto-rules-resizer', 'color-by-digit', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
+const SCRIPTS = ['adjustable-grid-labels', 'auto-rules-resizer', 'color-by-digit', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
 const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(join(ROOT, `${name}.user.js`))]))
 const lib = loadLib(
   ['plain', 'sudokupad', 'color-math', 'slider-keys', 'panel', 'write-style', 'store', 'settings-table'],
   ['savedHex', 'onSliderStep', 'sliderRowMarkup', 'writeStyle', 'saveEnveloped', 'sameValue']
 )
 
-test('each of the six scripts copies its settings through its table, and every key it copies has a paste reader that takes the copied value', () => {
+test('each script with a settings dialog copies its settings through its table, and every key it copies has a paste reader that takes the copied value', () => {
   for (const [name, script] of Object.entries(scripts)) {
     const copied = JSON.parse(script.copiedSettings(fakeStore({})))
     assert.ok(Object.keys(copied).length > 0, `${name} copies something`)

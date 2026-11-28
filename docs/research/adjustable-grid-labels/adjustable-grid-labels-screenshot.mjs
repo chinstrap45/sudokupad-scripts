@@ -1,7 +1,9 @@
 // Takes the site's two slides of Adjustable Grid Labels, each the board alone:
 // - adjustable-grid-labels-slide-1-plain.png: the classic 9x9, numbered 1 to 9 on all four sides;
 // - adjustable-grid-labels-slide-2-ring.png: an 11x11 whose regions cover the inner 9x9, so label 1 is on the sudoku's first row and
-//   column, as SudokuPad's own labels put it, and the ring reads 0 and 10.
+//   column, as SudokuPad's own labels put it, and the ring reads 0 and 10;
+// - adjustable-grid-labels-slide-3-settings.png: the settings dialog over the 9x9, Bottom and Right unticked and the font size 130%,
+//   saved, so the board behind it shows them.
 // Served from the live suite's recording (live/README.md § The recording), so it costs no request to sudokupad.app.
 // Run from the repo root: node docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs
 /* global Framework */
@@ -10,6 +12,7 @@ import { gotoPuzzle, newPage, startPuzzle, VIEWPORT } from '../../../live/page.m
 import { installAtIdle } from '../../../live/session.mjs'
 import { CLASSIC_GIVENS, puzzleData, puzzleIdFor } from '../../../live/puzzles.mjs'
 import { RING, LABELS } from '../../../live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs'
+import { closeDialogWith, openScriptDialog } from '../../../live/settings.mjs'
 
 const slide = (name) => new URL(`./adjustable-grid-labels-slide-${name}.png`, import.meta.url).pathname
 // A few givens in the sudoku, and clue digits in the ring, as a puzzle with an outer ring has.
@@ -24,6 +27,12 @@ const PICTURED = [
 ]
 
 const SIDE = 680
+const DIALOG = '#adjustable-grid-labels-dialog'
+// One square of SIDE pixels centred on the board, so every slide is one size though the 9x9's board is narrower.
+async function shoot (p, name) {
+  const box = await p.locator('#svgrenderer').boundingBox()
+  await p.screenshot({ path: slide(name), clip: { x: box.x + box.width / 2 - SIDE / 2, y: box.y + box.height / 2 - SIDE / 2, width: SIDE, height: SIDE } })
+}
 
 const browser = await chromium.launch()
 try {
@@ -38,10 +47,21 @@ try {
     await startPuzzle(p)
     await p.locator(LABELS).first().waitFor({ state: 'visible' })
     await p.evaluate(() => Framework.app.deselect())
-    // One square of SIDE pixels centred on the board, so both slides are one size though the 9x9's board is narrower.
-    const box = await p.locator('#svgrenderer').boundingBox()
-    await p.screenshot({ path: slide(name), clip: { x: box.x + box.width / 2 - SIDE / 2, y: box.y + box.height / 2 - SIDE / 2, width: SIDE, height: SIDE } })
+    await shoot(p, name)
   }
+  // The dialog over the 9x9, its choices saved first so the board shows them. Sven's peek is off, so he is not in the crop.
+  await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, PICTURED[0][1]), { waitUntil: 'load' })
+  await startPuzzle(p)
+  await p.locator(LABELS).first().waitFor({ state: 'visible' })
+  await p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
+  await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+  for (const side of ['bottom', 'right']) await p.locator(`${DIALOG} [data-setting="${side}"]`).uncheck()
+  await p.locator(`${DIALOG} [data-setting="size"]`).fill('130')
+  await closeDialogWith(p, 'Save', DIALOG)
+  await p.waitForFunction(() => document.querySelector('#adjustable-grid-labels text').getAttribute('y') !== null && window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fontSize === '18.72px')
+  await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+  await p.mouse.move(0, 0)
+  await shoot(p, '3-settings')
   if (errors.length) throw new Error(errors.join('\n'))
 } finally {
   await browser.close()
