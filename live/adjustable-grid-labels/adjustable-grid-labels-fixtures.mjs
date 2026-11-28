@@ -3,10 +3,16 @@
 /* global Framework */
 import { createRequire } from 'node:module'
 import { puzzleData } from '../puzzles.mjs'
-import { GRID_LABELS, GRID_LABELS_DIALOG, SUDOKUPAD_LABELS } from '../scripts.mjs'
+import { GRID_LABELS, GRID_LABELS_BUTTON, GRID_LABELS_DIALOG, GRID_LABELS_MENU, SUDOKUPAD_LABELS } from '../scripts.mjs'
 
 export const { GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, SETTING_KEYS } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
-export { GRID_LABELS as LABELS, GRID_LABELS_DIALOG as DIALOG, SUDOKUPAD_LABELS }
+export { GRID_LABELS as LABELS, GRID_LABELS_BUTTON as BUTTON, GRID_LABELS_DIALOG as DIALOG, GRID_LABELS_MENU as MENU, SUDOKUPAD_LABELS }
+
+// The corner arrow opens the menu; a press on the button's body turns the labels on and off.
+export const openMenu = async (p) => {
+  await p.locator(`${GRID_LABELS_BUTTON} [data-role="menu"]`).click()
+  await p.locator(GRID_LABELS_MENU).waitFor({ state: 'visible' })
+}
 
 // An 11x11 whose regions cover only the inner 9x9, a ring of cells around a sudoku.
 const ringRegions = () => [1, 4, 7].flatMap((r0) => [1, 4, 7].map((c0) => [0, 1, 2].flatMap((dr) => [0, 1, 2].map((dc) => [r0 + dr, c0 + dc]))))

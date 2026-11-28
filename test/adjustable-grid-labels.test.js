@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, hoverBands, DARK_PAGE_VAR, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, hoverBands, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -43,7 +43,8 @@ test('sideLabels: every row and column of an outer ring is labelled, 0 before la
 // A digit whose ink sits left of its advance, as a tabular "1" does, in board units from the origin: the gaps must still come out equal.
 const LOPSIDED_INK = { left: -1, right: 5, ascent: 10, descent: 0.5 }
 const ALL_SIDES = { top: true, bottom: true, left: true, right: true }
-const placedFor = (sides, ink = () => LOPSIDED_INK) => labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64, sides, ink)
+const BAND = 48
+const placedFor = (sides, ink = () => LOPSIDED_INK) => labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64, sides, ink, BAND)
 
 test('labelPlacements: four sides, the bottom matching the top and the right matching the left', () => {
   const placed = placedFor(ALL_SIDES)
@@ -62,7 +63,7 @@ test('labelPlacements: a side switched off has no labels, and the others keep th
   assert.deepEqual(placedFor({ top: false, bottom: false, left: false, right: false }), [])
 })
 
-test('labelPlacements: each label\'s ink is the same gap from the grid on all four sides, and centred on its row or column', () => {
+test('labelPlacements: each label\'s ink is centred on its side\'s band and on its row or column', () => {
   const size = 64
   const width = 2 * size
   const height = 3 * size
@@ -70,39 +71,87 @@ test('labelPlacements: each label\'s ink is the same gap from the grid on all fo
   const at = (side, text) => placed.find((p) => p.side === side && p.text === text)
   // Ink box of a label drawn from its start at x on the baseline y.
   const ink = ({ x, y }) => ({ left: x - LOPSIDED_INK.left, right: x + LOPSIDED_INK.right, top: y - LOPSIDED_INK.ascent, bottom: y + LOPSIDED_INK.descent })
-  const gaps = {
-    top: -ink(at('top', '1')).bottom,
-    bottom: ink(at('bottom', '1')).top - height,
-    left: -ink(at('left', '1')).right,
-    right: ink(at('right', '1')).left - width
-  }
-  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} is not ${b}`)
-  for (const side of ['bottom', 'left', 'right']) near(gaps[side], gaps.top, `${side} gap`)
-  assert.ok(gaps.top > 0 && gaps.top < 16, `the gap ${gaps.top} is outside the grid and inside SudokuPad's 16-unit margin`)
   const middle = (box) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 })
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} is not ${b}`)
+  near(middle(ink(at('top', '1'))).y, -BAND / 2, 'top band')
+  near(middle(ink(at('bottom', '1'))).y, height + BAND / 2, 'bottom band')
+  near(middle(ink(at('left', '1'))).x, -BAND / 2, 'left band')
+  near(middle(ink(at('right', '1'))).x, width + BAND / 2, 'right band')
   near(middle(ink(at('top', '1'))).x, 0.5 * size, 'top 1 across')
   near(middle(ink(at('bottom', '2'))).x, 1.5 * size, 'bottom 2 across')
   near(middle(ink(at('left', '1'))).y, 1.5 * size, 'left 1 down')
   near(middle(ink(at('right', '2'))).y, 2.5 * size, 'right 2 down')
 })
 
-test('labelPlacements: a wider label reaches further out, never into the grid', () => {
+test('labelPlacements: a wider label stays centred on the band, so its ink is in the band', () => {
   const wide = (text) => (text.length > 1 ? { left: 0, right: 16, ascent: 10, descent: 0 } : { left: 0, right: 8, ascent: 10, descent: 0 })
-  const placed = labelPlacements({ rows: 11, cols: 11 }, { row: 1, col: 1 }, 64, ALL_SIDES, wide)
+  const placed = labelPlacements({ rows: 11, cols: 11 }, { row: 1, col: 1 }, 64, ALL_SIDES, wide, BAND)
   const at = (side, text) => placed.find((p) => p.side === side && p.text === text)
-  assert.equal(at('left', '10').x + 16, at('left', '1').x + 8, 'the two right edges line up')
-  assert.equal(at('right', '10').x, at('right', '1').x, 'the two left edges line up')
-  assert.ok(at('left', '10').x < at('left', '1').x, 'on the left the wider label starts further out')
-  assert.ok(at('right', '10').x + 16 > at('right', '1').x + 8, 'on the right the wider label ends further out')
-  assert.ok(at('left', '10').x + 16 < 0, 'the wider left label ends before the grid')
-  assert.ok(at('right', '10').x > 11 * 64, 'the wider right label starts past the grid')
+  assert.equal(at('left', '10').x + 8, -BAND / 2, 'the two-digit label\'s ink is centred')
+  assert.equal(at('left', '1').x + 4, -BAND / 2, 'the one-digit label\'s ink is centred')
+  assert.ok(at('left', '10').x > -BAND && at('left', '10').x + 16 < 0, 'its ink is inside the band')
+  assert.ok(at('right', '10').x > 11 * 64 && at('right', '10').x + 16 < 11 * 64 + BAND, 'on the right too')
 })
 
-test('the settings: Show labels and all four sides on, and the font size SudokuPad\'s own', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { show: true, top: true, bottom: true, left: true, right: true, size: 100 })
+test('bandRects: a band for each side that is on, the grid\'s edge to `band` outside it', () => {
+  assert.deepEqual(bandRects({ rows: 3, cols: 2 }, 64, { top: true, bottom: false, left: false, right: true }, 48), [
+    { side: 'top', x: 0, y: -48, width: 128, height: 48 },
+    { side: 'right', x: 128, y: 0, width: 48, height: 192 }
+  ])
+  assert.equal(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48).length, 4)
+  assert.deepEqual(bandRects({ rows: 3, cols: 2 }, 64, { top: false, bottom: false, left: false, right: false }, 48), [])
+})
+
+test('buildCss: the band is light and the numbers the page\'s, or black and white on a Dark Page; a chosen color wins on both', () => {
+  const css = (dark, color = '') => buildCss({ ...DEFAULT_SETTINGS, color }, dark)
+  assert.match(css(false), /#adjustable-grid-labels rect \{ fill: #e4e1d8; \}/)
+  assert.match(css(false), /fill: currentColor;/)
+  assert.match(css(true), /rect \{ fill: #000000; \}/)
+  assert.match(css(true), /text \{[^}]*fill: #f3f4f6;/)
+  assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
+})
+
+test('the settings: Show labels and all four sides on, the font size Penpa\'s, no color chosen and Bold on', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { show: true, top: true, bottom: true, left: true, right: true, size: 100, color: '', bold: true })
   assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
-  assert.match(buildCss(DEFAULT_SETTINGS.size), /font-size: 0\.9rem;/)
-  assert.match(buildCss(150), /font-size: 1\.35rem;/)
+  assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 2rem;/)
+  assert.match(buildCss({ ...DEFAULT_SETTINGS, size: 150 }), /font-size: 3rem;/)
+})
+
+test('buildCss: with no color the labels take the page\'s text color, a chosen color fills them, and Bold makes them bold', () => {
+  const rule = (settings) => buildCss({ ...DEFAULT_SETTINGS, ...settings }).split('\n')[0]
+  assert.match(rule({}), /fill: currentColor;/)
+  assert.match(rule({ color: '#ff0000' }), /fill: #ff0000;/)
+  assert.match(rule({}), /font-weight: bold;/)
+  assert.match(rule({ bold: false }), /font-weight: normal;/)
+  assert.match(rule({}), /font-variant-numeric: tabular-nums;/)
+})
+
+test('the color and Bold are kept under their own keys, an unset color and a bold weight as no key', () => {
+  const store = fakeStore()
+  saveSettings(store, { ...DEFAULT_SETTINGS, color: '#00aa11', bold: false })
+  assert.deepEqual(store.data, { AdjustableGridLabels_color: { v: 0, data: '#00aa11' }, AdjustableGridLabels_bold: { v: 0, data: false } })
+  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, color: '#00aa11', bold: false })
+  saveSettings(store, DEFAULT_SETTINGS)
+  assert.deepEqual(store.data, {})
+})
+
+test('a malformed saved color reads as unset', () => {
+  for (const data of ['red', '#12345', 5, null]) {
+    const { result } = quietly(() => readSettings(fakeStore({ AdjustableGridLabels_color: { v: 0, data } })))
+    assert.equal(result.color, '', JSON.stringify(data))
+  }
+})
+
+test('renderMenu: a chip per side, pressed when the side is on, and Pick and Reset off while the labels or the pick are', () => {
+  const chips = (html) => [...html.matchAll(/data-side="(\w+)" aria-pressed="(\w+)"/g)].map(([, side, pressed]) => [side, pressed])
+  const html = renderMenu({ ...DEFAULT_SETTINGS, left: false })
+  assert.deepEqual(chips(html), [['top', 'true'], ['bottom', 'true'], ['left', 'false'], ['right', 'true']])
+  assert.doesNotMatch(html, /disabled/)
+  assert.match(html, /More settings…/)
+  assert.equal((renderMenu({ ...DEFAULT_SETTINGS, show: false }).match(/disabled/g) || []).length, 2)
+  assert.equal((renderMenu(DEFAULT_SETTINGS, { pickOff: true }).match(/disabled/g) || []).length, 2)
+  assert.doesNotMatch(renderMenu(DEFAULT_SETTINGS, { more: false }), /More settings/)
 })
 
 test('the settings read back what was saved, each in its envelope, and a default saves as no key', () => {
@@ -147,14 +196,17 @@ test('Copy settings writes every setting by its key, and Paste takes good values
     AdjustableGridLabels_bottom: false,
     AdjustableGridLabels_left: true,
     AdjustableGridLabels_right: true,
-    AdjustableGridLabels_fontSize: 100
+    AdjustableGridLabels_fontSize: 100,
+    AdjustableGridLabels_color: '',
+    AdjustableGridLabels_bold: true
   })
-  const { values, skipped } = pastedSettings(JSON.stringify({ AdjustableGridLabels_show: false, AdjustableGridLabels_top: 'yes', AdjustableGridLabels_fontSize: 120 }), READERS)
-  assert.deepEqual(values, { AdjustableGridLabels_show: false, AdjustableGridLabels_fontSize: 120 })
+  const { values, skipped } = pastedSettings(JSON.stringify({ AdjustableGridLabels_show: false, AdjustableGridLabels_top: 'yes', AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false }), READERS)
+  assert.deepEqual(values, { AdjustableGridLabels_show: false, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false })
   assert.equal(skipped, 1)
+  assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_color: '' }), READERS).values, { AdjustableGridLabels_color: '' })
 })
 
-test('the r1c1 row\'s buttons take the shared dialog\'s footer button rules, Save\'s own excepted', () => {
+test('the Color row\'s button takes the shared dialog\'s footer button rules, Save\'s own excepted', () => {
   const selectors = ROW_BUTTON_RULES.map((rule) => rule.slice(0, rule.indexOf(' {')))
   const row = '#adjustable-grid-labels-dialog .adjustable-grid-labels-row button'
   assert.deepEqual(selectors, [row, `${row}:hover`, `${row}:active`, `${row}:focus-visible`])
@@ -167,18 +219,23 @@ test('the label group\'s id and its r1c1 attributes, which the stream rig reads,
 })
 
 test('a SudokuPad with no getMinMaxRC turns the labels off, and only them', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { puzzle: { on () {} } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {} } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
 })
 
 test('a SudokuPad with no removeData turns the settings and the pick off, and leaves the labels on', () => {
-  const Framework = { getData () {}, setData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.removeData', ['settings', 'pick']]])
+  const Framework = { getData () {}, setData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.removeData', ['settings', 'pick', 'button']]])
 })
 
 test('a SudokuPad with no showDialog turns the settings off, and only them', () => {
-  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
+})
+
+test('a SudokuPad with no addControlButton turns the button off, and only it', () => {
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.addControlButton', ['button']]])
 })
 
 const RANGE = [[1, 1], [9, 9]]
@@ -278,24 +335,30 @@ test('savePick: the 51st puzzle with a pick drops the oldest puzzle\'s and keeps
   assert.deepEqual(loadPick(store, 'p51'), { row: 1, col: 1 })
 })
 
-const inkGap = (placed, side, text, reach = 0) => {
+// How far the middle of a label's ink is from the grid's edge on its side.
+const inkMiddle = (placed, side, text) => {
   const at = placed.find((p) => p.side === side && p.text === text)
   const size = 64
   const width = 2 * size
   const height = 3 * size
   const ink = { left: at.x - LOPSIDED_INK.left, right: at.x + LOPSIDED_INK.right, top: at.y - LOPSIDED_INK.ascent, bottom: at.y + LOPSIDED_INK.descent }
-  return { top: -ink.bottom, bottom: ink.top - height, left: -ink.right, right: ink.left - width }[side] - reach
+  const middle = { x: (ink.left + ink.right) / 2, y: (ink.top + ink.bottom) / 2 }
+  return { top: -middle.y, bottom: middle.y - height, left: -middle.x, right: middle.x - width }[side]
 }
-const placedReaching = (reach) => labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64, ALL_SIDES, () => LOPSIDED_INK, reach)
+const placedReaching = (reach) => labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64, ALL_SIDES, () => LOPSIDED_INK, BAND, reach)
 
-test('labelPlacements: a side whose drawing reaches past the grid has its labels wholly beyond it, by the usual gap', () => {
-  const usual = inkGap(placedFor(ALL_SIDES), 'top', '1')
+test('labelPlacements: a side whose drawing reaches past the grid has its band and labels wholly beyond it', () => {
   const reach = { top: 32, bottom: 20, left: 7, right: 50 }
   const placed = placedReaching(reach)
   for (const [side, text] of [['top', '1'], ['bottom', '2'], ['left', '1'], ['right', '2']]) {
-    const got = inkGap(placed, side, text, reach[side])
-    assert.ok(Math.abs(got - usual) < 1e-9, `${side}: ${got} beyond its drawing, not ${usual}`)
+    assert.equal(inkMiddle(placed, side, text), reach[side] + BAND / 2, `${side}: the ink is centred on the band beyond its drawing`)
   }
+  const rects = bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, reach)
+  const at = (side) => rects.find((r) => r.side === side)
+  assert.equal(at('top').y, -reach.top - BAND)
+  assert.equal(at('bottom').y, 3 * 64 + reach.bottom)
+  assert.equal(at('left').x, -reach.left - BAND)
+  assert.equal(at('right').x, 2 * 64 + reach.right)
 })
 
 test('labelPlacements: a side moves out as one line, and the other sides keep their place', () => {
@@ -307,11 +370,13 @@ test('labelPlacements: a side moves out as one line, and the other sides keep th
   assert.deepEqual(left.map((p) => p.y), base.filter((p) => p.side === 'left').map((p) => p.y))
 })
 
-test('labelPlacements: no reach, a reach inside the grid margin and an omitted reach all leave every label where it was', () => {
+test('labelPlacements and bandRects: no reach, a reach inside the grid margin and an omitted reach all leave every label and band where it was', () => {
   const base = placedFor(ALL_SIDES)
+  const bands = bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND)
   assert.deepEqual(placedReaching(undefined), base)
   assert.deepEqual(placedReaching({ top: 0, bottom: 0, left: 0, right: 0 }), base)
   assert.deepEqual(placedReaching({ top: -12, bottom: -1, left: -64, right: -0.5 }), base)
+  assert.deepEqual(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, { top: -12, bottom: -1, left: -64, right: -0.5 }), bands)
 })
 
 test('drawnReach: how far the boxes drawn go past the grid on each side, the grid being rows by cols cells of the given size', () => {
@@ -332,73 +397,50 @@ test('drawnReach: a box with no thickness still counts, the furthest box on each
   assert.deepEqual(drawnReach(boxes, grid, 10), { top: 8, bottom: 10, left: 5, right: 15 })
 })
 
-// The hover band: the label of the hovered cell's row and column on every side that is on, a rounded box a cell long less a small end inset each way,
-// and as deep as the side's labels' ink plus a margin each side.
-const bandsFor = (cell, sides) => hoverBands(cell, 64, placedFor(sides))
+// The hover band: on every side that is on, a rounded box in the label band, a cell long less 2/30 of the band's depth at each end and the band's depth
+// less 3/30 of it on each side (Penpa Edit's proportions), so the numbers in the band keep their place.
+const hoverFor = (cell, sides, reach) => hoverBands(cell, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach))
 const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
+const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} is not ${expected}`)
 
 test('hoverBands: one band per side that is on, none for a side that is off', () => {
-  assert.deepEqual(bandsFor({ row: 1, col: 1 }, ALL_SIDES).map((b) => b.side), ['top', 'bottom', 'left', 'right'])
-  assert.deepEqual(bandsFor({ row: 1, col: 1 }, { top: true, bottom: false, left: true, right: false }).map((b) => b.side), ['top', 'left'])
-  assert.deepEqual(bandsFor({ row: 1, col: 1 }, { top: false, bottom: false, left: false, right: false }), [])
+  assert.deepEqual(hoverFor({ row: 1, col: 1 }, ALL_SIDES).map((b) => b.side), ['top', 'bottom', 'left', 'right'])
+  assert.deepEqual(hoverFor({ row: 1, col: 1 }, { top: true, bottom: false, left: true, right: false }).map((b) => b.side), ['top', 'left'])
+  assert.deepEqual(hoverFor({ row: 1, col: 1 }, { top: false, bottom: false, left: false, right: false }), [])
 })
 
-test('hoverBands: a top band is its column\'s cell wide less the end inset, a left band its row\'s cell tall', () => {
-  const { top, left } = bySide(bandsFor({ row: 2, col: 1 }, ALL_SIDES))
-  const inset = 0.04 * 64
-  assert.equal(top.x, 64 + inset)
-  assert.equal(top.width, 64 - 2 * inset)
-  assert.equal(left.y, 128 + inset)
-  assert.equal(left.height, 64 - 2 * inset)
+test('hoverBands: a top band is its column\'s cell long less the end inset, and a left band its row\'s', () => {
+  const { top, left } = bySide(hoverFor({ row: 2, col: 1 }, ALL_SIDES))
+  const end = (2 / 30) * BAND
+  near(top.x, 64 + end, 'top x')
+  near(top.width, 64 - 2 * end, 'top width')
+  near(left.y, 128 + end, 'left y')
+  near(left.height, 64 - 2 * end, 'left height')
+})
+
+test('hoverBands: a band is the label band\'s depth less the side inset each side, wherever the band is on its side', () => {
+  const inset = (3 / 30) * BAND
+  const reach = { top: 0, bottom: 7, left: 11, right: 0 }
+  const bands = bySide(hoverFor({ row: 0, col: 0 }, ALL_SIDES, reach))
+  const labelBand = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, reach).map((rect) => [rect.side, rect]))
+  near(bands.top.y, labelBand.top.y + inset, 'top y')
+  near(bands.top.height, BAND - 2 * inset, 'top height')
+  near(bands.bottom.y, labelBand.bottom.y + inset, 'bottom y (past the art)')
+  near(bands.left.x, labelBand.left.x + inset, 'left x (past the art)')
+  near(bands.left.width, BAND - 2 * inset, 'left width')
+  near(bands.right.x, labelBand.right.x + inset, 'right x')
+  near(bands.right.width, BAND - 2 * inset, 'right width')
 })
 
 test('hoverBands: the band moves with the cell, a row only moving the left and right and a column only the top and bottom', () => {
-  const before = bySide(bandsFor({ row: 0, col: 0 }, ALL_SIDES))
-  const after = bySide(bandsFor({ row: 2, col: 0 }, ALL_SIDES))
+  const before = bySide(hoverFor({ row: 0, col: 0 }, ALL_SIDES))
+  const after = bySide(hoverFor({ row: 2, col: 0 }, ALL_SIDES))
   assert.deepEqual(after.top, before.top)
   assert.deepEqual(after.bottom, before.bottom)
-  assert.ok(Math.abs(after.left.y - before.left.y - 128) < 1e-9)
-  assert.ok(Math.abs(after.right.y - before.right.y - 128) < 1e-9)
+  near(after.left.y - before.left.y, 128, 'left')
+  near(after.right.y - before.right.y, 128, 'right')
 })
 
-test('hoverBands: a band is as deep as the label\'s ink with a margin each side, and encloses it', () => {
-  const placed = placedFor(ALL_SIDES)
-  const { top } = bySide(hoverBands({ row: 0, col: 0 }, 64, placed))
-  const label = placed.find((p) => p.side === 'top' && p.index === 0)
-  assert.equal(top.y, label.y - LOPSIDED_INK.ascent - 0.06 * 64)
-  assert.equal(top.height, LOPSIDED_INK.ascent + LOPSIDED_INK.descent + 2 * 0.06 * 64)
-})
-
-test('hoverBands: the bands of one side are as wide as that side\'s widest label, so a left column of bands lines up', () => {
-  const inkOf = (text) => ({ left: 0, right: text.length * 8, ascent: 10, descent: 0 })
-  const placed = labelPlacements({ rows: 11, cols: 11 }, { row: 1, col: 1 }, 64, ALL_SIDES, inkOf)
-  const one = bySide(hoverBands({ row: 5, col: 5 }, 64, placed)).left
-  const ten = bySide(hoverBands({ row: 10, col: 5 }, 64, placed)).left
-  assert.equal(one.x, ten.x)
-  assert.equal(one.width, ten.width)
-})
-
-test('hoverBands: a band has a radius, and a cell outside the grid has none', () => {
-  assert.ok(bandsFor({ row: 0, col: 0 }, ALL_SIDES).every((b) => b.radius > 0))
-  assert.deepEqual(bandsFor({ row: 3, col: 2 }, ALL_SIDES), [])
-  assert.deepEqual(bandsFor({ row: -1, col: -1 }, ALL_SIDES), [])
-})
-
-test('hoverBands: every side\'s band encloses its label\'s ink, and a side\'s bands are as deep as its widest label', () => {
-  const inkOf = (text) => ({ left: text.length * 2, right: text.length * 8, ascent: 10, descent: 3 })
-  const placed = labelPlacements({ rows: 11, cols: 11 }, { row: 1, col: 1 }, 64, ALL_SIDES, inkOf)
-  for (const cell of [{ row: 0, col: 0 }, { row: 10, col: 10 }, { row: 5, col: 5 }]) {
-    for (const band of hoverBands(cell, 64, placed)) {
-      const label = placed.find((p) => p.side === band.side && p.index === (band.side === 'top' || band.side === 'bottom' ? cell.col : cell.row))
-      const inkBox = { x: label.x - label.ink.left, y: label.y - label.ink.ascent, right: label.x + label.ink.right, bottom: label.y + label.ink.descent }
-      assert.ok(band.x <= inkBox.x && band.y <= inkBox.y && band.x + band.width >= inkBox.right && band.y + band.height >= inkBox.bottom, `${band.side} band encloses its label ${label.text}`)
-      const widest = placed.filter((p) => p.side === band.side).map((p) => (band.side === 'left' || band.side === 'right' ? p.ink.left + p.ink.right : p.ink.ascent + p.ink.descent))
-      const depth = band.side === 'left' || band.side === 'right' ? band.width : band.height
-      assert.ok(Math.abs(depth - (Math.max(...widest) + 2 * 0.06 * 64)) < 1e-9, `${band.side} band is as deep as the side's widest label`)
-    }
-  }
-})
-
-test('the hover band reads the page color variable Dark Page sets', () => {
-  assert.equal(DARK_PAGE_VAR, require('../dark-page.user.js').PAGE_COLOR_VAR)
+test('hoverBands: a band has a radius of 4/30 of the depth', () => {
+  for (const band of hoverFor({ row: 0, col: 0 }, ALL_SIDES)) near(band.radius, (4 / 30) * BAND, band.side)
 })

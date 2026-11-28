@@ -66,11 +66,12 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       assert.equal(moved.find((b) => b.side === 'left').y - found.find((b) => b.side === 'left').y, 3 * size)
     })
 
-    it('the bands are drawn behind the numbers, in the labels\' own group, and take no pointer', async () => {
+    it('the bands are drawn above the label band and behind the numbers, in the labels\' own group, and take no pointer', async () => {
       await hoverCell(p, 4, 4)
       await bandsAre(p, 4)
-      const order = await p.evaluate((id) => [...document.getElementById(id).children].map((child) => child.tagName.toLowerCase()), GROUP_ID)
-      assert.equal(order.indexOf('text'), 4, 'the four bands come before the first number')
+      const order = await p.evaluate(([id, cls]) => [...document.getElementById(id).children].map((child) => (child.classList.contains(cls) ? 'hover' : child.tagName.toLowerCase())), [GROUP_ID, 'adjustable-grid-labels-band'])
+      assert.deepEqual(order.slice(0, 8), ['rect', 'rect', 'rect', 'rect', 'hover', 'hover', 'hover', 'hover'], 'the four label bands, then the four hover bands')
+      assert.equal(order[8], 'text', 'the numbers come after')
       assert.equal(await p.locator(BANDS).first().evaluate((rect) => rect.style.pointerEvents), 'none')
     })
 

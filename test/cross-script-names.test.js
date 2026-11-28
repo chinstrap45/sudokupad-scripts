@@ -6,6 +6,7 @@ const darkPage = require('../dark-page.user.js')
 const penToolExtras = require('../pen-tool-extras.user.js')
 const textAnywhere = require('../text-anywhere.user.js')
 const autoRulesResizer = require('../auto-rules-resizer.user.js')
+const adjustableGridLabels = require('../adjustable-grid-labels.user.js')
 
 // Each side names the class, id or variable itself; a rename on either side alone turns one of these red.
 
@@ -30,6 +31,10 @@ test('Text Anywhere backs a note off the board with the page color variable Dark
   assert.ok(darkCss.includes(`${darkPage.PAGE_COLOR_VAR}: `), `Dark Page's CSS sets no ${darkPage.PAGE_COLOR_VAR}`)
   const board = { left: 100, right: 500, top: 100, bottom: 500 }
   assert.ok(textAnywhere.noteBackdrop([99, 300], board).startsWith(`var(${darkPage.PAGE_COLOR_VAR}, `), 'an off-board note\'s backdrop reads Dark Page\'s variable')
+})
+
+test('Adjustable Grid Labels reads Dark Page\'s page color variable by the name Dark Page sets', () => {
+  assert.equal(adjustableGridLabels.DARK_PAGE_COLOR_VAR, darkPage.PAGE_COLOR_VAR)
 })
 
 test('Dark Page keeps its button borders off the Text Anywhere tool by the tool name Text Anywhere registers', () => {
