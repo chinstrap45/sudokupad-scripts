@@ -360,6 +360,23 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     assert.deepEqual(await saved(), saveBefore, 'nothing was saved')
   })
 
+  it('a mouse move with the button already up, in the middle of a resize, puts the note back and saves nothing', async () => {
+    await p.mouse.click(...await middleOfNote())
+    const [saveBefore, boxBefore] = [await saved(), await box(TEXTS)]
+    const [x, y] = await handleMiddle()
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x + 40, y + 20, { steps: 6 })
+    await textAnywhere.frames(p)
+    await read(([cx, cy]) => document.elementFromPoint(cx, cy).dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: cx, clientY: cy, buttons: 0 })), [x + 40, y + 20])
+    await textAnywhere.frames(p)
+    await p.mouse.up()
+    await textAnywhere.frames(p)
+    const after = await box(TEXTS)
+    assert.equal(near(after.right, boxBefore.right) && near(after.bottom, boxBefore.bottom), true, 'the note is back at its size at the press')
+    assert.deepEqual(await saved(), saveBefore, 'nothing was saved')
+  })
+
   it('the page raised no error', () => {
     assert.deepEqual(errors, [])
   })

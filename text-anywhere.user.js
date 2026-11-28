@@ -3520,7 +3520,7 @@
 
   // A pointer lost mid-resize cancels it as Escape does, so nothing the release never confirmed is saved.
   function loseResize (event) {
-    if (resizing && !resizing.cancelled && resizedIndex() !== null) cancelResize()
+    if (!resizing.cancelled && resizedIndex() !== null) cancelResize()
     endResize(event)
   }
 
@@ -4062,14 +4062,15 @@
   }
 
   // A press that never moved opens no text box. A lost pointer (a blur, a tool switch, a move with the button up) cancels an erase, a move and a resize as Escape does, so nothing is saved that the release never confirmed.
-  function endGesture () {
+  // A held Ctrl or Shift switches the tool for as long as it is held with the button still down, which loses nothing: `kept` lets the move end as the release would.
+  function endGesture (kept = false) {
     stopHold()
     sizeHold.stop()
     flushFrame()
     erasing = null
-    if (drag && !drag.cancelled) cancelDrag()
+    if (drag && !kept && !drag.cancelled) cancelDrag()
     if (drag) endDrag()
-    if (resizing) loseResize()
+    if (resizing && !kept) loseResize()
     saveNudge()
   }
 
@@ -4508,7 +4509,7 @@
       hoverPoint = null
       showHover()
       showChrome()
-      endGesture()
+      endGesture(Framework.app.prevTool === TOOL_NAME)
       if (textBox) finishText()
       selected = []
       renderNotes()
@@ -4595,7 +4596,7 @@
       })
       window.addEventListener('contextmenu', textTool.bind(suppressMenu))
       installColorPickers()
-      window.addEventListener('blur', textTool.bind(endGesture))
+      window.addEventListener('blur', textTool.bind(() => endGesture()))
       installSliderGuards(`.${SLIDERS_CLASS}`)
       window.addEventListener('pointerdown', textTool.bind(finishTextOnPress), { capture: true })
       window.addEventListener('mousedown', textTool.bind(openNoteOnDoubleClick), { capture: true })

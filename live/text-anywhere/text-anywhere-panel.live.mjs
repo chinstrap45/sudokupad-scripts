@@ -304,7 +304,8 @@ describe('Text Anywhere\'s digit keys during a gesture', { concurrency: false },
   })
   after(async () => { await context.close() })
 
-  const currentKey = () => p.evaluate(() => [...document.querySelectorAll('.controls-input button.digit.current')].map((b) => b.dataset.key))
+  const currentKey = () => textAnywhere.currentKeys(p)
+  const BOTTOM_RIGHT = 3
 
   it('a digit key pressed in the middle of a move leaves the note\'s color and the picked color as they were', async () => {
     await typeText(p, A, 'A')
@@ -324,12 +325,14 @@ describe('Text Anywhere\'s digit keys during a gesture', { concurrency: false },
   })
 
   it('a digit key pressed in the middle of a resize leaves the note\'s color and the picked color as they were', async () => {
+    // Back to the default color, so this test does not lean on the pick the move test left.
+    await p.keyboard.press('2')
     const [{ color }] = await textAnywhere.noteLooks(p)
     const picked = await currentKey()
     // The move above dropped the note 40 px away from where it was typed.
     const note = await p.locator(TEXTS).boundingBox()
     await p.mouse.click(note.x + note.width / 2, note.y + note.height / 2)
-    const handle = await p.locator('#text-anywhere-layer .text-anywhere-resize').nth(3).boundingBox()
+    const handle = await p.locator(textAnywhere.HANDLES).nth(BOTTOM_RIGHT).boundingBox()
     const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2]
     await p.mouse.move(x, y)
     await p.mouse.down()

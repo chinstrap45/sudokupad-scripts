@@ -62,6 +62,7 @@ export const NEAR_PX = 0.5
 export const CRISP_HALF_PX = 0.5
 export const CRISP_PX = Math.hypot(CRISP_HALF_PX, CRISP_HALF_PX)
 // The resize handles on a note alone selected or open.
+export const currentKeys = (p) => p.evaluate(() => [...document.querySelectorAll('.controls-input button.digit.current')].map((b) => b.dataset.key))
 export const HANDLES = '#text-anywhere-layer .text-anywhere-resize'
 export const NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 export const KEYPAD = '.controls-input'
