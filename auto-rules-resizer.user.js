@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.54
+// @version      0.7.55
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.54'
+  const VERSION = '0.7.55'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -199,17 +199,22 @@
     return saved !== null && JSON.stringify(readSaved(saved, (data) => data)) === JSON.stringify(value)
   }
 
-  // `store` has Framework's getData, setData and removeData; `kept` is `{ indexKey, forget(store, puzzleKey) }`. Writes `value` under `dataKey` and makes puzzle `key`
-  // the newest in `index`. The value is written before the index, and the dropped puzzles' data is removed last, each step only once the one before it landed,
-  // so a write that throws or is dropped loses nothing already saved.
-  function writeIndexed (store, kept, index, key, dataKey, value, write = (k, v) => store.setData(k, v)) {
+  // `store` has Framework's getData, setData and removeData; `kept` is `{ indexKey, forget(store, puzzleKey) }`. Makes puzzle `key` the newest in `index` and
+  // removes the dropped puzzles' data last, each step only once the one before it landed.
+  function moveIndexed (store, kept, index, key) {
     const touched = touchIndex(index, key)
-    write(dataKey, value)
-    if (!landed(store, dataKey, value)) return
     // An index already in this order writes nothing: a write is a storage round trip.
     if (JSON.stringify(touched.index) !== JSON.stringify(index)) store.setData(kept.indexKey, touched.index)
     if (!landed(store, kept.indexKey, touched.index)) return
     for (const dropped of touched.dropped) kept.forget(store, dropped)
+  }
+
+  // Writes `value` under `dataKey`, then moves puzzle `key` as `moveIndexed` does. The value is written before the index, so a write that throws or is
+  // dropped loses nothing already saved.
+  function writeIndexed (store, kept, index, key, dataKey, value, write = (k, v) => store.setData(k, v)) {
+    write(dataKey, value)
+    if (!landed(store, dataKey, value)) return
+    moveIndexed(store, kept, index, key)
   }
   /* eslint-enable no-unused-vars */
   // </lib:puzzle-index>

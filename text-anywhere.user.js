@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.77
+// @version      0.46.78
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.77'
+  const VERSION = '0.46.78'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -905,17 +905,22 @@
     return saved !== null && JSON.stringify(readSaved(saved, (data) => data)) === JSON.stringify(value)
   }
 
-  // `store` has Framework's getData, setData and removeData; `kept` is `{ indexKey, forget(store, puzzleKey) }`. Writes `value` under `dataKey` and makes puzzle `key`
-  // the newest in `index`. The value is written before the index, and the dropped puzzles' data is removed last, each step only once the one before it landed,
-  // so a write that throws or is dropped loses nothing already saved.
-  function writeIndexed (store, kept, index, key, dataKey, value, write = (k, v) => store.setData(k, v)) {
+  // `store` has Framework's getData, setData and removeData; `kept` is `{ indexKey, forget(store, puzzleKey) }`. Makes puzzle `key` the newest in `index` and
+  // removes the dropped puzzles' data last, each step only once the one before it landed.
+  function moveIndexed (store, kept, index, key) {
     const touched = touchIndex(index, key)
-    write(dataKey, value)
-    if (!landed(store, dataKey, value)) return
     // An index already in this order writes nothing: a write is a storage round trip.
     if (JSON.stringify(touched.index) !== JSON.stringify(index)) store.setData(kept.indexKey, touched.index)
     if (!landed(store, kept.indexKey, touched.index)) return
     for (const dropped of touched.dropped) kept.forget(store, dropped)
+  }
+
+  // Writes `value` under `dataKey`, then moves puzzle `key` as `moveIndexed` does. The value is written before the index, so a write that throws or is
+  // dropped loses nothing already saved.
+  function writeIndexed (store, kept, index, key, dataKey, value, write = (k, v) => store.setData(k, v)) {
+    write(dataKey, value)
+    if (!landed(store, dataKey, value)) return
+    moveIndexed(store, kept, index, key)
   }
   /* eslint-enable no-unused-vars */
   // </lib:puzzle-index>
@@ -1470,13 +1475,15 @@
       }
     }
 
-    // Opening a puzzle with notes makes it the newest in the index, as saving does; saveEnveloped writes nothing for notes already saved.
+    // Opening a puzzle with notes makes it the newest in the index, as saving does, and writes no notes. An index not yet saved is left for
+    // `copyOldKeys`, which saves it once every old puzzle is copied.
     function touchOpened (loaded) {
-      if (!savable || loaded.items.length + loaded.kept.length === 0) return
+      if (loaded.items.length + loaded.kept.length === 0) return
       try {
-        saveNotesTo(store, key, loaded.items, loaded.kept)
+        const saved = store.getData(INDEX_KEY)
+        if (saved !== null) moveIndexed(store, NOTES_INDEX, readIndex(saved), key)
       } catch (err) {
-        report(`Text Anywhere could not keep this puzzle's notes among the 50 kept: ${err.message}`)
+        report(`Text Anywhere could not keep this puzzle's notes among the ${KEPT_PUZZLES} kept: ${err.message}`)
       }
     }
 
