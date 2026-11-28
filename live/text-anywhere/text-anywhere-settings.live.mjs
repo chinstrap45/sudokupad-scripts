@@ -195,6 +195,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     const copied = await p.evaluate(() => navigator.clipboard.readText())
     assert.deepEqual(Object.keys(JSON.parse(copied)).sort(), [BOX_KEY, COLORS_KEY, FONT_KEY, FRAME_KEY, OPACITY_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, SIZE_SHOWN_KEY, WIDTH_KEY], 'colors, size, opacity, their panel boxes, outline, box color, frame and font only')
     await closeDialogWith(p, 'Cancel', EDITOR)
+    await read(p, (key) => Framework.removeData(key), OPACITY_SHOWN_KEY)
 
     const other = await open()
     try {

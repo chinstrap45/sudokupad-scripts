@@ -2949,10 +2949,13 @@
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}section-title { font-weight: 600; margin: 4px 0 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}pick-note { display: inline; margin: 0 0 0 8px; font-weight: 400; font-size: 0.85em; opacity: 0.8; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}slider-setting { display: grid; grid-template-columns: 4.5em 140px 2.5em auto; column-gap: 8px; align-items: center; margin: 6px 0 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}slider-setting { display: grid; grid-template-columns: 4.5em 110px 2.5em; column-gap: 8px; align-items: center; margin: 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}colors-row { display: flex; align-items: flex-start; gap: 28px; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}slider-column { margin-top: 4px; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}slider-setting input { width: 100%; min-width: 0; margin: 0; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}check-row { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 0.9em; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}check-row { display: flex; justify-content: flex-start; align-items: center; gap: 6px; margin: 0 0 10px; white-space: nowrap; font-size: 0.9em; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}check-row input { margin: 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}check-row label { width: auto; text-align: left; margin: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}font-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}font-row .${CLASS_PREFIX}section-title { margin: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}pick-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }`,
@@ -3030,15 +3033,16 @@
     const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX}slider-setting">` +
       `<label for="${CLASS_PREFIX}setting-${name}">${label}</label>` +
       `<input type="range" id="${CLASS_PREFIX}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}">` +
-      `<output data-readout="${name}">${draftLooks[name]}</output>` +
-      `<label class="${CLASS_PREFIX}check-row"><input type="checkbox" data-role="shown" data-look="${shown}"${draftLooks[shown] ? ' checked' : ''}>Slider in panel</label></div>`
+      `<output data-readout="${name}">${draftLooks[name]}</output></div>` +
+      `<div class="${CLASS_PREFIX}check-row"><input type="checkbox" id="${CLASS_PREFIX}setting-${shown}" data-role="shown" data-look="${shown}"${draftLooks[shown] ? ' checked' : ''}><label for="${CLASS_PREFIX}setting-${shown}">Slider in panel</label></div>`
     const draw = () => {
       const options = presetChoices(draft.preset, presetOptions(pages.length), PRESET_LABELS)
       box.innerHTML = `<div class="${CLASS_PREFIX}section-title">Colors</div>` +
+        `<div class="${CLASS_PREFIX}colors-row">` +
         renderColorBlock({ prefix: CLASS_PREFIX, label: 'Text color preset', options, swatches: COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) +
+        `<div class="${CLASS_PREFIX}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join('')}</div></div>` +
         paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) +
         (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : '') +
-        Object.values(SLIDER_LOOKS).map(sliderRowHtml).join('') +
         `<div class="${CLASS_PREFIX}font-row"><span class="${CLASS_PREFIX}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` +
         renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[color] })
     }
