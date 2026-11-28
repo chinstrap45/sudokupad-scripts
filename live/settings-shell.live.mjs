@@ -19,6 +19,7 @@ async function editFirstControl (p, editor) {
   if (tag === 'SELECT') await control.selectOption({ index: await control.evaluate((el) => (el.selectedIndex + 1) % el.options.length) })
   else if (type === 'checkbox') await control.click()
   else if (type === 'color') await control.fill('#123456')
+  else if (type === 'range') await control.evaluate((el) => { el.value = el.value === el.min ? el.max : el.min; el.dispatchEvent(new window.Event('input', { bubbles: true })) })
   else await control.fill(type === 'number' ? '500' : 'x')
 }
 

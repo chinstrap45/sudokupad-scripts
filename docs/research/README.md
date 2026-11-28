@@ -67,8 +67,8 @@ together.
 
 ### Adjustable Grid Labels
 
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs` — Takes the site's four slides (#1266-#1268): a plain 9x9
-  and an 11x11 with an outer ring, each numbered on all four sides, the settings dialog with its r1c1 row, and the ring after a pick.
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs` — Takes the site's six slides (#1266-#1268, #1282): a plain 9x9
+  and an 11x11 with an outer ring, each numbered on all four sides, the button's menu, the ring after a pick, the look dialog, and the 9x9 on Dark Page.
 
 ### Auto Rules Resizer
 
@@ -204,8 +204,10 @@ Every path:
 
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-ring.png`
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-settings.png`
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-menu.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-pick.png`
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-look.png`
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-6-dark.png`
 - `docs/research/auto-rules-resizer/auto-rules-resizer.png`
 - `docs/research/color-by-digit/color-by-digit-dialog-annotated.png`
 - `docs/research/color-by-digit/color-by-digit-slide-1-start.png`

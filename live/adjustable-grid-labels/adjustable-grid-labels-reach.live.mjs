@@ -15,6 +15,8 @@ const browser = useBrowser()
 
 // Every label's side, text and its x and y attributes, in the order the script drew them.
 const placed = (p) => p.locator(LABELS).evaluateAll((texts) => texts.map((t) => [t.textContent, Math.round(Number(t.getAttribute('x')) * 1e6) / 1e6, Math.round(Number(t.getAttribute('y')) * 1e6) / 1e6]))
+// Each band's x and y, in the order the script drew them: top, bottom, left, right.
+const bands = (p) => p.locator('#adjustable-grid-labels rect').evaluateAll((rects) => rects.map((r) => [Number(r.getAttribute('x')), Number(r.getAttribute('y'))]))
 // How many labels have any of their box outside the board's own box, which clips them.
 const clipped = (p) => p.evaluate((selector) => {
   const box = Framework.app.svgRenderer.getElem().getBoundingClientRect()
@@ -51,6 +53,7 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
   it('a side with art past the grid moves out whole by that much, and the other sides stay', async () => {
     await open()
     const before = await settle(() => placed(p), await placed(p))
+    const bandsBefore = await bands(p)
     assert.equal(before.length, 36)
     await plant(p)
     const shifted = await settle(() => placed(p), before)
@@ -60,12 +63,14 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.deepEqual(move(1), Array(9).fill([0, 0]), 'the bottom labels stayed, the art stops short of them')
     assert.deepEqual(move(2), Array(9).fill([-3, 0]), 'the left labels moved out by the art\'s 3 units there')
     assert.deepEqual(move(3), Array(9).fill([20, 0]), 'the right labels moved out by the art\'s reach')
+    const bandsAfter = await bands(p)
+    assert.deepEqual(bandsAfter.map(([x, y], i) => [x - bandsBefore[i][0], y - bandsBefore[i][1]]), [[0, -32], [0, 0], [-3, 0], [20, 0]], 'each band moved with its side\'s labels')
   })
 
-  it('with nothing drawn past the grid the labels sit the usual gap out: the top row\'s baseline is within 12 units of the grid', async () => {
+  it('with nothing drawn past the grid the labels sit in their band against the grid: the top row\'s baselines are within the band, about 51 units', async () => {
     await open()
     const top = (await placed(p)).slice(0, 9)
-    assert.ok(top.every(([, , y]) => y < 0 && y > -12), JSON.stringify(top))
+    assert.ok(top.every(([, , y]) => y < 0 && y > -51), JSON.stringify(top))
   })
 
   it('a mark in the solver\'s own pen layer past the grid moves nothing', async () => {
