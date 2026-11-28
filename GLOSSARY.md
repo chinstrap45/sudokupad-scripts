@@ -234,7 +234,10 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **label group** — the `<g id="adjustable-grid-labels">` in the board SVG that holds the **labels** and names the **r1c1 cell** in two
   attributes, for other programs to read.
 - **outer ring** — the cells of a grid outside its sudoku, such as an 11x11 whose regions cover the inner 9x9.
-- **r1c1 cell** — the cell whose row and column are labelled 1. Before any pick it is where **SudokuPad's labels** put 1: the first
+- **pick** — the cell a solver clicks, after Pick r1c1, to be the **r1c1 cell**: kept per puzzle as that cell's own row and column in the
+  grid, and forgotten by Reset. **Pick mode** is the time between Pick r1c1 and the next press, or Escape, in which a crosshair and a line
+  of text show and that press only picks.
+- **r1c1 cell** — the cell whose row and column are labelled 1. Without a **pick** it is where **SudokuPad's labels** put 1: the first
   row and column of `getMinMaxRC()`.
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting (`#labels-rowcol`), on the top and the left only,
   which Adjustable Grid Labels hides while its **labels** show.

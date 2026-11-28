@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -164,4 +164,77 @@ test('a SudokuPad with no getMinMaxRC turns the labels off, and only them', () =
 test('a SudokuPad with no showDialog turns the settings off, and only them', () => {
   const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
   assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
+})
+
+const RANGE = [[1, 1], [9, 9]]
+const RING_GRID = { rows: 11, cols: 11 }
+
+test('r1c1For: with no pick label 1 is where SudokuPad\'s rule puts it', () => {
+  assert.deepEqual(r1c1For(RANGE, undefined, RING_GRID), { row: 1, col: 1 })
+})
+
+test('r1c1For: a pick is label 1, on the picked cell\'s own row and column, with 0 and the negatives before it', () => {
+  const pick = { row: 3, col: 2 }
+  assert.deepEqual(r1c1For(RANGE, pick, RING_GRID), pick)
+  assert.deepEqual(sideLabels(RING_GRID, r1c1For(RANGE, pick, RING_GRID)).rows.slice(0, 4), ['-2', '-1', '0', '1'])
+  assert.deepEqual(sideLabels(RING_GRID, r1c1For(RANGE, pick, RING_GRID)).cols.slice(0, 3), ['-1', '0', '1'])
+})
+
+test('r1c1For: a pick outside the grid the puzzle has now reads as no pick', () => {
+  assert.deepEqual(r1c1For(RANGE, { row: 11, col: 0 }, RING_GRID), { row: 1, col: 1 })
+  assert.deepEqual(r1c1For(RANGE, { row: 0, col: 11 }, RING_GRID), { row: 1, col: 1 })
+})
+
+test('savedPick: a row and column of whole numbers is a pick, and anything else is none', () => {
+  assert.deepEqual(savedPick({ row: 0, col: 4 }), { row: 0, col: 4 })
+  for (const bad of [null, undefined, 3, 'a', [], [1, 2], {}, { row: 1 }, { row: 1, col: '2' }, { row: 1.5, col: 2 }, { row: -1, col: 2 }, { row: 1, col: 2, extra: 3 }]) {
+    assert.equal(savedPick(bad), undefined, JSON.stringify(bad))
+  }
+})
+
+test('cellAtPoint: a point in a cell gives its row and column; a point off the grid gives none', () => {
+  assert.deepEqual(cellAtPoint({ x: 0, y: 0 }, RING_GRID, 64), { row: 0, col: 0 })
+  assert.deepEqual(cellAtPoint({ x: 130, y: 70 }, RING_GRID, 64), { row: 1, col: 2 })
+  assert.deepEqual(cellAtPoint({ x: 11 * 64 - 0.5, y: 11 * 64 - 0.5 }, RING_GRID, 64), { row: 10, col: 10 })
+  for (const [x, y] of [[-1, 10], [10, -1], [11 * 64, 10], [10, 11 * 64], [NaN, 5]]) assert.equal(cellAtPoint({ x, y }, RING_GRID, 64), null, `${x},${y}`)
+})
+
+test('savePick and loadPick: a puzzle\'s pick is kept in the envelope under its own key, and another puzzle has none', () => {
+  const store = fakeStore()
+  savePick(store, 'a', { row: 2, col: 3 })
+  assert.deepEqual(store.data[PICK_PREFIX + 'a'], { v: 0, data: { row: 2, col: 3 } })
+  assert.deepEqual(store.data[PICK_INDEX_KEY], ['a'])
+  assert.deepEqual(loadPick(store, 'a'), { row: 2, col: 3 })
+  assert.equal(loadPick(store, 'b'), undefined)
+})
+
+test('forgetPick: Reset removes the saved row and the puzzle\'s place in the index', () => {
+  const store = fakeStore()
+  savePick(store, 'a', { row: 2, col: 3 })
+  savePick(store, 'b', { row: 1, col: 1 })
+  forgetPick(store, 'a')
+  assert.equal(loadPick(store, 'a'), undefined)
+  assert.equal(PICK_PREFIX + 'a' in store.data, false)
+  assert.deepEqual(store.data[PICK_INDEX_KEY], ['b'])
+  forgetPick(store, 'never')
+  assert.deepEqual(store.data[PICK_INDEX_KEY], ['b'])
+  forgetPick(store, 'b')
+  assert.deepEqual(store.data, {}, 'the last pick leaves no key behind')
+})
+
+test('loadPick: a malformed saved pick reads as no pick, is kept aside, and throws nothing', () => {
+  const store = fakeStore({ [PICK_PREFIX + 'a']: { v: 0, data: { row: 'x', col: 1 } } })
+  const { result, warnings } = quietly(() => loadPick(store, 'a'))
+  assert.equal(result, undefined)
+  assert.deepEqual(store.data[PICK_PREFIX + 'a_unreadable'], { v: 0, data: { row: 'x', col: 1 } })
+  assert.equal(warnings.length, 1)
+})
+
+test('savePick: the 51st puzzle with a pick drops the oldest puzzle\'s and keeps the other 50', () => {
+  const store = fakeStore()
+  const ids = Array.from({ length: 51 }, (_, i) => `p${i + 1}`)
+  ids.forEach((id) => savePick(store, id, { row: 1, col: 1 }))
+  assert.deepEqual(store.data[PICK_INDEX_KEY], ids.slice(1))
+  assert.equal(PICK_PREFIX + 'p1' in store.data, false)
+  assert.deepEqual(loadPick(store, 'p51'), { row: 1, col: 1 })
 })

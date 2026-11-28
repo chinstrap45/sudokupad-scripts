@@ -90,6 +90,10 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 - Its entry in the Experimental group of SudokuPad's settings opens a dialog with **Show labels**, a box for each of the four
   **Sides**, and a **Font size** slider from 50% to 200% of SudokuPad's own size. Unticking Show labels takes the numbers off and
   lets SudokuPad's own labels show again if their setting is on. The settings are global, not per puzzle, and take effect on Save.
+- **Pick r1c1** in that dialog closes it and starts pick mode (a crosshair over the board and a line of text): the next click on a cell makes
+  it row 1, column 1, and the numbers before it read 0, -1 and so on. The click only picks: it selects nothing, enters nothing and draws
+  nothing, with Pen Tool Extras loaded in any order. Esc, or a click that is not on a cell, ends pick mode and changes nothing. **Reset**
+  forgets the puzzle's pick, so 1 returns to SudokuPad's rule. The pick is kept per puzzle, for the last 50 puzzles picked on.
 
 The full reference, with the page attributes that name the r1c1 cell, is [docs/adjustable-grid-labels.md](docs/adjustable-grid-labels.md).
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.2.1
+// @version      0.2.2
 // @author       ChinStrap
 // @description  Row and column numbers on all four sides of the grid, starting where SudokuPad's own Show Row/Col Labels does, with every row and column numbered. A settings dialog picks the sides and the size, or turns the numbers off.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.2.1'
+  const VERSION = '0.2.2'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -131,6 +131,49 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:store>
+  // <lib:puzzle-index>
+  // Generated from lib/puzzle-index.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global readSaved */
+  const KEPT_PUZZLES = 50
+
+  // The index lists puzzle keys least recently used first: the one a script last wrote or opened is at the end.
+  function readIndex (saved) {
+    if (saved === null || saved === undefined) return []
+    if (!Array.isArray(saved) || !saved.every((key) => typeof key === 'string')) throw new Error(`the saved index is not a list of puzzle keys: ${JSON.stringify(saved).slice(0, 200)}`)
+    return saved
+  }
+
+  function touchIndex (index, key) {
+    const next = index.filter((k) => k !== key).concat(key)
+    return { index: next.slice(-KEPT_PUZZLES), dropped: next.slice(0, Math.max(0, next.length - KEPT_PUZZLES)) }
+  }
+
+  // Whether `key` holds `value`, saved in an envelope or not: the guarded store drops a write the browser refuses (a full localStorage) instead of throwing.
+  const landed = (store, key, value) => {
+    const saved = store.getData(key)
+    return saved !== null && JSON.stringify(readSaved(saved, (data) => data)) === JSON.stringify(value)
+  }
+
+  // `store` has Framework's getData, setData and removeData; `kept` is `{ indexKey, forget(store, puzzleKey) }`. Makes puzzle `key` the newest in `index` and
+  // removes the dropped puzzles' data last, each step only once the one before it landed.
+  function moveIndexed (store, kept, index, key) {
+    const touched = touchIndex(index, key)
+    // An index already in this order writes nothing: a write is a storage round trip.
+    if (JSON.stringify(touched.index) !== JSON.stringify(index)) store.setData(kept.indexKey, touched.index)
+    if (!landed(store, kept.indexKey, touched.index)) return
+    for (const dropped of touched.dropped) kept.forget(store, dropped)
+  }
+
+  // Writes `value` under `dataKey`, then moves puzzle `key` as `moveIndexed` does. The value is written before the index, so a write that throws or is
+  // dropped loses nothing already saved.
+  function writeIndexed (store, kept, index, key, dataKey, value, write = (k, v) => store.setData(k, v)) {
+    write(dataKey, value)
+    if (!landed(store, dataKey, value)) return
+    moveIndexed(store, kept, index, key)
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:puzzle-index>
   // <lib:settings-table>
   // Generated from lib/settings-table.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -191,6 +234,31 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:write-style>
+  // <lib:press-claim>
+  // Generated from lib/press-claim.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // A layer that takes the next press off the grid (a menu a press only closes, edit mode) holds this marker on `<html>` while it is open.
+  // The value counts the holders, so two open layers do not clear each other's marker, and it lives on the page so every script's copy of this module shares it.
+  // A listener that would act on that press stands down while the marker is present, whatever its value.
+  const PRESS_CLAIM_ATTRIBUTE = 'data-sudokupad-scripts-press-claimed'
+
+  const pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0
+
+  const pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null
+
+  function claimPress () {
+    document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, pressClaimCount() + 1)
+    let held = true
+    return () => {
+      if (!held) return
+      held = false
+      const left = pressClaimCount() - 1
+      if (left > 0) document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, left)
+      else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE)
+    }
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:press-claim>
   // <lib:settings-dialog>
   // Generated from lib/settings-dialog.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1001,6 +1069,36 @@
 
   // Each setting is global and kept in the store's envelope under its own key, which is also its name in Copy settings.
   const KEY_PREFIX = 'AdjustableGridLabels_'
+  // The pick, per puzzle: the picked cell's own row and column in the grid, not a shift from SudokuPad's rule, so it stays right whatever the rule says.
+  // A puzzle with no pick has no saved row. The index keeps the newest 50 puzzles' picks (lib/puzzle-index.js).
+  const PICK_PREFIX = `${KEY_PREFIX}pick_`
+  const PICK_INDEX_KEY = `${KEY_PREFIX}pickIndex`
+  const PICK_INDEX = { indexKey: PICK_INDEX_KEY, forget: (store, puzzle) => store.removeData(PICK_PREFIX + puzzle) }
+  const isGridIndex = (n) => Number.isInteger(n) && n >= 0
+  const savedPick = (data) => (isPlainObject(data) && Object.keys(data).length === 2 && isGridIndex(data.row) && isGridIndex(data.col) ? { row: data.row, col: data.col } : undefined)
+  const readPickIndex = (store) => readIndex(store.getData(PICK_INDEX_KEY))
+  const loadPick = (store, puzzle) => loadEnveloped(store, { key: PICK_PREFIX + puzzle, read: savedPick }).value
+  const savePick = (store, puzzle, pick) => writeIndexed(store, PICK_INDEX, readPickIndex(store), puzzle, PICK_PREFIX + puzzle, pick, (key, value) => saveEnveloped(store, key, value))
+
+  // Reset: the puzzle's row and its place in the index both go, so a forgotten pick does not take one of the 50 places.
+  function forgetPick (store, puzzle) {
+    if (store.getData(PICK_PREFIX + puzzle) === null) return
+    store.removeData(PICK_PREFIX + puzzle)
+    const rest = readPickIndex(store).filter((key) => key !== puzzle)
+    if (rest.length > 0) store.setData(PICK_INDEX_KEY, rest)
+    else store.removeData(PICK_INDEX_KEY)
+  }
+
+  // Label 1 is on the pick when the grid has that cell, else where SudokuPad's own rule puts it.
+  const r1c1For = (range, pick, { rows, cols }) => (pick && pick.row < rows && pick.col < cols ? { row: pick.row, col: pick.col } : r1c1OfRange(range))
+
+  // The cell a point in board units is in, or null off the grid: the board's whole grid, a cell being `cellSize` across.
+  function cellAtPoint ({ x, y }, { rows, cols }, cellSize) {
+    const row = Math.floor(y / cellSize)
+    const col = Math.floor(x / cellSize)
+    return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col } : null
+  }
+
   // The font size is a percent of SudokuPad's own label size (`0.9rem`).
   const SUDOKUPAD_LABEL_REM = 0.9
   const SIZE_RANGE = { min: 50, max: 200, step: 10 }
@@ -1055,7 +1153,7 @@
   const { saved, labels, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, labelOf, r1c1OfRange, sideLabels, labelPlacements, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, labelOf, r1c1OfRange, sideLabels, labelPlacements, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY }
   }
   if (typeof document === 'undefined') return
 
@@ -1064,6 +1162,7 @@
 
   let settings = DEFAULT_SETTINGS
   let app
+  const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // SudokuPad's `clearAllLayers` on a puzzle load empties the group but leaves it in place; it is made again if anything removed it.
   function labelGroup (svg) {
@@ -1093,7 +1192,7 @@
     const { rows, cols } = app.puzzle
     if (!Number.isInteger(rows) || !Number.isInteger(cols)) throw new Error(`SudokuPad's puzzle has no grid size: ${rows} by ${cols}`)
     const renderer = Framework.app.svgRenderer
-    const r1c1 = r1c1OfRange(app.puzzle.getMinMaxRC())
+    const r1c1 = r1c1For(app.puzzle.getMinMaxRC(), loadPick(savedStore, currentPuzzleKey()), { rows, cols })
     const group = labelGroup(renderer.getElem())
     // A label in the group takes the group's font rule, which is what the ink is measured in.
     const probe = document.createElementNS(SVG_NS, 'text')
@@ -1127,6 +1226,88 @@
   // that adds or removes labels asks for one.
   const refitBoard = () => window.dispatchEvent(new window.Event('resize'))
 
+  // Pick mode: the next primary press on a cell makes that cell r1c1. The press only picks: it is taken in the capture phase on the window, stopped,
+  // and the events that follow it are dropped, so SudokuPad and Pen Tool Extras see no press, and the shared marker (lib/press-claim.js) holds
+  // Pen Tool Extras' own window listeners back whichever script was installed first.
+  const PICK_CLASS = `${CLASS_PREFIX}picking`
+  const PICK_LINE_ID = `${CLASS_PREFIX}pick-line`
+  const PICK_STYLE_ID = `${CLASS_PREFIX}pick-style`
+  const PICK_LINE_TEXT = 'Click the cell that is row 1, column 1. Esc or a click elsewhere cancels.'
+  const BOARD_SELECTOR = '#svgrenderer'
+  const PICK_CSS = [
+    `html.${PICK_CLASS} ${BOARD_SELECTOR}, html.${PICK_CLASS} ${BOARD_SELECTOR} * { cursor: crosshair !important; }`,
+    `#${PICK_LINE_ID} { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10000; pointer-events: none; padding: 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }`
+  ].join('\n')
+  // The events a press and its release make besides the `pointerdown` that picked, which SudokuPad's own tools read: all are dropped until the next press.
+  const FOLLOWING_EVENTS = [...RELEASE_EVENTS, 'mousedown', 'touchstart', 'click']
+  function dropFollowing (win = window) {
+    const drop = (event) => event.stopImmediatePropagation()
+    const stop = () => {
+      FOLLOWING_EVENTS.forEach((type) => win.removeEventListener(type, drop, true))
+      win.removeEventListener('pointerdown', stop, true)
+    }
+    FOLLOWING_EVENTS.forEach((type) => win.addEventListener(type, drop, true))
+    win.addEventListener('pointerdown', stop, true)
+  }
+
+  // The cell under a press, or null: off the board, or off the grid on it (its labels, the margin).
+  function cellUnder (event) {
+    if (!event.target.closest || !event.target.closest(BOARD_SELECTOR)) return null
+    const svg = Framework.app.svgRenderer.getElem()
+    const at = new window.DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse())
+    return cellAtPoint(at, app.puzzle, Framework.app.svgRenderer.constructor.CellSize)
+  }
+
+  let endPick = null
+
+  function pickCell (cell) {
+    savePick(savedStore, currentPuzzleKey(), cell)
+    draw()
+  }
+
+  function startPick () {
+    if (endPick) return
+    const releaseClaim = claimPress()
+    document.documentElement.classList.add(PICK_CLASS)
+    writeStyle(PICK_STYLE_ID, PICK_CSS)
+    const line = document.createElement('div')
+    line.id = PICK_LINE_ID
+    line.textContent = PICK_LINE_TEXT
+    document.body.appendChild(line)
+    const finish = () => {
+      window.removeEventListener('pointerdown', onPress, true)
+      window.removeEventListener('keydown', onKey, true)
+      document.documentElement.classList.remove(PICK_CLASS)
+      document.getElementById(PICK_STYLE_ID)?.remove()
+      line.remove()
+      releaseClaim()
+      endPick = null
+    }
+    const onPress = labels.bind((event) => {
+      if (event.button !== PRIMARY_BUTTON) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      // The press is dropped and pick mode over even when the pick fails.
+      let cell = null
+      try {
+        cell = cellUnder(event)
+      } finally {
+        finish()
+        dropFollowing()
+      }
+      if (cell) pickCell(cell)
+    }, () => { finish() })
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      finish()
+    }
+    window.addEventListener('pointerdown', onPress, true)
+    window.addEventListener('keydown', onKey, true)
+    endPick = finish
+  }
+
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
   const SIZE_ID = `${CLASS_PREFIX}size`
@@ -1139,7 +1320,12 @@
     `#${DIALOG_ID} .${CLASS_PREFIX}row .${CLASS_PREFIX}option { margin: 0; }`,
     // One width for the rows' names, so the side boxes and the slider start in one column.
     `#${DIALOG_ID} .${CLASS_PREFIX}row-name { flex: none; width: 4.5em !important; margin: 0 !important; text-align: left !important; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}row input[type=range] { flex: none; width: 180px !important; margin: 0 !important; }`
+    `#${DIALOG_ID} .${CLASS_PREFIX}row input[type=range] { flex: none; width: 180px !important; margin: 0 !important; }`,
+    // The two buttons look like the footer's, a little smaller.
+    `#${DIALOG_ID} .${CLASS_PREFIX}row button { background: ${DIALOG_BUTTON_FACE} !important; color: ${DIALOG_BUTTON_INK} !important; border: 1px solid ${DIALOG_BUTTON_BORDER} !important; border-radius: 8px !important; font-size: 1rem !important; padding: 0 18px !important; height: 34px !important; line-height: 32px !important; margin: 0 !important; width: auto !important; min-width: 0 !important; flex: none; cursor: pointer; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}row button:hover { background: ${CONTROL_HOVER} !important; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}row button:active { ${PRESS_LAYER} !important; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}row button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
   ].join('\n')
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the settings at startup (lib/settings-dialog.js).
@@ -1153,7 +1339,9 @@
   const DIALOG_BODY = checkbox('show', 'Show labels') +
     `<div class="${CLASS_PREFIX}row"><span class="${CLASS_PREFIX}row-name">Sides</span>${SIDES.map((side) => checkbox(side, SIDE_NAMES[side])).join('')}</div>` +
     `<div class="${CLASS_PREFIX}row"><label class="${CLASS_PREFIX}row-name" for="${SIZE_ID}">Font size</label>` +
-    `<input type="range" id="${SIZE_ID}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
+    `<input type="range" id="${SIZE_ID}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>` +
+    // Pick and Reset act at once, on this puzzle, and are no part of the draft: Pick closes the dialog like Cancel.
+    `<div class="${CLASS_PREFIX}row"><span class="${CLASS_PREFIX}row-name">r1c1</span><button type="button" data-pick="pick">Pick r1c1</button><button type="button" data-pick="reset">Reset</button></div>`
 
   function saveAndApply (next) {
     saveSettings(savedStore, next)
@@ -1193,6 +1381,11 @@
       })
     })
     if (!body) return
+    const resetPick = () => {
+      saved.run(() => forgetPick(savedStore, currentPuzzleKey()))
+      labels.run(() => { if (app.puzzle.currentPuzzle) draw() })
+      setDialogStatus(body.closest('.dialog'), 'Label 1 is back where SudokuPad puts it.')
+    }
     body.innerHTML = DIALOG_BODY
     const field = (name) => body.querySelector(`[data-setting="${name}"]`)
     const readout = body.querySelector('[data-readout="size"]')
@@ -1205,6 +1398,16 @@
       readout.textContent = `${draft.size}%`
     }
     SETTING_ROWS.forEach((row) => showDraft(row.name))
+    body.addEventListener('click', settingsEntry.bind((event) => {
+      const button = event.target.closest('[data-pick]')
+      if (!button) return
+      if (button.dataset.pick === 'pick') {
+        closeDialogKeepingGrid(dialogs)
+        labels.run(startPick)
+      } else {
+        resetPick()
+      }
+    }))
     // `input` fires while the slider moves.
     body.addEventListener('input', settingsEntry.bind((event) => {
       const name = event.target.dataset.setting
@@ -1220,7 +1423,12 @@
     labels.run(() => {
       // Every puzzle load, a change in the tab included, ends with `progressloaded`, after SudokuPad's `clearAllLayers` has emptied the
       // group (docs/research/sudokupad-row-col-labels.md), with saved progress or none.
-      app.puzzle.on('progressloaded', labels.bind(() => draw()))
+      app.puzzle.on('progressloaded', labels.bind(() => {
+        draw()
+        // A puzzle opened keeps its pick among the newest 50.
+        const pick = loadPick(savedStore, currentPuzzleKey())
+        if (pick) savePick(savedStore, currentPuzzleKey(), pick)
+      }))
     })
     applySettings(read)
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })

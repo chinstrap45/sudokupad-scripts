@@ -8,7 +8,7 @@ the guard and its notice bar, is in [What every script shares](shared.md).
 
 Adjustable Grid Labels draws a number beside every row and column of the grid, on all four sides, in a group of its own in the
 board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its settings dialog picks
-the sides and the font size, or turns the labels off; the pick of the r1c1 cell (#1268) is still to come.
+the sides and the font size, or turns the labels off, and its **Pick r1c1** and **Reset** buttons move label 1 to a cell of the solver's choice (see "The pick").
 
 ## Where label 1 sits
 
@@ -19,6 +19,8 @@ widened by a solution's non-blank digits (`docs/research/sudokupad-row-col-label
 - a plain grid: the top-left cell;
 - an **outer ring** whose regions cover only the sudoku: the sudoku's first row and column;
 - a cage or a solution digit in the ring: the row or column it reaches moves out to it.
+
+Before a pick, and after Reset, that is the whole rule; a **pick** overrides it (see "The pick").
 
 A row's label is its distance from the r1c1 row plus 1, and a column's likewise, so the rows and columns before label 1 read 0, -1
 and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which stop at the range, every row and column is labelled.
@@ -64,9 +66,32 @@ settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the er
 - **A malformed saved value** (a side that is not a boolean, a size off the slider's steps) reads as its default; the value is kept
   under `<key>_unreadable` and a console warning names it, as every script's settings do (ADR 0008). The other settings stand.
 
+## The pick
+
+**Pick r1c1** and **Reset** are buttons in the settings dialog, in a row of their own labelled r1c1 under Font size, apart from the Save row. They act at once, on the open puzzle, and are no part
+of the dialog's draft: Save and Cancel do not touch a pick.
+
+- **Pick r1c1** closes the dialog (as Cancel does, so unsaved choices in it are dropped) and turns **pick mode** on. The next primary
+  press on a cell makes that cell the r1c1 cell and redraws the labels, and ends pick mode. Escape ends it with nothing changed, and so
+  does a press that is not on a cell (off the board, or on the grid's margin or a label); that press does nothing else either.
+- **Reset** forgets the puzzle's pick, so label 1 returns to `getMinMaxRC()`'s rule, and removes its saved row.
+- **Pick mode shows**: `crosshair` over the board (`html.adjustable-grid-labels-picking #svgrenderer`) and a line of text,
+  `#adjustable-grid-labels-pick-line`, at the top of the page. Both are gone when pick mode ends.
+- **The pick press only picks**: a capture-phase `pointerdown` on the window, stopped and default-prevented, and the `mousedown`,
+  `touchstart`, release events and `click` that follow it are dropped until the next press, so no digit, selection, pen mark or line erase
+  results. No right-button drag is involved; only a primary press counts.
+- **Pen Tool Extras**: while pick mode is on the script holds the shared press marker (`lib/press-claim.js`,
+  `data-sudokupad-scripts-press-claimed` on `<html>`), so Pen Tool Extras' window listeners stand down in any install order.
+- **Saved** per puzzle under `AdjustableGridLabels_pick_<puzzle id>` as `{ row, col }`, the picked cell's own row and column in the grid,
+  not a shift from SudokuPad's rule, in a `{ v, data }` envelope (ADR 0008). The index `AdjustableGridLabels_pickIndex` keeps the newest
+  50 puzzles' picks (`lib/puzzle-index.js`): the 51st drops the oldest, and a puzzle opened moves to the newest end. A puzzle with no pick
+  has no row, and Reset leaves no index entry for it. A saved pick that is not a row and column of whole numbers reads as no pick (kept
+  under `<key>_unreadable`, with a console warning), and so does one outside the grid the puzzle has now.
+- **The attributes** below follow the pick and Reset.
+
 ## The r1c1 attributes
 
-Every redraw writes the r1c1 cell's row and column, counted from 0 at the grid's top-left cell, on the label group:
+Every redraw writes the r1c1 cell's row and column (the pick, else SudokuPad's rule), counted from 0 at the grid's top-left cell, on the label group:
 
 | Attribute | Value |
 | --- | --- |

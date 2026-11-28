@@ -203,6 +203,7 @@ Every path:
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-ring.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-settings.png`
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-pick.png`
 - `docs/research/auto-rules-resizer/auto-rules-resizer.png`
 - `docs/research/color-by-digit/color-by-digit-dialog-annotated.png`
 - `docs/research/color-by-digit/color-by-digit-slide-1-start.png`
