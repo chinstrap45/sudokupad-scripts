@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.76
+// @version      0.46.77
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.76'
+  const VERSION = '0.46.77'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -1470,6 +1470,16 @@
       }
     }
 
+    // Opening a puzzle with notes makes it the newest in the index, as saving does; saveEnveloped writes nothing for notes already saved.
+    function touchOpened (loaded) {
+      if (!savable || loaded.items.length + loaded.kept.length === 0) return
+      try {
+        saveNotesTo(store, key, loaded.items, loaded.kept)
+      } catch (err) {
+        report(`Text Anywhere could not keep this puzzle's notes among the 50 kept: ${err.message}`)
+      }
+    }
+
     return {
       load (puzzle) {
         key = puzzle
@@ -1479,6 +1489,7 @@
         savable = loaded.unreadable === undefined
         if (!savable) report(UNSAVABLE_MESSAGE, `unsavable ${key}`)
         reportKept()
+        touchOpened(loaded)
         return loaded.items
       },
       save (items) {

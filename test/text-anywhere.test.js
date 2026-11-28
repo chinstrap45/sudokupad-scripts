@@ -161,6 +161,42 @@ test('note session: notes loaded for a puzzle are saved back under that puzzle',
   assert.deepEqual(reports, [])
 })
 
+test('note session: opening a puzzle with notes makes it the newest in the index and rewrites no notes', () => {
+  const saved = { [INDEX_KEY]: puzzles(50) }
+  for (const key of puzzles(50)) saved[NOTES_PREFIX + key] = { v: 0, data: [line] }
+  const notesBefore = JSON.stringify(saved[NOTES_PREFIX + 'p1'])
+  const { session, reports } = sessionOver(saved)
+  assert.deepEqual(session.load('p1'), [line])
+  assert.deepEqual(saved[INDEX_KEY], [...puzzles(50).slice(1), 'p1'])
+  assert.equal(JSON.stringify(saved[NOTES_PREFIX + 'p1']), notesBefore)
+  assert.deepEqual(reports, [])
+})
+
+test('note session: opening a puzzle with notes keeps it when 50 other puzzles then get notes', () => {
+  const saved = { [INDEX_KEY]: puzzles(50) }
+  for (const key of puzzles(50)) saved[NOTES_PREFIX + key] = { v: 0, data: [line] }
+  const { session } = sessionOver(saved)
+  session.load('p1')
+  for (let n = 51; n <= 99; n++) saveNotesTo(fakeStore(saved), 'p' + n, [line])
+  assert.equal(NOTES_PREFIX + 'p1' in saved, true)
+  assert.equal(NOTES_PREFIX + 'p2' in saved, false)
+})
+
+test('note session: opening a puzzle with no notes writes nothing', () => {
+  const saved = { [INDEX_KEY]: ['p2'] }
+  const { session } = sessionOver(saved)
+  assert.deepEqual(session.load('p1'), [])
+  assert.deepEqual(saved, { [INDEX_KEY]: ['p2'] })
+})
+
+test('note session: opening a puzzle whose notes cannot be read leaves the index and the notes as they were', () => {
+  const saved = { [INDEX_KEY]: ['p2', 'p1'], [NOTES_PREFIX + 'p1']: 'not a list' }
+  const { session } = sessionOver(saved)
+  quietly(() => session.load('p1'))
+  assert.deepEqual(saved[INDEX_KEY], ['p2', 'p1'])
+  assert.equal(saved[NOTES_PREFIX + 'p1'], 'not a list')
+})
+
 test('note session: a save before any puzzle is loaded writes nothing', () => {
   const { session, saved } = sessionOver()
   session.save([line])
