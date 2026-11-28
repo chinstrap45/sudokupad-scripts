@@ -40,6 +40,12 @@
   .cell.bx { border-right: 2px solid #000; }
   .cell.by { border-bottom: 2px solid #000; }
   .cell.mine { box-shadow: inset 0 0 0 4px rgba(0, 126, 255, .65); background: rgba(255, 215, 0, .25); }
+  .cell .cm { position: absolute; font: 400 15px/1 Arial; color: #1d6ae5; }
+  .cm.tl { left: 6px; top: 4px; } .cm.tr { right: 6px; top: 4px; } .cm.bl { left: 6px; bottom: 4px; } .cm.br { right: 6px; bottom: 4px; }
+  .cm.tm { top: 4px; left: 50%; transform: translateX(-50%); } .cm.bm { bottom: 4px; left: 50%; transform: translateX(-50%); }
+  .cm.ml { left: 6px; top: 50%; transform: translateY(-50%); } .cm.mr { right: 6px; top: 50%; transform: translateY(-50%); }
+  .cm.mm { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .cell .ctr { font-size: 15px; } .cell .ctr b { font-weight: 400; }
   .cell .who { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; }
   /* others' cursors, three styles */
   .cur-outline { position: absolute; inset: 0; border: 3px solid var(--pc); pointer-events: none; z-index: 2; }
@@ -151,18 +157,19 @@ const VARIANTS = {
   A: { name: 'Button and dialog', cursor: 'outline', attrib: 'off' },
   B: { name: 'Bar above the board', cursor: 'pointer', attrib: 'off' },
   C: { name: 'Panel with people and a log', cursor: 'badge', attrib: 'dot' },
-  D: { name: 'A, with a strip of names once in a room', cursor: 'outline', attrib: 'tint' }
+  D: { name: 'A, with a strip of names once in a room', cursor: 'outline', attrib: 'ink' }
 }
 const GIVENS = ['53..7....', '6..195...', '.98....6.', '8...6...3', '4..8.3..1', '7...2...6', '.6....28.', '...419..5', '....8..79']
 const SOLUTION = ['534678912', '672195348', '198342567', '859761423', '426853791', '713924856', '961537284', '287419635', '345286179']
 const PALETTE = ['#e0532f', '#2e9e5b', '#8a4fd6', '#c2185b', '#00838f', '#7a5c00']
+const POS = ['tl', 'tr', 'bl', 'br', 'tm', 'bm', 'ml', 'mr']
 const LINK = 'https://sudokupad.app/sample1#room=7KQ2-M9XD'
 const $ = id => document.getElementById(id)
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
 let S
-function freshGrid () { return GIVENS.map(row => [...row].map(ch => ch === '.' ? { v: '', by: null } : { v: ch, given: true })) }
-function copyGrid (g) { return g.map(row => row.map(c => ({ ...c }))) }
+function freshGrid () { return GIVENS.map(row => [...row].map(ch => ch === '.' ? { v: '', by: null, corner: [], centre: [] } : { v: ch, given: true })) }
+function copyGrid (g) { return g.map(row => row.map(c => c.given ? { ...c } : { ...c, corner: c.corner.map(m => ({ ...m })), centre: c.centre.map(m => ({ ...m })) })) }
 function reset (variant) {
   const v = variant || new URLSearchParams(location.search).get('variant') || 'A'
   S = {
@@ -175,6 +182,7 @@ function reset (variant) {
       cam: { id: 'cam', name: 'Cam', color: PALETTE[2], state: 'away', sel: null, own: freshGrid() }
     },
     bots: false,
+    tool: 'digit',
     cursor: null, // null = the variant's default
     attrib: null,
     ui: { dialog: null, editName: false },
@@ -226,11 +234,22 @@ function endRoom (by) {
   S.room = null
   S.log.unshift(`${by.name} ended the room`)
 }
-function enter (p, digit) {
+function enter (p, digit, tool) {
   if (!p.sel) return
   const cell = gridFor(p)[p.sel[0]][p.sel[1]]
   if (cell.given) return
-  cell.v = digit; cell.by = digit ? p.id : null
+  if (digit === '') {
+    if (cell.v) { cell.v = ''; cell.by = null } else { cell.corner = []; cell.centre = [] }
+  } else if (!tool || tool === 'digit') {
+    cell.v = digit; cell.by = p.id
+  } else {
+    // A corner or centre mark toggles, and each mark remembers who put it there.
+    if (cell.v) return
+    const i = cell[tool].findIndex(m => m.d === digit)
+    if (i >= 0) cell[tool].splice(i, 1)
+    else { cell[tool].push({ d: digit, by: p.id }); cell[tool].sort((x, y) => x.d - y.d) }
+    return
+  }
   if (S.room && inRoom(p)) S.log.unshift(digit ? `${p.name} entered ${digit} in ${cellName(p.sel)}` : `${p.name} cleared ${cellName(p.sel)}`)
 }
 function botStep (p) {
@@ -239,7 +258,14 @@ function botStep (p) {
   for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (!g[r][c].given && !g[r][c].v) open.push([r, c])
   if (!open.length) return
   p.sel = open[Math.floor(Math.random() * open.length)]
-  if (Math.random() < 0.45) enter(p, SOLUTION[p.sel[0]][p.sel[1]])
+  const roll = Math.random()
+  const sol = SOLUTION[p.sel[0]][p.sel[1]]
+  if (roll < 0.35) enter(p, sol)
+  else if (roll < 0.85) {
+    const tool = Math.random() < 0.5 ? 'corner' : 'centre'
+    const cell = g[p.sel[0]][p.sel[1]]
+    for (const d of [sol, String(1 + Math.floor(Math.random() * 9))]) if (!cell[tool].some(m => m.d === d)) enter(p, d, tool)
+  }
 }
 
 const ACTIONS = {
@@ -263,7 +289,8 @@ const ACTIONS = {
   'notice-ok' () { me().notice = null; S.ui.dialog = null },
   'edit-name' () { S.ui.editName = true },
   'cell' (arg) { const [r, c] = arg.split(',').map(Number); const p = me(); p.sel = (p.sel && p.sel[0] === r && p.sel[1] === c) ? null : [r, c] },
-  'digit' (arg) { enter(me(), arg) },
+  'digit' (arg) { enter(me(), arg, S.tool) },
+  'tool' (arg) { S.tool = arg },
   // the dark panel: simulating the others
   'view' (arg) { S.me = arg; S.ui = { dialog: null, editName: false }; S.toasts = []; arrive() },
   'sim-join' (arg) { join(S.people[arg]) },
@@ -310,7 +337,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.dataset.rename !== undefined) { me().name = e.target.value.trim() || me().name; S.ui.editName = false; render() }
     return
   }
-  if (e.key === 'ArrowLeft') { cycle(-1) } else if (e.key === 'ArrowRight') { cycle(1) } else if (/^[1-9]$/.test(e.key)) { enter(me(), e.key); render() } else if (e.key === 'Backspace' || e.key === 'Delete') { enter(me(), ''); render() }
+  if (e.key === 'ArrowLeft') { cycle(-1) } else if (e.key === 'ArrowRight') { cycle(1) } else if (/^[1-9]$/.test(e.key)) { enter(me(), e.key, S.tool); render() } else if (e.key === 'Backspace' || e.key === 'Delete') { enter(me(), ''); render() }
 })
 document.addEventListener('focusout', e => {
   if (e.target.dataset && e.target.dataset.rename !== undefined) { me().name = e.target.value.trim() || me().name; S.ui.editName = false; render() }
@@ -361,7 +388,18 @@ function renderBoard () {
         if (style === 'badge') inner += `<span class="cur-tint${gone}" style="--pc:${o.color}"></span><span class="cur-badge${gone}" style="--pc:${o.color}">${esc(o.name.slice(0, 2))}</span>`
         if (style === 'pointer') inner += `<span class="cur-faint" style="--pc:${o.color}"></span>`
       }
-      html += `<div class="${cls.join(' ')}" data-act="cell" data-arg="${r},${c}"><span${ink}>${cell.v}</span>${inner}</div>`
+      let marks = ''
+      if (!cell.given && !cell.v) {
+        const shared = S.room && inRoom(p)
+        const col = m => (shared && attribStyle() === 'ink') ? ` style="color:${S.people[m.by].color}"` : ''
+        marks += cell.corner.map((m, i) => `<b class="cm ${POS[i] || 'mm'}"${col(m)}>${m.d}</b>`).join('')
+        if (cell.centre.length) marks += `<span class="ctr">${cell.centre.map(m => `<b${col(m)}>${m.d}</b>`).join('')}</span>`
+        if (shared && attribStyle() === 'dot') {
+          const ids = [...new Set([...cell.corner, ...cell.centre].map(m => m.by))]
+          inner += ids.map((id, i) => `<span class="who" style="background:${S.people[id].color};right:${4 + i * 10}px" title="${esc(S.people[id].name)}"></span>`).join('')
+        }
+      }
+      html += `<div class="${cls.join(' ')}" data-act="cell" data-arg="${r},${c}"><span${ink}>${cell.v}</span>${marks}${inner}</div>`
     }
   }
   // Pointers are kept across renders so the move animates.
@@ -391,7 +429,8 @@ function renderControls () {
   const side = ['Delete', 'Undo', 'Redo', 'Check', '']
   let html = ''
   for (let i = 0; i < 4; i++) {
-    html += `<button class="tool${i === 0 ? ' on' : ''}">${tools[i]}</button>`
+    const key = tools[i].toLowerCase()
+    html += i < 3 ? `<button class="tool${S.tool === key ? ' on' : ''}" data-act="tool" data-arg="${key}">${tools[i]}</button>` : `<button class="tool">${tools[i]}</button>`
     if (i < 3) for (let d = 1; d <= 3; d++) html += `<button data-act="digit" data-arg="${i * 3 + d}">${i * 3 + d}</button>`
     else html += `<button class="tool">${tools[4]}</button><button class="side" style="grid-column:span 2" data-act="digit" data-arg="">Delete</button>`
     if (i < 3) html += `<button class="side">${side[i + 1]}</button>`
@@ -521,6 +560,7 @@ function renderDirector () {
 
 function render (fromTick) {
   renderBoard()
+  renderControls()
   // A tick must not rebuild a field someone is typing in.
   if (fromTick && document.activeElement && document.activeElement.matches('#app input')) return
   $('slot-btn').innerHTML = ''; $('slot-bar').innerHTML = ''; $('slot-strip').innerHTML = ''; $('slot-panel').innerHTML = ''; $('slot-dialog').innerHTML = ''
