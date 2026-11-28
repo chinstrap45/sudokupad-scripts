@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, BAND_PER_FONT, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, BAND_PER_FONT, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -337,4 +337,66 @@ test('savePick: the 51st puzzle with a pick drops the oldest puzzle\'s and keeps
   assert.deepEqual(store.data[PICK_INDEX_KEY], ids.slice(1))
   assert.equal(PICK_PREFIX + 'p1' in store.data, false)
   assert.deepEqual(loadPick(store, 'p51'), { row: 1, col: 1 })
+})
+
+// How far the middle of a label's ink is from the grid's edge on its side.
+const inkMiddle = (placed, side, text) => {
+  const at = placed.find((p) => p.side === side && p.text === text)
+  const size = 64
+  const width = 2 * size
+  const height = 3 * size
+  const ink = { left: at.x - LOPSIDED_INK.left, right: at.x + LOPSIDED_INK.right, top: at.y - LOPSIDED_INK.ascent, bottom: at.y + LOPSIDED_INK.descent }
+  const middle = { x: (ink.left + ink.right) / 2, y: (ink.top + ink.bottom) / 2 }
+  return { top: -middle.y, bottom: middle.y - height, left: -middle.x, right: middle.x - width }[side]
+}
+const placedReaching = (reach) => labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64, ALL_SIDES, () => LOPSIDED_INK, BAND, reach)
+
+test('labelPlacements: a side whose drawing reaches past the grid has its band and labels wholly beyond it', () => {
+  const reach = { top: 32, bottom: 20, left: 7, right: 50 }
+  const placed = placedReaching(reach)
+  for (const [side, text] of [['top', '1'], ['bottom', '2'], ['left', '1'], ['right', '2']]) {
+    assert.equal(inkMiddle(placed, side, text), reach[side] + BAND / 2, `${side}: the ink is centred on the band beyond its drawing`)
+  }
+  const rects = bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, reach)
+  const at = (side) => rects.find((r) => r.side === side)
+  assert.equal(at('top').y, -reach.top - BAND)
+  assert.equal(at('bottom').y, 3 * 64 + reach.bottom)
+  assert.equal(at('left').x, -reach.left - BAND)
+  assert.equal(at('right').x, 2 * 64 + reach.right)
+})
+
+test('labelPlacements: a side moves out as one line, and the other sides keep their place', () => {
+  const placed = placedReaching({ top: 0, bottom: 0, left: 30, right: 0 })
+  const base = placedFor(ALL_SIDES)
+  const left = placed.filter((p) => p.side === 'left')
+  assert.equal(new Set(left.map((p) => p.x)).size, 1, 'the left labels share one x')
+  assert.deepEqual(placed.filter((p) => p.side !== 'left'), base.filter((p) => p.side !== 'left'))
+  assert.deepEqual(left.map((p) => p.y), base.filter((p) => p.side === 'left').map((p) => p.y))
+})
+
+test('labelPlacements and bandRects: no reach, a reach inside the grid margin and an omitted reach all leave every label and band where it was', () => {
+  const base = placedFor(ALL_SIDES)
+  const bands = bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND)
+  assert.deepEqual(placedReaching(undefined), base)
+  assert.deepEqual(placedReaching({ top: 0, bottom: 0, left: 0, right: 0 }), base)
+  assert.deepEqual(placedReaching({ top: -12, bottom: -1, left: -64, right: -0.5 }), base)
+  assert.deepEqual(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, { top: -12, bottom: -1, left: -64, right: -0.5 }), bands)
+})
+
+test('drawnReach: how far the boxes drawn go past the grid on each side, the grid being rows by cols cells of the given size', () => {
+  const boxes = [{ x: -28, y: -31, width: 633, height: 638 }, { x: -32, y: -32, width: 640, height: 640 }]
+  assert.deepEqual(drawnReach(boxes, { rows: 9, cols: 9 }, 64), { top: 32, bottom: 32, left: 32, right: 32 })
+  assert.deepEqual(drawnReach([{ x: 10, y: 10, width: 700, height: 20 }], { rows: 9, cols: 9 }, 64), { top: -10, bottom: -546, left: -10, right: 134 })
+})
+
+test('drawnReach: nothing drawn reaches nowhere, and an empty box counts for nothing', () => {
+  assert.deepEqual(drawnReach([], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
+  assert.deepEqual(drawnReach([{ x: 0, y: 0, width: 0, height: 0 }], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
+})
+
+test('drawnReach: a box with no thickness still counts, the furthest box on each side wins, and the right and bottom are measured against columns and rows', () => {
+  const grid = { rows: 3, cols: 5 }
+  assert.deepEqual(drawnReach([{ x: -1, y: -9, width: 100, height: 0 }], grid, 10), { top: 9, bottom: -39, left: 1, right: 49 })
+  const boxes = [{ x: -5, y: -1, width: 70, height: 33 }, { x: -2, y: -8, width: 53, height: 20 }, { x: -1, y: 0, width: 66, height: 40 }]
+  assert.deepEqual(drawnReach(boxes, grid, 10), { top: 8, bottom: 10, left: 5, right: 15 })
 })

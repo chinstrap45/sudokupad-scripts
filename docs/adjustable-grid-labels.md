@@ -36,6 +36,10 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   in its computed font with a canvas (`measureText`'s `actualBoundingBox*`) and draws it from its start on its baseline
   (`text-anchor: start`, `dominant-baseline: alphabetic`). The canvas has no tabular numerals, so the ink is measured with proportional
   ones, which differ by under a unit.
+- **Outside the puzzle's art**: a side's labels (its band included) sit just outside the furthest thing SudokuPad draws on that side, with the band between the two and no gap. The script reads the bounding box of each of SudokuPad's layers in the board SVG (`#underlay`,
+  `#overlay`, the arrows, cages and the rest, never the solver's own marks (pen strokes, highlights, errors, pencil marks, candidates, values), its own label group or SudokuPad's hidden `#labels-rowcol`) at every redraw,
+  and a side's whole line moves out together by how far the drawing goes past the grid's edge there. A side where nothing is drawn
+  past the grid keeps its place, and so does a puzzle with nothing drawn outside the grid. There is no limit on how far a side moves.
 - **Look**: the labels' default look is Penpa's (`.ui-grid-coordinate`): bold, tabular numerals, and a size of 19px against its default
   38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`. The Font size setting is a percent of that. The
   numbers are `fill: currentColor`, the board's text color, until a color is chosen. On a normal page the bands are `#f3f4f6`, Penpa's own

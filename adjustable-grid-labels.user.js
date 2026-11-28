@@ -35,6 +35,8 @@
   const R1C1_COL_ATTR = 'data-r1c1-col'
   // SudokuPad's own Show Row/Col Labels group (docs/research/sudokupad-row-col-labels.md).
   const SUDOKUPAD_LABELS_ID = 'labels-rowcol'
+  // The board SVG's layers that hold the solver's own marks, not the puzzle's drawing: a pen stroke or a digit never moves the labels.
+  const SOLVER_LAYER_IDS = ['cell-highlights', 'cell-errors', 'cell-pen', 'color-by-digit-circles', 'cell-pencilmarks', 'cell-candidates', 'cell-values']
   const SVG_NS = 'http://www.w3.org/2000/svg'
 
   // <lib:plain>
@@ -1199,12 +1201,16 @@
   // Every label's text and place in board units, a cell being `cellSize`, on the sides `sides` has on. The bottom repeats the top and the
   // right the left. `inkOf(text)` is the label's ink from the start of its baseline, as a canvas measures it: `left` and `right` across,
   // `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`) with its ink centred on its band.
-  function labelPlacements ({ rows, cols }, r1c1, cellSize, sides, inkOf, band) {
+  // `reach` is how far the puzzle's drawing goes past the grid's edge on each side, in board units (`drawnReach` reads it); a side's band and labels
+  // all sit that much further out, so the line stays whole and clear of the drawing. A drawing inside the grid, or no `reach`, moves nothing.
+  function labelPlacements ({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach = {}) {
     const labels = sideLabels({ rows, cols }, r1c1)
     const centre = (index) => (index + 0.5) * cellSize
     const across = (text, middle) => { const ink = inkOf(text); return middle - (ink.right - ink.left) / 2 }
     const down = (text, middle) => { const ink = inkOf(text); return middle + (ink.ascent - ink.descent) / 2 }
-    const outside = { top: -band / 2, bottom: rows * cellSize + band / 2, left: -band / 2, right: cols * cellSize + band / 2 }
+    // From the grid's edge to the middle of a side's band.
+    const offset = (side) => Math.max(0, reach[side] || 0) + band / 2
+    const outside = { top: -offset('top'), bottom: rows * cellSize + offset('bottom'), left: -offset('left'), right: cols * cellSize + offset('right') }
     const place = {
       top: () => labels.cols.map((text, col) => ({ text, x: across(text, centre(col)), y: down(text, outside.top) })),
       bottom: () => labels.cols.map((text, col) => ({ text, x: across(text, centre(col)), y: down(text, outside.bottom) })),
@@ -1214,16 +1220,30 @@
     return SIDES.filter((side) => sides[side]).flatMap((side) => place[side]().map((label) => ({ side, ...label })))
   }
 
-  // The band of each side that is on, as a rectangle in board units, the grid's edge to `band` outside it.
-  function bandRects ({ rows, cols }, cellSize, sides, band) {
+  // The band of each side that is on, as a rectangle in board units: `band` thick, from the drawing's reach past the grid's edge (see `labelPlacements`) outward.
+  function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}) {
     const [width, height] = [cols * cellSize, rows * cellSize]
+    const from = (side) => Math.max(0, reach[side] || 0)
     const rects = {
-      top: { x: 0, y: -band, width, height: band },
-      bottom: { x: 0, y: height, width, height: band },
-      left: { x: -band, y: 0, width: band, height },
-      right: { x: width, y: 0, width: band, height }
+      top: { x: 0, y: -from('top') - band, width, height: band },
+      bottom: { x: 0, y: height + from('bottom'), width, height: band },
+      left: { x: -from('left') - band, y: 0, width: band, height },
+      right: { x: width + from('right'), y: 0, width: band, height }
     }
     return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }))
+  }
+
+  // How far the boxes the puzzle draws (`{ x, y, width, height }` in board units) go past the grid's edge on each side, the grid being at 0,0 and `rows` by
+  // `cols` cells of `cellSize`. Negative when they stop short of it; 0 for no boxes at all. An empty box has no place and counts for nothing.
+  function drawnReach (boxes, { rows, cols }, cellSize) {
+    const drawn = boxes.filter((box) => box.width > 0 || box.height > 0)
+    if (drawn.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 }
+    return {
+      top: -Math.min(...drawn.map((box) => box.y)),
+      bottom: Math.max(...drawn.map((box) => box.y + box.height)) - rows * cellSize,
+      left: -Math.min(...drawn.map((box) => box.x)),
+      right: Math.max(...drawn.map((box) => box.x + box.width)) - cols * cellSize
+    }
   }
 
   // Each setting is global and kept in the store's envelope under its own key, which is also its name in Copy settings.
@@ -1403,7 +1423,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, BAND_PER_FONT, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, BAND_PER_FONT, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1444,6 +1464,22 @@
     }
   }
 
+  // The boxes of what the puzzle draws in the board SVG, in board units: SudokuPad's layers for it, not the solver's marks, the script's group or
+  // SudokuPad's own (hidden) row and column labels. A board with no screen matrix (not rendered) reads as nothing drawn, which is today's placement.
+  function drawnBoxes (svg) {
+    const toBoard = svg.getScreenCTM()?.inverse()
+    if (!toBoard) return []
+    const skipped = [GROUP_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS]
+    return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
+      const { x, y, width, height } = child.getBBox()
+      const matrix = toBoard.multiply(child.getScreenCTM())
+      const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix))
+      const xs = corners.map((c) => c.x)
+      const ys = corners.map((c) => c.y)
+      return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }]
+    })
+  }
+
   function draw () {
     if (!settings.show) return
     const { rows, cols } = app.puzzle
@@ -1451,19 +1487,21 @@
     const renderer = Framework.app.svgRenderer
     const picked = pick.run(() => loadPick(pickStore, currentPuzzleKey()))
     const r1c1 = r1c1For(app.puzzle.getMinMaxRC(), picked, { rows, cols })
-    const group = labelGroup(renderer.getElem())
+    const svg = renderer.getElem()
+    const group = labelGroup(svg)
+    const reach = drawnReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
     // A label in the group takes the group's font rule, which is what the ink is measured in.
     const probe = document.createElementNS(SVG_NS, 'text')
     group.replaceChildren(probe)
     const inkOf = inkReader(probe)
     const cellSize = renderer.constructor.CellSize
     const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize)
-    const bands = bandRects({ rows, cols }, cellSize, settings, band).map(({ side, ...box }) => {
+    const bands = bandRects({ rows, cols }, cellSize, settings, band, reach).map(({ side, ...box }) => {
       const rect = document.createElementNS(SVG_NS, 'rect')
       Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))
       return rect
     })
-    group.replaceChildren(...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, settings, inkOf, band).map(({ text, x, y }) => {
+    group.replaceChildren(...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, settings, inkOf, band, reach).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
