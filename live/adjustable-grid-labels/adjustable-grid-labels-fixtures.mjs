@@ -1,0 +1,66 @@
+// What the Adjustable Grid Labels suites share: the puzzles with an outer ring, and the labels read off the page by side.
+// Not a check itself, so `live/**/*.live.mjs` skips it.
+/* global Framework */
+import { createRequire } from 'node:module'
+import { puzzleData } from '../puzzles.mjs'
+
+export const { GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
+export const LABELS = `#${GROUP_ID} text`
+export const SUDOKUPAD_LABELS = '#labels-rowcol'
+
+// An 11x11 whose regions cover only the inner 9x9, a ring of cells around a sudoku.
+const ringRegions = () => [1, 4, 7].flatMap((r0) => [1, 4, 7].map((c0) => [0, 1, 2].flatMap((dr) => [0, 1, 2].map((dc) => [r0 + dr, c0 + dc]))))
+export const RING = puzzleData({ id: 'labels-ring', rows: 11, cols: 11, regions: ringRegions(), givens: [[1, 1, 5], [9, 9, 3]], metadata: { title: 'labels ring' } })
+// The same with a cage in the ring's top row: SudokuPad's own rule then puts label 1 on row 0, the columns staying on the sudoku's.
+export const RING_CAGE = { ...RING, id: 'labels-ring-cage', metadata: { title: 'labels ring cage' }, cages: [{ cells: [[0, 3], [0, 4]], value: '7' }] }
+export const PLAIN = puzzleData({ id: 'labels-plain', givens: [[0, 0, 1]], metadata: { title: 'labels plain' } })
+
+const NUMBERS = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i))
+export { NUMBERS }
+
+// The script's labels by side, each side's texts in grid order, with whether each one shows inside the board's box and outside the grid, and the group's
+// r1c1 attributes. A side is read off where a label sits against the grid, not off anything the script names it.
+export const readLabels = (p) => p.evaluate(([selector, groupId, rowAttr, colAttr]) => {
+  const svg = Framework.app.svgRenderer.getElem()
+  const size = Framework.app.svgRenderer.constructor.CellSize
+  const { rows, cols } = Framework.app.puzzle
+  const box = svg.getBoundingClientRect()
+  const corner = (x, y) => new window.DOMPoint(x, y).matrixTransform(svg.getScreenCTM())
+  const [topLeft, bottomRight] = [corner(0, 0), corner(cols * size, rows * size)]
+  const grid = { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y }
+  const sides = { top: [], bottom: [], left: [], right: [] }
+  let shown = true
+  for (const text of document.querySelectorAll(selector)) {
+    const x = Number(text.getAttribute('x'))
+    const y = Number(text.getAttribute('y'))
+    const side = y < 0 ? 'top' : y > rows * size ? 'bottom' : x < 0 ? 'left' : x > cols * size ? 'right' : 'inside'
+    const index = side === 'top' || side === 'bottom' ? Math.floor(x / size) : Math.floor(y / size)
+    ;(sides[side] = sides[side] || []).push([index, text.textContent])
+    // On screen: inside the board's box, which clips the board, and wholly outside the grid on its own side.
+    const r = text.getBoundingClientRect()
+    if (!(r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top - 3 && r.bottom <= box.bottom + 3)) shown = false
+    const beyond = { top: r.bottom <= grid.top, bottom: r.top >= grid.bottom, left: r.right <= grid.left, right: r.left >= grid.right }[side]
+    if (!beyond) shown = false
+  }
+  const group = document.getElementById(groupId)
+  return {
+    ...Object.fromEntries(Object.entries(sides).map(([side, list]) => [side, list.sort((a, b) => a[0] - b[0]).map(([, text]) => text)])),
+    shown,
+    r1c1: group && [group.getAttribute(rowAttr), group.getAttribute(colAttr)],
+    rows,
+    cols
+  }
+}, [LABELS, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR])
+
+// SudokuPad's own labels, turned on by its setting: each row and column it labels, by its index in the grid, and its text.
+export const sudokupadLabels = (p) => p.evaluate(async (selector) => {
+  Framework.setSetting('labelrowscols', true)
+  const group = await new Promise((resolve) => {
+    const look = () => document.querySelector(`${selector} text`) ? resolve(document.querySelector(selector)) : window.requestAnimationFrame(look)
+    look()
+  })
+  const size = Framework.app.svgRenderer.constructor.CellSize
+  // Read off the attributes, since a box is empty while the group is hidden: a row label's y and a column label's x fall inside its row or column.
+  const at = (cls, axis) => [...group.querySelectorAll(`text.${cls}`)].map((t) => [Math.floor(Number(t.getAttribute(axis)) / size), t.textContent])
+  return { rows: at('rowlabel', 'y'), cols: at('collabel', 'x'), display: window.getComputedStyle(group).display }
+}, SUDOKUPAD_LABELS)

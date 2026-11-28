@@ -7,6 +7,7 @@ name: Fuzz pull request
 on:
   pull_request:
     paths:
+      - adjustable-grid-labels.user.js
       - auto-rules-resizer.user.js
       - color-by-digit.user.js
       - dark-page.user.js

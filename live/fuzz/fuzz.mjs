@@ -1,4 +1,4 @@
-// The fuzz on real SudokuPad: opens a page of `live/page.mjs` (on the puzzle a list names) with all six scripts installed the way a userscript manager does (at
+// The fuzz on real SudokuPad: opens a page of `live/page.mjs` (on the puzzle a list names) with every SudokuPad script installed the way a userscript manager does (at
 // DOMContentLoaded of every load, so a reload keeps them), gives the engine (`engine.mjs`) a page of its own for every action list, and reads the crash
 // signals (`signals.mjs`) from it. Each list names its puzzle (`puzzle-set.mjs`, #679). Not a check itself.
 import { setTimeout as sleep } from 'node:timers/promises'

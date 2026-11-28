@@ -45,7 +45,8 @@ hosting) in `docs/research/tooling/`, and the site's own mockups in `docs/resear
 - `docs/research/large-puzzle-ui-right-drag.md` — SudokuPad's "Test Large Puzzle UI" takes the right-button drag (2026-11-07). Why
   no feature relies on a right-drag (ruled; `AGENTS.md`).
 - `docs/research/sudokupad-row-col-labels.md` — SudokuPad's Show Row/Col Labels (2026-11-28). What it draws, which cell it
-  calls 1 (`getMinMaxRC`), and the Penpa UI's four-sided labels; read for Adjustable Grid Labels (#1264).
+  calls 1 (`getMinMaxRC`), and the Penpa UI's four-sided labels; read for Adjustable Grid Labels (#1264), then run live for #1266:
+  label 1, the labels' color and margin, a script's own group through a puzzle load, and the rule that hides them.
 - `docs/research/pen-reload-color.md` — A quick reload brings pen strokes back in color 1 (#681). Verdict: SudokuPad does it
   alone; no script changes the color.
 - `docs/research/sudokubank-to-sudokupad.md` — SudokuBank to SudokuPad: is a translator feasible? (2026-11-03). Dropped by Chris's
@@ -61,8 +62,13 @@ and `docs/research/settings-dialog-version-screenshot.mjs`.
 
 ## Per script
 
-The six micro-interaction polish notes (No Tab Letters' under UI Tweaks) are one pass of 2026-11-08 over every script: read them
+The six micro-interaction polish notes (No Tab Letters' under UI Tweaks) are one pass of 2026-11-08 over every script of the time: read them
 together.
+
+### Adjustable Grid Labels
+
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs` — Takes the site's two slides (#1266): a plain 9x9 and
+  an 11x11 with an outer ring, each numbered on all four sides.
 
 ### Auto Rules Resizer
 
@@ -192,6 +198,8 @@ Includes No Tab Letters, once its own script.
 The site and the README link these by raw GitHub address on `main`, and Netlify's copy lags, so a moved picture breaks a page.
 Every path:
 
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-ring.png`
 - `docs/research/auto-rules-resizer/auto-rules-resizer.png`
 - `docs/research/color-by-digit/color-by-digit-dialog-annotated.png`
 - `docs/research/color-by-digit/color-by-digit-slide-1-start.png`

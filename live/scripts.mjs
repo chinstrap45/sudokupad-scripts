@@ -23,6 +23,8 @@ export const DARK_PAGE_STYLE = '#dark-page-style'
 export const UI_TWEAKS_DIALOG = '#ui-tweaks-dialog'
 const UI_TWEAKS_STYLE = '#ui-tweaks-style'
 export const AUTO_RULES_RESIZER_STYLE = '#auto-rules-resizer-style'
+export const GRID_LABELS_STYLE = '#adjustable-grid-labels-style'
+export const GRID_LABELS = '#adjustable-grid-labels text'
 // Color by Digit's aria-label, `Color by Digit: ` and then the mode's word, and the mode read back off the label.
 const LABEL_PREFIX = 'Color by Digit: '
 export const modeLabel = (mode) => `${LABEL_PREFIX}${mode}`
@@ -158,6 +160,24 @@ export const SCRIPTS = [
     ready: (p) => p.locator(TEXT_ANYWHERE_BUTTON).waitFor({ state: 'attached' }),
     control: (p) => p.locator(TEXT_ANYWHERE_BUTTON).waitFor({ state: 'visible' }),
     act: (p) => placeNote(p, [2.5, 2.5], '15')
+  },
+  {
+    name: 'Adjustable Grid Labels',
+    file: 'adjustable-grid-labels.user.js',
+    style: GRID_LABELS_STYLE,
+    ready: (p) => p.locator(GRID_LABELS).first().waitFor({ state: 'attached' }),
+    // It has no button or settings entry yet (#1267): its labels are what shows.
+    control: (p) => p.locator(GRID_LABELS).first().waitFor({ state: 'visible' }),
+    // The recorded 9x9 is numbered 1 to 9 on each of the four sides, and SudokuPad's own labels, turned on, stay hidden.
+    act: async (p) => {
+      const nine = DIGITS.slice(0, 9).split('')
+      assert.equal(await settle(() => p.locator(GRID_LABELS).count(), 36), 36, 'nine labels on each of four sides')
+      const all = await p.locator(GRID_LABELS).allTextContents()
+      for (let side = 0; side < 4; side++) assert.deepEqual(all.slice(side * 9, side * 9 + 9), nine, `side ${side}`)
+      await p.evaluate(() => Framework.setSetting('labelrowscols', true))
+      await p.locator('#labels-rowcol text').first().waitFor({ state: 'attached' })
+      assert.equal(await p.locator('#labels-rowcol').evaluate((g) => window.getComputedStyle(g).display), 'none', 'SudokuPad\'s labels are hidden')
+    }
   }
 ]
 

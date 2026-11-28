@@ -205,5 +205,23 @@
         "caption": "After: what the note shows. Click a checklist box to tick it."
       }
     ]
+  },
+  "adjustable-grid-labels": {
+    "name": "Adjustable Grid Labels",
+    "dir": "docs/research/adjustable-grid-labels/",
+    "width": 680,
+    "height": 680,
+    "slides": [
+      {
+        "picture": "adjustable-grid-labels-slide-1-plain.png",
+        "alt": "A 9x9 sudoku numbered 1 to 9 along the top and the bottom and down the left and the right of the grid",
+        "caption": "Numbers on all four sides"
+      },
+      {
+        "picture": "adjustable-grid-labels-slide-2-ring.png",
+        "alt": "An 11 by 11 grid with a ring of clue cells around a 9x9 sudoku, numbered on all four sides: the sudoku's rows and columns are 1 to 9, the ring's first row and column 0 and its last 10",
+        "caption": "A ring round the sudoku: 0 before 1, 10 after 9"
+      }
+    ]
   }
 }

@@ -112,6 +112,15 @@ export const PLANTS = [
     find: 'cell.renderContent(true)',
     replace: 'cell.renderContents(true)',
     expect: /renderContents/
+  },
+  {
+    id: 'labels-off-on-non-square',
+    file: 'adjustable-grid-labels.user.js',
+    kind: 'crash',
+    bug: 'Adjustable Grid Labels takes a grid that is not square for a broken SudokuPad, so the 6x8 puzzle turns its labels off with a skip line',
+    find: 'if (!Number.isInteger(rows) || !Number.isInteger(cols))',
+    replace: 'if (rows !== cols)',
+    expect: /labels skipped because SudokuPad changed: Error: SudokuPad's puzzle has no grid size/
   }
 ]
 

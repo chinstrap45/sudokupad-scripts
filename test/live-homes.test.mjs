@@ -45,7 +45,7 @@ test('Color by Digit\'s profiles suite drags rows and types names through its fi
   assert.match(suite, /\btypeProfileName\b/)
 })
 
-// The top-level suites (live/*.live.mjs), whose tests run the attacks of #590 and #628 with all six scripts on one page.
+// The top-level suites (live/*.live.mjs), whose tests run the attacks of #590 and #628 with every SudokuPad script on one page.
 const topLevelSuites = liveFiles.filter((file) => /^live\/[^/]+\.live\.mjs$/.test(file))
 const attackNumbers = (file) => [...read(file).matchAll(/\bit\(['`]attack (\d+):/g)].map((m) => Number(m[1]))
 
