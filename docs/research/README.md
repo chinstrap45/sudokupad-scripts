@@ -141,6 +141,8 @@ The script was Draw Tool, then Text Annotation (`GLOSSARY.md`).
   formatting follows.
 - `docs/research/text-anywhere/gdc-notes-vs-text-anywhere.md` — gdc's Puzzle Notes versus Text Anywhere (2026-11-08). What else
   would replace gdc's notes extension.
+- `docs/research/text-anywhere/live-test-overlap-audit.md` — Which of Text Anywhere's 509 live tests check the same thing twice (#1279,
+  2026-11-28). Verdict: 25 proposed for removal or merging (6 sure), saving about 20 s of a 129 s run; nothing deleted, Chris rules first.
 - `docs/research/text-anywhere/clear-all-live-timeouts.md` — Clear all's live tests timing out under load (#1087, 2026-11-22). The wait
   that times out follows a missed press at the point `buttonOverBoard` read; with `stable` the file passed 13 of 13 under load, not
   checked at load 50.
