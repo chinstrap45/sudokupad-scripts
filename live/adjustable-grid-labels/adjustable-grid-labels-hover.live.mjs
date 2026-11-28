@@ -3,16 +3,14 @@
 // with the pointer and gone off the grid, none with the labels or a side off, the normal and the Dark Page fill, and a press still selecting the cell.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { gridPoint, mouseDrag } from '../board.mjs'
 import { openWith, scriptSource, useBrowser } from '../session.mjs'
 import { collectWarnings } from '../page.mjs'
 import { readUntil } from '../settle.mjs'
-import { DIALOG, GROUP_ID, LABELS, R1C1_ROW_ATTR } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, GROUP_ID, LABELS, MENU, openMenu, R1C1_ROW_ATTR } from './adjustable-grid-labels-fixtures.mjs'
 
 const FILE = 'adjustable-grid-labels.user.js'
 const DARK_PAGE = 'dark-page.user.js'
-const NAME = 'Adjustable Grid Labels'
 const BANDS = `#${GROUP_ID} rect.adjustable-grid-labels-band`
 const browser = useBrowser()
 
@@ -29,7 +27,6 @@ const bands = (p) => p.evaluate((selector) => {
 const hoverCell = async (p, row, col) => p.mouse.move(...await gridPoint(p, [row + 0.5, col + 0.5]))
 const cellSize = (p) => p.evaluate(() => Framework.app.svgRenderer.constructor.CellSize)
 const bandsAre = (p, count) => readUntil(() => bands(p), (found) => found.length === count)
-const field = (p, name) => p.locator(`${DIALOG} [data-setting="${name}"]`)
 
 describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
   let context, p, errors
@@ -62,8 +59,8 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       }
       await hoverCell(p, 5, 6)
       const moved = await readUntil(() => bands(p), (list) => list.length === 4 && list.find((b) => b.side === 'top').x !== found.find((b) => b.side === 'top').x)
-      assert.equal(moved.find((b) => b.side === 'top').x - found.find((b) => b.side === 'top').x, 3 * size)
-      assert.equal(moved.find((b) => b.side === 'left').y - found.find((b) => b.side === 'left').y, 3 * size)
+      assert.ok(Math.abs(moved.find((b) => b.side === 'top').x - found.find((b) => b.side === 'top').x - 3 * size) < 1e-6)
+      assert.ok(Math.abs(moved.find((b) => b.side === 'left').y - found.find((b) => b.side === 'left').y - 3 * size) < 1e-6)
     })
 
     it('the bands are drawn above the label band and behind the numbers, in the labels\' own group, and take no pointer', async () => {
@@ -128,9 +125,9 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
     })
 
     it('in pick mode the band still shows, and a pick keeps it on the same cell with the labels redrawn', async () => {
-      await openScriptDialog(p, NAME, DIALOG)
-      await dialogButton(p, 'Pick r1c1').click()
-      await p.locator(DIALOG).waitFor({ state: 'detached' })
+      await openMenu(p)
+      await p.locator(`${MENU} [data-act="pick"]`).click()
+      await p.locator(MENU).waitFor({ state: 'detached' })
       await hoverCell(p, 3, 4)
       const before = await bandsAre(p, 4)
       await p.mouse.down()
@@ -142,17 +139,15 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
     })
 
     it('a side turned off has no band, and with Show labels off there is none at all, the listeners gone', async () => {
-      await openScriptDialog(p, NAME, DIALOG)
-      await field(p, 'top').uncheck()
-      await field(p, 'left').uncheck()
-      await closeDialogWith(p, 'Save', DIALOG)
+      await openMenu(p)
+      await p.locator(`${MENU} [data-side="top"]`).click()
+      await p.locator(`${MENU} [data-side="left"]`).click()
+      await p.keyboard.press('Escape')
       await readUntil(() => p.locator(LABELS).count(), (count) => count === 18)
       await hoverCell(p, 2, 3)
       const found = await bandsAre(p, 2)
       assert.deepEqual(found.map((b) => b.side), ['bottom', 'right'])
-      await openScriptDialog(p, NAME, DIALOG)
-      await field(p, 'show').uncheck()
-      await closeDialogWith(p, 'Save', DIALOG)
+      await p.locator(BUTTON).click()
       await p.locator(`#${GROUP_ID}`).waitFor({ state: 'detached' })
       // The script's pointer listener reads the board's element; no read means it is not listening.
       await p.evaluate(() => {
