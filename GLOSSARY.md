@@ -224,6 +224,21 @@ Behavior: the README's script notes.
 - **UI Tweaks** — the script `ui-tweaks.user.js`. Six **options** in one dialog: Tab never switches to letters, Hide the Select
   button, Wrap buttons, Right-drag pans only when zoomed in (about **Large Puzzle UI**), Mouse wheel changes mode and the **Digit pad size**.
 
+## Adjustable Grid Labels
+
+Behavior: `docs/adjustable-grid-labels.md`.
+
+- **Adjustable Grid Labels** — the script `adjustable-grid-labels.user.js`, which draws the **labels**.
+- **label** — a row's or column's number that Adjustable Grid Labels draws outside the grid: row labels on the left and the right,
+  column labels along the top and the bottom. The **r1c1 cell**'s row and column are 1. SudokuPad's own are **SudokuPad's labels**.
+- **label group** — the `<g id="adjustable-grid-labels">` in the board SVG that holds the **labels** and names the **r1c1 cell** in two
+  attributes, for other programs to read.
+- **outer ring** — the cells of a grid outside its sudoku, such as an 11x11 whose regions cover the inner 9x9.
+- **r1c1 cell** — the cell whose row and column are labelled 1. Before any pick it is where **SudokuPad's labels** put 1: the first
+  row and column of `getMinMaxRC()`.
+- **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting (`#labels-rowcol`), on the top and the left only,
+  which Adjustable Grid Labels hides while its **labels** show.
+
 ## Co-op room (parked)
 
 Charted on the map "a co-op room for any SudokuPad link" (#1159) and parked there (Chris, 2026-11-28) after its mockup: a shared grid

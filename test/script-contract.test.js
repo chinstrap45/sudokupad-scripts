@@ -36,8 +36,13 @@ for (const file of scriptFiles()) {
   })
 }
 
+// A script whose settings dialog is still to come, with the ticket that adds it, which removes its line here. Its settings tests are skipped
+// until then; with no saved settings it reads nothing at startup, so a planted throw from getData does not reach its start either.
+const SETTINGS_LATER = { 'adjustable-grid-labels.user.js': '#1267' }
+
 for (const file of scriptFiles()) {
   const id = file.replace(/\.user\.js$/, '')
+  const settingsLater = SETTINGS_LATER[file] ? { skip: `its settings come in ${SETTINGS_LATER[file]}` } : {}
   const guard = guardId(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))
   const { VERSION, FEATURES } = require(`../${file}`)
 
@@ -60,6 +65,7 @@ for (const file of scriptFiles()) {
   test(`${id}: the settings feature's label is "settings", and every label is plain lowercase`, () => {
     // Tab is a key's name, Restart a button's and Text Anywhere the script's own, so only those keep a capital.
     for (const [name, { label }] of Object.entries(FEATURES)) assert.match(label.replace(/\b(?:Tab|Restart|Text Anywhere)\b/g, ''), /^[a-z ]+$/, `${name}: ${label}`)
+    if (SETTINGS_LATER[file]) return assert.equal(FEATURES.settings || FEATURES.editor, undefined, `${id} has its settings now: take it out of SETTINGS_LATER`)
     const settings = FEATURES.settings || FEATURES.editor
     assert.ok(settings, `${id} has no settings feature (keyed settings or editor)`)
     assert.equal(settings.label, 'settings')
@@ -77,7 +83,7 @@ for (const file of scriptFiles()) {
   })
 
   // The settings wiring rule (lib/settings-dialog.js): the settings feature never needs getApp.
-  test(`${id}: a Framework without getApp but with every settings call still gets the settings entry`, () => {
+  test(`${id}: a Framework without getApp but with every settings call still gets the settings entry`, settingsLater, () => {
     const added = []
     const framework = {
       addSetting: (setting) => added.push(setting.name),
@@ -93,7 +99,7 @@ for (const file of scriptFiles()) {
     assert.deepEqual(warnings.filter((warning) => warning.includes(' startup ')), [])
   })
 
-  test(`${id}: a start that throws is reported once under the script's name`, async () => {
+  test(`${id}: a start that throws is reported once under the script's name`, settingsLater, async () => {
     const framework = {
       getApp: () => Promise.resolve({}),
       // Every script's probe reads it, so the throw comes from inside the script's start.

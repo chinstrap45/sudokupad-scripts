@@ -20,14 +20,15 @@ const NEW_FILE = 'text-anywhere.user.js'
 const LAST_OLD_COPY = 'https://raw.githubusercontent.com/caneff/sudokupad-scripts/fa98fe11d52325f58eac8fe72ce5fd609c1c6f23/draw-tool.user.js'
 const UPDATE_MS = 30000
 // Whether git shows the file on main: only a file that is not there may answer 404 at RAW, so a wrong RAW address cannot pass every file as a fresh install.
-// Only git's own "path does not exist in 'origin/main'" answers no; no git, no origin/main or any other failure throws and fails the test.
+// Only git's own answers that the path is not in origin/main mean no: "does not exist in 'origin/main'", or, for a file this checkout has,
+// "exists on disk, but not in 'origin/main'". No git, no origin/main or any other failure throws and fails the test.
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
 const onMain = (file) => {
   try {
     execFileSync('git', ['cat-file', '-e', `origin/main:${file}`], { cwd: REPO, stdio: 'pipe' })
     return true
   } catch (e) {
-    if (e.status === 128 && /does not exist in 'origin\/main'/.test(String(e.stderr))) return false
+    if (e.status === 128 && /(?:does not exist|exists on disk, but not) in 'origin\/main'/.test(String(e.stderr))) return false
     throw new Error(`could not ask git whether origin/main has ${file}: ${e.message}`)
   }
 }

@@ -1,0 +1,48 @@
+// Takes the site's two slides of Adjustable Grid Labels, each the board alone:
+// - adjustable-grid-labels-slide-1-plain.png: the classic 9x9, numbered 1 to 9 on all four sides;
+// - adjustable-grid-labels-slide-2-ring.png: an 11x11 whose regions cover the inner 9x9, so label 1 is on the sudoku's first row and
+//   column, as SudokuPad's own labels put it, and the ring reads 0 and 10.
+// Served from the live suite's recording (live/README.md § The recording), so it costs no request to sudokupad.app.
+// Run from the repo root: node docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs
+/* global Framework */
+import { chromium } from 'playwright'
+import { gotoPuzzle, newPage, startPuzzle, VIEWPORT } from '../../../live/page.mjs'
+import { installAtIdle } from '../../../live/session.mjs'
+import { CLASSIC_GIVENS, puzzleData, puzzleIdFor } from '../../../live/puzzles.mjs'
+import { RING, LABELS } from '../../../live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs'
+
+const slide = (name) => new URL(`./adjustable-grid-labels-slide-${name}.png`, import.meta.url).pathname
+// A few givens in the sudoku, and clue digits in the ring, as a puzzle with an outer ring has.
+const RING_GIVENS = { '1,1': 5, '2,4': 3, '3,8': 7, '5,2': 1, '5,6': 9, '7,3': 4, '8,9': 2, '9,7': 6, '0,3': 8, '0,7': 2, '4,0': 6, '10,5': 1, '6,10': 3 }
+const PICTURED = [
+  ['1-plain', puzzleData({ id: 'labels-picture-plain', givens: CLASSIC_GIVENS, metadata: { title: 'labels picture plain' } })],
+  ['2-ring', {
+    ...RING,
+    id: 'labels-picture-ring',
+    cells: RING.cells.map((row, r) => row.map((cell, c) => (RING_GIVENS[`${r},${c}`] ? { value: RING_GIVENS[`${r},${c}`] } : cell)))
+  }]
+]
+
+const SIDE = 680
+
+const browser = await chromium.launch()
+try {
+  const context = await browser.newContext({ viewport: VIEWPORT })
+  const { p, errors } = await newPage(context)
+  // SudokuPad loads Tag Manager again on a second puzzle in a tab, and the recording's abort of it is a page error (live/puzzles.mjs installAll).
+  await p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
+  await installAtIdle(p, ['adjustable-grid-labels.user.js'])
+  await gotoPuzzle(p)
+  for (const [name, data] of PICTURED) {
+    await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, data), { waitUntil: 'load' })
+    await startPuzzle(p)
+    await p.locator(LABELS).first().waitFor({ state: 'visible' })
+    await p.evaluate(() => Framework.app.deselect())
+    // One square of SIDE pixels centred on the board, so both slides are one size though the 9x9's board is narrower.
+    const box = await p.locator('#svgrenderer').boundingBox()
+    await p.screenshot({ path: slide(name), clip: { x: box.x + box.width / 2 - SIDE / 2, y: box.y + box.height / 2 - SIDE / 2, width: SIDE, height: SIDE } })
+  }
+  if (errors.length) throw new Error(errors.join('\n'))
+} finally {
+  await browser.close()
+}
