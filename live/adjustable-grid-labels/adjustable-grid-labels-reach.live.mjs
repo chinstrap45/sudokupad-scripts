@@ -4,11 +4,10 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
-import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
+import { installAll, loadInPlace, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { puzzleData } from '../puzzles.mjs'
 import { DIALOG, LABELS, PLAIN } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
