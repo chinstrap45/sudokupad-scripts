@@ -208,6 +208,11 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   body of 1000 or more characters becomes a short link that anyone can read back. Read from 0.616.0, some run; the probe is
   `docs/research/setter-hints/what-a-puzzle-link-can-carry-probe.mjs`.
 
+- `docs/research/co-op-room/other-ways-to-a-room.md` — Every way to a co-op room besides a Tampermonkey script (#1175,
+  2026-11-28). Verdict: a SudokuPad user plugin added by one pasted line or bookmarklet click runs on every later load with no
+  extension; the Project 9x9 frame API mirrors every entry out but writes only digits in; SudokuPad's own scripts boot on another
+  origin, but the code is Sven's and not licensed for reuse. Read from 0.616.0, partly run with
+  `docs/research/co-op-room/other-ways-probe.mjs`.
 
 ## Tooling
 
