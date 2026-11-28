@@ -1,7 +1,7 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { LOAD_MS, puzzleUrl, routeSudokuPad, START } from './cache.mjs'
+import { LOAD_MS, puzzleUrl, routeLiveSudokuPad, routeSudokuPad, START } from './cache.mjs'
 import { guardId } from '../sync-lib.js'
 import { SCRIPT_FILES, scriptSource } from './session.mjs'
 import { settle } from './settle.mjs'
@@ -51,12 +51,24 @@ export const collectPageErrors = (page, errors) => {
   page.on('pageerror', (e) => errors.push(e?.stack || String(e)))
 }
 
-export async function newPage (context, { expectedSkips } = {}) {
+// Turns SudokuPad's peeking Sven off on every later page of `target` (a page or a context): it plants `hidesvenpeek` in the settings blob
+// SudokuPad itself saves (`Framework.setData('settings')`, the `svencodes_settings` key), before the page's scripts run, so the setting is
+// there on a load, a reload and a second page, as it is after a user ticks it. A visual check never carries the mascot (live/README.md § Peeking Sven).
+export const hideSvenPeek = (target) => target.addInitScript(() => {
+  if (window.location.hostname !== 'sudokupad.app') return
+  let settings = {}
+  try { settings = JSON.parse(window.localStorage.getItem('svencodes_settings')) || {} } catch { /* an unreadable blob is replaced */ }
+  window.localStorage.setItem('svencodes_settings', JSON.stringify({ ...settings, hidesvenpeek: true }))
+})
+
+// `live` loads from sudokupad.app instead of the recording (the page of `npm run look -- --url`).
+export async function newPage (context, { expectedSkips, live = false } = {}) {
   const errors = []
   const p = await context.newPage()
+  await hideSvenPeek(p)
   collectPageErrors(p, errors)
   collectSkipLines(p, errors, expectedSkips)
-  await routeSudokuPad(p)
+  await (live ? routeLiveSudokuPad(p) : routeSudokuPad(p))
   return { p, errors }
 }
 
@@ -69,7 +81,7 @@ export const captureConsoleErrors = (page, errors) => {
   })
 }
 
-export const gotoPuzzle = (p) => p.goto(PUZZLE_URL, { waitUntil: 'load', timeout: LOAD_MS })
+export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'load', timeout: LOAD_MS })
 
 // Opens a context (1200x900 unless `contextOptions` say otherwise) with one page on the puzzle, served from the
 // recording, and no script. `seed(p, errors)` runs before the page loads, for init scripts and listeners that must see the load.

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
 import { chromium } from 'playwright'
-import { gotoPuzzle, MODES, newPage, startPuzzle, VIEWPORT } from './page.mjs'
+import { gotoPuzzle, hideSvenPeek, MODES, newPage, startPuzzle, VIEWPORT } from './page.mjs'
 import { publishedScriptFiles, scriptFiles } from '../sync-lib.js'
 
 const ROOT = new URL('../', import.meta.url)
@@ -36,8 +36,12 @@ export function useBrowser (launchOptions) {
 }
 
 // Launches a Chromium context that keeps its profile in `profileDir` (the cache and storage a second launch finds again), for a check
-// of what a script keeps between browser sessions. The caller closes it.
-export const launchPersistent = (profileDir, options) => chromium.launchPersistentContext(profileDir, options)
+// of what a script keeps between browser sessions. Every page of it has peeking Sven off. The caller closes it.
+export async function launchPersistent (profileDir, options) {
+  const context = await chromium.launchPersistentContext(profileDir, options)
+  await hideSvenPeek(context)
+  return context
+}
 
 // A script is a file name from SCRIPT_FILES, or `{ code }` for text of the test's own, such as a script with a break planted.
 const codeOf = (script) => typeof script === 'string' ? scriptSource(script) : script.code
@@ -78,14 +82,15 @@ async function startWith (p, codes, { mode, afterStart }) {
 
 // Opens a page of `context` on the puzzle, served from the recording, and gets it past Start Puzzle with `scripts` injected at
 // `mode` (after Start Puzzle unless it says otherwise). `seed(p, errors)` runs before the page loads, for init scripts and listeners
-// that must see the load; `expectedSkips` declares the skip lines the suite plants (`newPage`). Returns `{ p, errors }`.
-export async function addPage (context, scripts, { mode = 'after-start', seed, expectedSkips, afterStart } = {}) {
+// that must see the load; `expectedSkips` declares the skip lines the suite plants (`newPage`). `url` opens that puzzle on sudokupad.app
+// itself instead of the recording: one page load, for a one-off look (`npm run look -- --url`), never a suite. Returns `{ p, errors }`.
+export async function addPage (context, scripts, { mode = 'after-start', seed, expectedSkips, afterStart, url } = {}) {
   checkMode(mode)
   const codes = scripts.map(codeOf)
-  const { p, errors } = await newPage(context, { expectedSkips })
+  const { p, errors } = await newPage(context, { expectedSkips, live: url !== undefined })
   if (seed) await seed(p, errors)
   if (mode === 'document-idle') await injectAtIdle(p, codes)
-  await gotoPuzzle(p)
+  await gotoPuzzle(p, url)
   await startWith(p, codes, { mode, afterStart })
   return { p, errors }
 }

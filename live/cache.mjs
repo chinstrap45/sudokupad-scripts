@@ -306,6 +306,10 @@ let ready
 // match different URLs), then any sudokupad.app document rewritten to the
 // recorded puzzle's URL (one page document serves every path; the page keeps its own location), then the
 // recording, then the abort of whatever it lacks.
+// The routes for a page that loads a puzzle from the live site (`npm run look -- --url`): the trackers and the solve counter are
+// stubbed as in a replay, and every other request goes out to sudokupad.app.
+export const routeLiveSudokuPad = (target) => routeStubs(target)
+
 export async function routeSudokuPad (target) {
   ready ??= ensureRecording({ env: process.env, home: homedir(), ppid: process.ppid, record, checkVersion, warn: console.error })
   const file = await ready

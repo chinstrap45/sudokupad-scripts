@@ -16,6 +16,7 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
 The rule is `AGENTS.md`'s (Chris, 2026-11-06). The pictures it retakes are the site pictures that show the change, with their scripts
 (`docs/research/<script name>/*-screenshot.mjs` or `docs/research/site/*-screenshot.mjs` that write a picture `site/` links).
 
+- A picture's page is opened through the harness (`live/README.md` § Peeking Sven), which turns the peeking mascot off; a script that hand-rolls its page has Sven in the picture.
 - After retaking a picture, run `node tag-pictures.js`: it rewrites every picture's address in `site/` to
   `raw.githubusercontent.com/.../main/pictures/<tag>/<file>`, `<tag>` being the file's blob hash, and writes the copy at
   `pictures/<tag>/<file>` (the old copy goes). `test/site.test.js` fails until you do. README pictures, if added, follow the same rule.

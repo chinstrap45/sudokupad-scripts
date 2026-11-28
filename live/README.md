@@ -100,18 +100,27 @@ sample rules by "Tester"), selects a tool, then runs a snippet and/or takes a sc
 | --- | --- |
 | `--scripts a,b` | scripts to install, by file name with or without `.user.js`; default all |
 | `--setting KEY=VALUE` | a saved setting planted before the page loads (repeatable); `KEY` is the script's own key (`PenColor_thickness`), `VALUE` the text it is saved as |
+| `--url URL` | open this puzzle (`https://sudokupad.app/<puzzle>`) from the live site, not the recording: one page load, never in bulk, so a one-off look at another puzzle needs no scratch script |
 | `--tool NAME` | the tool to select first, by its button (`#control-NAME`); default `normal` |
 | `--eval FILE` | a file holding a function body, run in the page; `return` the result, which prints as JSON (`null` when nothing is returned) |
 | `--screenshot PATH` | a picture of the page; with `--selector CSS`, of the first element it matches |
 
 At least one of `--eval` and `--screenshot` is required. Every skip line a script logs and every uncaught page error prints on stderr, one
 per line, as `skip or page error: ...`, also when the run fails. `--tool pen` needs `pen-tool-extras`. Relative paths are read from the directory you run it in. It replays the recording (`## The recording`) and never touches the network, even past the
-recording's day of age; with no recording it stops and says to run `npm run test:live:files -- live/startup.live.mjs`, which records one.
+recording's day of age (with `--url` it loads that one page from sudokupad.app and needs no recording); with no recording it stops and says to run `npm run test:live:files -- live/startup.live.mjs`, which records one.
 
 ```
 npm run look -- --scripts pen-tool-extras,text-anywhere --tool pen --screenshot out/pen.png
 npm run look -- --scripts dark-page --eval probe.js
 ```
+
+## Peeking Sven
+
+SudokuPad's peeking mascot is off on every page the harness opens (Chris, 2026-11-17 and 2026-11-28). `newPage` (so `openWith`, `addPage` and `openPage`) and `launchPersistent` call `hideSvenPeek`
+(`live/page.mjs`), which plants `hidesvenpeek` in the `svencodes_settings` blob SudokuPad itself saves, before the page's scripts run: it holds across a load, `reloadWith`, a second page of
+the context and a page the suite made with `context.newPage()` in a `launchPersistent` context. A suite, `npm run look` and a screenshot script under `docs/research/` that opens its page through the harness
+therefore sets nothing of its own. A page opened with a hand-rolled `browser.newContext()` and no harness helper has the mascot: `live/harness-sven-peek.live.mjs` fails when the harness stops turning it off.
+Open a SudokuPad page through the harness (`npm run look` for a one-off, else the helpers above), never a hand-rolled Playwright page.
 
 ## Errors and skip lines
 

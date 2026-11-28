@@ -7,7 +7,7 @@ const FILES = ['color-by-digit.user.js', 'pen-tool-extras.user.js', 'text-anywhe
 describe('parseArgs', () => {
   it('takes every script, no settings and the normal tool by default', () => {
     assert.deepEqual(parseArgs(['--screenshot', 'a.png'], FILES), {
-      scripts: FILES, settings: [], eval: undefined, screenshot: 'a.png', selector: undefined, tool: 'normal'
+      scripts: FILES, settings: [], eval: undefined, screenshot: 'a.png', selector: undefined, tool: 'normal', url: undefined
     })
   })
 
@@ -45,6 +45,21 @@ describe('parseArgs', () => {
   ]) {
     it(`refuses ${why}, ending with the usage`, () => {
       assert.throws(() => parseArgs(argv, FILES), (e) => message.test(e.message) && e.message.endsWith(USAGE))
+    })
+  }
+
+  it('takes a SudokuPad puzzle URL to open instead of the recorded puzzle', () => {
+    assert.equal(parseArgs(['--url', 'https://sudokupad.app/hba1a9t660', '--screenshot', 'a.png'], FILES).url, 'https://sudokupad.app/hba1a9t660')
+  })
+
+  for (const [why, url] of [
+    ['a URL on another site', 'https://example.com/hba1a9t660'],
+    ['SudokuPad over http', 'http://sudokupad.app/hba1a9t660'],
+    ['SudokuPad with no puzzle in it', 'https://sudokupad.app/'],
+    ['text that is no URL', 'hba1a9t660']
+  ]) {
+    it(`refuses --url given ${why}, ending with the usage`, () => {
+      assert.throws(() => parseArgs(['--url', url, '--eval', 's.js'], FILES), (e) => /--url wants a SudokuPad puzzle URL/.test(e.message) && e.message.endsWith(USAGE))
     })
   }
 

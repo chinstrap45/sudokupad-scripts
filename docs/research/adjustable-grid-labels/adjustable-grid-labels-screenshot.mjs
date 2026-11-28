@@ -51,11 +51,11 @@ try {
     await p.evaluate(() => Framework.app.deselect())
     await shoot(p, name)
   }
-  // The dialog over the 9x9, its choices saved first so the board shows them. Sven's peek is off, so he is not in the crop.
+  // The dialog over the 9x9, its choices saved first so the board shows them. Sven's peek is off on every page the harness opens.
   await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, PICTURED[0][1]), { waitUntil: 'load' })
   await startPuzzle(p)
   await p.locator(LABELS).first().waitFor({ state: 'visible' })
-  await p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
+  await p.evaluate(() => { Framework.app.deselect() })
   await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
   for (const side of ['bottom', 'right']) await p.locator(`${DIALOG} [data-setting="${side}"]`).uncheck()
   await p.locator(`${DIALOG} [data-setting="size"]`).fill('130')
@@ -69,7 +69,7 @@ try {
   await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, PICTURED[1][1]), { waitUntil: 'load' })
   await startPuzzle(p)
   await p.locator(LABELS).first().waitFor({ state: 'visible' })
-  await p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
+  await p.evaluate(() => { Framework.app.deselect() })
   await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
   await dialogButton(p, 'Pick r1c1').click()
   await p.locator('#adjustable-grid-labels-pick-line').waitFor({ state: 'visible' })
