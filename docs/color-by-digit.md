@@ -24,7 +24,9 @@ choose what it colors. You set the groups in the settings dialog.
   of only 0 shows 0. With a separate digit profile the button's chips in Digit and Both can show other digits (see the Cell and
   Digit pulldowns). Groups you saved before profiles existed become the active profile: the preload they match, else a new first
   profile named Custom, with the five preloads beside it.
-- **The profile menu** opens from the arrow box on the button, a right click on it, or a hold on it. It closes on Escape, a pick, the arrow, a resize, or the window losing focus, and a press anywhere outside it only closes it: the press and its click go no further, so they select no cell and draw nothing. Its top row is the mode's
+- **The profile menu** opens from the arrow box on the button, a right click on it, or a hold on it.
+  It closes on Escape, a pick, the arrow, a resize, or the window losing focus, and a press anywhere outside it only closes it: the press and
+  its click go no further, so they select no cell and draw nothing. Its top row is the mode's
   **Cell** and **Digit** checkboxes, the same ticks as the settings dialog's. A tick applies at once and keeps the menu open:
   while coloring is on, ticking Cell colors the grid and unticking it takes the active profile's group colors off, each one undo
   step that Undo and Redo move the ticks with; a Digit tick changes only the digit shades and makes no undo step. While coloring

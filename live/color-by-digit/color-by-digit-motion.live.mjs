@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ARROW, BUTTON, EDITOR, MENU, openSession, savedProfiles, SEED, openMenuOn, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { ARROW, BUTTON, EDITOR, MENU, openSession, savedProfiles, SEED, openMenuOn, openEditorOn, wordOn } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { closeDialogWith } from '../settings.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -102,18 +102,60 @@ describe('the profile menu\'s fade after a pick, injected after Start Puzzle', {
     assert.equal(seen.some((s) => s.closing), false)
   })
 
-  it('a press outside the menu closes it and goes no further, its click included, and a window blur closes it too', async () => {
+  const watchBody = (page) => page.evaluate(() => {
+    window.reached = []
+    for (const type of ['pointerdown', 'mousedown', 'click']) document.body.addEventListener(type, () => window.reached.push(type))
+  })
+  const reachedBody = (page) => page.evaluate(() => window.reached)
+  // A press with no click after it, as a pen or a keyboard activation leaves.
+  const pressOnBody = (page, button) => page.evaluate((b) => document.body.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: b, pointerType: 'mouse' })), button)
+  const clickOnBody = (page) => page.evaluate(() => {
+    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true })
+    document.body.dispatchEvent(click)
+    return click.defaultPrevented
+  })
+
+  it('a press outside the menu closes it and goes no further, its click included', async () => {
     await openMenuOn(p)
     // Bubble-phase listeners on the page's own body: a press the script cancels in the capture phase never reaches them.
-    await p.evaluate(() => {
-      window.reached = []
-      for (const type of ['pointerdown', 'mousedown', 'click']) document.body.addEventListener(type, () => window.reached.push(type))
-    })
+    await watchBody(p)
     await p.mouse.click(5, 5)
     await p.locator(MENU).waitFor({ state: 'detached' })
-    assert.deepEqual(await p.evaluate(() => window.reached), [], 'the outside press and its click reach nothing else')
+    assert.deepEqual(await reachedBody(p), [], 'the outside press and its click reach nothing else')
     await p.mouse.click(5, 5)
-    assert.deepEqual(await p.evaluate(() => window.reached.includes('click')), true, 'the next press is not swallowed')
+    assert.deepEqual(await reachedBody(p), ['pointerdown', 'mousedown', 'click'], 'the next press is not swallowed')
+  })
+
+  it('a click that never follows the outside press is not held for a later one: the next press clears the trap', async () => {
+    await openMenuOn(p)
+    await p.evaluate(() => { window.reached = [] })
+    await pressOnBody(p, 0)
+    await pressOnBody(p, 0)
+    assert.equal(await clickOnBody(p), false)
+    assert.deepEqual((await reachedBody(p)).filter((t) => t === 'click'), ['click'])
+  })
+
+  it('the swallowed click is cancelled, and a right press leaves its click alone', async () => {
+    await openMenuOn(p)
+    await pressOnBody(p, 0)
+    assert.equal(await clickOnBody(p), true, 'the outside press\'s click is cancelled')
+    await openMenuOn(p)
+    await p.evaluate(() => { window.reached = [] })
+    await pressOnBody(p, 2)
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    assert.equal(await clickOnBody(p), false)
+    assert.deepEqual((await reachedBody(p)).filter((t) => t === 'click'), ['click'], 'a right press arms no click trap')
+  })
+
+  it('a press on the mode button while the menu is open only closes the menu: the mode does not step', async () => {
+    await openMenuOn(p)
+    const before = await wordOn(p)
+    await p.locator(BUTTON).click({ position: { x: 4, y: 4 } })
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    assert.equal(await wordOn(p), before)
+  })
+
+  it('a window blur closes the menu', async () => {
     await openMenuOn(p)
     await p.evaluate(() => window.dispatchEvent(new window.Event('blur')))
     await p.locator(MENU).waitFor({ state: 'detached' })
