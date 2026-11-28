@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.15
+// @version      0.27.16
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.15'
+  const VERSION = '0.27.16'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1623,6 +1623,7 @@
   // <lib:bottom-row>
   // Generated from lib/bottom-row.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  /* global SUDOKUPAD_PURPLE */
   const BOTTOM_ROW = '.controls-aux'
   // SudokuPad's own rules make this row wrap and size its buttons in rem under a scale transform, so a cap in rem holds five a row at every window size, whichever script added which button. !important because an inline max-width on the row beats a stylesheet cap.
   const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
@@ -1631,18 +1632,18 @@
   const MIN_TARGET_PX = 24
   const ARROW_BOX_PX = 14
 
-  // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`. `purple` is its border and glyph.
-  function arrowBoxHtml (label, title, purple) {
+  // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`, in SudokuPad's purple.
+  function arrowBoxHtml (label, title) {
     return '<span data-role="menu" role="button" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
       'style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + 'px;height:' + ARROW_BOX_PX + 'px;' +
-      `border:1.5px solid ${purple};border-radius:3px;background:#fff;color:${purple};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
+      `border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
   }
 
   // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner.
   const arrowBoxCss = (arrow) => `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`
   /* eslint-enable no-unused-vars */
   // </lib:bottom-row>
-  const ARROW_BOX_HTML = arrowBoxHtml('Color by Digit profiles', 'Profiles', SUDOKUPAD_PURPLE)
+  const ARROW_BOX_HTML = arrowBoxHtml('Color by Digit profiles', 'Profiles')
   const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
 
   // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it.

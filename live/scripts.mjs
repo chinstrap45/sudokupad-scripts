@@ -169,6 +169,7 @@ export const SCRIPTS = [
   {
     name: 'Adjustable Grid Labels',
     file: 'adjustable-grid-labels.user.js',
+    button: GRID_LABELS_BUTTON,
     style: GRID_LABELS_STYLE,
     dialog: { owns: /^AdjustableGridLabels_/, editor: GRID_LABELS_DIALOG, key: 'AdjustableGridLabels_fontSize', saved: 130, enveloped: true, asDefault: 100, badKey: 'AdjustableGridLabels_top', bad: 'yes' },
     ready: (p) => p.locator(GRID_LABELS).first().waitFor({ state: 'attached' }),

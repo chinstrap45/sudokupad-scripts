@@ -79,7 +79,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 ### Adjustable Grid Labels
 
 - Numbers every row on the left and the right of the grid and every column along the top and the bottom, the bottom matching the
-  top and the right the left. Each side sits on a band, as Penpa's coordinates do: a light gray one, or a black one with white numbers
+  top and the right the left. Each side sits on a band, as Penpa's coordinates do: a light one, or a black one with white numbers
   while Dark Page is on. The numbers are bold, in Penpa's size, and take the board's text color unless you choose one. When a puzzle draws past the grid, each side's band and numbers sit just outside that drawing.
 - Row and column 1 are where SudokuPad's own labels would put them, read from SudokuPad each time the labels are drawn. On a puzzle
   with a ring of clue cells round the sudoku that is the sudoku's first row and column, unless a cage or a solution digit reaches

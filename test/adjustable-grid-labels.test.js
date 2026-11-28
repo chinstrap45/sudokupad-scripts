@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, BAND_PER_FONT, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -102,13 +102,9 @@ test('bandRects: a band for each side that is on, the grid\'s edge to `band` out
   assert.deepEqual(bandRects({ rows: 3, cols: 2 }, 64, { top: false, bottom: false, left: false, right: false }, 48), [])
 })
 
-test('the band is Penpa\'s 30px gutter against its 19px label', () => {
-  assert.equal(BAND_PER_FONT, 30 / 19)
-})
-
 test('buildCss: the band is light and the numbers the page\'s, or black and white on a Dark Page; a chosen color wins on both', () => {
   const css = (dark, color = '') => buildCss({ ...DEFAULT_SETTINGS, color }, dark)
-  assert.match(css(false), /#adjustable-grid-labels rect \{ fill: #f3f4f6; \}/)
+  assert.match(css(false), /#adjustable-grid-labels rect \{ fill: #e4e1d8; \}/)
   assert.match(css(false), /fill: currentColor;/)
   assert.match(css(true), /rect \{ fill: #000000; \}/)
   assert.match(css(true), /text \{[^}]*fill: #f3f4f6;/)

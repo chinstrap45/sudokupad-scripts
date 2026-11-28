@@ -17,7 +17,6 @@ const PENPA_SIZE = '32px'
 const browser = useBrowser()
 
 const field = (p, name) => p.locator(`${DIALOG} [data-setting="${name}"]`)
-const dialogButtonOf = (p, name) => p.locator(`${DIALOG} button`, { hasText: name })
 const openDialog = (p) => openScriptDialog(p, NAME, DIALOG)
 const sidesNow = async (p) => sidesOf(await readLabels(p))
 const sidesSettle = (p, want) => settle(() => sidesNow(p), want)
@@ -86,7 +85,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     await field(p, 'bold').uncheck()
     assert.equal((await look()).fill, first.page, 'the board waits for Save')
     await closeDialogWith(p, 'Save', DIALOG)
-    await settle(async () => (await look()).fill, 'rgb(21, 101, 192)')
+    assert.equal(await settle(async () => (await look()).fill, 'rgb(21, 101, 192)'), 'rgb(21, 101, 192)')
     assert.equal((await look()).weight, '400')
     assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_color', 'AdjustableGridLabels_bold'])
     await reloadWith(p, [FILE])
@@ -94,9 +93,24 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     assert.equal(await settle(async () => (await look()).fill, 'rgb(21, 101, 192)'), 'rgb(21, 101, 192)')
     await openDialog(p)
     assert.equal(await field(p, 'color').inputValue(), '#1565c0')
-    await dialogButtonOf(p, 'Page color').click()
+    await dialogButton(p, 'Default color').click()
     await closeDialogWith(p, 'Save', DIALOG)
-    assert.equal(await settle(async () => (await look()).fill, first.page), first.page, 'Page color unsets it')
+    assert.equal(await settle(async () => (await look()).fill, first.page), first.page, 'Default color unsets it')
+  })
+
+  it('a Dark Page style added to <html> after the labels drew turns the bands black and the numbers white, and removing it turns them back', async () => {
+    const fills = () => p.evaluate(() => ({ band: window.getComputedStyle(document.querySelector('#adjustable-grid-labels rect')).fill, number: window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fill }))
+    const normal = await fills()
+    assert.equal(normal.band, 'rgb(228, 225, 216)')
+    await p.evaluate(() => {
+      const style = document.createElement('style')
+      style.id = 'planted-dark-page'
+      style.textContent = 'body { --dark-page-color: #000000 }'
+      document.documentElement.appendChild(style)
+    })
+    assert.deepEqual(await settle(fills, { band: 'rgb(0, 0, 0)', number: 'rgb(243, 244, 246)' }), { band: 'rgb(0, 0, 0)', number: 'rgb(243, 244, 246)' })
+    await p.evaluate(() => document.getElementById('planted-dark-page').remove())
+    assert.deepEqual(await settle(fills, normal), normal)
   })
 
   it('Cancel changes nothing on the board or in storage', async () => {

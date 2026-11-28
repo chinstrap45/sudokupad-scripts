@@ -118,3 +118,36 @@ describe('Adjustable Grid Labels with a failing menu', () => {
     }
   })
 })
+
+describe('Adjustable Grid Labels with a failing button', () => {
+  const skip = /^adjustable-grid-labels: button skipped because SudokuPad changed:/
+  const withPlant = async (find, plant) => {
+    const code = scriptSource(FILE).replace(find, `${find}\n    ${plant}`)
+    const warned = []
+    const opened = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+    return { ...opened, warned }
+  }
+
+  it('a throw while installing takes the button away with a skip line, and the labels still draw', async () => {
+    const { context, p, errors, warned } = await withPlant('function installButton () {', 'throw new Error(\'planted\')')
+    try {
+      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      assert.equal(await p.locator(BUTTON).count(), 0)
+      assert.deepEqual(errors, [])
+      assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('a throw while the button shows the labels\' state takes the button away, and the labels still draw', async () => {
+    const { context, p, errors, warned } = await withPlant('const showButtonState = () => {', 'throw new Error(\'planted\')')
+    try {
+      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      assert.deepEqual(errors, [])
+      assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    } finally {
+      await context.close()
+    }
+  })
+})

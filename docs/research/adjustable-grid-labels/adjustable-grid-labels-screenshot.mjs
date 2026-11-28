@@ -1,4 +1,4 @@
-// Takes the site's five slides of Adjustable Grid Labels:
+// Takes the site's six slides of Adjustable Grid Labels:
 // - adjustable-grid-labels-slide-1-plain.png: the classic 9x9, numbered 1 to 9 on all four sides;
 // - adjustable-grid-labels-slide-2-ring.png: an 11x11 whose regions cover the inner 9x9, so label 1 is on the sudoku's first row and
 //   column, as SudokuPad's own labels put it, and the ring reads 0 and 10;

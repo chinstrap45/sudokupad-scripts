@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.3.0
+// @version      0.3.1
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.3.0'
+  const VERSION = '0.3.1'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -67,6 +67,7 @@
   // <lib:bottom-row>
   // Generated from lib/bottom-row.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  /* global SUDOKUPAD_PURPLE */
   const BOTTOM_ROW = '.controls-aux'
   // SudokuPad's own rules make this row wrap and size its buttons in rem under a scale transform, so a cap in rem holds five a row at every window size, whichever script added which button. !important because an inline max-width on the row beats a stylesheet cap.
   const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
@@ -75,11 +76,11 @@
   const MIN_TARGET_PX = 24
   const ARROW_BOX_PX = 14
 
-  // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`. `purple` is its border and glyph.
-  function arrowBoxHtml (label, title, purple) {
+  // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`, in SudokuPad's purple.
+  function arrowBoxHtml (label, title) {
     return '<span data-role="menu" role="button" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
       'style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + 'px;height:' + ARROW_BOX_PX + 'px;' +
-      `border:1.5px solid ${purple};border-radius:3px;background:#fff;color:${purple};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
+      `border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
   }
 
   // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner.
@@ -1304,9 +1305,9 @@
 
   // SVG text fills black unless told, so `currentColor` makes the labels the board's text color, which is what SudokuPad's labels
   // compute to. One rule hides SudokuPad's labels while these show; its setting is never changed.
-  // On a Dark Page the bands are black and the numbers white, and on any other page the bands a light gray (Penpa's: `#000` and `#f3f4f6` on its dark desk, `.ui-dark`);
-  // a chosen color sets the numbers on either.
-  const BAND_LIGHT = '#f3f4f6'
+  // Penpa's gutter behind its coordinates (penpa-edit docs/ui/desk.css, `.ui-coordinates-on` and `.ui-dark`): `#e4e1d8` on a normal page, and on its dark desk `#000`
+  // with numbers `#f3f4f6`. A chosen color sets the numbers on either.
+  const BAND_LIGHT = '#e4e1d8'
   const BAND_DARK = '#000000'
   const NUMBERS_ON_DARK = '#f3f4f6'
   const buildCss = ({ size, color, bold }, dark = false) => [
@@ -1320,6 +1321,8 @@
     document.getElementById(STYLE_ID)?.remove()
   }
 
+  // Dark Page's name for its page color on the body (dark-page.user.js; test/cross-script-names.test.js checks it against Dark Page's CSS).
+  const DARK_PAGE_COLOR_VAR = '--dark-page-color'
   const SIDE_NAMES = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' }
   const BUTTON_NAME = 'adjustablegridlabels'
   const BUTTON = `#control-${BUTTON_NAME}`
@@ -1369,7 +1372,7 @@
         'Framework.removeData': 'function'
       }
     },
-    // Pick r1c1 and Reset, pick mode and the saved picks: a failure in any of them costs the pick only, and the labels go on from SudokuPad's rule.
+    // The menu's Pick and Reset, pick mode and the saved picks: a failure in any of them costs the pick only, and the labels go on from SudokuPad's rule.
     pick: {
       label: 'pick',
       needs: {
@@ -1391,7 +1394,10 @@
         'Framework.removeData': 'function',
         'app.refreshControls': 'function'
       },
-      onSkip: () => closeMenu()
+      onSkip: () => {
+        closeMenu()
+        document.querySelector(BUTTON)?.remove()
+      }
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
@@ -1399,7 +1405,7 @@
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const ROW_CLASS = `${CLASS_PREFIX}row`
-  // The shared dialog's footer buttons (lib/settings-dialog.js), whose rules the r1c1 row's buttons take, so a restyle of the footer reaches them.
+  // The shared dialog's footer buttons (lib/settings-dialog.js), whose rules the Color row's button takes, so a restyle of the footer reaches them.
   const FOOTER_BUTTON = `.dialog:has(#${DIALOG_ID}) .dialog-options button`
   const ROW_BUTTON = `#${DIALOG_ID} .${ROW_CLASS} button`
   // Every footer button rule but the Save button's own, moved onto the row's buttons.
@@ -1411,8 +1417,7 @@
     `#${DIALOG_ID} .${CLASS_PREFIX}option { display: flex !important; align-items: center; gap: 8px; margin: 10px 0; cursor: pointer; width: auto !important; text-align: left !important; }`,
     `#${DIALOG_ID} input[type=checkbox] { position: static !important; margin: 0 !important; flex: none; width: 18px !important; height: 18px !important; cursor: pointer; }`,
     `#${DIALOG_ID} .${ROW_CLASS} { display: flex; align-items: center; gap: 18px; margin: 10px 0; }`,
-    `#${DIALOG_ID} .${ROW_CLASS} .${CLASS_PREFIX}option { margin: 0; }`,
-    // One width for the rows' names, so the side boxes and the slider start in one column.
+    // One width for the rows' names, so the slider and the color input start in one column.
     `#${DIALOG_ID} .${CLASS_PREFIX}row-name { flex: none; width: 4.5em !important; margin: 0 !important; text-align: left !important; }`,
     `#${DIALOG_ID} .${ROW_CLASS} input[type=range] { flex: none; width: 180px !important; margin: 0 !important; }`,
     `#${DIALOG_ID} .${ROW_CLASS} input[type=color] { flex: none; width: 44px !important; height: 30px !important; margin: 0 !important; padding: 0 !important; cursor: pointer; }`,
@@ -1423,7 +1428,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, BAND_PER_FONT, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1434,8 +1439,7 @@
   let app
   const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
-  // Dark Page puts its page color on the body (`--dark-page-color`, dark-page.user.js); a page that color takes light text on is a dark one.
-  const DARK_PAGE_COLOR_VAR = '--dark-page-color'
+  // A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
   function darkPage () {
     const color = window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
     return color !== '' && parseColor(color) !== null && textColorFor(color) === LIGHT_TEXT
@@ -1634,7 +1638,7 @@
     `<input type="range" id="${SIZE_ID}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>` +
     // The button is the one way to unset the color: a color input has no empty value.
     `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${COLOR_ID}">Color</label>` +
-    `<input type="color" id="${COLOR_ID}" data-setting="color"><output data-readout="color"></output><button type="button" data-act="page-color">Page color</button></div>` +
+    `<input type="color" id="${COLOR_ID}" data-setting="color"><output data-readout="color"></output><button type="button" data-act="default-color">Default color</button></div>` +
     checkbox('bold', 'Bold')
 
   function saveAndApply (next) {
@@ -1665,13 +1669,13 @@
           saveAndApply(pasted)
           SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = pasted[row.name]
-            drawDraft(row.name)
+            drawDraft[row.name]?.()
           })
         }
       },
       restore: () => SETTING_ROWS.forEach((row) => {
         draft[row.name] = DEFAULT_SETTINGS[row.name]
-        drawDraft(row.name)
+        drawDraft[row.name]?.()
       })
     })
     if (!body) return
@@ -1679,7 +1683,7 @@
     const field = (name) => body.querySelector(`[data-setting="${name}"]`)
     const readout = (name) => body.querySelector(`[data-readout="${name}"]`)
     // Show labels and the sides are the menu's, so the dialog has no field for them; a draft of theirs still saves.
-    const showDraft = {
+    const drawDraft = {
       size: () => {
         field('size').value = String(draft.size)
         readout('size').textContent = `${draft.size}%`
@@ -1687,28 +1691,29 @@
       color: () => {
         field('color').value = draft.color || pageTextColor()
         readout('color').textContent = draft.color || 'page text color'
-        body.querySelector('[data-act="page-color"]').disabled = !draft.color
+        body.querySelector('[data-act="default-color"]').disabled = !draft.color
       },
       bold: () => { field('bold').checked = draft.bold }
     }
-    const drawDraft = (name) => showDraft[name]?.()
-    SETTING_ROWS.forEach((row) => drawDraft(row.name))
+    SETTING_ROWS.forEach((row) => drawDraft[row.name]?.())
     body.addEventListener('click', settingsEntry.bind((event) => {
-      if (!event.target.closest('[data-act="page-color"]')) return
+      if (!event.target.closest('[data-act="default-color"]')) return
       draft.color = ''
-      drawDraft('color')
+      drawDraft.color()
     }))
     // `input` fires while the slider moves.
     body.addEventListener('input', settingsEntry.bind((event) => {
       const name = event.target.dataset.setting
       if (!name) return
       draft[name] = name === 'size' ? Number(event.target.value) : name === 'color' ? event.target.value : event.target.checked
-      drawDraft(name)
+      drawDraft[name]?.()
     }))
   }
 
   // The color input shows the page's text color while none is chosen: what the labels compute to.
+  // On a Dark Page the numbers are NUMBERS_ON_DARK, not the body's text. A body color that does not parse reads as black, the browser's own default.
   const pageTextColor = () => {
+    if (darkPage()) return NUMBERS_ON_DARK
     const rgb = parseColor(window.getComputedStyle(document.body).color)
     return rgb ? toHex(rgb) : '#000000'
   }
@@ -1724,7 +1729,7 @@
   const BOTTOM_ROW_STYLE_ID = `${CLASS_PREFIX}row`
   const MENU_BUTTON = `${MENU} button`
   const BUTTON_CSS = [
-    `${BUTTON}.${ON_CLASS} { background: rgb(106 27 154 / .16) !important; box-shadow: inset 0 0 0 2px ${SUDOKUPAD_PURPLE}; }`,
+    `${BUTTON}.${ON_CLASS} { background: color-mix(in srgb, ${SUDOKUPAD_PURPLE} 16%, transparent) !important; box-shadow: inset 0 0 0 2px ${SUDOKUPAD_PURPLE}; }`,
     `${BUTTON}.${PRESSED_CLASS} { ${PRESS_LAYER} !important; }`,
     arrowBoxCss(ARROW),
     `${MENU} { position: fixed; z-index: 10000; width: max-content; max-width: calc(100vw - 8px); box-sizing: border-box; padding: 8px 10px 6px; border-radius: 10px; background: #fff; color: #1d1b26; box-shadow: 0 10px 30px rgba(30, 20, 60, .28), 0 0 0 1px rgba(0, 0, 0, .08); font: 14px/1.2 sans-serif; text-align: left; user-select: none; }`,
@@ -1748,11 +1753,11 @@
   let menu = null
   // The open menu claims the press that would only close it (lib/press-claim.js).
   let releaseMenuPress = null
-  let removeMenuKey = null
+  let removeMenuListeners = null
 
   function closeMenu () {
-    removeMenuKey?.()
-    removeMenuKey = null
+    removeMenuListeners?.()
+    removeMenuListeners = null
     releaseMenuPress?.()
     releaseMenuPress = null
     menu?.remove()
@@ -1765,11 +1770,19 @@
     if (menu) menu.innerHTML = menuMarkup()
   }
 
+  // Above the button, its right edge a little past the button's. A side chip's refit resizes the window and can move the button, so a resize places the menu again.
+  function placeMenu () {
+    const element = document.querySelector(BUTTON)
+    if (!menu || !element) return
+    const rect = element.getBoundingClientRect()
+    const left = Math.min(Math.max(rect.right - menu.offsetWidth + 8, 4), window.innerWidth - menu.offsetWidth - 4)
+    menu.style.left = `${Math.max(left, 0)}px`
+    menu.style.top = `${Math.max(rect.top - menu.offsetHeight - 12, 4)}px`
+  }
+
   function openMenu () {
     closeMenu()
-    const element = document.querySelector(BUTTON)
-    if (!element) return
-    writeStyle(BUTTON_STYLE_ID, BUTTON_CSS)
+    if (!document.querySelector(BUTTON)) return
     menu = document.createElement('div')
     menu.id = MENU_ID
     menu.setAttribute('role', 'menu')
@@ -1782,12 +1795,17 @@
       event.stopImmediatePropagation()
       closeMenu()
     })
+    const onResize = button.bind(placeMenu)
+    const onBlur = button.bind(closeMenu)
     window.addEventListener('keydown', onKey, true)
-    removeMenuKey = () => window.removeEventListener('keydown', onKey, true)
-    const rect = element.getBoundingClientRect()
-    const left = Math.min(Math.max(rect.right - menu.offsetWidth + 8, 4), window.innerWidth - menu.offsetWidth - 4)
-    menu.style.left = `${Math.max(left, 0)}px`
-    menu.style.top = `${Math.max(rect.top - menu.offsetHeight - 12, 4)}px`
+    window.addEventListener('resize', onResize)
+    window.addEventListener('blur', onBlur)
+    removeMenuListeners = () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('blur', onBlur)
+    }
+    placeMenu()
   }
 
   // Each change saves and draws at once, and the board refits as the dialog's Save does.
@@ -1874,7 +1892,7 @@
       if (picked) savePick(pickStore, currentPuzzleKey(), picked)
     })))
     applySettings(read)
-    // Dark Page can turn on, off or change its color while the page is open, and its rules are a style in the head.
+    // Dark Page can turn on, off or change its color while the page is open, and its style is in the head or, when it ran before there was one, on <html>.
     labels.run(() => {
       let wasDark = darkPage()
       new window.MutationObserver(labels.bind(() => {
@@ -1882,7 +1900,7 @@
         if (dark === wasDark) return
         wasDark = dark
         applySettings(settings)
-      })).observe(document.head, { childList: true, subtree: true, characterData: true })
+      })).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
     })
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })
     button.run(() => { installButton(); listenForButton() })

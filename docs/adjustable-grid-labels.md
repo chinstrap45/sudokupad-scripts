@@ -42,8 +42,8 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   past the grid keeps its place, and so does a puzzle with nothing drawn outside the grid. There is no limit on how far a side moves.
 - **Look**: the labels' default look is Penpa's (`.ui-grid-coordinate`): bold, tabular numerals, and a size of 19px against its default
   38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`. The Font size setting is a percent of that. The
-  numbers are `fill: currentColor`, the board's text color, until a color is chosen. On a normal page the bands are `#f3f4f6`, Penpa's own
-  light gray (its light gutter is the board's plain white, which would not show on SudokuPad's white board). While **Dark Page** is on
+  numbers are `fill: currentColor`, the board's text color, until a color is chosen. On a normal page the bands are `#e4e1d8`, Penpa's light
+  gutter (`.ui-coordinates-on`, at penpa-edit 9a565b8e). While **Dark Page** is on
   (its `--dark-page-color` on the body is a color that takes light text) the bands are `#000` and the numbers `#f3f4f6`, as on Penpa's dark
   desk; Dark Page keeps the board's own box light, which is why the band is drawn and not left to the page. A chosen Color sets the
   numbers on either; the band has no setting. A change of Dark Page while the page is open redraws, through a `MutationObserver` on the head.
@@ -53,7 +53,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   are in cell units, so a window resize needs no redraw.
 - **The board's size**: SudokuPad fits the board to what it draws, in steps of a quarter cell (16 units), as it makes room above
   for its own labels. With all four sides on at 100% the band is 50.5 units and the viewBox is `-64 -64 704 704` on a 9x9 (SudokuPad's own, with no labels, is
-  `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 100% or 200%, the slider's ends (`live/adjustable-grid-labels/adjustable-grid-labels-settings.live.mjs`). A side with no labels gets no band and no
+  `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 100% or 200%, the largest sizes the slider offers (`live/adjustable-grid-labels/adjustable-grid-labels-settings.live.mjs`). A side with no labels gets no band and no
   room. SudokuPad fits on its own resize, which follows every puzzle load; a change that adds or removes labels sends a window `resize` so
   the board refits at once.
 
@@ -73,7 +73,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 - **Pick** and **Reset** (Row 1, column 1) are the pick's own (see "The pick"); both are disabled while Show labels is off or the `pick`
   feature is. **More settings…** closes the menu and opens the settings dialog.
 - The `button` feature needs `Framework.addControlButton`, `Framework.setData`, `Framework.removeData` and `app.refreshControls`. A
-  missing one, or a throw in the button or the menu, turns the button and its menu off alone, with the skip line and notice bar, and the
+  missing one, or a throw in the button or the menu, takes the button and its menu away alone, with the skip line and notice bar, and the
   labels go on drawing.
 
 ## Settings
@@ -97,7 +97,7 @@ settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the er
 - **Applied on Save**: the dialog edits a draft; Save writes it, redraws the labels and refits the board. Cancel (or Escape) drops
   it, and Restore defaults puts the draft back to every default, the sides and Show labels included, for Save to keep. The button and the
   menu's chips save at once instead.
-- **Color** is a color input; with none chosen it shows the page's text color and reads "page text color", and **Page color** unsets
+- **Color** is a color input; with none chosen it shows the page's text color and reads "page text color", and **Default color** unsets
   a chosen one. A color input has no empty value, so that button is the one way back.
 - **Show labels off** removes the label group and the rule that hides SudokuPad's labels, so SudokuPad's own show again if its
   Show Row/Col Labels is on, and a reader of the r1c1 attributes falls back to SudokuPad's rule. On again draws them and hides
