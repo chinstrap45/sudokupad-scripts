@@ -94,7 +94,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   it row 1, column 1, and the numbers before it read 0, -1 and so on. The click only picks: it selects nothing, enters nothing and draws
   nothing, with Pen Tool Extras loaded in any order. Esc, a click that is not on a cell, or a right click, ends pick mode and changes nothing. **Reset**
   forgets the puzzle's pick, so 1 returns to SudokuPad's rule. The pick is kept per puzzle, for the last 50 puzzles picked on. While Show labels
-  is unticked and saved, Pick r1c1 and Reset are greyed out.
+  is unticked and saved, Pick r1c1 and Reset are grayed out.
 
 The full reference, with the page attributes that name the r1c1 cell, is [docs/adjustable-grid-labels.md](docs/adjustable-grid-labels.md).
 
