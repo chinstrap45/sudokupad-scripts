@@ -13,7 +13,7 @@ const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
 const browser = useBrowser()
 
 const sidesSettle = (p, want) => settle(async () => sidesOf(await readLabels(p)), want)
-// The viewBox after a fit with the labels on the top and left only; filled in from the first run.
+// The viewBox SudokuPad fits to with the labels on the top and the left only.
 const TWO_SIDES_VIEW_BOX = [-64, -64, 656, 656]
 const chip = (p, count) => p.locator(`${MENU} [data-sides="${count}"]`)
 const viewBox = (p) => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox').split(' ').map(Number))

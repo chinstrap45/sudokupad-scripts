@@ -98,7 +98,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     assert.equal(await settle(async () => (await look()).fill, first.page), first.page, 'Default color unsets it')
   })
 
-  it('a Dark Page style added to <html> after the labels drew turns the bands black and the numbers white, and removing it turns them back', async () => {
+  it('a Dark Page style added to <html> after the labels drew turns the bands Dark Page\'s page color and the numbers white, and removing it turns them back', async () => {
     const fills = () => p.evaluate(() => ({ band: window.getComputedStyle(document.querySelector('#adjustable-grid-labels rect')).fill, number: window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fill }))
     const normal = await fills()
     assert.equal(normal.band, 'rgb(228, 225, 216)')

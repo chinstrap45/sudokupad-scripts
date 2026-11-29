@@ -114,6 +114,13 @@ test('bandRects: a side that is off leaves the two corners beside it unfilled', 
   assert.deepEqual(rects.right, { side: 'right', x: 128, y: -48, width: 48, height: 240 })
 })
 
+test('bandRects: with 2 sides the bands join at the top-left corner only', () => {
+  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, sidesOn(2), 48).map((rect) => [rect.side, rect]))
+  assert.deepEqual(Object.keys(rects), ['top', 'left'])
+  assert.deepEqual(rects.top, { side: 'top', x: -48, y: -48, width: 176, height: 48 })
+  assert.deepEqual(rects.left, { side: 'left', x: -48, y: -48, width: 48, height: 240 })
+})
+
 test('bandRects: with art past the grid, the corner is filled out to the neighbour\'s band, so the strip beside the art is not white', () => {
   const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48, { top: 32, bottom: 0, left: 10, right: 0 }).map((rect) => [rect.side, rect]))
   assert.deepEqual(rects.top, { side: 'top', x: -58, y: -80, width: 234, height: 48 })
@@ -126,7 +133,7 @@ test('frameHole: the grid and the art drawn past it, on every side, whether or n
   assert.deepEqual(frameHole({ rows: 3, cols: 2 }, 64, { top: -12, bottom: -1, left: -64, right: -0.5 }), { x: 0, y: 0, width: 128, height: 192 })
 })
 
-test('the frame\'s hole rect has an id of its own, outside the label group', () => {
+test('the frame\'s hole rect has an id of its own, apart from the label group\'s', () => {
   assert.equal(FRAME_ID, 'adjustable-grid-labels-frame')
 })
 
@@ -262,7 +269,7 @@ test('migrateSides: every other saved combination is 2 sides, and the old keys a
 })
 
 test('migrateSides: a choice already saved stands, and a malformed old value reads as on', () => {
-  assert.deepEqual(migrated([old('top', false), ['AdjustableGridLabels_sides', { v: 0, data: 2 }]]), { AdjustableGridLabels_sides: { v: 0, data: 2 } })
+  assert.deepEqual(migrated([old('bottom', false), ['AdjustableGridLabels_sides', { v: 0, data: 4 }]]), { AdjustableGridLabels_sides: { v: 0, data: 4 } })
   const { result } = quietly(() => migrated([old('top', 'no'), old('left', true)]))
   assert.equal(result.AdjustableGridLabels_sides, undefined)
   assert.equal(result.AdjustableGridLabels_top, undefined)
@@ -272,6 +279,9 @@ test('upgradedSides: pasted old keys become the choice by the same rule, and a p
   assert.deepEqual(upgradedSides({ AdjustableGridLabels_top: true, AdjustableGridLabels_bottom: true, AdjustableGridLabels_left: true, AdjustableGridLabels_right: true, AdjustableGridLabels_bold: false }), { AdjustableGridLabels_sides: 4, AdjustableGridLabels_bold: false })
   assert.deepEqual(upgradedSides({ AdjustableGridLabels_bottom: false }), { AdjustableGridLabels_sides: 2 })
   assert.deepEqual(upgradedSides({ AdjustableGridLabels_bottom: false, AdjustableGridLabels_sides: 4 }), { AdjustableGridLabels_sides: 4 })
+  assert.deepEqual(upgradedSides({ AdjustableGridLabels_bottom: true }), { AdjustableGridLabels_sides: 4 }, 'a key missing from the paste counts as on')
+  assert.deepEqual(upgradedSides({ AdjustableGridLabels_top: 'no', AdjustableGridLabels_left: false }), { AdjustableGridLabels_sides: 'no' }, 'a malformed old value reaches the reader, which skips it')
+  assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_top: 'no' }), READERS, upgradedSides), { values: {}, skipped: 1 })
   const plain = { AdjustableGridLabels_bold: true }
   assert.equal(upgradedSides(plain), plain)
   assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_left: false }), READERS, upgradedSides).values, { AdjustableGridLabels_sides: 2 })

@@ -1204,13 +1204,16 @@
   // `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`) with its ink centred on its band.
   // `reach` is how far the puzzle's drawing goes past the grid's edge on each side, in board units (`drawnReach` reads it); a side's band and labels
   // all sit that much further out, so the line stays whole and clear of the drawing. A drawing inside the grid, or no `reach`, moves nothing.
+  // How far a side's drawing goes past the grid, 0 when it stops short.
+  const reachOf = (reach, side) => Math.max(0, reach[side] || 0)
+
   function labelPlacements ({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach = {}) {
     const labels = sideLabels({ rows, cols }, r1c1)
     const centre = (index) => (index + 0.5) * cellSize
     const across = (text, middle) => { const ink = inkOf(text); return middle - (ink.right - ink.left) / 2 }
     const down = (text, middle) => { const ink = inkOf(text); return middle + (ink.ascent - ink.descent) / 2 }
     // From the grid's edge to the middle of a side's band.
-    const offset = (side) => Math.max(0, reach[side] || 0) + band / 2
+    const offset = (side) => reachOf(reach, side) + band / 2
     const outside = { top: -offset('top'), bottom: rows * cellSize + offset('bottom'), left: -offset('left'), right: cols * cellSize + offset('right') }
     const place = {
       top: () => labels.cols.map((text, col) => ({ text, x: across(text, centre(col)), y: down(text, outside.top) })),
@@ -1226,7 +1229,8 @@
   // a corner beside a side that is off is left alone.
   function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}) {
     const [width, height] = [cols * cellSize, rows * cellSize]
-    const from = (side) => Math.max(0, reach[side] || 0)
+    const from = (side) => reachOf(reach, side)
+    // `0 - n` below and in `frameHole`, not `-n`: a reach of 0 must read as 0 and not -0.
     const into = (side) => (sides[side] ? from(side) + band : 0)
     const [left, right, top, bottom] = [into('left'), into('right'), into('top'), into('bottom')]
     const rects = {
@@ -1244,7 +1248,7 @@
   const BOARD_SELECTOR = '#svgrenderer'
   const FRAME_ID = `${GROUP_ID}-frame`
   function frameHole ({ rows, cols }, cellSize, reach = {}) {
-    const from = (side) => Math.max(0, reach[side] || 0)
+    const from = (side) => reachOf(reach, side)
     return { x: 0 - from('left'), y: 0 - from('top'), width: from('left') + cols * cellSize + from('right'), height: from('top') + rows * cellSize + from('bottom') }
   }
 
@@ -1356,14 +1360,17 @@
   function upgradedSides (data) {
     if (!OLD_SIDE_KEYS.some((key) => key in data)) return data
     const rest = Object.fromEntries(Object.entries(data).filter(([key]) => !OLD_SIDE_KEYS.includes(key)))
-    return SIDES_KEY in rest ? rest : { ...rest, [SIDES_KEY]: sidesFromOld((side) => data[KEY_PREFIX + side] !== false) }
+    if (SIDES_KEY in rest) return rest
+    // A value that is neither true nor false is handed on as the choice, which the reader refuses, so the paste skips and counts it.
+    const malformed = OLD_SIDE_KEYS.find((key) => key in data && typeof data[key] !== 'boolean')
+    return { ...rest, [SIDES_KEY]: malformed ? data[malformed] ?? null : sidesFromOld((side) => data[KEY_PREFIX + side] !== false) }
   }
   const copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store))
 
   // SVG text fills black unless told, so `currentColor` makes the labels the board's text color, which is what SudokuPad's labels
   // compute to. One rule hides SudokuPad's labels while these show; its setting is never changed.
-  // Penpa's gutter behind its coordinates (penpa-edit docs/ui/desk.css, `.ui-coordinates-on` and `.ui-dark`): `#e4e1d8` on a normal page, and on its dark desk `#000`
-  // with numbers `#f3f4f6`. A chosen color sets the numbers on either.
+  // Penpa's gutter behind its coordinates (penpa-edit docs/ui/desk.css, `.ui-coordinates-on` and `.ui-dark`): `#e4e1d8` on a normal page, and on its dark desk numbers `#f3f4f6`
+  // (the desk itself is Dark Page's page color here, see `buildCss`). A chosen color sets the numbers on either.
   const BAND_LIGHT = '#e4e1d8'
   // Dark Page's name for its page color on the body (dark-page.user.js; test/cross-script-names.test.js checks it against Dark Page's CSS).
   const DARK_PAGE_COLOR_VAR = '--dark-page-color'
@@ -1386,7 +1393,6 @@
     drawnExtent = undefined
   }
 
-  const SIDES_NAMES = { 2: '2 sides', 4: '4 sides' }
   const BUTTON_NAME = 'adjustablegridlabels'
   const BUTTON = `#control-${BUTTON_NAME}`
   const MENU_ID = `${CLASS_PREFIX}menu`
@@ -1396,7 +1402,7 @@
   // The menu's sections: the two choices of sides as chips (the filled one is the choice), the pick, and the way to the settings dialog. Pick and Reset move the
   // labels, so they are off while the labels are, or the pick is. `more` is false when the settings dialog is off.
   function renderMenu ({ show, sides }, { pickOff = false, more = true } = {}) {
-    const chip = (count) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="sides" data-sides="${count}" aria-pressed="${sides === count}">${SIDES_NAMES[count]}</button>`
+    const chip = (count) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="sides" data-sides="${count}" aria-pressed="${sides === count}">${count} sides</button>`
     const off = show && !pickOff ? '' : ' disabled'
     return `<div class="${CLASS_PREFIX}menu-title">Sides</div><div class="${CLASS_PREFIX}chips">${SIDE_CHOICES.map(chip).join('')}</div>` +
       `<div class="${CLASS_PREFIX}menu-title">Row 1, column 1</div>` +
@@ -1922,7 +1928,7 @@
     if (menu) menu.innerHTML = menuMarkup()
   }
 
-  // Above the button, its right edge a little past the button's. A side chip's refit resizes the window and can move the button, so a resize places the menu again.
+  // Above the button, its right edge a little past the button's. A sides chip's refit resizes the window and can move the button, so a resize places the menu again.
   function placeMenu () {
     const element = document.querySelector(BUTTON)
     if (!menu || !element) return
