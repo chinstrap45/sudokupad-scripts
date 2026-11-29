@@ -39,6 +39,20 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     assert.match(await p.locator(BUTTON).getAttribute('class'), /adjustable-grid-labels-on/)
   })
 
+  it('the icon\'s numbers are white, dark while a dark page is on, and white again when it goes', async () => {
+    const ink = () => p.locator(`${BUTTON} svg text`).first().evaluate((text) => window.getComputedStyle(text).fill)
+    assert.equal(await settle(ink, 'rgb(255, 255, 255)'), 'rgb(255, 255, 255)')
+    await p.evaluate(() => {
+      const style = document.createElement('style')
+      style.id = 'planted-dark-page'
+      style.textContent = 'body { --dark-page-color: #000000 }'
+      document.head.appendChild(style)
+    })
+    assert.equal(await settle(ink, 'rgb(42, 42, 42)'), 'rgb(42, 42, 42)', 'dark on the light purple band')
+    await p.evaluate(() => document.getElementById('planted-dark-page').remove())
+    assert.equal(await settle(ink, 'rgb(255, 255, 255)'), 'rgb(255, 255, 255)')
+  })
+
   it('a click on its body turns the labels off and on, SudokuPad\'s own labels showing while they are off, and the state survives a reload', async () => {
     const theirs = () => p.locator(SUDOKUPAD_LABELS).evaluate((group) => window.getComputedStyle(group).display)
     await p.evaluate(() => Framework.setSetting('labelrowscols', true))
