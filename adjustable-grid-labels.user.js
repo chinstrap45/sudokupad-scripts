@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.4.7
+// @version      0.5.0
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.4.7'
+  const VERSION = '0.5.0'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1409,6 +1409,25 @@
       : rows.map((row) => ({ side, x, y: row * cellSize, width, height: cellSize })))
   }
 
+  // Where SudokuPad's pen put a click that marked `cell` with `value`, in cell units from the grid's top left (a cell's middle at .5, its edges at whole
+  // numbers): its own edge X values (`3`, `4`, `b`, `c`: right, bottom, left, top; docs/research/sudokupad-pen-edge-marks.md) are the middle of that
+  // edge, and any other value the cell's middle.
+  const PEN_EDGE_SPOTS = { 3: { r: 0.5, c: 1 }, 4: { r: 1, c: 0.5 }, b: { r: 0.5, c: 0 }, c: { r: 0, c: 0.5 } }
+  function penSpot ({ row, col }, value) {
+    const { r, c } = PEN_EDGE_SPOTS[value] ?? { r: 0.5, c: 0.5 }
+    return { r: row + r, c: col + c }
+  }
+
+  // The cells of a `rows` by `cols` grid that touch a spot in cell units: a cell's middle is that cell, an edge the cells either side of it, a corner the
+  // cells around it, and a spot on the grid's border only the cells inside it.
+  function cellsTouching ({ r, c }, { rows, cols }) {
+    const touching = (at, count) => {
+      const whole = Math.round(at)
+      return (Math.abs(at - whole) < 1e-6 ? [whole - 1, whole] : [Math.floor(at)]).filter((index) => index >= 0 && index < count)
+    }
+    return touching(r, rows).flatMap((row) => touching(c, cols).map((col) => ({ row, col })))
+  }
+
   // How far the boxes the puzzle draws (`{ x, y, width, height }` in board units) go past the grid's edge on each side, the grid being at 0,0 and `rows` by
   // `cols` cells of `cellSize`. Negative when they stop short of it; 0 for no boxes at all. An empty box has no place and counts for nothing.
   function drawnReach (boxes, { rows, cols }, cellSize) {
@@ -1641,10 +1660,13 @@
     highlight: {
       label: 'selection highlight',
       needs: {
+        'Framework.app.svgRenderer.getElem': 'function',
         'Framework.app.svgRenderer.constructor.CellSize': 'number',
         'app.puzzle.on': 'function',
         'app.puzzle.off': 'function',
-        'app.puzzle.selectedCells': 'array'
+        'app.puzzle.selectedCells': 'array',
+        'app.on': 'function',
+        'app.off': 'function'
       },
       onSkip: () => stopSelection()
     }
@@ -1676,7 +1698,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1811,12 +1833,24 @@
   // The selection highlight: the bands behind the labels of every row and column that holds a selected cell, in the labels' own group above the label band and
   // below the numbers. It follows SudokuPad's own selection events, as its Show Seen Cells does: an `act` that selects, deselects, undoes or redoes. A restart
   // deselects through an act before its reset, and a redraw of the labels (a setting, a refit, a new puzzle) paints it again.
+  // With nothing selected, as under the pen, whose every mark ends in a deselect, the bands mark the last press instead (Chris, 2026-11-29, #1326): the cell
+  // pressed, or, when the pen snapped the press to an edge or a corner, every cell that touches it. Nothing follows the pointer.
   const BAND_CLASS = `${CLASS_PREFIX}band`
   const SELECTION_FILL = 'rgba(17, 24, 39, 0.08)'
   const SELECTION_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.15)'
   const SELECTION_ACTS = ['select', 'deselect', 'undo', 'redo']
+  // The only tool here that marks with no selection; its marks select and deselect inside their own group.
+  const PEN_TOOL = 'pen'
   // Whether the listeners are on, which is also whether there is a highlight to paint.
   let following = false
+  // The last press, as a spot in cell units (`penSpot`), or null.
+  let pressed = null
+
+  function highlightedCells () {
+    const { selectedCells } = app.puzzle
+    if (selectedCells.length > 0) return selectedCells
+    return pressed ? cellsTouching(pressed, app.puzzle) : []
+  }
 
   function paintBands () {
     const group = document.getElementById(GROUP_ID)
@@ -1825,7 +1859,7 @@
     const firstNumber = group.querySelector('text')
     if (!following || !firstNumber) return
     const fill = darkPage() ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL
-    firstNumber.before(...selectionBands(app.puzzle.selectedCells, Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
+    firstNumber.before(...selectionBands(highlightedCells(), Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
       const band = document.createElementNS(SVG_NS, 'rect')
       band.setAttribute('class', BAND_CLASS)
       for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, value)
@@ -1835,11 +1869,46 @@
     }))
   }
 
-  const onSelectionAct = highlight.bind((_, action) => { if (SELECTION_ACTS.includes(action?.type)) paintBands() }, () => stopSelection())
+  // A pen mark is where the pen put the press: a drag's line starts at the spot it snapped the press to (`currentPath[0]`, still set while the drag's acts
+  // are sent), and a click's mark tells the cell's middle from an edge. Any other tool's select or deselect is a selection, which replaces the last press.
+  function onAct (_, action) {
+    const pen = app.tool === PEN_TOOL
+    if (pen && action?.type === 'pen') {
+      const start = app.tools?.[PEN_TOOL]?.currentPath?.[0]
+      const [cell] = app.puzzle.selectedCells
+      if (start) pressed = { r: start.r, c: start.c }
+      else if (cell) pressed = penSpot(cell, action.arg)
+      paintBands()
+    } else if (SELECTION_ACTS.includes(action?.type)) {
+      if (!pen) pressed = null
+      paintBands()
+    }
+  }
+  // A press on the board marks the cell under it until the pen says more, and one on the board outside every cell clears the mark. The press is only read,
+  // and one a layer has claimed (pick mode, another script's edit mode: lib/press-claim.js) never reaches the puzzle, so it marks nothing.
+  function onPress (event) {
+    if (pressIsClaimed() || !Framework.app.svgRenderer.getElem().contains(event.target)) return
+    const cell = cellUnder(event)
+    pressed = cell ? penSpot(cell) : null
+    paintBands()
+  }
+  // A new tool starts with no press, and a new puzzle too.
+  function forgetPress () {
+    pressed = null
+    paintBands()
+  }
+  const onSelectionAct = highlight.bind(onAct, () => stopSelection())
+  const onBoardPress = highlight.bind(onPress, () => stopSelection())
+  const onToolEnter = highlight.bind(forgetPress, () => stopSelection())
+  const onPuzzleLoaded = highlight.bind(forgetPress, () => stopSelection())
+  const PRESS_OPTIONS = { capture: true, passive: true }
   // Added with the labels and removed with them, so none runs while they are off.
   function startSelection () {
     if (!following) {
       app.puzzle.on('act', onSelectionAct)
+      app.puzzle.on('progressloaded', onPuzzleLoaded)
+      app.on('tool-handleToolEnter', onToolEnter)
+      window.addEventListener('pointerdown', onBoardPress, PRESS_OPTIONS)
       following = true
     }
     paintBands()
@@ -1847,8 +1916,12 @@
   function stopSelection () {
     if (following) {
       app.puzzle.off('act', onSelectionAct)
+      app.puzzle.off('progressloaded', onPuzzleLoaded)
+      app.off('tool-handleToolEnter', onToolEnter)
+      window.removeEventListener('pointerdown', onBoardPress, PRESS_OPTIONS)
       following = false
     }
+    pressed = null
     paintBands()
   }
 

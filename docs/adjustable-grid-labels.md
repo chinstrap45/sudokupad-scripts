@@ -9,7 +9,7 @@ the guard and its notice bar, is in [What every script shares](shared.md).
 Adjustable Grid Labels draws a number beside every row and column of the grid, on all four sides, in a group of its own in the
 board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its button in SudokuPad's
 bottom row turns the labels on and off, and its corner arrow opens a menu that picks the sides and moves label 1 to a cell of the
-solver's choice, and whose Look section sets the size (the dialog's Font size) and the color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, and the hover highlight.
+solver's choice, and whose Look section sets the size (the dialog's Font size) and the color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, and the selection highlight.
 
 ## Where label 1 sits
 
@@ -68,17 +68,23 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   It is a hole in the background and not a shape reaching past the board because SudokuPad fits the board to everything its SVG
   draws: a frame past the
   board's edge shrank the board to a dot. The rect lies inside the extent the fit already reads. A normal page has no frame.
-- **Hover band**: while the pointer is over a cell, a square band sits behind that cell's row and column numbers on every side that is on:
-  `rgba(17, 24, 39, .10)` on the light band, `rgba(255, 255, 255, .20)` on the dark frame (Dark Page, by the test the frame uses).
-  It is the whole cell along the side (a column's width on the top and bottom, a row's height on the left and right) and the label
-  band's whole depth across it: no inset and no corner radius, as in Penpa Edit. It is a `rect` in the label group above the label band
-  and below the numbers, so they keep their color and weight, and it takes no pointer. It follows the pointer only, never the selected
-  cell, and shows in pick mode. It is cleared when the pointer is off the grid, off the board or leaves the page, and with Show labels off.
-  **No band while a mouse button is held**: from a mouse `pointerdown` on the board until its `pointerup`, a `pointercancel` or the pointer
-  leaving the board, no label carries it, so drawing a line, shading or dragging a selection does not make it jump from label to label.
-  On release it comes back at once on the cell under the pointer, without a move, with no delay and no fade. Five window listeners in the
-  capture phase, `pointermove`, `pointerout`, `pointerdown`, `pointerup` and `pointercancel`, only read the pointer and stop nothing; they
-  are on while the labels show and Highlight on hover is on, and off otherwise (with it off, a press and release draws no band).
+- **Selection highlight** (#1326): a square band sits behind the row and column numbers of every row and column that holds a selected
+  cell, each once, on every side that is on: `rgba(17, 24, 39, .08)` on the light band, `rgba(255, 255, 255, .15)` on the dark frame
+  (Dark Page, by the test the frame uses). It is the whole cell along the side (a column's width on the top and bottom, a row's height on
+  the left and right) and the label band's whole depth across it: no inset and no corner radius, as in Penpa Edit. It is a `rect` in the
+  label group above the label band and below the numbers, so they keep their color and weight, and it takes no pointer. Nothing selected,
+  nothing banded; it never follows the pointer. It follows SudokuPad's own `act` events (`select`, `deselect`, `undo`, `redo`), as
+  SudokuPad's Show Seen Cells does, so a click, a drag, the arrow keys, Ctrl+A, a deselect and Undo all move it, and every redraw of the
+  labels paints it again.
+  **The last press, with nothing selected**: the pen selects nothing (each of its marks ends in a deselect), so with no selection the band
+  marks the last press on the board instead, until the next press. A press marks the cell under it; the pen's mark then says where the
+  pen put the press: a click's edge X (`3`, `4`, `b`, `c`) is that edge, and a line starts where the pen snapped its start
+  (`currentPath[0]`, read while the line's acts are sent). An edge bands both cells beside it, a corner its two rows and two columns, and
+  an edge or corner on the grid's border only the cells inside. A drag keeps the mark on its start. A press on the board outside every cell
+  clears it, a selection wins over it, and a select or deselect under any other tool, a tool change or a new puzzle drops it. Pen Tool
+  Extras' own marks (its corner and edge values) are read as the pressed cell. One window `pointerdown` listener in the capture phase only
+  reads the press; it, the `act` listener, a `progressloaded` listener and a `tool-handleToolEnter` listener are on while the labels show
+  and Highlight selected rows and columns is on, and off otherwise.
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
@@ -132,7 +138,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 The entry **Adjustable Grid Labels** in the Experimental group of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
-**Font size**, **Color**, **Bold** and **Highlight on hover**. The size and the color are also in the menu's Look section, and both places read and write the
+**Font size**, **Color**, **Bold** and **Highlight selected rows and columns**. The size and the color are also in the menu's Look section, and both places read and write the
 same saved keys. The saved settings are:
 
 | Setting | Key | Default | Values | Where |
@@ -142,7 +148,7 @@ same saved keys. The saved settings are:
 | Font size | `AdjustableGridLabels_fontSize` | 100 | 50 to 200, in steps of 10: a percent of Penpa's size, `2rem` | the menu and the dialog |
 | Color | `AdjustableGridLabels_color` | none: the page's text color | `#rrggbb` | the menu and the dialog |
 | Bold | `AdjustableGridLabels_bold` | on | on or off | the dialog |
-| Highlight on hover | `AdjustableGridLabels_highlight` | on | on or off: off draws no hover band and attaches no hover listener | the dialog |
+| Highlight selected rows and columns | `AdjustableGridLabels_highlight` | on | on or off: off draws no selection highlight and attaches none of its listeners. The key is the one Highlight on hover saved, so a saved choice carries over | the dialog |
 
 - **Global**: one value for every puzzle, saved through SudokuPad's store in a `{ v, data }` envelope (ADR 0008). A value at its
   default is saved as no key, and Copy settings writes each one by its key, defaults included (an unset Color as the empty string, which
@@ -221,7 +227,8 @@ These **features** are each turned off alone (`button`, the bottom-row button an
 - `pick`, Pick, Reset, pick mode and the saved picks, needs `Framework.getData`, `Framework.setData`, `Framework.removeData`,
   `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize` and `app.puzzle.on`. A missing one, or a throw
   in picking or in reading a saved pick, turns the pick off alone: pick mode ends, and the labels go on drawing from SudokuPad's rule.
-- `hover band` needs `Framework.app.svgRenderer.getElem` and `Framework.app.svgRenderer.constructor.CellSize`. A missing one, or a throw in the
-  band, turns the band off alone: its listeners come off and the labels go on. The labels turning off takes the band's listeners with them.
+- `selection highlight` needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`, `app.puzzle.on`,
+  `app.puzzle.off`, `app.puzzle.selectedCells`, `app.on` and `app.off`. A missing one, or a throw in the highlight, turns it off alone: its
+  listeners come off and the labels go on. The labels turning off takes its listeners with them.
 - `settings`, the entry and the dialog, needs `Framework.addSetting`, `Framework.showDialog`, `Framework.closeDialog`,
   `Framework.setData` and `Framework.removeData`. Without one there is no entry, and the labels still draw with what was saved.

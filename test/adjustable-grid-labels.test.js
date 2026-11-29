@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -367,28 +367,28 @@ test('the label group\'s id and its r1c1 attributes, which the stream rig reads,
 
 test('a SudokuPad with no getMinMaxRC turns the labels off, and only them', () => {
   const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, off () {}, selectedCells: [] } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [] } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
 })
 
 test('a SudokuPad with no removeData turns the settings and the pick off, and leaves the labels on', () => {
   const Framework = { getData () {}, setData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.removeData', ['settings', 'pick', 'button']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.removeData', ['settings', 'pick', 'button']]])
 })
 
 test('a SudokuPad with no showDialog turns the settings off, and only them', () => {
   const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
 })
 
 test('a SudokuPad with no addControlButton turns the button off, and only it', () => {
   const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.addControlButton', ['button']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.addControlButton', ['button']]])
 })
 
 test('a SudokuPad whose puzzle has no off, or no selectedCells, turns the selection highlight off, and only it', () => {
   const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, selectedCells: [], getMinMaxRC () {} } } })], [['app.puzzle.off', ['highlight']]])
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, off () {}, getMinMaxRC () {} } } })], [['app.puzzle.selectedCells', ['highlight']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, selectedCells: [], getMinMaxRC () {} } } })], [['app.puzzle.off', ['highlight']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, getMinMaxRC () {} } } })], [['app.puzzle.selectedCells', ['highlight']]])
 })
 
 const RANGE = [[1, 1], [9, 9]]
@@ -605,6 +605,44 @@ test('selectionBands: a band is the label band\'s whole depth with no inset, whe
 
 test('selectionBands: a band has square corners, so no radius', () => {
   for (const band of selectionFor([{ row: 0, col: 0 }], ALL_SIDES)) assert.equal(band.radius, undefined, band.side)
+})
+
+// The last-press mark: where the pen put a press, in cell units from the grid's top left (a cell's middle is at .5, its edges at whole numbers).
+const GRID9 = { rows: 9, cols: 9 }
+const sorted = (cells) => cells.map(({ row, col }) => [row, col]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+
+test('penSpot: a cell mark is the cell\'s middle, and an edge X the middle of its edge', () => {
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, '5'), { r: 3.5, c: 4.5 })
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, '6'), { r: 3.5, c: 4.5 })
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, '3'), { r: 3.5, c: 5 }, 'right edge')
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, '4'), { r: 4, c: 4.5 }, 'bottom edge')
+  assert.deepEqual(penSpot({ row: 3, col: 0 }, 'b'), { r: 3.5, c: 0 }, 'left border edge')
+  assert.deepEqual(penSpot({ row: 0, col: 4 }, 'c'), { r: 0, c: 4.5 }, 'top border edge')
+})
+
+test('penSpot: a value it does not know is the cell\'s middle', () => {
+  assert.deepEqual(penSpot({ row: 2, col: 2 }, 'u'), { r: 2.5, c: 2.5 })
+})
+
+test('cellsTouching: a cell\'s middle is that cell alone', () => {
+  assert.deepEqual(sorted(cellsTouching({ r: 3.5, c: 4.5 }, GRID9)), [[3, 4]])
+})
+
+test('cellsTouching: an inner edge is the two cells either side of it', () => {
+  assert.deepEqual(sorted(cellsTouching({ r: 3.5, c: 5 }, GRID9)), [[3, 4], [3, 5]])
+  assert.deepEqual(sorted(cellsTouching({ r: 4, c: 4.5 }, GRID9)), [[3, 4], [4, 4]])
+})
+
+test('cellsTouching: an inner corner is its four cells, two rows and two columns', () => {
+  assert.deepEqual(sorted(cellsTouching({ r: 2, c: 2 }, GRID9)), [[1, 1], [1, 2], [2, 1], [2, 2]])
+})
+
+test('cellsTouching: an edge on the grid\'s border is the one cell it belongs to, and an outer corner its one cell', () => {
+  assert.deepEqual(sorted(cellsTouching({ r: 3.5, c: 0 }, GRID9)), [[3, 0]])
+  assert.deepEqual(sorted(cellsTouching({ r: 0, c: 4.5 }, GRID9)), [[0, 4]])
+  assert.deepEqual(sorted(cellsTouching({ r: 3.5, c: 9 }, GRID9)), [[3, 8]])
+  assert.deepEqual(sorted(cellsTouching({ r: 9, c: 9 }, GRID9)), [[8, 8]])
+  assert.deepEqual(sorted(cellsTouching({ r: 0, c: 4 }, GRID9)), [[0, 3], [0, 4]], 'a corner on the top border is two cells')
 })
 
 test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of fainter cells in its angle, and the menu arrow', () => {

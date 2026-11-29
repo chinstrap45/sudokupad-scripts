@@ -234,8 +234,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
   it shares with a neighbouring side that is on, so the bands join. It has no setting.
 - **frame** — with Dark Page on, the board's box (`#svgrenderer`) in Dark Page's page color round a light hole
   (`#adjustable-grid-labels-frame`) that is the grid and the art drawn past it, so the dark area is one piece to the box's edge.
-- **highlight on hover** — the dialog's checkbox for the hover band behind the hovered cell's row and column labels; on by default, and off draws no band and attaches no
-  hover listener.
+- **highlight on hover** — see **selection highlight**.
 - **label** — a row's or column's number that Adjustable Grid Labels draws outside the grid: row labels on the left and the right,
   column labels along the top and the bottom. The **r1c1 cell**'s row and column are 1. SudokuPad's own are **SudokuPad's labels**.
 - **label group** — the `<g id="adjustable-grid-labels">` in the board SVG that holds the **labels** and names the **r1c1 cell** in two
@@ -249,6 +248,9 @@ Behavior: `docs/adjustable-grid-labels.md`.
   of text show and that press only picks.
 - **r1c1 cell** — the cell whose row and column are labelled 1. Without a **pick** it is where **SudokuPad's labels** put 1: the first
   row and column of `getMinMaxRC()`.
+- **selection highlight** — Adjustable Grid Labels' band behind the row and column labels of every selected cell, or, with nothing selected (the pen), of the last
+  cell pressed, every cell touching the edge or corner the pen snapped it to. Never the pointer. The dialog's checkbox is **Highlight selected rows and columns**, on
+  by default; it was **Highlight on hover** and keeps that key, `AdjustableGridLabels_highlight`.
 - **sides** — the one saved choice of which sides show: 2 (the top and the left) or 4 (all four, the default). The **menu**'s two
   **sides chips**, "2 sides" and "4 sides", are its two values, the filled one being the choice. (Color by Digit's **chip** is a
   different thing.)

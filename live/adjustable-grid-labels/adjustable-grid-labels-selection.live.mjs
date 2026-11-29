@@ -1,10 +1,11 @@
 /* global Framework */
 // Live check of Adjustable Grid Labels' selection highlight on the recorded 9x9: a band behind the labels of every row and column that holds a selected cell, on
 // every side that is on, following the selection however it changes, none with nothing selected or with the mouse alone, the normal and the Dark Page fill, the
-// highlight kept through a redraw of the labels, and the dialog's option that turns it off.
+// highlight kept through a redraw of the labels, and the dialog's option that turns it off. Under the pen, which selects nothing, the last press instead: the
+// cell, or every cell touching the edge or corner the pen snapped the press to.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { clickCell, gridPoint, mouseDrag } from '../board.mjs'
+import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } from '../settings.mjs'
 import { collectWarnings } from '../page.mjs'
@@ -160,6 +161,17 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       assert.deepEqual(await bandsFollowSelection(p), { bottom: [3], left: [2], right: [2], top: [3] })
     })
 
+    it('a press pick mode takes leaves no mark: the picked cell is not banded', async () => {
+      await openMenu(p)
+      await p.locator(`${MENU} [data-act="pick"]`).click()
+      await p.locator(MENU).waitFor({ state: 'detached' })
+      await clickCell(p, 3, 4)
+      await readUntil(() => p.evaluate((id) => document.getElementById(id).getAttribute('data-r1c1-row'), GROUP_ID), (row) => row === '3')
+      await p.waitForTimeout(300) // "nothing happened" check: the claimed press marks nothing
+      assert.deepEqual(await selected(p), [])
+      assert.equal(await p.locator(BANDS).count(), 0)
+    })
+
     it('the band is the normal page\'s soft dark one, 8%', async () => {
       await clickCell(p, 4, 4)
       const [first] = await bandsAre(p, 4)
@@ -176,6 +188,73 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await p.locator(BUTTON).click()
       await p.locator(LABELS).first().waitFor({ state: 'attached' })
       assert.deepEqual(await bandsFollowSelection(p), { bottom: [2], left: [6], right: [6], top: [2] })
+    })
+  })
+
+  describe('with the pen tool on and nothing selected', () => {
+    beforeEach(async () => {
+      await start([FILE])
+      await p.evaluate(() => Framework.setSetting('toolpen', true))
+      await pickTool(p, 'pen')
+    })
+    // The bands as `{ top, left }`, sorted, with the bottom equal to the top and the right to the left.
+    const marked = async (top, left) => {
+      const want = { bottom: top, left, right: left, top }
+      const found = await readUntil(() => banded(p), (got) => JSON.stringify(got) === JSON.stringify(want))
+      assert.deepEqual(found, want)
+      assert.deepEqual(await selected(p), [], 'the pen leaves nothing selected')
+    }
+    const penPress = async (at) => p.mouse.click(...await gridPoint(p, at))
+
+    it('a press on a cell bands its row and its column, moving the mouse changes nothing, and the next press moves it', async () => {
+      await penPress([4.5, 4.5])
+      await marked([4], [4])
+      for (const at of [[1.5, 7.5], [7.5, 1.5]]) await p.mouse.move(...await gridPoint(p, at), { steps: 4 })
+      await p.waitForTimeout(300) // "nothing happened" check: the mark does not follow the pointer
+      await marked([4], [4])
+      await penPress([6.5, 2.5])
+      await marked([2], [6])
+    })
+
+    it('a drag across several cells leaves the mark on the cell it started on', async () => {
+      await mouseDrag(p, [[1.5, 1.5], [1.5, 3.5], [3.5, 3.5]])
+      await marked([1], [1])
+    })
+
+    it('a press the pen snaps to an inner edge bands both cells, and one on a border edge the one cell', async () => {
+      await penPress([3.5, 5])
+      await marked([4, 5], [3])
+      await penPress([7, 2.5])
+      await marked([2], [6, 7])
+      await penPress([3.5, 0.03])
+      await marked([0], [3])
+    })
+
+    it('a line the pen starts at a corner bands the corner\'s two rows and two columns', async () => {
+      await mouseDrag(p, [[2.04, 2.04], [2.04, 4]])
+      await marked([1, 2], [1, 2])
+    })
+
+    it('a press on the board outside every cell clears the mark', async () => {
+      await penPress([4.5, 4.5])
+      await marked([4], [4])
+      // Past the grid's corner and over a cell from any edge's middle, so the pen marks nothing there either (docs/research/sudokupad-pen-edge-marks.md).
+      await p.mouse.click(...await gridPoint(p, [-0.6, -0.6]))
+      await bandsAre(p, 0)
+    })
+
+    it('a selection wins, and switching to a tool that selects drops the last press', async () => {
+      await penPress([4.5, 4.5])
+      await marked([4], [4])
+      await p.keyboard.press('Control+a')
+      const all = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+      assert.deepEqual(await bandsFollowSelection(p), { bottom: all, left: all, right: all, top: all })
+      await p.keyboard.press('Escape')
+      await readUntil(() => selected(p), (cells) => cells.length === 0)
+      await penPress([2.5, 6.5])
+      await marked([6], [2])
+      await pickTool(p, 'normal')
+      await bandsAre(p, 0)
     })
   })
 
