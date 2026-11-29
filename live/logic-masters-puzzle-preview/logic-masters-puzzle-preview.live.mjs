@@ -166,18 +166,21 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.deepEqual(second.errors, [])
   })
 
-  it('a preview shows only once its picture is saved, so closing the tab at that moment loses no entry', async () => {
-    const profile = join(dir, 'close-profile')
-    const first = await session(profile, { holdWrite: `synthetic-${LINK_COUNT}` })
-    await waitForShown(first.page, LINK_COUNT, 120000)
-    await first.context.close()
+  // The site's page entry and picture entry are two writes; each is held in turn, and the last preview must not show before its write is saved.
+  for (const [what, holdWrite] of [['picture', `synthetic-${LINK_COUNT}`], ['page entry', `zeigen.php?id=${LINK_COUNT}`]]) {
+    it(`a preview shows only once its ${what} is saved, so closing the tab at that moment loses no entry`, async () => {
+      const profile = join(dir, `close-${what.replace(' ', '-')}-profile`)
+      const first = await session(profile, { holdWrite })
+      await waitForShown(first.page, LINK_COUNT, 120000)
+      await first.context.close()
 
-    const second = await session(profile)
-    await waitForShown(second.page, LINK_COUNT, 60000)
-    await quiet(QUIET_MS)
-    assert.deepEqual(second.hits.pages, [])
-    assert.deepEqual(second.hits.images, [])
-  })
+      const second = await session(profile)
+      await waitForShown(second.page, LINK_COUNT, 60000)
+      await quiet(QUIET_MS)
+      assert.deepEqual(second.hits.pages, [])
+      assert.deepEqual(second.hits.images, [])
+    })
+  }
 
   it('every link has a box at once, some still saying Loading..., and every puzzle is fetched with no scroll', async () => {
     const { page, hits, errors } = await session(join(dir, 'all-profile'), { delay: LOADING_DELAY_MS })

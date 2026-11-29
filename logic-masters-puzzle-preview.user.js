@@ -53,14 +53,19 @@
     })
   }
 
-  // Resolves once the write is committed, or has failed: a failed write only means a later visit looks the entry up again.
+  // Resolves once the write is committed. A write that fails, or cannot start, also resolves: it only means a later visit looks the entry up again.
+  // A caller that shows something waits for this, so closing the tab right after it is shown loses no entry.
   async function dbPut (store, key, value) {
     const db = await dbReady
     if (!db) return
     await new Promise((resolve) => {
-      const tx = db.transaction(store, 'readwrite')
-      tx.oncomplete = tx.onerror = tx.onabort = resolve
-      tx.objectStore(store).put(value, key)
+      try {
+        const tx = db.transaction(store, 'readwrite')
+        tx.oncomplete = tx.onerror = tx.onabort = resolve
+        tx.objectStore(store).put(value, key)
+      } catch (error) {
+        resolve() // the connection was closed under us
+      }
     })
   }
 
@@ -157,7 +162,7 @@
       if (saved && Date.now() - saved.checked < ttl) return saved.src
       try {
         const src = await fetchImageAddress(pageUrl, rank)
-        await dbPut('pages', pageUrl, { src, checked: Date.now() }) // a preview is shown only once its entry is saved, so closing the tab right after it loses nothing
+        await dbPut('pages', pageUrl, { src, checked: Date.now() })
         return src
       } catch (error) {
         // Offline, busy or an error: use what was saved. With nothing saved the error stands and nothing is saved, so a later visit tries again.
@@ -172,7 +177,7 @@
     return once('image:' + src, async () => {
       const saved = await dbGet('images', src)
       if (saved) {
-        dbPut('images', src, { blob: saved.blob, used: Date.now() })
+        dbPut('images', src, { blob: saved.blob, used: Date.now() }) // not awaited: nothing is shown on it, and a lost timestamp only changes which image is trimmed first
         return URL.createObjectURL(saved.blob)
       }
       const response = await politely(() => fetch(src, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }), rank)
