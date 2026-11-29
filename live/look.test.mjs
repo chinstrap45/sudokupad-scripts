@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openOptions, parseArgs, replayEnv, USAGE } from './look.mjs'
+import { openOptions, parseArgs, useReplayEnv, USAGE } from './look.mjs'
 import { modeFor } from './cache.mjs'
 import { suiteRunEnv } from './watch.mjs'
 
@@ -88,17 +88,17 @@ describe('openOptions', () => {
   })
 })
 
-describe('replayEnv', () => {
-  it('is replay-only whatever the caller set, so the watch\'s LIVE_REFRESH=1 does not contradict it', () => {
-    const env = replayEnv(suiteRunEnv({}, '/home/x', 'linux'))
+describe('useReplayEnv', () => {
+  it('leaves an environment that is replay-only whatever the caller set, so the watch\'s LIVE_REFRESH=1 does not contradict it', () => {
+    const env = useReplayEnv(suiteRunEnv({}, '/home/x', 'linux'))
     assert.equal(env.LIVE_OFFLINE, '1')
     assert.equal(env.LIVE_REFRESH, undefined)
     assert.equal(modeFor({ env, exists: true, mtimeMs: 0, now: 0, refreshedThisRun: false }), 'replay')
   })
 
-  it('leaves the rest of the environment as it was and does not change its argument', () => {
-    const before = { LIVE_REFRESH: '1', PATH: '/bin' }
-    assert.deepEqual(replayEnv(before), { LIVE_OFFLINE: '1', PATH: '/bin' })
-    assert.deepEqual(before, { LIVE_REFRESH: '1', PATH: '/bin' })
+  it('changes the environment it is given and keeps the rest of it', () => {
+    const env = { LIVE_REFRESH: '1', PATH: '/bin' }
+    assert.equal(useReplayEnv(env), env)
+    assert.deepEqual(env, { LIVE_OFFLINE: '1', PATH: '/bin' })
   })
 })
