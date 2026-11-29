@@ -6,7 +6,7 @@
 //   the crop is the board's right part and the number pad, with the button and its menu, which is not the board alone;
 // - adjustable-grid-labels-slide-4-pick.png: the ring after a pick of the cell two rows and two columns into the sudoku, so label 1 is on it and the
 //   numbers before it read 0, -1 and so on;
-// - adjustable-grid-labels-slide-5-look.png: the settings dialog over the 9x9, the font size 130%, a blue color and Bold, saved, so the board behind it shows them;
+// - adjustable-grid-labels-slide-5-look.png: the settings dialog over the 9x9, the font size 120%, a blue color and Bold, saved, so the board behind it shows them;
 // - adjustable-grid-labels-slide-6-dark.png: the 9x9 with Dark Page on, the numbers white on one dark frame in Dark Page's page color.
 // Served from the live suite's recording (live/README.md § The recording), so it costs no request to sudokupad.app.
 // Run from the repo root: node docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs
@@ -75,11 +75,11 @@ try {
   await p.keyboard.press('Escape')
   await p.locator(MENU).waitFor({ state: 'detached' })
   await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
-  await p.locator(`${DIALOG} [data-setting="size"]`).fill('130')
+  await p.locator(`${DIALOG} [data-setting="size"]`).fill('120')
   await p.locator(`${DIALOG} [data-setting="color"]`).fill('#1565c0')
   await p.locator(`${DIALOG} [data-setting="bold"]`).check()
   await closeDialogWith(p, 'Save', DIALOG)
-  await p.waitForFunction(() => window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fontSize === '41.6px')
+  await p.waitForFunction(() => window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fontSize === '38.4px')
   await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
   await p.mouse.move(0, 0)
   await shoot(p, '5-look')

@@ -203,8 +203,8 @@ test('the dialog names the highlight "Highlight selected rows and columns"', () 
 })
 
 test('a saved Highlight on hover carries over to the selection highlight, off staying off and on staying on, and the other settings are kept', () => {
-  const saved = { AdjustableGridLabels_highlight: { v: 0, data: false }, AdjustableGridLabels_sides: { v: 0, data: 2 }, AdjustableGridLabels_fontSize: { v: 0, data: 130 } }
-  assert.deepEqual(readSettings(fakeStore(saved)), { ...DEFAULT_SETTINGS, highlight: false, sides: 2, size: 130 })
+  const saved = { AdjustableGridLabels_highlight: { v: 0, data: false }, AdjustableGridLabels_sides: { v: 0, data: 2 }, AdjustableGridLabels_fontSize: { v: 0, data: 110 } }
+  assert.deepEqual(readSettings(fakeStore(saved)), { ...DEFAULT_SETTINGS, highlight: false, sides: 2, size: 110 })
   assert.equal(readSettings(fakeStore({ AdjustableGridLabels_highlight: { v: 0, data: true } })).highlight, true)
   assert.equal(readSettings(fakeStore()).highlight, true)
 })
@@ -266,13 +266,13 @@ test('renderMenu: a Look section between Sides and Row 1, column 1 with the dial
 
 test('the settings read back what was saved, each in its envelope, and a default saves as no key', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, show: false, sides: 2, size: 130 })
+  saveSettings(store, { ...DEFAULT_SETTINGS, show: false, sides: 2, size: 110 })
   assert.deepEqual(store.data, {
     AdjustableGridLabels_show: { v: 0, data: false },
     AdjustableGridLabels_sides: { v: 0, data: 2 },
-    AdjustableGridLabels_fontSize: { v: 0, data: 130 }
+    AdjustableGridLabels_fontSize: { v: 0, data: 110 }
   })
-  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false, sides: 2, size: 130 })
+  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false, sides: 2, size: 110 })
   saveSettings(store, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
 })
@@ -280,22 +280,35 @@ test('the settings read back what was saved, each in its envelope, and a default
 test('a malformed saved setting reads as its default, the others stand, and the bad value is kept aside', () => {
   const store = fakeStore({
     AdjustableGridLabels_sides: { v: 0, data: 3 },
-    AdjustableGridLabels_fontSize: { v: 0, data: 105 },
+    AdjustableGridLabels_fontSize: { v: 0, data: 103 },
     AdjustableGridLabels_show: 'off',
     AdjustableGridLabels_bold: { v: 0, data: false }
   })
   const { result, warnings } = quietly(() => readSettings(store))
   assert.deepEqual(result, { ...DEFAULT_SETTINGS, bold: false })
   assert.deepEqual(store.data.AdjustableGridLabels_sides_unreadable, { v: 0, data: 3 })
-  assert.deepEqual(store.data.AdjustableGridLabels_fontSize_unreadable, { v: 0, data: 105 })
+  assert.deepEqual(store.data.AdjustableGridLabels_fontSize_unreadable, { v: 0, data: 103 })
   assert.equal(warnings.length, 3, warnings.join('\n'))
 })
 
-test('the font size takes the slider\'s steps only', () => {
+test('the font size takes the slider\'s steps only, from 20% to 120% by 5', () => {
   const size = (data) => quietly(() => readSettings(fakeStore({ AdjustableGridLabels_fontSize: { v: 0, data } }))).result.size
-  assert.equal(size(SIZE_RANGE.min), SIZE_RANGE.min)
-  assert.equal(size(SIZE_RANGE.max), SIZE_RANGE.max)
-  for (const bad of [SIZE_RANGE.min - SIZE_RANGE.step, SIZE_RANGE.max + SIZE_RANGE.step, 105, '100', null, 1.5]) assert.equal(size(bad), 100, JSON.stringify(bad))
+  assert.deepEqual(SIZE_RANGE, { min: 20, max: 120, step: 5 })
+  assert.equal(size(20), 20)
+  assert.equal(size(25), 25)
+  assert.equal(size(120), 120)
+  for (const bad of [15, 22, 101.5, '100', null, 1.5]) assert.equal(size(bad), 100, JSON.stringify(bad))
+})
+
+test('a saved font size above the maximum loads as the maximum and breaks no other setting', () => {
+  const store = fakeStore({ AdjustableGridLabels_fontSize: { v: 0, data: 200 }, AdjustableGridLabels_bold: { v: 0, data: false } })
+  const { result, warnings } = quietly(() => readSettings(store))
+  assert.deepEqual(result, { ...DEFAULT_SETTINGS, size: 120, bold: false })
+  assert.deepEqual(warnings, [])
+  assert.equal(store.data.AdjustableGridLabels_fontSize_unreadable, undefined)
+  const size = (data) => quietly(() => readSettings(fakeStore({ AdjustableGridLabels_fontSize: { v: 0, data } }))).result.size
+  for (const old of [130, 150, 200]) assert.equal(size(old), 120, String(old))
+  for (const bad of [125, 210, 1e9, 200.5, '200', Infinity]) assert.equal(size(bad), 100, JSON.stringify(bad))
 })
 
 test('Copy settings writes every setting by its key, and Paste takes good values and skips bad ones', () => {
