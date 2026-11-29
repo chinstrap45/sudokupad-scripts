@@ -65,11 +65,15 @@ describe('evidence', () => {
 
 // The real thing (#1318): a real Playwright trace of a page served by route.fulfill, as the harness serves SudokuPad.
 describe('evidence against a real trace', () => {
-  it('a saved trace holds none of a served body, and still lists the served calls and the actions', async () => {
+  it('no file in a saved trace holds a served body, raw or base64, and the calls and actions are still listed', async () => {
     const { chromium } = await import('playwright')
-    const { readFileSync } = await import('node:fs')
+    const { readFileSync, readdirSync, statSync } = await import('node:fs')
     const { execFileSync } = await import('node:child_process')
+    const { createServer } = await import('node:http')
     const d = dir()
+    // The harness serves with route.fulfill({ body }) and, for the fonts, route.fulfill({ response }); both are tried.
+    const origin = createServer((req, res) => res.end('window.FETCHED_SECRET_BODY = 2')).listen(0)
+    await new Promise((resolve) => origin.once('listening', resolve))
     const browser = await chromium.launch()
     try {
       const context = await browser.newContext()
@@ -78,20 +82,31 @@ describe('evidence against a real trace', () => {
       await page.route('http://served.test/**', (route) => route.fulfill({
         status: 200,
         contentType: route.request().url().endsWith('.js') ? 'application/javascript' : 'text/html',
-        body: route.request().url().endsWith('.js') ? 'window.SERVED_SECRET_BODY = 1' : '<!-- SERVED_PAGE_MARKER --><script src="/a.js"></script><button id="b">go</button>'
+        body: route.request().url().endsWith('.js') ? 'window.SERVED_SECRET_BODY = 1' : '<!-- SERVED_PAGE_MARKER --><script src="/a.js"></script><script src="http://fetched.test/b.js"></script><button id="b">go</button>'
       }))
+      await page.route('http://fetched.test/**', async (route) => {
+        const response = await route.fetch({ url: `http://localhost:${origin.address().port}/b.js` })
+        await route.fulfill({ response })
+      })
       await page.goto('http://served.test/')
       await page.click('#b')
       await finishEvidence(context, page, d, 'real', false)
     } finally {
       await browser.close()
+      origin.close()
     }
     const out = `${d}/x`
     execFileSync('unzip', ['-q', `${d}/real.zip`, '-d', out])
+    const files = (dirPath) => readdirSync(dirPath).flatMap((f) => statSync(`${dirPath}/${f}`).isDirectory() ? files(`${dirPath}/${f}`) : [`${dirPath}/${f}`])
+    for (const secret of ['SERVED_SECRET_BODY', 'FETCHED_SECRET_BODY', 'SERVED_PAGE_MARKER']) {
+      const forms = [Buffer.from(secret), Buffer.from(secret).toString('base64').slice(0, 16)]
+      for (const file of files(out)) {
+        const bytes = readFileSync(file).toString('latin1')
+        for (const form of forms) assert.ok(!bytes.includes(form), `${secret} reached ${file.slice(out.length)}`)
+      }
+    }
     const trace = readFileSync(`${out}/trace.trace`, 'utf8')
-    assert.ok(!trace.includes('SERVED_SECRET_BODY'), 'a served body reached the saved trace')
-    assert.ok(!trace.includes('SERVED_PAGE_MARKER'), 'a served page reached the saved trace')
-    assert.ok(trace.includes('"method":"fulfill"'), 'the served calls are still listed')
+    assert.equal(trace.split('"method":"fulfill"').length - 1 >= 3, true, 'the served calls are still listed')
     assert.ok(trace.includes('"method":"click"'), 'the actions are still listed')
   })
 
