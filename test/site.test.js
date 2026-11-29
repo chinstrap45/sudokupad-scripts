@@ -462,7 +462,7 @@ const DETAIL_CONTENT = [
       'The button A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and the right, column numbers along the top and the bottom.',
       'Sides The small arrow on the button\'s corner opens a menu. Its 2 sides chip puts the numbers on the top and the left only, and 4 sides on all four, at once.',
       'Pick row 1, column 1 Press Pick in the menu, then click a cell: it becomes row 1, column 1, and the numbers before it read 0, -1 and so on. Esc or a click elsewhere cancels. Reset puts 1 back where SudokuPad does.',
-      'How they look The menu\'s Look section has Size and Color, and the numbers follow the slider as you drag it. More settings in the menu opens a dialog for Font size, Color, Bold and Highlight on hover. The numbers sit on a light band whose sides join at the corners, or, on Dark Page, on one frame in the page\'s own color.',
+      'How they look The menu\'s Look section has a size slider and a color swatch, and the numbers follow the slider as you drag it. More settings in the menu opens a dialog for Font size, Color, Bold and Highlight on hover. The numbers sit on a light band whose sides join at the corners, or, on Dark Page, on one frame in the page\'s own color.',
       'Hover band With the pointer over a cell, a soft band sits behind that cell\'s row and column numbers on every side that shows them. The dialog\'s Highlight on hover turns it off.'
     ],
     leadIns: ['The button', 'Sides', 'Pick row 1, column 1', 'How they look', 'Hover band']

@@ -9,7 +9,7 @@ the guard and its notice bar, is in [What every script shares](shared.md).
 Adjustable Grid Labels draws a number beside every row and column of the grid, on all four sides, in a group of its own in the
 board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its button in SudokuPad's
 bottom row turns the labels on and off, and its corner arrow opens a menu that picks the sides and moves label 1 to a cell of the
-solver's choice, and whose Look section sets Size (the dialog's Font size) and Color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, and the hover highlight.
+solver's choice, and whose Look section sets the size (the dialog's Font size) and the color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, and the hover highlight.
 
 ## Where label 1 sits
 
@@ -109,11 +109,15 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   on the other saves the choice
   and draws at once, and the board refits, with no Save. The menu stays open. No path shows a single side, three sides, or the
   bottom or right alone.
-- The menu's **Look** section, between Sides and Row 1, column 1, has **Size** (the pen panel's slider, `lib/panel.js`: the wedge track and the white
-  ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 50 to 200% by 10, and its readout) and **Color** (the swatch
-  and **Default color**), with no Bold control. Each step of the slider draws the labels at once and refits the board; the value is saved once, when the
+- The menu's **Look** section, between Sides and Row 1, column 1, is one row with no word in it: a **color swatch** at the left, then the **size slider** (the pen panel's slider, `lib/panel.js`: the wedge track and the white
+  ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 50 to 200% by 10) taking the rest
+  of the width, then its percent readout. They sit on one line and none wraps. Each control is named for a screen reader and as
+  a tooltip (`aria-label` and `title`, "Size" and "Color"); the swatch's tooltip adds that the default color is set in More
+  settings. The menu has no **Default color** button and no Bold control: the dialog's Default color unsets the color, and the
+  swatch shows the page's text color again the next time the menu opens. Each step of the slider draws the labels at once and
+  refits the board; the value is saved once, when the
   drag ends. The panel's guards apply: a drag works although SudokuPad cancels mouse moves, reaches nothing else on the page, and the focus goes back to
-  the page when the pointer is released, so the digit keys reach the puzzle; the slider is out of the tab order, as the panel's are (a click on the Size label still focuses it, and an arrow key then steps it and saves). A color saves when
+  the page when the pointer is released, so the digit keys reach the puzzle; the slider is out of the tab order, as the panel's are (a click on it still focuses it, and an arrow key then steps it and saves). A color saves when
   the picker's choice changes. The menu stops a press and a key inside it from reaching SudokuPad, which would stop the slider's drag. The dialog's
   Font size stays the shared dialog's slider. The menu is at most the window's height less 8px and scrolls inside
   itself past that, so it is never off the page. A throw in the Look section takes the button and its menu away, as any throw in the menu does.
@@ -128,7 +132,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 The entry **Adjustable Grid Labels** in the Experimental group of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
-**Font size**, **Color**, **Bold** and **Highlight on hover**. Size and Color are also in the menu's Look section, and both places read and write the
+**Font size**, **Color**, **Bold** and **Highlight on hover**. The size and the color are also in the menu's Look section, and both places read and write the
 same saved keys. The saved settings are:
 
 | Setting | Key | Default | Values | Where |

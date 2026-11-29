@@ -240,7 +240,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
   column labels along the top and the bottom. The **r1c1 cell**'s row and column are 1. SudokuPad's own are **SudokuPad's labels**.
 - **label group** — the `<g id="adjustable-grid-labels">` in the board SVG that holds the **labels** and names the **r1c1 cell** in two
   attributes, for other programs to read.
-- **look section** — the **menu**'s Size slider and Color swatch (with Default color), between the **sides** chips and Pick: each step of the slider draws at once and one change saves.
+- **look section** — the **menu**'s one row of Color swatch, Size slider and its percent readout (the dialog has Default color), between the **sides** chips and Pick: each step of the slider draws at once and one change saves.
 - **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens: its **sides** chips, the **look section**, Pick and Reset, and
   More settings.
 - **outer ring** — the cells of a grid outside its sudoku, such as an 11x11 whose regions cover the inner 9x9.
