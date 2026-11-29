@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.3.3
+// @version      1.3.4
 // @description  Show puzzle preview images inline on Logic Masters portal pages, cached between visits
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -53,10 +53,20 @@
     })
   }
 
+  // Resolves once the write is committed. A write that fails, or cannot start, also resolves: it only means a later visit looks the entry up again.
+  // A caller that shows something waits for this, so closing the tab right after it is shown loses no entry.
   async function dbPut (store, key, value) {
     const db = await dbReady
     if (!db) return
-    db.transaction(store, 'readwrite').objectStore(store).put(value, key)
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(store, 'readwrite')
+        tx.oncomplete = tx.onerror = tx.onabort = resolve
+        tx.objectStore(store).put(value, key)
+      } catch (error) {
+        resolve() // the connection was closed under us
+      }
+    })
   }
 
   // Drop the least recently used images once there are more than MAX_IMAGES.
@@ -152,7 +162,7 @@
       if (saved && Date.now() - saved.checked < ttl) return saved.src
       try {
         const src = await fetchImageAddress(pageUrl, rank)
-        dbPut('pages', pageUrl, { src, checked: Date.now() })
+        await dbPut('pages', pageUrl, { src, checked: Date.now() })
         return src
       } catch (error) {
         // Offline, busy or an error: use what was saved. With nothing saved the error stands and nothing is saved, so a later visit tries again.
@@ -167,13 +177,13 @@
     return once('image:' + src, async () => {
       const saved = await dbGet('images', src)
       if (saved) {
-        dbPut('images', src, { blob: saved.blob, used: Date.now() })
+        dbPut('images', src, { blob: saved.blob, used: Date.now() }) // not awaited: nothing is shown on it, and a lost timestamp only changes which image is trimmed first
         return URL.createObjectURL(saved.blob)
       }
       const response = await politely(() => fetch(src, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }), rank)
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const blob = await response.blob()
-      dbPut('images', src, { blob, used: Date.now() })
+      await dbPut('images', src, { blob, used: Date.now() })
       return URL.createObjectURL(blob)
     })
   }

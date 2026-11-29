@@ -20,6 +20,7 @@ const QUIET_MS = 2000 // "nothing more is fetched" window
 const REQUEST_GAP_MS = 200 // the script's REQUEST_GAP_MS: from the end of one request to the start of the next
 const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause so a run takes seconds; the script's own value is asserted below
 const CLOCK_SLACK_MS = 30 // a response takes a few ms to reach the page, which the gap is measured from on the script's side
+const HOLD_WRITE_MS = 3000 // how long a held cache write stays uncommitted
 const BUSY_TEXT = 'Busy, try later'
 const TIMEOUT_MS = 1500 // stands in for the script's REQUEST_TIMEOUT_MS
 const PUZZLE_LINKS = 'a[href*="Raetsel/zeigen.php?id="]' // the page's puzzle links, and only those
@@ -44,8 +45,9 @@ const open = []
 
 // One browser session on `profile`, with the script injected at DOMContentLoaded as a userscript manager does.
 // `busyPages` and `busyImages` are the ids whose puzzle page or image the site answers 503;
-// `delay` holds each answer that long; `scrollTo` scrolls the page before the script runs.
-async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0 } = {}) {
+// `delay` holds each answer that long; `scrollTo` scrolls the page before the script runs;
+// `holdWrite` is a cache key that the browser commits only HOLD_WRITE_MS after the script writes it, as a slow disk would.
+async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '' } = {}) {
   const context = await launchPersistent(profile, { headless: true, viewport: VIEWPORT })
   open.push(context)
   // `log` holds each puzzle page and image request in the order the site saw them, with its start and end on this process's clock.
@@ -78,6 +80,21 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     }
     return route.fulfill({ status: 404, body: '' })
   })
+  if (holdWrite) {
+    const holdScript = `(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (value, key) {
+        const request = put.call(this, value, key)
+        if (String(key).includes(${JSON.stringify(holdWrite)})) {
+          const end = Date.now() + ${HOLD_WRITE_MS} // a transaction commits when it has no request left, so a chain of reads keeps this one open
+          const keepOpen = () => { if (Date.now() < end) this.get(key).onsuccess = keepOpen }
+          keepOpen()
+        }
+        return request
+      }
+    })()`
+    await context.addInitScript({ content: holdScript })
+  }
   await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { window.scrollTo(0, ${scrollTo}); ${SCRIPT} })` })
   const page = await context.newPage()
   const errors = []
@@ -148,6 +165,22 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.deepEqual([...first.hits.aborted, ...second.hits.aborted], [])
     assert.deepEqual(second.errors, [])
   })
+
+  // The site's page entry and picture entry are two writes; each is held in turn, and the last preview must not show before its write is saved.
+  for (const [what, holdWrite] of [['picture', `synthetic-${LINK_COUNT}`], ['page entry', `zeigen.php?id=${LINK_COUNT}`]]) {
+    it(`a preview shows only once its ${what} is saved, so closing the tab at that moment loses no entry`, async () => {
+      const profile = join(dir, `close-${what.replace(' ', '-')}-profile`)
+      const first = await session(profile, { holdWrite })
+      await waitForShown(first.page, LINK_COUNT, 120000)
+      await first.context.close()
+
+      const second = await session(profile)
+      await waitForShown(second.page, LINK_COUNT, 60000)
+      await quiet(QUIET_MS)
+      assert.deepEqual(second.hits.pages, [])
+      assert.deepEqual(second.hits.images, [])
+    })
+  }
 
   it('every link has a box at once, some still saying Loading..., and every puzzle is fetched with no scroll', async () => {
     const { page, hits, errors } = await session(join(dir, 'all-profile'), { delay: LOADING_DELAY_MS })
