@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openOptions, parseArgs, USAGE } from './look.mjs'
+import { openOptions, parseArgs, useReplayEnv, USAGE } from './look.mjs'
+import { modeFor } from './cache.mjs'
+import { suiteRunEnv } from './watch.mjs'
 
 const FILES = ['color-by-digit.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js']
 
@@ -83,5 +85,20 @@ describe('openOptions', () => {
   it('hands openWith the puzzle URL, which is how a run opens that puzzle and not the recorded one', () => {
     assert.equal(openOptions({ settings: [], url: 'https://sudokupad.app/hba1a9t660' }, () => {}).url, 'https://sudokupad.app/hba1a9t660')
     assert.equal(openOptions({ settings: [] }, () => {}).url, undefined)
+  })
+})
+
+describe('useReplayEnv', () => {
+  it('leaves an environment that is replay-only whatever the caller set, so the watch\'s LIVE_REFRESH=1 does not contradict it', () => {
+    const env = useReplayEnv(suiteRunEnv({}, '/home/x', 'linux'))
+    assert.equal(env.LIVE_OFFLINE, '1')
+    assert.equal(env.LIVE_REFRESH, undefined)
+    assert.equal(modeFor({ env, exists: true, mtimeMs: 0, now: 0, refreshedThisRun: false }), 'replay')
+  })
+
+  it('changes the environment it is given and keeps the rest of it', () => {
+    const env = { LIVE_REFRESH: '1', PATH: '/bin' }
+    assert.equal(useReplayEnv(env), env)
+    assert.deepEqual(env, { LIVE_OFFLINE: '1', PATH: '/bin' })
   })
 })

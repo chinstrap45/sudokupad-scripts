@@ -94,6 +94,14 @@ const seedWith = (settings, onErrors) => async (p, errors) => {
 // What `look` hands `openWith`: the settings it plants, and the puzzle URL when one is given.
 export const openOptions = (options, onErrors) => ({ seed: seedWith(options.settings, onErrors), url: options.url })
 
+// Replaying is `look`'s whole job when no URL is given, so it asks for LIVE_OFFLINE=1 and drops LIVE_REFRESH: the watch
+// sets LIVE_REFRESH=1 for every live file and a child inherits it, which `modeFor` reads as a contradiction (#1315).
+export const useReplayEnv = (env) => {
+  delete env.LIVE_REFRESH
+  env.LIVE_OFFLINE = '1'
+  return env
+}
+
 async function look (options, onErrors) {
   if (options.url === undefined && !existsSync(harPath(process.env, homedir()))) {
     throw new Error('there is no recording of SudokuPad to replay: record it once with `npm run test:live:files -- live/startup.live.mjs`')
@@ -101,7 +109,7 @@ async function look (options, onErrors) {
   // Read before the browser opens, so a wrong path fails at once and not after the page has loaded.
   const snippet = options.eval === undefined ? undefined : readFileSync(options.eval, 'utf8')
   // Replaying never touches the network: a recording past a day old is used as it is, not checked.
-  if (options.url === undefined) process.env.LIVE_OFFLINE = '1'
+  if (options.url === undefined) useReplayEnv(process.env)
   const browser = await chromium.launch()
   try {
     const { p } = await openWith(browser, options.scripts, openOptions(options, onErrors))
