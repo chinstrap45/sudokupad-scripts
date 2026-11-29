@@ -94,7 +94,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
 - **The board's size**: SudokuPad fits the board to what it draws, in steps of a quarter cell (16 units), as it makes room above
   for its own labels. With 4 sides at 100% the band is 50.5 units and the viewBox is `-64 -64 704 704` on a 9x9 (SudokuPad's own,
   with no labels, is
-  `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 100% or 200%, the largest sizes the slider offers
+  `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 20%, 100% or 120%, the smallest size the slider offers, the default and the largest
   (`live/adjustable-grid-labels/adjustable-grid-labels-settings.live.mjs`). With 2 sides there is no label and no room on the
   bottom or the right, and the two bands run on to the box's edge there. SudokuPad fits on its own resize, which follows every puzzle load. A redraw that changes the labels' extent
   (the band included) sends a
@@ -121,7 +121,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   and draws at once, and the board refits, with no Save. The menu stays open. No path shows a single side, three sides, or the
   bottom or right alone.
 - The menu's **Look** section, between Sides and Row 1, column 1, is one row with no word in it: a **color swatch** at the left, then the **size slider** (the pen panel's slider, `lib/panel.js`: the wedge track and the white
-  ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 50 to 200% by 10) taking the rest
+  ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 20 to 120% by 5) taking the rest
   of the width, then its percent readout. They sit on one line and none wraps. Each control is named for a screen reader and as
   a tooltip (`aria-label` and `title`, "Size" and "Color"); the swatch's tooltip adds that the default color is set in More
   settings. The menu has no **Default color** button and no Bold control: the dialog's Default color unsets the color, and the
@@ -150,7 +150,7 @@ same saved keys. The saved settings are:
 | --- | --- | --- | --- | --- |
 | Show labels | `AdjustableGridLabels_show` | on | on or off | the button |
 | Sides | `AdjustableGridLabels_sides` | 4 | 2 (top and left) or 4 | the menu |
-| Font size | `AdjustableGridLabels_fontSize` | 100 | 50 to 200, in steps of 10: a percent of Penpa's size, `2rem` | the menu and the dialog |
+| Font size | `AdjustableGridLabels_fontSize` | 100 | 20 to 120, in steps of 5: a percent of Penpa's size, `2rem`; a size saved above 120 (the range was 50 to 200) loads as 120 | the menu and the dialog |
 | Color | `AdjustableGridLabels_color` | none: the page's text color | `#rrggbb` | the menu and the dialog |
 | Bold | `AdjustableGridLabels_bold` | on | on or off | the dialog |
 | Highlight selected rows and columns | `AdjustableGridLabels_highlight` | on | on or off: off draws no selection highlight and attaches none of its listeners. The key is the one Highlight on hover saved, so a saved choice carries over | the dialog |

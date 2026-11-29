@@ -1,6 +1,6 @@
 /* global Framework */
 // Live check that Adjustable Grid Labels sits a side's labels outside whatever the puzzle draws past the grid (#1285): a rect planted in SudokuPad's
-// overlay layer on the recorded 9x9, a redraw by `progressloaded`, a puzzle load that clears it, and no label clipped at 100% and 200%.
+// overlay layer on the recorded 9x9, a redraw by `progressloaded`, a puzzle load that clears it, and no label clipped at 20%, 100% and 120%.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
@@ -98,7 +98,7 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.deepEqual(await settle(() => placed(p), before), before)
   })
 
-  for (const size of ['100', '200']) {
+  for (const size of ['20', '100', '120']) {
     it(`no label is clipped with the art past the grid at ${size}%`, async () => {
       await open()
       await openScriptDialog(p, NAME, DIALOG)

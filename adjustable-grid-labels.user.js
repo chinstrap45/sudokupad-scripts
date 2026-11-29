@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.5.1
+// @version      0.5.2
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.5.1'
+  const VERSION = '0.5.2'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1725,9 +1725,10 @@
   // The font size is a percent of Penpa's coordinate size: 19px on its default 38px cell (penpa-edit docs/ui/desk.css, `.ui-grid-coordinate`), half a cell,
   // which is 32 units on SudokuPad's cell of 64 and so `2rem`, the board SVG's user unit being its CSS pixel.
   const PENPA_LABEL_REM = 2
-  const SIZE_RANGE = { min: 50, max: 200, step: 10 }
+  const SIZE_RANGE = { min: 20, max: 120, step: 5 }
   const DEFAULT_SIZE = 100
-  const savedSize = (data) => (Number.isInteger(data) && data >= SIZE_RANGE.min && data <= SIZE_RANGE.max && (data - SIZE_RANGE.min) % SIZE_RANGE.step === 0 ? data : undefined)
+  // A size saved under an earlier, wider range (up to 200) loads as the maximum, not as a broken value (ADR 0008).
+  const savedSize = (data) => (Number.isInteger(data) && data > SIZE_RANGE.max ? SIZE_RANGE.max : Number.isInteger(data) && data >= SIZE_RANGE.min && (data - SIZE_RANGE.min) % SIZE_RANGE.step === 0 ? data : undefined)
   // An unset color is the page's text color, which Dark Page changes: it is saved as no key, and pasted as an empty string.
   const savedColor = (data) => (data === '' ? '' : savedHex(data))
   const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }

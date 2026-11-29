@@ -99,8 +99,8 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   nothing, with Pen Tool Extras loaded in any order. Esc, a click that is not on a cell, or a right click, ends pick mode and changes nothing. **Reset**
   forgets the puzzle's pick, so 1 returns to SudokuPad's rule. The pick is kept per puzzle, for the last 50 puzzles picked on. While the numbers are
   off, Pick and Reset are grayed out.
-- Its entry in the Experimental group of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 50% to
-  200% of Penpa's size, **Color** (the page's text color until you choose one) and **Bold** (on at first). The settings are global, not per
+- Its entry in the Experimental group of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 20% to
+  120% of Penpa's size, **Color** (the page's text color until you choose one) and **Bold** (on at first). The settings are global, not per
   puzzle, and take effect on Save; the button and the menu's chips save at once. Copy and Paste settings and Restore defaults carry the
   sides and whether the numbers show too. A copy that saved the four sides one by one under an older version is read once as 4
   sides, or as 2 sides when any was off.

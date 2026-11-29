@@ -97,7 +97,7 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
   it('after a drag of the Size slider the focus is back on the page, and nothing on the board is selected by it', async () => {
     await openMenu(p)
     const box = await p.locator(SIZE).boundingBox()
-    await p.mouse.move(box.x + 8 + (box.width - 16) / 3, box.y + box.height / 2)
+    await p.mouse.move(box.x + 8 + (box.width - 16) * 0.8, box.y + box.height / 2)
     await p.mouse.down()
     await p.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
     await p.mouse.up()
@@ -109,7 +109,7 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
   it('the labels follow the slider on every step before release, and one change saves once', async () => {
     await openMenu(p)
     await countWrites(p)
-    for (const [value, px] of [[120, '38.4px'], [150, '48px'], [80, '25.6px']]) {
+    for (const [value, px] of [[110, '35.2px'], [120, '38.4px'], [20, '6.4px'], [80, '25.6px']]) {
       await step(p, SIZE, value)
       assert.equal(await settle(() => fontSize(p), px), px, `at ${value}% before release`)
       assert.equal(await p.locator(`${MENU} [data-readout="size"]`).textContent(), `${value}%`)
@@ -125,19 +125,19 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     await openMenu(p)
     const box = await p.locator(SIZE).boundingBox()
     await countWrites(p)
-    // The press goes on the thumb, at 100% of the 50 to 200 range: a press on the track only jumps the thumb.
-    await p.mouse.move(box.x + 8 + (box.width - 16) / 3, box.y + box.height / 2)
+    // The press goes on the thumb, at 100% of the 20 to 120 range: a press on the track only jumps the thumb.
+    await p.mouse.move(box.x + 8 + (box.width - 16) * 0.8, box.y + box.height / 2)
     await p.mouse.down()
     await p.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
-    assert.equal(await settle(() => fontSize(p), '64px'), '64px', 'the end of the slider is 200% while the button is still down')
+    assert.equal(await settle(() => fontSize(p), '38.4px'), '38.4px', 'the end of the slider is 120% while the button is still down')
     assert.deepEqual(await writes(p), [])
     await p.mouse.up()
     assert.equal(await settle(async () => (await writes(p)).length, 1), 1)
     await reloadWith(p, [FILE])
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
-    assert.equal(await settle(() => fontSize(p), '64px'), '64px')
+    assert.equal(await settle(() => fontSize(p), '38.4px'), '38.4px')
     await openScriptDialog(p, NAME, DIALOG)
-    assert.equal(await p.locator(`${DIALOG} [data-setting="size"]`).inputValue(), '200')
+    assert.equal(await p.locator(`${DIALOG} [data-setting="size"]`).inputValue(), '120')
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
@@ -149,11 +149,11 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     await countWrites(p)
     await p.locator(SIZE).focus()
     await p.keyboard.press('ArrowRight')
-    assert.equal(await settle(() => fontSize(p), '35.2px'), '35.2px')
+    assert.equal(await settle(() => fontSize(p), '33.6px'), '33.6px')
     assert.deepEqual(await settle(() => writes(p), ['AdjustableGridLabels_fontSize']), ['AdjustableGridLabels_fontSize'], 'the key step saved')
     await p.keyboard.press('ArrowRight')
-    assert.equal(await settle(() => fontSize(p), '38.4px'), '38.4px', 'the slider kept its focus through the save')
-    assert.equal(await p.locator(SIZE).inputValue(), '120')
+    assert.equal(await settle(() => fontSize(p), '35.2px'), '35.2px', 'the slider kept its focus through the save')
+    assert.equal(await p.locator(SIZE).inputValue(), '110')
     assert.deepEqual(await settle(() => writes(p), ['AdjustableGridLabels_fontSize', 'AdjustableGridLabels_fontSize']), ['AdjustableGridLabels_fontSize', 'AdjustableGridLabels_fontSize'], 'one write per key')
     assert.deepEqual(await selected(), ['2,2'], 'the arrow keys did not move the selected cell')
   })
@@ -212,11 +212,11 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
 
   it('a Save in the dialog shows in the menu when it next opens', async () => {
     await openScriptDialog(p, NAME, DIALOG)
-    await p.locator(`${DIALOG} [data-setting="size"]`).fill('150')
+    await p.locator(`${DIALOG} [data-setting="size"]`).fill('110')
     await p.locator(`${DIALOG} [data-setting="color"]`).fill('#00ff00')
     await closeDialogWith(p, 'Save', DIALOG)
     await openMenu(p)
-    assert.equal(await p.locator(SIZE).inputValue(), '150')
+    assert.equal(await p.locator(SIZE).inputValue(), '110')
     assert.equal(await p.locator(COLOR).inputValue(), '#00ff00')
   })
 
@@ -230,10 +230,10 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
       await page.locator(DIALOG).waitFor({ state: 'detached' })
     }]) {
       await openScriptDialog(p, NAME, DIALOG)
-      await p.locator(`${DIALOG} [data-setting="size"]`).fill('180')
+      await p.locator(`${DIALOG} [data-setting="size"]`).fill('120')
       await p.locator(`${DIALOG} [data-setting="color"]`).fill('#ff0000')
       await p.locator(`${DIALOG} [data-setting="bold"]`).uncheck()
-      assert.equal(await settle(() => fontSize(p), '57.6px'), '57.6px', 'the board follows the draft')
+      assert.equal(await settle(() => fontSize(p), '38.4px'), '38.4px', 'the board follows the draft')
       assert.equal(await settle(() => fill(p), 'rgb(255, 0, 0)'), 'rgb(255, 0, 0)')
       assert.equal(await p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fontWeight), '400')
       await leave(p)
@@ -243,9 +243,9 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
       assert.deepEqual(await savedKeys(p), [])
     }
     await openScriptDialog(p, NAME, DIALOG)
-    await p.locator(`${DIALOG} [data-setting="size"]`).fill('180')
+    await p.locator(`${DIALOG} [data-setting="size"]`).fill('120')
     await closeDialogWith(p, 'Save', DIALOG)
-    assert.equal(await settle(() => fontSize(p), '57.6px'), '57.6px')
+    assert.equal(await settle(() => fontSize(p), '38.4px'), '38.4px')
     assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_fontSize'])
   })
 
