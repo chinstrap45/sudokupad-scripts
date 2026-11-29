@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -125,6 +125,18 @@ test('bandRects: with art past the grid, the corner is filled out to the neighbo
   const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48, { top: 32, bottom: 0, left: 10, right: 0 }).map((rect) => [rect.side, rect]))
   assert.deepEqual(rects.top, { side: 'top', x: -58, y: -80, width: 234, height: 48 })
   assert.deepEqual(rects.left, { side: 'left', x: -58, y: -80, width: 48, height: 320 })
+})
+
+test('bandRuns: with 2 sides, a line across each band\'s far end, stroked wider than the board and painted only past that end', () => {
+  const runs = Object.fromEntries(bandRuns(bandRects({ rows: 3, cols: 2 }, 64, sidesOn(2), 48)).map((run) => [run.side, run]))
+  const width = 2 * (240 + 64)
+  // The line is a sliver at the band's end, so it adds nothing to what SudokuPad fits the box to; its paint starts at the end and runs on to the box's edge.
+  assert.deepEqual(runs.top, { side: 'top', x1: 128, y1: -48, x2: 128, y2: 0, width, paint: { x1: 127, y1: 0, x2: 128, y2: 0 } })
+  assert.deepEqual(runs.left, { side: 'left', x1: -48, y1: 192, x2: 0, y2: 192, width, paint: { x1: 0, y1: 191, x2: 0, y2: 192 } })
+})
+
+test('bandRuns: with 4 sides there are none, since the bands already join into a frame', () => {
+  assert.deepEqual(bandRuns(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48)), [])
 })
 
 test('frameHole: the grid and the art drawn past it, on every side, whether or not that side is on', () => {

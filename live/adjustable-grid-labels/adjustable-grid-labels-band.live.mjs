@@ -213,4 +213,43 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
     assert.equal(left[1], top[1], 'the left band starts at the top band\'s outer edge')
     assert.equal(left[1] + left[3], 9 * size, 'and stops at the grid\'s bottom edge')
   })
+
+  // The pixel of the page at a point, read off a screenshot of it.
+  const pixelAt = async (p, [x, y]) => {
+    const png = (await p.screenshot()).toString('base64')
+    return p.evaluate(async ([base64, at]) => {
+      const bitmap = await window.createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+      const context = new window.OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+      context.drawImage(bitmap, 0, 0)
+      return [...context.getImageData(at[0], at[1], 1, 1).data.slice(0, 3)]
+    }, [png, [Math.floor(x), Math.floor(y)]])
+  }
+  const BAND_LIGHT_RGB = [0xe4, 0xe1, 0xd8]
+
+  it('with 2 sides the top band runs to the box\'s right edge and the left band to its bottom edge, and the box stays where SudokuPad fitted it', async () => {
+    const opened = await openWith(browser(), [FILES[0]], { mode: 'after-start' })
+    context = opened.context
+    const { p } = opened
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    await openMenu(p)
+    await p.locator(`${MENU} [data-sides="2"]`).click()
+    await settle(() => p.locator('#adjustable-grid-labels rect').count(), 2)
+    // Asked to fit again, the box holds still: the lines past the grid's end are no part of what it fits to.
+    const view = () => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox'))
+    const first = await settle(view, await view())
+    for (let i = 0; i < 2; i++) {
+      await p.evaluate(() => window.dispatchEvent(new window.Event('resize')))
+      await p.waitForTimeout(300)
+    }
+    assert.equal(await view(), first, 'the viewBox after two more fits')
+    const edges = await p.evaluate(() => {
+      const box = Framework.app.svgRenderer.getElem().getBoundingClientRect()
+      const [top, left] = [...document.querySelectorAll('#adjustable-grid-labels rect')].map((r) => r.getBoundingClientRect())
+      return { box: { right: box.right, bottom: box.bottom }, top: { y: top.top + top.height / 2 }, left: { x: left.left + left.width / 2 } }
+    })
+    // Two pixels in from the box's edge, in the middle of each band's thickness.
+    assert.deepEqual(await pixelAt(p, [edges.box.right - 2, edges.top.y]), BAND_LIGHT_RGB, 'the top band at the box\'s right edge')
+    assert.deepEqual(await pixelAt(p, [edges.left.x, edges.box.bottom - 2]), BAND_LIGHT_RGB, 'the left band at the box\'s bottom edge')
+    assert.deepEqual(opened.errors, [])
+  })
 })
