@@ -234,8 +234,8 @@
       },
       {
         "picture": "adjustable-grid-labels-slide-5-look.png",
-        "alt": "The Adjustable Grid Labels settings dialog over a 9x9: Font size at 120%, a blue Color, and Bold and Highlight selected rows and columns ticked; behind it the board has larger, bold blue numbers along the top and down the left only",
-        "caption": "Size, color, bold and the selection highlight"
+        "alt": "The Adjustable Grid Labels settings dialog over a 9x9: Font size at 120%, a blue Color, and Bold, Highlight selected rows and columns and Name selected cells in the top-left corner ticked; behind it the board has larger, bold blue numbers along the top and down the left only, a cell selected with its row and column banded, and its name r3c4 in the top-left corner",
+        "caption": "Size, color, bold, the selection highlight and the corner name"
       },
       {
         "picture": "adjustable-grid-labels-slide-6-dark.png",

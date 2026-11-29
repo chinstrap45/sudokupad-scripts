@@ -9,7 +9,7 @@ the guard and its notice bar, is in [What every script shares](shared.md).
 Adjustable Grid Labels draws a number beside every row and column of the grid, on all four sides, in a group of its own in the
 board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its button in SudokuPad's
 bottom row turns the labels on and off, and its corner arrow opens a menu that picks the sides and moves label 1 to a cell of the
-solver's choice, and whose Look section sets the size (the dialog's Font size) and the color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, and the selection highlight.
+solver's choice, and whose Look section sets the size (the dialog's Font size) and the color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, the selection highlight and the corner name.
 
 ## Where label 1 sits
 
@@ -86,7 +86,14 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   change of tool or a new puzzle. A tool that a held Ctrl, Shift or Alt puts on for the moment is not a change of tool (SudokuPad keeps
   its own in `prevTool` then), so the press outlives Ctrl+Z. One window `pointerdown` listener in the capture phase only
   reads the press; it, the `act` listener, a `progressloaded` listener and a `tool-handleToolEnter` listener are on while the labels show
-  and Highlight selected rows and columns is on, and off otherwise.
+  and Highlight selected rows and columns or Name selected cells in the top-left corner is on, and off otherwise.
+- **Corner name** (#1335, off by default): the name of the cells the highlight marks (the selected cells, or with nothing selected under the pen the last
+  cell pressed) in the square where the top and left bands meet, from the left band's left edge and the top band's top edge to the grid's corner, so it exists with
+  2 sides and with 4. It counts from the r1c1 cell as the labels do, so it follows a pick: `r3c5` for one cell, `r3c567` for cells in one row, `r357c5` for cells
+  in one column, else `N cells`; nothing to name leaves the corner empty. A label that is not one digit (10, 0, -1) puts commas between the run's labels
+  (`r1c9,10,11`), so `r1c910` is never read for it. It is one bold `text` (class `adjustable-grid-labels-name`, no pointer) after the numbers in the label
+  group, in the labels' color; its size is at most 62% of the labels' font size and smaller when its ink would take over 90% of the corner's width or height, so a
+  long name is small. It is painted with the bands, so every event that moves them moves it, and it is on the same guard feature (a failure turns both off).
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
@@ -143,7 +150,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 The entry **Adjustable Grid Labels** in the Experimental group of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
-**Font size**, **Color**, **Bold** and **Highlight selected rows and columns**. The size and the color are also in the menu's Look section, and both places read and write the
+**Font size**, **Color**, **Bold**, **Highlight selected rows and columns** and **Name selected cells in the top-left corner**. The size and the color are also in the menu's Look section, and both places read and write the
 same saved keys. The saved settings are:
 
 | Setting | Key | Default | Values | Where |
@@ -154,6 +161,7 @@ same saved keys. The saved settings are:
 | Color | `AdjustableGridLabels_color` | none: the page's text color | `#rrggbb` | the menu and the dialog |
 | Bold | `AdjustableGridLabels_bold` | on | on or off | the dialog |
 | Highlight selected rows and columns | `AdjustableGridLabels_highlight` | on | on or off: off draws no selection highlight and attaches none of its listeners. The key is the one Highlight on hover saved, so a saved choice carries over | the dialog |
+| Name selected cells in the top-left corner | `AdjustableGridLabels_nameSelected` | off | on or off: on writes the name of the highlighted cells in the corner where the top and left bands meet (see "Corner name"); it works with the highlight off | the dialog |
 
 - **Global**: one value for every puzzle, saved through SudokuPad's store in a `{ v, data }` envelope (ADR 0008). A value at its
   default is saved as no key, and Copy settings writes each one by its key, defaults included (an unset Color as the empty string, which
