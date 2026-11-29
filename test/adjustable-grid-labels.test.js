@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, hoverBands, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, hoverBands, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -443,4 +443,15 @@ test('hoverBands: the band moves with the cell, a row only moving the left and r
 
 test('hoverBands: a band has a radius of 4/30 of the depth', () => {
   for (const band of hoverFor({ row: 0, col: 0 }, ALL_SIDES)) near(band.radius, (4 / 30) * BAND, band.side)
+})
+
+test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of cells in its angle, and the menu arrow', () => {
+  const html = iconHtml()
+  const texts = [...html.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>(\d)<\/text>/g)].map(([, x, y, digit]) => ({ x: +x, y: +y, digit }))
+  assert.deepEqual(texts.map((t) => t.digit), ['1', '2', '1', '2'], 'four numbers, no corner number and no third column')
+  assert.ok(texts[0].y < texts[2].y && texts[0].x > texts[2].x, 'the first two run across the top, the last two down the left')
+  assert.equal((html.match(/data-id="band"/g) || []).length, 1, 'one band shape, so the corner is filled')
+  assert.equal((html.match(/data-id="cell"/g) || []).length, 4, 'a 2x2 of cells')
+  assert.match(html, /<g style="fill:var\(--agl-icon-ink,#fff\)[^>]*>(<text[^>]*>\d<\/text>){4}<\/g>/, 'the numbers are white')
+  assert.match(html, /data-role="menu"/, 'the corner arrow stays')
 })
