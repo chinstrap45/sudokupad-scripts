@@ -74,7 +74,7 @@ describe('a picture is taken on a quiet page', () => {
       const box = document.body.appendChild(document.createElement('div'))
       box.animate([{ opacity: 0 }, { opacity: 1 }], 1500)
       const cancelled = box.animate([{ opacity: 0 }, { opacity: 1 }], 1500)
-      cancelled.cancel()
+      setTimeout(() => cancelled.cancel(), 150) // cancelled while the wait is reading it
       box.animate([{ opacity: 0 }, { opacity: 1 }], 1500).pause()
       box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, iterations: Infinity })
     })
