@@ -7,7 +7,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { settle, stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { finishNote, gridPoint, mouseDrag, typeText, undoDepth } from '../board.mjs'
+import { clickAt, finishNote, gridPoint, mouseDrag, typeText, undoDepth } from '../board.mjs'
 import { assertSliderDragEndsOnHotkey } from '../slider.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from '../all-scripts.mjs'
 import { middleOf } from '../input.mjs'
@@ -131,8 +131,50 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.deepEqual(await textAnywhere.texts(p), [], 'a reload shows no note')
   })
 
+  // A digit entered, then undone by the button, leaves a step to redo; gives the depth the undo stack is left at.
+  const digitThenUndone = async () => {
+    await p.click(textAnywhere.DIGIT_BUTTON)
+    await clickAt(p, [0.5, 0.5])
+    await p.keyboard.press('5')
+    await pickText()
+    const withDigit = await undoDepth(p)
+    await p.click('#control-undo')
+    const floor = await undoDepth(p)
+    assert.equal(floor < withDigit, true, 'the digit is undone')
+    return floor
+  }
+
+  it('12b: Ctrl+Y mid-drag leaves the redo for after the release, and Ctrl+Z after the release undoes again (#1308)', async () => {
+    const floor = await digitThenUndone()
+    await startMove()
+    await p.keyboard.press('Control+y')
+    await p.mouse.up()
+    await textAnywhere.frames(p)
+    assert.equal(await undoDepth(p), floor, 'the redo did not reach SudokuPad')
+    await p.keyboard.press('Control+y')
+    assert.equal(await undoDepth(p) > floor, true, 'Redo works once the press has ended')
+    await p.keyboard.press('Control+z')
+    assert.equal(await undoDepth(p), floor, 'Undo works once the press has ended')
+  })
+
+  it('12c: Ctrl+Y during a right-button erase leaves the redo alone (#1308)', async () => {
+    const floor = await digitThenUndone()
+    await p.mouse.move(...await gridPoint(p, [8.5, 8.5]))
+    await p.mouse.down({ button: 'right' })
+    await p.mouse.move(...await gridPoint(p, [8.5, 7.5]), { steps: 4 })
+    await p.keyboard.press('Control+y')
+    await p.mouse.up({ button: 'right' })
+    assert.equal(await undoDepth(p), floor, 'the redo did not reach SudokuPad')
+  })
+
   it('12: a move drag, Ctrl+Z mid-drag, then the mouse-up moves the note once and leaves SudokuPad\'s undo alone', async () => {
+    // A digit gives SudokuPad's undo a step to lose: an Undo that got through would take it off the stack (#1308).
+    await p.click(textAnywhere.DIGIT_BUTTON)
+    await clickAt(p, [0.5, 0.5])
+    await p.keyboard.press('5')
+    await pickText()
     const undoBefore = await undoDepth(p)
+    assert.equal(undoBefore > 0, true, 'SudokuPad has a step to lose')
     const [before] = await noteItems()
     await startMove()
     await p.keyboard.press('Control+z')
