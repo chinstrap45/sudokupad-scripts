@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
 import { chromium } from 'playwright'
-import { gotoPuzzle, hideSvenPeek, MODES, newPage, startPuzzle, VIEWPORT } from './page.mjs'
+import { gotoPuzzle, hideSvenPeek, MODES, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
 import { publishedScriptFiles, scriptFiles } from '../sync-lib.js'
 
 const ROOT = new URL('../', import.meta.url)
@@ -38,7 +38,7 @@ export function useBrowser (launchOptions) {
 // Launches a Chromium context that keeps its profile in `profileDir` (the cache and storage a second launch finds again), for a check
 // of what a script keeps between browser sessions. Every page of it has peeking Sven off. The caller closes it.
 export async function launchPersistent (profileDir, options) {
-  const context = await chromium.launchPersistentContext(profileDir, options)
+  const context = await chromium.launchPersistentContext(profileDir, { ...PICTURE_CONTEXT, ...options })
   await hideSvenPeek(context)
   return context
 }
@@ -97,7 +97,7 @@ export async function addPage (context, scripts, { mode = 'after-start', seed, e
 
 export async function openWith (browser, scripts, { contextOptions = {}, ...options } = {}) {
   checkMode(options.mode ?? 'after-start')
-  const context = await browser.newContext({ viewport: VIEWPORT, ...contextOptions })
+  const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
   return { context, ...await addPage(context, scripts, options) }
 }
 

@@ -109,6 +109,20 @@ At least one of `--eval` and `--screenshot` is required. Every skip line a scrip
 per line, as `skip or page error: ...`, also when the run fails. `--tool pen` needs `pen-tool-extras`. Relative paths are read from the directory you run it in. It replays the recording (`## The recording`) and never touches the network, even past the
 recording's day of age (with `--url` it loads that one page from sudokupad.app and needs no recording); with no recording it stops and says to run `npm run test:live:files -- live/startup.live.mjs`, which records one.
 
+### The picture options
+
+Every visual check looks at a page with one set of options (Chris, 2026-11-28), so two looks at the same thing compare. `PICTURE_CONTEXT`, `PICTURE_SETTINGS`, `readyForPicture` and `pictureOf` in `live/page.mjs`
+are the set; `npm run look` applies it with no flag, and `live/harness-picture.live.mjs` fails when a page stops carrying an option:
+
+- peeking Sven off (`PICTURE_SETTINGS`, `## Peeking Sven`);
+- one viewport, 1200x900 (`VIEWPORT`), at a device scale of 1;
+- every other SudokuPad setting at its default, and SudokuPad's own dark mode off (the light color scheme);
+- nothing selected or hovered, nothing focused, and no dialog or tooltip left over: `pictureOf` presses Escape, deselects, moves the mouse to the corner and refuses a picture while a `.dialog` is open;
+- animations and transitions finished before the picture (`pictureOf` waits for them, then screenshots with `animations: 'disabled'`);
+- the recorded puzzle, unless `--url` gives one.
+
+A check that takes a picture calls `pictureOf(p, { path, selector })` on a page from `openWith`, `addPage` or `openPage`. The scripts under `docs/research/` and the site slide pictures they take stay at their own viewport and scale (Chris, 2026-11-28).
+
 ```
 npm run look -- --scripts pen-tool-extras,text-anywhere --tool pen --screenshot out/pen.png
 npm run look -- --scripts dark-page --eval probe.js

@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openOptions, parseArgs, USAGE } from './look.mjs'
+import { PICTURE_CONTEXT, PICTURE_SETTINGS, readyForPicture, pictureOf, VIEWPORT } from './page.mjs'
 
 const FILES = ['color-by-digit.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js']
 
@@ -76,5 +77,42 @@ describe('openOptions', () => {
   it('hands openWith the puzzle URL, which is how a run opens that puzzle and not the recorded one', () => {
     assert.equal(openOptions({ settings: [], url: 'https://sudokupad.app/hba1a9t660' }, () => {}).url, 'https://sudokupad.app/hba1a9t660')
     assert.equal(openOptions({ settings: [] }, () => {}).url, undefined)
+  })
+})
+
+describe('the picture options', () => {
+  it('are one 1200x900 viewport at a device scale of 1 in the light color scheme, with peeking Sven the only saved setting', () => {
+    assert.deepEqual(PICTURE_CONTEXT, { viewport: VIEWPORT, deviceScaleFactor: 1, colorScheme: 'light' })
+    assert.deepEqual(PICTURE_SETTINGS, { hidesvenpeek: true })
+  })
+
+  const fakePage = (calls, dialogs = 0) => ({
+    keyboard: { press: async (k) => calls.push(`press ${k}`) },
+    evaluate: async () => calls.push('evaluate'),
+    mouse: { move: async (x, y) => calls.push(`move ${x},${y}`) },
+    waitForFunction: async () => calls.push('animations done'),
+    locator: (selector) => ({
+      count: async () => dialogs,
+      first: () => ({ screenshot: async (o) => calls.push(`shot ${selector} ${JSON.stringify(o)}`) })
+    }),
+    screenshot: async (o) => calls.push(`shot page ${JSON.stringify(o)}`)
+  })
+
+  it('quiet the page before it takes a picture, and take it with animations disabled', async () => {
+    const calls = []
+    await pictureOf(fakePage(calls), { path: 'a.png' })
+    assert.deepEqual(calls, ['press Escape', 'evaluate', 'move 0,0', 'animations done', 'shot page {"path":"a.png","animations":"disabled","caret":"hide"}'])
+  })
+
+  it('crop to the selector when one is given', async () => {
+    const calls = []
+    await pictureOf(fakePage(calls), { path: 'a.png', selector: '.board' })
+    assert.ok(calls.at(-1).startsWith('shot .board'))
+  })
+
+  it('refuse a picture while a dialog is open, taking none', async () => {
+    const calls = []
+    await assert.rejects(readyForPicture(fakePage(calls, 1)), /dialog is still open/)
+    assert.ok(!calls.some((c) => c.startsWith('shot')))
   })
 })

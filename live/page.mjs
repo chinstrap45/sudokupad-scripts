@@ -17,6 +17,12 @@ export const ERROR_LOG_KEY = /const ERROR_LOG_KEY = '([^']+)'/.exec(readFileSync
 export const MODES = ['document-idle', 'before-start', 'after-start']
 
 export const VIEWPORT = { width: 1200, height: 900 }
+
+// The picture options (live/README.md § Looking at SudokuPad): the one set every visual check looks at a page with, so two looks at the same thing compare.
+// `PICTURE_CONTEXT` is what every context the harness opens is made with (one viewport, a device scale of 1, the light color scheme, so SudokuPad's own dark mode is off);
+// `PICTURE_SETTINGS` is the whole of SudokuPad's saved settings on a harness page (peeking Sven off, every other setting at its default); `readyForPicture` and `pictureOf` quiet a page before a picture.
+export const PICTURE_CONTEXT = { viewport: VIEWPORT, deviceScaleFactor: 1, colorScheme: 'light' }
+export const PICTURE_SETTINGS = { hidesvenpeek: true }
 const FRAMEWORK_MS = 30000
 
 // A line a script logs when it turns a feature off because SudokuPad has no internal it needs or changed
@@ -51,15 +57,39 @@ export const collectPageErrors = (page, errors) => {
   page.on('pageerror', (e) => errors.push(e?.stack || String(e)))
 }
 
-// Turns SudokuPad's peeking Sven off on every later page of `target` (a page or a context): it plants `hidesvenpeek` in the settings blob
-// SudokuPad itself saves (`Framework.setData('settings')`, the `svencodes_settings` key), before the page's scripts run, so the setting is
-// there on a load, a reload and a second page, as it is after a user ticks it. A visual check never carries the mascot (live/README.md § Peeking Sven).
-export const hideSvenPeek = (target) => target.addInitScript(() => {
+// Plants PICTURE_SETTINGS on every later page of `target` (a page or a context): it merges them into the settings blob
+// SudokuPad itself saves (`Framework.setData('settings')`, the `svencodes_settings` key), before the page's scripts run, so they are
+// there on a load, a reload and a second page, as they are after a user ticks them. A visual check never carries the mascot (live/README.md § Peeking Sven).
+export const hideSvenPeek = (target) => target.addInitScript((picture) => {
   if (window.location.hostname !== 'sudokupad.app') return
   let settings = {}
   try { settings = JSON.parse(window.localStorage.getItem('svencodes_settings')) || {} } catch { /* an unreadable blob is replaced */ }
-  window.localStorage.setItem('svencodes_settings', JSON.stringify({ ...settings, hidesvenpeek: true }))
-})
+  window.localStorage.setItem('svencodes_settings', JSON.stringify({ ...settings, ...picture }))
+}, PICTURE_SETTINGS)
+
+// How long the page's animations and transitions get to finish before a picture; one that never ends (an infinite loop) is not waited for.
+const QUIET_MS = 5000
+
+// Quiets a page for a picture: no dialog, nothing selected, no focus, the mouse off every control (so nothing is hovered and no tooltip shows),
+// and every animation and transition finished. Throws when a dialog is still open after Escape.
+export async function readyForPicture (p) {
+  await p.keyboard.press('Escape')
+  await p.evaluate(() => {
+    Framework.app.deselect()
+    document.activeElement?.blur?.()
+  })
+  await p.mouse.move(0, 0)
+  await p.waitForFunction(() => Promise.all(document.getAnimations()
+    .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+    .map((a) => a.finished)).then(() => true), null, { timeout: QUIET_MS })
+  assert.equal(await p.locator('.dialog').count(), 0, 'a dialog is still open: close it before the picture')
+}
+
+// The picture of `p`, or of the first element `selector` matches, written to `path`, once the page is quiet (`readyForPicture`).
+export async function pictureOf (p, { path, selector }) {
+  await readyForPicture(p)
+  await (selector === undefined ? p : p.locator(selector).first()).screenshot({ path, animations: 'disabled', caret: 'hide' })
+}
 
 // A `url` loads that puzzle from sudokupad.app itself, so only the trackers and the solve counter are stubbed and no recording is served.
 export async function newPage (context, { expectedSkips, url } = {}) {
@@ -83,11 +113,11 @@ export const captureConsoleErrors = (page, errors) => {
 
 export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'load', timeout: LOAD_MS })
 
-// Opens a context (1200x900 unless `contextOptions` say otherwise) with one page on the puzzle, served from the
+// Opens a context (the picture options, 1200x900 unless `contextOptions` say otherwise) with one page on the puzzle, served from the
 // recording, and no script. `seed(p, errors)` runs before the page loads, for init scripts and listeners that must see the load.
 // `expectedSkips` (patterns) declares the skip lines a suite plants on purpose; any other skip line lands in `errors`.
 export async function openPage (browser, { contextOptions = {}, seed, expectedSkips } = {}) {
-  const context = await browser.newContext({ viewport: VIEWPORT, ...contextOptions })
+  const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
   const { p, errors } = await newPage(context, { expectedSkips })
   if (seed) await seed(p, errors)
   await gotoPuzzle(p)

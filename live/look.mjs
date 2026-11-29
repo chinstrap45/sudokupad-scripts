@@ -9,6 +9,7 @@ import { chromium } from 'playwright'
 import { harPath } from './cache.mjs'
 import { pickTool } from './board.mjs'
 import { SCRIPTS } from './scripts.mjs'
+import { pictureOf } from './page.mjs'
 import { openWith, SCRIPT_FILES } from './session.mjs'
 
 export const USAGE = `usage: npm run look -- [--scripts a,b] [--setting KEY=VALUE]... [--url PUZZLE_URL] [--tool NAME] [--eval FILE] [--screenshot PATH [--selector CSS]]
@@ -106,7 +107,7 @@ async function look (options, onErrors) {
       console.log(JSON.stringify(result ?? null, null, 2))
     }
     if (options.screenshot !== undefined) {
-      await (options.selector === undefined ? p : p.locator(options.selector).first()).screenshot({ path: options.screenshot })
+      await pictureOf(p, { path: options.screenshot, selector: options.selector })
       console.log(`screenshot: ${options.screenshot}`)
     }
   } finally {
