@@ -66,13 +66,6 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
 Loose probe scripts at this level: `docs/research/sudokupad-pen-alphabet-probe.mjs`, `docs/research/sudokupad-replay-files.mjs`
 and `docs/research/settings-dialog-version-screenshot.mjs`.
 
-## The co-op room (#1159)
-
-- `docs/research/co-op-room/sudokupad-actions-for-co-op.md` — How SudokuPad applies an action, and what a remote action would
-  break (2026-11-23, #1160). Read from 0.616.0's source, not run. Verdict: through `act` a remote action keeps the replay, saved
-  progress and timer, but shares the one undo stack (Undo takes whoever acted last) and needs its cells selected; outside `act`
-  the next Undo wipes it. SudokuPad's own CloneView relays one host's actions.
-
 ## Per script
 
 The six micro-interaction polish notes (No Tab Letters' under UI Tweaks) are one pass of 2026-11-08 over every script of the time: read them
@@ -187,6 +180,10 @@ Includes No Tab Letters, once its own script.
 
 The research tickets of the co-op room map (#1159), a planned script for one shared grid across machines.
 
+- `docs/research/co-op-room/sudokupad-actions-for-co-op.md` — How SudokuPad applies an action, and what a remote action would
+  break (2026-11-23, #1160). Read from 0.616.0's source, not run. Verdict: through `act` a remote action keeps the replay, saved
+  progress and timer, but shares the one undo stack (Undo takes whoever acted last) and needs its cells selected; outside `act`
+  the next Undo wipes it. SudokuPad's own CloneView relays one host's actions.
 - `docs/research/co-op-room/sudokupad-streaming-tools.md` — What SudokuPad's Streaming Tools and CloneView already send (#1161,
   2026-11-23). Verdict: a host-only WebSocket mirror to Sven's server, on SudokuCon puzzle ids only; nothing to reuse or collide with,
   but its shape (act strings, a replay to catch up, a board-relative pointer) is the one to copy. Read from 0.616.0, partly run with
@@ -216,6 +213,11 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 
 ## Tooling
 
+- `docs/research/tooling/twitch-chat-from-a-userscript.md` — Reading a Twitch channel's chat from a userscript, without a login
+  (2026-11-28, #1257, map #1256). Verdict: an anonymous `justinfan` IRC login works in practice but is undocumented; the documented
+  route is EventSub over WebSocket with the streamer's token. The map moved to caneff/twitch-rules-scroller#1563.
+- `docs/research/tooling/greenheat-video-clicks.md` — GreenHeat: what a click on the stream video gives the streamer (2026-11-28,
+  #1258, map #1256). Each fact marked read or run.
 - `docs/research/tooling/tampermonkey-shared-code.md` — Can the userscripts share code? (2026-11-05). What Tampermonkey offers for
   shared code. Led to the `lib/` copies; see `docs/research/tooling/shared-code-inventory.md`.
 - `docs/research/tooling/press-claim-1249.md` — A press that only closes a layer (2026-11-28). Why Pen Tool Extras' erase and mark fallback stand down on a shared `<html>` marker, and why the closers did not move to `window` capture.
