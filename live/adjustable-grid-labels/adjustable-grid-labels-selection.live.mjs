@@ -395,15 +395,24 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
 
     it('labels turned off by a failure draw no band, attach none of the highlight\'s listeners, and a selection raises no error', async () => {
       const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
-      // Only the highlight listens for a change of tool, so the app events the script asks for show whether it is listening.
-      const record = 'window.__appEvents = []; { const on = Framework.app.on; Framework.app.on = function (name, ...rest) { window.__appEvents.push(name); return on.call(this, name, ...rest) } }'
-      const code = `${record}\nFramework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
+      const code = `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
       ;({ context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, [], /^adjustable-grid-labels: /) }))
       await clickCell(p, 3, 3)
       await p.keyboard.press('ArrowDown')
       await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[4,3]]')
       assert.equal(await p.locator(BANDS).count(), 0)
-      assert.equal((await p.evaluate(() => window.__appEvents)).includes('tool-handleToolEnter'), false, 'no listener of the highlight')
+      // The highlight's press listener reads the board's element on every press; SudokuPad reads it on none off the board. No read means it is not listening.
+      const reads = await p.evaluate(() => {
+        const renderer = Framework.app.svgRenderer
+        const original = renderer.getElem
+        let count = 0
+        renderer.getElem = function (...args) { count++; return original.apply(this, args) }
+        document.body.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }))
+        document.body.dispatchEvent(new window.PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }))
+        renderer.getElem = original
+        return count
+      })
+      assert.equal(reads, 0, 'no listener of the highlight ran')
     })
   })
 
