@@ -1,10 +1,13 @@
-// The failure evidence helper (#1211), run against fake contexts so no browser is needed.
+// The failure evidence helper (#1211), run against fake contexts and hand-made zips so no browser is needed. The real trace of a served page is
+// live/evidence-trace.live.mjs (#1318).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { pipeline } from 'node:stream/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { evidenceDir, evidenceName, startEvidence, finishEvidence } from './evidence.mjs'
+import { evidenceDir, evidenceName, startEvidence, finishEvidence, scrubTraceText, scrubTraceZip, readZipEntries } from './evidence.mjs'
 
 const dir = () => mkdtempSync(join(tmpdir(), 'evidence-'))
 const fake = () => {
@@ -63,58 +66,76 @@ describe('evidence', () => {
   })
 })
 
-// The real thing (#1318): a real Playwright trace of a page served by route.fulfill, as the harness serves SudokuPad.
-describe('evidence against a real trace', () => {
-  it('no file in a saved trace holds a served body, raw or base64, and the calls and actions are still listed', async () => {
-    const { chromium } = await import('playwright')
-    const { readFileSync, readdirSync, statSync } = await import('node:fs')
-    const { execFileSync } = await import('node:child_process')
-    const { createServer } = await import('node:http')
-    const d = dir()
-    // The harness serves with route.fulfill({ body }) and, for the fonts, route.fulfill({ response }); both are tried.
-    const origin = createServer((req, res) => res.end('window.FETCHED_SECRET_BODY = 2')).listen(0)
-    await new Promise((resolve) => origin.once('listening', resolve))
-    const browser = await chromium.launch()
-    try {
-      const context = await browser.newContext()
-      await startEvidence(context, d)
-      const page = await context.newPage()
-      await page.route('http://served.test/**', (route) => route.fulfill({
-        status: 200,
-        contentType: route.request().url().endsWith('.js') ? 'application/javascript' : 'text/html',
-        body: route.request().url().endsWith('.js') ? 'window.SERVED_SECRET_BODY = 1' : '<!-- SERVED_PAGE_MARKER --><script src="/a.js"></script><script src="http://fetched.test/b.js"></script><button id="b">go</button>'
-      }))
-      await page.route('http://fetched.test/**', async (route) => {
-        const response = await route.fetch({ url: `http://localhost:${origin.address().port}/b.js` })
-        await route.fulfill({ response })
-      })
-      await page.goto('http://served.test/')
-      await page.click('#b')
-      await finishEvidence(context, page, d, 'real', false)
-    } finally {
-      await browser.close()
-      origin.close()
-    }
-    const out = `${d}/x`
-    execFileSync('unzip', ['-q', `${d}/real.zip`, '-d', out])
-    const files = (dirPath) => readdirSync(dirPath).flatMap((f) => statSync(`${dirPath}/${f}`).isDirectory() ? files(`${dirPath}/${f}`) : [`${dirPath}/${f}`])
-    for (const secret of ['SERVED_SECRET_BODY', 'FETCHED_SECRET_BODY', 'SERVED_PAGE_MARKER']) {
-      const forms = [Buffer.from(secret), Buffer.from(secret).toString('base64').slice(0, 16)]
-      for (const file of files(out)) {
-        const bytes = readFileSync(file).toString('latin1')
-        for (const form of forms) assert.ok(!bytes.includes(form), `${secret} reached ${file.slice(out.length)}`)
-      }
-    }
-    const trace = readFileSync(`${out}/trace.trace`, 'utf8')
-    assert.equal(trace.split('"method":"fulfill"').length - 1 >= 3, true, 'the served calls are still listed')
-    assert.ok(trace.includes('"method":"click"'), 'the actions are still listed')
+const line = (o) => JSON.stringify(o)
+const FULFILL = { type: 'before', class: 'Route', method: 'fulfill', params: { status: 200, headers: [], body: 'SECRET-BODY', isBase64: false } }
+const CLICK = { type: 'before', class: 'Frame', method: 'click', params: { selector: '#b' } }
+
+describe('scrubbing a trace (#1318)', () => {
+  it('empties every body and keeps the calls', () => {
+    const text = [line(FULFILL), line(CLICK), line({ ...FULFILL, params: { ...FULFILL.params, body: 'AAAA', isBase64: true } })].join('\n') + '\n'
+    const out = scrubTraceText(text)
+    assert.ok(!out.includes('SECRET-BODY') && !out.includes('AAAA'))
+    assert.equal(out.split('"method":"fulfill"').length - 1, 2)
+    assert.ok(out.includes('"selector":"#b"'))
+    assert.ok(out.endsWith('\n'))
   })
 
-  it('a zip that cannot be scrubbed is not kept', async () => {
-    const { existsSync, writeFileSync } = await import('node:fs')
+  it('empties a body whatever its method is called', () => {
+    assert.ok(!scrubTraceText(line({ ...FULFILL, method: 'fulfillRenamed' })).includes('SECRET-BODY'))
+  })
+
+  it('drops a line that is not JSON, since it could be a body', () => {
+    assert.equal(scrubTraceText([line(CLICK), '{"method":"fulfill","params":{"body":"SECRET-BODY"'].join('\n')).includes('SECRET-BODY'), false)
+  })
+
+  it('refuses text with no record in it', () => {
+    assert.throws(() => scrubTraceText('not json\n'))
+  })
+
+  const zipWith = async (file, files) => {
+    const { yazl } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle')
+    const zip = new yazl.ZipFile()
+    for (const [name, text] of Object.entries(files)) zip.addBuffer(Buffer.from(text), name)
+    zip.end()
+    await pipeline(zip.outputStream, createWriteStream(file))
+  }
+
+  it('rewrites the zip with trace.trace scrubbed and every other file as it was', async () => {
+    const file = join(dir(), 'a.zip')
+    await zipWith(file, { 'trace.trace': line(FULFILL), 'trace.network': 'net', 'resources/x': 'SECRET-BODY-FILE' })
+    await scrubTraceZip(file)
+    const entries = Object.fromEntries((await readZipEntries(file)).map(([name, data]) => [name, data.toString()]))
+    assert.ok(!entries['trace.trace'].includes('SECRET-BODY'))
+    assert.equal(entries['trace.network'], 'net')
+    assert.equal(entries['resources/x'], 'SECRET-BODY-FILE')
+  })
+
+  it('refuses a zip with no trace.trace, and one whose trace.trace has no record', async () => {
+    const d = dir()
+    await zipWith(`${d}/a.zip`, { 'trace.network': 'net' })
+    await assert.rejects(scrubTraceZip(`${d}/a.zip`))
+    await zipWith(`${d}/b.zip`, { 'trace.trace': 'garbage' })
+    await assert.rejects(scrubTraceZip(`${d}/b.zip`))
+  })
+
+  it('finishEvidence deletes a zip whose trace it cannot scrub, and says so', async () => {
+    const d = dir()
+    const context = { tracing: { start: async () => {}, stop: async ({ path }) => zipWith(path, { 'trace.network': 'net' }) } }
+    const error = console.error
+    const said = []
+    console.error = (m) => said.push(m)
+    try { await finishEvidence(context, null, d, 'bad', false) } finally { console.error = error }
+    assert.equal(existsSync(`${d}/bad.zip`), false)
+    assert.equal(existsSync(`${d}/bad.zip.scrubbed`), false)
+    assert.match(said.join('\n'), /dropped/)
+  })
+
+  it('a zip that cannot be read is not kept', async () => {
     const d = dir()
     const context = { tracing: { start: async () => {}, stop: async ({ path }) => writeFileSync(path, 'not a zip') } }
-    await finishEvidence(context, null, d, 'bad', false)
+    const error = console.error
+    console.error = () => {}
+    try { await finishEvidence(context, null, d, 'bad', false) } finally { console.error = error }
     assert.equal(existsSync(`${d}/bad.zip`), false)
   })
 })
