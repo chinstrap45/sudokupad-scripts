@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.4.2
+// @version      0.4.3
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.4.2'
+  const VERSION = '0.4.3'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1242,6 +1242,22 @@
     return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }))
   }
 
+  // With a side off, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG draws,
+  // in steps (docs/research/adjustable-grid-labels/box-and-bands.md), so a rect to the box's edge would be fitted out again each time. A line's stroke is not
+  // in what it fits to, nor is what the SVG itself clips: each such band also has a line across its thickness at its far end, stroked wider than the
+  // board, painted by a gradient that is clear up to a unit before the end (inside the band's own rect) and the band's color from the end on, so the box clips the rest. The corner where two bands join is left as it is.
+  // `paint` is the gradient's vector. All four sides on need none.
+  const RUN_SLACK = 64
+  function bandRuns (bands) {
+    if (bands.length === SIDES.length) return []
+    const width = 2 * (Math.max(...bands.map((rect) => Math.max(rect.width, rect.height))) + RUN_SLACK)
+    return bands.map(({ side, x, y, width: w, height: h }) => (
+      side === 'top' || side === 'bottom'
+        ? { side, x1: x + w, y1: y, x2: x + w, y2: y + h, width, paint: { x1: x + w - 1, y1: 0, x2: x + w, y2: 0 } }
+        : { side, x1: x, y1: y + h, x2: x + w, y2: y + h, width, paint: { x1: 0, y1: y + h - 1, x2: 0, y2: y + h } }
+    ))
+  }
+
   // Dark Page's frame is the board's box in Dark Page's page color, with a rect of the box's own light color where the board stays light: the grid and the art
   // drawn past it, on every side whether or not it is on. SudokuPad fits the board to everything the SVG draws, so the frame is the box's background and not a shape
   // reaching past the board; the rect is the hole in it, in board units.
@@ -1364,6 +1380,7 @@
   // Penpa's gutter behind its coordinates (penpa-edit docs/ui/desk.css, `.ui-coordinates-on` and `.ui-dark`): `#e4e1d8` on a normal page, and on its dark desk numbers `#f3f4f6`
   // (the desk itself is Dark Page's page color here, see `buildCss`). A chosen color sets the numbers on either.
   const BAND_LIGHT = '#e4e1d8'
+  const RUN_CLASS = `${CLASS_PREFIX}run`
   // Dark Page's name for its page color on the body (dark-page.user.js; test/cross-script-names.test.js checks it against Dark Page's CSS).
   const DARK_PAGE_COLOR_VAR = '--dark-page-color'
   // Under Dark Page the band and the frame take its page color, so the dark area runs into the page whatever dark color the solver chose.
@@ -1372,6 +1389,7 @@
   const buildCss = ({ size, color, bold }, dark = false) => [
     `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${color || (dark ? NUMBERS_ON_DARK : 'currentColor')}; }`,
     `#${GROUP_ID} rect { fill: ${dark ? PAGE_COLOR : BAND_LIGHT}; }`,
+    `#${GROUP_ID} stop { stop-color: ${dark ? PAGE_COLOR : BAND_LIGHT}; }`,
     // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
     // The box sits at a fraction of a pixel (SudokuPad scales its board), and the hole's light fill showed through the box's last, partly covered pixel column and row, the right and the bottom: a page-colored shadow round the box covers it.
     ...(dark ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
@@ -1500,6 +1518,9 @@
   const ROW_BUTTON_RULES = dialogShellCss(DIALOG_ID).split('\n')
     .filter((rule) => rule.startsWith(FOOTER_BUTTON) && !rule.startsWith(`${FOOTER_BUTTON}[`))
     .map((rule) => ROW_BUTTON + rule.slice(FOOTER_BUTTON.length))
+  // The dialog's rule that colors its sliders and checkboxes SudokuPad's purple in place of the browser's blue, moved onto the menu's sliders.
+  const DIALOG_SCOPE = `.dialog:has(#${DIALOG_ID})`
+  const ACCENT_RULE = dialogShellCss(DIALOG_ID).split('\n').find((rule) => rule.startsWith(`${DIALOG_SCOPE} { accent-color:`))
   // SudokuPad styles a dialog's labels and inputs by tag, so these are forced.
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}option { display: flex !important; align-items: center; gap: 8px; margin: 10px 0; cursor: pointer; width: auto !important; text-align: left !important; }`,
@@ -1516,7 +1537,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1609,7 +1630,28 @@
       Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))
       return rect
     })
-    group.replaceChildren(...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
+    const runs = bandRuns(labelBands).map(({ side, width, paint, ...ends }) => {
+      const id = `${RUN_CLASS}-${side}`
+      const gradient = document.createElementNS(SVG_NS, 'linearGradient')
+      gradient.id = id
+      gradient.setAttribute('gradientUnits', 'userSpaceOnUse')
+      Object.entries(paint).forEach(([name, value]) => gradient.setAttribute(name, value))
+      gradient.append(...[0, 1].map((offset) => {
+        const stop = document.createElementNS(SVG_NS, 'stop')
+        stop.setAttribute('offset', offset)
+        stop.setAttribute('stop-opacity', offset)
+        return stop
+      }))
+      const run = document.createElementNS(SVG_NS, 'line')
+      run.style.stroke = `url(#${id})`
+      Object.entries(ends).forEach(([name, value]) => run.setAttribute(name, value))
+      run.style.strokeWidth = width
+      return { gradient, run }
+    })
+    // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
+    const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, 'defs')] : []
+    defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)))
+    group.replaceChildren(...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
@@ -1958,6 +2000,7 @@
     `${MENU} .${CLASS_PREFIX}menu-title { margin: 6px 0 4px; font-size: 12px; font-weight: 700; color: #666; }`,
     // A menu taller than the window scrolls inside itself, so it is never off the page.
     `${MENU} { max-height: calc(100vh - 8px); overflow-y: auto; }`,
+    ACCENT_RULE.replace(DIALOG_SCOPE, MENU),
     `${MENU} .${ROW_CLASS} { display: flex; align-items: center; gap: 8px; margin: 4px 0; }`,
     `${MENU} .${CLASS_PREFIX}row-name { flex: none; width: 3.2em; margin: 0; font: inherit; color: inherit; }`,
     `${MENU} .${ROW_CLASS} input[type=range] { flex: none; width: 110px; margin: 0; }`,

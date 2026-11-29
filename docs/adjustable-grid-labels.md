@@ -46,7 +46,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   numbers are `fill: currentColor`, the board's text color, until a color is chosen. On a normal page the bands are `#e4e1d8`, Penpa's light
   gutter (`.ui-coordinates-on`, at penpa-edit 9a565b8e). A band runs on past the grid's end into the corner it shares with a
   neighbouring side that is on, out to that
-  side's outer edge, so the bands join into one piece with no white corner; a corner beside a side that is off is not filled.
+  side's outer edge, so the bands join into one piece with no white corner. With 2 sides, each band also runs on past the grid's far end to the edge of the board's box, so no white is left at the right of the top band or below the left band (docs/research/adjustable-grid-labels/box-and-bands.md).
   While **Dark Page** is on
   (its `--dark-page-color` on the body is a color that takes light text) the numbers are `#f3f4f6`, as on Penpa's dark desk, and
   the **frame** is drawn
@@ -87,8 +87,8 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   for its own labels. With 4 sides at 100% the band is 50.5 units and the viewBox is `-64 -64 704 704` on a 9x9 (SudokuPad's own,
   with no labels, is
   `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 100% or 200%, the largest sizes the slider offers
-  (`live/adjustable-grid-labels/adjustable-grid-labels-settings.live.mjs`). With 2 sides there is no band and no room on the
-  bottom or the right. SudokuPad fits on its own resize, which follows every puzzle load. A redraw that changes the labels' extent
+  (`live/adjustable-grid-labels/adjustable-grid-labels-settings.live.mjs`). With 2 sides there is no label and no room on the
+  bottom or the right, and the two bands run on to the box's edge there. SudokuPad fits on its own resize, which follows every puzzle load. A redraw that changes the labels' extent
   (the band included) sends a
   `resize` too when they now reach past the viewBox, as they do when SudokuPad's last fit came before the labels were drawn out past the puzzle's art, or
   when they take less room than before; a redraw that changes nothing, and a puzzle with nothing outside the grid, send none. Hiding the labels sends one,

@@ -58,6 +58,19 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await p.locator(`${MENU} [data-setting="bold"], ${MENU} [data-setting="highlight"]`).count(), 0)
   })
 
+  it('the menu\'s Size slider has the same color as the dialog\'s Font size slider', async () => {
+    const accent = (selector) => p.locator(selector).evaluate((input) => window.getComputedStyle(input).accentColor)
+    await openMenu(p)
+    const menu = await accent(SIZE)
+    await p.keyboard.press('Escape')
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    await openScriptDialog(p, NAME, DIALOG)
+    const dialog = await accent(`${DIALOG} [data-setting="size"]`)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.notEqual(dialog, 'auto', 'the dialog\'s slider is colored')
+    assert.equal(menu, dialog)
+  })
+
   it('the labels follow the slider on every step before release, and one change saves once', async () => {
     await openMenu(p)
     await countWrites(p)
