@@ -60,15 +60,20 @@ describe('Text Anywhere\'s T key', { concurrency: false }, () => {
   })
 
   it('with the Letter tool current and a cell selected, T enters the letter and Letter mode stays on', async () => {
-    // Enable Letter Tool, switched on after the page and the script are in, as a player does.
+    // Enable Letter Tool, switched on after the page and the script are in, as a player does. It is turned off again at the end:
+    // the reload before the next test keeps it, and Letter mode would take X, C and V as letters.
     await p.evaluate(() => Framework.setSetting('toolletter', true))
-    await p.click('button[data-control="toggleletter"]')
-    await p.locator(`${MAIN}.input-letter`).waitFor()
-    await clickAt(p, A)
-    await p.keyboard.press('t')
-    assert.equal(await tool(p), 'normal')
-    assert.equal(await p.locator(`${MAIN}.input-letter`).count(), 1, 'Letter mode is still on')
-    assert.equal(await cellText(), 't')
+    try {
+      await p.click('button[data-control="toggleletter"]')
+      await p.locator(`${MAIN}.input-letter`).waitFor()
+      await clickAt(p, A)
+      await p.keyboard.press('t')
+      assert.equal(await tool(p), 'normal')
+      assert.equal(await p.locator(`${MAIN}.input-letter`).count(), 1, 'Letter mode is still on')
+      assert.equal(await cellText(), 't')
+    } finally {
+      await p.evaluate(() => Framework.setSetting('toolletter', false))
+    }
   })
 
   it('with a note open T types "t" into it, and the tool stays Text Anywhere', async () => {
