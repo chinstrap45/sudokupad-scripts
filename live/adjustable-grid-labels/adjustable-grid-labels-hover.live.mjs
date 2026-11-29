@@ -138,15 +138,14 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       assert.deepEqual((await bandsAre(p, 4)).map(along), before.map(along))
     })
 
-    it('a side turned off has no band, and with Show labels off there is none at all, the listeners gone', async () => {
+    it('with 2 sides there is no band on the bottom or the right, and with Show labels off there is none at all, the listeners gone', async () => {
       await openMenu(p)
-      await p.locator(`${MENU} [data-side="top"]`).click()
-      await p.locator(`${MENU} [data-side="left"]`).click()
+      await p.locator(`${MENU} [data-sides="2"]`).click()
       await p.keyboard.press('Escape')
       await readUntil(() => p.locator(LABELS).count(), (count) => count === 18)
       await hoverCell(p, 2, 3)
       const found = await bandsAre(p, 2)
-      assert.deepEqual(found.map((b) => b.side), ['bottom', 'right'])
+      assert.deepEqual(found.map((b) => b.side), ['left', 'top'])
       await p.locator(BUTTON).click()
       await p.locator(`#${GROUP_ID}`).waitFor({ state: 'detached' })
       // The script's pointer listener reads the board's element; no read means it is not listening.

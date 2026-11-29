@@ -29,7 +29,8 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
 ## How the labels are drawn
 
 - **Where**: in `<g id="adjustable-grid-labels">`, the **label group**, the last child of the board SVG (`#svgrenderer`), on the
-  sides the settings have on. Each side has a **band** behind its labels, a `<rect>` from the grid's edge outward, as Penpa's
+  sides the settings have on (2 sides: the top and the left; 4 sides: all four). Each side has a **band** behind its labels, a
+  `<rect>` from the grid's edge outward, as Penpa's
   coordinates sit in its board's gutter: the band is 30/19 of the label's font size thick (Penpa's 30px gutter against its 19px label,
   `docs/ui/desk.css`), and each label's ink is centred on it and on its row or column. A digit's ink sits off-centre in its box, a "1"
   most, so a label placed by its box (as SudokuPad's are, by `text-anchor`) would sit off-centre. The script measures each label's ink
@@ -43,12 +44,33 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
 - **Look**: the labels' default look is Penpa's (`.ui-grid-coordinate`): bold, tabular numerals, and a size of 19px against its default
   38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`. The Font size setting is a percent of that. The
   numbers are `fill: currentColor`, the board's text color, until a color is chosen. On a normal page the bands are `#e4e1d8`, Penpa's light
-  gutter (`.ui-coordinates-on`, at penpa-edit 9a565b8e). While **Dark Page** is on
-  (its `--dark-page-color` on the body is a color that takes light text) the bands are `#000` and the numbers `#f3f4f6`, as on Penpa's dark
-  desk; Dark Page keeps the board's own box light, which is why the band is drawn and not left to the page. A chosen Color sets the
-  numbers on either; the band has no setting. A change of Dark Page while the page is open redraws, through a `MutationObserver` on the head.
+  gutter (`.ui-coordinates-on`, at penpa-edit 9a565b8e). A band runs on past the grid's end into the corner it shares with a
+  neighbouring side that is on, out to that
+  side's outer edge, so the bands join into one piece with no white corner; a corner beside a side that is off is not filled.
+  While **Dark Page** is on
+  (its `--dark-page-color` on the body is a color that takes light text) the numbers are `#f3f4f6`, as on Penpa's dark desk, and
+  the **frame** is drawn
+  (see "The frame under Dark Page"). A chosen Color sets the numbers on either; the band has no setting. A change of Dark Page
+  while the page is open
+  redraws, through a `MutationObserver` on the head.
+- **The frame under Dark Page**: Dark Page keeps the board's box (`#svgrenderer`) light, so the puzzle reads as on paper, and the
+  bands alone would leave a
+  white rim and a white square at each corner. With Dark Page on the script gives the box Dark Page's own page color as its
+  background,
+  `var(--dark-page-color)`, by a rule more specific than Dark Page's own (`html body:has(#adjustable-grid-labels) #svgrenderer`),
+  so the dark area
+  runs into the page with no visible edge whatever dark color the solver chose, to the box's edge however much room SudokuPad's
+  fit leaves, and on a
+  side that is off too. Where the board stays light, a `<rect id="adjustable-grid-labels-frame">` in `var(--body-bg)` is the box's
+  first child, under
+  everything the puzzle draws: the grid and whatever the puzzle draws past it (the same reach the bands start from), so art
+  outside the grid stays on white.
+  It is a hole in the background and not a shape reaching past the board because SudokuPad fits the board to everything its SVG
+  draws: a frame past the
+  board's edge shrank the board to a dot. The rect lies inside the extent the fit already reads. A normal page has no frame.
 - **Hover band**: while the pointer is over a cell, a rounded band sits behind that cell's row and column numbers on every side that is on:
-  `rgba(17, 24, 39, .20)` on the light band, `rgba(255, 255, 255, .30)` on the black one (Dark Page, by the test the bands use). It is the
+  `rgba(17, 24, 39, .20)` on the light band, `rgba(255, 255, 255, .30)` on the dark frame (Dark Page, by the test the frame uses).
+  It is the
   label band's depth less 3/30 of it each side, the cell's length less 2/30 of the depth at each end, with a 4/30 radius: Penpa Edit's
   proportions. It is a `rect` in the label group above the label band and below the numbers, so they keep their color and weight, and it
   takes no pointer. It follows the pointer only, never the selected cell, and shows in pick mode. It is cleared when the pointer is off the
@@ -59,9 +81,12 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
   are in cell units, so a window resize needs no redraw.
 - **The board's size**: SudokuPad fits the board to what it draws, in steps of a quarter cell (16 units), as it makes room above
-  for its own labels. With all four sides on at 100% the band is 50.5 units and the viewBox is `-64 -64 704 704` on a 9x9 (SudokuPad's own, with no labels, is
-  `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 100% or 200%, the largest sizes the slider offers (`live/adjustable-grid-labels/adjustable-grid-labels-settings.live.mjs`). A side with no labels gets no band and no
-  room. SudokuPad fits on its own resize, which follows every puzzle load. A redraw that changes the labels' extent (the band included) sends a
+  for its own labels. With 4 sides at 100% the band is 50.5 units and the viewBox is `-64 -64 704 704` on a 9x9 (SudokuPad's own,
+  with no labels, is
+  `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 100% or 200%, the largest sizes the slider offers
+  (`live/adjustable-grid-labels/adjustable-grid-labels-settings.live.mjs`). With 2 sides there is no band and no room on the
+  bottom or the right. SudokuPad fits on its own resize, which follows every puzzle load. A redraw that changes the labels' extent
+  (the band included) sends a
   `resize` too when they now reach past the viewBox, as they do when SudokuPad's last fit came before the labels were drawn out past the puzzle's art, or
   when they take less room than before; a redraw that changes nothing, and a puzzle with nothing outside the grid, send none. Hiding the labels sends one,
   since no draw follows, and showing them again starts from no extent so the first draw fits.
@@ -77,8 +102,10 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 - Its **corner arrow** (`lib/bottom-row.js`'s `arrowBoxHtml`, the same box Color by Digit's has) opens the menu above the button; the arrow
   toggles it. A press outside the menu, or Escape, closes it. The menu holds the shared press marker while open, so a press that only
   closes it reaches no other script, and the click that press ends with is dropped.
-- The menu's **Sides** are four chips, a filled one being a side that is on. A click flips the side, saves it and draws at once, and
-  the board refits, with no Save. The menu stays open.
+- The menu's **Sides** are two chips, **2 sides** (the top and the left) and **4 sides** (all four), exactly one filled. A click
+  on the other saves the choice
+  and draws at once, and the board refits, with no Save. The menu stays open. No path shows a single side, three sides, or the
+  bottom or right alone.
 - **Pick** and **Reset** (Row 1, column 1) are the pick's own (see "The pick"); both are disabled while Show labels is off or the `pick`
   feature is. **More settings…** closes the menu and opens the settings dialog.
 - The `button` feature needs `Framework.addControlButton`, `Framework.setData`, `Framework.removeData` and `app.refreshControls`. A
@@ -94,7 +121,7 @@ settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the er
 | Setting | Key | Default | Values | Where |
 | --- | --- | --- | --- | --- |
 | Show labels | `AdjustableGridLabels_show` | on | on or off | the button |
-| Sides: Top, Bottom, Left, Right | `AdjustableGridLabels_top`, `_bottom`, `_left`, `_right` | all on | on or off each | the menu |
+| Sides | `AdjustableGridLabels_sides` | 4 | 2 (top and left) or 4 | the menu |
 | Font size | `AdjustableGridLabels_fontSize` | 100 | 50 to 200, in steps of 10: a percent of Penpa's size, `2rem` | the dialog |
 | Color | `AdjustableGridLabels_color` | none: the page's text color | `#rrggbb` | the dialog |
 | Bold | `AdjustableGridLabels_bold` | on | on or off | the dialog |
@@ -111,9 +138,17 @@ settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the er
 - **Show labels off** removes the label group and the rule that hides SudokuPad's labels, so SudokuPad's own show again if its
   Show Row/Col Labels is on, and a reader of the r1c1 attributes falls back to SudokuPad's rule. On again draws them and hides
   SudokuPad's.
-- **A malformed saved value** (a side that is not a boolean, a size off the slider's steps, a color that is not `#rrggbb`) reads as its
+- **A malformed saved value** (a choice of sides that is not 2 or 4, a size off the slider's steps, a color that is not `#rrggbb`)
+  reads as its
   default; the value is kept under `<key>_unreadable` and a console warning names it, as every script's settings do (ADR 0008). The other
   settings stand.
+- **Older copies**: before the choice, each side had a key of its own (`AdjustableGridLabels_top`, `_bottom`, `_left`, `_right`).
+  At startup a copy that holds
+  any of them is read once: all four on, or none saved (a side that is on is saved as no key), is 4 sides, and any other
+  combination is 2 sides; a choice
+  already saved stands. The four keys are then removed. A paste that carries old keys is read by the same rule (a key missing from
+  it is on), and a pasted choice wins over them. A saved old value that cannot
+  be read counts as on, as every unreadable setting takes its default (ADR 0008); a pasted one is skipped and counted.
 
 ## The pick
 

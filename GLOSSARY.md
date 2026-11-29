@@ -229,19 +229,26 @@ Behavior: the README's script notes.
 Behavior: `docs/adjustable-grid-labels.md`.
 
 - **Adjustable Grid Labels** — the script `adjustable-grid-labels.user.js`, which draws the **labels**.
-- **band** — the rectangle behind one side's **labels**, drawn in the **label group**: Penpa's gutter, `#e4e1d8` on a normal page and black on a Dark Page, `30/19` of the label's font size thick, and moved out with its side's labels past the puzzle's art. It has no setting.
+- **band** — the rectangle behind one side's **labels**, drawn in the **label group**: Penpa's gutter, `#e4e1d8` on a normal page,
+  `30/19` of the label's font size thick, and moved out with its side's labels past the puzzle's art. It runs on into the corner
+  it shares with a neighbouring side that is on, so the bands join. It has no setting.
+- **frame** — with Dark Page on, the board's box (`#svgrenderer`) in Dark Page's page color round a light hole
+  (`#adjustable-grid-labels-frame`) that is the grid and the art drawn past it, so the dark area is one piece to the box's edge.
 - **label** — a row's or column's number that Adjustable Grid Labels draws outside the grid: row labels on the left and the right,
   column labels along the top and the bottom. The **r1c1 cell**'s row and column are 1. SudokuPad's own are **SudokuPad's labels**.
 - **label group** — the `<g id="adjustable-grid-labels">` in the board SVG that holds the **labels** and names the **r1c1 cell** in two
   attributes, for other programs to read.
-- **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens: a **side chip** for each side, Pick and Reset, and More settings.
+- **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens: its **sides** chips, Pick and Reset, and
+  More settings.
 - **outer ring** — the cells of a grid outside its sudoku, such as an 11x11 whose regions cover the inner 9x9.
 - **pick** — the cell a solver clicks, after the **menu**'s Pick, to be the **r1c1 cell**: kept per puzzle as that cell's own row and column in the
   grid, and forgotten by Reset. **Pick mode** is the time between Pick and the next press, or Escape, in which a crosshair and a line
   of text show and that press only picks.
 - **r1c1 cell** — the cell whose row and column are labelled 1. Without a **pick** it is where **SudokuPad's labels** put 1: the first
   row and column of `getMinMaxRC()`.
-- **side chip** — one of the **menu**'s four toggles, Top, Bottom, Left and Right, filled while its side is on. (Color by Digit's **chip** is a different thing.)
+- **sides** — the one saved choice of which sides show: 2 (the top and the left) or 4 (all four, the default). The **menu**'s two
+  **sides chips**, "2 sides" and "4 sides", are its two values, the filled one being the choice. (Color by Digit's **chip** is a
+  different thing.)
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting (`#labels-rowcol`), on the top and the left only,
   which Adjustable Grid Labels hides while its **labels** show.
 

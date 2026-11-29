@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, hoverBands, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -93,26 +93,64 @@ test('labelPlacements: a wider label stays centred on the band, so its ink is in
   assert.ok(at('right', '10').x > 11 * 64 && at('right', '10').x + 16 < 11 * 64 + BAND, 'on the right too')
 })
 
-test('bandRects: a band for each side that is on, the grid\'s edge to `band` outside it', () => {
-  assert.deepEqual(bandRects({ rows: 3, cols: 2 }, 64, { top: true, bottom: false, left: false, right: true }, 48), [
-    { side: 'top', x: 0, y: -48, width: 128, height: 48 },
-    { side: 'right', x: 128, y: 0, width: 48, height: 192 }
+test('bandRects: a band for each side that is on, the grid\'s edge to `band` outside it, and a corner beside a side that is on is filled by both', () => {
+  const grid = { rows: 3, cols: 2 }
+  assert.deepEqual(bandRects(grid, 64, { top: true, bottom: false, left: false, right: true }, 48), [
+    { side: 'top', x: 0, y: -48, width: 176, height: 48 },
+    { side: 'right', x: 128, y: -48, width: 48, height: 240 }
   ])
-  assert.equal(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48).length, 4)
-  assert.deepEqual(bandRects({ rows: 3, cols: 2 }, 64, { top: false, bottom: false, left: false, right: false }, 48), [])
+  const all = Object.fromEntries(bandRects(grid, 64, ALL_SIDES, 48).map((rect) => [rect.side, rect]))
+  assert.deepEqual(all.top, { side: 'top', x: -48, y: -48, width: 224, height: 48 })
+  assert.deepEqual(all.bottom, { side: 'bottom', x: -48, y: 192, width: 224, height: 48 })
+  assert.deepEqual(all.left, { side: 'left', x: -48, y: -48, width: 48, height: 288 })
+  assert.deepEqual(all.right, { side: 'right', x: 128, y: -48, width: 48, height: 288 })
+  assert.deepEqual(bandRects(grid, 64, { top: false, bottom: false, left: false, right: false }, 48), [])
 })
 
-test('buildCss: the band is light and the numbers the page\'s, or black and white on a Dark Page; a chosen color wins on both', () => {
+test('bandRects: a side that is off leaves the two corners beside it unfilled', () => {
+  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, { top: true, bottom: false, left: true, right: true }, 48).map((rect) => [rect.side, rect]))
+  assert.deepEqual(rects.top, { side: 'top', x: -48, y: -48, width: 224, height: 48 })
+  assert.deepEqual(rects.left, { side: 'left', x: -48, y: -48, width: 48, height: 240 })
+  assert.deepEqual(rects.right, { side: 'right', x: 128, y: -48, width: 48, height: 240 })
+})
+
+test('bandRects: with 2 sides the bands join at the top-left corner only', () => {
+  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, sidesOn(2), 48).map((rect) => [rect.side, rect]))
+  assert.deepEqual(Object.keys(rects), ['top', 'left'])
+  assert.deepEqual(rects.top, { side: 'top', x: -48, y: -48, width: 176, height: 48 })
+  assert.deepEqual(rects.left, { side: 'left', x: -48, y: -48, width: 48, height: 240 })
+})
+
+test('bandRects: with art past the grid, the corner is filled out to the neighbour\'s band, so the strip beside the art is not white', () => {
+  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48, { top: 32, bottom: 0, left: 10, right: 0 }).map((rect) => [rect.side, rect]))
+  assert.deepEqual(rects.top, { side: 'top', x: -58, y: -80, width: 234, height: 48 })
+  assert.deepEqual(rects.left, { side: 'left', x: -58, y: -80, width: 48, height: 320 })
+})
+
+test('frameHole: the grid and the art drawn past it, on every side, whether or not that side is on', () => {
+  assert.deepEqual(frameHole({ rows: 3, cols: 2 }, 64, { top: 32, bottom: 0, left: 10, right: 5 }), { x: -10, y: -32, width: 143, height: 224 })
+  assert.deepEqual(frameHole({ rows: 3, cols: 2 }, 64), { x: 0, y: 0, width: 128, height: 192 })
+  assert.deepEqual(frameHole({ rows: 3, cols: 2 }, 64, { top: -12, bottom: -1, left: -64, right: -0.5 }), { x: 0, y: 0, width: 128, height: 192 })
+})
+
+test('the frame\'s hole rect has an id of its own, apart from the label group\'s', () => {
+  assert.equal(FRAME_ID, 'adjustable-grid-labels-frame')
+})
+
+test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s own page color and white on a Dark Page; a chosen color wins on both', () => {
   const css = (dark, color = '') => buildCss({ ...DEFAULT_SETTINGS, color }, dark)
   assert.match(css(false), /#adjustable-grid-labels rect \{ fill: #e4e1d8; \}/)
   assert.match(css(false), /fill: currentColor;/)
-  assert.match(css(true), /rect \{ fill: #000000; \}/)
+  assert.doesNotMatch(css(false), /-frame/)
+  assert.match(css(true), /rect \{ fill: var\(--dark-page-color\); \}/)
+  assert.match(css(true), /#adjustable-grid-labels-frame \{ fill: var\(--body-bg\); pointer-events: none; \}/)
+  assert.match(css(true), /html body:has\(#adjustable-grid-labels\) #svgrenderer \{ background-color: var\(--dark-page-color\) !important; \}/)
   assert.match(css(true), /text \{[^}]*fill: #f3f4f6;/)
   assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
 })
 
-test('the settings: Show labels and all four sides on, the font size Penpa\'s, no color chosen and Bold on', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { show: true, top: true, bottom: true, left: true, right: true, size: 100, color: '', bold: true })
+test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen and Bold on', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true })
   assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
   assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 2rem;/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, size: 150 }), /font-size: 3rem;/)
@@ -143,10 +181,12 @@ test('a malformed saved color reads as unset', () => {
   }
 })
 
-test('renderMenu: a chip per side, pressed when the side is on, and Pick and Reset off while the labels or the pick are', () => {
-  const chips = (html) => [...html.matchAll(/data-side="(\w+)" aria-pressed="(\w+)"/g)].map(([, side, pressed]) => [side, pressed])
-  const html = renderMenu({ ...DEFAULT_SETTINGS, left: false })
-  assert.deepEqual(chips(html), [['top', 'true'], ['bottom', 'true'], ['left', 'false'], ['right', 'true']])
+test('renderMenu: two chips, the saved choice pressed, and Pick and Reset off while the labels or the pick are', () => {
+  const chips = (html) => [...html.matchAll(/data-sides="(\d)" aria-pressed="(\w+)">([^<]*)</g)].map(([, count, pressed, text]) => [count, pressed, text])
+  assert.deepEqual(chips(renderMenu(DEFAULT_SETTINGS)), [['2', 'false', '2 sides'], ['4', 'true', '4 sides']])
+  const html = renderMenu({ ...DEFAULT_SETTINGS, sides: 2 })
+  assert.deepEqual(chips(html), [['2', 'true', '2 sides'], ['4', 'false', '4 sides']])
+  assert.doesNotMatch(html, /data-side=/)
   assert.doesNotMatch(html, /disabled/)
   assert.match(html, /More settings…/)
   assert.equal((renderMenu({ ...DEFAULT_SETTINGS, show: false }).match(/disabled/g) || []).length, 2)
@@ -154,29 +194,34 @@ test('renderMenu: a chip per side, pressed when the side is on, and Pick and Res
   assert.doesNotMatch(renderMenu(DEFAULT_SETTINGS, { more: false }), /More settings/)
 })
 
+test('sidesOn: 2 sides are the top and the left, 4 are all of them', () => {
+  assert.deepEqual(sidesOn(2), { top: true, left: true, bottom: false, right: false })
+  assert.deepEqual(sidesOn(4), ALL_SIDES)
+})
+
 test('the settings read back what was saved, each in its envelope, and a default saves as no key', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, show: false, left: false, size: 130 })
+  saveSettings(store, { ...DEFAULT_SETTINGS, show: false, sides: 2, size: 130 })
   assert.deepEqual(store.data, {
     AdjustableGridLabels_show: { v: 0, data: false },
-    AdjustableGridLabels_left: { v: 0, data: false },
+    AdjustableGridLabels_sides: { v: 0, data: 2 },
     AdjustableGridLabels_fontSize: { v: 0, data: 130 }
   })
-  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false, left: false, size: 130 })
+  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false, sides: 2, size: 130 })
   saveSettings(store, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
 })
 
 test('a malformed saved setting reads as its default, the others stand, and the bad value is kept aside', () => {
   const store = fakeStore({
-    AdjustableGridLabels_top: { v: 0, data: 'no' },
+    AdjustableGridLabels_sides: { v: 0, data: 3 },
     AdjustableGridLabels_fontSize: { v: 0, data: 105 },
     AdjustableGridLabels_show: 'off',
-    AdjustableGridLabels_right: { v: 0, data: false }
+    AdjustableGridLabels_bold: { v: 0, data: false }
   })
   const { result, warnings } = quietly(() => readSettings(store))
-  assert.deepEqual(result, { ...DEFAULT_SETTINGS, right: false })
-  assert.deepEqual(store.data.AdjustableGridLabels_top_unreadable, { v: 0, data: 'no' })
+  assert.deepEqual(result, { ...DEFAULT_SETTINGS, bold: false })
+  assert.deepEqual(store.data.AdjustableGridLabels_sides_unreadable, { v: 0, data: 3 })
   assert.deepEqual(store.data.AdjustableGridLabels_fontSize_unreadable, { v: 0, data: 105 })
   assert.equal(warnings.length, 3, warnings.join('\n'))
 })
@@ -189,21 +234,57 @@ test('the font size takes the slider\'s steps only', () => {
 })
 
 test('Copy settings writes every setting by its key, and Paste takes good values and skips bad ones', () => {
-  const copied = JSON.parse(copiedSettings(fakeStore({ AdjustableGridLabels_bottom: { v: 0, data: false } })))
+  const copied = JSON.parse(copiedSettings(fakeStore({ AdjustableGridLabels_sides: { v: 0, data: 2 } })))
   assert.deepEqual(copied, {
     AdjustableGridLabels_show: true,
-    AdjustableGridLabels_top: true,
-    AdjustableGridLabels_bottom: false,
-    AdjustableGridLabels_left: true,
-    AdjustableGridLabels_right: true,
+    AdjustableGridLabels_sides: 2,
     AdjustableGridLabels_fontSize: 100,
     AdjustableGridLabels_color: '',
     AdjustableGridLabels_bold: true
   })
-  const { values, skipped } = pastedSettings(JSON.stringify({ AdjustableGridLabels_show: false, AdjustableGridLabels_top: 'yes', AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false }), READERS)
+  const { values, skipped } = pastedSettings(JSON.stringify({ AdjustableGridLabels_show: false, AdjustableGridLabels_sides: 3, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false }), READERS)
   assert.deepEqual(values, { AdjustableGridLabels_show: false, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false })
   assert.equal(skipped, 1)
   assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_color: '' }), READERS).values, { AdjustableGridLabels_color: '' })
+})
+
+// The four side keys of 0.3.2 and earlier become the choice once: all four on, or none saved, is 4 sides, and anything else is 2.
+const old = (side, data) => [`AdjustableGridLabels_${side}`, { v: 0, data }]
+const migrated = (entries) => {
+  const store = fakeStore(Object.fromEntries(entries))
+  migrateSides(store)
+  return store.data
+}
+
+test('migrateSides: nothing saved, or all four on, is 4 sides; the old keys are gone', () => {
+  assert.deepEqual(migrated([]), {})
+  assert.deepEqual(migrated([old('top', true), old('bottom', true), old('left', true), old('right', true)]), {})
+})
+
+test('migrateSides: every other saved combination is 2 sides, and the old keys are removed', () => {
+  const sides = { v: 0, data: 2 }
+  for (const entries of [[old('bottom', false)], [old('right', false)], [old('top', false), old('left', false)], [old('top', false), old('bottom', false), old('left', false), old('right', false)], [old('left', true), old('top', false)]]) {
+    assert.deepEqual(migrated(entries), { AdjustableGridLabels_sides: sides }, JSON.stringify(entries))
+  }
+})
+
+test('migrateSides: a choice already saved stands, and a malformed old value reads as on', () => {
+  assert.deepEqual(migrated([old('bottom', false), ['AdjustableGridLabels_sides', { v: 0, data: 4 }]]), { AdjustableGridLabels_sides: { v: 0, data: 4 } })
+  const { result } = quietly(() => migrated([old('top', 'no'), old('left', true)]))
+  assert.equal(result.AdjustableGridLabels_sides, undefined)
+  assert.equal(result.AdjustableGridLabels_top, undefined)
+})
+
+test('upgradedSides: pasted old keys become the choice by the same rule, and a pasted choice wins', () => {
+  assert.deepEqual(upgradedSides({ AdjustableGridLabels_top: true, AdjustableGridLabels_bottom: true, AdjustableGridLabels_left: true, AdjustableGridLabels_right: true, AdjustableGridLabels_bold: false }), { AdjustableGridLabels_sides: 4, AdjustableGridLabels_bold: false })
+  assert.deepEqual(upgradedSides({ AdjustableGridLabels_bottom: false }), { AdjustableGridLabels_sides: 2 })
+  assert.deepEqual(upgradedSides({ AdjustableGridLabels_bottom: false, AdjustableGridLabels_sides: 4 }), { AdjustableGridLabels_sides: 4 })
+  assert.deepEqual(upgradedSides({ AdjustableGridLabels_bottom: true }), { AdjustableGridLabels_sides: 4 }, 'a key missing from the paste counts as on')
+  assert.deepEqual(upgradedSides({ AdjustableGridLabels_top: 'no', AdjustableGridLabels_left: false }), { AdjustableGridLabels_sides: 'no' }, 'a malformed old value reaches the reader, which skips it')
+  assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_top: 'no' }), READERS, upgradedSides), { values: {}, skipped: 1 })
+  const plain = { AdjustableGridLabels_bold: true }
+  assert.equal(upgradedSides(plain), plain)
+  assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_left: false }), READERS, upgradedSides).values, { AdjustableGridLabels_sides: 2 })
 })
 
 test('the Color row\'s button takes the shared dialog\'s footer button rules, Save\'s own excepted', () => {

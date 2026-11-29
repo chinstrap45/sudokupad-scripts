@@ -64,7 +64,7 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.deepEqual(move(2), Array(9).fill([-3, 0]), 'the left labels moved out by the art\'s 3 units there')
     assert.deepEqual(move(3), Array(9).fill([20, 0]), 'the right labels moved out by the art\'s reach')
     const bandsAfter = await bands(p)
-    assert.deepEqual(bandsAfter.map(([x, y], i) => [x - bandsBefore[i][0], y - bandsBefore[i][1]]), [[0, -32], [0, 0], [-3, 0], [20, 0]], 'each band moved with its side\'s labels')
+    assert.deepEqual(bandsAfter.map(([x, y], i) => [x - bandsBefore[i][0], y - bandsBefore[i][1]]), [[-3, -32], [-3, 0], [-3, -32], [20, -32]], 'each band moved with its side\'s labels, and the top and bottom start, and the left and right start, where the neighbouring band does')
   })
 
   it('with nothing drawn past the grid the labels sit in their band against the grid: the top row\'s baselines are within the band, about 51 units', async () => {
