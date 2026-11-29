@@ -1878,7 +1878,8 @@
     `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; }`,
     `${MENU} .${ROW_CLASS} output[data-readout="color"] { display: none; }`,
     `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 36px; height: 26px; margin: 0; padding: 0; cursor: pointer; }`,
-    `${MENU} .${ROW_CLASS} button { min-height: 26px; padding: 0 10px; font-size: 13px; }`,
+    // SudokuPad sets a button's height itself, as it does the dialog's.
+    `${MENU} .${ROW_CLASS} button { height: 28px !important; min-height: 0; padding: 0 10px; font-size: 13px; line-height: 26px; }`,
     `${MENU} .${CLASS_PREFIX}chips, ${MENU} .${CLASS_PREFIX}pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }`,
     `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: #1d1b26; font: inherit; cursor: pointer; }`,
     `${MENU_BUTTON}[aria-pressed="true"], ${MENU_BUTTON}.${CLASS_PREFIX}strong { border-color: ${DIALOG_SAVE_BORDER}; background: ${DIALOG_PURPLE}; color: #fff; }`,
