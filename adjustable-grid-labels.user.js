@@ -1412,12 +1412,19 @@
 
   const buttonLabel = (show) => `${SCRIPT_NAME}: ${show ? 'on' : 'off'}`
 
-  // Row and column numbers round a small grid; the arrow box sits in the lower right.
+  // The icon's numbers are white; on a dark page the band is light purple, so showButtonState sets this variable to Dark Page's button face (`BUTTON_BG` in dark-page.user.js; test/cross-script-names.test.js keeps them equal) instead.
+  const ICON_INK_VAR = '--agl-icon-ink'
+  const ICON_INK = '#fff'
+  const ICON_INK_ON_DARK = '#2a2a2a'
+  // The cells are fainter than the band so the band leads; the arrow box sits in the lower right.
   const iconHtml = () => {
-    const numbers = [0, 1, 2].map((i) => `<text x="${40 + i * 16}" y="30">${i + 1}</text><text x="25" y="${53 + i * 16}">${i + 1}</text>`).join('')
-    const lines = [0, 1, 2, 3].map((i) => `<path d="M${32 + i * 16} 36V84M32 ${36 + i * 16}H80"/>`).join('')
-    return '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
-      `<g fill="currentColor" style="font:700 14px sans-serif" text-anchor="middle">${numbers}</g><g stroke="currentColor" stroke-width="3" fill="none">${lines}</g></svg>` +
+    const band = '<path data-id="band" d="M11 8H53a3 3 0 0 1 3 3V23H23V53a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3Z"/>'
+    const cells = [0, 1].map((r) => [0, 1].map((c) => `<rect data-id="cell" x="${26 + c * 15}" y="${26 + r * 15}" width="15" height="15"/>`).join('')).join('')
+    const across = [0, 1].map((i) => `<text x="${33.5 + i * 15}" y="20">${i + 1}</text>`).join('')
+    const down = [0, 1].map((i) => `<text x="15.5" y="${37.5 + i * 15}">${i + 1}</text>`).join('')
+    return '<div class="icon" style="position:relative"><svg viewBox="0 0 64 64" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
+      `<g fill="currentColor">${band}</g><g fill="none" stroke="currentColor" stroke-width="2" opacity=".55">${cells}</g>` +
+      `<g style="fill:var(${ICON_INK_VAR},${ICON_INK});font:900 12px sans-serif" text-anchor="middle">${across}${down}</g></svg>` +
       arrowBoxHtml(`${SCRIPT_NAME} menu`, 'Sides and row 1, column 1', SUDOKUPAD_PURPLE) + '</div>'
   }
 
@@ -1506,7 +1513,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1906,6 +1913,7 @@
     element.setAttribute('aria-pressed', String(settings.show))
     element.title = buttonLabel(settings.show)
     element.setAttribute('aria-label', buttonLabel(settings.show))
+    element.style.setProperty(ICON_INK_VAR, darkPage() ? ICON_INK_ON_DARK : ICON_INK)
   }
 
   let menu = null
@@ -2064,7 +2072,17 @@
       })).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
     })
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })
-    button.run(() => { installButton(); listenForButton() })
+    button.run(() => {
+      installButton(); listenForButton()
+      // The icon's ink follows Dark Page too, whether or not the labels feature runs.
+      let inkWasDark = darkPage()
+      new window.MutationObserver(button.bind(() => {
+        const dark = darkPage()
+        if (dark === inkWasDark) return
+        inkWasDark = dark
+        showButtonState()
+      })).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
+    })
   }
   guard.start(start)
 })()
