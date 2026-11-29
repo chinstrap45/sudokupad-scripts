@@ -1,0 +1,303 @@
+/* global Framework */
+// Live check of Adjustable Grid Labels' selection highlight on the recorded 9x9: a band behind the labels of every row and column that holds a selected cell, on
+// every side that is on, following the selection however it changes, none with nothing selected or with the mouse alone, the normal and the Dark Page fill, the
+// highlight kept through a redraw of the labels, and the dialog's option that turns it off.
+import { afterEach, beforeEach, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { clickCell, gridPoint, mouseDrag } from '../board.mjs'
+import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } from '../settings.mjs'
+import { collectWarnings } from '../page.mjs'
+import { readUntil } from '../settle.mjs'
+import { BUTTON, DIALOG, GROUP_ID, LABELS, MENU, openMenu } from './adjustable-grid-labels-fixtures.mjs'
+
+const FILE = 'adjustable-grid-labels.user.js'
+const DARK_PAGE = 'dark-page.user.js'
+const BAND_CLASS = 'adjustable-grid-labels-band'
+const BANDS = `#${GROUP_ID} rect.${BAND_CLASS}`
+const browser = useBrowser()
+
+// Each band's box in board units, with the side it is on read off where it sits against the grid, sorted by side.
+const bands = (p) => p.evaluate((selector) => {
+  const size = Framework.app.svgRenderer.constructor.CellSize
+  const { rows } = Framework.app.puzzle
+  return [...document.querySelectorAll(selector)].map((rect) => {
+    const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((name) => Number(rect.getAttribute(name)))
+    const side = y + height <= 0 ? 'top' : y >= rows * size ? 'bottom' : x + width <= 0 ? 'left' : 'right'
+    return { side, x, y, width, height, fill: rect.style.fill }
+  }).sort((a, b) => a.side.localeCompare(b.side))
+}, BANDS)
+const cellSize = (p) => p.evaluate(() => Framework.app.svgRenderer.constructor.CellSize)
+const bandsAre = (p, count) => readUntil(() => bands(p), (found) => found.length === count)
+const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
+// The columns banded on the top and bottom and the rows banded on the left and right, as cell indices, sorted; and the same read off the selection.
+const SIDES = ['bottom', 'left', 'right', 'top']
+const banded = async (p) => {
+  const size = await cellSize(p)
+  const found = await bands(p)
+  return Object.fromEntries(SIDES.map((side) => [side, found.filter((b) => b.side === side)
+    .map((b) => Math.round((side === 'top' || side === 'bottom' ? b.x : b.y) / size)).sort((a, b) => a - b)]))
+}
+const fromSelection = async (p, sides = SIDES) => {
+  const cells = await selected(p)
+  const cols = [...new Set(cells.map(([, col]) => col))].sort((a, b) => a - b)
+  const rows = [...new Set(cells.map(([row]) => row))].sort((a, b) => a - b)
+  return Object.fromEntries(SIDES.map((side) => [side, !sides.includes(side) ? [] : side === 'top' || side === 'bottom' ? cols : rows]))
+}
+// Waits until the bands are those of the selection, and returns them.
+const bandsFollowSelection = async (p, sides) => {
+  let expected
+  const found = await readUntil(async () => { expected = await fromSelection(p, sides); return banded(p) }, (got) => JSON.stringify(got) === JSON.stringify(expected))
+  assert.deepEqual(found, expected)
+  return found
+}
+
+describe('Adjustable Grid Labels\' selection highlight', { concurrency: false }, () => {
+  let context, p, errors
+
+  const start = async (files) => {
+    ;({ context, p, errors } = await openWith(browser(), files))
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+  }
+  afterEach(async () => {
+    try {
+      assert.deepEqual(errors, [], 'no page error or skip line')
+    } finally {
+      await context?.close()
+    }
+  })
+
+  describe('with the script alone', () => {
+    beforeEach(() => start([FILE]))
+
+    it('with nothing selected there is no band, and moving the mouse over the board tints nothing', async () => {
+      assert.deepEqual(await selected(p), [])
+      for (const at of [[2.5, 3.5], [5.5, 6.5], [8.5, 0.5]]) await p.mouse.move(...await gridPoint(p, at), { steps: 4 })
+      await p.waitForTimeout(300) // "nothing happened" check: no band follows the mouse
+      assert.equal(await p.locator(BANDS).count(), 0)
+    })
+
+    it('one cell selected bands its row and its column on all four sides, a whole cell long and the label band\'s whole depth, square', async () => {
+      const size = await cellSize(p)
+      await clickCell(p, 2, 3)
+      const found = await bandsAre(p, 4)
+      assert.deepEqual(await selected(p), [[2, 3]])
+      assert.deepEqual(await banded(p), { bottom: [3], left: [2], right: [2], top: [3] })
+      const full = (actual, length) => Math.abs(actual - length) < 1e-6
+      for (const b of found) assert.ok(full(b.side === 'top' || b.side === 'bottom' ? b.width : b.height, size), `${b.side} band is a whole cell long`)
+      const rects = await p.locator(BANDS).evaluateAll((list) => list.map((rect) => [rect.getAttribute('rx'), rect.getAttribute('ry')]))
+      assert.deepEqual(rects, rects.map(() => [null, null]), 'square corners')
+      const labelBands = await p.evaluate(([id, cls]) => [...document.getElementById(id).querySelectorAll(`rect:not(.${cls})`)].map((rect) => [rect.getAttribute('x'), rect.getAttribute('y'), rect.getAttribute('width'), rect.getAttribute('height')].map(Number)), [GROUP_ID, BAND_CLASS])
+      const across = (box, side) => (side === 'top' || side === 'bottom' ? [box.y, box.height] : [box.x, box.width])
+      const bandBoxes = labelBands.map(([x, y, width, height]) => ({ x, y, width, height }))
+      for (const b of found) {
+        const depth = across(b, b.side)
+        assert.ok(bandBoxes.some((box) => across(box, b.side).every((v, i) => full(v, depth[i]))), `${b.side} band is a label band's whole depth`)
+      }
+      // Moving the mouse elsewhere leaves the band on the selection.
+      await p.mouse.move(...await gridPoint(p, [6.5, 7.5]), { steps: 4 })
+      await p.waitForTimeout(300) // "nothing happened" check: the band does not follow the mouse
+      assert.deepEqual(await banded(p), { bottom: [3], left: [2], right: [2], top: [3] })
+    })
+
+    it('the bands are drawn above the label band and behind the numbers, in the labels\' own group, and take no pointer', async () => {
+      await clickCell(p, 4, 4)
+      await bandsAre(p, 4)
+      const order = await p.evaluate(([id, cls]) => [...document.getElementById(id).children].map((child) => (child.classList.contains(cls) ? 'band' : child.tagName.toLowerCase())), [GROUP_ID, BAND_CLASS])
+      assert.deepEqual(order.slice(0, 8), ['rect', 'rect', 'rect', 'rect', 'band', 'band', 'band', 'band'], 'the four label bands, then the four selection bands')
+      assert.equal(order[8], 'text', 'the numbers come after')
+      assert.equal(await p.locator(BANDS).first().evaluate((rect) => rect.style.pointerEvents), 'none')
+    })
+
+    it('several cells band every row and every column they span, each once', async () => {
+      await mouseDrag(p, [[1.5, 1.5], [1.5, 3.5], [4.5, 3.5]])
+      const cells = await selected(p)
+      assert.ok(new Set(cells.map(([row]) => row)).size >= 2 && new Set(cells.map(([, col]) => col)).size >= 2, `the drag spans rows and columns: ${JSON.stringify(cells)}`)
+      const found = await bandsFollowSelection(p)
+      assert.deepEqual(found.top, [1, 2, 3])
+      assert.deepEqual(found.left, [1, 2, 3, 4])
+      assert.equal(await p.locator(BANDS).count(), 2 * 3 + 2 * 4, 'one band per row and column per side')
+    })
+
+    it('the band follows the keyboard arrows, Ctrl+A bands every row and column, and deselecting clears it', async () => {
+      await clickCell(p, 4, 4)
+      await bandsAre(p, 4)
+      await p.keyboard.press('ArrowRight')
+      await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[4,5]]')
+      assert.deepEqual(await bandsFollowSelection(p), { bottom: [5], left: [4], right: [4], top: [5] })
+      await p.keyboard.press('Control+a')
+      const all = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+      assert.deepEqual(await bandsFollowSelection(p), { bottom: all, left: all, right: all, top: all })
+      await p.keyboard.press('Escape')
+      await readUntil(() => selected(p), (cells) => cells.length === 0)
+      await bandsAre(p, 0)
+    })
+
+    it('a click off the grid deselects and clears the band, and Undo, which changes the selection, keeps it on the selection', async () => {
+      await clickCell(p, 2, 2)
+      await bandsAre(p, 4)
+      await p.mouse.click(5, 5)
+      await readUntil(() => selected(p), (cells) => cells.length === 0)
+      await bandsAre(p, 0)
+      await clickCell(p, 6, 1)
+      await bandsAre(p, 4)
+      await p.keyboard.press('Control+z')
+      await p.waitForTimeout(200) // Undo of a selection alone: the band is whatever SudokuPad's selection now is
+      await bandsFollowSelection(p)
+    })
+
+    it('a setting that redraws the labels keeps the band on the selection, on the sides that are on', async () => {
+      await clickCell(p, 2, 3)
+      await bandsAre(p, 4)
+      await openMenu(p)
+      await p.locator(`${MENU} [data-sides="2"]`).click()
+      await p.keyboard.press('Escape')
+      await readUntil(() => p.locator(LABELS).count(), (count) => count === 18)
+      assert.deepEqual(await bandsFollowSelection(p, ['left', 'top']), { bottom: [], left: [2], right: [], top: [3] })
+      await openMenu(p)
+      await p.locator(`${MENU} [data-sides="4"]`).click()
+      await readUntil(() => p.locator(LABELS).count(), (count) => count === 36)
+      assert.deepEqual(await bandsFollowSelection(p), { bottom: [3], left: [2], right: [2], top: [3] })
+    })
+
+    it('the band is the normal page\'s soft dark one, 8%', async () => {
+      await clickCell(p, 4, 4)
+      const [first] = await bandsAre(p, 4)
+      assert.equal(first.fill, 'rgba(17, 24, 39, 0.08)')
+    })
+
+    it('with Show labels off there is no band, and turning them on again bands the selection', async () => {
+      await clickCell(p, 3, 5)
+      await bandsAre(p, 4)
+      await p.locator(BUTTON).click()
+      await p.locator(`#${GROUP_ID}`).waitFor({ state: 'detached' })
+      await clickCell(p, 6, 2)
+      await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[6,2]]')
+      await p.locator(BUTTON).click()
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      assert.deepEqual(await bandsFollowSelection(p), { bottom: [2], left: [6], right: [6], top: [2] })
+    })
+  })
+
+  describe('with Highlight selected rows and columns turned off in the dialog', () => {
+    beforeEach(() => start([FILE]))
+
+    const box = () => p.locator(`${DIALOG} [data-setting="highlight"]`)
+    const setHighlight = async (on) => {
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      assert.equal(await box().isChecked(), !on, 'the box shows what is saved')
+      await box().setChecked(on)
+      await closeDialogWith(p, 'Save', DIALOG)
+    }
+
+    it('the dialog names it "Highlight selected rows and columns", ticked by default', async () => {
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      assert.equal(await p.locator(`${DIALOG} label:has([data-setting="highlight"])`).innerText(), 'Highlight selected rows and columns')
+      assert.equal(await box().isChecked(), true)
+      await closeDialogWith(p, 'Cancel', DIALOG)
+    })
+
+    it('off and saved, a selection draws no band, also after a reload; on again, the band returns on the selection', async () => {
+      await clickCell(p, 2, 3)
+      await bandsAre(p, 4)
+      await setHighlight(false)
+      await bandsAre(p, 0)
+      assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')?.data), false)
+      await clickCell(p, 4, 4)
+      await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[4,4]]')
+      await p.waitForTimeout(300) // "nothing happened" check: no band follows the selection while off
+      assert.equal(await p.locator(BANDS).count(), 0)
+      await reloadWith(p, [FILE])
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await clickCell(p, 5, 5)
+      await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[5,5]]')
+      await p.waitForTimeout(300) // "nothing happened" check: still off after the reload
+      assert.equal(await p.locator(BANDS).count(), 0, 'still none after the reload')
+      await setHighlight(true)
+      assert.deepEqual(await bandsFollowSelection(p), { bottom: [5], left: [5], right: [5], top: [5] })
+      assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'on is the default, so no key')
+    })
+
+    it('the box previews: unticked, the band goes before Save, and Cancel puts it back', async () => {
+      await clickCell(p, 4, 4)
+      await bandsAre(p, 4)
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await box().uncheck()
+      await bandsAre(p, 0)
+      await closeDialogWith(p, 'Cancel', DIALOG)
+      await bandsAre(p, 4)
+      assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'nothing was saved')
+    })
+
+    it('Restore defaults turns it back on, and Cancel leaves it as saved', async () => {
+      await setHighlight(false)
+      await clickCell(p, 2, 2)
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await dialogButton(p, 'Restore defaults').click()
+      assert.equal(await box().isChecked(), true)
+      await closeDialogWith(p, 'Cancel', DIALOG)
+      await p.waitForTimeout(300) // "nothing happened" check: the band stays off after Cancel
+      assert.equal(await p.locator(BANDS).count(), 0)
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await dialogButton(p, 'Restore defaults').click()
+      await closeDialogWith(p, 'Save', DIALOG)
+      await bandsFollowSelection(p)
+      assert.equal(await p.locator(BANDS).count(), 4)
+    })
+
+    it('Copy then Paste settings in a fresh page carries it', async () => {
+      await context.close()
+      ;({ context, p, errors } = await openWith(browser(), [FILE], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await setHighlight(false)
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await actButton(p, 'copy-settings').click()
+      const text = await p.evaluate(() => navigator.clipboard.readText())
+      assert.equal(JSON.parse(text).AdjustableGridLabels_highlight, false)
+      await context.close()
+      ;({ context, p, errors } = await openWith(browser(), [FILE], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await paste(p, text)
+      assert.equal(await box().isChecked(), false)
+      await closeDialogWith(p, 'Save', DIALOG)
+      await clickCell(p, 3, 3)
+      await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[3,3]]')
+      await p.waitForTimeout(300) // "nothing happened" check: the pasted off holds
+      assert.equal(await p.locator(BANDS).count(), 0)
+    })
+  })
+
+  describe('under the guard', () => {
+    it('a throw in the highlight turns only it off with a skip line: the labels stay and a selection still works', async () => {
+      const skip = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
+      const code = scriptSource(FILE).replace('function selectionBands (cells, cellSize, bands) {', 'function selectionBands (cells, cellSize, bands) {\n    throw new Error(\'planted\')')
+      ;({ context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, [], /^adjustable-grid-labels: /) }))
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await clickCell(p, 3, 3)
+      await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[3,3]]')
+      assert.equal(await p.locator(BANDS).count(), 0)
+      assert.equal(await p.locator(LABELS).count(), 36, 'the labels stay')
+    })
+
+    it('labels turned off by a failure draw no band, and a selection raises no error', async () => {
+      const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
+      const code = `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
+      ;({ context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, [], /^adjustable-grid-labels: /) }))
+      await clickCell(p, 3, 3)
+      await p.keyboard.press('ArrowDown')
+      await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[4,3]]')
+      assert.equal(await p.locator(BANDS).count(), 0)
+    })
+  })
+
+  describe('with Dark Page on', () => {
+    beforeEach(() => start([FILE, DARK_PAGE]))
+
+    it('the band is a soft white one, 15%', async () => {
+      await clickCell(p, 4, 4)
+      const [first] = await bandsAre(p, 4)
+      assert.equal(first.fill, 'rgba(255, 255, 255, 0.15)')
+    })
+  })
+})

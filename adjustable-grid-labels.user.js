@@ -1398,13 +1398,15 @@
     return { x: 0 - from('left'), y: 0 - from('top'), width: from('left') + cols * cellSize + from('right'), height: from('top') + rows * cellSize + from('bottom') }
   }
 
-  // The band behind each of the hovered cell's row and column labels, as `{ side, x, y, width, height }` in board units, on each side of `bands`
-  // (`bandRects`' output, so only the sides that are on): the whole cell along the side and the label band's whole depth across it, with square corners.
-  function hoverBands (cell, cellSize, bands) {
-    return bands.map(({ side, x, y, width, height }) => {
-      const horizontal = side === 'top' || side === 'bottom'
-      return horizontal ? { side, x: cell.col * cellSize, y, width: cellSize, height } : { side, x, y: cell.row * cellSize, width, height: cellSize }
-    })
+  // The band behind the labels of each row and each column that holds one of `cells` (SudokuPad's selection), each once, as `{ side, x, y, width, height }`
+  // in board units, on each side of `bands` (`bandRects`' output, so only the sides that are on): the whole cell along the side and the label band's whole
+  // depth across it, with square corners.
+  function selectionBands (cells, cellSize, bands) {
+    const rows = [...new Set(cells.map((cell) => cell.row))]
+    const cols = [...new Set(cells.map((cell) => cell.col))]
+    return bands.flatMap(({ side, x, y, width, height }) => side === 'top' || side === 'bottom'
+      ? cols.map((col) => ({ side, x: col * cellSize, y, width: cellSize, height }))
+      : rows.map((row) => ({ side, x, y: row * cellSize, width, height: cellSize })))
   }
 
   // How far the boxes the puzzle draws (`{ x, y, width, height }` in board units) go past the grid's edge on each side, the grid being at 0,0 and `rows` by
@@ -1474,8 +1476,11 @@
     { name: 'size', key: `${KEY_PREFIX}fontSize`, read: savedSize, fallback: DEFAULT_SIZE },
     { name: 'color', key: `${KEY_PREFIX}color`, read: savedColor, fallback: '' },
     { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: true },
+    // Named for the hover band it once was: the key stays, so a saved choice carries over to the selection highlight.
     { name: 'highlight', key: `${KEY_PREFIX}highlight`, read: savedBoolean, fallback: true }
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
+  // The dialog's checkboxes, by setting.
+  const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns' }
   const DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS)
   const readSettings = (store) => readTable(SETTING_ROWS, store)
   const saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings)
@@ -1595,7 +1600,7 @@
         'app.puzzle.getMinMaxRC': 'function',
         'app.puzzle.on': 'function'
       },
-      onSkip: () => { removeLabels(); stopHover() }
+      onSkip: () => { removeLabels(); stopSelection() }
     },
     settings: {
       label: 'settings',
@@ -1632,18 +1637,20 @@
         document.querySelector(BUTTON)?.remove()
       }
     },
-    // The band behind the hovered cell's row and column labels: a failure in it costs the band only, and the labels go on.
-    hover: {
-      label: 'hover band',
+    // The band behind the selected cells' row and column labels: a failure in it costs the highlight only, and the labels go on.
+    highlight: {
+      label: 'selection highlight',
       needs: {
-        'Framework.app.svgRenderer.getElem': 'function',
-        'Framework.app.svgRenderer.constructor.CellSize': 'number'
+        'Framework.app.svgRenderer.constructor.CellSize': 'number',
+        'app.puzzle.on': 'function',
+        'app.puzzle.off': 'function',
+        'app.puzzle.selectedCells': 'array'
       },
-      onSkip: () => stopHover()
+      onSkip: () => stopSelection()
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved, labels, settings: settingsEntry, pick, button, hover } = guard.features
+  const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   // The shared dialog's footer buttons (lib/settings-dialog.js), whose rules the Color row's button takes, so a restyle of the footer reaches them.
@@ -1669,7 +1676,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1680,7 +1687,7 @@
   let settings = DEFAULT_SETTINGS
   let savedSettings = DEFAULT_SETTINGS
   let app
-  // The label bands as last drawn, which the hover band takes its depth from.
+  // The label bands as last drawn, which the selection highlight takes its depth from.
   let labelBands = []
   const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
@@ -1797,26 +1804,28 @@
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
     fitIfReaching(svg, group)
-    // After the fit, which reads the group's extent: the hover band is inside the group too.
-    hover.run(paintBands)
+    // After the fit, which reads the group's extent: the selection highlight is inside the group too.
+    highlight.run(paintBands)
   }
 
-  // The hover band: the pointer's cell on the board, and the bands behind that cell's labels, in the labels' own group above the label band and below the numbers.
+  // The selection highlight: the bands behind the labels of every row and column that holds a selected cell, in the labels' own group above the label band and
+  // below the numbers. It follows SudokuPad's own selection events, as its Show Seen Cells does: an `act` that selects, deselects, undoes or redoes. A restart
+  // deselects through an act before its reset, and a redraw of the labels (a setting, a refit, a new puzzle) paints it again.
   const BAND_CLASS = `${CLASS_PREFIX}band`
-  const HOVER_FILL = 'rgba(17, 24, 39, 0.1)'
-  const HOVER_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.2)'
-  let hovered = null
-  // A mouse button held down from a press on the board: no band while it is, so drawing, shading or dragging a selection does not make the band jump.
-  let held = false
+  const SELECTION_FILL = 'rgba(17, 24, 39, 0.08)'
+  const SELECTION_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.15)'
+  const SELECTION_ACTS = ['select', 'deselect', 'undo', 'redo']
+  // Whether the listeners are on, which is also whether there is a highlight to paint.
+  let following = false
 
   function paintBands () {
     const group = document.getElementById(GROUP_ID)
     if (!group) return
     group.querySelectorAll(`.${BAND_CLASS}`).forEach((band) => band.remove())
     const firstNumber = group.querySelector('text')
-    if (!hovered || held || !firstNumber) return
-    const fill = darkPage() ? HOVER_FILL_DARK_PAGE : HOVER_FILL
-    firstNumber.before(...hoverBands(hovered, Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
+    if (!following || !firstNumber) return
+    const fill = darkPage() ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL
+    firstNumber.before(...selectionBands(app.puzzle.selectedCells, Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
       const band = document.createElementNS(SVG_NS, 'rect')
       band.setAttribute('class', BAND_CLASS)
       for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, value)
@@ -1826,41 +1835,20 @@
     }))
   }
 
-  const moveHover = (cell) => {
-    if (cell?.row === hovered?.row && cell?.col === hovered?.col) return
-    hovered = cell
-    paintBands()
-  }
-  const overBoard = (event) => Framework.app.svgRenderer.getElem().contains(event.target)
-  // The pointer over the board puts the band on its cell, unless a button is held. A move off the board, or with no button down (a press whose release never
-  // came, as a right click that opened a context menu), ends the hold.
-  const onMove = (event) => {
-    const inside = overBoard(event)
-    if (!inside || !event.buttons) held = false
-    moveHover(inside ? cellUnder(event) : null)
-  }
-  // A release or a cancel brings the band back at once on the cell under the pointer, which the moves of the hold kept up to date.
-  const release = () => {
-    held = false
-    paintBands()
-  }
-  // The listeners only read the pointer: nothing is stopped, prevented or claimed, so a press goes where it went before.
-  const onHoverMove = hover.bind(onMove, () => stopHover())
-  const onHoverOut = hover.bind((event) => { if (!event.relatedTarget) { held = false; moveHover(null) } }, () => stopHover())
-  const onHoverDown = hover.bind((event) => {
-    if (event.pointerType !== 'mouse' || !overBoard(event)) return
-    held = true
-    paintBands()
-  }, () => stopHover())
-  const onHoverUp = hover.bind(release, () => stopHover())
-  const HOVER_LISTENERS = [['pointermove', onHoverMove], ['pointerout', onHoverOut], ['pointerdown', onHoverDown], ['pointerup', onHoverUp], ['pointercancel', onHoverUp]]
-  const HOVER_OPTIONS = { capture: true, passive: true }
+  const onSelectionAct = highlight.bind((_, action) => { if (SELECTION_ACTS.includes(action?.type)) paintBands() }, () => stopSelection())
   // Added with the labels and removed with them, so none runs while they are off.
-  const startHover = () => HOVER_LISTENERS.forEach(([type, listener]) => window.addEventListener(type, listener, HOVER_OPTIONS))
-  function stopHover () {
-    HOVER_LISTENERS.forEach(([type, listener]) => window.removeEventListener(type, listener, HOVER_OPTIONS))
-    hovered = null
-    held = false
+  function startSelection () {
+    if (!following) {
+      app.puzzle.on('act', onSelectionAct)
+      following = true
+    }
+    paintBands()
+  }
+  function stopSelection () {
+    if (following) {
+      app.puzzle.off('act', onSelectionAct)
+      following = false
+    }
     paintBands()
   }
 
@@ -1898,16 +1886,16 @@
   function previewSettings (next) {
     settings = next
     paintLabels()
-    syncHover()
+    syncSelection()
   }
 
-  const syncHover = () => hover.run(() => (settings.show && settings.highlight && !labels.off ? startHover() : stopHover()))
+  const syncSelection = () => highlight.run(() => (settings.show && settings.highlight && !labels.off ? startSelection() : stopSelection()))
 
   function applySettings (next) {
     settings = next
     savedSettings = next
     paintLabels()
-    syncHover()
+    syncSelection()
     button.run(() => { showButtonState(); redrawMenu() })
   }
 
@@ -1997,7 +1985,7 @@
   })
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
-  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID) + checkbox('bold', 'Bold') + checkbox('highlight', 'Highlight on hover')
+  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID) + checkbox('bold', OPTION_NAMES.bold) + checkbox('highlight', OPTION_NAMES.highlight)
 
   function saveAndApply (next) {
     saveSettings(savedStore, next)
