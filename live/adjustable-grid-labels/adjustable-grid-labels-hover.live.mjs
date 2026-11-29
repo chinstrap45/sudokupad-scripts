@@ -4,10 +4,11 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { gridPoint, mouseDrag } from '../board.mjs'
-import { openWith, scriptSource, useBrowser } from '../session.mjs'
+import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } from '../settings.mjs'
 import { collectWarnings } from '../page.mjs'
 import { readUntil } from '../settle.mjs'
-import { BUTTON, GROUP_ID, LABELS, MENU, openMenu, R1C1_ROW_ATTR } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, DIALOG, GROUP_ID, LABELS, MENU, openMenu, R1C1_ROW_ATTR } from './adjustable-grid-labels-fixtures.mjs'
 
 const FILE = 'adjustable-grid-labels.user.js'
 const DARK_PAGE = 'dark-page.user.js'
@@ -160,6 +161,83 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       await hoverCell(p, 4, 4)
       assert.equal(await p.locator(BANDS).count(), 0)
       assert.equal(await p.evaluate(() => window.__getElemReads), 0, 'no listener of the script ran')
+    })
+  })
+
+  describe('with Highlight on hover turned off in the dialog', () => {
+    beforeEach(() => start([FILE]))
+
+    const readsOfGetElem = (p) => p.evaluate(() => {
+      const renderer = Framework.app.svgRenderer
+      const original = renderer.getElem
+      window.__getElemReads = 0
+      renderer.getElem = function (...args) { window.__getElemReads++; return original.apply(this, args) }
+    })
+    const setHighlight = async (on) => {
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      assert.equal(await p.locator(`${DIALOG} [data-setting="highlight"]`).isChecked(), !on, 'the box shows what is saved')
+      await p.locator(`${DIALOG} [data-setting="highlight"]`).setChecked(on)
+      await closeDialogWith(p, 'Save', DIALOG)
+    }
+
+    it('off and saved, hovering draws no band and no listener of the script runs, also after a reload; on again, the band returns', async () => {
+      await hoverCell(p, 2, 3)
+      await bandsAre(p, 4)
+      await setHighlight(false)
+      await bandsAre(p, 0)
+      assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')?.data), false)
+      await readsOfGetElem(p)
+      await hoverCell(p, 3, 3)
+      await hoverCell(p, 4, 4)
+      assert.equal(await p.locator(BANDS).count(), 0)
+      assert.equal(await p.evaluate(() => window.__getElemReads), 0, 'no listener of the script ran')
+      await reloadWith(p, [FILE])
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await readsOfGetElem(p)
+      await hoverCell(p, 3, 3)
+      await hoverCell(p, 4, 4)
+      assert.equal(await p.locator(BANDS).count(), 0, 'still none after the reload')
+      assert.equal(await p.evaluate(() => window.__getElemReads), 0, 'no listener after the reload')
+      await setHighlight(true)
+      await hoverCell(p, 5, 5)
+      assert.equal((await bandsAre(p, 4)).length, 4)
+      assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'on is the default, so no key')
+    })
+
+    it('Restore defaults turns it back on, and Cancel leaves it as saved', async () => {
+      await setHighlight(false)
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await dialogButton(p, 'Restore defaults').click()
+      assert.equal(await p.locator(`${DIALOG} [data-setting="highlight"]`).isChecked(), true)
+      await closeDialogWith(p, 'Cancel', DIALOG)
+      await hoverCell(p, 2, 2)
+      await p.waitForTimeout(300) // "nothing happened" check: the band stays off after Cancel
+      assert.equal(await p.locator(BANDS).count(), 0)
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await dialogButton(p, 'Restore defaults').click()
+      await closeDialogWith(p, 'Save', DIALOG)
+      await hoverCell(p, 3, 3)
+      assert.equal((await bandsAre(p, 4)).length, 4)
+    })
+
+    it('Copy then Paste settings in a fresh page carries it', async () => {
+      await context.close()
+      ;({ context, p, errors } = await openWith(browser(), [FILE], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await setHighlight(false)
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await actButton(p, 'copy-settings').click()
+      const text = await p.evaluate(() => navigator.clipboard.readText())
+      assert.equal(JSON.parse(text).AdjustableGridLabels_highlight, false)
+      await context.close()
+      ;({ context, p, errors } = await openWith(browser(), [FILE], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await paste(p, text)
+      assert.equal(await p.locator(`${DIALOG} [data-setting="highlight"]`).isChecked(), false)
+      await closeDialogWith(p, 'Save', DIALOG)
+      await hoverCell(p, 3, 3)
+      assert.equal(await p.locator(BANDS).count(), 0)
     })
   })
 

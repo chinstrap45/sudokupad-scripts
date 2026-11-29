@@ -111,8 +111,8 @@ test('buildCss: the band is light and the numbers the page\'s, or black and whit
   assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
 })
 
-test('the settings: Show labels and all four sides on, the font size Penpa\'s, no color chosen and Bold on', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { show: true, top: true, bottom: true, left: true, right: true, size: 100, color: '', bold: true })
+test('the settings: Show labels and all four sides on, the font size Penpa\'s, no color chosen, Bold on and the hover highlight on', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { show: true, top: true, bottom: true, left: true, right: true, size: 100, color: '', bold: true, highlight: true })
   assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
   assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 2rem;/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, size: 150 }), /font-size: 3rem;/)
@@ -134,6 +134,17 @@ test('the color and Bold are kept under their own keys, an unset color and a bol
   assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, color: '#00aa11', bold: false })
   saveSettings(store, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
+})
+
+test('Highlight on hover is kept under its own key, off as a saved false and on as no key, and a malformed value reads as on', () => {
+  const store = fakeStore()
+  saveSettings(store, { ...DEFAULT_SETTINGS, highlight: false })
+  assert.deepEqual(store.data, { AdjustableGridLabels_highlight: { v: 0, data: false } })
+  assert.equal(readSettings(store).highlight, false)
+  saveSettings(store, DEFAULT_SETTINGS)
+  assert.deepEqual(store.data, {})
+  assert.equal(quietly(() => readSettings(fakeStore({ AdjustableGridLabels_highlight: { v: 0, data: 'no' } }))).result.highlight, true)
+  assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_highlight: false }), READERS).values, { AdjustableGridLabels_highlight: false })
 })
 
 test('a malformed saved color reads as unset', () => {
@@ -198,7 +209,8 @@ test('Copy settings writes every setting by its key, and Paste takes good values
     AdjustableGridLabels_right: true,
     AdjustableGridLabels_fontSize: 100,
     AdjustableGridLabels_color: '',
-    AdjustableGridLabels_bold: true
+    AdjustableGridLabels_bold: true,
+    AdjustableGridLabels_highlight: true
   })
   const { values, skipped } = pastedSettings(JSON.stringify({ AdjustableGridLabels_show: false, AdjustableGridLabels_top: 'yes', AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false }), READERS)
   assert.deepEqual(values, { AdjustableGridLabels_show: false, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false })

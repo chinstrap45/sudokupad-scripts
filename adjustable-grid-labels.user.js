@@ -1313,7 +1313,8 @@
     ...SIDES.map((side) => ({ name: side, key: KEY_PREFIX + side, read: savedBoolean, fallback: true })),
     { name: 'size', key: `${KEY_PREFIX}fontSize`, read: savedSize, fallback: DEFAULT_SIZE },
     { name: 'color', key: `${KEY_PREFIX}color`, read: savedColor, fallback: '' },
-    { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: true }
+    { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: true },
+    { name: 'highlight', key: `${KEY_PREFIX}highlight`, read: savedBoolean, fallback: true }
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
   const DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS)
   const readSettings = (store) => readTable(SETTING_ROWS, store)
@@ -1621,7 +1622,7 @@
       // A puzzle not loaded yet has no `currentPuzzle`; its `progressloaded` draws.
       if (app.puzzle.currentPuzzle) draw()
     })
-    hover.run(() => (settings.show && !labels.off ? startHover() : stopHover()))
+    hover.run(() => (settings.show && settings.highlight && !labels.off ? startHover() : stopHover()))
     button.run(() => { showButtonState(); redrawMenu() })
   }
 
@@ -1734,7 +1735,7 @@
     // The button is the one way to unset the color: a color input has no empty value.
     `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${COLOR_ID}">Color</label>` +
     `<input type="color" id="${COLOR_ID}" data-setting="color"><output data-readout="color"></output><button type="button" data-act="default-color">Default color</button></div>` +
-    checkbox('bold', 'Bold')
+    checkbox('bold', 'Bold') + checkbox('highlight', 'Highlight on hover')
 
   // A draw refits the board when the labels' extent changes (fitIfReaching); hiding them draws nothing, so that one change asks for the refit itself.
   function saveAndApply (next) {
@@ -1790,7 +1791,8 @@
         readout('color').textContent = draft.color || 'page text color'
         body.querySelector('[data-act="default-color"]').disabled = !draft.color
       },
-      bold: () => { field('bold').checked = draft.bold }
+      bold: () => { field('bold').checked = draft.bold },
+      highlight: () => { field('highlight').checked = draft.highlight }
     }
     SETTING_ROWS.forEach((row) => drawDraft[row.name]?.())
     body.addEventListener('click', settingsEntry.bind((event) => {
