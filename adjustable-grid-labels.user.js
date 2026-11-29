@@ -1648,10 +1648,10 @@
       run.style.strokeWidth = width
       return { gradient, run }
     })
-    // In `defs`, which no box counts.
-    const defs = document.createElementNS(SVG_NS, 'defs')
-    defs.append(...runs.map(({ gradient }) => gradient))
-    group.replaceChildren(defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
+    // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
+    const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, 'defs')] : []
+    defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)))
+    group.replaceChildren(...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
