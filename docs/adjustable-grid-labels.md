@@ -110,7 +110,12 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   and draws at once, and the board refits, with no Save. The menu stays open. No path shows a single side, three sides, or the
   bottom or right alone.
 - The menu's **Look** section, between Sides and Row 1, column 1, is one row with no word in it: a **color swatch** at the left, then the **size slider** (the pen panel's slider, `lib/panel.js`: the wedge track and the white
-  ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 50 to 200% by 10) taking the rest of the width, then its percent readout. They sit on one line and none wraps. Each control is named for a screen reader and as a tooltip (`aria-label` and `title`, "Size" and "Color"); the swatch's tooltip adds that the default color is set in More settings. The menu has no **Default color** button and no Bold control: the dialog's Default color unsets the color, and the swatch shows the page's text color again the next time the menu opens. Each step of the slider draws the labels at once and refits the board; the value is saved once, when the
+  ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 50 to 200% by 10) taking the rest
+  of the width, then its percent readout. They sit on one line and none wraps. Each control is named for a screen reader and as
+  a tooltip (`aria-label` and `title`, "Size" and "Color"); the swatch's tooltip adds that the default color is set in More
+  settings. The menu has no **Default color** button and no Bold control: the dialog's Default color unsets the color, and the
+  swatch shows the page's text color again the next time the menu opens. Each step of the slider draws the labels at once and
+  refits the board; the value is saved once, when the
   drag ends. The panel's guards apply: a drag works although SudokuPad cancels mouse moves, reaches nothing else on the page, and the focus goes back to
   the page when the pointer is released, so the digit keys reach the puzzle; the slider is out of the tab order, as the panel's are (a click on it still focuses it, and an arrow key then steps it and saves). A color saves when
   the picker's choice changes. The menu stops a press and a key inside it from reaching SudokuPad, which would stop the slider's drag. The dialog's

@@ -1531,7 +1531,7 @@
   // The dialog's Size and Color rows; the menu's Look section is one row of its own (menuLookRow).
   const sizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
     `<input type="range" id="${id}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
-  // The menu's Look section is one row with no word: the color swatch, the Size slider and its readout, each named by `aria-label` and `title`. The slider is the pen panel's (lib/panel.js), its wedge track on the input's own id. The slider's value is a placeholder: the menu is drawn from the saved settings after it is built.
+  // The slider is the pen panel's (lib/panel.js), its wedge track on the input's own id; its value is a placeholder, since the menu is drawn from the saved settings after it is built.
   // The dialog's Default color button is the one way to unset the color (a color input has no empty value), so the menu's swatch says where it is.
   const MENU_SLIDER_ROW = `${CLASS_PREFIX}menu-slider`
   const menuLookRow = (more) => `<div class="${ROW_CLASS}"><input type="color" id="${MENU_COLOR_ID}" data-setting="color" aria-label="Color" title="Color${more ? '. The default color is set in More settings.' : ''}">` +
@@ -2122,8 +2122,6 @@
     `${MENU} .${MENU_SLIDER_ROW} { flex: 1; min-width: 110px; }`,
     `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; white-space: nowrap; }`,
     `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 36px; height: 26px; margin: 0; padding: 0; cursor: pointer; }`,
-    // SudokuPad sets a button's height itself, as it does the dialog's.
-    `${MENU} .${ROW_CLASS} button { height: 28px !important; min-height: 0; padding: 0 10px; font-size: 13px; line-height: 26px; }`,
     `${MENU} .${CLASS_PREFIX}chips, ${MENU} .${CLASS_PREFIX}pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }`,
     `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: #1d1b26; font: inherit; cursor: pointer; }`,
     `${MENU_BUTTON}[aria-pressed="true"] { border-color: ${DIALOG_SAVE_BORDER}; background: ${DIALOG_PURPLE}; color: #fff; }`,
