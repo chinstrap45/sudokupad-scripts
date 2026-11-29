@@ -29,6 +29,21 @@ Sources: <https://techcommunity.microsoft.com/blog/excelblog/focus-cell-is-now-g
    (<https://m2.material.io/design/interaction/states.html>, <https://m3.material.io/foundations/interaction/states/state-layers>).
    No official figure for the fade was found; one secondary page uses 100 ms.
 
+## When several cells are selected
+
+Two rules are in use, and LibreOffice Calc ships both as separate settings.
+
+- **Every header the selection spans.** Handsontable adds `currentHeaderClassName` to every selected header, for a range and for a
+  Ctrl+click selection, and a second, stronger class (`activeHeaderClassName`, `ht__active_highlight`) to the header of a wholly selected
+  row or column (<https://handsontable.com/docs/javascript-data-grid/api/options/>). LibreOffice Calc's "Highlight selection in column/row
+  headers" does the same for a range (<https://books.libreoffice.org/en/CG248/CG24816-SettingUpCustomizing.html>). Excel's default headers
+  are believed to do so too, with a darker header for a whole row or column; no primary source was found.
+- **One cell only.** Excel's Focus Cell bands follow the active cell of a range, not the range (secondary sources:
+  <https://www.howtogeek.com/microsoft-excel-focus-cell-fixed-one-of-my-biggest-spreadsheet-problems/>). LibreOffice Calc's row and column
+  band uses the first cell of a multi-cell selection (<https://help.libreoffice.org/latest/en-US/text/shared/optionen/01060100.html>).
+
+So the plain header mark spans the selection, and the heavier whole-row-and-column band follows one cell. Google Sheets was not verified.
+
 ## Guidance
 
 WCAG 2.3.3 (Animation from Interactions) covers motion animation. By its definition a colour or opacity change with no change of size,
