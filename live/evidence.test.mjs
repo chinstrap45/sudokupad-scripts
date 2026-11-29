@@ -62,3 +62,44 @@ describe('evidence', () => {
     assert.deepEqual(calls, [['stop', { path: `${d}/a.zip` }]])
   })
 })
+
+// The real thing (#1318): a real Playwright trace of a page served by route.fulfill, as the harness serves SudokuPad.
+describe('evidence against a real trace', () => {
+  it('a saved trace holds none of a served body, and still lists the served calls and the actions', async () => {
+    const { chromium } = await import('playwright')
+    const { readFileSync } = await import('node:fs')
+    const { execFileSync } = await import('node:child_process')
+    const d = dir()
+    const browser = await chromium.launch()
+    try {
+      const context = await browser.newContext()
+      await startEvidence(context, d)
+      const page = await context.newPage()
+      await page.route('http://served.test/**', (route) => route.fulfill({
+        status: 200,
+        contentType: route.request().url().endsWith('.js') ? 'application/javascript' : 'text/html',
+        body: route.request().url().endsWith('.js') ? 'window.SERVED_SECRET_BODY = 1' : '<!-- SERVED_PAGE_MARKER --><script src="/a.js"></script><button id="b">go</button>'
+      }))
+      await page.goto('http://served.test/')
+      await page.click('#b')
+      await finishEvidence(context, page, d, 'real', false)
+    } finally {
+      await browser.close()
+    }
+    const out = `${d}/x`
+    execFileSync('unzip', ['-q', `${d}/real.zip`, '-d', out])
+    const trace = readFileSync(`${out}/trace.trace`, 'utf8')
+    assert.ok(!trace.includes('SERVED_SECRET_BODY'), 'a served body reached the saved trace')
+    assert.ok(!trace.includes('SERVED_PAGE_MARKER'), 'a served page reached the saved trace')
+    assert.ok(trace.includes('"method":"fulfill"'), 'the served calls are still listed')
+    assert.ok(trace.includes('"method":"click"'), 'the actions are still listed')
+  })
+
+  it('a zip that cannot be scrubbed is not kept', async () => {
+    const { existsSync, writeFileSync } = await import('node:fs')
+    const d = dir()
+    const context = { tracing: { start: async () => {}, stop: async ({ path }) => writeFileSync(path, 'not a zip') } }
+    await finishEvidence(context, null, d, 'bad', false)
+    assert.equal(existsSync(`${d}/bad.zip`), false)
+  })
+})
