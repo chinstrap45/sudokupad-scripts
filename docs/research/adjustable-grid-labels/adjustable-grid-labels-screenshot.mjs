@@ -2,12 +2,12 @@
 // - adjustable-grid-labels-slide-1-plain.png: the classic 9x9, numbered 1 to 9 on all four sides;
 // - adjustable-grid-labels-slide-2-ring.png: an 11x11 whose regions cover the inner 9x9, so label 1 is on the sudoku's first row and
 //   column, as SudokuPad's own labels put it, and the ring reads 0 and 10;
-// - adjustable-grid-labels-slide-3-menu.png: the button's menu open over the 9x9, the Bottom and Right chips switched off so the board shows them gone;
+// - adjustable-grid-labels-slide-3-menu.png: the button's menu open over the 9x9, the 2 sides chip chosen so the board shows the bottom and right gone;
 //   the crop is the board's right part and the number pad, with the button and its menu, which is not the board alone;
 // - adjustable-grid-labels-slide-4-pick.png: the ring after a pick of the cell two rows and two columns into the sudoku, so label 1 is on it and the
 //   numbers before it read 0, -1 and so on;
 // - adjustable-grid-labels-slide-5-look.png: the settings dialog over the 9x9, the font size 130%, a blue color and Bold, saved, so the board behind it shows them;
-// - adjustable-grid-labels-slide-6-dark.png: the 9x9 with Dark Page on, the bands black and the numbers white.
+// - adjustable-grid-labels-slide-6-dark.png: the 9x9 with Dark Page on, the numbers white on one dark frame in Dark Page's page color.
 // Served from the live suite's recording (live/README.md § The recording), so it costs no request to sudokupad.app.
 // Run from the repo root: node docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs
 /* global Framework */
@@ -61,13 +61,13 @@ try {
     await p.evaluate(() => Framework.app.deselect())
     await shoot(p, name)
   }
-  // The 9x9 with the menu open and two sides off. Sven's peek is off, so he is not in the crop.
+  // The 9x9 with the menu open and 2 sides chosen. Sven's peek is off, so he is not in the crop.
   await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, PICTURED[0][1]), { waitUntil: 'load' })
   await startPuzzle(p)
   await p.locator(LABELS).first().waitFor({ state: 'visible' })
   await p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
   await openMenu(p)
-  for (const side of ['bottom', 'right']) await p.locator(`${MENU} [data-side="${side}"]`).click()
+  await p.locator(`${MENU} [data-sides="2"]`).click()
   await p.waitForFunction(() => document.querySelectorAll('#adjustable-grid-labels text').length === 18)
   await p.mouse.move(0, 0)
   await shootMenu(p, '3-menu')
@@ -97,7 +97,7 @@ try {
   await p.waitForFunction(() => document.getElementById('adjustable-grid-labels').getAttribute('data-r1c1-row') === '2')
   await p.mouse.move(0, 0)
   await shoot(p, '4-pick')
-  // Dark Page on: a page of its own, since the bands follow it.
+  // Dark Page on: a page of its own, since the frame follows it.
   const darkContext = await browser.newContext({ viewport: VIEWPORT })
   const dark = await newPage(darkContext)
   await dark.p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))

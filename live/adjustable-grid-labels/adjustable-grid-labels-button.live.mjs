@@ -1,6 +1,6 @@
 /* global Framework */
 // Live check of Adjustable Grid Labels' bottom-row button on the recorded 9x9: the button and its lit state, the click that turns the labels on and off,
-// the corner arrow's menu and how it closes, the side chips, More settings, and a failure in the menu that costs the button only.
+// the corner arrow's menu and how it closes, the 2 sides and 4 sides chips, More settings, and a failure in the menu that costs the button only.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectWarnings } from '../page.mjs'
@@ -13,7 +13,9 @@ const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
 const browser = useBrowser()
 
 const sidesSettle = (p, want) => settle(async () => sidesOf(await readLabels(p)), want)
-const chip = (p, side) => p.locator(`${MENU} [data-side="${side}"]`)
+// The viewBox after a fit with the labels on the top and left only; filled in from the first run.
+const TWO_SIDES_VIEW_BOX = [-64, -64, 656, 656]
+const chip = (p, count) => p.locator(`${MENU} [data-sides="${count}"]`)
 const viewBox = (p) => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox').split(' ').map(Number))
 const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), KEYS)
 
@@ -72,25 +74,33 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     await p.locator(MENU).waitFor({ state: 'detached' })
   })
 
-  it('each side chip flips its side at once, saves it, and refits the board; the choice survives a reload', async () => {
+  it('the 2 sides chip draws the top and left only at once, saves it, and refits the board; the choice survives a reload, and 4 sides brings the rest back', async () => {
     await openMenu(p)
-    for (const side of ['top', 'bottom', 'left', 'right']) assert.equal(await chip(p, side).getAttribute('aria-pressed'), 'true', side)
-    await chip(p, 'top').click()
-    const noTop = { ...ALL_SIDES, top: [] }
-    assert.deepEqual(await sidesSettle(p, noTop), noTop)
-    assert.equal(await chip(p, 'top').getAttribute('aria-pressed'), 'false')
+    assert.equal(await chip(p, 4).getAttribute('aria-pressed'), 'true')
+    assert.equal(await chip(p, 2).getAttribute('aria-pressed'), 'false')
+    await chip(p, 2).click()
+    const twoSides = { ...ALL_SIDES, bottom: [], right: [] }
+    assert.deepEqual(await sidesSettle(p, twoSides), twoSides)
+    assert.equal(await chip(p, 2).getAttribute('aria-pressed'), 'true')
+    assert.equal(await chip(p, 4).getAttribute('aria-pressed'), 'false')
     assert.equal(await p.locator(MENU).count(), 1, 'the menu stays open')
-    const [x, y] = await settle(() => viewBox(p), [-64, -16, 704, 656])
-    assert.deepEqual([x, y], [-64, -16], 'the board refitted with no room above')
-    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_top'])
+    const [x, y, width, height] = await settle(() => viewBox(p), TWO_SIDES_VIEW_BOX)
+    assert.deepEqual([x, y, width, height], TWO_SIDES_VIEW_BOX, 'the board refitted with no room below or right')
+    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_sides'])
     await reloadWith(p, [FILE])
-    assert.deepEqual(await sidesSettle(p, noTop), noTop)
+    assert.deepEqual(await sidesSettle(p, twoSides), twoSides)
     await p.locator(BUTTON).waitFor({ state: 'visible' })
     await openMenu(p)
-    assert.equal(await chip(p, 'top').getAttribute('aria-pressed'), 'false')
-    await chip(p, 'top').click()
+    assert.equal(await chip(p, 2).getAttribute('aria-pressed'), 'true')
+    await chip(p, 4).click()
     assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
     assert.deepEqual(await savedKeys(p), [])
+  })
+
+  it('the menu offers the two choices and no single side', async () => {
+    await openMenu(p)
+    assert.equal(await p.locator(`${MENU} [data-act="sides"]`).count(), 2)
+    assert.equal(await p.locator(`${MENU} [data-side]`).count(), 0)
   })
 
   it('More settings closes the menu and opens the dialog', async () => {

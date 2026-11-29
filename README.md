@@ -79,8 +79,8 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 ### Adjustable Grid Labels
 
 - Numbers every row on the left and the right of the grid and every column along the top and the bottom, the bottom matching the
-  top and the right the left. Each side sits on a band, as Penpa's coordinates do: a light one, or a black one with white numbers
-  while Dark Page is on. The numbers are bold, in Penpa's size, and take the board's text color unless you choose one. When a puzzle draws past the grid, each side's band and numbers sit just outside that drawing.
+  top and the right the left. Each side sits on a band, as Penpa's coordinates do: a light one, the bands joined at the corners into one frame, or, while Dark Page is
+  on, white numbers on one frame in Dark Page's own page color that runs round the grid out to the edge of the board's box. The numbers are bold, in Penpa's size, and take the board's text color unless you choose one. When a puzzle draws past the grid, each side's band and numbers sit just outside that drawing.
 - Row and column 1 are where SudokuPad's own labels would put them, read from SudokuPad each time the labels are drawn. On a puzzle
   with a ring of clue cells round the sudoku that is the sudoku's first row and column, unless a cage or a solution digit reaches
   the ring. The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on, so every cell has a name.
@@ -89,8 +89,8 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 - SudokuPad makes room for the numbers round the grid, as it does above for its own labels, so the board is smaller than
   with no labels.
 - A **button** in SudokuPad's bottom row, under the number pad, turns the numbers on and off with a click and is lit while they show.
-  The small arrow in its corner opens a menu: **Sides** has a chip for Top, Bottom, Left and Right (a filled one is on; a click flips it
-  at once), **Row 1, column 1** has **Pick** and **Reset**, and **More settings…** opens the dialog.
+  The small arrow in its corner opens a menu: **Sides** has two chips, **2 sides** (the top and the left) and **4 sides** (the default); a click
+  applies at once, **Row 1, column 1** has **Pick** and **Reset**, and **More settings…** opens the dialog.
 - **Pick** closes the menu and starts pick mode (a crosshair over the board and a line of text): the next click on a cell makes
   it row 1, column 1, and the numbers before it read 0, -1 and so on. The click only picks: it selects nothing, enters nothing and draws
   nothing, with Pen Tool Extras loaded in any order. Esc, a click that is not on a cell, or a right click, ends pick mode and changes nothing. **Reset**
@@ -99,7 +99,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 - Its entry in the Experimental group of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 50% to
   200% of Penpa's size, **Color** (the page's text color until you choose one) and **Bold** (on at first). The settings are global, not per
   puzzle, and take effect on Save; the button and the menu's chips save at once. Copy and Paste settings and Restore defaults carry the
-  sides and whether the numbers show too.
+  sides and whether the numbers show too. A copy that saved the four sides one by one under an older version is read once as 4 sides, or as 2 sides when any was off.
 
 The full reference, with the page attributes that name the r1c1 cell, is [docs/adjustable-grid-labels.md](docs/adjustable-grid-labels.md).
 

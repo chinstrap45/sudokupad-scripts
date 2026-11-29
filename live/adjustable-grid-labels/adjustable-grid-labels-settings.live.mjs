@@ -145,14 +145,21 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
 
   it('a malformed saved setting reads as its default, with no page error', async () => {
     await p.evaluate(() => {
-      Framework.setData('AdjustableGridLabels_top', { v: 0, data: 'no' })
+      Framework.setData('AdjustableGridLabels_sides', { v: 0, data: 3 })
       Framework.setData('AdjustableGridLabels_fontSize', 'big')
-      Framework.setData('AdjustableGridLabels_left', { v: 0, data: false })
     })
     await reloadWith(p, [FILE])
-    const noLeft = { ...ALL_SIDES, left: [] }
-    assert.deepEqual(await sidesSettle(p, noLeft), noLeft, 'the readable setting stands and the others are their defaults')
+    assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES, 'both read as their defaults')
     assert.equal(await fontSize(p), PENPA_SIZE)
+  })
+
+  it('the four side keys an older version saved become the 2 sides choice once, and are removed', async () => {
+    await p.evaluate(() => Framework.setData('AdjustableGridLabels_left', { v: 0, data: false }))
+    await reloadWith(p, [FILE])
+    const twoSides = { ...ALL_SIDES, bottom: [], right: [] }
+    assert.deepEqual(await sidesSettle(p, twoSides), twoSides)
+    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_sides'])
+    assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_left')), null)
   })
 })
 

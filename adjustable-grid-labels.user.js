@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.3.2
+// @version      0.4.0
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.3.2'
+  const VERSION = '0.4.0'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1222,16 +1222,30 @@
   }
 
   // The band of each side that is on, as a rectangle in board units: `band` thick, from the drawing's reach past the grid's edge (see `labelPlacements`) outward.
+  // A band runs on past the grid's end into the corner it shares with a neighbouring side that is on, out to that side's outer edge, so the two join as one piece;
+  // a corner beside a side that is off is left alone.
   function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}) {
     const [width, height] = [cols * cellSize, rows * cellSize]
     const from = (side) => Math.max(0, reach[side] || 0)
+    const into = (side) => (sides[side] ? from(side) + band : 0)
+    const [left, right, top, bottom] = [into('left'), into('right'), into('top'), into('bottom')]
     const rects = {
-      top: { x: 0, y: -from('top') - band, width, height: band },
-      bottom: { x: 0, y: height + from('bottom'), width, height: band },
-      left: { x: -from('left') - band, y: 0, width: band, height },
-      right: { x: width + from('right'), y: 0, width: band, height }
+      top: { x: 0 - left, y: -from('top') - band, width: left + width + right, height: band },
+      bottom: { x: 0 - left, y: height + from('bottom'), width: left + width + right, height: band },
+      left: { x: -from('left') - band, y: 0 - top, width: band, height: top + height + bottom },
+      right: { x: width + from('right'), y: 0 - top, width: band, height: top + height + bottom }
     }
     return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }))
+  }
+
+  // Dark Page's frame is the board's box in Dark Page's page color, with a rect of the box's own light color where the board stays light: the grid and the art
+  // drawn past it, on every side whether or not it is on. SudokuPad fits the board to everything the SVG draws, so the frame is the box's background and not a shape
+  // reaching past the board; the rect is the hole in it, in board units.
+  const BOARD_SELECTOR = '#svgrenderer'
+  const FRAME_ID = `${GROUP_ID}-frame`
+  function frameHole ({ rows, cols }, cellSize, reach = {}) {
+    const from = (side) => Math.max(0, reach[side] || 0)
+    return { x: 0 - from('left'), y: 0 - from('top'), width: from('left') + cols * cellSize + from('right'), height: from('top') + rows * cellSize + from('bottom') }
   }
 
   // The hover band's proportions are Penpa Edit's, whose 30px label band has it 2px off each end of its cell, 3px off each side and a 4px radius.
@@ -1308,9 +1322,14 @@
   // An unset color is the page's text color, which Dark Page changes: it is saved as no key, and pasted as an empty string.
   const savedColor = (data) => (data === '' ? '' : savedHex(data))
   const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
+  // The sides are one choice: 2 is the top and the left, 4 is all four.
+  const SIDE_CHOICES = [2, 4]
+  const savedSides = (data) => (SIDE_CHOICES.includes(data) ? data : undefined)
+  const sidesOn = (count) => ({ top: true, left: true, bottom: count === 4, right: count === 4 })
+  const SIDES_KEY = `${KEY_PREFIX}sides`
   const SETTING_ROWS = [
     { name: 'show', key: `${KEY_PREFIX}show`, read: savedBoolean, fallback: true },
-    ...SIDES.map((side) => ({ name: side, key: KEY_PREFIX + side, read: savedBoolean, fallback: true })),
+    { name: 'sides', key: SIDES_KEY, read: savedSides, fallback: 4 },
     { name: 'size', key: `${KEY_PREFIX}fontSize`, read: savedSize, fallback: DEFAULT_SIZE },
     { name: 'color', key: `${KEY_PREFIX}color`, read: savedColor, fallback: '' },
     { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: true }
@@ -1319,6 +1338,26 @@
   const readSettings = (store) => readTable(SETTING_ROWS, store)
   const saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings)
   const READERS = pasteReaders(SETTING_ROWS)
+
+  // Before the choice, each side had a key of its own. A copy that holds any of them is read once: all four on (a side missing is on), or none, is 4 sides, and
+  // anything else is 2. The old keys go, and a choice already there stands.
+  const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)
+  const sidesFromOld = (isOn) => (SIDES.every(isOn) ? 4 : 2)
+  function migrateSides (store) {
+    if (!OLD_SIDE_KEYS.some((key) => store.getData(key) != null)) return
+    if (store.getData(SIDES_KEY) == null) {
+      const on = Object.fromEntries(SIDES.map((side) => [side, loadEnveloped(store, { key: KEY_PREFIX + side, read: savedBoolean }).value ?? true]))
+      saveRow(store, SETTING_ROWS.find((row) => row.key === SIDES_KEY), sidesFromOld((side) => on[side]))
+    }
+    OLD_SIDE_KEYS.forEach((key) => store.removeData(key))
+  }
+
+  // The same rule for pasted text, whose old keys hold plain values.
+  function upgradedSides (data) {
+    if (!OLD_SIDE_KEYS.some((key) => key in data)) return data
+    const rest = Object.fromEntries(Object.entries(data).filter(([key]) => !OLD_SIDE_KEYS.includes(key)))
+    return SIDES_KEY in rest ? rest : { ...rest, [SIDES_KEY]: sidesFromOld((side) => data[KEY_PREFIX + side] !== false) }
+  }
   const copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store))
 
   // SVG text fills black unless told, so `currentColor` makes the labels the board's text color, which is what SudokuPad's labels
@@ -1326,36 +1365,40 @@
   // Penpa's gutter behind its coordinates (penpa-edit docs/ui/desk.css, `.ui-coordinates-on` and `.ui-dark`): `#e4e1d8` on a normal page, and on its dark desk `#000`
   // with numbers `#f3f4f6`. A chosen color sets the numbers on either.
   const BAND_LIGHT = '#e4e1d8'
-  const BAND_DARK = '#000000'
+  // Dark Page's name for its page color on the body (dark-page.user.js; test/cross-script-names.test.js checks it against Dark Page's CSS).
+  const DARK_PAGE_COLOR_VAR = '--dark-page-color'
+  // Under Dark Page the band and the frame take its page color, so the dark area runs into the page whatever dark color the solver chose.
+  const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
   const NUMBERS_ON_DARK = '#f3f4f6'
   const buildCss = ({ size, color, bold }, dark = false) => [
     `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${color || (dark ? NUMBERS_ON_DARK : 'currentColor')}; }`,
-    `#${GROUP_ID} rect { fill: ${dark ? BAND_DARK : BAND_LIGHT}; }`,
+    `#${GROUP_ID} rect { fill: ${dark ? PAGE_COLOR : BAND_LIGHT}; }`,
+    // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
+    ...(dark ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; }`] : []),
     `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
   ].join('\n')
 
   const removeLabels = () => {
     document.getElementById(GROUP_ID)?.remove()
+    document.getElementById(FRAME_ID)?.remove()
     document.getElementById(STYLE_ID)?.remove()
     // The next draw measures against a board fitted without labels.
     drawnExtent = undefined
   }
 
-  // Dark Page's name for its page color on the body (dark-page.user.js; test/cross-script-names.test.js checks it against Dark Page's CSS).
-  const DARK_PAGE_COLOR_VAR = '--dark-page-color'
-  const SIDE_NAMES = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' }
+  const SIDES_NAMES = { 2: '2 sides', 4: '4 sides' }
   const BUTTON_NAME = 'adjustablegridlabels'
   const BUTTON = `#control-${BUTTON_NAME}`
   const MENU_ID = `${CLASS_PREFIX}menu`
   const MENU = `#${MENU_ID}`
   const ARROW = `${BUTTON} [data-role="menu"]`
 
-  // The menu's sections: the sides as chips (a filled one is on), the pick, and the way to the settings dialog. Pick and Reset move the
+  // The menu's sections: the two choices of sides as chips (the filled one is the choice), the pick, and the way to the settings dialog. Pick and Reset move the
   // labels, so they are off while the labels are, or the pick is. `more` is false when the settings dialog is off.
-  function renderMenu ({ show, ...sides }, { pickOff = false, more = true } = {}) {
-    const chip = (side) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="side" data-side="${side}" aria-pressed="${sides[side]}">${SIDE_NAMES[side]}</button>`
+  function renderMenu ({ show, sides }, { pickOff = false, more = true } = {}) {
+    const chip = (count) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="sides" data-sides="${count}" aria-pressed="${sides === count}">${SIDES_NAMES[count]}</button>`
     const off = show && !pickOff ? '' : ' disabled'
-    return `<div class="${CLASS_PREFIX}menu-title">Sides</div><div class="${CLASS_PREFIX}chips">${SIDES.map(chip).join('')}</div>` +
+    return `<div class="${CLASS_PREFIX}menu-title">Sides</div><div class="${CLASS_PREFIX}chips">${SIDE_CHOICES.map(chip).join('')}</div>` +
       `<div class="${CLASS_PREFIX}menu-title">Row 1, column 1</div>` +
       `<div class="${CLASS_PREFIX}pair"><button type="button" class="${CLASS_PREFIX}strong" data-act="pick"${off}>Pick</button><button type="button" data-act="reset"${off}>Reset</button></div>` +
       (more ? `<button type="button" class="${CLASS_PREFIX}more" data-act="more">More settings…</button>` : '')
@@ -1457,7 +1500,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, hoverBands, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1504,7 +1547,7 @@
   function drawnBoxes (svg) {
     const toBoard = svg.getScreenCTM()?.inverse()
     if (!toBoard) return []
-    const skipped = [GROUP_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS]
+    const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS]
     return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
       const { x, y, width, height } = child.getBBox()
       const matrix = toBoard.multiply(child.getScreenCTM())
@@ -1513,6 +1556,16 @@
       const ys = corners.map((c) => c.y)
       return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }]
     })
+  }
+
+  // The hole in Dark Page's frame, under everything the puzzle draws: the first child of the board SVG. A normal page has none.
+  function drawFrame (svg, hole) {
+    document.getElementById(FRAME_ID)?.remove()
+    if (!darkPage()) return
+    const frame = document.createElementNS(SVG_NS, 'rect')
+    frame.id = FRAME_ID
+    for (const [name, value] of Object.entries(hole)) frame.setAttribute(name, value)
+    svg.prepend(frame)
   }
 
   function draw () {
@@ -1531,13 +1584,14 @@
     const inkOf = inkReader(probe)
     const cellSize = renderer.constructor.CellSize
     const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize)
-    labelBands = bandRects({ rows, cols }, cellSize, settings, band, reach)
+    const sides = sidesOn(settings.sides)
+    labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach)
     const bands = labelBands.map(({ side, ...box }) => {
       const rect = document.createElementNS(SVG_NS, 'rect')
       Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))
       return rect
     })
-    group.replaceChildren(...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, settings, inkOf, band, reach).map(({ text, x, y }) => {
+    group.replaceChildren(...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
@@ -1547,6 +1601,7 @@
       label.textContent = text
       return label
     }))
+    drawFrame(svg, frameHole({ rows, cols }, cellSize, reach))
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
     fitIfReaching(svg, group)
@@ -1636,7 +1691,6 @@
   const PICK_LINE_ID = `${CLASS_PREFIX}pick-line`
   const PICK_STYLE_ID = `${CLASS_PREFIX}pick-style`
   const PICK_LINE_TEXT = 'Click the cell that is row 1, column 1. Esc or a click elsewhere cancels.'
-  const BOARD_SELECTOR = '#svgrenderer'
   const PICK_CSS = [
     `html.${PICK_CLASS} ${BOARD_SELECTOR}, html.${PICK_CLASS} ${BOARD_SELECTOR} * { cursor: crosshair !important; }`,
     `#${PICK_LINE_ID} { ${NOTICE_BAR_CSS} position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10000; pointer-events: none; padding: 6px 14px; }`
@@ -1761,6 +1815,7 @@
       copyPaste: {
         copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
         readers: READERS,
+        upgrade: upgradedSides,
         apply: (values) => {
           const pasted = withPasted(SETTING_ROWS, settings, values)
           saveAndApply(pasted)
@@ -1909,8 +1964,8 @@
   const changeSettings = (changes) => saveAndApply({ ...settings, ...changes })
 
   function menuAct (item) {
-    const { act, side } = item.dataset
-    if (act === 'side') changeSettings({ [side]: !settings[side] })
+    const { act, sides } = item.dataset
+    if (act === 'sides') changeSettings({ sides: Number(sides) })
     else if (act === 'reset') resetPick()
     else if (act === 'pick') {
       closeMenu()
@@ -1977,7 +2032,10 @@
 
   const start = (startedApp) => {
     app = startedApp
-    const read = saved.run(() => readSettings(savedStore), () => DEFAULT_SETTINGS)
+    const read = saved.run(() => {
+      migrateSides(savedStore)
+      return readSettings(savedStore)
+    }, () => DEFAULT_SETTINGS)
     labels.run(() => {
       // Every puzzle load, a change in the tab included, ends with `progressloaded`, after SudokuPad's `clearAllLayers` has emptied the
       // group (docs/research/sudokupad-row-col-labels.md), with saved progress or none.
