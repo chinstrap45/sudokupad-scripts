@@ -451,6 +451,7 @@ test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of c
   assert.deepEqual(texts.map((t) => t.digit), ['1', '2', '1', '2'], 'four numbers, no corner number and no third column')
   assert.ok(texts[0].y < texts[2].y && texts[0].x > texts[2].x, 'the first two run across the top, the last two down the left')
   assert.equal((html.match(/data-id="band"/g) || []).length, 1, 'one band shape, so the corner is filled')
+  assert.match(html, /data-id="band" d="[^"]*V23H23V/, 'the band turns the inner corner at (23, 23), so the strips meet in a filled corner square')
   assert.equal((html.match(/data-id="cell"/g) || []).length, 4, 'a 2x2 of cells')
   assert.match(html, /<g style="fill:var\(--agl-icon-ink,#fff\)[^>]*>(<text[^>]*>\d<\/text>){4}<\/g>/, 'the numbers are white')
   assert.match(html, /data-role="menu"/, 'the corner arrow stays')
