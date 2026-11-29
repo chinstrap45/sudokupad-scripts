@@ -516,8 +516,8 @@ test('drawnReach: a box with no thickness still counts, the furthest box on each
   assert.deepEqual(drawnReach(boxes, grid, 10), { top: 8, bottom: 10, left: 5, right: 15 })
 })
 
-// The hover band: on every side that is on, a rounded box in the label band, a cell long less 2/30 of the band's depth at each end and the band's depth
-// less 3/30 of it on each side (Penpa Edit's proportions), so the numbers in the band keep their place.
+// The hover band: on every side that is on, a square box filling the label band's whole cell: the cell's whole length along the side and the band's whole
+// depth across it, with no inset and no radius.
 const hoverFor = (cell, sides, reach) => hoverBands(cell, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach))
 const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} is not ${expected}`)
@@ -528,27 +528,30 @@ test('hoverBands: one band per side that is on, none for a side that is off', ()
   assert.deepEqual(hoverFor({ row: 1, col: 1 }, { top: false, bottom: false, left: false, right: false }), [])
 })
 
-test('hoverBands: a top band is its column\'s cell long less the end inset, and a left band its row\'s', () => {
-  const { top, left } = bySide(hoverFor({ row: 2, col: 1 }, ALL_SIDES))
-  const end = (2 / 30) * BAND
-  near(top.x, 64 + end, 'top x')
-  near(top.width, 64 - 2 * end, 'top width')
-  near(left.y, 128 + end, 'left y')
-  near(left.height, 64 - 2 * end, 'left height')
+test('hoverBands: a top band is its whole column\'s width and a left band its whole row\'s height', () => {
+  const { top, bottom, left, right } = bySide(hoverFor({ row: 2, col: 1 }, ALL_SIDES))
+  for (const band of [top, bottom]) {
+    near(band.x, 64, `${band.side} x`)
+    near(band.width, 64, `${band.side} width`)
+  }
+  for (const band of [left, right]) {
+    near(band.y, 128, `${band.side} y`)
+    near(band.height, 64, `${band.side} height`)
+  }
 })
 
-test('hoverBands: a band is the label band\'s depth less the side inset each side, wherever the band is on its side', () => {
-  const inset = (3 / 30) * BAND
+test('hoverBands: a band is the label band\'s whole depth with no inset, wherever the band is on its side', () => {
   const reach = { top: 0, bottom: 7, left: 11, right: 0 }
   const bands = bySide(hoverFor({ row: 0, col: 0 }, ALL_SIDES, reach))
   const labelBand = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, reach).map((rect) => [rect.side, rect]))
-  near(bands.top.y, labelBand.top.y + inset, 'top y')
-  near(bands.top.height, BAND - 2 * inset, 'top height')
-  near(bands.bottom.y, labelBand.bottom.y + inset, 'bottom y (past the art)')
-  near(bands.left.x, labelBand.left.x + inset, 'left x (past the art)')
-  near(bands.left.width, BAND - 2 * inset, 'left width')
-  near(bands.right.x, labelBand.right.x + inset, 'right x')
-  near(bands.right.width, BAND - 2 * inset, 'right width')
+  for (const side of ['top', 'bottom']) {
+    near(bands[side].y, labelBand[side].y, `${side} y`)
+    near(bands[side].height, labelBand[side].height, `${side} height`)
+  }
+  for (const side of ['left', 'right']) {
+    near(bands[side].x, labelBand[side].x, `${side} x`)
+    near(bands[side].width, labelBand[side].width, `${side} width`)
+  }
 })
 
 test('hoverBands: the band moves with the cell, a row only moving the left and right and a column only the top and bottom', () => {
@@ -560,8 +563,8 @@ test('hoverBands: the band moves with the cell, a row only moving the left and r
   near(after.right.y - before.right.y, 128, 'right')
 })
 
-test('hoverBands: a band has a radius of 4/30 of the depth', () => {
-  for (const band of hoverFor({ row: 0, col: 0 }, ALL_SIDES)) near(band.radius, (4 / 30) * BAND, band.side)
+test('hoverBands: a band has square corners, so no radius', () => {
+  for (const band of hoverFor({ row: 0, col: 0 }, ALL_SIDES)) assert.equal(band.radius, undefined, band.side)
 })
 
 test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of fainter cells in its angle, and the menu arrow', () => {
