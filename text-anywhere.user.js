@@ -3288,7 +3288,7 @@
   // that window has passed with the pointer still; `move` the notes it moves (each with its index and the item as it was at the press), or null; `shift` and `detail`
   // the press's Shift key and click count; and `rectangle`, the selection rectangle's element once a press on no note has dragged.
   let drag = null
-  // Whether a press that Text Anywhere took (a drag or an erase) is still down, until its pointerup or a blur.
+  // Whether a press that Text Anywhere took (a drag or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
   let pressHeld = false
   // A right-drag in progress: the last point it reached, the points its moves reached since the last frame, and the notes it has touched, which go on its release.
   // The right button's `buttons` bit holds it.
@@ -4077,10 +4077,10 @@
   }
 
   // Notes are off Undo and Redo, and a gesture holds them as they were at the press: an Undo or Redo mid-gesture would take a step off SudokuPad's stack that the player did not mean to (#1308).
-  // The press stays held after Ctrl has switched SudokuPad to Centre and ended the drag, and the tool is then read as stopCellCopy reads it. The key's default is left alone.
-  const isUndoKey = (event) => (event.ctrlKey || event.metaKey) && /^[zy]$/i.test(event.key)
+  // The press stays held after Ctrl has switched SudokuPad to Centre and ended the drag, so the tool is read as stopCellCopy reads it. The key's default is left alone.
+  // Pen Tool Extras has no twin: its strokes are SudokuPad's own undo steps, so an Undo mid-stroke is SudokuPad's to act on (docs/agents/keys.md).
   function stopUndoInGesture (event) {
-    if (pressHeld && isUndoKey(event) && (Framework.app.prevTool || Framework.app.tool) === TOOL_NAME) event.stopImmediatePropagation()
+    if (pressHeld && (isCommandKey(event, 'KeyZ') || isCommandKey(event, 'KeyY')) && underTextAnywhere()) event.stopImmediatePropagation()
   }
 
   const dialogIsOpen = () => document.querySelector('.dialog') !== null
@@ -4100,8 +4100,10 @@
   // SudokuPad's cell copy (feature-cellpaste.js) runs on Ctrl+C or Cmd+C and throws for a tool with no entry in its SmartSelectToolOrder, which Text Anywhere lacks.
   // It reads the tool the key was pressed under (prevTool while Ctrl has switched to Centre), so Ctrl still switches and only the copy is stopped. The key's default is left
   // alone, so a copy in an open note is still the browser's.
+  const underTextAnywhere = () => (Framework.app.prevTool || Framework.app.tool) === TOOL_NAME
+  const isCommandKey = (event, code) => (event.ctrlKey || event.metaKey) && event.code === code
   function stopCellCopy (event) {
-    if ((event.ctrlKey || event.metaKey) && event.code === 'KeyC' && (Framework.app.prevTool || Framework.app.tool) === TOOL_NAME) event.stopImmediatePropagation()
+    if (isCommandKey(event, 'KeyC') && underTextAnywhere()) event.stopImmediatePropagation()
   }
 
   // SudokuPad's buttons and dialogs stop their mousedown, so a press outside the box finishes it from the window's
@@ -4198,6 +4200,7 @@
     sizeHold.stop()
     flushFrame()
     erasing = null
+    if (!kept) pressHeld = false
     if (drag && !kept && !drag.cancelled) cancelDrag()
     if (drag) endDrag()
     if (resizing && !kept) loseResize()
@@ -4728,14 +4731,15 @@
       })
       window.addEventListener('contextmenu', textTool.bind(suppressMenu))
       installColorPickers()
-      window.addEventListener('blur', textTool.bind(() => { pressHeld = false; endGesture() }))
+      window.addEventListener('blur', textTool.bind(() => endGesture()))
       installSliderGuards(`.${SLIDERS_CLASS}`)
       window.addEventListener('pointerdown', textTool.bind(finishTextOnPress), { capture: true })
       window.addEventListener('mousedown', textTool.bind(openNoteOnDoubleClick), { capture: true })
       window.addEventListener('mousedown', textTool.bind(keepNoteFocus), { capture: true })
       // After the slider guards' own release handler, which takes the focus off the slider.
       window.addEventListener('pointerup', textTool.bind(returnFocusToNote), { capture: true })
-      window.addEventListener('pointerup', textTool.bind(() => { pressFinishedText = false; edgeNote = null; pressHeld = false }), { capture: true })
+      window.addEventListener('pointerup', textTool.bind(() => { pressFinishedText = false; edgeNote = null }), { capture: true })
+      for (const type of PRESS_END_EVENTS) window.addEventListener(type, textTool.bind(() => { pressHeld = false }), { capture: true })
       window.addEventListener('wheel', textTool.bind(scrollNote), { capture: true, passive: false })
       window.addEventListener('mousemove', textTool.bind(resizeMove), { capture: true })
       window.addEventListener('mousemove', textTool.bind((event) => {
