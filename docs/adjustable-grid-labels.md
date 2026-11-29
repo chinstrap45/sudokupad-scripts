@@ -78,7 +78,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   leaving the board, no label carries it, so drawing a line, shading or dragging a selection does not make it jump from label to label.
   On release it comes back at once on the cell under the pointer, without a move, with no delay and no fade. Five window listeners in the
   capture phase, `pointermove`, `pointerout`, `pointerdown`, `pointerup` and `pointercancel`, only read the pointer and stop nothing; they
-  are on while the labels show and off otherwise.
+  are on while the labels show and Highlight on hover is on, and off otherwise (with it off, a press and release draws no band).
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
