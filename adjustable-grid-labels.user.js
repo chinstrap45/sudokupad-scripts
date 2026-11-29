@@ -1382,7 +1382,8 @@
     `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${color || (dark ? NUMBERS_ON_DARK : 'currentColor')}; }`,
     `#${GROUP_ID} rect { fill: ${dark ? PAGE_COLOR : BAND_LIGHT}; }`,
     // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
-    ...(dark ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; }`] : []),
+    // The box sits at a fraction of a pixel (SudokuPad scales its board), and the hole's light fill showed through the box's last, partly covered pixel column and row, the right and the bottom: a page-colored shadow round the box covers it.
+    ...(dark ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
     `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
   ].join('\n')
 
@@ -1418,7 +1419,7 @@
     return `<div class="${CLASS_PREFIX}menu-title">Sides</div><div class="${CLASS_PREFIX}chips">${SIDE_CHOICES.map(chip).join('')}</div>` +
       `<div class="${CLASS_PREFIX}menu-title">Look</div>${sizeRow(MENU_SIZE_ID, 'Size')}${colorRow(MENU_COLOR_ID, false)}` +
       `<div class="${CLASS_PREFIX}menu-title">Row 1, column 1</div>` +
-      `<div class="${CLASS_PREFIX}pair"><button type="button" class="${CLASS_PREFIX}strong" data-act="pick"${off}>Pick</button><button type="button" data-act="reset"${off}>Reset</button></div>` +
+      `<div class="${CLASS_PREFIX}pair"><button type="button" data-act="pick"${off}>Pick</button><button type="button" data-act="reset"${off}>Reset</button></div>` +
       (more ? `<button type="button" class="${CLASS_PREFIX}more" data-act="more">More settings…</button>` : '')
   }
 
@@ -1953,7 +1954,7 @@
     `${MENU} .${ROW_CLASS} button { height: 28px !important; min-height: 0; padding: 0 10px; font-size: 13px; line-height: 26px; }`,
     `${MENU} .${CLASS_PREFIX}chips, ${MENU} .${CLASS_PREFIX}pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }`,
     `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: #1d1b26; font: inherit; cursor: pointer; }`,
-    `${MENU_BUTTON}[aria-pressed="true"], ${MENU_BUTTON}.${CLASS_PREFIX}strong { border-color: ${DIALOG_SAVE_BORDER}; background: ${DIALOG_PURPLE}; color: #fff; }`,
+    `${MENU_BUTTON}[aria-pressed="true"] { border-color: ${DIALOG_SAVE_BORDER}; background: ${DIALOG_PURPLE}; color: #fff; }`,
     `${MENU_BUTTON}:disabled { opacity: .45; cursor: default; }`,
     `${MENU_BUTTON}.${CLASS_PREFIX}more { display: block; margin-top: 8px; min-height: 24px; padding: 0; border: none; background: none; color: ${DIALOG_PURPLE}; text-decoration: underline; }`
   ].join('\n')

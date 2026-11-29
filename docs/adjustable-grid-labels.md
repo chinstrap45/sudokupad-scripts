@@ -160,7 +160,7 @@ same saved keys. The saved settings are:
 
 ## The pick
 
-**Pick** and **Reset** are buttons in the button's menu, under "Row 1, column 1", Pick the stronger of the two. They act at once, on the
+**Pick** and **Reset** are buttons in the button's menu, under "Row 1, column 1". They are plain buttons of one style, since a filled button in this menu is a selected one. They act at once, on the
 open puzzle, and are no part of the settings dialog's draft.
 
 - **Pick** closes the menu and turns **pick mode** on. The next primary
