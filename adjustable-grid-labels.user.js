@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.4.2
+// @version      0.4.3
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.4.2'
+  const VERSION = '0.4.3'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
