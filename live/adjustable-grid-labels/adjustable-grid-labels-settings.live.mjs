@@ -50,7 +50,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
-  it('a new font size shows on the board after Save, clips no label at 20% or 120%, and survives a reload', async () => {
+  it('a new font size shows on the board after Save, every label shows at 100% and 20%, and survives a reload', async () => {
     assert.equal(await fontSize(p), PENPA_SIZE)
     assert.equal(await settle(async () => (await readLabels(p)).shown, true), true, 'every label shows at 100%')
     await openDialog(p)

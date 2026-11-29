@@ -1727,8 +1727,12 @@
   const PENPA_LABEL_REM = 2
   const SIZE_RANGE = { min: 20, max: 120, step: 5 }
   const DEFAULT_SIZE = 100
-  // A size saved under an earlier, wider range (up to 200) loads as the maximum, not as a broken value (ADR 0008).
-  const savedSize = (data) => (Number.isInteger(data) && data > SIZE_RANGE.max ? SIZE_RANGE.max : Number.isInteger(data) && data >= SIZE_RANGE.min && (data - SIZE_RANGE.min) % SIZE_RANGE.step === 0 ? data : undefined)
+  // The slider once ran 50 to 200 by 10, so only a multiple of 10 up to 200 was ever saved above the new maximum; such a size loads as the maximum.
+  // Any other value above it is no size this script saved, and is set aside as unreadable like every other bad value (ADR 0008).
+  const OLD_MAX_SIZE = 200
+  const savedOldSize = (data) => Number.isInteger(data) && data > SIZE_RANGE.max && data <= OLD_MAX_SIZE && data % 10 === 0
+  const savedInRange = (data) => Number.isInteger(data) && data >= SIZE_RANGE.min && data <= SIZE_RANGE.max && (data - SIZE_RANGE.min) % SIZE_RANGE.step === 0
+  const savedSize = (data) => (savedOldSize(data) ? SIZE_RANGE.max : savedInRange(data) ? data : undefined)
   // An unset color is the page's text color, which Dark Page changes: it is saved as no key, and pasted as an empty string.
   const savedColor = (data) => (data === '' ? '' : savedHex(data))
   const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }

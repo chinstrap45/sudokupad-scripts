@@ -95,7 +95,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   for its own labels. With 4 sides at 100% the band is 50.5 units and the viewBox is `-64 -64 704 704` on a 9x9 (SudokuPad's own,
   with no labels, is
   `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 20%, 100% or 120%, the smallest size the slider offers, the default and the largest
-  (`live/adjustable-grid-labels/adjustable-grid-labels-settings.live.mjs`). With 2 sides there is no label and no room on the
+  (`live/adjustable-grid-labels/adjustable-grid-labels-reach.live.mjs`). With 2 sides there is no label and no room on the
   bottom or the right, and the two bands run on to the box's edge there. SudokuPad fits on its own resize, which follows every puzzle load. A redraw that changes the labels' extent
   (the band included) sends a
   `resize` too when they now reach past the viewBox, as they do when SudokuPad's last fit came before the labels were drawn out past the puzzle's art, or

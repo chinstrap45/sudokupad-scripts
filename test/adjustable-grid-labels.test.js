@@ -306,7 +306,9 @@ test('a saved font size above the maximum loads as the maximum and breaks no oth
   assert.deepEqual(result, { ...DEFAULT_SETTINGS, size: 120, bold: false })
   assert.deepEqual(warnings, [])
   assert.equal(store.data.AdjustableGridLabels_fontSize_unreadable, undefined)
-  assert.equal(quietly(() => readSettings(fakeStore({ AdjustableGridLabels_fontSize: { v: 0, data: 125 } }))).result.size, 120)
+  const size = (data) => quietly(() => readSettings(fakeStore({ AdjustableGridLabels_fontSize: { v: 0, data } }))).result.size
+  for (const old of [130, 150, 200]) assert.equal(size(old), 120, String(old))
+  for (const bad of [125, 210, 1e9, 200.5, '200', Infinity]) assert.equal(size(bad), 100, JSON.stringify(bad))
 })
 
 test('Copy settings writes every setting by its key, and Paste takes good values and skips bad ones', () => {
