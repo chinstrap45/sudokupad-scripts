@@ -179,7 +179,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       await setInputValue(tabA.locator('#pen-tool-extras-thickness'), 7)
       const thickness = await tabA.locator('#pen-tool-extras-thickness').inputValue()
       assert.equal(thickness, '7')
-      // Tab B reads the settings tab A saved, among them the pen tool being on.
+      // Tab B reads the scripts' settings tab A saved. Its reload saves its own SudokuPad settings first, so the pen tool is on there by its own `ready`.
       await tabA.evaluate(() => Framework.saveSettings())
       await reloadWithScripts(tabB)
       assert.equal(await labelOn(tabB), 'Off', 'tab B read the mode tab A saved')

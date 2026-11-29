@@ -22,18 +22,20 @@ The cause was found on 2026-11-29 (#1269, § The cause, below).
 
 ## The cause (#1269)
 
-Read 2026-11-29 from the evidence of watch run 46269373428 (`gh run download 46269373428 --name live-evidence`) and SudokuPad 0.616.0's `framework.js` and `tool-pen.js`.
+Read 2026-11-29 from the evidence of watch run 46269373428 (`gh run download 46269373428 --name live-evidence`) and
+SudokuPad 0.616.0's `framework.js` and `tool-pen.js`.
 
-- **The page had no pen tool, because it was off.** `tool-pen.js` loaded after the reload (the trace serves it), but it adds the
-  button only while the setting `toolpen` is on (`Framework.addSetting({name: 'toolpen', ..., onToggle: Framework.makeToolToggler(ToolPen)})`).
-  The settings the reloaded page logged (each script's `Setting added after init!` warning prints them) have no `toolpen`, and no
-  `toolletter` either, though `openWithAllScripts` had turned both on (`ready` in `live/scripts.mjs`).
-- **SudokuPad saves settings late.** `Framework.setSetting` saves through `throttledSaveSettings`: 500 ms after the last change,
-  2 s at most after the first. A reload inside that window loads the settings saved before the change.
-- **The window is narrow locally.** Timed in the page on 2026-11-29: `toolpen` is set about 780 ms after load, the save runs 500 ms
-  later, and `openWithAllScripts` returns about 200 ms after that. Attack 78's reload comes right after, so locally the save is always
-  in first; on GitHub the steps after `ready` ran faster than the 500 ms, and the reload won. The 11-20 failure on
-  `#control-colorbydigit` is likely the same race; it was not checked.
+- **The page had no pen tool, because it was off.** `tool-pen.js` loaded after the reload (the trace serves it), but it adds
+  the button only while the setting `toolpen` is on
+  (`Framework.addSetting({name: 'toolpen', ..., onToggle: Framework.makeToolToggler(ToolPen)})`).
+  The settings the reloaded page logged (each script's `Setting added after init!` warning prints them) have no `toolpen`,
+  and no `toolletter` either, though `openWithAllScripts` had turned both on (`ready` in `live/scripts.mjs`).
+- **SudokuPad saves settings late.** `Framework.setSetting` saves through `throttledSaveSettings`: 500 ms after the last
+  change, 2 s at most after the first. A reload inside that window loads the settings saved before the change.
+- **The window is narrow locally.** Timed in the page on 2026-11-29: `toolpen` is set about 780 ms after load, the save runs
+  500 ms later, and `openWithAllScripts` returns about 200 ms after that. Attack 78's reload comes right after, so locally the
+  save is always in first; on GitHub the steps after `ready` ran faster than the 500 ms, and the reload won. The 11-20
+  failure on `#control-colorbydigit` is likely the same race; it was not checked.
 - **The fix.** `reloadWith` (`live/session.mjs`) calls `Framework.saveSettings()` before it reloads, as a player who reloads has
   paused that long. `live/harness-reload-settings.live.mjs` turns the pen tool on and reloads at once; it failed with the pen tool
   off before the fix.

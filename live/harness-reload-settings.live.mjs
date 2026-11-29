@@ -1,6 +1,4 @@
-// `reloadWith` keeps a SudokuPad setting changed just before it (#1269). SudokuPad saves its settings 500 ms after the last change
-// (`Framework.setSetting` through a throttle), so a reload sooner than that loaded the page without the change: attack 78 then found
-// no pen button on GitHub.
+// `reloadWith` keeps a SudokuPad setting changed just before it (#1269): `Framework.setSetting` saves late, through a throttle.
 /* global Framework */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
