@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.4.4
+// @version      0.4.5
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.4.4'
+  const VERSION = '0.4.5'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1533,11 +1533,12 @@
     `<input type="range" id="${id}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
   // The menu's Size is the pen panel's slider (lib/panel.js), its wedge track on the input's own id. The value here is a placeholder: the menu is drawn from the saved settings after it is built.
   const MENU_SLIDER_ROW = `${CLASS_PREFIX}menu-slider`
-  const menuSizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
+  const menuSizeRow = (id, name) => `<div class="${ROW_CLASS}">` +
     `${sliderRowMarkup(MENU_SLIDER_ROW, true, { id, label: name, range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
   // The button is the one way to unset the color: a color input has no empty value.
-  const colorRow = (id, readout) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Color</label>` +
-    `<input type="color" id="${id}" data-setting="color">${readout ? '<output data-readout="color"></output>' : ''}<button type="button" data-act="default-color">Default color</button></div>`
+  // The menu's rows have no word: the input is named by `aria-label` and `title`. The dialog's has the label.
+  const colorRow = (id, readout) => `<div class="${ROW_CLASS}">${readout ? `<label class="${CLASS_PREFIX}row-name" for="${id}">Color</label>` : ''}` +
+    `<input type="color" id="${id}" data-setting="color"${readout ? '' : ' aria-label="Color" title="Color"'}>${readout ? '<output data-readout="color"></output>' : ''}<button type="button" data-act="default-color">Default color</button></div>`
 
   // The menu's sections: the two choices of sides as chips (the filled one is the choice), Size and Color, the pick, and the way to the settings dialog. Pick and Reset move the
   // labels, so they are off while the labels are, or the pick is. `more` is false when the settings dialog is off.
@@ -2117,9 +2118,8 @@
     // A menu taller than the window scrolls inside itself, so it is never off the page.
     `${MENU} { max-height: calc(100vh - 8px); overflow-y: auto; }`,
     `${MENU} .${ROW_CLASS} { display: flex; align-items: center; gap: 8px; margin: 4px 0; }`,
-    `${MENU} .${CLASS_PREFIX}row-name { flex: none; width: 3.2em; margin: 0; font: inherit; color: inherit; }`,
-    ...sliderCss({ sliderRow: MENU_SLIDER_ROW, wedgeSlider: MENU_SIZE_ID }),
-    `${MENU} .${MENU_SLIDER_ROW} { flex: none; width: 110px; }`,
+        ...sliderCss({ sliderRow: MENU_SLIDER_ROW, wedgeSlider: MENU_SIZE_ID }),
+    `${MENU} .${MENU_SLIDER_ROW} { flex: 1; min-width: 110px; }`,
     `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; }`,
     `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 36px; height: 26px; margin: 0; padding: 0; cursor: pointer; }`,
     // SudokuPad sets a button's height itself, as it does the dialog's.

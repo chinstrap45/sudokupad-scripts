@@ -54,6 +54,14 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
 
   it('the menu has Size and Color between Sides and Row 1, column 1, and no Bold', async () => {
     await openMenu(p)
+    // The Look rows carry no words: each control is named for a screen reader and as a tooltip.
+    assert.equal(await p.locator(`${MENU} .adjustable-grid-labels-row-name`).count(), 0, 'no Size or Color word in the menu')
+    assert.equal(await p.locator(SIZE).getAttribute('aria-label'), 'Size')
+    assert.equal(await p.locator(`${MENU} .adjustable-grid-labels-menu-slider`).getAttribute('title'), 'Size')
+    assert.equal(await p.locator(COLOR).getAttribute('aria-label'), 'Color')
+    assert.equal(await p.locator(COLOR).getAttribute('title'), 'Color')
+    const wide = await p.locator(`${MENU} .adjustable-grid-labels-menu-slider`).evaluate((row) => row.getBoundingClientRect().width)
+    assert.ok(wide > 110, `the slider takes the row's width, not 110px (${wide})`)
     assert.deepEqual(await p.locator(`${MENU} .adjustable-grid-labels-menu-title`).allTextContents(), ['Sides', 'Look', 'Row 1, column 1'])
     assert.equal(await p.locator(SIZE).inputValue(), '100')
     assert.equal(await p.locator(`${MENU} [data-readout="size"]`).textContent(), '100%')
