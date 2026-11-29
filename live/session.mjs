@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
 import { chromium } from 'playwright'
-import { gotoPuzzle, hideSvenPeek, MODES, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
+import { gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
 import { publishedScriptFiles, scriptFiles } from '../sync-lib.js'
 
 const ROOT = new URL('../', import.meta.url)
@@ -39,7 +39,7 @@ export function useBrowser (launchOptions) {
 // of what a script keeps between browser sessions. Every page of it has peeking Sven off. The caller closes it.
 export async function launchPersistent (profileDir, options) {
   const context = await chromium.launchPersistentContext(profileDir, { ...PICTURE_CONTEXT, ...options })
-  await hideSvenPeek(context)
+  await plantPictureSettings(context)
   return context
 }
 

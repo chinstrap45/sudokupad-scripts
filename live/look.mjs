@@ -12,16 +12,18 @@ import { SCRIPTS } from './scripts.mjs'
 import { pictureOf } from './page.mjs'
 import { openWith, SCRIPT_FILES } from './session.mjs'
 
-export const USAGE = `usage: npm run look -- [--scripts a,b] [--setting KEY=VALUE]... [--url PUZZLE_URL] [--tool NAME] [--eval FILE] [--screenshot PATH [--selector CSS]]
+export const USAGE = `usage: npm run look -- [--scripts a,b] [--setting KEY=VALUE]... [--url PUZZLE_URL] [--tool NAME] [--eval FILE] [--screenshot PATH [--selector CSS] [--keep-dialog]]
   --scripts     scripts to install, by file name with or without .user.js (default: all)
   --setting     a saved setting planted before the page loads; KEY is the script's own key (PenColor_thickness), VALUE the text it is saved as
   --url         open this SudokuPad puzzle (https://sudokupad.app/<puzzle>) from the live site, not the recording: one page load, never in bulk
   --tool        the tool to select first, by its button's name: #control-<NAME> (default: normal)
   --eval        a file holding a function body, run in the page: \`return\` the result, which is printed as JSON
-  --screenshot  write a picture of the page to PATH; with --selector, of the first element CSS matches
+  --screenshot  write a picture of the page to PATH, taken with the picture options (live/README.md § The picture options); with --selector, of the first element CSS matches
+  --keep-dialog leave the dialog the --eval snippet opened in the picture; without it the picture closes dialogs
 at least one of --eval and --screenshot is required`
 
 const PEN_SCRIPT = 'pen-tool-extras.user.js'
+const SWITCHES = ['--keep-dialog']
 const FLAGS = ['--scripts', '--setting', '--url', '--tool', '--eval', '--screenshot', '--selector']
 
 const isPuzzleUrl = (text) => {
@@ -40,6 +42,11 @@ export function parseArgs (argv, scriptFiles) {
   const given = { settings: [] }
   for (let i = 0; i < argv.length; i += 2) {
     const flag = argv[i]
+    if (SWITCHES.includes(flag)) {
+      given.keepDialog = true
+      i -= 1
+      continue
+    }
     if (!FLAGS.includes(flag)) fail(`unknown flag ${flag}`)
     if (argv[i + 1] === undefined) fail(`${flag} needs a value`)
     const value = argv[i + 1]
@@ -59,6 +66,7 @@ export function parseArgs (argv, scriptFiles) {
   }) ?? scriptFiles
   if (given.eval === undefined && given.screenshot === undefined) fail('nothing to do')
   if (given.selector !== undefined && given.screenshot === undefined) fail('--selector crops a --screenshot')
+  if (given.keepDialog && given.screenshot === undefined) fail('--keep-dialog changes a --screenshot')
   if (given.url !== undefined && !isPuzzleUrl(given.url)) fail(`--url wants a SudokuPad puzzle URL (https://sudokupad.app/<puzzle> or https://sudokupad.app/?puzzleid=<puzzle>), got ${given.url}`)
   const tool = given.tool ?? 'normal'
   if (tool === 'pen' && !wanted.includes(PEN_SCRIPT)) fail(`--tool pen needs ${PEN_SCRIPT}, which turns the pen tool on`)
@@ -68,6 +76,7 @@ export function parseArgs (argv, scriptFiles) {
     eval: given.eval,
     screenshot: given.screenshot,
     selector: given.selector,
+    keepDialog: given.keepDialog ?? false,
     url: given.url,
     tool
   }
@@ -107,7 +116,7 @@ async function look (options, onErrors) {
       console.log(JSON.stringify(result ?? null, null, 2))
     }
     if (options.screenshot !== undefined) {
-      await pictureOf(p, { path: options.screenshot, selector: options.selector })
+      await pictureOf(p, { path: options.screenshot, selector: options.selector, keepDialog: options.keepDialog })
       console.log(`screenshot: ${options.screenshot}`)
     }
   } finally {

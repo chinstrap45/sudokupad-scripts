@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings } from './page.mjs'
+import { captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
+import { openWith } from './session.mjs'
 
 const fakePage = () => {
   const listeners = {}
@@ -110,5 +111,69 @@ describe('collectWarnings', () => {
     page.say('info', 'b')
     page.say('warning', 'c')
     assert.deepEqual(warned, ['a', 'c'])
+  })
+})
+
+describe('the picture options', () => {
+  it('are one 1200x900 viewport at a device scale of 1 in the light color scheme, with peeking Sven the only planted setting', () => {
+    assert.deepEqual(PICTURE_CONTEXT, { viewport: VIEWPORT, deviceScaleFactor: 1, colorScheme: 'light' })
+    assert.deepEqual(PICTURE_SETTINGS, { hidesvenpeek: true })
+  })
+
+  // A browser that records the options its context is made with and stops there.
+  const recordingBrowser = () => {
+    const seen = []
+    return { seen, browser: { newContext: async (options) => { seen.push(options); throw new Error('stop') } } }
+  }
+
+  it('make every context openPage and openWith open: a Chromium default would pass a page check, so the options are read where they are passed', async () => {
+    for (const open of [openPage, (browser) => openWith(browser, [])]) {
+      const { seen, browser } = recordingBrowser()
+      await assert.rejects(open(browser), /stop/)
+      assert.deepEqual(seen[0], PICTURE_CONTEXT)
+    }
+  })
+
+  it('let a check override an option it needs', async () => {
+    const { seen, browser } = recordingBrowser()
+    await assert.rejects(openPage(browser, { contextOptions: { deviceScaleFactor: 2 } }), /stop/)
+    assert.equal(seen[0].deviceScaleFactor, 2)
+  })
+
+  const fakePage = (calls, dialogs = 0) => ({
+    keyboard: { press: async (k) => calls.push(`press ${k}`) },
+    evaluate: async () => calls.push('evaluate'),
+    mouse: { move: async (x, y) => calls.push(`move ${x},${y}`) },
+    waitForFunction: async () => calls.push('animations done'),
+    locator: (selector) => ({
+      count: async () => dialogs,
+      first: () => ({ screenshot: async (o) => calls.push(`shot ${selector} ${JSON.stringify(o)}`) })
+    }),
+    screenshot: async (o) => calls.push(`shot page ${JSON.stringify(o)}`)
+  })
+
+  it('pictureOf quiets the page before it takes a picture, and takes it with animations disabled', async () => {
+    const calls = []
+    await pictureOf(fakePage(calls), { path: 'a.png' })
+    assert.deepEqual(calls, ['press Escape', 'evaluate', 'move 0,0', 'animations done', 'shot page {"path":"a.png","animations":"disabled","caret":"hide"}'])
+  })
+
+  it('pictureOf crops to the selector when one is given', async () => {
+    const calls = []
+    await pictureOf(fakePage(calls), { path: 'a.png', selector: '.board' })
+    assert.ok(calls.at(-1).startsWith('shot .board'))
+  })
+
+  it('pictureOf takes no picture while a dialog is open', async () => {
+    const calls = []
+    await assert.rejects(pictureOf(fakePage(calls, 1), { path: 'a.png' }), /dialog is still open/)
+    assert.ok(!calls.some((c) => c.startsWith('shot')))
+  })
+
+  it('pictureOf with keepDialog leaves the dialog: no Escape, no refusal', async () => {
+    const calls = []
+    await pictureOf(fakePage(calls, 1), { path: 'a.png', keepDialog: true })
+    assert.ok(!calls.includes('press Escape'))
+    assert.ok(calls.at(-1).startsWith('shot page'))
   })
 })

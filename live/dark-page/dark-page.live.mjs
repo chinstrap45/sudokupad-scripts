@@ -91,7 +91,7 @@ const deselect = (p) => p.evaluate(() => Framework.app.deselect())
 // that differs with the box's fractional position and size, so a check reads the inner region for what the script
 // must paint and the pixels outside the outer one for what it must not. The svg clips everything the puzzle
 // draws, so no drawn pixel lies outside it. The top bar, which a narrow window slides the board under, is hidden on every page: it
-// belongs to SudokuPad, not to the puzzle. The mascot that peeks over the grid is off on every page the harness opens (`hideSvenPeek`).
+// belongs to SudokuPad, not to the puzzle. The mascot that peeks over the grid is off on every page the harness opens (`plantPictureSettings`).
 const HIDE_TOPBAR = '.topbar { visibility: hidden !important }'
 const boxRegions = (p) => p.evaluate(() => {
   const b = document.querySelector('#svgrenderer').getBoundingClientRect()
