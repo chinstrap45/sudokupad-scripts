@@ -16,6 +16,9 @@ const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
 
 const SIZE = `${MENU} [data-setting="size"]`
+// The pen panel's thumb: 1.1rem across, ringed in SudokuPad's purple (lib/panel.js).
+const THUMB_REM = 1.1
+const PANEL_PURPLE = 'rgb(106, 27, 154)'
 const COLOR = `${MENU} [data-setting="color"]`
 const fontSize = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize)
 const fill = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fill)
@@ -58,17 +61,35 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await p.locator(`${MENU} [data-setting="bold"], ${MENU} [data-setting="highlight"]`).count(), 0)
   })
 
-  it('the menu\'s Size slider has the same color as the dialog\'s Font size slider', async () => {
-    const accent = (selector) => p.locator(selector).evaluate((input) => window.getComputedStyle(input).accentColor)
+  it('the menu\'s Size slider is the shared panel slider: the wedge track, the white thumb ringed in the panel purple, out of the tab order, in the panel\'s slider row', async () => {
     await openMenu(p)
-    const menu = await accent(SIZE)
-    await p.keyboard.press('Escape')
-    await p.locator(MENU).waitFor({ state: 'detached' })
-    await openScriptDialog(p, NAME, DIALOG)
-    const dialog = await accent(`${DIALOG} [data-setting="size"]`)
-    await closeDialogWith(p, 'Cancel', DIALOG)
-    assert.notEqual(dialog, 'auto', 'the dialog\'s slider is colored')
-    assert.equal(menu, dialog)
+    // Chromium's getComputedStyle ignores a slider's track and thumb pseudo-elements, so the rules that reach them are read from the style sheets.
+    const look = await p.locator(SIZE).evaluate((input) => {
+      const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).map((rule) => rule.cssText)
+      const own = (pseudo) => rules.filter((text) => text.startsWith(`#${input.id}::${pseudo}`) || text.startsWith(`.${input.parentElement.className} input::${pseudo}`))
+      return {
+        track: own('-webkit-slider-runnable-track'),
+        thumb: own('-webkit-slider-thumb'),
+        tab: input.getAttribute('tabindex'),
+        row: input.parentElement.className
+      }
+    })
+    assert.ok(look.track.some((text) => text.includes('data:image/svg+xml')), 'the wedge, as Text Anywhere\'s Size')
+    assert.ok(look.thumb.some((text) => text.includes(`width: ${THUMB_REM}rem`) && text.includes(`solid ${PANEL_PURPLE}`) && text.includes('background: rgb(255, 255, 255)')), 'the white thumb ringed in the panel purple')
+    assert.equal(look.tab, '-1')
+    assert.equal(look.row, 'adjustable-grid-labels-menu-slider', 'the panel\'s slider row class')
+  })
+
+  it('after a drag of the Size slider the focus is back on the page, and nothing on the board is selected by it', async () => {
+    await openMenu(p)
+    const box = await p.locator(SIZE).boundingBox()
+    await p.mouse.move(box.x + 8 + (box.width - 16) / 3, box.y + box.height / 2)
+    await p.mouse.down()
+    await p.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
+    await p.mouse.up()
+    assert.equal(await settle(() => p.evaluate(() => document.activeElement === document.body), true), true, 'no slider keeps the focus')
+    assert.deepEqual(await p.evaluate(() => Framework.app.puzzle.selectedCells.length), 0)
+    assert.equal(await p.evaluate(() => String(window.getSelection())), '')
   })
 
   it('the labels follow the slider on every step before release, and one change saves once', async () => {
@@ -121,6 +142,38 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await p.locator(SIZE).inputValue(), '120')
     assert.deepEqual(await settle(() => writes(p), ['AdjustableGridLabels_fontSize', 'AdjustableGridLabels_fontSize']), ['AdjustableGridLabels_fontSize', 'AdjustableGridLabels_fontSize'], 'one write per key')
     assert.deepEqual(await selected(), ['2,2'], 'the arrow keys did not move the selected cell')
+  })
+
+  // SudokuPad strokes board text white: `#svgrenderer text { stroke: var(--puzzle-outlines); stroke-width: var(--text-stroke-width); paint-order: stroke fill }`,
+  // a 0 width unless its Outlines on digits setting is on (`.setting-outlinesondigits { --text-stroke-width: 2px }`). The numbers take no stroke at all.
+  const stroke = (page) => page.locator(LABELS).first().evaluate((text) => {
+    const style = window.getComputedStyle(text)
+    return { stroke: style.stroke, width: style.strokeWidth, order: style.paintOrder }
+  })
+
+  it('a label has no stroke, with SudokuPad\'s Outlines on digits on, and with a nonzero stroke width planted as its rule sets it', async () => {
+    assert.deepEqual(await stroke(p), { stroke: 'none', width: '0px', order: 'normal' })
+    await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
+    try {
+      assert.equal(await p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer text:not(#adjustable-grid-labels text)')).strokeWidth), '2px', 'the setting does stroke SudokuPad\'s own text')
+      assert.deepEqual(await stroke(p), { stroke: 'none', width: '0px', order: 'normal' })
+    } finally {
+      await p.evaluate(() => Framework.setSetting('outlinesondigits', false))
+    }
+    await p.addStyleTag({ content: '#svgrenderer text { --text-stroke-width: 3px; stroke: rgba(255, 255, 255, 0.7); stroke-width: 3px; paint-order: stroke fill; }' })
+    assert.deepEqual(await stroke(p), { stroke: 'none', width: '0px', order: 'normal' })
+  })
+
+  it('under Dark Page a label has no stroke either, with the same planted stroke', async () => {
+    const dark = await openWith(browser(), [FILE, 'dark-page.user.js'])
+    try {
+      await dark.p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await dark.p.addStyleTag({ content: '#svgrenderer text { stroke: rgba(255, 255, 255, 0.7); stroke-width: 3px; paint-order: stroke fill; }' })
+      assert.deepEqual(await stroke(dark.p), { stroke: 'none', width: '0px', order: 'normal' })
+      assert.deepEqual(dark.errors, [])
+    } finally {
+      await dark.context.close()
+    }
   })
 
   it('a color picked in the menu applies at once and survives a reload, Default color unsets it, and the dialog shows it', async () => {

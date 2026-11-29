@@ -156,6 +156,10 @@ test('the frame\'s hole rect has an id of its own, apart from the label group\'s
   assert.equal(FRAME_ID, 'adjustable-grid-labels-frame')
 })
 
+test('buildCss: the label numbers take no stroke, whatever SudokuPad\'s rule for board text says, on a light page and a Dark Page', () => {
+  for (const dark of [false, true]) assert.match(buildCss(DEFAULT_SETTINGS, dark), /#adjustable-grid-labels text \{[^}]*stroke: none !important; stroke-width: 0 !important; paint-order: normal !important;/)
+})
+
 test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s own page color and white on a Dark Page; a chosen color wins on both', () => {
   const css = (dark, color = '') => buildCss({ ...DEFAULT_SETTINGS, color }, dark)
   assert.match(css(false), /#adjustable-grid-labels rect \{ fill: #e4e1d8; \}/)
@@ -236,7 +240,7 @@ test('renderMenu: a Look section between Sides and Row 1, column 1 with the dial
   const titles = [...html.matchAll(/menu-title">([^<]+)</g)].map(([, title]) => title)
   assert.deepEqual(titles, ['Sides', 'Look', 'Row 1, column 1'])
   const look = html.slice(html.indexOf('>Look<'), html.indexOf('>Row 1, column 1<'))
-  assert.match(look, new RegExp(`type="range"[^>]*data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"`))
+  assert.match(look, new RegExp(`<div class="adjustable-grid-labels-menu-slider"[^>]*><input data-setting="size" type="range"[^>]* min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"`))
   assert.match(look, /type="color"[^>]*data-setting="color"/)
   assert.match(look, /data-act="default-color"[^>]*>Default color</)
   assert.doesNotMatch(html, /bold|Bold/)
