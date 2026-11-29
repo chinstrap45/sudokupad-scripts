@@ -29,4 +29,8 @@ recorded page the same day (headless Chromium, Adjustable Grid Labels alone). No
   point (whole numbers) for an edge line, in cell units from the grid's top left. `handleDragEnd` sends the line's acts and only then
   calls `lineReset`, so an `act` handler reads `app.tools.pen.currentPath[0]` while it is still set. Run: a drag from grid point
   (2, 2) to (2, 4) drew an edge line (`pe:8` on r2c3 and r2c4), and the mark went on the corner's two rows and two columns.
-- Pen Tool Extras' own corner and edge values are not in SudokuPad's table; Adjustable Grid Labels reads them as the cell's middle.
+- Pen Tool Extras' own corner and edge values are not in SudokuPad's table; both scripts read where they sit from `lib/pen-marks.js`.
+- A held Ctrl, Shift or Alt puts the corner, centre or colour tool on for the moment (`changeTool(tool, true)`): `prevTool` holds the
+  own tool until the key is let go, and both the switch and the way back fire `tool-handleToolEnter`.
+- A pen mark's acts run inside `groupstart` and `groupend`, which set and clear `Puzzle.inGroup`, so a select there is the pen's and a
+  select with `inGroup` false is the solver's.

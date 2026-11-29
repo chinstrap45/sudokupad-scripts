@@ -78,11 +78,13 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   labels paints it again.
   **The last press, with nothing selected**: the pen selects nothing (each of its marks ends in a deselect), so with no selection the band
   marks the last press on the board instead, until the next press. A press marks the cell under it; the pen's mark then says where the
-  pen put the press: a click's edge X (`3`, `4`, `b`, `c`) is that edge, and a line starts where the pen snapped its start
-  (`currentPath[0]`, read while the line's acts are sent). An edge bands both cells beside it, a corner its two rows and two columns, and
+  pen put the press: a click's edge or corner mark is that edge or corner, SudokuPad's edge X (`3`, `4`, `b`, `c`) or Pen Tool Extras'
+  added marks, read from `lib/pen-marks.js`, which both scripts share, and a line starts where the pen snapped its start
+  (`currentPath[0]`, read while the line's acts are sent). Any other mark keeps the cell pressed. An edge bands both cells beside it, a corner its two rows and two columns, and
   an edge or corner on the grid's border only the cells inside. A drag keeps the mark on its start. A press on the board outside every cell
-  clears it, a selection wins over it, and a select or deselect under any other tool, a tool change or a new puzzle drops it. Pen Tool
-  Extras' own marks (its corner and edge values) are read as the pressed cell. One window `pointerdown` listener in the capture phase only
+  clears it, a selection wins over it and a select outside a pen mark's own act group drops it, as does a deselect under any other tool, a
+  change of tool or a new puzzle. A tool that a held Ctrl, Shift or Alt puts on for the moment is not a change of tool (SudokuPad keeps
+  its own in `prevTool` then), so the press outlives Ctrl+Z. One window `pointerdown` listener in the capture phase only
   reads the press; it, the `act` listener, a `progressloaded` listener and a `tool-handleToolEnter` listener are on while the labels show
   and Highlight selected rows and columns is on, and off otherwise.
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
