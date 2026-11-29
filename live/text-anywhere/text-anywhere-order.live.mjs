@@ -23,8 +23,6 @@ async function openWithSavedPen (options) {
   const opened = await openWith(browser(), [], options)
   const { p } = opened
   await penOn(p)
-  // SudokuPad saves its settings a moment after a change; a reload before that loses it.
-  await settle(() => p.evaluate(() => /"toolpen":true/.test(window.localStorage.getItem('svencodes_settings'))), true)
   await reloadWith(p, [SCRIPT_FILE], { mode: 'document-idle' })
   await p.locator(PEN_BUTTON).waitFor({ state: 'visible' })
   await p.locator(TOOL_BUTTON).waitFor({ state: 'visible' })

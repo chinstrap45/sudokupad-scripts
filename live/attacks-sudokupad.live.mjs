@@ -106,7 +106,6 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     const before = await values()
     await flip()
     assert.deepEqual(await values(), before.map((v) => !v), 'the settings flipped')
-    await p.evaluate(() => Framework.saveSettings())
     await reloadWithScripts(p)
     assert.deepEqual(await values(), before.map((v) => !v), 'the flipped settings survived the reload')
     assert.equal(await p.locator('#control-pen').count(), 0, 'with the pen tool off, its button is gone')
@@ -180,7 +179,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       await setInputValue(tabA.locator('#pen-tool-extras-thickness'), 7)
       const thickness = await tabA.locator('#pen-tool-extras-thickness').inputValue()
       assert.equal(thickness, '7')
-      // Tab B reads the settings tab A saved, among them the pen tool being on.
+      // Tab B reads the scripts' settings tab A saved. Its reload saves its own SudokuPad settings first, so the pen tool is on there by its own `ready`.
       await tabA.evaluate(() => Framework.saveSettings())
       await reloadWithScripts(tabB)
       assert.equal(await labelOn(tabB), 'Off', 'tab B read the mode tab A saved')
