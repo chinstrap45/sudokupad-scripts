@@ -66,6 +66,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 
 ## End-to-end seam
 
+- **Shell**: `npm test` runs `shellcheck -S error` over the tracked `*.sh` (`test/shellcheck.test.js`); a missing `shellcheck` fails it.
 - **Seam**: `npm test` (`node --test`), against each script's pure functions (`test/`), each shared module's (`lib/*.test.js`), the live harness's helper tests
   (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script has an install link on the homepage)
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
