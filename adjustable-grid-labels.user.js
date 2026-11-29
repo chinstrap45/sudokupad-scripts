@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.3.2
+// @version      0.3.3
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.3.2'
+  const VERSION = '0.3.3'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1350,13 +1350,24 @@
   const MENU_ID = `${CLASS_PREFIX}menu`
   const MENU = `#${MENU_ID}`
   const ARROW = `${BUTTON} [data-role="menu"]`
+  const MENU_SIZE_ID = `${CLASS_PREFIX}menu-size`
+  const MENU_COLOR_ID = `${CLASS_PREFIX}menu-color`
 
-  // The menu's sections: the sides as chips (a filled one is on), the pick, and the way to the settings dialog. Pick and Reset move the
+  const ROW_CLASS = `${CLASS_PREFIX}row`
+  // The Font size and Color rows, which the dialog and the menu's Look section both build, so a step or a color rule is written once.
+  const sizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
+    `<input type="range" id="${id}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
+  // The button is the one way to unset the color: a color input has no empty value.
+  const colorRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Color</label>` +
+    `<input type="color" id="${id}" data-setting="color"><output data-readout="color"></output><button type="button" data-act="default-color">Default color</button></div>`
+
+  // The menu's sections: the sides as chips (a filled one is on), Size and Color, the pick, and the way to the settings dialog. Pick and Reset move the
   // labels, so they are off while the labels are, or the pick is. `more` is false when the settings dialog is off.
   function renderMenu ({ show, ...sides }, { pickOff = false, more = true } = {}) {
     const chip = (side) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="side" data-side="${side}" aria-pressed="${sides[side]}">${SIDE_NAMES[side]}</button>`
     const off = show && !pickOff ? '' : ' disabled'
     return `<div class="${CLASS_PREFIX}menu-title">Sides</div><div class="${CLASS_PREFIX}chips">${SIDES.map(chip).join('')}</div>` +
+      `<div class="${CLASS_PREFIX}menu-title">Look</div>${sizeRow(MENU_SIZE_ID, 'Size')}${colorRow(MENU_COLOR_ID)}` +
       `<div class="${CLASS_PREFIX}menu-title">Row 1, column 1</div>` +
       `<div class="${CLASS_PREFIX}pair"><button type="button" class="${CLASS_PREFIX}strong" data-act="pick"${off}>Pick</button><button type="button" data-act="reset"${off}>Reset</button></div>` +
       (more ? `<button type="button" class="${CLASS_PREFIX}more" data-act="more">More settings…</button>` : '')
@@ -1434,7 +1445,6 @@
   const { saved, labels, settings: settingsEntry, pick, button, hover } = guard.features
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
-  const ROW_CLASS = `${CLASS_PREFIX}row`
   // The shared dialog's footer buttons (lib/settings-dialog.js), whose rules the Color row's button takes, so a restyle of the footer reaches them.
   const FOOTER_BUTTON = `.dialog:has(#${DIALOG_ID}) .dialog-options button`
   const ROW_BUTTON = `#${DIALOG_ID} .${ROW_CLASS} button`
@@ -1465,7 +1475,9 @@
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
 
+  // `settings` is what the board shows, which a slider's step or a dialog's draft may run ahead of; `savedSettings` is what is saved.
   let settings = DEFAULT_SETTINGS
+  let savedSettings = DEFAULT_SETTINGS
   let app
   // The label bands as last drawn, which the hover band takes its depth from.
   let labelBands = []
@@ -1614,14 +1626,25 @@
     if (extent.width > 0 && (reaching || shrunk)) refitBoard()
   }
 
-  function applySettings (next) {
-    settings = next
+  function paintLabels () {
     labels.run(() => {
       if (!settings.show) return removeLabels()
       writeStyle(STYLE_ID, buildCss(settings, darkPage()))
       // A puzzle not loaded yet has no `currentPuzzle`; its `progressloaded` draws.
       if (app.puzzle.currentPuzzle) draw()
     })
+  }
+
+  // The labels as `next` would have them, nothing saved: each step of a drag, and a dialog's draft. Painting `savedSettings` again undoes it.
+  function previewSettings (next) {
+    settings = next
+    paintLabels()
+  }
+
+  function applySettings (next) {
+    settings = next
+    savedSettings = next
+    paintLabels()
     hover.run(() => (settings.show && settings.highlight && !labels.off ? startHover() : stopHover()))
     button.run(() => { showButtonState(); redrawMenu() })
   }
@@ -1725,28 +1748,23 @@
   const savedStore = guard.storeFor(saved)
   const pickStore = guard.storeFor(pick)
   const snapshotSave = () => snapshotStore(savedStore, tableKeys(SETTING_ROWS), () => {
-    const was = settings
+    const was = savedSettings
     return () => applySettings(was)
   })
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
-  const DIALOG_BODY = `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${SIZE_ID}">Font size</label>` +
-    `<input type="range" id="${SIZE_ID}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>` +
-    // The button is the one way to unset the color: a color input has no empty value.
-    `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${COLOR_ID}">Color</label>` +
-    `<input type="color" id="${COLOR_ID}" data-setting="color"><output data-readout="color"></output><button type="button" data-act="default-color">Default color</button></div>` +
-    checkbox('bold', 'Bold') + checkbox('highlight', 'Highlight on hover')
+  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID) + checkbox('bold', 'Bold') + checkbox('highlight', 'Highlight on hover')
 
   // A draw refits the board when the labels' extent changes (fitIfReaching); hiding them draws nothing, so that one change asks for the refit itself.
   function saveAndApply (next) {
-    const hides = settings.show && !next.show
+    const hides = savedSettings.show && !next.show
     saveSettings(savedStore, next)
     applySettings(next)
     if (hides) refitBoard()
   }
 
   function openDialog () {
-    const draft = { ...settings }
+    const draft = { ...savedSettings }
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -1755,7 +1773,7 @@
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
-      changed: () => changedRows(SETTING_ROWS, draft, settings).length > 0,
+      changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0,
       snapshot: snapshotSave,
       feature: settingsEntry,
       save: () => saveAndApply({ ...draft }),
@@ -1763,51 +1781,70 @@
         copied: () => saved.runInDialog(() => copiedSettings(savedStore)),
         readers: READERS,
         apply: (values) => {
-          const pasted = withPasted(SETTING_ROWS, settings, values)
+          const pasted = withPasted(SETTING_ROWS, savedSettings, values)
           saveAndApply(pasted)
           SETTING_ROWS.filter((row) => row.key in values).forEach((row) => {
             draft[row.name] = pasted[row.name]
             drawDraft[row.name]?.()
           })
+          previewDraft()
         }
       },
-      restore: () => SETTING_ROWS.forEach((row) => {
-        draft[row.name] = DEFAULT_SETTINGS[row.name]
-        drawDraft[row.name]?.()
-      })
+      restore: () => {
+        SETTING_ROWS.forEach((row) => {
+          draft[row.name] = DEFAULT_SETTINGS[row.name]
+          drawDraft[row.name]?.()
+        })
+        previewDraft()
+      }
     })
     if (!body) return
     body.innerHTML = DIALOG_BODY
-    const field = (name) => body.querySelector(`[data-setting="${name}"]`)
-    const readout = (name) => body.querySelector(`[data-readout="${name}"]`)
-    // Show labels and the sides are the menu's, so the dialog has no field for them; a draft of theirs still saves.
+    // The draft shows on the board as it changes. Cancel, Escape and a close that is not a Save go back to what is saved.
+    const previewDraft = () => previewSettings({ ...draft })
+    const watchClose = new window.MutationObserver(settingsEntry.bind(() => {
+      if (body.isConnected) return
+      watchClose.disconnect()
+      if (settings !== savedSettings) previewSettings(savedSettings)
+    }))
+    watchClose.observe(document.body, { childList: true, subtree: true })
     const drawDraft = {
-      size: () => {
-        field('size').value = String(draft.size)
-        readout('size').textContent = `${draft.size}%`
-      },
-      color: () => {
-        field('color').value = draft.color || pageTextColor()
-        readout('color').textContent = draft.color || 'page text color'
-        body.querySelector('[data-act="default-color"]').disabled = !draft.color
-      },
-      bold: () => { field('bold').checked = draft.bold },
-      highlight: () => { field('highlight').checked = draft.highlight }
+      size: () => drawControl(body, 'size', draft),
+      color: () => drawControl(body, 'color', draft),
+      bold: () => { body.querySelector('[data-setting="bold"]').checked = draft.bold },
+      highlight: () => { body.querySelector('[data-setting="highlight"]').checked = draft.highlight }
     }
     SETTING_ROWS.forEach((row) => drawDraft[row.name]?.())
     body.addEventListener('click', settingsEntry.bind((event) => {
       if (!event.target.closest('[data-act="default-color"]')) return
       draft.color = ''
       drawDraft.color()
+      previewDraft()
     }))
     // `input` fires while the slider moves.
     body.addEventListener('input', settingsEntry.bind((event) => {
       const name = event.target.dataset.setting
       if (!name) return
-      draft[name] = name === 'size' ? Number(event.target.value) : name === 'color' ? event.target.value : event.target.checked
+      draft[name] = controlValue(event.target)
       drawDraft[name]?.()
+      previewDraft()
     }))
   }
+
+  // Size and Color in the dialog and in the menu: what the control shows for `values`, and the value an edit of it gives.
+  function drawControl (root, name, values) {
+    const field = root.querySelector(`[data-setting="${name}"]`)
+    const readout = root.querySelector(`[data-readout="${name}"]`)
+    if (name === 'size') {
+      field.value = String(values.size)
+      readout.textContent = `${values.size}%`
+    } else {
+      field.value = values.color || pageTextColor()
+      readout.textContent = values.color || 'page text color'
+      root.querySelector('[data-act="default-color"]').disabled = !values.color
+    }
+  }
+  const controlValue = (target) => (target.dataset.setting === 'size' ? Number(target.value) : target.dataset.setting === 'color' ? target.value : target.checked)
 
   // The color input shows the page's text color while none is chosen: what the labels compute to.
   // On a Dark Page the numbers are NUMBERS_ON_DARK, not the body's text. A body color that does not parse reads as black, the browser's own default.
@@ -1833,6 +1870,15 @@
     arrowBoxCss(ARROW),
     `${MENU} { position: fixed; z-index: 10000; width: max-content; max-width: calc(100vw - 8px); box-sizing: border-box; padding: 8px 10px 6px; border-radius: 10px; background: #fff; color: #1d1b26; box-shadow: 0 10px 30px rgba(30, 20, 60, .28), 0 0 0 1px rgba(0, 0, 0, .08); font: 14px/1.2 sans-serif; text-align: left; user-select: none; }`,
     `${MENU} .${CLASS_PREFIX}menu-title { margin: 6px 0 4px; font-size: 12px; font-weight: 700; color: #666; }`,
+    // A menu taller than the window scrolls inside itself, so it is never off the page.
+    `${MENU} { max-height: calc(100vh - 8px); overflow-y: auto; }`,
+    `${MENU} .${ROW_CLASS} { display: flex; align-items: center; gap: 8px; margin: 4px 0; }`,
+    `${MENU} .${CLASS_PREFIX}row-name { flex: none; width: 3.2em; margin: 0; font: inherit; color: inherit; }`,
+    `${MENU} .${ROW_CLASS} input[type=range] { flex: none; width: 110px; margin: 0; }`,
+    `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; }`,
+    `${MENU} .${ROW_CLASS} output[data-readout="color"] { display: none; }`,
+    `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 36px; height: 26px; margin: 0; padding: 0; cursor: pointer; }`,
+    `${MENU} .${ROW_CLASS} button { min-height: 26px; padding: 0 10px; font-size: 13px; }`,
     `${MENU} .${CLASS_PREFIX}chips, ${MENU} .${CLASS_PREFIX}pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }`,
     `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: #1d1b26; font: inherit; cursor: pointer; }`,
     `${MENU_BUTTON}[aria-pressed="true"], ${MENU_BUTTON}.${CLASS_PREFIX}strong { border-color: ${DIALOG_SAVE_BORDER}; background: ${DIALOG_PURPLE}; color: #fff; }`,
@@ -1863,10 +1909,18 @@
     menu = null
   }
 
-  const menuMarkup = () => renderMenu(settings, { pickOff: pick.off, more: !settingsEntry.off })
+  const menuMarkup = () => renderMenu(savedSettings, { pickOff: pick.off, more: !settingsEntry.off })
+
+  // The Look controls are drawn from the saved values. A key step on the slider saves, and the redraw keeps its focus for the next step.
+  function drawMenu () {
+    const focused = menu.querySelector(':focus')?.dataset.setting
+    menu.innerHTML = menuMarkup()
+    for (const name of ['size', 'color']) drawControl(menu, name, savedSettings)
+    if (focused) menu.querySelector(`[data-setting="${focused}"]`)?.focus()
+  }
 
   function redrawMenu () {
-    if (menu) menu.innerHTML = menuMarkup()
+    if (menu) drawMenu()
   }
 
   // Above the button, its right edge a little past the button's. A side chip's refit resizes the window and can move the button, so a resize places the menu again.
@@ -1885,21 +1939,50 @@
     menu = document.createElement('div')
     menu.id = MENU_ID
     menu.setAttribute('role', 'menu')
-    menu.innerHTML = menuMarkup()
     document.body.appendChild(menu)
+    drawMenu()
     releaseMenuPress = claimPress()
     const onKey = button.bind((event) => {
-      if (event.key !== 'Escape') return
+      // SudokuPad takes the arrow keys for the grid and prevents them, which would stop the slider's step: a key in the menu goes no further than the menu.
+      if (event.key !== 'Escape') {
+        if (menu.contains(event.target)) event.stopPropagation()
+        return
+      }
       event.preventDefault()
       event.stopImmediatePropagation()
       closeMenu()
     })
-    const onResize = button.bind(placeMenu)
-    const onBlur = button.bind(closeMenu)
+    // A refit under a drag moves the button and with it the menu, which would move the slider under the pointer: the menu is placed again once the press ends.
+    let held = false
+    const onPress = button.bind((event) => { held = Boolean(event.target.closest('input')) })
+    const onRelease = button.bind(() => {
+      if (!held) return
+      held = false
+      placeMenu()
+    })
+    const onResize = button.bind(() => { if (!held) placeMenu() })
+    menu.addEventListener('pointerdown', onPress)
+    // SudokuPad prevents the default of a press that reaches the page, which stops a slider's drag.
+    for (const type of ['mousedown', 'pointerdown']) menu.addEventListener(type, (event) => event.stopPropagation())
+    PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, onRelease, true))
+    // The window loses focus to a color input's own picker, which is not leaving the menu.
+    const onBlur = button.bind(() => { if (document.activeElement?.type !== 'color' || !menu.contains(document.activeElement)) closeMenu() })
+    // The Look controls: each step shows at once and one change saves it, a drag's release or a key step. Their keys are not SudokuPad's.
+    menu.addEventListener('input', button.bind((event) => {
+      const name = event.target.dataset.setting
+      if (!name) return
+      previewSettings({ ...settings, [name]: controlValue(event.target) })
+      drawControl(menu, name, settings)
+    }))
+    menu.addEventListener('change', button.bind((event) => {
+      const name = event.target.dataset.setting
+      if (name) changeSettings({ [name]: controlValue(event.target) })
+    }))
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('resize', onResize)
     window.addEventListener('blur', onBlur)
     removeMenuListeners = () => {
+      PRESS_END_EVENTS.forEach((type) => window.removeEventListener(type, onRelease, true))
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('resize', onResize)
       window.removeEventListener('blur', onBlur)
@@ -1908,11 +1991,12 @@
   }
 
   // Each change saves and draws at once, and the board refits as the dialog's Save does.
-  const changeSettings = (changes) => saveAndApply({ ...settings, ...changes })
+  const changeSettings = (changes) => saveAndApply({ ...savedSettings, ...changes })
 
   function menuAct (item) {
     const { act, side } = item.dataset
-    if (act === 'side') changeSettings({ [side]: !settings[side] })
+    if (act === 'default-color') changeSettings({ color: '' })
+    else if (act === 'side') changeSettings({ [side]: !savedSettings[side] })
     else if (act === 'reset') resetPick()
     else if (act === 'pick') {
       closeMenu()
@@ -1931,7 +2015,7 @@
     const onButtonProper = (event) => within(event, BUTTON) && !onArrow(event)
     document.addEventListener('mousedown', button.bind((event) => {
       if (onButtonProper(event)) event.stopPropagation()
-      if (onArrow(event) || onButtonProper(event) || within(event, MENU)) event.preventDefault()
+      if (onArrow(event) || onButtonProper(event) || (within(event, MENU) && !within(event, 'input'))) event.preventDefault()
     }), true)
     document.addEventListener('click', button.bind((event) => {
       const item = within(event, `${MENU} [data-act]`)
@@ -1940,7 +2024,7 @@
       event.stopPropagation()
       if (item) menuAct(item)
       else if (onArrow(event)) menu ? closeMenu() : openMenu()
-      else changeSettings({ show: !settings.show })
+      else changeSettings({ show: !savedSettings.show })
     }), true)
     // A press outside the menu only closes it, so the click it ends with is dropped as well; the next press clears the trap.
     const swallowClick = (event) => {
@@ -1998,7 +2082,7 @@
         const dark = darkPage()
         if (dark === wasDark) return
         wasDark = dark
-        applySettings(settings)
+        paintLabels()
       })).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
     })
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })

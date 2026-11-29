@@ -165,6 +165,18 @@ test('renderMenu: a chip per side, pressed when the side is on, and Pick and Res
   assert.doesNotMatch(renderMenu(DEFAULT_SETTINGS, { more: false }), /More settings/)
 })
 
+test('renderMenu: a Look section between Sides and Row 1, column 1 with the dialog\'s Size steps, a color input and Default color, and no Bold', () => {
+  const html = renderMenu(DEFAULT_SETTINGS)
+  const titles = [...html.matchAll(/menu-title">([^<]+)</g)].map(([, title]) => title)
+  assert.deepEqual(titles, ['Sides', 'Look', 'Row 1, column 1'])
+  const look = html.slice(html.indexOf('>Look<'), html.indexOf('>Row 1, column 1<'))
+  assert.match(look, new RegExp(`type="range"[^>]*data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"`))
+  assert.match(look, /type="color"[^>]*data-setting="color"/)
+  assert.match(look, /data-act="default-color"[^>]*>Default color</)
+  assert.doesNotMatch(html, /bold|Bold/)
+  assert.doesNotMatch(html, /highlight/i)
+})
+
 test('the settings read back what was saved, each in its envelope, and a default saves as no key', () => {
   const store = fakeStore()
   saveSettings(store, { ...DEFAULT_SETTINGS, show: false, left: false, size: 130 })

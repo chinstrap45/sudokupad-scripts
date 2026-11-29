@@ -1,0 +1,193 @@
+/* global Framework */
+// Live check of Adjustable Grid Labels' Look section: Size and Color in the button's menu (no Bold), the labels following the Size slider on every step of a drag
+// with one saved write per drag, the dialog's draft previewing on the board and going back on Cancel or Escape, the menu on the page at two window heights,
+// and a failure in the section costing the menu only.
+import { afterEach, beforeEach, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { collectWarnings } from '../page.mjs'
+import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { settle } from '../settle.mjs'
+import { BUTTON, DIALOG, LABELS, MENU, openMenu, SETTING_KEYS as KEYS } from './adjustable-grid-labels-fixtures.mjs'
+
+const FILE = 'adjustable-grid-labels.user.js'
+const NAME = 'Adjustable Grid Labels'
+const browser = useBrowser()
+
+const SIZE = `${MENU} [data-setting="size"]`
+const COLOR = `${MENU} [data-setting="color"]`
+const fontSize = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize)
+const fill = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fill)
+const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), KEYS)
+// Each wrote value of the saved store, counted from here.
+const countWrites = (p) => p.evaluate(() => {
+  window.__writes = []
+  const original = Framework.setData
+  Framework.setData = function (key, value) { window.__writes.push(key); return original.call(this, key, value) }
+})
+const writes = (p) => p.evaluate(() => window.__writes.filter((key) => key.startsWith('AdjustableGridLabels_')))
+// The slider's value as a user's step sets it: an `input` event with no `change`, which a drag sends on each step before release.
+const step = (p, selector, value) => p.locator(selector).evaluate((input, v) => {
+  input.value = String(v)
+  input.dispatchEvent(new window.Event('input', { bubbles: true }))
+}, value)
+
+describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => {
+  let context, p, errors
+
+  beforeEach(async () => {
+    ;({ context, p, errors } = await openWith(browser(), [FILE]))
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+  })
+  afterEach(async () => {
+    try {
+      assert.deepEqual(errors, [], 'no page error or skip line')
+    } finally {
+      await context?.close()
+    }
+  })
+
+  it('the menu has Size and Color between Sides and Row 1, column 1, and no Bold', async () => {
+    await openMenu(p)
+    assert.deepEqual(await p.locator(`${MENU} .adjustable-grid-labels-menu-title`).allTextContents(), ['Sides', 'Look', 'Row 1, column 1'])
+    assert.equal(await p.locator(SIZE).inputValue(), '100')
+    assert.equal(await p.locator(`${MENU} [data-readout="size"]`).textContent(), '100%')
+    assert.equal(await p.locator(COLOR).count(), 1)
+    assert.equal(await p.locator(`${MENU} [data-setting="bold"], ${MENU} [data-setting="highlight"]`).count(), 0)
+  })
+
+  it('the labels follow the slider on every step before release, and one change saves once', async () => {
+    await openMenu(p)
+    await countWrites(p)
+    for (const [value, px] of [[120, '38.4px'], [150, '48px'], [80, '25.6px']]) {
+      await step(p, SIZE, value)
+      assert.equal(await settle(() => fontSize(p), px), px, `at ${value}% before release`)
+      assert.equal(await p.locator(`${MENU} [data-readout="size"]`).textContent(), `${value}%`)
+    }
+    assert.deepEqual(await writes(p), [], 'a step saves nothing')
+    assert.deepEqual(await savedKeys(p), [])
+    await p.locator(SIZE).dispatchEvent('change')
+    assert.deepEqual(await settle(() => writes(p), ['AdjustableGridLabels_fontSize']), ['AdjustableGridLabels_fontSize'], 'one write for the drag')
+    assert.equal(await fontSize(p), '25.6px')
+  })
+
+  it('a real drag of the thumb changes the labels before the mouse is released, and the size survives a reload and shows in the dialog', async () => {
+    await openMenu(p)
+    const box = await p.locator(SIZE).boundingBox()
+    await countWrites(p)
+    // The press goes on the thumb, at 100% of the 50 to 200 range: a press on the track only jumps the thumb.
+    await p.mouse.move(box.x + 8 + (box.width - 16) / 3, box.y + box.height / 2)
+    await p.mouse.down()
+    await p.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
+    assert.equal(await settle(() => fontSize(p), '64px'), '64px', 'the end of the slider is 200% while the button is still down')
+    assert.deepEqual(await writes(p), [])
+    await p.mouse.up()
+    assert.equal(await settle(async () => (await writes(p)).length, 1), 1)
+    await reloadWith(p, [FILE])
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    assert.equal(await settle(() => fontSize(p), '64px'), '64px')
+    await openScriptDialog(p, NAME, DIALOG)
+    assert.equal(await p.locator(`${DIALOG} [data-setting="size"]`).inputValue(), '200')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('arrow keys step the slider, each key saves, and the keys do not reach the puzzle', async () => {
+    await openMenu(p)
+    await p.locator(SIZE).focus()
+    await p.keyboard.press('ArrowRight')
+    assert.equal(await settle(() => fontSize(p), '35.2px'), '35.2px')
+    await p.keyboard.press('ArrowRight')
+    assert.equal(await settle(() => fontSize(p), '38.4px'), '38.4px', 'the slider kept its focus through the save')
+    assert.equal(await p.locator(SIZE).inputValue(), '120')
+  })
+
+  it('a color picked in the menu applies at once and survives a reload, Default color unsets it, and the dialog shows it', async () => {
+    const page = await p.evaluate(() => window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fill)
+    await openMenu(p)
+    await p.locator(COLOR).fill('#1565c0')
+    assert.equal(await settle(() => fill(p), 'rgb(21, 101, 192)'), 'rgb(21, 101, 192)')
+    assert.deepEqual(await settle(() => savedKeys(p), ['AdjustableGridLabels_color']), ['AdjustableGridLabels_color'])
+    await reloadWith(p, [FILE])
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    assert.equal(await settle(() => fill(p), 'rgb(21, 101, 192)'), 'rgb(21, 101, 192)')
+    await openScriptDialog(p, NAME, DIALOG)
+    assert.equal(await p.locator(`${DIALOG} [data-setting="color"]`).inputValue(), '#1565c0')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    await openMenu(p)
+    await p.locator(`${MENU} [data-act="default-color"]`).click()
+    assert.equal(await settle(() => fill(p), page), page)
+    assert.deepEqual(await savedKeys(p), [])
+  })
+
+  it('a Save in the dialog shows in the menu when it next opens', async () => {
+    await openScriptDialog(p, NAME, DIALOG)
+    await p.locator(`${DIALOG} [data-setting="size"]`).fill('150')
+    await p.locator(`${DIALOG} [data-setting="color"]`).fill('#00ff00')
+    await closeDialogWith(p, 'Save', DIALOG)
+    await openMenu(p)
+    assert.equal(await p.locator(SIZE).inputValue(), '150')
+    assert.equal(await p.locator(COLOR).inputValue(), '#00ff00')
+  })
+
+  it('the dialog previews its draft on the board; Cancel, Escape and a close put the saved look back and save nothing, and Save keeps it', async () => {
+    const first = await fill(p)
+    for (const leave of [(page) => closeDialogWith(page, 'Cancel', DIALOG), async (page) => {
+      await page.keyboard.press('Escape')
+      await page.locator(DIALOG).waitFor({ state: 'detached' })
+    }]) {
+      await openScriptDialog(p, NAME, DIALOG)
+      await p.locator(`${DIALOG} [data-setting="size"]`).fill('180')
+      await p.locator(`${DIALOG} [data-setting="color"]`).fill('#ff0000')
+      await p.locator(`${DIALOG} [data-setting="bold"]`).uncheck()
+      assert.equal(await settle(() => fontSize(p), '57.6px'), '57.6px', 'the board follows the draft')
+      assert.equal(await settle(() => fill(p), 'rgb(255, 0, 0)'), 'rgb(255, 0, 0)')
+      assert.equal(await p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fontWeight), '400')
+      await leave(p)
+      assert.equal(await settle(() => fontSize(p), '32px'), '32px', 'back to the saved size')
+      assert.equal(await settle(() => fill(p), first), first)
+      assert.equal(await p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fontWeight), '700')
+      assert.deepEqual(await savedKeys(p), [])
+    }
+    await openScriptDialog(p, NAME, DIALOG)
+    await p.locator(`${DIALOG} [data-setting="size"]`).fill('180')
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await settle(() => fontSize(p), '57.6px'), '57.6px')
+    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_fontSize'])
+  })
+
+  it('the menu is wholly on the page at the harness window and in a window 600 high, scrolling inside itself when it must', async () => {
+    const onPage = () => p.locator(MENU).evaluate((menu) => {
+      const r = menu.getBoundingClientRect()
+      return { inside: r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth, scrolls: menu.scrollHeight > menu.clientHeight }
+    })
+    await openMenu(p)
+    assert.equal((await onPage()).inside, true, '1200x900')
+    await p.keyboard.press('Escape')
+    await p.setViewportSize({ width: 1200, height: 600 })
+    await openMenu(p)
+    assert.equal((await onPage()).inside, true, '600 high')
+    await p.setViewportSize({ width: 1200, height: 260 })
+    assert.deepEqual(await settle(onPage, { inside: true, scrolls: true }), { inside: true, scrolls: true }, 'a window too short for it scrolls the menu')
+  })
+})
+
+describe('Adjustable Grid Labels with a failing Look section', () => {
+  it('a throw on a Size step turns the button off with a skip line, and the labels still draw', async () => {
+    const skip = /^adjustable-grid-labels: button skipped because SudokuPad changed:/
+    const code = scriptSource(FILE).replace('function previewSettings (next) {', 'function previewSettings (next) {\n    if (next.size !== 100) throw new Error(\'planted\')')
+    const warned = []
+    const { context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+    try {
+      await p.locator(BUTTON).waitFor({ state: 'visible' })
+      await openMenu(p)
+      await step(p, SIZE, 120)
+      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      assert.equal(await p.locator(BUTTON).count(), 0)
+      assert.deepEqual(errors, [])
+      assert.equal(await p.locator(LABELS).count(), 36)
+    } finally {
+      await context.close()
+    }
+  })
+})
