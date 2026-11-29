@@ -81,7 +81,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     return route.fulfill({ status: 404, body: '' })
   })
   if (holdWrite) {
-    await context.addInitScript({ content: `(() => {
+    const holdScript = `(() => {
       const put = IDBObjectStore.prototype.put
       IDBObjectStore.prototype.put = function (value, key) {
         const request = put.call(this, value, key)
@@ -92,7 +92,8 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
         }
         return request
       }
-    })()` })
+    })()`
+    await context.addInitScript({ content: holdScript })
   }
   await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { window.scrollTo(0, ${scrollTo}); ${SCRIPT} })` })
   const page = await context.newPage()
