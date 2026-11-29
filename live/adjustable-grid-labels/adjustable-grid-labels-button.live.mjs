@@ -88,6 +88,19 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     await p.locator(MENU).waitFor({ state: 'detached' })
   })
 
+  it('the click of a press outside the menu is cancelled, and a click a key makes after the release is not', async () => {
+    await openMenu(p)
+    await p.evaluate(() => {
+      window.cancelled = []
+      document.body.addEventListener('click', (event) => window.cancelled.push(event.defaultPrevented))
+    })
+    await p.mouse.click(5, 5)
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0))) // the trap ends one task after the release
+    await p.evaluate(() => document.body.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })))
+    assert.deepEqual(await p.evaluate(() => window.cancelled), [false], 'the press\'s own click never reached the body; the later one did, uncancelled')
+  })
+
   it('the 2 sides chip draws the top and left only at once, saves it, and refits the board; the choice survives a reload, and 4 sides brings the rest back', async () => {
     await openMenu(p)
     assert.equal(await chip(p, 4).getAttribute('aria-pressed'), 'true')
