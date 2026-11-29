@@ -230,12 +230,12 @@ Behavior: `docs/adjustable-grid-labels.md`.
 
 - **Adjustable Grid Labels** — the script `adjustable-grid-labels.user.js`, which draws the **labels**.
 - **band** — the rectangle behind one side's **labels**, drawn in the **label group**: Penpa's gutter, `#e4e1d8` on a normal page and black on a Dark Page, `30/19` of the label's font size thick, and moved out with its side's labels past the puzzle's art. It has no setting.
+- **highlight on hover** — the dialog's checkbox for the hover band behind the hovered cell's row and column labels; on by default, and off draws no band and attaches no
+  hover listener.
 - **label** — a row's or column's number that Adjustable Grid Labels draws outside the grid: row labels on the left and the right,
   column labels along the top and the bottom. The **r1c1 cell**'s row and column are 1. SudokuPad's own are **SudokuPad's labels**.
 - **label group** — the `<g id="adjustable-grid-labels">` in the board SVG that holds the **labels** and names the **r1c1 cell** in two
   attributes, for other programs to read.
-- **highlight on hover** — the dialog's checkbox for the hover band behind the hovered cell's row and column labels; on by default, and off draws no band and attaches no
-  hover listener.
 - **look section** — the **menu**'s Size slider and Color swatch (with Default color), between the **side chips** and Pick: each step of the slider draws at once and one change saves.
 - **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens: a **side chip** for each side, the **look section**, Pick and Reset, and More settings.
 - **outer ring** — the cells of a grid outside its sudoku, such as an 11x11 whose regions cover the inner 9x9.
