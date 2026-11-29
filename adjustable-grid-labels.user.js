@@ -1665,7 +1665,7 @@
     const [rows, cols] = [along('row', r1c1.row), along('col', r1c1.col)]
     const join = (labels) => labels.join(labels.every((label) => label.length === 1) ? '' : ',')
     if (unique.size === 0) return ''
-    if (rows.length === 1 || cols.length === 1) return rows.length * cols.length === unique.size ? `r${join(rows)}c${join(cols)}` : `${unique.size} cells`
+    if (rows.length === 1 || cols.length === 1) return `r${join(rows)}c${join(cols)}`
     return `${unique.size} cells`
   }
 
