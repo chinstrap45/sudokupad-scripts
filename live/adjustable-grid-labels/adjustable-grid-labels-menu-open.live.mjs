@@ -71,7 +71,8 @@ describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s'
     // The press goes on the thumb, at 100% of the 20 to 120 range: a press on the track only jumps the thumb.
     await p.mouse.move(box.x + 8 + (box.width - 16) * 0.8, box.y + box.height / 2)
     await p.mouse.down()
-    await p.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
+    // The thumb goes to the small end: from 100% to 120% the band stays in the same quarter-cell step and the board is not fitted again.
+    await p.mouse.move(box.x + 2, box.y + box.height / 2, { steps: 6 })
     assert.equal(await settle(() => p.evaluate(() => window.__refits > 0), true), true, 'the drag asked the board to fit again')
     assert.equal(await p.locator(MENU).count(), 1, 'the menu is open while the button is down')
     await p.mouse.up()
