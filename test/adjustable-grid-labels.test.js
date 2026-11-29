@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, hoverBands, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -395,4 +395,52 @@ test('drawnReach: a box with no thickness still counts, the furthest box on each
   assert.deepEqual(drawnReach([{ x: -1, y: -9, width: 100, height: 0 }], grid, 10), { top: 9, bottom: -39, left: 1, right: 49 })
   const boxes = [{ x: -5, y: -1, width: 70, height: 33 }, { x: -2, y: -8, width: 53, height: 20 }, { x: -1, y: 0, width: 66, height: 40 }]
   assert.deepEqual(drawnReach(boxes, grid, 10), { top: 8, bottom: 10, left: 5, right: 15 })
+})
+
+// The hover band: on every side that is on, a rounded box in the label band, a cell long less 2/30 of the band's depth at each end and the band's depth
+// less 3/30 of it on each side (Penpa Edit's proportions), so the numbers in the band keep their place.
+const hoverFor = (cell, sides, reach) => hoverBands(cell, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach))
+const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
+const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} is not ${expected}`)
+
+test('hoverBands: one band per side that is on, none for a side that is off', () => {
+  assert.deepEqual(hoverFor({ row: 1, col: 1 }, ALL_SIDES).map((b) => b.side), ['top', 'bottom', 'left', 'right'])
+  assert.deepEqual(hoverFor({ row: 1, col: 1 }, { top: true, bottom: false, left: true, right: false }).map((b) => b.side), ['top', 'left'])
+  assert.deepEqual(hoverFor({ row: 1, col: 1 }, { top: false, bottom: false, left: false, right: false }), [])
+})
+
+test('hoverBands: a top band is its column\'s cell long less the end inset, and a left band its row\'s', () => {
+  const { top, left } = bySide(hoverFor({ row: 2, col: 1 }, ALL_SIDES))
+  const end = (2 / 30) * BAND
+  near(top.x, 64 + end, 'top x')
+  near(top.width, 64 - 2 * end, 'top width')
+  near(left.y, 128 + end, 'left y')
+  near(left.height, 64 - 2 * end, 'left height')
+})
+
+test('hoverBands: a band is the label band\'s depth less the side inset each side, wherever the band is on its side', () => {
+  const inset = (3 / 30) * BAND
+  const reach = { top: 0, bottom: 7, left: 11, right: 0 }
+  const bands = bySide(hoverFor({ row: 0, col: 0 }, ALL_SIDES, reach))
+  const labelBand = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, reach).map((rect) => [rect.side, rect]))
+  near(bands.top.y, labelBand.top.y + inset, 'top y')
+  near(bands.top.height, BAND - 2 * inset, 'top height')
+  near(bands.bottom.y, labelBand.bottom.y + inset, 'bottom y (past the art)')
+  near(bands.left.x, labelBand.left.x + inset, 'left x (past the art)')
+  near(bands.left.width, BAND - 2 * inset, 'left width')
+  near(bands.right.x, labelBand.right.x + inset, 'right x')
+  near(bands.right.width, BAND - 2 * inset, 'right width')
+})
+
+test('hoverBands: the band moves with the cell, a row only moving the left and right and a column only the top and bottom', () => {
+  const before = bySide(hoverFor({ row: 0, col: 0 }, ALL_SIDES))
+  const after = bySide(hoverFor({ row: 2, col: 0 }, ALL_SIDES))
+  assert.deepEqual(after.top, before.top)
+  assert.deepEqual(after.bottom, before.bottom)
+  near(after.left.y - before.left.y, 128, 'left')
+  near(after.right.y - before.right.y, 128, 'right')
+})
+
+test('hoverBands: a band has a radius of 4/30 of the depth', () => {
+  for (const band of hoverFor({ row: 0, col: 0 }, ALL_SIDES)) near(band.radius, (4 / 30) * BAND, band.side)
 })

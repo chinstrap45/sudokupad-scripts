@@ -47,6 +47,13 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   (its `--dark-page-color` on the body is a color that takes light text) the bands are `#000` and the numbers `#f3f4f6`, as on Penpa's dark
   desk; Dark Page keeps the board's own box light, which is why the band is drawn and not left to the page. A chosen Color sets the
   numbers on either; the band has no setting. A change of Dark Page while the page is open redraws, through a `MutationObserver` on the head.
+- **Hover band**: while the pointer is over a cell, a rounded band sits behind that cell's row and column numbers on every side that is on:
+  `rgba(17, 24, 39, .20)` on the light band, `rgba(255, 255, 255, .30)` on the black one (Dark Page, by the test the bands use). It is the
+  label band's depth less 3/30 of it each side, the cell's length less 2/30 of the depth at each end, with a 4/30 radius: Penpa Edit's
+  proportions. It is a `rect` in the label group above the label band and below the numbers, so they keep their color and weight, and it
+  takes no pointer. It follows the pointer only, never the selected cell, and shows in pick mode. It is cleared when the pointer is off the
+  grid, off the board or leaves the page, and with Show labels off. Two window listeners in the capture phase, `pointermove` and
+  `pointerout`, only read the pointer and stop nothing; they are on while the labels show and off otherwise.
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
@@ -151,7 +158,7 @@ back to SudokuPad's own rule.
 
 ## When SudokuPad changes
 
-Five **features**, each turned off alone:
+These **features** are each turned off alone (`button`, the bottom-row button and its menu, is described with them above):
 
 - `labels` needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`, `app.puzzle.getMinMaxRC`
   and `app.puzzle.on`. A missing one turns the labels off at startup with a skip line and the notice bar, and the style rule never
@@ -161,5 +168,7 @@ Five **features**, each turned off alone:
 - `pick`, Pick, Reset, pick mode and the saved picks, needs `Framework.getData`, `Framework.setData`, `Framework.removeData`,
   `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize` and `app.puzzle.on`. A missing one, or a throw
   in picking or in reading a saved pick, turns the pick off alone: pick mode ends, and the labels go on drawing from SudokuPad's rule.
+- `hover band` needs `Framework.app.svgRenderer.getElem` and `Framework.app.svgRenderer.constructor.CellSize`. A missing one, or a throw in the
+  band, turns the band off alone: its listeners come off and the labels go on. The labels turning off takes the band's listeners with them.
 - `settings`, the entry and the dialog, needs `Framework.addSetting`, `Framework.showDialog`, `Framework.closeDialog`,
   `Framework.setData` and `Framework.removeData`. Without one there is no entry, and the labels still draw with what was saved.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.3.1
+// @version      0.3.2
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.3.1'
+  const VERSION = '0.3.2'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1234,6 +1234,24 @@
     return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }))
   }
 
+  // The hover band's proportions are Penpa Edit's, whose 30px label band has it 2px off each end of its cell, 3px off each side and a 4px radius.
+  const BAND_END_INSET = 2 / 30
+  const BAND_SIDE_INSET = 3 / 30
+  const BAND_RADIUS = 4 / 30
+
+  // The band behind each of the hovered cell's row and column labels, as `{ side, x, y, width, height, radius }` in board units, on each side of `bands`
+  // (`bandRects`' output, so only the sides that are on): the cell's length of the label band less the end inset, and the label band's depth less the side inset.
+  function hoverBands (cell, cellSize, bands) {
+    return bands.map(({ side, x, y, width, height }) => {
+      const horizontal = side === 'top' || side === 'bottom'
+      const depth = horizontal ? height : width
+      const [end, inset] = [BAND_END_INSET * depth, BAND_SIDE_INSET * depth]
+      const [from, length] = [(horizontal ? cell.col : cell.row) * cellSize + end, cellSize - 2 * end]
+      const box = horizontal ? { x: from, y: y + inset, width: length, height: depth - 2 * inset } : { x: x + inset, y: from, width: depth - 2 * inset, height: length }
+      return { side, ...box, radius: BAND_RADIUS * depth }
+    })
+  }
+
   // How far the boxes the puzzle draws (`{ x, y, width, height }` in board units) go past the grid's edge on each side, the grid being at 0,0 and `rows` by
   // `cols` cells of `cellSize`. Negative when they stop short of it; 0 for no boxes at all. An empty box has no place and counts for nothing.
   function drawnReach (boxes, { rows, cols }, cellSize) {
@@ -1364,7 +1382,7 @@
         'app.puzzle.getMinMaxRC': 'function',
         'app.puzzle.on': 'function'
       },
-      onSkip: () => removeLabels()
+      onSkip: () => { removeLabels(); stopHover() }
     },
     settings: {
       label: 'settings',
@@ -1400,10 +1418,19 @@
         closeMenu()
         document.querySelector(BUTTON)?.remove()
       }
+    },
+    // The band behind the hovered cell's row and column labels: a failure in it costs the band only, and the labels go on.
+    hover: {
+      label: 'hover band',
+      needs: {
+        'Framework.app.svgRenderer.getElem': 'function',
+        'Framework.app.svgRenderer.constructor.CellSize': 'number'
+      },
+      onSkip: () => stopHover()
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved, labels, settings: settingsEntry, pick, button } = guard.features
+  const { saved, labels, settings: settingsEntry, pick, button, hover } = guard.features
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const ROW_CLASS = `${CLASS_PREFIX}row`
@@ -1430,7 +1457,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, hoverBands, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1439,6 +1466,8 @@
 
   let settings = DEFAULT_SETTINGS
   let app
+  // The label bands as last drawn, which the hover band takes its depth from.
+  let labelBands = []
   const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
@@ -1502,7 +1531,8 @@
     const inkOf = inkReader(probe)
     const cellSize = renderer.constructor.CellSize
     const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize)
-    const bands = bandRects({ rows, cols }, cellSize, settings, band, reach).map(({ side, ...box }) => {
+    labelBands = bandRects({ rows, cols }, cellSize, settings, band, reach)
+    const bands = labelBands.map(({ side, ...box }) => {
       const rect = document.createElementNS(SVG_NS, 'rect')
       Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))
       return rect
@@ -1520,6 +1550,49 @@
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
     fitIfReaching(svg, group)
+    // After the fit, which reads the group's extent: the hover band is inside the group too.
+    hover.run(paintBands)
+  }
+
+  // The hover band: the pointer's cell on the board, and the bands behind that cell's labels, in the labels' own group above the label band and below the numbers.
+  const BAND_CLASS = `${CLASS_PREFIX}band`
+  const HOVER_FILL = 'rgba(17, 24, 39, 0.2)'
+  const HOVER_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.3)'
+  let hovered = null
+
+  function paintBands () {
+    const group = document.getElementById(GROUP_ID)
+    if (!group) return
+    group.querySelectorAll(`.${BAND_CLASS}`).forEach((band) => band.remove())
+    const firstNumber = group.querySelector('text')
+    if (!hovered || !firstNumber) return
+    const fill = darkPage() ? HOVER_FILL_DARK_PAGE : HOVER_FILL
+    firstNumber.before(...hoverBands(hovered, Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height, radius }) => {
+      const band = document.createElementNS(SVG_NS, 'rect')
+      band.setAttribute('class', BAND_CLASS)
+      for (const [name, value] of Object.entries({ x, y, width, height, rx: radius, ry: radius })) band.setAttribute(name, value)
+      band.style.fill = fill
+      band.style.pointerEvents = 'none'
+      return band
+    }))
+  }
+
+  const moveHover = (cell) => {
+    if (cell?.row === hovered?.row && cell?.col === hovered?.col) return
+    hovered = cell
+    paintBands()
+  }
+  // Both listeners only read the pointer: nothing is stopped, prevented or claimed, so a press goes where it went before.
+  const onHoverMove = hover.bind((event) => moveHover(Framework.app.svgRenderer.getElem().contains(event.target) ? cellUnder(event) : null), () => stopHover())
+  const onHoverOut = hover.bind((event) => { if (!event.relatedTarget) moveHover(null) }, () => stopHover())
+  const HOVER_LISTENERS = [['pointermove', onHoverMove], ['pointerout', onHoverOut]]
+  const HOVER_OPTIONS = { capture: true, passive: true }
+  // Added with the labels and removed with them, so none runs while they are off.
+  const startHover = () => HOVER_LISTENERS.forEach(([type, listener]) => window.addEventListener(type, listener, HOVER_OPTIONS))
+  function stopHover () {
+    HOVER_LISTENERS.forEach(([type, listener]) => window.removeEventListener(type, listener, HOVER_OPTIONS))
+    hovered = null
+    paintBands()
   }
 
   // The label group's extent at the last draw, as { x, y, width, height }.
@@ -1548,6 +1621,7 @@
       // A puzzle not loaded yet has no `currentPuzzle`; its `progressloaded` draws.
       if (app.puzzle.currentPuzzle) draw()
     })
+    hover.run(() => (settings.show && !labels.off ? startHover() : stopHover()))
     button.run(() => { showButtonState(); redrawMenu() })
   }
 
@@ -1585,7 +1659,7 @@
     PRESS_END_EVENTS.forEach((type) => win.addEventListener(type, end, true))
   }
 
-  // The cell under a press, whatever element is on top of it, or null off the grid (off the board, its labels, the margin).
+  // The cell under a pointer event, whatever element is on top of it, or null off the grid (off the board, its labels, the margin).
   function cellUnder (event) {
     const svg = Framework.app.svgRenderer.getElem()
     const at = new window.DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse())
