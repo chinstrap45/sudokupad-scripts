@@ -55,6 +55,10 @@ hosting) in `docs/research/tooling/`, and the site's own mockups in `docs/resear
 - `docs/research/other-sudokupad-userscripts.md` — Other SudokuPad userscripts, and SudokuPad's own features (2026-11-06). What
   exists, to keep a new script idea from repeating one. Search results only. See
   `docs/research/pen-tool-extras/puzzle-ui-pen-tools.md`.
+- `docs/research/sudokupad-user-requests.md` — What SudokuPad solvers ask for, ranked by how often it recurs (2026-11-29). From
+  Sven's issue repo, Steam, Reddit, store reviews and Logic Masters comments. Verdict: highlighting every cell whose marks hold
+  a digit (5 askers) and keeping progress safe (7, 4 of them in the native apps) lead; most other asks have one or two people.
+  See `docs/research/other-sudokupad-userscripts.md`.
 - `docs/research/js-to-css-candidates.md` — Script code that CSS could replace (2026-11-07). Which JS in the scripts a stylesheet
   rule could do instead; candidate 1 (the bottom row) was taken (#376). See `docs/research/ui-tweaks/bottom-row-css-wrap.md`.
 
