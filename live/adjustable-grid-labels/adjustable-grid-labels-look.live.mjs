@@ -16,6 +16,9 @@ const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
 
 const SIZE = `${MENU} [data-setting="size"]`
+// The pen panel's thumb: 1.1rem across, ringed in SudokuPad's purple (lib/panel.js).
+const THUMB_REM = 1.1
+const PANEL_PURPLE = 'rgb(106, 27, 154)'
 const COLOR = `${MENU} [data-setting="color"]`
 const fontSize = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize)
 const fill = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fill)
@@ -58,20 +61,23 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await p.locator(`${MENU} [data-setting="bold"], ${MENU} [data-setting="highlight"]`).count(), 0)
   })
 
-  it('the menu\'s Size slider is the shared panel slider: the wedge track, the white ringed thumb and no row of its own beyond the panel\'s', async () => {
+  it('the menu\'s Size slider is the shared panel slider: the wedge track, the white thumb ringed in the panel purple, out of the tab order, in the panel\'s slider row', async () => {
     await openMenu(p)
+    // Chromium's getComputedStyle ignores a slider's track and thumb pseudo-elements, so the rules that reach them are read from the style sheets.
     const look = await p.locator(SIZE).evaluate((input) => {
-      const rem = Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize)
-      const track = window.getComputedStyle(input, '::-webkit-slider-runnable-track')
-      const thumb = window.getComputedStyle(input, '::-webkit-slider-thumb')
-      return { rem, trackPicture: track.backgroundImage, thumbWidth: thumb.width, thumbRing: thumb.borderTopColor, thumbFace: thumb.backgroundColor, tab: input.getAttribute('tabindex'), row: input.parentElement.className }
+      const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).map((rule) => rule.cssText)
+      const own = (pseudo) => rules.filter((text) => text.startsWith(`#${input.id}::${pseudo}`) || text.startsWith(`.${input.parentElement.className} input::${pseudo}`))
+      return {
+        track: own('-webkit-slider-runnable-track'),
+        thumb: own('-webkit-slider-thumb'),
+        tab: input.getAttribute('tabindex'),
+        row: input.parentElement.className
+      }
     })
-    assert.match(look.trackPicture, /^url\("data:image\/svg\+xml,/, 'the wedge, as Text Anywhere\'s Size')
-    assert.equal(look.thumbWidth, `${1.1 * look.rem}px`)
-    assert.equal(look.thumbRing, 'rgb(106, 27, 154)')
-    assert.equal(look.thumbFace, 'rgb(255, 255, 255)')
+    assert.ok(look.track.some((text) => text.includes('data:image/svg+xml')), 'the wedge, as Text Anywhere\'s Size')
+    assert.ok(look.thumb.some((text) => text.includes(`width: ${THUMB_REM}rem`) && text.includes(`solid ${PANEL_PURPLE}`) && text.includes('background: rgb(255, 255, 255)')), 'the white thumb ringed in the panel purple')
     assert.equal(look.tab, '-1')
-    assert.match(look.row, /menu-slider/)
+    assert.equal(look.row, 'adjustable-grid-labels-menu-slider', 'the panel\'s slider row class')
   })
 
   it('after a drag of the Size slider the focus is back on the page, and nothing on the board is selected by it', async () => {

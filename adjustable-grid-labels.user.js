@@ -1530,7 +1530,7 @@
   // The Size and Color rows, written once; the color's readout is the dialog's only.
   const sizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
     `<input type="range" id="${id}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
-  // The menu's Size is the pen panel's slider (lib/panel.js), its wedge track on the input's own id. drawControl sets its value.
+  // The menu's Size is the pen panel's slider (lib/panel.js), its wedge track on the input's own id. The value here is a placeholder: the menu is drawn from the saved settings after it is built.
   const MENU_SLIDER_ROW = `${CLASS_PREFIX}menu-slider`
   const menuSizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
     `${sliderRowMarkup(MENU_SLIDER_ROW, true, { id, label: name, range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
@@ -1636,7 +1636,6 @@
   const ROW_BUTTON_RULES = dialogShellCss(DIALOG_ID).split('\n')
     .filter((rule) => rule.startsWith(FOOTER_BUTTON) && !rule.startsWith(`${FOOTER_BUTTON}[`))
     .map((rule) => ROW_BUTTON + rule.slice(FOOTER_BUTTON.length))
-  // The dialog's rule that colors its sliders and checkboxes SudokuPad's purple in place of the browser's blue, moved onto the menu's sliders.
   // SudokuPad styles a dialog's labels and inputs by tag, so these are forced.
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}option { display: flex !important; align-items: center; gap: 8px; margin: 10px 0; cursor: pointer; width: auto !important; text-align: left !important; }`,

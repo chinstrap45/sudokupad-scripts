@@ -113,7 +113,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 50 to 200% by 10, and its readout) and **Color** (the swatch
   and **Default color**), with no Bold control. Each step of the slider draws the labels at once and refits the board; the value is saved once, when the
   drag ends. The panel's guards apply: a drag works although SudokuPad cancels mouse moves, reaches nothing else on the page, and the focus goes back to
-  the page when the pointer is released, so the digit keys reach the puzzle; the slider is out of the tab order, as the panel's are. A color saves when
+  the page when the pointer is released, so the digit keys reach the puzzle; the slider is out of the tab order, as the panel's are (a click on the Size label still focuses it, and an arrow key then steps it and saves). A color saves when
   the picker's choice changes. The menu stops a press and a key inside it from reaching SudokuPad, which would stop the slider's drag. The dialog's
   Font size stays the shared dialog's slider. The menu is at most the window's height less 8px and scrolls inside
   itself past that, so it is never off the page. A throw in the Look section takes the button and its menu away, as any throw in the menu does.
