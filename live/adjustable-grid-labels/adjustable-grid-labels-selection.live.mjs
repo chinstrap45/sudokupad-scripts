@@ -10,6 +10,7 @@ import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } from '../settings.mjs'
 import { collectWarnings } from '../page.mjs'
 import { readUntil } from '../settle.mjs'
+import { loadInPlace } from '../puzzles.mjs'
 import { BUTTON, DIALOG, GROUP_ID, LABELS, MENU, openMenu } from './adjustable-grid-labels-fixtures.mjs'
 
 const FILE = 'adjustable-grid-labels.user.js'
@@ -143,7 +144,8 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await clickCell(p, 6, 1)
       await bandsAre(p, 4)
       await p.keyboard.press('Control+z')
-      await p.waitForTimeout(200) // Undo of a selection alone: the band is whatever SudokuPad's selection now is
+      // Undo of a selection alone changes the selection, and the band is on whatever SudokuPad's selection now is.
+      await readUntil(() => selected(p), (cells) => JSON.stringify(cells) !== '[[6,1]]')
       await bandsFollowSelection(p)
     })
 
@@ -243,17 +245,49 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await bandsAre(p, 0)
     })
 
-    it('a selection wins, and switching to a tool that selects drops the last press', async () => {
-      await penPress([4.5, 4.5])
-      await marked([4], [4])
+    it('a selection wins over the press while both are there, and a selection under the pen drops the press', async () => {
+      // The pen keeps a selection made before it was picked until its first mark, so during the next press both are there.
+      await pickTool(p, 'normal')
+      await clickCell(p, 2, 2)
+      await pickTool(p, 'pen')
+      await p.mouse.move(...await gridPoint(p, [6.5, 6.5]))
+      await p.mouse.down()
+      assert.deepEqual(await bandsFollowSelection(p), { bottom: [2], left: [2], right: [2], top: [2] }, 'the selection, not the press')
+      await p.mouse.up()
+      await marked([6], [6])
       await p.keyboard.press('Control+a')
       const all = [0, 1, 2, 3, 4, 5, 6, 7, 8]
       assert.deepEqual(await bandsFollowSelection(p), { bottom: all, left: all, right: all, top: all })
       await p.keyboard.press('Escape')
       await readUntil(() => selected(p), (cells) => cells.length === 0)
+      await bandsAre(p, 0)
+    })
+
+    it('holding Ctrl, Shift or Alt, which puts another tool on for the moment, and Ctrl+Z keep the press', async () => {
+      await penPress([4.5, 4.5])
+      await marked([4], [4])
+      for (const key of ['Control', 'Shift', 'Alt']) {
+        await p.keyboard.down(key)
+        await p.keyboard.up(key)
+      }
+      await p.keyboard.press('Control+z')
+      await readUntil(() => p.evaluate(() => Framework.app.tool), (tool) => tool === 'pen')
+      await p.waitForTimeout(300) // "nothing happened" check: the press outlives the held keys
+      await marked([4], [4])
+    })
+
+    it('switching to a tool that selects drops the press', async () => {
       await penPress([2.5, 6.5])
       await marked([6], [2])
       await pickTool(p, 'normal')
+      await bandsAre(p, 0)
+    })
+
+    it('a new puzzle in the tab starts with no press', async () => {
+      await penPress([4.5, 4.5])
+      await marked([4], [4])
+      await loadInPlace(p, 'labels-selection-in-place')
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
       await bandsAre(p, 0)
     })
   })
@@ -359,14 +393,17 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       assert.equal(await p.locator(LABELS).count(), 36, 'the labels stay')
     })
 
-    it('labels turned off by a failure draw no band, and a selection raises no error', async () => {
+    it('labels turned off by a failure draw no band, attach none of the highlight\'s listeners, and a selection raises no error', async () => {
       const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
-      const code = `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
+      // Only the highlight listens for a change of tool, so the app events the script asks for show whether it is listening.
+      const record = 'window.__appEvents = []; { const on = Framework.app.on; Framework.app.on = function (name, ...rest) { window.__appEvents.push(name); return on.call(this, name, ...rest) } }'
+      const code = `${record}\nFramework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
       ;({ context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, [], /^adjustable-grid-labels: /) }))
       await clickCell(p, 3, 3)
       await p.keyboard.press('ArrowDown')
       await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[4,3]]')
       assert.equal(await p.locator(BANDS).count(), 0)
+      assert.equal((await p.evaluate(() => window.__appEvents)).includes('tool-handleToolEnter'), false, 'no listener of the highlight')
     })
   })
 

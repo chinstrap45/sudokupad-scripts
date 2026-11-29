@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.5.0
+// @version      0.5.1
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.5.0'
+  const VERSION = '0.5.1'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -409,6 +409,48 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:press-claim>
+  // <lib:pen-marks>
+  // Generated from lib/pen-marks.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // Where a pen mark sits, read off the cell it is stored on (docs/research/sudokupad-pen-edge-marks.md). Pen Tool Extras draws these marks and Adjustable Grid Labels
+  // reads a pressed one to tell which cells the press touched.
+  // Keyed by the pen value of SudokuPad's own edge X on a cell's right, bottom, left and top edge. An edge between two cells is stored on one of them. `midpoint` is the
+  // edge's middle as a [row, col] offset from the cell's top left corner. `added` is the values Pen Tool Extras adds on that edge: SudokuPad's own pen values stop at `g`, so
+  // `h` onward are free, and they stay lowercase letters because SudokuPad lowercases a pen value when it undoes or replays one.
+  const PEN_EDGE_MARKS = {
+    3: { midpoint: [0.5, 1], added: ['h', 'i', 'j'] },
+    4: { midpoint: [1, 0.5], added: ['k', 'l', 'm'] },
+    b: { midpoint: [0.5, 0], added: ['n', 'o', 'p'] },
+    c: { midpoint: [0, 0.5], added: ['q', 'r', 's'] }
+  }
+
+  // A grid corner is stored as a mark on one cell. `br` is a cell's bottom right corner, which is every corner with a cell up and to the left of it, so a corner shared by four
+  // cells is stored once; `tl` is the top left corner, for the grid's top and left edge; `far` is the top right corner of the top row's last cell or the bottom left corner of the
+  // bottom row's first, the two grid corners the other kinds cannot reach. Each kind lists the X, then the circle.
+  const PEN_CORNER_VALUES = { tl: ['t', 'w'], br: ['u', 'x'], far: ['v', 'y'] }
+
+  // The corner a mark of `kind` on (row, col) is on, as [row, col] in cell units from the grid's top left; `cols` tells the `far` kind's two cells apart.
+  function penCornerPoint (kind, row, col, cols) {
+    switch (kind) {
+      case 'br': return [row + 1, col + 1]
+      case 'tl': return [row, col]
+      default: return row === 0 && col === cols - 1 ? [row, col + 1] : [row + 1, col]
+    }
+  }
+
+  // Where a mark of `value` stored on (row, col) sits, as [row, col] in cell units: an edge mark its edge's middle, a corner mark its corner. Null for any other value (a
+  // cell mark, a line, a value neither script knows).
+  function penMarkPoint (value, row, col, cols) {
+    for (const [edge, { midpoint: [dr, dc], added }] of Object.entries(PEN_EDGE_MARKS)) {
+      if (value === edge || added.includes(value)) return [row + dr, col + dc]
+    }
+    for (const [kind, values] of Object.entries(PEN_CORNER_VALUES)) {
+      if (values.includes(value)) return penCornerPoint(kind, row, col, cols)
+    }
+    return null
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:pen-marks>
   // <lib:press-end>
   // Generated from lib/press-end.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1409,13 +1451,13 @@
       : rows.map((row) => ({ side, x, y: row * cellSize, width, height: cellSize })))
   }
 
-  // Where SudokuPad's pen put a click that marked `cell` with `value`, in cell units from the grid's top left (a cell's middle at .5, its edges at whole
-  // numbers): its own edge X values (`3`, `4`, `b`, `c`: right, bottom, left, top; docs/research/sudokupad-pen-edge-marks.md) are the middle of that
-  // edge, and any other value the cell's middle.
-  const PEN_EDGE_SPOTS = { 3: { r: 0.5, c: 1 }, 4: { r: 1, c: 0.5 }, b: { r: 0.5, c: 0 }, c: { r: 0, c: 0.5 } }
-  function penSpot ({ row, col }, value) {
-    const { r, c } = PEN_EDGE_SPOTS[value] ?? { r: 0.5, c: 0.5 }
-    return { r: row + r, c: col + c }
+  // A spot in cell units from the grid's top left: a cell's middle is at .5, its edges and corners at whole numbers.
+  const cellMiddle = ({ row, col }) => ({ r: row + 0.5, c: col + 0.5 })
+  // Where a pen click that marked `cell` with `value` was put, on a grid `cols` wide: an edge mark's edge or a corner mark's corner, SudokuPad's own or Pen Tool
+  // Extras' (lib/pen-marks.js). Null for any other mark, whose cell is the one pressed.
+  function penSpot ({ row, col }, value, cols) {
+    const point = penMarkPoint(value, row, col, cols)
+    return point && { r: point[0], c: point[1] }
   }
 
   // The cells of a `rows` by `cols` grid that touch a spot in cell units: a cell's middle is that cell, an edge the cells either side of it, a corner the
@@ -1495,7 +1537,7 @@
     { name: 'size', key: `${KEY_PREFIX}fontSize`, read: savedSize, fallback: DEFAULT_SIZE },
     { name: 'color', key: `${KEY_PREFIX}color`, read: savedColor, fallback: '' },
     { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: true },
-    // Named for the hover band it once was: the key stays, so a saved choice carries over to the selection highlight.
+    // The selection highlight's key is the one Highlight on hover saved under, so a solver's saved choice carries over.
     { name: 'highlight', key: `${KEY_PREFIX}highlight`, read: savedBoolean, fallback: true }
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
   // The dialog's checkboxes, by setting.
@@ -1698,7 +1740,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1869,18 +1911,23 @@
     }))
   }
 
+  // The tool a press was made under: SudokuPad's own, not one a held Ctrl, Shift or Alt puts on for the moment (`prevTool` holds the own one then).
+  const ownTool = () => app.prevTool ?? app.tool
+  let pressTool = null
+
   // A pen mark is where the pen put the press: a drag's line starts at the spot it snapped the press to (`currentPath[0]`, still set while the drag's acts
-  // are sent), and a click's mark tells the cell's middle from an edge. Any other tool's select or deselect is a selection, which replaces the last press.
+  // are sent), and a click's edge or corner mark is that edge or corner; any other mark keeps the cell pressed. A selection replaces the last press: a select
+  // outside a pen mark's own act group under any tool, and a deselect too under a tool that selects.
   function onAct (_, action) {
-    const pen = app.tool === PEN_TOOL
+    const pen = ownTool() === PEN_TOOL
     if (pen && action?.type === 'pen') {
       const start = app.tools?.[PEN_TOOL]?.currentPath?.[0]
       const [cell] = app.puzzle.selectedCells
-      if (start) pressed = { r: start.r, c: start.c }
-      else if (cell) pressed = penSpot(cell, action.arg)
+      const spot = start ? { r: start.r, c: start.c } : cell && penSpot(cell, action.arg, app.puzzle.cols)
+      if (spot) pressed = spot
       paintBands()
     } else if (SELECTION_ACTS.includes(action?.type)) {
-      if (!pen) pressed = null
+      if ((action.type === 'select' && app.puzzle.inGroup !== true) || !pen) pressed = null
       paintBands()
     }
   }
@@ -1889,17 +1936,23 @@
   function onPress (event) {
     if (pressIsClaimed() || !Framework.app.svgRenderer.getElem().contains(event.target)) return
     const cell = cellUnder(event)
-    pressed = cell ? penSpot(cell) : null
+    pressed = cell ? cellMiddle(cell) : null
+    pressTool = ownTool()
     paintBands()
   }
-  // A new tool starts with no press, and a new puzzle too.
+  // A new puzzle starts with no press.
   function forgetPress () {
     pressed = null
     paintBands()
   }
+  // A change of tool drops the press; a tool a held key puts on for the moment, and the way back from it, do not.
+  function onToolChange () {
+    if (app.prevTool !== undefined || ownTool() === pressTool) return
+    forgetPress()
+  }
   const onSelectionAct = highlight.bind(onAct, () => stopSelection())
   const onBoardPress = highlight.bind(onPress, () => stopSelection())
-  const onToolEnter = highlight.bind(forgetPress, () => stopSelection())
+  const onToolEnter = highlight.bind(onToolChange, () => stopSelection())
   const onPuzzleLoaded = highlight.bind(forgetPress, () => stopSelection())
   const PRESS_OPTIONS = { capture: true, passive: true }
   // Added with the labels and removed with them, so none runs while they are off.

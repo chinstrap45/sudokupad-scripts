@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -611,17 +611,25 @@ test('selectionBands: a band has square corners, so no radius', () => {
 const GRID9 = { rows: 9, cols: 9 }
 const sorted = (cells) => cells.map(({ row, col }) => [row, col]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
 
-test('penSpot: a cell mark is the cell\'s middle, and an edge X the middle of its edge', () => {
-  assert.deepEqual(penSpot({ row: 3, col: 4 }, '5'), { r: 3.5, c: 4.5 })
-  assert.deepEqual(penSpot({ row: 3, col: 4 }, '6'), { r: 3.5, c: 4.5 })
-  assert.deepEqual(penSpot({ row: 3, col: 4 }, '3'), { r: 3.5, c: 5 }, 'right edge')
-  assert.deepEqual(penSpot({ row: 3, col: 4 }, '4'), { r: 4, c: 4.5 }, 'bottom edge')
-  assert.deepEqual(penSpot({ row: 3, col: 0 }, 'b'), { r: 3.5, c: 0 }, 'left border edge')
-  assert.deepEqual(penSpot({ row: 0, col: 4 }, 'c'), { r: 0, c: 4.5 }, 'top border edge')
+test('cellMiddle: a cell\'s middle is at .5 in both', () => {
+  assert.deepEqual(cellMiddle({ row: 3, col: 4 }), { r: 3.5, c: 4.5 })
 })
 
-test('penSpot: a value it does not know is the cell\'s middle', () => {
-  assert.deepEqual(penSpot({ row: 2, col: 2 }, 'u'), { r: 2.5, c: 2.5 })
+test('penSpot: an edge X, SudokuPad\'s or Pen Tool Extras\', is the middle of its edge', () => {
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, '3', 9), { r: 3.5, c: 5 }, 'right edge')
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, '4', 9), { r: 4, c: 4.5 }, 'bottom edge')
+  assert.deepEqual(penSpot({ row: 3, col: 0 }, 'b', 9), { r: 3.5, c: 0 }, 'left border edge')
+  assert.deepEqual(penSpot({ row: 0, col: 4 }, 'c', 9), { r: 0, c: 4.5 }, 'top border edge')
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, 'h', 9), { r: 3.5, c: 5 }, 'Pen Tool Extras\' arrow on the right edge')
+})
+
+test('penSpot: a Pen Tool Extras corner mark is its corner, not the cell it is stored on', () => {
+  assert.deepEqual(penSpot({ row: 3, col: 3 }, 'u', 9), { r: 4, c: 4 })
+  assert.deepEqual(penSpot({ row: 0, col: 4 }, 'w', 9), { r: 0, c: 4 })
+})
+
+test('penSpot: a cell mark, or a value no script knows, has no spot: the cell pressed stands', () => {
+  for (const value of ['5', '6', 'z', '!']) assert.equal(penSpot({ row: 2, col: 2 }, value, 9), null, value)
 })
 
 test('cellsTouching: a cell\'s middle is that cell alone', () => {

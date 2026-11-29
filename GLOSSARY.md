@@ -248,9 +248,10 @@ Behavior: `docs/adjustable-grid-labels.md`.
   of text show and that press only picks.
 - **r1c1 cell** — the cell whose row and column are labelled 1. Without a **pick** it is where **SudokuPad's labels** put 1: the first
   row and column of `getMinMaxRC()`.
-- **selection highlight** — Adjustable Grid Labels' band behind the row and column labels of every selected cell, or, with nothing selected (the pen), of the last
-  cell pressed, every cell touching the edge or corner the pen snapped it to. Never the pointer. The dialog's checkbox is **Highlight selected rows and columns**, on
-  by default; it was **Highlight on hover** and keeps that key, `AdjustableGridLabels_highlight`.
+- **selection highlight** — Adjustable Grid Labels' band behind the row and column labels of every selected cell, or, with
+  nothing selected (the pen), of the last cell pressed: every cell touching the edge or corner the pen snapped it to. Never the
+  pointer. The dialog's checkbox is **Highlight selected rows and columns**, on by default; it was **Highlight on hover** and
+  keeps that key, `AdjustableGridLabels_highlight`.
 - **sides** — the one saved choice of which sides show: 2 (the top and the left) or 4 (all four, the default). The **menu**'s two
   **sides chips**, "2 sides" and "4 sides", are its two values, the filled one being the choice. (Color by Digit's **chip** is a
   different thing.)
