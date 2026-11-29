@@ -103,11 +103,26 @@ sample rules by "Tester"), selects a tool, then runs a snippet and/or takes a sc
 | `--url URL` | open this puzzle (`https://sudokupad.app/<puzzle>`) from the live site, not the recording: one page load, never in bulk, so a one-off look at another puzzle needs no scratch script |
 | `--tool NAME` | the tool to select first, by its button (`#control-NAME`); default `normal` |
 | `--eval FILE` | a file holding a function body, run in the page; `return` the result, which prints as JSON (`null` when nothing is returned) |
-| `--screenshot PATH` | a picture of the page; with `--selector CSS`, of the first element it matches |
+| `--screenshot PATH` | a picture of the page, taken with the picture options (`### The picture options`); with `--selector CSS`, of the first element it matches |
+| `--keep-dialog` | leave the dialog the `--eval` snippet opened in the picture; without it the picture closes dialogs |
 
 At least one of `--eval` and `--screenshot` is required. Every skip line a script logs and every uncaught page error prints on stderr, one
 per line, as `skip or page error: ...`, also when the run fails. `--tool pen` needs `pen-tool-extras`. Relative paths are read from the directory you run it in. It replays the recording (`## The recording`) and never touches the network, even past the
 recording's day of age (with `--url` it loads that one page from sudokupad.app and needs no recording); with no recording it stops and says to run `npm run test:live:files -- live/startup.live.mjs`, which records one.
+
+### The picture options
+
+Every visual check looks at a page with one set of options (Chris, 2026-11-28), so two looks at the same thing compare. `PICTURE_CONTEXT`, `PICTURE_SETTINGS`, `readyForPicture` and `pictureOf` in `live/page.mjs`
+are the set; `npm run look` applies it with no flag. `live/page.test.mjs` fails when a context is opened without an option, `live/harness-picture.live.mjs` when a page is not quiet, and `live/look-picture.live.mjs` when `look` stops taking its picture through `pictureOf`:
+
+- peeking Sven off (`PICTURE_SETTINGS`, `## Peeking Sven`);
+- one viewport, 1200x900 (`VIEWPORT`), at a device scale of 1;
+- every other SudokuPad setting at the default a fresh context holds, and SudokuPad's own dark mode off: its `darkmode` setting is never saved on, and the context's color scheme is light (`PICTURE_CONTEXT`);
+- nothing selected, hovered or focused, and no dialog or tooltip left over: `readyForPicture` (which `pictureOf` runs) presses Escape, deselects, blurs, moves the mouse to the corner and throws while a `.dialog` is open; `--keep-dialog` (`keepDialog`) is for a picture of a dialog itself;
+- running animations and transitions finished before the picture (`readyForPicture` waits for them; a paused or endless one is not waited on), then the screenshot is taken with `animations: 'disabled'`;
+- the recorded puzzle, unless `--url` gives one.
+
+A check that takes a picture calls `pictureOf(p, { path, selector })` on a page from `openWith`, `addPage` or `openPage`. The scripts under `docs/research/` and the site slide pictures they take stay at their own viewport and scale (Chris, 2026-11-28).
 
 ```
 npm run look -- --scripts pen-tool-extras,text-anywhere --tool pen --screenshot out/pen.png
@@ -116,7 +131,7 @@ npm run look -- --scripts dark-page --eval probe.js
 
 ## Peeking Sven
 
-SudokuPad's peeking mascot is off on every page the harness opens (Chris, 2026-11-28). `newPage` (so `openWith`, `addPage` and `openPage`) and `launchPersistent` call `hideSvenPeek`
+SudokuPad's peeking mascot is off on every page the harness opens (Chris, 2026-11-28). `newPage` (so `openWith`, `addPage` and `openPage`) and `launchPersistent` call `plantPictureSettings`
 (`live/page.mjs`), which plants `hidesvenpeek` in the `svencodes_settings` blob SudokuPad itself saves, before the page's scripts run: it holds across a load, `reloadWith`, a second page of
 the context and a page the suite made with `context.newPage()` in a `launchPersistent` context. A suite, `npm run look` and a screenshot script under `docs/research/` that opens its page through the harness
 therefore sets nothing of its own. `live/harness-sven-peek.live.mjs` fails when the harness stops turning it off. The screenshot scripts under `docs/research/` stay as they are (Chris, 2026-11-28): many open a page with

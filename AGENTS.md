@@ -38,6 +38,7 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
 - **SudokuPad's own dark mode** is not supported, in any script (Chris, 2026-11-06): `.out-of-scope/sudokupad-dark-mode.md`. A
   dark page means Dark Page.
 - **A SudokuPad page is opened through the harness** (`npm run look`, or the `live/` helpers), never a hand-rolled Playwright page, because the harness is what turns the peeking mascot off (Chris, 2026-11-28; `live/README.md` § Peeking Sven). The scripts under `docs/research/` are left as they are.
+- **A visual check uses the picture options** (Chris, 2026-11-28), so two looks at the same thing compare: before you take a picture, read `live/README.md` § The picture options, and take it with `npm run look` or `pictureOf`.
 - **Keys**: before you propose, add or change a keyboard shortcut: read `docs/agents/keys.md`. A key SudokuPad's own pen tool acts on is never a script's shortcut.
 - **Pen values are not scarce** (#721): Pen Tool Extras is not running out. Before you say it is, read `docs/research/sudokupad-pen-edge-marks.md`
   § Pen values past `z` (which characters work as a pen value).

@@ -7,7 +7,7 @@ const FILES = ['color-by-digit.user.js', 'pen-tool-extras.user.js', 'text-anywhe
 describe('parseArgs', () => {
   it('takes every script, no settings and the normal tool by default', () => {
     assert.deepEqual(parseArgs(['--screenshot', 'a.png'], FILES), {
-      scripts: FILES, settings: [], eval: undefined, screenshot: 'a.png', selector: undefined, tool: 'normal', url: undefined
+      scripts: FILES, settings: [], eval: undefined, screenshot: 'a.png', selector: undefined, keepDialog: false, tool: 'normal', url: undefined
     })
   })
 
@@ -69,6 +69,13 @@ describe('parseArgs', () => {
 
   it('lets the pen tool through when Pen Tool Extras is among the scripts', () => {
     assert.equal(parseArgs(['--tool', 'pen', '--eval', 's.js'], FILES).tool, 'pen')
+  })
+})
+
+describe('--keep-dialog', () => {
+  it('is a switch with no value, and it changes a screenshot', () => {
+    assert.equal(parseArgs(['--keep-dialog', '--screenshot', 'a.png', '--scripts', 'text-anywhere'], FILES).keepDialog, true)
+    assert.throws(() => parseArgs(['--keep-dialog', '--eval', 's.js'], FILES), /--keep-dialog changes a --screenshot/)
   })
 })
 
