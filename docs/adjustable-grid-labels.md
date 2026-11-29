@@ -101,9 +101,12 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 - A **click on its body** turns the labels on and off: the saved Show labels. The button is lit (`adjustable-grid-labels-on`,
   `aria-pressed`) while they show. SudokuPad runs a bottom-row button's handler on press, so a press on the body never reaches it: the
-  click acts.
+  release of a short press acts (a hold that opened the menu does not).
 - Its **corner arrow** (`lib/bottom-row.js`'s `arrowBoxHtml`, the same box Color by Digit's has) opens the menu above the button; the arrow
-  toggles it. A press outside the menu, or Escape, closes it. The menu holds the shared press marker while open, so a press that only
+  toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are `lib/arrow-menu.js`,
+  shared with Color by Digit, so both open and close alike. A press outside the menu, Escape, a resize of the window or a lost
+  focus closes it. The board's refit that the menu's own Sides chip or Size slider asks for only places the menu again, once a press
+  on the slider ends. The menu holds the shared press marker while open, so a press that only
   closes it reaches no other script, and the click that press ends with is dropped.
 - The menu's **Sides** are two chips, **2 sides** (the top and the left) and **4 sides** (all four), exactly one filled. A click
   on the other saves the choice
