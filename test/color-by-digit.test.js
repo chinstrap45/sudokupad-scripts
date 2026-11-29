@@ -999,7 +999,7 @@ function fire (type, inside = {}, extra = {}) {
   const target = { closest: (selector) => inside[selector] ?? null }
   ;[...(global.document.listeners[type] || [])].forEach((fn) => fn({ type, target, pointerType: 'mouse', button: 0, clientX: 0, clientY: 0, preventDefault () {}, stopPropagation () {}, ...extra }))
 }
-// A short press on the button proper, away from its arrow box, as listenForButton reads one.
+// A short press on the button proper, away from its arrow box, as the arrow menu reads one.
 const BUTTON_SELECTOR = '#control-colorbydigit'
 const press = () => { fire('pointerdown', { [BUTTON_SELECTOR]: {} }); fire('pointerup', { [BUTTON_SELECTOR]: {} }) }
 // A click on a profile menu row: `target` is 'cells' or 'digits'.
@@ -2098,7 +2098,7 @@ const SCRIPT = path.join(__dirname, '..', 'color-by-digit.user.js')
 
 test('a document listener of the mode button whose own code throws turns the button off, and the throw stays in the script', () => {
   const runs = failEachListener(SCRIPT, FEATURES, 'document')
-  assert.equal(runs.length, 6, runs.map(({ where }) => where).join(', '))
+  assert.equal(runs.length, 5, runs.map(({ where }) => where).join(', '))
   for (const { where, escaped, warnings } of runs) {
     assert.deepEqual(escaped.map(({ error }) => String(error)), [], where)
     assert.match(warnings.join('\n'), /^color-by-digit: mode button skipped because SudokuPad changed: Error: the listener read event\./, where)

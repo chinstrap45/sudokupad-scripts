@@ -141,7 +141,7 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
 describe('Adjustable Grid Labels with a failing menu', () => {
   it('turns the button off with a skip line, and the labels still draw', async () => {
     const skip = /^adjustable-grid-labels: button skipped because SudokuPad changed:/
-    const code = scriptSource(FILE).replace('function openMenu () {', 'function openMenu () {\n    throw new Error(\'planted\')')
+    const code = scriptSource(FILE).replace('function drawMenu (menu) {', 'function drawMenu (menu) {\n    throw new Error(\'planted\')')
     const warned = []
     const { context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
     try {

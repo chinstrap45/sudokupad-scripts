@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.4.7
+// @version      0.4.10
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.4.7'
+  const VERSION = '0.4.10'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -439,6 +439,209 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:press-end>
+  // <lib:pointer-session>
+  // Generated from lib/pointer-session.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global PRESS_END_EVENTS */
+  // Capture phase, so a page handler that stops a release cannot leave the session listening.
+  // The object form: Node's EventTarget, which the tests use, keeps a listener removed with a bare `true`.
+  const CAPTURE = { capture: true }
+
+  function trackPointer (target, { move, end = () => {} }) {
+    const finish = (event) => {
+      stop()
+      end(event)
+    }
+    const stop = () => {
+      target.removeEventListener('pointermove', move, CAPTURE)
+      PRESS_END_EVENTS.forEach((type) => target.removeEventListener(type, finish, CAPTURE))
+    }
+    target.addEventListener('pointermove', move, CAPTURE)
+    PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE))
+    return stop
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:pointer-session>
+  // <lib:arrow-menu>
+  // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
+  // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
+  // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
+  const MENU_BOX_CSS = 'position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow-y:auto;box-sizing:border-box;padding:6px;' +
+    'border-radius:10px;background:#fff;color:#1d1b26;box-shadow:0 10px 30px rgba(30,20,60,.28),0 0 0 1px rgba(0,0,0,.08);font:14px/1.2 sans-serif;text-align:left;user-select:none'
+  // A menu should open fast, so the hold is shorter than a hold to edit.
+  const MENU_HOLD_MS = 500
+  const MENU_HOLD_SLOP_PX = 10
+  const MENU_EDGE_PX = 4
+  const MENU_GAP_PX = 12
+  // The menu's right edge reaches this far past the button's.
+  const MENU_OVERHANG_PX = 8
+  // What a user does inside the menu: a resize that comes while one of these is handled is the menu's own refit, not the window's.
+  const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
+
+  // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id.
+  // `press` is what a short press on the button proper does; `draw(element)` fills the menu and `act(item)` follows a click on one of its `[data-act]` items;
+  // `beforeOpen` runs before each open.
+  function arrowMenu ({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {} }) {
+    let menu = null
+    // The open menu claims the press that would only close it (lib/press-claim.js).
+    let releaseClaim = null
+    // A press is on an input in the menu: a refit under a drag moves the button and with it the menu, which would move the slider under the pointer.
+    let held = false
+    let ownAction = false
+
+    const within = (event, selector) => event.target.closest && event.target.closest(selector)
+    const onArrow = (event) => within(event, arrow)
+    const onButtonProper = (event) => within(event, button) && !onArrow(event)
+
+    // The menu leaves the open state and is handed back still on the page, for a script that fades it out.
+    function release () {
+      const leaving = menu
+      releaseClaim?.()
+      releaseClaim = null
+      menu = null
+      held = false
+      return leaving
+    }
+
+    const close = () => release()?.remove()
+
+    function place () {
+      const element = document.querySelector(button)
+      if (!menu || !element) return
+      const rect = element.getBoundingClientRect()
+      const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX)
+      menu.style.left = `${Math.max(left, 0)}px`
+      menu.style.top = `${Math.max(rect.top - menu.offsetHeight - MENU_GAP_PX, MENU_EDGE_PX)}px`
+    }
+
+    function open () {
+      close()
+      beforeOpen()
+      if (!document.querySelector(button)) return
+      menu = document.createElement('div')
+      menu.id = menuSelector.slice(1)
+      menu.setAttribute('role', 'menu')
+      menu.style.cssText = MENU_BOX_CSS
+      document.body.appendChild(menu)
+      draw(menu)
+      releaseClaim = claimPress()
+      menu.addEventListener('pointerdown', feature.bind((event) => { held = Boolean(event.target.closest('input')) }))
+      // SudokuPad prevents the default of a press that reaches the page, which stops a slider's drag.
+      for (const type of ['mousedown', 'pointerdown']) menu.addEventListener(type, feature.bind((event) => event.stopPropagation()))
+      place()
+    }
+
+    // SudokuPad reads `event.target.dataset.control` on a control press, which the arrow lacks, and on a touch cancels the touchstart so no click follows: the arrow
+    // takes the touch itself. SudokuPad runs a button's handler on press, which would step the button under a right click or a hold, so a press on the button proper
+    // never reaches it. A mouse press on the button or arrow must not focus the button, so the keyboard stays with the puzzle.
+    function listen () {
+      const toggle = (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (menu) close()
+        else open()
+      }
+      document.addEventListener('mousedown', feature.bind((event) => {
+        if (onButtonProper(event)) event.stopPropagation()
+        if (onArrow(event) || onButtonProper(event) || (within(event, menuSelector) && !within(event, 'input'))) event.preventDefault()
+      }), true)
+      document.addEventListener('click', feature.bind((event) => {
+        if (onArrow(event)) return toggle(event)
+        const item = within(event, `${menuSelector} [data-act]`)
+        if (!item) return
+        event.preventDefault()
+        event.stopPropagation()
+        act(item)
+      }), true)
+      document.addEventListener('touchstart', feature.bind((event) => {
+        if (onArrow(event)) toggle(event)
+        else if (onButtonProper(event)) { event.preventDefault(); event.stopPropagation() }
+      }), { capture: true, passive: false })
+      document.addEventListener('contextmenu', feature.bind((event) => {
+        if (!within(event, button)) return
+        event.preventDefault()
+        if (!menu) open()
+      }), true)
+      let hold = null
+      const endHold = () => {
+        clearTimeout(hold)
+        hold = null
+      }
+      const setPressed = (on) => document.querySelector(button)?.classList.toggle(pressedClass, on)
+      document.addEventListener('pointerdown', feature.bind((event) => {
+        if (menu && !within(event, menuSelector) && !onArrow(event)) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          // A press outside the menu only closes it, so the click it ends with is dropped as well.
+          if (event.button === PRIMARY_BUTTON) dropUntilPressEnds(['click'], document)
+          close()
+          return
+        }
+        endHold()
+        if (!onButtonProper(event) || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
+        const { clientX, clientY } = event
+        const moved = (e) => Math.hypot(e.clientX - clientX, e.clientY - clientY) > MENU_HOLD_SLOP_PX
+        setPressed(true)
+        hold = setTimeout(() => {
+          hold = null
+          feature.run(open)
+        }, MENU_HOLD_MS)
+        trackPointer(document, {
+          move: (e) => { if (moved(e)) { endHold(); setPressed(false) } },
+          end: (e) => {
+            setPressed(false)
+            feature.run(() => { if (hold !== null && e.type === 'pointerup') press() })
+            endHold()
+          }
+        })
+      }), true)
+      // SudokuPad takes the arrow keys for the grid and prevents them, which would stop a slider's step: a key in the menu goes no further than the menu.
+      window.addEventListener('keydown', feature.bind((event) => {
+        if (!menu) return
+        if (event.key !== 'Escape') {
+          if (menu.contains(event.target)) event.stopPropagation()
+          return
+        }
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        close()
+      }), true)
+      // A refit the menu's own action asks for (a chip, a slider step) only places the menu again, once the press ends if one is held; the window's resize closes it.
+      MENU_ACTION_EVENTS.forEach((type) => window.addEventListener(type, feature.bind((event) => {
+        if (!menu?.contains(event.target)) return
+        ownAction = true
+        setTimeout(() => { ownAction = false }, 0)
+      }), true))
+      window.addEventListener('resize', feature.bind(() => {
+        if (!menu) return
+        if (!ownAction) close()
+        else if (!held) place()
+      }))
+      PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, feature.bind(() => {
+        if (!held) return
+        held = false
+        place()
+      }), true))
+      // The window loses focus to a color input's own picker, which is not leaving the menu.
+      window.addEventListener('blur', feature.bind(() => {
+        if (!menu) return
+        const focused = document.activeElement
+        if (focused?.type !== 'color' || !menu.contains(focused)) close()
+      }))
+    }
+
+    return {
+      listen,
+      close,
+      release,
+      isOpen: () => menu !== null,
+      redraw: () => { if (menu) draw(menu) }
+    }
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:arrow-menu>
   // <lib:settings-dialog>
   // Generated from lib/settings-dialog.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1628,7 +1831,7 @@
         'app.refreshControls': 'function'
       },
       onSkip: () => {
-        closeMenu()
+        menus.close()
         document.querySelector(BUTTON)?.remove()
       }
     },
@@ -2112,10 +2315,7 @@
     `${BUTTON}.${ON_CLASS} { background: color-mix(in srgb, ${SUDOKUPAD_PURPLE} 16%, transparent) !important; box-shadow: inset 0 0 0 2px ${SUDOKUPAD_PURPLE}; }`,
     `${BUTTON}.${PRESSED_CLASS} { ${PRESS_LAYER} !important; }`,
     arrowBoxCss(ARROW),
-    `${MENU} { position: fixed; z-index: 10000; width: max-content; max-width: calc(100vw - 8px); box-sizing: border-box; padding: 8px 10px 6px; border-radius: 10px; background: #fff; color: #1d1b26; box-shadow: 0 10px 30px rgba(30, 20, 60, .28), 0 0 0 1px rgba(0, 0, 0, .08); font: 14px/1.2 sans-serif; text-align: left; user-select: none; }`,
     `${MENU} .${CLASS_PREFIX}menu-title { margin: 6px 0 4px; font-size: 12px; font-weight: 700; color: #666; }`,
-    // A menu taller than the window scrolls inside itself, so it is never off the page.
-    `${MENU} { max-height: calc(100vh - 8px); overflow-y: auto; }`,
     `${MENU} .${ROW_CLASS} { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 4px 0; }`,
     ...sliderCss({ sliderRow: MENU_SLIDER_ROW, wedgeSlider: MENU_SIZE_ID }),
     `${MENU} .${MENU_SLIDER_ROW} { flex: 1; min-width: 110px; }`,
@@ -2138,100 +2338,17 @@
     element.style.setProperty(ICON_INK_VAR, darkPage() ? ICON_INK_ON_DARK : ICON_INK)
   }
 
-  let menu = null
-  // The open menu claims the press that would only close it (lib/press-claim.js).
-  let releaseMenuPress = null
-  let removeMenuListeners = null
-
-  function closeMenu () {
-    removeMenuListeners?.()
-    removeMenuListeners = null
-    releaseMenuPress?.()
-    releaseMenuPress = null
-    menu?.remove()
-    menu = null
-  }
-
   const menuMarkup = () => renderMenu(savedSettings, { pickOff: pick.off, more: !settingsEntry.off })
 
   // The Look controls are drawn from the saved values. A key step on the slider saves, and the redraw keeps its focus for the next step.
-  function drawMenu () {
+  function drawMenu (menu) {
     const focused = menu.querySelector(':focus')?.dataset.setting
     menu.innerHTML = menuMarkup()
     for (const name of ['size', 'color']) drawControl(menu, name, savedSettings)
     if (focused) menu.querySelector(`[data-setting="${focused}"]`)?.focus()
   }
 
-  function redrawMenu () {
-    if (menu) drawMenu()
-  }
-
-  // Above the button, its right edge a little past the button's. A sides chip's refit resizes the window and can move the button, so a resize places the menu again.
-  function placeMenu () {
-    const element = document.querySelector(BUTTON)
-    if (!menu || !element) return
-    const rect = element.getBoundingClientRect()
-    const left = Math.min(Math.max(rect.right - menu.offsetWidth + 8, 4), window.innerWidth - menu.offsetWidth - 4)
-    menu.style.left = `${Math.max(left, 0)}px`
-    menu.style.top = `${Math.max(rect.top - menu.offsetHeight - 12, 4)}px`
-  }
-
-  function openMenu () {
-    closeMenu()
-    if (!document.querySelector(BUTTON)) return
-    menu = document.createElement('div')
-    menu.id = MENU_ID
-    menu.setAttribute('role', 'menu')
-    document.body.appendChild(menu)
-    drawMenu()
-    releaseMenuPress = claimPress()
-    const onKey = button.bind((event) => {
-      // SudokuPad takes the arrow keys for the grid and prevents them, which would stop the slider's step: a key in the menu goes no further than the menu.
-      if (event.key !== 'Escape') {
-        if (menu.contains(event.target)) event.stopPropagation()
-        return
-      }
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      closeMenu()
-    })
-    // A refit under a drag moves the button and with it the menu, which would move the slider under the pointer: the menu is placed again once the press ends.
-    let held = false
-    const onPress = button.bind((event) => { held = Boolean(event.target.closest('input')) })
-    const onRelease = button.bind(() => {
-      if (!held) return
-      held = false
-      placeMenu()
-    })
-    const onResize = button.bind(() => { if (!held) placeMenu() })
-    menu.addEventListener('pointerdown', onPress)
-    // SudokuPad prevents the default of a press that reaches the page, which stops a slider's drag.
-    for (const type of ['mousedown', 'pointerdown']) menu.addEventListener(type, button.bind((event) => event.stopPropagation()))
-    PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, onRelease, true))
-    // The window loses focus to a color input's own picker, which is not leaving the menu.
-    const onBlur = button.bind(() => { if (document.activeElement?.type !== 'color' || !menu.contains(document.activeElement)) closeMenu() })
-    // The Look controls: each step shows at once and one change saves it, a drag's release or a key step. Their keys are not SudokuPad's.
-    menu.addEventListener('input', button.bind((event) => {
-      const name = event.target.dataset.setting
-      if (!name) return
-      previewSettings({ ...settings, [name]: controlValue(event.target) })
-      drawControl(menu, name, settings)
-    }))
-    menu.addEventListener('change', button.bind((event) => {
-      const name = event.target.dataset.setting
-      if (name) changeSettings({ [name]: controlValue(event.target) })
-    }))
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('resize', onResize)
-    window.addEventListener('blur', onBlur)
-    removeMenuListeners = () => {
-      PRESS_END_EVENTS.forEach((type) => window.removeEventListener(type, onRelease, true))
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('resize', onResize)
-      window.removeEventListener('blur', onBlur)
-    }
-    placeMenu()
-  }
+  const redrawMenu = () => menus.redraw()
 
   // Each change saves and draws at once, and the board refits as the dialog's Save does.
   const changeSettings = (changes) => saveAndApply({ ...savedSettings, ...changes })
@@ -2241,54 +2358,42 @@
     if (act === 'sides') changeSettings({ sides: Number(sides) })
     else if (act === 'reset') resetPick()
     else if (act === 'pick') {
-      closeMenu()
+      menus.close()
       pick.run(startPick)
     } else {
-      closeMenu()
+      menus.close()
       settingsEntry.run(openDialog)
     }
   }
 
-  // SudokuPad runs a button's handler on press, so a press on the button proper never reaches it, and the click acts instead. A mouse press on the
-  // button or arrow must not focus the button, so the keyboard stays with the puzzle.
-  function listenForButton () {
-    const within = (event, selector) => event.target.closest && event.target.closest(selector)
-    const onArrow = (event) => within(event, ARROW)
-    const onButtonProper = (event) => within(event, BUTTON) && !onArrow(event)
-    document.addEventListener('mousedown', button.bind((event) => {
-      if (onButtonProper(event)) event.stopPropagation()
-      if (onArrow(event) || onButtonProper(event) || (within(event, MENU) && !within(event, 'input'))) event.preventDefault()
-    }), true)
-    document.addEventListener('click', button.bind((event) => {
-      const item = within(event, `${MENU} [data-act]`)
-      if (!onArrow(event) && !onButtonProper(event) && !item) return
-      event.preventDefault()
-      event.stopPropagation()
-      if (item) menuAct(item)
-      else if (onArrow(event)) menu ? closeMenu() : openMenu()
-      else changeSettings({ show: !savedSettings.show })
-    }), true)
-    document.addEventListener('pointerdown', button.bind((event) => {
-      if (menu && !within(event, MENU) && !onArrow(event)) {
-        event.preventDefault()
-        event.stopImmediatePropagation()
-        // A press outside the menu only closes it, so the click it ends with is dropped as well.
-        if (event.button === PRIMARY_BUTTON) dropUntilPressEnds(['click'], document)
-        closeMenu()
-        return
-      }
-      if (!onButtonProper(event) || event.button !== PRIMARY_BUTTON) return
-      document.querySelector(BUTTON).classList.add(PRESSED_CLASS)
-      const release = () => {
-        document.querySelector(BUTTON)?.classList.remove(PRESSED_CLASS)
-        RELEASE_EVENTS.forEach((type) => document.removeEventListener(type, release, true))
-      }
-      RELEASE_EVENTS.forEach((type) => document.addEventListener(type, release, true))
-    }), true)
+  const menus = arrowMenu({
+    feature: button,
+    button: BUTTON,
+    arrow: ARROW,
+    menu: MENU,
+    pressedClass: PRESSED_CLASS,
+    press: () => changeSettings({ show: !savedSettings.show }),
+    draw: drawMenu,
+    act: menuAct
+  })
+
+  // The Look controls: each step shows at once and one change saves it, a drag's release or a key step. Their keys are not SudokuPad's.
+  function listenForMenuControls () {
+    const nameOf = (event) => event.target.closest?.(MENU) && event.target.dataset.setting
+    document.addEventListener('input', button.bind((event) => {
+      const name = nameOf(event)
+      if (!name) return
+      previewSettings({ ...settings, [name]: controlValue(event.target) })
+      drawControl(document.querySelector(MENU), name, settings)
+    }))
+    document.addEventListener('change', button.bind((event) => {
+      const name = nameOf(event)
+      if (name) changeSettings({ [name]: controlValue(event.target) })
+    }))
   }
 
   // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons
-  // present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: listenForButton acts on the click.
+  // present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: the arrow menu's listeners (lib/arrow-menu.js) act on the press.
   function installButton () {
     writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS)
     writeStyle(BUTTON_STYLE_ID, BUTTON_CSS)
@@ -2327,7 +2432,7 @@
     })
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })
     button.run(() => {
-      installButton(); listenForButton()
+      installButton(); menus.listen(); listenForMenuControls()
       // The icon's ink follows Dark Page too, whether or not the labels feature runs.
       let inkWasDark = darkPage()
       new window.MutationObserver(button.bind(() => {
