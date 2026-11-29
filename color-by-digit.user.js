@@ -3100,18 +3100,12 @@
       hold = null
     }
     const setPressed = (on) => document.querySelector(BUTTON)?.classList.toggle(PRESSED_CLASS, on)
-    // A press outside the menu only closes it, so the click it ends with is dropped as well; the next press clears the trap.
-    const swallowClick = (event) => {
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      document.removeEventListener('click', swallowClick, true)
-    }
     document.addEventListener('pointerdown', modeButton.bind((event) => {
-      document.removeEventListener('click', swallowClick, true)
       if (menu && !within(event, MENU) && !onArrow(event)) {
         event.preventDefault()
         event.stopImmediatePropagation()
-        if (event.button === PRIMARY_BUTTON) document.addEventListener('click', swallowClick, true)
+        // A press outside the menu only closes it, so the click it ends with is dropped as well.
+        if (event.button === PRIMARY_BUTTON) dropUntilPressEnds(['click'], document)
         closeMenu()
         return
       }
