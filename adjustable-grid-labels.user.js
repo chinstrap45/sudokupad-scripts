@@ -1637,7 +1637,6 @@
     .filter((rule) => rule.startsWith(FOOTER_BUTTON) && !rule.startsWith(`${FOOTER_BUTTON}[`))
     .map((rule) => ROW_BUTTON + rule.slice(FOOTER_BUTTON.length))
   // The dialog's rule that colors its sliders and checkboxes SudokuPad's purple in place of the browser's blue, moved onto the menu's sliders.
-  const DIALOG_SCOPE = `.dialog:has(#${DIALOG_ID})`
   // SudokuPad styles a dialog's labels and inputs by tag, so these are forced.
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}option { display: flex !important; align-items: center; gap: 8px; margin: 10px 0; cursor: pointer; width: auto !important; text-align: left !important; }`,
