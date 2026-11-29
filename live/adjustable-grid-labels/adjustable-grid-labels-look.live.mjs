@@ -144,6 +144,38 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.deepEqual(await selected(), ['2,2'], 'the arrow keys did not move the selected cell')
   })
 
+  // SudokuPad strokes board text white: `#svgrenderer text { stroke: var(--puzzle-outlines); stroke-width: var(--text-stroke-width); paint-order: stroke fill }`,
+  // a 0 width unless its Outlines on digits setting is on (`.setting-outlinesondigits { --text-stroke-width: 2px }`). The numbers take no stroke at all.
+  const stroke = (page) => page.locator(LABELS).first().evaluate((text) => {
+    const style = window.getComputedStyle(text)
+    return { stroke: style.stroke, width: style.strokeWidth, order: style.paintOrder }
+  })
+
+  it('a label has no stroke, with SudokuPad\'s Outlines on digits on, and with a nonzero stroke width planted as its rule sets it', async () => {
+    assert.deepEqual(await stroke(p), { stroke: 'none', width: '0px', order: 'normal' })
+    await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
+    try {
+      assert.equal(await p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer text:not(#adjustable-grid-labels text)')).strokeWidth), '2px', 'the setting does stroke SudokuPad\'s own text')
+      assert.deepEqual(await stroke(p), { stroke: 'none', width: '0px', order: 'normal' })
+    } finally {
+      await p.evaluate(() => Framework.setSetting('outlinesondigits', false))
+    }
+    await p.addStyleTag({ content: '#svgrenderer text { --text-stroke-width: 3px; stroke: rgba(255, 255, 255, 0.7); stroke-width: 3px; paint-order: stroke fill; }' })
+    assert.deepEqual(await stroke(p), { stroke: 'none', width: '0px', order: 'normal' })
+  })
+
+  it('under Dark Page a label has no stroke either, with the same planted stroke', async () => {
+    const dark = await openWith(browser(), [FILE, 'dark-page.user.js'])
+    try {
+      await dark.p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await dark.p.addStyleTag({ content: '#svgrenderer text { stroke: rgba(255, 255, 255, 0.7); stroke-width: 3px; paint-order: stroke fill; }' })
+      assert.deepEqual(await stroke(dark.p), { stroke: 'none', width: '0px', order: 'normal' })
+      assert.deepEqual(dark.errors, [])
+    } finally {
+      await dark.context.close()
+    }
+  })
+
   it('a color picked in the menu applies at once and survives a reload, Default color unsets it, and the dialog shows it', async () => {
     const page = await p.evaluate(() => window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fill)
     await openMenu(p)

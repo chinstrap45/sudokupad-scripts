@@ -1500,8 +1500,9 @@
   // Under Dark Page the band and the frame take its page color, so the dark area runs into the page whatever dark color the solver chose.
   const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
   const NUMBERS_ON_DARK = '#f3f4f6'
+  // The numbers take no stroke, whatever SudokuPad's own rule gives board text: its Outlines on digits setting strokes every `#svgrenderer text` white (`--text-stroke-width: 2px`), docs/research/sudokupad-text-stroke.md.
   const buildCss = ({ size, color, bold }, dark = false) => [
-    `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${color || (dark ? NUMBERS_ON_DARK : 'currentColor')}; }`,
+    `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${color || (dark ? NUMBERS_ON_DARK : 'currentColor')}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
     `#${GROUP_ID} rect { fill: ${dark ? PAGE_COLOR : BAND_LIGHT}; }`,
     `#${GROUP_ID} stop { stop-color: ${dark ? PAGE_COLOR : BAND_LIGHT}; }`,
     // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.

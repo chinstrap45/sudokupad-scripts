@@ -117,6 +117,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   the picker's choice changes. The menu stops a press and a key inside it from reaching SudokuPad, which would stop the slider's drag. The dialog's
   Font size stays the shared dialog's slider. The menu is at most the window's height less 8px and scrolls inside
   itself past that, so it is never off the page. A throw in the Look section takes the button and its menu away, as any throw in the menu does.
+- **The numbers take no stroke.** SudokuPad strokes text in the board SVG white, with a width only under its Outlines on digits setting (`docs/research/sudokupad-text-stroke.md`); the label group's text sets `stroke: none; stroke-width: 0; paint-order: normal`, `!important`, on a normal page and with Dark Page.
 - **Pick** and **Reset** (Row 1, column 1) are the pick's own (see "The pick"); both are disabled while Show labels is off or the `pick`
   feature is. **More settings…** closes the menu and opens the settings dialog.
 - The `button` feature needs `Framework.addControlButton`, `Framework.setData`, `Framework.removeData` and `app.refreshControls`. A

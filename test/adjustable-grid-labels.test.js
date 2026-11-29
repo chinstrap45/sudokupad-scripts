@@ -156,6 +156,10 @@ test('the frame\'s hole rect has an id of its own, apart from the label group\'s
   assert.equal(FRAME_ID, 'adjustable-grid-labels-frame')
 })
 
+test('buildCss: the label numbers take no stroke, whatever SudokuPad\'s rule for board text says, on a light page and a Dark Page', () => {
+  for (const dark of [false, true]) assert.match(buildCss(DEFAULT_SETTINGS, dark), /#adjustable-grid-labels text \{[^}]*stroke: none !important; stroke-width: 0 !important; paint-order: normal !important;/)
+})
+
 test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s own page color and white on a Dark Page; a chosen color wins on both', () => {
   const css = (dark, color = '') => buildCss({ ...DEFAULT_SETTINGS, color }, dark)
   assert.match(css(false), /#adjustable-grid-labels rect \{ fill: #e4e1d8; \}/)
