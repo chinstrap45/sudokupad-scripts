@@ -103,10 +103,13 @@ export async function openWith (browser, scripts, { contextOptions = {}, ...opti
 
 // Reloads the page and gets it past Start Puzzle with `scripts` injected at `mode` again. A script injected at `document-idle`
 // stays registered for every later load of its page, so a page opened that way reloads with no scripts named.
+// SudokuPad saves its settings 500 ms after the last change, and a reload sooner loses the change (#1269), so the save is forced first:
+// a player who reloads has paused that long.
 export async function reloadWith (p, scripts, { mode = 'after-start' } = {}) {
   checkMode(mode)
   const codes = scripts.map(codeOf)
   if (mode === 'document-idle') await injectAtIdle(p, codes)
+  await p.evaluate(() => Framework.saveSettings())
   await p.reload({ waitUntil: 'load' })
   await startWith(p, codes, { mode })
 }

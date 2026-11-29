@@ -106,7 +106,6 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     const before = await values()
     await flip()
     assert.deepEqual(await values(), before.map((v) => !v), 'the settings flipped')
-    await p.evaluate(() => Framework.saveSettings())
     await reloadWithScripts(p)
     assert.deepEqual(await values(), before.map((v) => !v), 'the flipped settings survived the reload')
     assert.equal(await p.locator('#control-pen').count(), 0, 'with the pen tool off, its button is gone')
