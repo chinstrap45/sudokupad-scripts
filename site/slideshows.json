@@ -224,7 +224,7 @@
       },
       {
         "picture": "adjustable-grid-labels-slide-3-menu.png",
-        "alt": "The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with two chips, 2 sides filled and 4 sides empty, a Look section with a size slider at 100% and a color swatch, neither with a word beside it, a Row 1, column 1 section with Pick and Reset, and a More settings link",
+        "alt": "The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with two chips, 2 sides filled and 4 sides empty, a Look section with a size slider at 100% and a color swatch, with no word beside either, on one row, a Row 1, column 1 section with Pick and Reset, and a More settings link",
         "caption": "The button's menu: 2 sides or 4 sides, a size slider and a color swatch, or pick the cell for row 1, column 1"
       },
       {

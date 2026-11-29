@@ -235,14 +235,19 @@ test('sidesOn: 2 sides are the top and the left, 4 are all of them', () => {
   assert.deepEqual(sidesOn(4), ALL_SIDES)
 })
 
-test('renderMenu: a Look section between Sides and Row 1, column 1 with the dialog\'s Size steps, a color input and Default color, and no Bold', () => {
+test('renderMenu: a Look section between Sides and Row 1, column 1 with the dialog\'s Size steps, the color input before the slider in one row, and no Default color or Bold', () => {
   const html = renderMenu(DEFAULT_SETTINGS)
   const titles = [...html.matchAll(/menu-title">([^<]+)</g)].map(([, title]) => title)
   assert.deepEqual(titles, ['Sides', 'Look', 'Row 1, column 1'])
   const look = html.slice(html.indexOf('>Look<'), html.indexOf('>Row 1, column 1<'))
   assert.match(look, new RegExp(`<div class="adjustable-grid-labels-menu-slider"[^>]*><input data-setting="size" type="range"[^>]* min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"`))
   assert.match(look, /type="color"[^>]*data-setting="color"/)
-  assert.match(look, /data-act="default-color"[^>]*>Default color</)
+  assert.ok(look.indexOf('type="color"') < look.indexOf('type="range"'), 'the swatch is left of the slider')
+  assert.equal((look.match(/class="adjustable-grid-labels-row"/g) || []).length, 1, 'one row')
+  assert.match(look, /<output data-readout="size">/)
+  assert.doesNotMatch(look, /Default color|default-color|row-name|<label/)
+  assert.match(look, /title="Color\. The default color is set in More settings\."/)
+  assert.match(renderMenu(DEFAULT_SETTINGS, { more: false }), /title="Color"/)
   assert.doesNotMatch(html, /bold|Bold/)
   assert.doesNotMatch(html, /highlight/i)
 })

@@ -1528,17 +1528,16 @@
   const MENU_COLOR_ID = `${CLASS_PREFIX}menu-color`
 
   const ROW_CLASS = `${CLASS_PREFIX}row`
-  // The Size and Color rows, written once; the color's readout is the dialog's only.
+  // The dialog's Size and Color rows; the menu's Look section is one row of its own (menuLookRow).
   const sizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
     `<input type="range" id="${id}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
-  // The menu's Size is the pen panel's slider (lib/panel.js), its wedge track on the input's own id. The value here is a placeholder: the menu is drawn from the saved settings after it is built.
+  // The menu's Look section is one row with no word: the color swatch, the Size slider and its readout, each named by `aria-label` and `title`. The slider is the pen panel's (lib/panel.js), its wedge track on the input's own id. The slider's value is a placeholder: the menu is drawn from the saved settings after it is built.
+  // The dialog's Default color button is the one way to unset the color (a color input has no empty value), so the menu's swatch says where it is.
   const MENU_SLIDER_ROW = `${CLASS_PREFIX}menu-slider`
-  const menuSizeRow = (id, name) => `<div class="${ROW_CLASS}">` +
-    `${sliderRowMarkup(MENU_SLIDER_ROW, true, { id, label: name, range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
-  // The button is the one way to unset the color: a color input has no empty value.
-  // The menu's rows have no word: the input is named by `aria-label` and `title`. The dialog's has the label.
-  const colorRow = (id, readout) => `<div class="${ROW_CLASS}">${readout ? `<label class="${CLASS_PREFIX}row-name" for="${id}">Color</label>` : ''}` +
-    `<input type="color" id="${id}" data-setting="color"${readout ? '' : ' aria-label="Color" title="Color"'}>${readout ? '<output data-readout="color"></output>' : ''}<button type="button" data-act="default-color">Default color</button></div>`
+  const menuLookRow = (more) => `<div class="${ROW_CLASS}"><input type="color" id="${MENU_COLOR_ID}" data-setting="color" aria-label="Color" title="Color${more ? '. The default color is set in More settings.' : ''}">` +
+    `${sliderRowMarkup(MENU_SLIDER_ROW, true, { id: MENU_SIZE_ID, label: 'Size', range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
+  const colorRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Color</label>` +
+    `<input type="color" id="${id}" data-setting="color"><output data-readout="color"></output><button type="button" data-act="default-color">Default color</button></div>`
 
   // The menu's sections: the two choices of sides as chips (the filled one is the choice), Size and Color, the pick, and the way to the settings dialog. Pick and Reset move the
   // labels, so they are off while the labels are, or the pick is. `more` is false when the settings dialog is off.
@@ -1546,7 +1545,7 @@
     const chip = (count) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="sides" data-sides="${count}" aria-pressed="${sides === count}">${count} sides</button>`
     const off = show && !pickOff ? '' : ' disabled'
     return `<div class="${CLASS_PREFIX}menu-title">Sides</div><div class="${CLASS_PREFIX}chips">${SIDE_CHOICES.map(chip).join('')}</div>` +
-      `<div class="${CLASS_PREFIX}menu-title">Look</div>${menuSizeRow(MENU_SIZE_ID, 'Size')}${colorRow(MENU_COLOR_ID, false)}` +
+      `<div class="${CLASS_PREFIX}menu-title">Look</div>${menuLookRow(more)}` +
       `<div class="${CLASS_PREFIX}menu-title">Row 1, column 1</div>` +
       `<div class="${CLASS_PREFIX}pair"><button type="button" data-act="pick"${off}>Pick</button><button type="button" data-act="reset"${off}>Reset</button></div>` +
       (more ? `<button type="button" class="${CLASS_PREFIX}more" data-act="more">More settings…</button>` : '')
@@ -1999,7 +1998,7 @@
   })
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
-  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, true) + checkbox('bold', 'Bold') + checkbox('highlight', 'Highlight on hover')
+  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID) + checkbox('bold', 'Bold') + checkbox('highlight', 'Highlight on hover')
 
   function saveAndApply (next) {
     saveSettings(savedStore, next)
@@ -2075,7 +2074,7 @@
     }))
   }
 
-  // What a Size or Color control shows for `values`; a menu's Color has no readout.
+  // What a Size or Color control shows for `values`; the menu's Color has no readout and no Default color button.
   function drawControl (root, name, values) {
     const field = root.querySelector(`[data-setting="${name}"]`)
     const readout = root.querySelector(`[data-readout="${name}"]`)
@@ -2085,7 +2084,8 @@
     } else if (name === 'color') {
       field.value = values.color || pageTextColor()
       if (readout) readout.textContent = values.color || 'page text color'
-      root.querySelector('[data-act="default-color"]').disabled = !values.color
+      const unset = root.querySelector('[data-act="default-color"]')
+      if (unset) unset.disabled = !values.color
     }
   }
   // The value an edit of a control gives: the slider's number, a color's text, a checkbox's state.
@@ -2117,10 +2117,10 @@
     `${MENU} .${CLASS_PREFIX}menu-title { margin: 6px 0 4px; font-size: 12px; font-weight: 700; color: #666; }`,
     // A menu taller than the window scrolls inside itself, so it is never off the page.
     `${MENU} { max-height: calc(100vh - 8px); overflow-y: auto; }`,
-    `${MENU} .${ROW_CLASS} { display: flex; align-items: center; gap: 8px; margin: 4px 0; }`,
-        ...sliderCss({ sliderRow: MENU_SLIDER_ROW, wedgeSlider: MENU_SIZE_ID }),
+    `${MENU} .${ROW_CLASS} { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 4px 0; }`,
+    ...sliderCss({ sliderRow: MENU_SLIDER_ROW, wedgeSlider: MENU_SIZE_ID }),
     `${MENU} .${MENU_SLIDER_ROW} { flex: 1; min-width: 110px; }`,
-    `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; }`,
+    `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; white-space: nowrap; }`,
     `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 36px; height: 26px; margin: 0; padding: 0; cursor: pointer; }`,
     // SudokuPad sets a button's height itself, as it does the dialog's.
     `${MENU} .${ROW_CLASS} button { height: 28px !important; min-height: 0; padding: 0 10px; font-size: 13px; line-height: 26px; }`,
@@ -2241,8 +2241,7 @@
 
   function menuAct (item) {
     const { act, sides } = item.dataset
-    if (act === 'default-color') changeSettings({ color: '' })
-    else if (act === 'sides') changeSettings({ sides: Number(sides) })
+    if (act === 'sides') changeSettings({ sides: Number(sides) })
     else if (act === 'reset') resetPick()
     else if (act === 'pick') {
       closeMenu()

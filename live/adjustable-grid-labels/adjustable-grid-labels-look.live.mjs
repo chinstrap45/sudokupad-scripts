@@ -59,9 +59,14 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await p.locator(SIZE).getAttribute('aria-label'), 'Size')
     assert.equal(await p.locator(`${MENU} .adjustable-grid-labels-menu-slider`).getAttribute('title'), 'Size')
     assert.equal(await p.locator(COLOR).getAttribute('aria-label'), 'Color')
-    assert.equal(await p.locator(COLOR).getAttribute('title'), 'Color')
-    const wide = await p.locator(`${MENU} .adjustable-grid-labels-menu-slider`).evaluate((row) => row.getBoundingClientRect().width)
-    assert.ok(wide > 110, `the slider takes the row's width, not 110px (${wide})`)
+    // One line, in this order: the swatch, the slider, its readout; none wraps, and there is no Default color button.
+    const line = await p.locator(`${MENU} .adjustable-grid-labels-row`).evaluate((row) => [...row.children].map((child) => { const box = child.getBoundingClientRect(); return { tag: child.tagName, left: box.left, right: box.right, top: box.top, bottom: box.bottom } }))
+    assert.deepEqual(line.map((box) => box.tag), ['INPUT', 'DIV', 'OUTPUT'], 'swatch, slider, readout')
+    assert.ok(line[0].right <= line[1].left && line[1].right <= line[2].left, 'left to right')
+    assert.ok(line.every((box) => box.top < line[1].bottom && box.bottom > line[1].top), 'on one line')
+    assert.equal(await p.locator(`${MENU} [data-act="default-color"]`).count(), 0, 'no Default color in the menu')
+    assert.equal(await p.locator(`${MENU} .adjustable-grid-labels-row`).count(), 1)
+    assert.equal(await p.locator(COLOR).getAttribute('title'), 'Color. The default color is set in More settings.')
     assert.deepEqual(await p.locator(`${MENU} .adjustable-grid-labels-menu-title`).allTextContents(), ['Sides', 'Look', 'Row 1, column 1'])
     assert.equal(await p.locator(SIZE).inputValue(), '100')
     assert.equal(await p.locator(`${MENU} [data-readout="size"]`).textContent(), '100%')
@@ -184,7 +189,7 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     }
   })
 
-  it('a color picked in the menu applies at once and survives a reload, Default color unsets it, and the dialog shows it', async () => {
+  it('a color picked in the menu applies at once and survives a reload, the dialog\'s Default color unsets it, and the menu\'s swatch shows that', async () => {
     const page = await p.evaluate(() => window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fill)
     await openMenu(p)
     await p.locator(COLOR).fill('#1565c0')
@@ -195,11 +200,12 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await settle(() => fill(p), 'rgb(21, 101, 192)'), 'rgb(21, 101, 192)')
     await openScriptDialog(p, NAME, DIALOG)
     assert.equal(await p.locator(`${DIALOG} [data-setting="color"]`).inputValue(), '#1565c0')
-    await closeDialogWith(p, 'Cancel', DIALOG)
-    await openMenu(p)
-    await p.locator(`${MENU} [data-act="default-color"]`).click()
+    await p.locator(`${DIALOG} [data-act="default-color"]`).click()
+    await closeDialogWith(p, 'Save', DIALOG)
     assert.equal(await settle(() => fill(p), page), page)
     assert.deepEqual(await savedKeys(p), [])
+    await openMenu(p)
+    assert.notEqual(await p.locator(COLOR).inputValue(), '#1565c0', 'the swatch is back on the page text color')
   })
 
   it('a Save in the dialog shows in the menu when it next opens', async () => {
