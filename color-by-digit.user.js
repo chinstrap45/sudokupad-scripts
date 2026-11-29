@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.22
+// @version      0.27.23
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.22'
+  const VERSION = '0.27.23'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1672,8 +1672,8 @@
 
   // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it.
   // SudokuPad binds button handlers only to buttons present when the controls were built, so a
-  // button added later needs refreshControls. Its onClick is left empty: listenForButton takes every
-  // press before SudokuPad sees it.
+  // button added later needs refreshControls. Its onClick is left empty: the arrow menu's listeners (lib/arrow-menu.js)
+  // take every press before SudokuPad sees it.
   function installButton (framework, app, mode, chips, colorOf) {
     framework.addControlButton({ parent: BOTTOM_ROW, name: 'colorbydigit', title: buttonLabel(mode), content: iconHtml(mode, chips, colorOf), onClick () {} })
     app.refreshControls()
@@ -2484,10 +2484,12 @@
   const MENU_GAP_PX = 12
   // The menu's right edge reaches this far past the button's.
   const MENU_OVERHANG_PX = 8
-  // What a user does inside the menu: a resize that comes while one of these is handled is the menu's own refit, not the window's.
+  // What a user does inside the menu: a resize that comes in the task of one of these events is the menu's own refit, not the window's.
   const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
+  // A field a press must reach unprevented (a slider's drag, a color picker). A checkbox is no field: its press is prevented with the rest of the menu's, so it takes no focus.
+  const MENU_FIELD = 'input:not([type=checkbox])'
 
-  // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id.
+  // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id selector (`#name`).
   // `press` is what a short press on the button proper does; `draw(element)` fills the menu and `act(item)` follows a click on one of its `[data-act]` items;
   // `beforeOpen` runs before each open.
   function arrowMenu ({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {} }) {
@@ -2534,7 +2536,7 @@
       document.body.appendChild(menu)
       draw(menu)
       releaseClaim = claimPress()
-      menu.addEventListener('pointerdown', feature.bind((event) => { held = Boolean(event.target.closest('input')) }))
+      menu.addEventListener('pointerdown', feature.bind((event) => { held = Boolean(event.target.closest(MENU_FIELD)) }))
       // SudokuPad prevents the default of a press that reaches the page, which stops a slider's drag.
       for (const type of ['mousedown', 'pointerdown']) menu.addEventListener(type, feature.bind((event) => event.stopPropagation()))
       place()
@@ -2552,7 +2554,7 @@
       }
       document.addEventListener('mousedown', feature.bind((event) => {
         if (onButtonProper(event)) event.stopPropagation()
-        if (onArrow(event) || onButtonProper(event) || (within(event, menuSelector) && !within(event, 'input'))) event.preventDefault()
+        if (onArrow(event) || onButtonProper(event) || (within(event, menuSelector) && !within(event, MENU_FIELD))) event.preventDefault()
       }), true)
       document.addEventListener('click', feature.bind((event) => {
         if (onArrow(event)) return toggle(event)
@@ -2996,7 +2998,8 @@
     // The default mode is written, not removed as saveRow would: with the key gone, storedMode reads the mode word or auto mode's on/off saved before it.
     savedData.setData(MODE_KEY, next)
     redraw()
-    redrawMenu()
+    // An open menu shows the mode in force: after a tick, and after an Undo or Redo that moved the mode.
+    buttonMenu?.redraw()
   }
 
   const modeHistory = createModeHistory()
@@ -3146,8 +3149,8 @@
   // The menu after a pick, fading out: no longer the open menu, so a click on the arrow or the button opens a new one.
   let leavingMenu = null
   let menuTimer = null
-  // The button's menu, built by listenForButton (lib/arrow-menu.js).
-  let menus = null
+  // The button and its menu (lib/arrow-menu.js), built once the mode's actions are at hand.
+  let buttonMenu = null
 
   const dropLeavingMenu = () => {
     clearTimeout(menuTimer)
@@ -3157,14 +3160,14 @@
   }
   const closeMenu = () => {
     dropLeavingMenu()
-    menus?.close()
+    buttonMenu?.close()
   }
 
   const MENU_BLINK_MS = 60
   function fadeMenu (pickedRow) {
-    if (!menus?.isOpen() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return closeMenu()
+    if (!buttonMenu?.isOpen() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return closeMenu()
     dropLeavingMenu()
-    leavingMenu = menus.release()
+    leavingMenu = buttonMenu.release()
     const leaving = leavingMenu
     pickedRow.style.background = ACTIVE_FILL
     menuTimer = setTimeout(() => {
@@ -3173,15 +3176,10 @@
     }, MENU_BLINK_MS)
   }
 
-  // An open menu shows the mode in force: after a tick, and after an Undo or Redo that moved the mode.
-  function redrawMenu () {
-    menus?.redraw()
-  }
-
   // A tick applies at once, as setMode does for a press, and keeps the menu open; unticking the last ticked box is refused and leaves it ticked.
   function tickBox (app, box) {
     const next = tickedMode(mode, box, !mode[box])
-    if (sameMode(next, mode)) redrawMenu()
+    if (sameMode(next, mode)) buttonMenu?.redraw()
     else setMode(app, next)
   }
 
@@ -3200,7 +3198,7 @@
   }
 
   function listenForButton (app, openEditor) {
-    menus = arrowMenu({
+    buttonMenu = arrowMenu({
       feature: modeButton,
       button: BUTTON,
       arrow: ARROW,
@@ -3224,7 +3222,7 @@
         }
       }
     })
-    menus.listen()
+    buttonMenu.listen()
   }
 
   function saveDialog (app, oldState, draft, next) {

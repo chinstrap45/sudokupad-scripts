@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.4.10
+// @version      0.4.11
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.4.10'
+  const VERSION = '0.4.11'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -477,10 +477,12 @@
   const MENU_GAP_PX = 12
   // The menu's right edge reaches this far past the button's.
   const MENU_OVERHANG_PX = 8
-  // What a user does inside the menu: a resize that comes while one of these is handled is the menu's own refit, not the window's.
+  // What a user does inside the menu: a resize that comes in the task of one of these events is the menu's own refit, not the window's.
   const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
+  // A field a press must reach unprevented (a slider's drag, a color picker). A checkbox is no field: its press is prevented with the rest of the menu's, so it takes no focus.
+  const MENU_FIELD = 'input:not([type=checkbox])'
 
-  // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id.
+  // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id selector (`#name`).
   // `press` is what a short press on the button proper does; `draw(element)` fills the menu and `act(item)` follows a click on one of its `[data-act]` items;
   // `beforeOpen` runs before each open.
   function arrowMenu ({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {} }) {
@@ -527,7 +529,7 @@
       document.body.appendChild(menu)
       draw(menu)
       releaseClaim = claimPress()
-      menu.addEventListener('pointerdown', feature.bind((event) => { held = Boolean(event.target.closest('input')) }))
+      menu.addEventListener('pointerdown', feature.bind((event) => { held = Boolean(event.target.closest(MENU_FIELD)) }))
       // SudokuPad prevents the default of a press that reaches the page, which stops a slider's drag.
       for (const type of ['mousedown', 'pointerdown']) menu.addEventListener(type, feature.bind((event) => event.stopPropagation()))
       place()
@@ -545,7 +547,7 @@
       }
       document.addEventListener('mousedown', feature.bind((event) => {
         if (onButtonProper(event)) event.stopPropagation()
-        if (onArrow(event) || onButtonProper(event) || (within(event, menuSelector) && !within(event, 'input'))) event.preventDefault()
+        if (onArrow(event) || onButtonProper(event) || (within(event, menuSelector) && !within(event, MENU_FIELD))) event.preventDefault()
       }), true)
       document.addEventListener('click', feature.bind((event) => {
         if (onArrow(event)) return toggle(event)
@@ -1831,7 +1833,7 @@
         'app.refreshControls': 'function'
       },
       onSkip: () => {
-        menus.close()
+        buttonMenu.close()
         document.querySelector(BUTTON)?.remove()
       }
     },
@@ -2111,7 +2113,7 @@
     savedSettings = next
     paintLabels()
     syncHover()
-    button.run(() => { showButtonState(); redrawMenu() })
+    button.run(() => { showButtonState(); buttonMenu.redraw() })
   }
 
   // SudokuPad fits the board to what it draws only on its own resize (docs/research/sudokupad-row-col-labels.md), so a change
@@ -2348,8 +2350,6 @@
     if (focused) menu.querySelector(`[data-setting="${focused}"]`)?.focus()
   }
 
-  const redrawMenu = () => menus.redraw()
-
   // Each change saves and draws at once, and the board refits as the dialog's Save does.
   const changeSettings = (changes) => saveAndApply({ ...savedSettings, ...changes })
 
@@ -2358,15 +2358,15 @@
     if (act === 'sides') changeSettings({ sides: Number(sides) })
     else if (act === 'reset') resetPick()
     else if (act === 'pick') {
-      menus.close()
+      buttonMenu.close()
       pick.run(startPick)
     } else {
-      menus.close()
+      buttonMenu.close()
       settingsEntry.run(openDialog)
     }
   }
 
-  const menus = arrowMenu({
+  const buttonMenu = arrowMenu({
     feature: button,
     button: BUTTON,
     arrow: ARROW,
@@ -2432,7 +2432,7 @@
     })
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })
     button.run(() => {
-      installButton(); menus.listen(); listenForMenuControls()
+      installButton(); buttonMenu.listen(); listenForMenuControls()
       // The icon's ink follows Dark Page too, whether or not the labels feature runs.
       let inkWasDark = darkPage()
       new window.MutationObserver(button.bind(() => {

@@ -61,7 +61,7 @@ describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s'
     await p.locator(MENU).waitFor({ state: 'detached' })
   })
 
-  it('a drag of the Size slider that refits the board leaves the menu open, above the button once the press ends', async () => {
+  it('a drag of the Size slider that refits the board leaves the menu open, placed against the button once the press ends', async () => {
     await openArrow(p)
     await p.evaluate(() => {
       window.__refits = 0
@@ -76,7 +76,13 @@ describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s'
     assert.equal(await p.locator(MENU).count(), 1, 'the menu is open while the button is down')
     await p.mouse.up()
     assert.equal(await p.locator(MENU).count(), 1, 'and after it')
-    const above = () => p.evaluate(([menu, button]) => document.querySelector(menu).getBoundingClientRect().bottom <= document.querySelector(button).getBoundingClientRect().top, [MENU, BUTTON])
-    assert.equal(await settle(above, true), true, 'the menu sits above the button where the refit left it')
+    // Where lib/arrow-menu.js places it: its right edge 8px past the button's, kept 4px inside the window.
+    const leftOff = () => p.evaluate(([menu, button]) => {
+      const box = document.querySelector(menu).getBoundingClientRect()
+      const at = document.querySelector(button).getBoundingClientRect()
+      const wanted = Math.min(Math.max(at.right - box.width + 8, 4), window.innerWidth - box.width - 4)
+      return Math.round(Math.abs(box.left - wanted))
+    }, [MENU, BUTTON])
+    assert.equal(await settle(leftOff, 0), 0, 'the menu is placed against the button where the refit left it')
   })
 })

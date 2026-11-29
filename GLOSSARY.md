@@ -241,7 +241,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **label group** — the `<g id="adjustable-grid-labels">` in the board SVG that holds the **labels** and names the **r1c1 cell** in two
   attributes, for other programs to read.
 - **look section** — the **menu**'s one row of Color swatch, Size slider and its percent readout (the dialog has Default color), between the **sides** chips and Pick: each step of the slider draws at once and one change saves.
-- **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens: its **sides** chips, the **look section**, Pick and Reset, and
+- **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens, as does a right click or a hold on the button: its **sides** chips, the **look section**, Pick and Reset, and
   More settings.
 - **outer ring** — the cells of a grid outside its sudoku, such as an 11x11 whose regions cover the inner 9x9.
 - **pick** — the cell a solver clicks, after the **menu**'s Pick, to be the **r1c1 cell**: kept per puzzle as that cell's own row and column in the
