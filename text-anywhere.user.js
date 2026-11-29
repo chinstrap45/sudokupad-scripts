@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.89
+// @version      0.46.91
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.89'
+  const VERSION = '0.46.91'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -3288,6 +3288,8 @@
   // that window has passed with the pointer still; `move` the notes it moves (each with its index and the item as it was at the press), or null; `shift` and `detail`
   // the press's Shift key and click count; and `rectangle`, the selection rectangle's element once a press on no note has dragged.
   let drag = null
+  // Whether a press that Text Anywhere took (a drag or an erase) is still down, until its pointerup or a blur.
+  let pressHeld = false
   // A right-drag in progress: the last point it reached, the points its moves reached since the last frame, and the notes it has touched, which go on its release.
   // The right button's `buttons` bit holds it.
   let erasing = null
@@ -4074,6 +4076,13 @@
     }
   }
 
+  // Notes are off Undo and Redo, and a gesture holds them as they were at the press: an Undo or Redo mid-gesture would take a step off SudokuPad's stack that the player did not mean to (#1308).
+  // The press stays held after Ctrl has switched SudokuPad to Centre and ended the drag, and the tool is then read as stopCellCopy reads it. The key's default is left alone.
+  const isUndoKey = (event) => (event.ctrlKey || event.metaKey) && /^[zy]$/i.test(event.key)
+  function stopUndoInGesture (event) {
+    if (pressHeld && isUndoKey(event) && (Framework.app.prevTool || Framework.app.tool) === TOOL_NAME) event.stopImmediatePropagation()
+  }
+
   const dialogIsOpen = () => document.querySelector('.dialog') !== null
 
   function switchOnT (event) {
@@ -4566,6 +4575,7 @@
         if (notesHidden) return true
         const at = map.toBoard(point)
         erasing = { last: at, pending: [], touched: new Set() }
+        pressHeld = true
         touchAlong(at, at, map)
         return true
       }
@@ -4584,6 +4594,7 @@
       if (start !== -1 && !shift && !selected.includes(start)) select([start])
       const move = start === -1 || shift ? null : selected.map((index) => ({ index, item: puzzleNotes[index] }))
       drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null }
+      pressHeld = true
       return true
     },
     // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
@@ -4717,14 +4728,14 @@
       })
       window.addEventListener('contextmenu', textTool.bind(suppressMenu))
       installColorPickers()
-      window.addEventListener('blur', textTool.bind(() => endGesture()))
+      window.addEventListener('blur', textTool.bind(() => { pressHeld = false; endGesture() }))
       installSliderGuards(`.${SLIDERS_CLASS}`)
       window.addEventListener('pointerdown', textTool.bind(finishTextOnPress), { capture: true })
       window.addEventListener('mousedown', textTool.bind(openNoteOnDoubleClick), { capture: true })
       window.addEventListener('mousedown', textTool.bind(keepNoteFocus), { capture: true })
       // After the slider guards' own release handler, which takes the focus off the slider.
       window.addEventListener('pointerup', textTool.bind(returnFocusToNote), { capture: true })
-      window.addEventListener('pointerup', textTool.bind(() => { pressFinishedText = false; edgeNote = null }), { capture: true })
+      window.addEventListener('pointerup', textTool.bind(() => { pressFinishedText = false; edgeNote = null; pressHeld = false }), { capture: true })
       window.addEventListener('wheel', textTool.bind(scrollNote), { capture: true, passive: false })
       window.addEventListener('mousemove', textTool.bind(resizeMove), { capture: true })
       window.addEventListener('mousemove', textTool.bind((event) => {
@@ -4741,6 +4752,7 @@
       window.addEventListener('mouseup', textTool.bind(endResize), { capture: true })
       for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(keepBoxKeys), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopCellCopy), { capture: true })
+      window.addEventListener('keydown', textTool.bind(stopUndoInGesture), { capture: true })
       window.addEventListener('keydown', textTool.bind(switchOnT), { capture: true })
       window.addEventListener('keyup', textTool.bind(releaseKey), { capture: true })
       window.addEventListener('pagehide', textTool.bind(saveOpenNote))

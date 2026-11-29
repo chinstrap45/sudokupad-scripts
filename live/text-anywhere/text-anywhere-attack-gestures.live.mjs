@@ -7,7 +7,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { settle, stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { finishNote, gridPoint, mouseDrag, typeText, undoDepth } from '../board.mjs'
+import { clickAt, finishNote, gridPoint, mouseDrag, typeText, undoDepth } from '../board.mjs'
 import { assertSliderDragEndsOnHotkey } from '../slider.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from '../all-scripts.mjs'
 import { middleOf } from '../input.mjs'
@@ -132,7 +132,13 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
   })
 
   it('12: a move drag, Ctrl+Z mid-drag, then the mouse-up moves the note once and leaves SudokuPad\'s undo alone', async () => {
+    // A digit gives SudokuPad's undo a step to lose: an Undo that got through would take it off the stack (#1308).
+    await p.click(textAnywhere.DIGIT_BUTTON)
+    await clickAt(p, [0.5, 0.5])
+    await p.keyboard.press('5')
+    await pickText()
     const undoBefore = await undoDepth(p)
+    assert.equal(undoBefore > 0, true, 'SudokuPad has a step to lose')
     const [before] = await noteItems()
     await startMove()
     await p.keyboard.press('Control+z')
