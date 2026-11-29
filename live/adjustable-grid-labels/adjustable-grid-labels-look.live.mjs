@@ -275,7 +275,10 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     await p.setViewportSize({ width: 1200, height: 600 })
     await openMenu(p)
     assert.equal((await onPage()).inside, true, '600 high')
+    // A resize closes the menu, so a window too short for it is set first and the menu opened in it.
+    await p.keyboard.press('Escape')
     await p.setViewportSize({ width: 1200, height: 260 })
+    await openMenu(p)
     assert.deepEqual(await settle(onPage, { inside: true, scrolls: true }), { inside: true, scrolls: true }, 'a window too short for it scrolls the menu')
   })
 })
