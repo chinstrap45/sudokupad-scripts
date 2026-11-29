@@ -1,11 +1,12 @@
 /* global Framework */
 // Live check of Adjustable Grid Labels' Look section: Size and Color in the button's menu (no Bold), the labels following the Size slider on every step of a drag
-// with one saved write per drag, the dialog's draft previewing on the board and going back on Cancel or Escape, the menu on the page at two window heights,
+// with one saved write per drag, the dialog's draft previewing on the board and going back on Cancel or Escape, the menu on the page at three window heights,
 // and a failure in the section costing the menu only.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectWarnings } from '../page.mjs'
-import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { gridPoint } from '../board.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { BUTTON, DIALOG, LABELS, MENU, openMenu, SETTING_KEYS as KEYS } from './adjustable-grid-labels-fixtures.mjs'
@@ -93,13 +94,20 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
   })
 
   it('arrow keys step the slider, each key saves, and the keys do not reach the puzzle', async () => {
+    const selected = () => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => `${c.row},${c.col}`))
+    await p.mouse.click(...await gridPoint(p, [2.5, 2.5]))
+    assert.deepEqual(await settle(selected, ['2,2']), ['2,2'])
     await openMenu(p)
+    await countWrites(p)
     await p.locator(SIZE).focus()
     await p.keyboard.press('ArrowRight')
     assert.equal(await settle(() => fontSize(p), '35.2px'), '35.2px')
+    assert.deepEqual(await settle(() => writes(p), ['AdjustableGridLabels_fontSize']), ['AdjustableGridLabels_fontSize'], 'the key step saved')
     await p.keyboard.press('ArrowRight')
     assert.equal(await settle(() => fontSize(p), '38.4px'), '38.4px', 'the slider kept its focus through the save')
     assert.equal(await p.locator(SIZE).inputValue(), '120')
+    assert.deepEqual(await settle(() => writes(p), ['AdjustableGridLabels_fontSize', 'AdjustableGridLabels_fontSize']), ['AdjustableGridLabels_fontSize', 'AdjustableGridLabels_fontSize'], 'one write per key')
+    assert.deepEqual(await selected(), ['2,2'], 'the arrow keys did not move the selected cell')
   })
 
   it('a color picked in the menu applies at once and survives a reload, Default color unsets it, and the dialog shows it', async () => {
@@ -135,6 +143,9 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     for (const leave of [(page) => closeDialogWith(page, 'Cancel', DIALOG), async (page) => {
       await page.keyboard.press('Escape')
       await page.locator(DIALOG).waitFor({ state: 'detached' })
+    }, async (page) => {
+      await page.evaluate(() => Framework.closeDialog())
+      await page.locator(DIALOG).waitFor({ state: 'detached' })
     }]) {
       await openScriptDialog(p, NAME, DIALOG)
       await p.locator(`${DIALOG} [data-setting="size"]`).fill('180')
@@ -154,6 +165,21 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     await closeDialogWith(p, 'Save', DIALOG)
     assert.equal(await settle(() => fontSize(p), '57.6px'), '57.6px')
     assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_fontSize'])
+  })
+
+  it('with Show labels saved off, Restore defaults previews the labels and Cancel puts the board back as it was', async () => {
+    await p.evaluate(() => Framework.setData('AdjustableGridLabels_show', { v: 0, data: false }))
+    await reloadWith(p, [FILE])
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+    const viewBox = () => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox'))
+    const before = await settle(viewBox, await viewBox())
+    await openScriptDialog(p, NAME, DIALOG)
+    await dialogButton(p, 'Restore defaults').click()
+    assert.equal(await settle(() => p.locator(LABELS).count(), 36), 36, 'the preview draws the labels')
+    assert.notEqual(await settle(viewBox, await viewBox()), before, 'and the board fits round them')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.equal(await settle(() => p.locator(LABELS).count(), 0), 0)
+    assert.equal(await settle(viewBox, before), before, 'the board is fitted as it was')
   })
 
   it('the menu is wholly on the page at the harness window and in a window 600 high, scrolling inside itself when it must', async () => {
@@ -186,6 +212,8 @@ describe('Adjustable Grid Labels with a failing Look section', () => {
       assert.equal(await p.locator(BUTTON).count(), 0)
       assert.deepEqual(errors, [])
       assert.equal(await p.locator(LABELS).count(), 36)
+      await openScriptDialog(p, NAME, DIALOG)
+      await closeDialogWith(p, 'Cancel', DIALOG)
     } finally {
       await context.close()
     }

@@ -9,7 +9,7 @@ the guard and its notice bar, is in [What every script shares](shared.md).
 Adjustable Grid Labels draws a number beside every row and column of the grid, on all four sides, in a group of its own in the
 board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its button in SudokuPad's
 bottom row turns the labels on and off, and its corner arrow opens a menu that picks the sides and moves label 1 to a cell of the
-solver's choice, and whose Look section sets Size and Color (see "The button and its menu" and "The pick"). Its settings dialog is for how the labels look.
+solver's choice, and whose Look section sets Size (the dialog's Font size) and Color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, and the hover highlight.
 
 ## Where label 1 sits
 

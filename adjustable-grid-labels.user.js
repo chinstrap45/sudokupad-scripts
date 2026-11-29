@@ -1354,12 +1354,12 @@
   const MENU_COLOR_ID = `${CLASS_PREFIX}menu-color`
 
   const ROW_CLASS = `${CLASS_PREFIX}row`
-  // The Font size and Color rows, which the dialog and the menu's Look section both build, so a step or a color rule is written once.
+  // The Size and Color rows, written once; the color's readout is the dialog's only.
   const sizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
     `<input type="range" id="${id}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
   // The button is the one way to unset the color: a color input has no empty value.
-  const colorRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Color</label>` +
-    `<input type="color" id="${id}" data-setting="color"><output data-readout="color"></output><button type="button" data-act="default-color">Default color</button></div>`
+  const colorRow = (id, readout) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Color</label>` +
+    `<input type="color" id="${id}" data-setting="color">${readout ? '<output data-readout="color"></output>' : ''}<button type="button" data-act="default-color">Default color</button></div>`
 
   // The menu's sections: the sides as chips (a filled one is on), Size and Color, the pick, and the way to the settings dialog. Pick and Reset move the
   // labels, so they are off while the labels are, or the pick is. `more` is false when the settings dialog is off.
@@ -1367,7 +1367,7 @@
     const chip = (side) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="side" data-side="${side}" aria-pressed="${sides[side]}">${SIDE_NAMES[side]}</button>`
     const off = show && !pickOff ? '' : ' disabled'
     return `<div class="${CLASS_PREFIX}menu-title">Sides</div><div class="${CLASS_PREFIX}chips">${SIDES.map(chip).join('')}</div>` +
-      `<div class="${CLASS_PREFIX}menu-title">Look</div>${sizeRow(MENU_SIZE_ID, 'Size')}${colorRow(MENU_COLOR_ID)}` +
+      `<div class="${CLASS_PREFIX}menu-title">Look</div>${sizeRow(MENU_SIZE_ID, 'Size')}${colorRow(MENU_COLOR_ID, false)}` +
       `<div class="${CLASS_PREFIX}menu-title">Row 1, column 1</div>` +
       `<div class="${CLASS_PREFIX}pair"><button type="button" class="${CLASS_PREFIX}strong" data-act="pick"${off}>Pick</button><button type="button" data-act="reset"${off}>Reset</button></div>` +
       (more ? `<button type="button" class="${CLASS_PREFIX}more" data-act="more">More settings…</button>` : '')
@@ -1627,25 +1627,31 @@
   }
 
   function paintLabels () {
+    // Labels that were drawn and no longer are leave the board fitted around them: a draw refits for its own change, hiding draws nothing.
+    const wasDrawn = Boolean(document.getElementById(GROUP_ID))
     labels.run(() => {
       if (!settings.show) return removeLabels()
       writeStyle(STYLE_ID, buildCss(settings, darkPage()))
       // A puzzle not loaded yet has no `currentPuzzle`; its `progressloaded` draws.
       if (app.puzzle.currentPuzzle) draw()
     })
+    if (wasDrawn && !settings.show) refitBoard()
   }
 
   // The labels as `next` would have them, nothing saved: each step of a drag, and a dialog's draft. Painting `savedSettings` again undoes it.
   function previewSettings (next) {
     settings = next
     paintLabels()
+    syncHover()
   }
+
+  const syncHover = () => hover.run(() => (settings.show && settings.highlight && !labels.off ? startHover() : stopHover()))
 
   function applySettings (next) {
     settings = next
     savedSettings = next
     paintLabels()
-    hover.run(() => (settings.show && settings.highlight && !labels.off ? startHover() : stopHover()))
+    syncHover()
     button.run(() => { showButtonState(); redrawMenu() })
   }
 
@@ -1753,14 +1759,11 @@
   })
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
-  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID) + checkbox('bold', 'Bold') + checkbox('highlight', 'Highlight on hover')
+  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, true) + checkbox('bold', 'Bold') + checkbox('highlight', 'Highlight on hover')
 
-  // A draw refits the board when the labels' extent changes (fitIfReaching); hiding them draws nothing, so that one change asks for the refit itself.
   function saveAndApply (next) {
-    const hides = savedSettings.show && !next.show
     saveSettings(savedStore, next)
     applySettings(next)
-    if (hides) refitBoard()
   }
 
   function openDialog () {
@@ -1831,19 +1834,20 @@
     }))
   }
 
-  // Size and Color in the dialog and in the menu: what the control shows for `values`, and the value an edit of it gives.
+  // What a Size or Color control shows for `values`; a menu's Color has no readout.
   function drawControl (root, name, values) {
     const field = root.querySelector(`[data-setting="${name}"]`)
     const readout = root.querySelector(`[data-readout="${name}"]`)
     if (name === 'size') {
       field.value = String(values.size)
       readout.textContent = `${values.size}%`
-    } else {
+    } else if (name === 'color') {
       field.value = values.color || pageTextColor()
-      readout.textContent = values.color || 'page text color'
+      if (readout) readout.textContent = values.color || 'page text color'
       root.querySelector('[data-act="default-color"]').disabled = !values.color
     }
   }
+  // The value an edit of a control gives: the slider's number, a color's text, a checkbox's state.
   const controlValue = (target) => (target.dataset.setting === 'size' ? Number(target.value) : target.dataset.setting === 'color' ? target.value : target.checked)
 
   // The color input shows the page's text color while none is chosen: what the labels compute to.
@@ -1876,7 +1880,6 @@
     `${MENU} .${CLASS_PREFIX}row-name { flex: none; width: 3.2em; margin: 0; font: inherit; color: inherit; }`,
     `${MENU} .${ROW_CLASS} input[type=range] { flex: none; width: 110px; margin: 0; }`,
     `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; }`,
-    `${MENU} .${ROW_CLASS} output[data-readout="color"] { display: none; }`,
     `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 36px; height: 26px; margin: 0; padding: 0; cursor: pointer; }`,
     // SudokuPad sets a button's height itself, as it does the dialog's.
     `${MENU} .${ROW_CLASS} button { height: 28px !important; min-height: 0; padding: 0 10px; font-size: 13px; line-height: 26px; }`,
@@ -1964,7 +1967,7 @@
     const onResize = button.bind(() => { if (!held) placeMenu() })
     menu.addEventListener('pointerdown', onPress)
     // SudokuPad prevents the default of a press that reaches the page, which stops a slider's drag.
-    for (const type of ['mousedown', 'pointerdown']) menu.addEventListener(type, (event) => event.stopPropagation())
+    for (const type of ['mousedown', 'pointerdown']) menu.addEventListener(type, button.bind((event) => event.stopPropagation()))
     PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, onRelease, true))
     // The window loses focus to a color input's own picker, which is not leaving the menu.
     const onBlur = button.bind(() => { if (document.activeElement?.type !== 'color' || !menu.contains(document.activeElement)) closeMenu() })

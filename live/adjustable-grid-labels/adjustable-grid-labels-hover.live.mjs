@@ -204,6 +204,18 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'on is the default, so no key')
     })
 
+    it('the box previews: unticked, the band is gone before Save, and Cancel brings it back', async () => {
+      await hoverCell(p, 2, 3)
+      await bandsAre(p, 4)
+      await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+      await p.locator(`${DIALOG} [data-setting="highlight"]`).uncheck()
+      await bandsAre(p, 0)
+      await closeDialogWith(p, 'Cancel', DIALOG)
+      await hoverCell(p, 4, 4)
+      assert.equal((await bandsAre(p, 4)).length, 4)
+      assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'nothing was saved')
+    })
+
     it('Restore defaults turns it back on, and Cancel leaves it as saved', async () => {
       await setHighlight(false)
       await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
