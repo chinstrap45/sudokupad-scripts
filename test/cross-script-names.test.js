@@ -40,3 +40,8 @@ test('Adjustable Grid Labels reads Dark Page\'s page color variable by the name 
 test('Dark Page keeps its button borders off the Text Anywhere tool by the tool name Text Anywhere registers', () => {
   assert.ok(darkCss.includes(`:not(.tool-${textAnywhere.TOOL_NAME})`), `no :not(.tool-${textAnywhere.TOOL_NAME}) in Dark Page's CSS`)
 })
+
+test('Adjustable Grid Labels\' icon numbers on a dark page are Dark Page\'s button face', () => {
+  const darkSource = require('node:fs').readFileSync(require.resolve('../dark-page.user.js'), 'utf8')
+  assert.equal(darkSource.match(/const BUTTON_BG = '(#[0-9a-f]{6})'/)[1], adjustableGridLabels.ICON_INK_ON_DARK)
+})
