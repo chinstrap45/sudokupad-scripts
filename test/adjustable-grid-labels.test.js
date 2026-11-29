@@ -478,8 +478,8 @@ test('drawnReach: a box with no thickness still counts, the furthest box on each
   assert.deepEqual(drawnReach(boxes, grid, 10), { top: 8, bottom: 10, left: 5, right: 15 })
 })
 
-// The hover band: on every side that is on, a rounded box in the label band, a cell long less 2/30 of the band's depth at each end and the band's depth
-// less 3/30 of it on each side (Penpa Edit's proportions), so the numbers in the band keep their place.
+// The hover band: on every side that is on, a square box filling the label band's whole cell: the cell's whole length along the side and the band's whole
+// depth across it, with no inset and no radius.
 const hoverFor = (cell, sides, reach) => hoverBands(cell, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach))
 const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} is not ${expected}`)

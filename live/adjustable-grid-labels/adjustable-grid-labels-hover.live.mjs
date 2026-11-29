@@ -58,17 +58,21 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
         else assert.ok(within(b.y, b.height, 2), `${b.side} band is in row 2: ${b.y}`)
       }
       // The whole cell along the side and the whole label band across it, square: no inset, no rounding.
-      const full = (rounded, length) => Math.abs(rounded - length) < 1e-6
+      const full = (actual, length) => Math.abs(actual - length) < 1e-6
       for (const b of found) assert.ok(full(b.side === 'top' || b.side === 'bottom' ? b.width : b.height, size), `${b.side} band is a whole cell long`)
       const rects = await p.locator(BANDS).evaluateAll((list) => list.map((rect) => [rect.getAttribute('rx'), rect.getAttribute('ry')]))
       assert.deepEqual(rects, rects.map(() => [null, null]), 'square corners')
       const labelBands = await p.evaluate((id) => [...document.getElementById(id).querySelectorAll('rect:not(.adjustable-grid-labels-band)')].map((rect) => [rect.getAttribute('x'), rect.getAttribute('y'), rect.getAttribute('width'), rect.getAttribute('height')].map(Number)), GROUP_ID)
       const across = (box, side) => (side === 'top' || side === 'bottom' ? [box.y, box.height] : [box.x, box.width])
+      const bandBoxes = labelBands.map(([x, y, width, height]) => ({ x, y, width, height }))
       for (const b of found) {
-        const [from, depth] = across(b, b.side)
-        const bandBoxes = labelBands.map(([x, y, width, height]) => ({ x, y, width, height }))
-        assert.ok(bandBoxes.some((box) => across(box, b.side).every((v, i) => Math.abs(v - [from, depth][i]) < 1e-6)), `${b.side} band is a label band's whole depth`)
+        const depth = across(b, b.side)
+        assert.ok(bandBoxes.some((box) => across(box, b.side).every((v, i) => full(v, depth[i]))), `${b.side} band is a label band's whole depth`)
       }
+      await hoverCell(p, 5, 6)
+      const moved = await readUntil(() => bands(p), (list) => list.length === 4 && list.find((b) => b.side === 'top').x !== found.find((b) => b.side === 'top').x)
+      assert.ok(full(moved.find((b) => b.side === 'top').x - found.find((b) => b.side === 'top').x, 3 * size))
+      assert.ok(full(moved.find((b) => b.side === 'left').y - found.find((b) => b.side === 'left').y, 3 * size))
     })
 
     it('the bands are drawn above the label band and behind the numbers, in the labels\' own group, and take no pointer', async () => {
@@ -105,7 +109,7 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       await p.mouse.up()
       const selected = await readUntil(() => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => `${c.row},${c.col}`)), (list) => list.length === 1)
       assert.deepEqual(selected, ['1,2'])
-      assert.equal((await bandsAre(p, 4)).length, 4)
+      await bandsAre(p, 4)
     })
 
     it('leaving the page clears the band, and a pointer over something on top of the grid, a dialog say, shows none', async () => {
@@ -124,6 +128,16 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       await p.mouse.move(x, y)
       await p.mouse.move(x + 5, y + 5)
       assert.equal(await p.locator(BANDS).count(), 0, 'no band under a cover')
+    })
+
+    it('a press whose release never comes ends its hold at the next move with no button down', async () => {
+      await hoverCell(p, 4, 4)
+      await bandsAre(p, 4)
+      const [x, y] = await gridPoint(p, [4.5, 4.5])
+      await p.evaluate(([cx, cy]) => document.elementFromPoint(cx, cy).dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, clientX: cx, clientY: cy, pointerType: 'mouse', buttons: 2 })), [x, y])
+      await bandsAre(p, 0)
+      await hoverCell(p, 4, 5)
+      await bandsAre(p, 4)
     })
 
     it('a drag across cells selects them as before and draws no band at any point, and the band is on the cell under the pointer after release', async () => {

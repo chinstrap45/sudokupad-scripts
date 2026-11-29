@@ -1618,6 +1618,8 @@
   const HOVER_FILL = 'rgba(17, 24, 39, 0.1)'
   const HOVER_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.2)'
   let hovered = null
+  // A mouse button held down from a press on the board: no band while it is, so drawing, shading or dragging a selection does not make the band jump.
+  let held = false
 
   function paintBands () {
     const group = document.getElementById(GROUP_ID)
@@ -1636,23 +1638,22 @@
     }))
   }
 
-  // A mouse button held down from a press on the board: no band while it is, so drawing, shading or dragging a selection does not make the band jump.
-  let held = false
   const moveHover = (cell) => {
     if (cell?.row === hovered?.row && cell?.col === hovered?.col) return
     hovered = cell
     paintBands()
   }
   const overBoard = (event) => Framework.app.svgRenderer.getElem().contains(event.target)
-  // The pointer over the board puts the band on its cell, unless a button is held; leaving the board ends the hold, as a release does.
+  // The pointer over the board puts the band on its cell, unless a button is held. A move off the board, or with no button down (a press whose release never
+  // came, as a right click that opened a context menu), ends the hold.
   const onMove = (event) => {
-    if (!overBoard(event)) held = false
-    moveHover(overBoard(event) ? cellUnder(event) : null)
+    const inside = overBoard(event)
+    if (!inside || !event.buttons) held = false
+    moveHover(inside ? cellUnder(event) : null)
   }
-  // A release or a cancel brings the band back at once on the cell under the pointer, with no move.
-  const release = (event) => {
+  // A release or a cancel brings the band back at once on the cell under the pointer, which the moves of the hold kept up to date.
+  const release = () => {
     held = false
-    hovered = overBoard(event) ? cellUnder(event) : null
     paintBands()
   }
   // The listeners only read the pointer: nothing is stopped, prevented or claimed, so a press goes where it went before.
