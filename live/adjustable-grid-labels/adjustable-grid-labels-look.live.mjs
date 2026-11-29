@@ -58,17 +58,32 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await p.locator(`${MENU} [data-setting="bold"], ${MENU} [data-setting="highlight"]`).count(), 0)
   })
 
-  it('the menu\'s Size slider has the same color as the dialog\'s Font size slider', async () => {
-    const accent = (selector) => p.locator(selector).evaluate((input) => window.getComputedStyle(input).accentColor)
+  it('the menu\'s Size slider is the shared panel slider: the wedge track, the white ringed thumb and no row of its own beyond the panel\'s', async () => {
     await openMenu(p)
-    const menu = await accent(SIZE)
-    await p.keyboard.press('Escape')
-    await p.locator(MENU).waitFor({ state: 'detached' })
-    await openScriptDialog(p, NAME, DIALOG)
-    const dialog = await accent(`${DIALOG} [data-setting="size"]`)
-    await closeDialogWith(p, 'Cancel', DIALOG)
-    assert.notEqual(dialog, 'auto', 'the dialog\'s slider is colored')
-    assert.equal(menu, dialog)
+    const look = await p.locator(SIZE).evaluate((input) => {
+      const rem = Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize)
+      const track = window.getComputedStyle(input, '::-webkit-slider-runnable-track')
+      const thumb = window.getComputedStyle(input, '::-webkit-slider-thumb')
+      return { rem, trackPicture: track.backgroundImage, thumbWidth: thumb.width, thumbRing: thumb.borderTopColor, thumbFace: thumb.backgroundColor, tab: input.getAttribute('tabindex'), row: input.parentElement.className }
+    })
+    assert.match(look.trackPicture, /^url\("data:image\/svg\+xml,/, 'the wedge, as Text Anywhere\'s Size')
+    assert.equal(look.thumbWidth, `${1.1 * look.rem}px`)
+    assert.equal(look.thumbRing, 'rgb(106, 27, 154)')
+    assert.equal(look.thumbFace, 'rgb(255, 255, 255)')
+    assert.equal(look.tab, '-1')
+    assert.match(look.row, /menu-slider/)
+  })
+
+  it('after a drag of the Size slider the focus is back on the page, and nothing on the board is selected by it', async () => {
+    await openMenu(p)
+    const box = await p.locator(SIZE).boundingBox()
+    await p.mouse.move(box.x + 8 + (box.width - 16) / 3, box.y + box.height / 2)
+    await p.mouse.down()
+    await p.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 6 })
+    await p.mouse.up()
+    assert.equal(await settle(() => p.evaluate(() => document.activeElement === document.body), true), true, 'no slider keeps the focus')
+    assert.deepEqual(await p.evaluate(() => Framework.app.puzzle.selectedCells.length), 0)
+    assert.equal(await p.evaluate(() => String(window.getSelection())), '')
   })
 
   it('the labels follow the slider on every step before release, and one change saves once', async () => {

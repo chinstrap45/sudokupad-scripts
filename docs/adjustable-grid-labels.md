@@ -109,11 +109,13 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   on the other saves the choice
   and draws at once, and the board refits, with no Save. The menu stays open. No path shows a single side, three sides, or the
   bottom or right alone.
-- The menu's **Look** section, between Sides and Row 1, column 1, has **Size** (a slider with the dialog's steps, 50 to 200% by 10, and its
-  readout) and **Color** (the swatch and **Default color**), built by the same row builders as the dialog's, with no Bold control. Each
-  step of the slider draws the labels at once and refits the board; the value is saved once, when the drag ends or on a key step (the
-  slider keeps its focus). A color saves when the picker's choice changes. The menu stops a press and a key inside it from reaching
-  SudokuPad, which would stop the slider's drag and its arrow-key steps. The menu is at most the window's height less 8px and scrolls inside
+- The menu's **Look** section, between Sides and Row 1, column 1, has **Size** (the pen panel's slider, `lib/panel.js`: the wedge track and the white
+  ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 50 to 200% by 10, and its readout) and **Color** (the swatch
+  and **Default color**), with no Bold control. Each step of the slider draws the labels at once and refits the board; the value is saved once, when the
+  drag ends. The panel's guards apply: a drag works although SudokuPad cancels mouse moves, reaches nothing else on the page, and the focus goes back to
+  the page when the pointer is released, so the digit keys reach the puzzle; the slider is out of the tab order, as the panel's are. A color saves when
+  the picker's choice changes. The menu stops a press and a key inside it from reaching SudokuPad, which would stop the slider's drag. The dialog's
+  Font size stays the shared dialog's slider. The menu is at most the window's height less 8px and scrolls inside
   itself past that, so it is never off the page. A throw in the Look section takes the button and its menu away, as any throw in the menu does.
 - **Pick** and **Reset** (Row 1, column 1) are the pick's own (see "The pick"); both are disabled while Show labels is off or the `pick`
   feature is. **More settings…** closes the menu and opens the settings dialog.
