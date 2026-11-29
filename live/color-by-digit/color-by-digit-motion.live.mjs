@@ -135,6 +135,14 @@ describe('the profile menu\'s fade after a pick, injected after Start Puzzle', {
     assert.deepEqual((await reachedBody(p)).filter((t) => t === 'click'), ['click'])
   })
 
+  it('the trap ends at the press\'s own release: a click a key makes after it is not cancelled', async () => {
+    await openMenuOn(p)
+    await p.mouse.click(5, 5)
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0))) // the trap ends one task after the release
+    assert.equal(await clickOnBody(p), false)
+  })
+
   it('the swallowed click is cancelled, and a right press leaves its click alone', async () => {
     await openMenuOn(p)
     await pressOnBody(p, 0)
