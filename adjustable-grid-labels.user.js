@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.4.0
+// @version      0.4.1
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.4.0'
+  const VERSION = '0.4.1'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1252,21 +1252,12 @@
     return { x: 0 - from('left'), y: 0 - from('top'), width: from('left') + cols * cellSize + from('right'), height: from('top') + rows * cellSize + from('bottom') }
   }
 
-  // The hover band's proportions are Penpa Edit's, whose 30px label band has it 2px off each end of its cell, 3px off each side and a 4px radius.
-  const BAND_END_INSET = 2 / 30
-  const BAND_SIDE_INSET = 3 / 30
-  const BAND_RADIUS = 4 / 30
-
-  // The band behind each of the hovered cell's row and column labels, as `{ side, x, y, width, height, radius }` in board units, on each side of `bands`
-  // (`bandRects`' output, so only the sides that are on): the cell's length of the label band less the end inset, and the label band's depth less the side inset.
+  // The band behind each of the hovered cell's row and column labels, as `{ side, x, y, width, height }` in board units, on each side of `bands`
+  // (`bandRects`' output, so only the sides that are on): the whole cell along the side and the label band's whole depth across it, with square corners.
   function hoverBands (cell, cellSize, bands) {
     return bands.map(({ side, x, y, width, height }) => {
       const horizontal = side === 'top' || side === 'bottom'
-      const depth = horizontal ? height : width
-      const [end, inset] = [BAND_END_INSET * depth, BAND_SIDE_INSET * depth]
-      const [from, length] = [(horizontal ? cell.col : cell.row) * cellSize + end, cellSize - 2 * end]
-      const box = horizontal ? { x: from, y: y + inset, width: length, height: depth - 2 * inset } : { x: x + inset, y: from, width: depth - 2 * inset, height: length }
-      return { side, ...box, radius: BAND_RADIUS * depth }
+      return horizontal ? { side, x: cell.col * cellSize, y, width: cellSize, height } : { side, x, y: cell.row * cellSize, width, height: cellSize }
     })
   }
 
@@ -1624,8 +1615,8 @@
 
   // The hover band: the pointer's cell on the board, and the bands behind that cell's labels, in the labels' own group above the label band and below the numbers.
   const BAND_CLASS = `${CLASS_PREFIX}band`
-  const HOVER_FILL = 'rgba(17, 24, 39, 0.2)'
-  const HOVER_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.3)'
+  const HOVER_FILL = 'rgba(17, 24, 39, 0.1)'
+  const HOVER_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.2)'
   let hovered = null
 
   function paintBands () {
@@ -1633,33 +1624,54 @@
     if (!group) return
     group.querySelectorAll(`.${BAND_CLASS}`).forEach((band) => band.remove())
     const firstNumber = group.querySelector('text')
-    if (!hovered || !firstNumber) return
+    if (!hovered || held || !firstNumber) return
     const fill = darkPage() ? HOVER_FILL_DARK_PAGE : HOVER_FILL
-    firstNumber.before(...hoverBands(hovered, Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height, radius }) => {
+    firstNumber.before(...hoverBands(hovered, Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
       const band = document.createElementNS(SVG_NS, 'rect')
       band.setAttribute('class', BAND_CLASS)
-      for (const [name, value] of Object.entries({ x, y, width, height, rx: radius, ry: radius })) band.setAttribute(name, value)
+      for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, value)
       band.style.fill = fill
       band.style.pointerEvents = 'none'
       return band
     }))
   }
 
+  // A mouse button held down from a press on the board: no band while it is, so drawing, shading or dragging a selection does not make the band jump.
+  let held = false
   const moveHover = (cell) => {
     if (cell?.row === hovered?.row && cell?.col === hovered?.col) return
     hovered = cell
     paintBands()
   }
-  // Both listeners only read the pointer: nothing is stopped, prevented or claimed, so a press goes where it went before.
-  const onHoverMove = hover.bind((event) => moveHover(Framework.app.svgRenderer.getElem().contains(event.target) ? cellUnder(event) : null), () => stopHover())
-  const onHoverOut = hover.bind((event) => { if (!event.relatedTarget) moveHover(null) }, () => stopHover())
-  const HOVER_LISTENERS = [['pointermove', onHoverMove], ['pointerout', onHoverOut]]
+  const overBoard = (event) => Framework.app.svgRenderer.getElem().contains(event.target)
+  // The pointer over the board puts the band on its cell, unless a button is held; leaving the board ends the hold, as a release does.
+  const onMove = (event) => {
+    if (!overBoard(event)) held = false
+    moveHover(overBoard(event) ? cellUnder(event) : null)
+  }
+  // A release or a cancel brings the band back at once on the cell under the pointer, with no move.
+  const release = (event) => {
+    held = false
+    hovered = overBoard(event) ? cellUnder(event) : null
+    paintBands()
+  }
+  // The listeners only read the pointer: nothing is stopped, prevented or claimed, so a press goes where it went before.
+  const onHoverMove = hover.bind(onMove, () => stopHover())
+  const onHoverOut = hover.bind((event) => { if (!event.relatedTarget) { held = false; moveHover(null) } }, () => stopHover())
+  const onHoverDown = hover.bind((event) => {
+    if (event.pointerType !== 'mouse' || !overBoard(event)) return
+    held = true
+    paintBands()
+  }, () => stopHover())
+  const onHoverUp = hover.bind(release, () => stopHover())
+  const HOVER_LISTENERS = [['pointermove', onHoverMove], ['pointerout', onHoverOut], ['pointerdown', onHoverDown], ['pointerup', onHoverUp], ['pointercancel', onHoverUp]]
   const HOVER_OPTIONS = { capture: true, passive: true }
   // Added with the labels and removed with them, so none runs while they are off.
   const startHover = () => HOVER_LISTENERS.forEach(([type, listener]) => window.addEventListener(type, listener, HOVER_OPTIONS))
   function stopHover () {
     HOVER_LISTENERS.forEach(([type, listener]) => window.removeEventListener(type, listener, HOVER_OPTIONS))
     hovered = null
+    held = false
     paintBands()
   }
 

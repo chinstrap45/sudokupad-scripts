@@ -68,14 +68,17 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   It is a hole in the background and not a shape reaching past the board because SudokuPad fits the board to everything its SVG
   draws: a frame past the
   board's edge shrank the board to a dot. The rect lies inside the extent the fit already reads. A normal page has no frame.
-- **Hover band**: while the pointer is over a cell, a rounded band sits behind that cell's row and column numbers on every side that is on:
-  `rgba(17, 24, 39, .20)` on the light band, `rgba(255, 255, 255, .30)` on the dark frame (Dark Page, by the test the frame uses).
-  It is the
-  label band's depth less 3/30 of it each side, the cell's length less 2/30 of the depth at each end, with a 4/30 radius: Penpa Edit's
-  proportions. It is a `rect` in the label group above the label band and below the numbers, so they keep their color and weight, and it
-  takes no pointer. It follows the pointer only, never the selected cell, and shows in pick mode. It is cleared when the pointer is off the
-  grid, off the board or leaves the page, and with Show labels off. Two window listeners in the capture phase, `pointermove` and
-  `pointerout`, only read the pointer and stop nothing; they are on while the labels show and off otherwise.
+- **Hover band**: while the pointer is over a cell, a square band sits behind that cell's row and column numbers on every side that is on:
+  `rgba(17, 24, 39, .10)` on the light band, `rgba(255, 255, 255, .20)` on the dark frame (Dark Page, by the test the frame uses).
+  It is the whole cell along the side (a column's width on the top and bottom, a row's height on the left and right) and the label
+  band's whole depth across it: no inset and no corner radius, as in Penpa Edit. It is a `rect` in the label group above the label band
+  and below the numbers, so they keep their color and weight, and it takes no pointer. It follows the pointer only, never the selected
+  cell, and shows in pick mode. It is cleared when the pointer is off the grid, off the board or leaves the page, and with Show labels off.
+  **No band while a mouse button is held**: from a mouse `pointerdown` on the board until its `pointerup`, a `pointercancel` or the pointer
+  leaving the board, no label carries it, so drawing a line, shading or dragging a selection does not make it jump from label to label.
+  On release it comes back at once on the cell under the pointer, without a move, with no delay and no fade. Five window listeners in the
+  capture phase, `pointermove`, `pointerout`, `pointerdown`, `pointerup` and `pointercancel`, only read the pointer and stop nothing; they
+  are on while the labels show and off otherwise.
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels
