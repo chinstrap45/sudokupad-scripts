@@ -462,10 +462,10 @@ const DETAIL_CONTENT = [
       'The button A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and the right, column numbers along the top and the bottom.',
       'Sides The small arrow on the button\'s corner opens a menu, and so does a right click on the button or a hold on it. Its 2 sides chip puts the numbers on the top and the left only, and 4 sides on all four, at once.',
       'Pick row 1, column 1 Press Pick in the menu, then click a cell: it becomes row 1, column 1, and the numbers before it read 0, -1 and so on. Esc or a click elsewhere cancels. Reset puts 1 back where SudokuPad does.',
-      'How they look The menu\'s Look section has a size slider and a color swatch, and the numbers follow the slider as you drag it. More settings in the menu opens a dialog for Font size, Color, Bold and Highlight on hover. The numbers sit on a light band whose sides join at the corners, or, on Dark Page, on one frame in the page\'s own color.',
-      'Hover band With the pointer over a cell, a soft band sits behind that cell\'s row and column numbers on every side that shows them. The dialog\'s Highlight on hover turns it off.'
+      'How they look The menu\'s Look section has a size slider and a color swatch, and the numbers follow the slider as you drag it. More settings in the menu opens a dialog for Font size, Color, Bold and Highlight selected rows and columns. The numbers sit on a light band whose sides join at the corners, or, on Dark Page, on one frame in the page\'s own color.',
+      'Selected rows and columns A soft band sits behind the row and column numbers of every selected cell, on every side that shows them, and it never follows the mouse. With the pen, which selects nothing, it marks the last cell you pressed, both cells of an edge or the four of a corner. The dialog\'s Highlight selected rows and columns turns it off.'
     ],
-    leadIns: ['The button', 'Sides', 'Pick row 1, column 1', 'How they look', 'Hover band']
+    leadIns: ['The button', 'Sides', 'Pick row 1, column 1', 'How they look', 'Selected rows and columns']
   }
 ]
 

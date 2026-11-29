@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -172,7 +172,7 @@ test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s o
   assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
 })
 
-test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on and the hover highlight on', () => {
+test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on and the selection highlight on', () => {
   assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true, highlight: true })
   assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
   assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 2rem;/)
@@ -197,7 +197,19 @@ test('the color and Bold are kept under their own keys, an unset color and a bol
   assert.deepEqual(store.data, {})
 })
 
-test('Highlight on hover is kept under its own key, off as a saved false and on as no key, and a malformed value reads as on', () => {
+test('the dialog names the highlight "Highlight selected rows and columns"', () => {
+  assert.equal(OPTION_NAMES.highlight, 'Highlight selected rows and columns')
+  assert.equal(OPTION_NAMES.bold, 'Bold')
+})
+
+test('a saved Highlight on hover carries over to the selection highlight, off staying off and on staying on, and the other settings are kept', () => {
+  const saved = { AdjustableGridLabels_highlight: { v: 0, data: false }, AdjustableGridLabels_sides: { v: 0, data: 2 }, AdjustableGridLabels_fontSize: { v: 0, data: 130 } }
+  assert.deepEqual(readSettings(fakeStore(saved)), { ...DEFAULT_SETTINGS, highlight: false, sides: 2, size: 130 })
+  assert.equal(readSettings(fakeStore({ AdjustableGridLabels_highlight: { v: 0, data: true } })).highlight, true)
+  assert.equal(readSettings(fakeStore()).highlight, true)
+})
+
+test('Highlight selected rows and columns is kept under its own key, off as a saved false and on as no key, and a malformed value reads as on', () => {
   const store = fakeStore()
   saveSettings(store, { ...DEFAULT_SETTINGS, highlight: false })
   assert.deepEqual(store.data, { AdjustableGridLabels_highlight: { v: 0, data: false } })
@@ -355,22 +367,28 @@ test('the label group\'s id and its r1c1 attributes, which the stream rig reads,
 
 test('a SudokuPad with no getMinMaxRC turns the labels off, and only them', () => {
   const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {} } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [] } } })], [['app.puzzle.getMinMaxRC', ['labels']]])
 })
 
 test('a SudokuPad with no removeData turns the settings and the pick off, and leaves the labels on', () => {
   const Framework = { getData () {}, setData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.removeData', ['settings', 'pick', 'button']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.removeData', ['settings', 'pick', 'button']]])
 })
 
 test('a SudokuPad with no showDialog turns the settings off, and only them', () => {
   const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.showDialog', ['settings']]])
 })
 
 test('a SudokuPad with no addControlButton turns the button off, and only it', () => {
   const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
-  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, puzzle: { on () {}, getMinMaxRC () {} } } })], [['Framework.addControlButton', ['button']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, selectedCells: [], getMinMaxRC () {} } } })], [['Framework.addControlButton', ['button']]])
+})
+
+test('a SudokuPad whose puzzle has no off, or no selectedCells, turns the selection highlight off, and only it', () => {
+  const Framework = { getData () {}, setData () {}, removeData () {}, addSetting () {}, addControlButton () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {}, constructor: { CellSize: 64 } } } }
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, selectedCells: [], getMinMaxRC () {} } } })], [['app.puzzle.off', ['highlight']]])
+  assert.deepEqual([...lackingInternals(FEATURES, { Framework, app: { refreshControls () {}, on () {}, off () {}, puzzle: { on () {}, off () {}, getMinMaxRC () {} } } })], [['app.puzzle.selectedCells', ['highlight']]])
 })
 
 const RANGE = [[1, 1], [9, 9]]
@@ -532,20 +550,35 @@ test('drawnReach: a box with no thickness still counts, the furthest box on each
   assert.deepEqual(drawnReach(boxes, grid, 10), { top: 8, bottom: 10, left: 5, right: 15 })
 })
 
-// The hover band: on every side that is on, a square box filling the label band's whole cell: the cell's whole length along the side and the band's whole
-// depth across it, with no inset and no radius.
-const hoverFor = (cell, sides, reach) => hoverBands(cell, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach))
+// The selection highlight: on every side that is on, a square box filling the label band's whole cell for each row and each column that holds a selected
+// cell: the cell's whole length along the side and the band's whole depth across it, with no inset and no radius.
+const selectionFor = (cells, sides, reach) => selectionBands(cells, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach))
 const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} is not ${expected}`)
+const along = (band) => (band.side === 'top' || band.side === 'bottom' ? band.x : band.y)
 
-test('hoverBands: one band per side that is on, none for a side that is off', () => {
-  assert.deepEqual(hoverFor({ row: 1, col: 1 }, ALL_SIDES).map((b) => b.side), ['top', 'bottom', 'left', 'right'])
-  assert.deepEqual(hoverFor({ row: 1, col: 1 }, { top: true, bottom: false, left: true, right: false }).map((b) => b.side), ['top', 'left'])
-  assert.deepEqual(hoverFor({ row: 1, col: 1 }, { top: false, bottom: false, left: false, right: false }), [])
+test('selectionBands: one cell selected bands its row and its column once on each side that is on, none for a side that is off', () => {
+  assert.deepEqual(selectionFor([{ row: 1, col: 1 }], ALL_SIDES).map((b) => b.side), ['top', 'bottom', 'left', 'right'])
+  assert.deepEqual(selectionFor([{ row: 1, col: 1 }], { top: true, bottom: false, left: true, right: false }).map((b) => b.side), ['top', 'left'])
+  assert.deepEqual(selectionFor([{ row: 1, col: 1 }], { top: false, bottom: false, left: false, right: false }), [])
 })
 
-test('hoverBands: a top band is its whole column\'s width and a left band its whole row\'s height', () => {
-  const { top, bottom, left, right } = bySide(hoverFor({ row: 2, col: 1 }, ALL_SIDES))
+test('selectionBands: nothing selected bands nothing', () => {
+  assert.deepEqual(selectionFor([], ALL_SIDES), [])
+})
+
+test('selectionBands: several cells band every row and every column they hold, each once', () => {
+  const cells = [{ row: 0, col: 0 }, { row: 0, col: 1 }, { row: 2, col: 1 }, { row: 2, col: 0 }, { row: 0, col: 1 }]
+  const bands = selectionFor(cells, ALL_SIDES)
+  const on = (side) => bands.filter((b) => b.side === side).map(along).sort((a, b) => a - b)
+  assert.deepEqual(on('top'), [0, 64])
+  assert.deepEqual(on('bottom'), [0, 64])
+  assert.deepEqual(on('left'), [0, 128])
+  assert.deepEqual(on('right'), [0, 128])
+})
+
+test('selectionBands: a top band is its whole column\'s width and a left band its whole row\'s height', () => {
+  const { top, bottom, left, right } = bySide(selectionFor([{ row: 2, col: 1 }], ALL_SIDES))
   for (const band of [top, bottom]) {
     near(band.x, 64, `${band.side} x`)
     near(band.width, 64, `${band.side} width`)
@@ -556,9 +589,9 @@ test('hoverBands: a top band is its whole column\'s width and a left band its wh
   }
 })
 
-test('hoverBands: a band is the label band\'s whole depth with no inset, wherever the band is on its side', () => {
+test('selectionBands: a band is the label band\'s whole depth with no inset, wherever the band is on its side', () => {
   const reach = { top: 0, bottom: 7, left: 11, right: 0 }
-  const bands = bySide(hoverFor({ row: 0, col: 0 }, ALL_SIDES, reach))
+  const bands = bySide(selectionFor([{ row: 0, col: 0 }], ALL_SIDES, reach))
   const labelBand = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, reach).map((rect) => [rect.side, rect]))
   for (const side of ['top', 'bottom']) {
     near(bands[side].y, labelBand[side].y, `${side} y`)
@@ -570,17 +603,54 @@ test('hoverBands: a band is the label band\'s whole depth with no inset, whereve
   }
 })
 
-test('hoverBands: the band moves with the cell, a row only moving the left and right and a column only the top and bottom', () => {
-  const before = bySide(hoverFor({ row: 0, col: 0 }, ALL_SIDES))
-  const after = bySide(hoverFor({ row: 2, col: 0 }, ALL_SIDES))
-  assert.deepEqual(after.top, before.top)
-  assert.deepEqual(after.bottom, before.bottom)
-  near(after.left.y - before.left.y, 128, 'left')
-  near(after.right.y - before.right.y, 128, 'right')
+test('selectionBands: a band has square corners, so no radius', () => {
+  for (const band of selectionFor([{ row: 0, col: 0 }], ALL_SIDES)) assert.equal(band.radius, undefined, band.side)
 })
 
-test('hoverBands: a band has square corners, so no radius', () => {
-  for (const band of hoverFor({ row: 0, col: 0 }, ALL_SIDES)) assert.equal(band.radius, undefined, band.side)
+// The last-press mark: where the pen put a press, in cell units from the grid's top left (a cell's middle is at .5, its edges at whole numbers).
+const GRID9 = { rows: 9, cols: 9 }
+const sorted = (cells) => cells.map(({ row, col }) => [row, col]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+
+test('cellMiddle: a cell\'s middle is at .5 in both', () => {
+  assert.deepEqual(cellMiddle({ row: 3, col: 4 }), { r: 3.5, c: 4.5 })
+})
+
+test('penSpot: an edge X, SudokuPad\'s or Pen Tool Extras\', is the middle of its edge', () => {
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, '3', 9), { r: 3.5, c: 5 }, 'right edge')
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, '4', 9), { r: 4, c: 4.5 }, 'bottom edge')
+  assert.deepEqual(penSpot({ row: 3, col: 0 }, 'b', 9), { r: 3.5, c: 0 }, 'left border edge')
+  assert.deepEqual(penSpot({ row: 0, col: 4 }, 'c', 9), { r: 0, c: 4.5 }, 'top border edge')
+  assert.deepEqual(penSpot({ row: 3, col: 4 }, 'h', 9), { r: 3.5, c: 5 }, 'Pen Tool Extras\' arrow on the right edge')
+})
+
+test('penSpot: a Pen Tool Extras corner mark is its corner, not the cell it is stored on', () => {
+  assert.deepEqual(penSpot({ row: 3, col: 3 }, 'u', 9), { r: 4, c: 4 })
+  assert.deepEqual(penSpot({ row: 0, col: 4 }, 'w', 9), { r: 0, c: 4 })
+})
+
+test('penSpot: a cell mark, or a value no script knows, has no spot: the cell pressed stands', () => {
+  for (const value of ['5', '6', 'z', '!']) assert.equal(penSpot({ row: 2, col: 2 }, value, 9), null, value)
+})
+
+test('cellsTouching: a cell\'s middle is that cell alone', () => {
+  assert.deepEqual(sorted(cellsTouching({ r: 3.5, c: 4.5 }, GRID9)), [[3, 4]])
+})
+
+test('cellsTouching: an inner edge is the two cells either side of it', () => {
+  assert.deepEqual(sorted(cellsTouching({ r: 3.5, c: 5 }, GRID9)), [[3, 4], [3, 5]])
+  assert.deepEqual(sorted(cellsTouching({ r: 4, c: 4.5 }, GRID9)), [[3, 4], [4, 4]])
+})
+
+test('cellsTouching: an inner corner is its four cells, two rows and two columns', () => {
+  assert.deepEqual(sorted(cellsTouching({ r: 2, c: 2 }, GRID9)), [[1, 1], [1, 2], [2, 1], [2, 2]])
+})
+
+test('cellsTouching: an edge on the grid\'s border is the one cell it belongs to, and an outer corner its one cell', () => {
+  assert.deepEqual(sorted(cellsTouching({ r: 3.5, c: 0 }, GRID9)), [[3, 0]])
+  assert.deepEqual(sorted(cellsTouching({ r: 0, c: 4.5 }, GRID9)), [[0, 4]])
+  assert.deepEqual(sorted(cellsTouching({ r: 3.5, c: 9 }, GRID9)), [[3, 8]])
+  assert.deepEqual(sorted(cellsTouching({ r: 9, c: 9 }, GRID9)), [[8, 8]])
+  assert.deepEqual(sorted(cellsTouching({ r: 0, c: 4 }, GRID9)), [[0, 3], [0, 4]], 'a corner on the top border is two cells')
 })
 
 test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of fainter cells in its angle, and the menu arrow', () => {

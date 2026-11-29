@@ -93,7 +93,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   with no labels.
 - A **button** in SudokuPad's bottom row, under the number pad, turns the numbers on and off with a click and is lit while they show.
   The small arrow in its corner opens a menu, as does a right click on the button or a hold on it: **Sides** has two chips,
-  **2 sides** (the top and the left) and **4 sides** (the default); a click applies at once, **Look** has a size slider and a color swatch (the numbers follow the slider as you drag it, and it is saved when you let go), **Row 1, column 1** has **Pick** and **Reset**, and **More settings…** opens the dialog, which also has Bold and **Highlight on hover**.
+  **2 sides** (the top and the left) and **4 sides** (the default); a click applies at once, **Look** has a size slider and a color swatch (the numbers follow the slider as you drag it, and it is saved when you let go), **Row 1, column 1** has **Pick** and **Reset**, and **More settings…** opens the dialog, which also has Bold and **Highlight selected rows and columns**: a soft band behind the row and column numbers of every selected cell, or under the pen, which selects nothing, of the last cell pressed (both cells of an edge, the four of a corner). It never follows the mouse.
 - **Pick** closes the menu and starts pick mode (a crosshair over the board and a line of text): the next click on a cell makes
   it row 1, column 1, and the numbers before it read 0, -1 and so on. The click only picks: it selects nothing, enters nothing and draws
   nothing, with Pen Tool Extras loaded in any order. Esc, a click that is not on a cell, or a right click, ends pick mode and changes nothing. **Reset**

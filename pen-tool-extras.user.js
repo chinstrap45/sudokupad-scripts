@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.77
+// @version      1.32.78
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.77'
+  const VERSION = '1.32.78'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1525,6 +1525,48 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:press-claim>
+  // <lib:pen-marks>
+  // Generated from lib/pen-marks.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // Where a pen mark sits, read off the cell it is stored on (docs/research/sudokupad-pen-edge-marks.md). Pen Tool Extras draws these marks and Adjustable Grid Labels
+  // reads a pressed one to tell which cells the press touched.
+  // Keyed by the pen value of SudokuPad's own edge X on a cell's right, bottom, left and top edge. An edge between two cells is stored on one of them. `midpoint` is the
+  // edge's middle as a [row, col] offset from the cell's top left corner. `added` is the values Pen Tool Extras adds on that edge: SudokuPad's own pen values stop at `g`, so
+  // `h` onward are free, and they stay lowercase letters because SudokuPad lowercases a pen value when it undoes or replays one.
+  const PEN_EDGE_MARKS = {
+    3: { midpoint: [0.5, 1], added: ['h', 'i', 'j'] },
+    4: { midpoint: [1, 0.5], added: ['k', 'l', 'm'] },
+    b: { midpoint: [0.5, 0], added: ['n', 'o', 'p'] },
+    c: { midpoint: [0, 0.5], added: ['q', 'r', 's'] }
+  }
+
+  // A grid corner is stored as a mark on one cell. `br` is a cell's bottom right corner, which is every corner with a cell up and to the left of it, so a corner shared by four
+  // cells is stored once; `tl` is the top left corner, for the grid's top and left edge; `far` is the top right corner of the top row's last cell or the bottom left corner of the
+  // bottom row's first, the two grid corners the other kinds cannot reach. Each kind lists the X, then the circle.
+  const PEN_CORNER_VALUES = { tl: ['t', 'w'], br: ['u', 'x'], far: ['v', 'y'] }
+
+  // The corner a mark of `kind` on (row, col) is on, as [row, col] in cell units from the grid's top left; `cols` tells the `far` kind's two cells apart.
+  function penCornerPoint (kind, row, col, cols) {
+    switch (kind) {
+      case 'br': return [row + 1, col + 1]
+      case 'tl': return [row, col]
+      default: return row === 0 && col === cols - 1 ? [row, col + 1] : [row + 1, col]
+    }
+  }
+
+  // Where a mark of `value` stored on (row, col) sits, as [row, col] in cell units: an edge mark its edge's middle, a corner mark its corner. Null for any other value (a
+  // cell mark, a line, a value neither script knows).
+  function penMarkPoint (value, row, col, cols) {
+    for (const [edge, { midpoint: [dr, dc], added }] of Object.entries(PEN_EDGE_MARKS)) {
+      if (value === edge || added.includes(value)) return [row + dr, col + dc]
+    }
+    for (const [kind, values] of Object.entries(PEN_CORNER_VALUES)) {
+      if (values.includes(value)) return penCornerPoint(kind, row, col, cols)
+    }
+    return null
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:pen-marks>
   // <lib:color-picker>
   // Generated from lib/color-picker.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -2275,16 +2317,10 @@
   // Every edge mark, grid-corner mark and cell circle, cross and dot is drawn here, last in the pen layer: SudokuPad adds a cell's strokes in cell order, so a later
   // cell's line would otherwise cover an earlier cell's mark. The pen layer's opacity then fades marks and lines as one picture.
   const MARKS_LAYER_ID = `${CLASS_PREFIX}marks`
-  // Keyed by the pen value of SudokuPad's own edge X on a cell's right, bottom, left and top edge. An edge between two cells is stored on one of them, so a click on it is always
-  // one of these four. `midpoint` is the edge's middle as a [row, col] offset from the cell's top left corner. `added` is the values this script adds, in ADDED_ORDER: SudokuPad's
-  // own pen values stop at `g`, so `h` onward are free; they stay lowercase letters because SudokuPad lowercases a pen value when it undoes or replays one. `directions` is the
-  // shapes dirA and dirB draw.
-  const EDGES = {
-    3: { midpoint: [0.5, 1], added: ['h', 'i', 'j'], directions: ['>', '<'] },
-    4: { midpoint: [1, 0.5], added: ['k', 'l', 'm'], directions: ['^', 'v'] },
-    b: { midpoint: [0.5, 0], added: ['n', 'o', 'p'], directions: ['>', '<'] },
-    c: { midpoint: [0, 0.5], added: ['q', 'r', 's'], directions: ['^', 'v'] }
-  }
+  // SudokuPad's own edge X values with each edge's midpoint and the values this script adds there, in ADDED_ORDER (lib/pen-marks.js). A click on an edge is always one of these
+  // four. `directions` is the shapes dirA and dirB draw.
+  const EDGE_DIRECTIONS = { 3: ['>', '<'], 4: ['^', 'v'], b: ['>', '<'], c: ['^', 'v'] }
+  const EDGES = Object.fromEntries(Object.entries(PEN_EDGE_MARKS).map(([edge, mark]) => [edge, { ...mark, directions: EDGE_DIRECTIONS[edge] }]))
   const EDGE_X = Object.keys(EDGES)
   const ADDED_ORDER = ['dirA', 'dirB', 'circle']
   const EDGE_CYCLE = {
@@ -2304,10 +2340,8 @@
   const HIT_FLOOR_PX = 10
   const CORNER_RADIUS_MAX = 0.3
   const LINE_HIT_RADIUS_MAX = 0.24
-  // A grid corner is stored as a mark on one cell. `br` is a cell's bottom right corner, which is every corner with a cell up and to the left of it, so a corner shared by four
-  // cells is stored once; `tl` is the top left corner, for the grid's top and left edge; `far` is the top right corner of the top row's last cell or the bottom left corner of the
-  // bottom row's first, the two grid corners the other kinds cannot reach. Each kind lists the X, then the circle.
-  const CORNER_VALUES = { tl: ['t', 'w'], br: ['u', 'x'], far: ['v', 'y'] }
+  // How a grid corner is stored on one cell: lib/pen-marks.js.
+  const CORNER_VALUES = PEN_CORNER_VALUES
   // A click in a cell's middle cycles SudokuPad's own circle (5) and cross (6), then the dot, `z`, the last lowercase ASCII value left.
   const CELL_CYCLE = {
     types: ['circle', 'cross', 'dot'],
@@ -2394,14 +2428,8 @@
     return { kind: 'far', row: row === 0 ? 0 : rows - 1, col: row === 0 ? cols - 1 : 0 }
   }
 
-  // The inverse of cornerStorage; `cols` tells the `far` kind's two cells apart.
-  function cornerPoint (kind, row, col, cols) {
-    switch (kind) {
-      case 'br': return [row + 1, col + 1]
-      case 'tl': return [row, col]
-      default: return row === 0 && col === cols - 1 ? [row, col + 1] : [row + 1, col]
-    }
-  }
+  // The inverse of cornerStorage (lib/pen-marks.js).
+  const cornerPoint = penCornerPoint
 
   // Relative to the point the mark is centred on, `s` being the half-size in SudokuPad's units; 'x' is SudokuPad's own edge X.
   function shapePath (shape, s) {

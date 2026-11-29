@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.4.11
+// @version      0.5.1
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.4.11'
+  const VERSION = '0.5.1'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -409,6 +409,48 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:press-claim>
+  // <lib:pen-marks>
+  // Generated from lib/pen-marks.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // Where a pen mark sits, read off the cell it is stored on (docs/research/sudokupad-pen-edge-marks.md). Pen Tool Extras draws these marks and Adjustable Grid Labels
+  // reads a pressed one to tell which cells the press touched.
+  // Keyed by the pen value of SudokuPad's own edge X on a cell's right, bottom, left and top edge. An edge between two cells is stored on one of them. `midpoint` is the
+  // edge's middle as a [row, col] offset from the cell's top left corner. `added` is the values Pen Tool Extras adds on that edge: SudokuPad's own pen values stop at `g`, so
+  // `h` onward are free, and they stay lowercase letters because SudokuPad lowercases a pen value when it undoes or replays one.
+  const PEN_EDGE_MARKS = {
+    3: { midpoint: [0.5, 1], added: ['h', 'i', 'j'] },
+    4: { midpoint: [1, 0.5], added: ['k', 'l', 'm'] },
+    b: { midpoint: [0.5, 0], added: ['n', 'o', 'p'] },
+    c: { midpoint: [0, 0.5], added: ['q', 'r', 's'] }
+  }
+
+  // A grid corner is stored as a mark on one cell. `br` is a cell's bottom right corner, which is every corner with a cell up and to the left of it, so a corner shared by four
+  // cells is stored once; `tl` is the top left corner, for the grid's top and left edge; `far` is the top right corner of the top row's last cell or the bottom left corner of the
+  // bottom row's first, the two grid corners the other kinds cannot reach. Each kind lists the X, then the circle.
+  const PEN_CORNER_VALUES = { tl: ['t', 'w'], br: ['u', 'x'], far: ['v', 'y'] }
+
+  // The corner a mark of `kind` on (row, col) is on, as [row, col] in cell units from the grid's top left; `cols` tells the `far` kind's two cells apart.
+  function penCornerPoint (kind, row, col, cols) {
+    switch (kind) {
+      case 'br': return [row + 1, col + 1]
+      case 'tl': return [row, col]
+      default: return row === 0 && col === cols - 1 ? [row, col + 1] : [row + 1, col]
+    }
+  }
+
+  // Where a mark of `value` stored on (row, col) sits, as [row, col] in cell units: an edge mark its edge's middle, a corner mark its corner. Null for any other value (a
+  // cell mark, a line, a value neither script knows).
+  function penMarkPoint (value, row, col, cols) {
+    for (const [edge, { midpoint: [dr, dc], added }] of Object.entries(PEN_EDGE_MARKS)) {
+      if (value === edge || added.includes(value)) return [row + dr, col + dc]
+    }
+    for (const [kind, values] of Object.entries(PEN_CORNER_VALUES)) {
+      if (values.includes(value)) return penCornerPoint(kind, row, col, cols)
+    }
+    return null
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:pen-marks>
   // <lib:press-end>
   // Generated from lib/press-end.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1603,13 +1645,34 @@
     return { x: 0 - from('left'), y: 0 - from('top'), width: from('left') + cols * cellSize + from('right'), height: from('top') + rows * cellSize + from('bottom') }
   }
 
-  // The band behind each of the hovered cell's row and column labels, as `{ side, x, y, width, height }` in board units, on each side of `bands`
-  // (`bandRects`' output, so only the sides that are on): the whole cell along the side and the label band's whole depth across it, with square corners.
-  function hoverBands (cell, cellSize, bands) {
-    return bands.map(({ side, x, y, width, height }) => {
-      const horizontal = side === 'top' || side === 'bottom'
-      return horizontal ? { side, x: cell.col * cellSize, y, width: cellSize, height } : { side, x, y: cell.row * cellSize, width, height: cellSize }
-    })
+  // The band behind the labels of each row and each column that holds one of `cells` (SudokuPad's selection), each once, as `{ side, x, y, width, height }`
+  // in board units, on each side of `bands` (`bandRects`' output, so only the sides that are on): the whole cell along the side and the label band's whole
+  // depth across it, with square corners.
+  function selectionBands (cells, cellSize, bands) {
+    const rows = [...new Set(cells.map((cell) => cell.row))]
+    const cols = [...new Set(cells.map((cell) => cell.col))]
+    return bands.flatMap(({ side, x, y, width, height }) => side === 'top' || side === 'bottom'
+      ? cols.map((col) => ({ side, x: col * cellSize, y, width: cellSize, height }))
+      : rows.map((row) => ({ side, x, y: row * cellSize, width, height: cellSize })))
+  }
+
+  // A spot in cell units from the grid's top left: a cell's middle is at .5, its edges and corners at whole numbers.
+  const cellMiddle = ({ row, col }) => ({ r: row + 0.5, c: col + 0.5 })
+  // Where a pen click that marked `cell` with `value` was put, on a grid `cols` wide: an edge mark's edge or a corner mark's corner, SudokuPad's own or Pen Tool
+  // Extras' (lib/pen-marks.js). Null for any other mark, whose cell is the one pressed.
+  function penSpot ({ row, col }, value, cols) {
+    const point = penMarkPoint(value, row, col, cols)
+    return point && { r: point[0], c: point[1] }
+  }
+
+  // The cells of a `rows` by `cols` grid that touch a spot in cell units: a cell's middle is that cell, an edge the cells either side of it, a corner the
+  // cells around it, and a spot on the grid's border only the cells inside it.
+  function cellsTouching ({ r, c }, { rows, cols }) {
+    const touching = (at, count) => {
+      const whole = Math.round(at)
+      return (Math.abs(at - whole) < 1e-6 ? [whole - 1, whole] : [Math.floor(at)]).filter((index) => index >= 0 && index < count)
+    }
+    return touching(r, rows).flatMap((row) => touching(c, cols).map((col) => ({ row, col })))
   }
 
   // How far the boxes the puzzle draws (`{ x, y, width, height }` in board units) go past the grid's edge on each side, the grid being at 0,0 and `rows` by
@@ -1679,8 +1742,11 @@
     { name: 'size', key: `${KEY_PREFIX}fontSize`, read: savedSize, fallback: DEFAULT_SIZE },
     { name: 'color', key: `${KEY_PREFIX}color`, read: savedColor, fallback: '' },
     { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: true },
+    // The selection highlight's key is the one Highlight on hover saved under, so a solver's saved choice carries over.
     { name: 'highlight', key: `${KEY_PREFIX}highlight`, read: savedBoolean, fallback: true }
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
+  // The dialog's checkboxes, by setting.
+  const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns' }
   const DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS)
   const readSettings = (store) => readTable(SETTING_ROWS, store)
   const saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings)
@@ -1800,7 +1866,7 @@
         'app.puzzle.getMinMaxRC': 'function',
         'app.puzzle.on': 'function'
       },
-      onSkip: () => { removeLabels(); stopHover() }
+      onSkip: () => { removeLabels(); stopSelection() }
     },
     settings: {
       label: 'settings',
@@ -1837,18 +1903,23 @@
         document.querySelector(BUTTON)?.remove()
       }
     },
-    // The band behind the hovered cell's row and column labels: a failure in it costs the band only, and the labels go on.
-    hover: {
-      label: 'hover band',
+    // The band behind the selected cells' row and column labels: a failure in it costs the highlight only, and the labels go on.
+    highlight: {
+      label: 'selection highlight',
       needs: {
         'Framework.app.svgRenderer.getElem': 'function',
-        'Framework.app.svgRenderer.constructor.CellSize': 'number'
+        'Framework.app.svgRenderer.constructor.CellSize': 'number',
+        'app.puzzle.on': 'function',
+        'app.puzzle.off': 'function',
+        'app.puzzle.selectedCells': 'array',
+        'app.on': 'function',
+        'app.off': 'function'
       },
-      onSkip: () => stopHover()
+      onSkip: () => stopSelection()
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved, labels, settings: settingsEntry, pick, button, hover } = guard.features
+  const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   // The shared dialog's footer buttons (lib/settings-dialog.js), whose rules the Color row's button takes, so a restyle of the footer reaches them.
@@ -1874,7 +1945,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, hoverBands, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1885,7 +1956,7 @@
   let settings = DEFAULT_SETTINGS
   let savedSettings = DEFAULT_SETTINGS
   let app
-  // The label bands as last drawn, which the hover band takes its depth from.
+  // The label bands as last drawn, which the selection highlight takes its depth from.
   let labelBands = []
   const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
@@ -2002,26 +2073,40 @@
     group.setAttribute(R1C1_ROW_ATTR, r1c1.row)
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
     fitIfReaching(svg, group)
-    // After the fit, which reads the group's extent: the hover band is inside the group too.
-    hover.run(paintBands)
+    // After the fit, which reads the group's extent: the selection highlight is inside the group too.
+    highlight.run(paintBands)
   }
 
-  // The hover band: the pointer's cell on the board, and the bands behind that cell's labels, in the labels' own group above the label band and below the numbers.
+  // The selection highlight: the bands behind the labels of every row and column that holds a selected cell, in the labels' own group above the label band and
+  // below the numbers. It follows SudokuPad's own selection events, as its Show Seen Cells does: an `act` that selects, deselects, undoes or redoes. A restart
+  // deselects through an act before its reset, and a redraw of the labels (a setting, a refit, a new puzzle) paints it again.
+  // With nothing selected, as under the pen, whose every mark ends in a deselect, the bands mark the last press instead (Chris, 2026-11-29, #1326): the cell
+  // pressed, or, when the pen snapped the press to an edge or a corner, every cell that touches it. Nothing follows the pointer.
   const BAND_CLASS = `${CLASS_PREFIX}band`
-  const HOVER_FILL = 'rgba(17, 24, 39, 0.1)'
-  const HOVER_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.2)'
-  let hovered = null
-  // A mouse button held down from a press on the board: no band while it is, so drawing, shading or dragging a selection does not make the band jump.
-  let held = false
+  const SELECTION_FILL = 'rgba(17, 24, 39, 0.08)'
+  const SELECTION_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.15)'
+  const SELECTION_ACTS = ['select', 'deselect', 'undo', 'redo']
+  // The only tool here that marks with no selection; its marks select and deselect inside their own group.
+  const PEN_TOOL = 'pen'
+  // Whether the listeners are on, which is also whether there is a highlight to paint.
+  let following = false
+  // The last press, as a spot in cell units (`penSpot`), or null.
+  let pressed = null
+
+  function highlightedCells () {
+    const { selectedCells } = app.puzzle
+    if (selectedCells.length > 0) return selectedCells
+    return pressed ? cellsTouching(pressed, app.puzzle) : []
+  }
 
   function paintBands () {
     const group = document.getElementById(GROUP_ID)
     if (!group) return
     group.querySelectorAll(`.${BAND_CLASS}`).forEach((band) => band.remove())
     const firstNumber = group.querySelector('text')
-    if (!hovered || held || !firstNumber) return
-    const fill = darkPage() ? HOVER_FILL_DARK_PAGE : HOVER_FILL
-    firstNumber.before(...hoverBands(hovered, Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
+    if (!following || !firstNumber) return
+    const fill = darkPage() ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL
+    firstNumber.before(...selectionBands(highlightedCells(), Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
       const band = document.createElementNS(SVG_NS, 'rect')
       band.setAttribute('class', BAND_CLASS)
       for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, value)
@@ -2031,41 +2116,70 @@
     }))
   }
 
-  const moveHover = (cell) => {
-    if (cell?.row === hovered?.row && cell?.col === hovered?.col) return
-    hovered = cell
+  // The tool a press was made under: SudokuPad's own, not one a held Ctrl, Shift or Alt puts on for the moment (`prevTool` holds the own one then).
+  const ownTool = () => app.prevTool ?? app.tool
+  let pressTool = null
+
+  // A pen mark is where the pen put the press: a drag's line starts at the spot it snapped the press to (`currentPath[0]`, still set while the drag's acts
+  // are sent), and a click's edge or corner mark is that edge or corner; any other mark keeps the cell pressed. A selection replaces the last press: a select
+  // outside a pen mark's own act group under any tool, and a deselect too under a tool that selects.
+  function onAct (_, action) {
+    const pen = ownTool() === PEN_TOOL
+    if (pen && action?.type === 'pen') {
+      const start = app.tools?.[PEN_TOOL]?.currentPath?.[0]
+      const [cell] = app.puzzle.selectedCells
+      const spot = start ? { r: start.r, c: start.c } : cell && penSpot(cell, action.arg, app.puzzle.cols)
+      if (spot) pressed = spot
+      paintBands()
+    } else if (SELECTION_ACTS.includes(action?.type)) {
+      if ((action.type === 'select' && app.puzzle.inGroup !== true) || !pen) pressed = null
+      paintBands()
+    }
+  }
+  // A press on the board marks the cell under it until the pen says more, and one on the board outside every cell clears the mark. The press is only read,
+  // and one a layer has claimed (pick mode, another script's edit mode: lib/press-claim.js) never reaches the puzzle, so it marks nothing.
+  function onPress (event) {
+    if (pressIsClaimed() || !Framework.app.svgRenderer.getElem().contains(event.target)) return
+    const cell = cellUnder(event)
+    pressed = cell ? cellMiddle(cell) : null
+    pressTool = ownTool()
     paintBands()
   }
-  const overBoard = (event) => Framework.app.svgRenderer.getElem().contains(event.target)
-  // The pointer over the board puts the band on its cell, unless a button is held. A move off the board, or with no button down (a press whose release never
-  // came, as a right click that opened a context menu), ends the hold.
-  const onMove = (event) => {
-    const inside = overBoard(event)
-    if (!inside || !event.buttons) held = false
-    moveHover(inside ? cellUnder(event) : null)
-  }
-  // A release or a cancel brings the band back at once on the cell under the pointer, which the moves of the hold kept up to date.
-  const release = () => {
-    held = false
+  // A new puzzle starts with no press.
+  function forgetPress () {
+    pressed = null
     paintBands()
   }
-  // The listeners only read the pointer: nothing is stopped, prevented or claimed, so a press goes where it went before.
-  const onHoverMove = hover.bind(onMove, () => stopHover())
-  const onHoverOut = hover.bind((event) => { if (!event.relatedTarget) { held = false; moveHover(null) } }, () => stopHover())
-  const onHoverDown = hover.bind((event) => {
-    if (event.pointerType !== 'mouse' || !overBoard(event)) return
-    held = true
-    paintBands()
-  }, () => stopHover())
-  const onHoverUp = hover.bind(release, () => stopHover())
-  const HOVER_LISTENERS = [['pointermove', onHoverMove], ['pointerout', onHoverOut], ['pointerdown', onHoverDown], ['pointerup', onHoverUp], ['pointercancel', onHoverUp]]
-  const HOVER_OPTIONS = { capture: true, passive: true }
+  // A change of tool drops the press; a tool a held key puts on for the moment, and the way back from it, do not.
+  function onToolChange () {
+    if (app.prevTool !== undefined || ownTool() === pressTool) return
+    forgetPress()
+  }
+  const onSelectionAct = highlight.bind(onAct, () => stopSelection())
+  const onBoardPress = highlight.bind(onPress, () => stopSelection())
+  const onToolEnter = highlight.bind(onToolChange, () => stopSelection())
+  const onPuzzleLoaded = highlight.bind(forgetPress, () => stopSelection())
+  const PRESS_OPTIONS = { capture: true, passive: true }
   // Added with the labels and removed with them, so none runs while they are off.
-  const startHover = () => HOVER_LISTENERS.forEach(([type, listener]) => window.addEventListener(type, listener, HOVER_OPTIONS))
-  function stopHover () {
-    HOVER_LISTENERS.forEach(([type, listener]) => window.removeEventListener(type, listener, HOVER_OPTIONS))
-    hovered = null
-    held = false
+  function startSelection () {
+    if (!following) {
+      app.puzzle.on('act', onSelectionAct)
+      app.puzzle.on('progressloaded', onPuzzleLoaded)
+      app.on('tool-handleToolEnter', onToolEnter)
+      window.addEventListener('pointerdown', onBoardPress, PRESS_OPTIONS)
+      following = true
+    }
+    paintBands()
+  }
+  function stopSelection () {
+    if (following) {
+      app.puzzle.off('act', onSelectionAct)
+      app.puzzle.off('progressloaded', onPuzzleLoaded)
+      app.off('tool-handleToolEnter', onToolEnter)
+      window.removeEventListener('pointerdown', onBoardPress, PRESS_OPTIONS)
+      following = false
+    }
+    pressed = null
     paintBands()
   }
 
@@ -2103,16 +2217,16 @@
   function previewSettings (next) {
     settings = next
     paintLabels()
-    syncHover()
+    syncSelection()
   }
 
-  const syncHover = () => hover.run(() => (settings.show && settings.highlight && !labels.off ? startHover() : stopHover()))
+  const syncSelection = () => highlight.run(() => (settings.show && settings.highlight && !labels.off ? startSelection() : stopSelection()))
 
   function applySettings (next) {
     settings = next
     savedSettings = next
     paintLabels()
-    syncHover()
+    syncSelection()
     button.run(() => { showButtonState(); buttonMenu.redraw() })
   }
 
@@ -2202,7 +2316,7 @@
   })
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
-  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID) + checkbox('bold', 'Bold') + checkbox('highlight', 'Highlight on hover')
+  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID) + checkbox('bold', OPTION_NAMES.bold) + checkbox('highlight', OPTION_NAMES.highlight)
 
   function saveAndApply (next) {
     saveSettings(savedStore, next)
