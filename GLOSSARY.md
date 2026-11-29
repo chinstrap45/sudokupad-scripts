@@ -252,6 +252,9 @@ Behavior: `docs/adjustable-grid-labels.md`.
   nothing selected (the pen), of the last cell pressed: every cell touching the edge or corner the pen snapped it to. Never the
   pointer. The dialog's checkbox is **Highlight selected rows and columns**, on by default; it was **Highlight on hover** and
   keeps that key, `AdjustableGridLabels_highlight`.
+- **corner name** — Adjustable Grid Labels' optional name of the cells the **selection highlight** marks (`r3c5`, `r3c567`, `r357c5`, else `6 cells`),
+  counted from the **r1c1 cell**, in the square where the top and left bands meet. Off by default; the dialog's checkbox is **Name selected
+  cells in the top-left corner**, key `AdjustableGridLabels_nameSelected`.
 - **sides** — the one saved choice of which sides show: 2 (the top and the left) or 4 (all four, the default). The **menu**'s two
   **sides chips**, "2 sides" and "4 sides", are its two values, the filled one being the choice. (Color by Digit's **chip** is a
   different thing.)

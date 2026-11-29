@@ -75,6 +75,20 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
     assert.equal(pointer, 'none')
   })
 
+  it('the name is bold with Bold off, when the numbers are not', async () => {
+    await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+    await p.locator(`${DIALOG} [data-setting="bold"]`).uncheck()
+    await box().check()
+    await closeDialogWith(p, 'Save', DIALOG)
+    await clickCell(p, 2, 3)
+    await nameIs('r3c4')
+    const found = await p.evaluate(([name, group]) => {
+      const label = [...document.getElementById(group).querySelectorAll('text:not(.adjustable-grid-labels-name)')][0]
+      return [document.querySelector(name), label].map((el) => Number(window.getComputedStyle(el).fontWeight))
+    }, [NAME, GROUP_ID])
+    assert.ok(found[0] >= 700 && found[1] < 700, `name and number weights: ${found}`)
+  })
+
   it('a row of cells, a column of cells and any other set are named compactly, and a click off the grid empties the corner', async () => {
     await setName(true)
     await mouseDrag(p, [[4.5, 3.5], [4.5, 5.5]])
@@ -96,7 +110,8 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
     await nameIs('r5c123456789')
     const long = await look()
     assert.ok(long.size < short.size, `${long.size} < ${short.size}`)
-    assert.ok(long.box.x >= Math.min(...long.bands.map(([x]) => x)) - 0.5, 'inside, left edge')
+    const [left, top] = [Math.min(...long.bands.map(([x]) => x)), Math.min(...long.bands.map(([, y]) => y))]
+    assert.ok(long.box.x >= left - 0.5 && long.box.x + long.box.width <= 0.5 && long.box.y >= top - 0.5 && long.box.y + long.box.height <= 0.5, `inside the corner: ${JSON.stringify(long.box)}`)
   })
 
   it('follows a picked r1c1 cell and works with 2 sides', async () => {

@@ -1656,33 +1656,30 @@
       : rows.map((row) => ({ side, x, y: row * cellSize, width, height: cellSize })))
   }
 
-  // The name of `cells` ({ row, col } as SudokuPad has them), counted from the r1c1 cell as the labels are (#1335): one cell is `r3c5`, cells in one row
-  // `r3c567`, in one column `r357c5`, any other set a count, and none is empty. A label that is not one digit (10, 0, -1) puts commas between a run's labels,
-  // so `r1c9,10` is not read as column 910.
+  // The name of `cells` ({ row, col } as SudokuPad has them) from the r1c1 cell (#1335), in the form the corner shows. A label that is not one digit (10, 0, -1)
+  // puts commas between a run's labels, so `r1c9,10` is not read as column 910.
   function cellsName (cells, r1c1) {
-    const unique = new Map(cells.map((cell) => [`${cell.row},${cell.col}`, cell]))
-    const along = (key, first) => [...new Set([...unique.values()].map((cell) => cell[key]))].sort((a, b) => a - b).map((index) => String(labelOf(index, first)))
+    const along = (key, first) => [...new Set(cells.map((cell) => cell[key]))].sort((a, b) => a - b).map((index) => String(labelOf(index, first)))
     const [rows, cols] = [along('row', r1c1.row), along('col', r1c1.col)]
     const join = (labels) => labels.join(labels.every((label) => label.length === 1) ? '' : ',')
-    if (unique.size === 0) return ''
+    if (cells.length === 0) return ''
     if (rows.length === 1 || cols.length === 1) return `r${join(rows)}c${join(cols)}`
-    return `${unique.size} cells`
+    return `${cells.length} cells`
   }
 
-  // The square where the top and left bands meet, as `{ x, y, width, height }` in board units, from the left band's left edge and the top band's top edge to the
-  // grid's corner; null when either side is off (#1335). `bands` is `bandRects`' output.
+  // The square where the top and left bands meet (#1335): the left band's width by the top band's height, where they cross, so with the puzzle drawing past the
+  // grid it is the bands' own corner and not the drawing's area. Null when either side is off. `bands` is `bandRects`' output.
   function cornerBox (bands) {
     const top = bands.find((band) => band.side === 'top')
     const left = bands.find((band) => band.side === 'left')
-    return top && left ? { x: left.x, y: top.y, width: 0 - left.x, height: 0 - top.y } : null
+    return top && left ? { x: left.x, y: top.y, width: left.width, height: top.height } : null
   }
 
   // How big the corner name is of the label's size, and how much of the corner's width and height its ink may take.
   const CORNER_NAME_PER_LABEL = 0.62
   const CORNER_NAME_FILL = 0.9
-  // `text` drawn from its start (`x`) on its baseline (`y`) at `size`, bold and centred on its ink in `box`: at most `CORNER_NAME_PER_LABEL` of the labels' font size,
-  // and smaller when its ink would take more than `CORNER_NAME_FILL` of the box, so a long name is small. `inkOf(text)` is the ink at `fontSize`, which the
-  // ink at any size scales from. Null for no text.
+  // Where and how big to draw `text` centred on its ink in `box`, from its start (`x`) on its baseline (`y`), so a long name is small. `inkOf(text)` is the ink at
+  // `fontSize` (the labels'), which the ink at any size scales from. Null for no text.
   function cornerName (text, box, fontSize, inkOf) {
     if (text === '') return null
     const ink = inkOf(text)
@@ -1951,7 +1948,7 @@
         document.querySelector(BUTTON)?.remove()
       }
     },
-    // The band behind the selected cells' row and column labels: a failure in it costs the highlight only, and the labels go on.
+    // The band behind the selected cells' row and column labels: a failure in it costs the highlight and the corner name only, and the labels go on.
     highlight: {
       label: 'selection highlight',
       needs: {
@@ -2027,10 +2024,10 @@
   }
 
   // The ink is read in the label's own computed font, which is in board units since the board SVG's user unit is its CSS pixel.
-  function inkReader (label) {
+  function inkReader (label, weight) {
     const style = window.getComputedStyle(label)
     const context = document.createElement('canvas').getContext('2d')
-    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`
     return (text) => {
       const metrics = context.measureText(text)
       return { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent }
@@ -2125,7 +2122,7 @@
     highlight.run(paintSelection)
   }
 
-  // The selection highlight: the bands behind the labels of every row and column that holds a selected cell, in the labels' own group above the label band and
+  // The selection highlight and the corner name (#1335) both mark `highlightedCells`. The highlight: the bands behind the labels of every row and column that holds a selected cell, in the labels' own group above the label band and
   // below the numbers. It follows SudokuPad's own selection events, as its Show Seen Cells does: an `act` that selects, deselects, undoes or redoes. A restart
   // deselects through an act before its reset, and a redraw of the labels (a setting, a refit, a new puzzle) paints it again.
   // With nothing selected, as under the pen, whose every mark ends in a deselect, the bands mark the last press instead (Chris, 2026-11-29, #1326): the cell
@@ -2136,7 +2133,7 @@
   const SELECTION_ACTS = ['select', 'deselect', 'undo', 'redo']
   // The only tool here that marks with no selection; its marks select and deselect inside their own group.
   const PEN_TOOL = 'pen'
-  // Whether the listeners are on, which is also whether there is a highlight to paint.
+  // Whether the listeners are on, which is also whether there is a highlight or a corner name to paint.
   let following = false
   // The last press, as a spot in cell units (`penSpot`), or null.
   let pressed = null
@@ -2154,7 +2151,7 @@
     if (!box) return
     const r1c1 = { row: Number(group.getAttribute(R1C1_ROW_ATTR)), col: Number(group.getAttribute(R1C1_COL_ATTR)) }
     const fontSize = Number.parseFloat(window.getComputedStyle(label).fontSize)
-    const placed = cornerName(cellsName(cells, r1c1), box, fontSize, inkReader(label))
+    const placed = cornerName(cellsName(cells, r1c1), box, fontSize, inkReader(label, 'bold'))
     if (!placed) return
     const name = document.createElementNS(SVG_NS, 'text')
     name.setAttribute('class', NAME_CLASS)

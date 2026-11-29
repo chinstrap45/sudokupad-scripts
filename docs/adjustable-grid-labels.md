@@ -88,7 +88,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   reads the press; it, the `act` listener, a `progressloaded` listener and a `tool-handleToolEnter` listener are on while the labels show
   and Highlight selected rows and columns or Name selected cells in the top-left corner is on, and off otherwise.
 - **Corner name** (#1335, off by default): the name of the cells the highlight marks (the selected cells, or with nothing selected under the pen the last
-  cell pressed) in the square where the top and left bands meet, from the left band's left edge and the top band's top edge to the grid's corner, so it exists with
+  cell pressed) in the square where the top and left bands meet, where the left band (its width) and the top band (its height) cross, so it is the bands' own corner even when the puzzle draws past the grid, and it exists with
   2 sides and with 4. It counts from the r1c1 cell as the labels do, so it follows a pick: `r3c5` for one cell, `r3c567` for cells in one row, `r357c5` for cells
   in one column, else `N cells`; nothing to name leaves the corner empty. A label that is not one digit (10, 0, -1) puts commas between the run's labels
   (`r1c9,10,11`), so `r1c910` is never read for it. It is one bold `text` (class `adjustable-grid-labels-name`, no pointer) after the numbers in the label

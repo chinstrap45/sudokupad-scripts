@@ -717,11 +717,6 @@ test('cellsName: any other set is a count, a block included; nothing is empty', 
   assert.equal(cellsName([], R1C1), '')
 })
 
-test('cellsName: a cell listed twice counts once', () => {
-  assert.equal(cellsName(at([1, 1], [1, 1]), R1C1), 'r2c2')
-  assert.equal(cellsName(at([1, 1], [1, 1], [3, 3]), R1C1), '2 cells')
-})
-
 test('cellsName: labels that are not one digit are joined with commas, so r1c9,10 is not read as r1c910', () => {
   assert.equal(cellsName(at([0, 8], [0, 9], [0, 10]), R1C1), 'r1c9,10,11')
   assert.equal(cellsName(at([8, 0], [9, 0]), R1C1), 'r9,10c1')
@@ -730,7 +725,7 @@ test('cellsName: labels that are not one digit are joined with commas, so r1c9,1
 
 test('cornerBox: the square where the top and left bands meet, from the top band\'s top and the left band\'s left to the grid\'s corner', () => {
   const bands = bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, { top: 5, left: 2 })
-  assert.deepEqual(cornerBox(bands), { x: -(2 + BAND), y: -(5 + BAND), width: 2 + BAND, height: 5 + BAND })
+  assert.deepEqual(cornerBox(bands), { x: -(2 + BAND), y: -(5 + BAND), width: BAND, height: BAND }, 'the bands\' own corner, not the drawing\'s area out to the grid')
   const two = bandRects({ rows: 3, cols: 2 }, 64, { top: true, left: true, bottom: false, right: false }, BAND)
   assert.deepEqual(cornerBox(two), { x: -BAND, y: -BAND, width: BAND, height: BAND })
 })
@@ -741,7 +736,7 @@ test('cornerBox: no top or no left band has no corner', () => {
 })
 
 // A canvas-like ink: each character 10 wide at font size 20, 14 high, so the ink scales with the font size asked for.
-const inkAt = (size) => (text) => ({ left: 0, right: text.length * size / 2, ascent: size * 0.7, descent: 0 })
+const inkAt = (size) => (text) => ({ left: size * 0.1, right: text.length * size / 2, ascent: size * 0.7, descent: size * 0.2 })
 
 test('cornerName: a short name is drawn at the cap of the label\'s size, centred in the corner on its ink', () => {
   const box = { x: -48, y: -48, width: 48, height: 48 }
@@ -758,7 +753,16 @@ test('cornerName: a long name is made small enough that its ink fits inside the 
   const short = cornerName('r1c1', box, 20, inkAt(20))
   const long = cornerName('r10c10,11,12', box, 20, inkAt(20))
   assert.ok(long.size < short.size)
-  assert.ok(inkAt(long.size)('r10c10,11,12').right <= box.width * 0.9 + 1e-9)
+  const ink = inkAt(long.size)('r10c10,11,12')
+  assert.ok(ink.left + ink.right <= box.width * 0.9 + 1e-9)
+})
+
+test('cornerName: a corner that is short and wide is limited by its height', () => {
+  const wide = { x: -200, y: -10, width: 200, height: 10 }
+  const placed = cornerName('r1c1', wide, 20, inkAt(20))
+  const ink = inkAt(placed.size)('r1c1')
+  assert.ok(placed.size < 20 * 0.62, 'under the cap')
+  near(ink.ascent + ink.descent, 10 * 0.9, 'the ink takes 90% of the height')
 })
 
 test('cornerName: nothing to name draws nothing', () => {
