@@ -239,7 +239,7 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
     const first = await settle(view, await view())
     for (let i = 0; i < 2; i++) {
       await p.evaluate(() => window.dispatchEvent(new window.Event('resize')))
-      await p.waitForTimeout(300)
+      await p.waitForTimeout(300) // "nothing happened" check: the box stays where the fit put it
     }
     assert.equal(await view(), first, 'the viewBox after two more fits')
     const edges = await p.evaluate(() => {
@@ -248,6 +248,35 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
       return { box: { right: box.right, bottom: box.bottom }, top: { y: top.top + top.height / 2 }, left: { x: left.left + left.width / 2 } }
     })
     // Two pixels in from the box's edge, in the middle of each band's thickness.
+    assert.deepEqual(await pixelAt(p, [edges.box.right - 2, edges.top.y]), BAND_LIGHT_RGB, 'the top band at the box\'s right edge')
+    assert.deepEqual(await pixelAt(p, [edges.left.x, edges.box.bottom - 2]), BAND_LIGHT_RGB, 'the left band at the box\'s bottom edge')
+    assert.deepEqual(opened.errors, [])
+  })
+
+  it('with 2 sides and art drawn outside the grid, the bands still run to the box\'s right and bottom edges past it', async () => {
+    const opened = await openWith(browser(), [FILES[0]], { mode: 'after-start' })
+    context = opened.context
+    const { p } = opened
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    await openMenu(p)
+    await p.locator(`${MENU} [data-sides="2"]`).click()
+    await settle(() => p.locator('#adjustable-grid-labels rect').count(), 2)
+    const fitted = await p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox'))
+    await p.evaluate(() => {
+      const size = Framework.app.svgRenderer.constructor.CellSize
+      const art = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+      art.setAttribute('id', 'planted-art')
+      for (const [name, value] of Object.entries({ x: -3, y: -32, width: 9 * size + 3 + 20, height: 9 * size + 32 + 20 })) art.setAttribute(name, value)
+      document.getElementById('overlay').appendChild(art)
+      Framework.app.puzzle.trigger('progressloaded')
+    })
+    // The box grows to hold the art, and the bands are read after it has.
+    await p.waitForFunction((before) => Framework.app.svgRenderer.getElem().getAttribute('viewBox') !== before, fitted)
+    const edges = await p.evaluate(() => {
+      const box = Framework.app.svgRenderer.getElem().getBoundingClientRect()
+      const [top, left] = [...document.querySelectorAll('#adjustable-grid-labels rect')].map((r) => r.getBoundingClientRect())
+      return { box: { right: box.right, bottom: box.bottom }, top: { y: top.top + top.height / 2 }, left: { x: left.left + left.width / 2 } }
+    })
     assert.deepEqual(await pixelAt(p, [edges.box.right - 2, edges.top.y]), BAND_LIGHT_RGB, 'the top band at the box\'s right edge')
     assert.deepEqual(await pixelAt(p, [edges.left.x, edges.box.bottom - 2]), BAND_LIGHT_RGB, 'the left band at the box\'s bottom edge')
     assert.deepEqual(opened.errors, [])

@@ -1246,7 +1246,7 @@
   // in steps (docs/research/adjustable-grid-labels/box-and-bands.md), so a rect to the box's edge would be fitted out again each time. A line's stroke is not
   // in what it fits to, nor is what the SVG itself clips: each such band also has a line across its thickness at its far end, stroked wider than the
   // board, painted by a gradient that is clear up to a unit before the end (inside the band's own rect) and the band's color from the end on, so the box clips the rest. The corner where two bands join is left as it is.
-  // `bandRects`' output in, `{ side, x1, y1, x2, y2, width, paint }` out, `paint` the gradient's vector; with all four sides on the bands join into a frame already, and there are none.
+  // `paint` is the gradient's vector. All four sides on need none.
   const RUN_SLACK = 64
   function bandRuns (bands) {
     if (bands.length === SIDES.length) return []
@@ -1630,7 +1630,7 @@
       Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))
       return rect
     })
-    const runs = bandRuns(labelBands).flatMap(({ side, width, paint, ...ends }) => {
+    const runs = bandRuns(labelBands).map(({ side, width, paint, ...ends }) => {
       const id = `${RUN_CLASS}-${side}`
       const gradient = document.createElementNS(SVG_NS, 'linearGradient')
       gradient.id = id
@@ -1642,17 +1642,16 @@
         stop.setAttribute('stop-opacity', offset)
         return stop
       }))
-      // In `defs`, which no box counts.
-      const defs = document.createElementNS(SVG_NS, 'defs')
-      defs.append(gradient)
       const run = document.createElementNS(SVG_NS, 'line')
-      run.setAttribute('class', RUN_CLASS)
       run.style.stroke = `url(#${id})`
       Object.entries(ends).forEach(([name, value]) => run.setAttribute(name, value))
       run.style.strokeWidth = width
-      return [defs, run]
+      return { gradient, run }
     })
-    group.replaceChildren(...runs, ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
+    // In `defs`, which no box counts.
+    const defs = document.createElementNS(SVG_NS, 'defs')
+    defs.append(...runs.map(({ gradient }) => gradient))
+    group.replaceChildren(defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)

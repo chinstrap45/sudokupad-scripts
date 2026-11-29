@@ -135,6 +135,13 @@ test('bandRuns: with 2 sides, a line across each band\'s far end, stroked wider 
   assert.deepEqual(runs.left, { side: 'left', x1: -48, y1: 192, x2: 0, y2: 192, width, paint: { x1: 0, y1: 191, x2: 0, y2: 192 } })
 })
 
+test('bandRuns: with art past the grid, each line is at the far end of its band, which sits past the art', () => {
+  const runs = Object.fromEntries(bandRuns(bandRects({ rows: 3, cols: 2 }, 64, sidesOn(2), 48, { top: 32, left: 10, right: 20, bottom: 5 })).map((run) => [run.side, run]))
+  // The top band is 80 out and the left 58 out; each ends at the grid's far edge, as the band does with that side off, whatever the art's reach there.
+  assert.deepEqual([runs.top.x1, runs.top.y1, runs.top.y2], [128, -80, -32])
+  assert.deepEqual([runs.left.y1, runs.left.x1, runs.left.x2], [192, -58, -10])
+})
+
 test('bandRuns: with 4 sides there are none, since the bands already join into a frame', () => {
   assert.deepEqual(bandRuns(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48)), [])
 })
