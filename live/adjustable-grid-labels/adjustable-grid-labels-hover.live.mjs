@@ -204,16 +204,24 @@ describe('Adjustable Grid Labels\' hover band', { concurrency: false }, () => {
       assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'on is the default, so no key')
     })
 
-    it('the box previews: unticked, the band is gone before Save, and Cancel brings it back', async () => {
-      await hoverCell(p, 2, 3)
-      await bandsAre(p, 4)
+    it('the box previews: unticked, the hover listeners are gone before Save, and Cancel puts them back', async () => {
+      await readsOfGetElem(p)
+      const reads = async () => {
+        await p.mouse.move(300, 300)
+        await p.mouse.move(320, 320)
+        return p.evaluate(() => window.__getElemReads)
+      }
+      assert.ok(await reads() > 0, 'the listener runs while the box is ticked')
       await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
       await p.locator(`${DIALOG} [data-setting="highlight"]`).uncheck()
-      await bandsAre(p, 0)
+      await p.evaluate(() => { window.__getElemReads = 0 })
+      assert.equal(await reads(), 0, 'no listener runs on the draft')
       await closeDialogWith(p, 'Cancel', DIALOG)
+      await p.evaluate(() => { window.__getElemReads = 0 })
+      assert.ok(await reads() > 0, 'the listener is back after Cancel')
+      assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'nothing was saved')
       await hoverCell(p, 4, 4)
       assert.equal((await bandsAre(p, 4)).length, 4)
-      assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_highlight')), null, 'nothing was saved')
     })
 
     it('Restore defaults turns it back on, and Cancel leaves it as saved', async () => {
