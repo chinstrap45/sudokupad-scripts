@@ -19,4 +19,4 @@ function shellcheck (files, { cwd, run = spawnSync } = {}) {
   return { ok: result.status === 0, output: `${result.stdout}${result.stderr}`.trim() }
 }
 
-module.exports = { INSTALL, shellcheck, trackedShellFiles }
+module.exports = { shellcheck, trackedShellFiles }

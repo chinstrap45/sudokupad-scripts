@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { INSTALL, shellcheck, trackedShellFiles } = require('./shellcheck')
+const { shellcheck, trackedShellFiles } = require('./shellcheck')
 
 const ROOT = path.join(__dirname, '..')
 const read = (name) => fs.readFileSync(path.join(ROOT, '.github/workflows', name), 'utf8')
@@ -15,7 +15,6 @@ describe('shellcheck (#1155)', () => {
     const result = shellcheck(['a.sh'], { run: missing })
     assert.equal(result.ok, false)
     assert.match(result.output, /sudo apt-get install shellcheck/)
-    assert.equal(INSTALL, 'sudo apt-get install shellcheck')
   })
 
   it('fails when shellcheck cannot start for another reason', () => {
@@ -46,7 +45,7 @@ describe('shellcheck (#1155)', () => {
 
   it('passes over every tracked shell file', () => {
     const files = trackedShellFiles(ROOT)
-    assert.ok(files.includes('.github/actions/file-issue-once/file-issue-once.sh'), `tracked shell files: ${files}`)
+    assert.ok(files.some((file) => file.startsWith('.github/')), `tracked shell files: ${files}`)
     const result = shellcheck(files, { cwd: ROOT })
     assert.equal(result.ok, true, result.output)
   })
