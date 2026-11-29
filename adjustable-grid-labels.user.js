@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.5.2
+// @version      0.6.0
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.5.2'
+  const VERSION = '0.6.0'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1656,6 +1656,45 @@
       : rows.map((row) => ({ side, x, y: row * cellSize, width, height: cellSize })))
   }
 
+  // The name of `cells` ({ row, col } as SudokuPad has them) from the r1c1 cell (#1335), in the form the corner shows. A label that is not one digit (10, 0, -1)
+  // puts commas between a run's labels, so `r1c9,10` is not read as column 910.
+  function cellsName (cells, r1c1) {
+    const along = (key, first) => [...new Set(cells.map((cell) => cell[key]))].sort((a, b) => a - b).map((index) => String(labelOf(index, first)))
+    const [rows, cols] = [along('row', r1c1.row), along('col', r1c1.col)]
+    const join = (labels) => labels.join(labels.every((label) => label.length === 1) ? '' : ',')
+    if (cells.length === 0) return ''
+    if (rows.length === 1 || cols.length === 1) return `r${join(rows)}c${join(cols)}`
+    return `${cells.length} cells`
+  }
+
+  // The square where the top and left bands meet (#1335): the left band's width by the top band's height, where they cross, so with the puzzle drawing past the
+  // grid it is the bands' own corner and not the drawing's area. Null when either side is off. `bands` is `bandRects`' output.
+  function cornerBox (bands) {
+    const top = bands.find((band) => band.side === 'top')
+    const left = bands.find((band) => band.side === 'left')
+    return top && left ? { x: left.x, y: top.y, width: left.width, height: top.height } : null
+  }
+
+  // How big the corner name is of the label's size, and how much of the corner's width and height its ink may take.
+  const CORNER_NAME_PER_LABEL = 0.62
+  const CORNER_NAME_FILL = 0.9
+  // Where and how big to draw `text` centred on its ink in `box`, from its start (`x`) on its baseline (`y`), so a long name is small. `inkOf(text)` is the ink at
+  // `fontSize` (the labels'), which the ink at any size scales from. Null for no text.
+  function cornerName (text, box, fontSize, inkOf) {
+    if (text === '') return null
+    const ink = inkOf(text)
+    const [wide, high] = [ink.left + ink.right, ink.ascent + ink.descent]
+    const fit = Math.min(...[[wide, box.width], [high, box.height]].filter(([need]) => need > 0).map(([need, room]) => fontSize * CORNER_NAME_FILL * room / need))
+    const size = Math.min(fontSize * CORNER_NAME_PER_LABEL, fit)
+    const scale = size / fontSize
+    return {
+      text,
+      size,
+      x: box.x + box.width / 2 - (ink.right - ink.left) * scale / 2,
+      y: box.y + box.height / 2 + (ink.ascent - ink.descent) * scale / 2
+    }
+  }
+
   // A spot in cell units from the grid's top left: a cell's middle is at .5, its edges and corners at whole numbers.
   const cellMiddle = ({ row, col }) => ({ r: row + 0.5, c: col + 0.5 })
   // Where a pen click that marked `cell` with `value` was put, on a grid `cols` wide: an edge mark's edge or a corner mark's corner, SudokuPad's own or Pen Tool
@@ -1748,10 +1787,11 @@
     { name: 'color', key: `${KEY_PREFIX}color`, read: savedColor, fallback: '' },
     { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: true },
     // The selection highlight's key is the one Highlight on hover saved under, so a solver's saved choice carries over.
-    { name: 'highlight', key: `${KEY_PREFIX}highlight`, read: savedBoolean, fallback: true }
+    { name: 'highlight', key: `${KEY_PREFIX}highlight`, read: savedBoolean, fallback: true },
+    { name: 'nameSelected', key: `${KEY_PREFIX}nameSelected`, read: savedBoolean, fallback: false }
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
   // The dialog's checkboxes, by setting.
-  const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns' }
+  const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner' }
   const DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS)
   const readSettings = (store) => readTable(SETTING_ROWS, store)
   const saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings)
@@ -1908,7 +1948,7 @@
         document.querySelector(BUTTON)?.remove()
       }
     },
-    // The band behind the selected cells' row and column labels: a failure in it costs the highlight only, and the labels go on.
+    // The band behind the selected cells' row and column labels: a failure in it costs the highlight and the corner name only, and the labels go on.
     highlight: {
       label: 'selection highlight',
       needs: {
@@ -1950,7 +1990,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -1984,10 +2024,10 @@
   }
 
   // The ink is read in the label's own computed font, which is in board units since the board SVG's user unit is its CSS pixel.
-  function inkReader (label) {
+  function inkReader (label, weight) {
     const style = window.getComputedStyle(label)
     const context = document.createElement('canvas').getContext('2d')
-    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`
     return (text) => {
       const metrics = context.measureText(text)
       return { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent }
@@ -2079,10 +2119,10 @@
     group.setAttribute(R1C1_COL_ATTR, r1c1.col)
     fitIfReaching(svg, group)
     // After the fit, which reads the group's extent: the selection highlight is inside the group too.
-    highlight.run(paintBands)
+    highlight.run(paintSelection)
   }
 
-  // The selection highlight: the bands behind the labels of every row and column that holds a selected cell, in the labels' own group above the label band and
+  // The selection highlight and the corner name (#1335) both mark `highlightedCells`. The highlight: the bands behind the labels of every row and column that holds a selected cell, in the labels' own group above the label band and
   // below the numbers. It follows SudokuPad's own selection events, as its Show Seen Cells does: an `act` that selects, deselects, undoes or redoes. A restart
   // deselects through an act before its reset, and a redraw of the labels (a setting, a refit, a new puzzle) paints it again.
   // With nothing selected, as under the pen, whose every mark ends in a deselect, the bands mark the last press instead (Chris, 2026-11-29, #1326): the cell
@@ -2093,7 +2133,7 @@
   const SELECTION_ACTS = ['select', 'deselect', 'undo', 'redo']
   // The only tool here that marks with no selection; its marks select and deselect inside their own group.
   const PEN_TOOL = 'pen'
-  // Whether the listeners are on, which is also whether there is a highlight to paint.
+  // Whether the listeners are on, which is also whether there is a highlight or a corner name to paint.
   let following = false
   // The last press, as a spot in cell units (`penSpot`), or null.
   let pressed = null
@@ -2104,21 +2144,47 @@
     return pressed ? cellsTouching(pressed, app.puzzle) : []
   }
 
-  function paintBands () {
+  // The selected cells' name, in the corner where the top and left bands meet (#1335): one bold `text` after the numbers, in their color, sized to fit the corner.
+  const NAME_CLASS = `${CLASS_PREFIX}name`
+  function paintName (group, cells, label) {
+    const box = cornerBox(labelBands)
+    if (!box) return
+    const r1c1 = { row: Number(group.getAttribute(R1C1_ROW_ATTR)), col: Number(group.getAttribute(R1C1_COL_ATTR)) }
+    const fontSize = Number.parseFloat(window.getComputedStyle(label).fontSize)
+    const placed = cornerName(cellsName(cells, r1c1), box, fontSize, inkReader(label, 'bold'))
+    if (!placed) return
+    const name = document.createElementNS(SVG_NS, 'text')
+    name.setAttribute('class', NAME_CLASS)
+    name.setAttribute('x', placed.x)
+    name.setAttribute('y', placed.y)
+    name.style.textAnchor = 'start'
+    name.style.dominantBaseline = 'alphabetic'
+    name.style.fontSize = `${placed.size}px`
+    name.style.fontWeight = 'bold'
+    name.style.pointerEvents = 'none'
+    name.textContent = placed.text
+    group.append(name)
+  }
+
+  function paintSelection () {
     const group = document.getElementById(GROUP_ID)
     if (!group) return
-    group.querySelectorAll(`.${BAND_CLASS}`).forEach((band) => band.remove())
+    group.querySelectorAll(`.${BAND_CLASS}, .${NAME_CLASS}`).forEach((painted) => painted.remove())
     const firstNumber = group.querySelector('text')
     if (!following || !firstNumber) return
-    const fill = darkPage() ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL
-    firstNumber.before(...selectionBands(highlightedCells(), Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
-      const band = document.createElementNS(SVG_NS, 'rect')
-      band.setAttribute('class', BAND_CLASS)
-      for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, value)
-      band.style.fill = fill
-      band.style.pointerEvents = 'none'
-      return band
-    }))
+    const cells = highlightedCells()
+    if (settings.highlight) {
+      const fill = darkPage() ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL
+      firstNumber.before(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
+        const band = document.createElementNS(SVG_NS, 'rect')
+        band.setAttribute('class', BAND_CLASS)
+        for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, value)
+        band.style.fill = fill
+        band.style.pointerEvents = 'none'
+        return band
+      }))
+    }
+    if (settings.nameSelected) paintName(group, cells, firstNumber)
   }
 
   // The tool a press was made under: SudokuPad's own, not one a held Ctrl, Shift or Alt puts on for the moment (`prevTool` holds the own one then).
@@ -2135,10 +2201,10 @@
       const [cell] = app.puzzle.selectedCells
       const spot = start ? { r: start.r, c: start.c } : cell && penSpot(cell, action.arg, app.puzzle.cols)
       if (spot) pressed = spot
-      paintBands()
+      paintSelection()
     } else if (SELECTION_ACTS.includes(action?.type)) {
       if ((action.type === 'select' && app.puzzle.inGroup !== true) || !pen) pressed = null
-      paintBands()
+      paintSelection()
     }
   }
   // A press on the board marks the cell under it until the pen says more, and one on the board outside every cell clears the mark. The press is only read,
@@ -2148,12 +2214,12 @@
     const cell = cellUnder(event)
     pressed = cell ? cellMiddle(cell) : null
     pressTool = ownTool()
-    paintBands()
+    paintSelection()
   }
   // A new puzzle starts with no press.
   function forgetPress () {
     pressed = null
-    paintBands()
+    paintSelection()
   }
   // A change of tool drops the press; a tool a held key puts on for the moment, and the way back from it, do not.
   function onToolChange () {
@@ -2174,7 +2240,7 @@
       window.addEventListener('pointerdown', onBoardPress, PRESS_OPTIONS)
       following = true
     }
-    paintBands()
+    paintSelection()
   }
   function stopSelection () {
     if (following) {
@@ -2185,7 +2251,7 @@
       following = false
     }
     pressed = null
-    paintBands()
+    paintSelection()
   }
 
   // The label group's extent at the last draw, as { x, y, width, height }.
@@ -2225,7 +2291,7 @@
     syncSelection()
   }
 
-  const syncSelection = () => highlight.run(() => (settings.show && settings.highlight && !labels.off ? startSelection() : stopSelection()))
+  const syncSelection = () => highlight.run(() => (settings.show && (settings.highlight || settings.nameSelected) && !labels.off ? startSelection() : stopSelection()))
 
   function applySettings (next) {
     settings = next
@@ -2321,7 +2387,7 @@
   })
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
-  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID) + checkbox('bold', OPTION_NAMES.bold) + checkbox('highlight', OPTION_NAMES.highlight)
+  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID) + checkbox('bold', OPTION_NAMES.bold) + checkbox('highlight', OPTION_NAMES.highlight) + checkbox('nameSelected', OPTION_NAMES.nameSelected)
 
   function saveAndApply (next) {
     saveSettings(savedStore, next)
@@ -2378,7 +2444,8 @@
       size: () => drawControl(body, 'size', draft),
       color: () => drawControl(body, 'color', draft),
       bold: () => { body.querySelector('[data-setting="bold"]').checked = draft.bold },
-      highlight: () => { body.querySelector('[data-setting="highlight"]').checked = draft.highlight }
+      highlight: () => { body.querySelector('[data-setting="highlight"]').checked = draft.highlight },
+      nameSelected: () => { body.querySelector('[data-setting="nameSelected"]').checked = draft.nameSelected }
     }
     SETTING_ROWS.forEach((row) => drawDraft[row.name]?.())
     body.addEventListener('click', settingsEntry.bind((event) => {

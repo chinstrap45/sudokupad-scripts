@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -172,8 +172,8 @@ test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s o
   assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
 })
 
-test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on and the selection highlight on', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true, highlight: true })
+test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on, the selection highlight on and the corner name off', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true, highlight: true, nameSelected: false })
   assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
   assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 2rem;/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, size: 150 }), /font-size: 3rem;/)
@@ -319,7 +319,8 @@ test('Copy settings writes every setting by its key, and Paste takes good values
     AdjustableGridLabels_fontSize: 100,
     AdjustableGridLabels_color: '',
     AdjustableGridLabels_bold: true,
-    AdjustableGridLabels_highlight: true
+    AdjustableGridLabels_highlight: true,
+    AdjustableGridLabels_nameSelected: false
   })
   const { values, skipped } = pastedSettings(JSON.stringify({ AdjustableGridLabels_show: false, AdjustableGridLabels_sides: 3, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false }), READERS)
   assert.deepEqual(values, { AdjustableGridLabels_show: false, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false })
@@ -683,4 +684,87 @@ test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of f
   assert.match(html, /<g fill="none" stroke="currentColor" stroke-width="2" opacity="\.55">(<rect data-id="cell"[^>]*\/>){4}<\/g>/, 'the cells are fainter than the band')
   assert.match(html, /<g style="fill:var\(--agl-icon-ink,#fff\)[^>]*>(<text[^>]*>\d<\/text>){4}<\/g>/, 'the numbers are white unless a dark page sets the ink')
   assert.match(html, /data-role="menu"/, 'the corner arrow stays')
+})
+
+// The selected cells' name in the top-left corner (#1335), counted from the r1c1 cell as the labels are.
+const R1C1 = { row: 0, col: 0 }
+const at = (...pairs) => pairs.map(([row, col]) => ({ row, col }))
+
+test('the dialog names the corner name "Name selected cells in the top-left corner", and it is off and kept under its own key', () => {
+  assert.equal(OPTION_NAMES.nameSelected, 'Name selected cells in the top-left corner')
+  const store = fakeStore()
+  saveSettings(store, { ...DEFAULT_SETTINGS, nameSelected: true })
+  assert.deepEqual(store.data, { AdjustableGridLabels_nameSelected: { v: 0, data: true } })
+  assert.equal(readSettings(store).nameSelected, true)
+  assert.equal(quietly(() => readSettings(fakeStore({ AdjustableGridLabels_nameSelected: { v: 0, data: 'yes' } }))).result.nameSelected, false)
+  assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_nameSelected: true }), READERS).values, { AdjustableGridLabels_nameSelected: true })
+})
+
+test('cellsName: one cell is rNcN, counted from the r1c1 cell', () => {
+  assert.equal(cellsName(at([2, 4]), R1C1), 'r3c5')
+  assert.equal(cellsName(at([2, 4]), { row: 1, col: 1 }), 'r2c4')
+  assert.equal(cellsName(at([0, 0]), { row: 1, col: 1 }), 'r0c0')
+})
+
+test('cellsName: cells in one row are the row and their columns, in one column the rows and the column, each sorted', () => {
+  assert.equal(cellsName(at([2, 6], [2, 4], [2, 5]), R1C1), 'r3c567')
+  assert.equal(cellsName(at([6, 4], [2, 4], [4, 4]), R1C1), 'r357c5')
+})
+
+test('cellsName: any other set is a count, a block included; nothing is empty', () => {
+  assert.equal(cellsName(at([0, 0], [1, 1]), R1C1), '2 cells')
+  assert.equal(cellsName(at([0, 0], [0, 1], [1, 0], [1, 1]), R1C1), '4 cells')
+  assert.equal(cellsName([], R1C1), '')
+})
+
+test('cellsName: labels that are not one digit are joined with commas, so r1c9,10 is not read as r1c910', () => {
+  assert.equal(cellsName(at([0, 8], [0, 9], [0, 10]), R1C1), 'r1c9,10,11')
+  assert.equal(cellsName(at([8, 0], [9, 0]), R1C1), 'r9,10c1')
+  assert.equal(cellsName(at([0, 0], [0, 1], [0, 2]), { row: 0, col: 2 }), 'r1c-1,0,1')
+})
+
+test('cornerBox: the square where the top and left bands meet, from the top band\'s top and the left band\'s left to the grid\'s corner', () => {
+  const bands = bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, { top: 5, left: 2 })
+  assert.deepEqual(cornerBox(bands), { x: -(2 + BAND), y: -(5 + BAND), width: BAND, height: BAND }, 'the bands\' own corner, not the drawing\'s area out to the grid')
+  const two = bandRects({ rows: 3, cols: 2 }, 64, { top: true, left: true, bottom: false, right: false }, BAND)
+  assert.deepEqual(cornerBox(two), { x: -BAND, y: -BAND, width: BAND, height: BAND })
+})
+
+test('cornerBox: no top or no left band has no corner', () => {
+  assert.equal(cornerBox(bandRects({ rows: 3, cols: 2 }, 64, { top: true, left: false, bottom: true, right: true }, BAND)), null)
+  assert.equal(cornerBox([]), null)
+})
+
+// A canvas-like ink: each character 10 wide at font size 20, 14 high, so the ink scales with the font size asked for.
+const inkAt = (size) => (text) => ({ left: size * 0.1, right: text.length * size / 2, ascent: size * 0.7, descent: size * 0.2 })
+
+test('cornerName: a short name is drawn at the cap of the label\'s size, centred in the corner on its ink', () => {
+  const box = { x: -48, y: -48, width: 48, height: 48 }
+  const placed = cornerName('r1c1', box, 20, inkAt(20))
+  assert.equal(placed.text, 'r1c1')
+  assert.equal(placed.size, 20 * 0.62)
+  const ink = inkAt(placed.size)('r1c1')
+  near(placed.x + (ink.right - ink.left) / 2, -24, 'ink middle across')
+  near(placed.y - (ink.ascent - ink.descent) / 2, -24, 'ink middle down')
+})
+
+test('cornerName: a long name is made small enough that its ink fits inside the corner with room to spare', () => {
+  const box = { x: -48, y: -48, width: 48, height: 48 }
+  const short = cornerName('r1c1', box, 20, inkAt(20))
+  const long = cornerName('r10c10,11,12', box, 20, inkAt(20))
+  assert.ok(long.size < short.size)
+  const ink = inkAt(long.size)('r10c10,11,12')
+  assert.ok(ink.left + ink.right <= box.width * 0.9 + 1e-9)
+})
+
+test('cornerName: a corner that is short and wide is limited by its height', () => {
+  const wide = { x: -200, y: -10, width: 200, height: 10 }
+  const placed = cornerName('r1c1', wide, 20, inkAt(20))
+  const ink = inkAt(placed.size)('r1c1')
+  assert.ok(placed.size < 20 * 0.62, 'under the cap')
+  near(ink.ascent + ink.descent, 10 * 0.9, 'the ink takes 90% of the height')
+})
+
+test('cornerName: nothing to name draws nothing', () => {
+  assert.equal(cornerName('', { x: -48, y: -48, width: 48, height: 48 }, 20, inkAt(20)), null)
 })
