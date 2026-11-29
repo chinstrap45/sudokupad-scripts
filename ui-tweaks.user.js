@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.60
+// @version      0.1.61
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.60'
+  const VERSION = '0.1.61'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -250,14 +250,41 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:write-style>
+  // <lib:press-end>
+  // Generated from lib/press-end.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // The events that end a press. SudokuPad's pen tool takes its click from `mouseup` (seen live), and
+  // a touch ends with `pointerup`, `touchend` and a compatibility `mouseup`, so all four are swallowed.
+  const RELEASE_EVENTS = ['pointerup', 'pointercancel', 'mouseup', 'touchend']
+  const PRESS_END_EVENTS = ['pointerup', 'pointercancel']
+
+  // Drops the `types` events on `target` for the press that is on now, so a layer that took the press leaves its release and click to nobody.
+  // It ends once that press's `pointerup` or `pointercancel` has been handled, so a later click, one a key makes included, is left alone.
+  // The next press ends it too, for a layer closed by the keyboard that no release follows.
+  function dropUntilPressEnds (types, target = window) {
+    const drop = (event) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+    const stop = () => {
+      types.forEach((type) => target.removeEventListener(type, drop, true))
+      PRESS_END_EVENTS.forEach((type) => target.removeEventListener(type, end, true))
+      target.removeEventListener('pointerdown', stop, true)
+    }
+    // The click follows its release's `pointerup` in the same task.
+    const end = () => setTimeout(stop, 0)
+    // `end` goes first: a dropped `pointerup` stops the listeners after it.
+    PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, end, true))
+    target.addEventListener('pointerdown', stop, true)
+    types.forEach((type) => target.addEventListener(type, drop, true))
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:press-end>
   // <lib:settings-dialog>
   // Generated from lib/settings-dialog.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // A script that copies in panel as well has a second `global` naming SUDOKUPAD_PURPLE, which the linter calls a redeclaration.
-  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE */ // eslint-disable-line no-redeclare
-  // The events that end a press. SudokuPad's pen tool takes its click from `mouseup` (seen live), and
-  // a touch ends with `pointerup`, `touchend` and a compatibility `mouseup`, so all four are swallowed.
-  const RELEASE_EVENTS = ['pointerup', 'pointercancel', 'mouseup', 'touchend']
+  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, RELEASE_EVENTS, dropUntilPressEnds */ // eslint-disable-line no-redeclare
   const SETTINGS_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
@@ -326,21 +353,10 @@
     }
   }
 
-  // The next press ends the swallowing even when no release came (a close from the keyboard).
-  function swallowRelease (win = window) {
-    const swallow = (event) => event.stopImmediatePropagation()
-    const stop = () => {
-      RELEASE_EVENTS.forEach((type) => win.removeEventListener(type, swallow, true))
-      win.removeEventListener('pointerdown', stop, true)
-    }
-    RELEASE_EVENTS.forEach((type) => win.addEventListener(type, swallow, true))
-    win.addEventListener('pointerdown', stop, true)
-  }
-
   // SudokuPad runs a dialog button's handler on the press and removes the dialog at once, so the release lands on the grid and the pen tool takes it for a click on the cell under the button.
   function closeDialogKeepingGrid (framework, win = window) {
     framework.closeDialog()
-    swallowRelease(win)
+    dropUntilPressEnds(RELEASE_EVENTS, win)
   }
 
   // SudokuPad also closes a dialog on a press on its overlay, which covers the page. The grid never saw that press, so the release would mark the cell of the pointer's last position on the grid.
@@ -348,7 +364,7 @@
   // SudokuPad's `.dialog-overlay` class is the one hook: if SudokuPad renames it the catch quietly does nothing, and the live test (live/dialog-overlay-press.live.mjs) is what shows it.
   function swallowOverlayPress (dialog, win = window) {
     const overlay = dialog.closest?.('.dialog-overlay')
-    if (overlay) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) swallowRelease(win) })
+    if (overlay) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) dropUntilPressEnds(RELEASE_EVENTS, win) })
   }
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
