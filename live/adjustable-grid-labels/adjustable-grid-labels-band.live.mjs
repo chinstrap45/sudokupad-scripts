@@ -71,6 +71,36 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
     })
   }
 
+  it('no pixel of the box\'s outer edge row or column is lighter than the page color', async () => {
+    const opened = await openWith(browser(), FILES)
+    context = opened.context
+    await opened.p.locator(LABELS).first().waitFor({ state: 'attached' })
+    await readUntil(() => frame(opened.p), (value) => value !== null && value.first)
+    const box = await opened.p.evaluate(() => {
+      const r = Framework.app.svgRenderer.getElem().getBoundingClientRect()
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, page: window.getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0, 3).map(Number) }
+    })
+    const png = (await opened.p.screenshot()).toString('base64')
+    const lighter = await opened.p.evaluate(async ([base64, b]) => {
+      const bitmap = await window.createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+      const canvas = new window.OffscreenCanvas(bitmap.width, bitmap.height)
+      const context = canvas.getContext('2d')
+      context.drawImage(bitmap, 0, 0)
+      const { data, width } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+      const bad = []
+      const check = (x, y, edge) => {
+        const i = (y * width + x) * 4
+        if ([0, 1, 2].some((c) => data[i + c] > b.page[c] + 2)) bad.push(`${edge} (${x},${y}) = ${data[i]},${data[i + 1]},${data[i + 2]}`)
+      }
+      // Each edge's outermost pixel the box touches, and the one just outside it, along its length less the corners.
+      const [x0, y0, x1, y1] = [Math.floor(b.left), Math.floor(b.top), Math.floor(b.right), Math.floor(b.bottom)]
+      for (let y = y0 + 1; y < y1; y++) for (const x of [x0 - 1, x0, x1, x1 + 1]) check(x, y, x < b.left + 1 ? 'left' : 'right')
+      for (let x = x0 + 1; x < x1; x++) for (const y of [y0 - 1, y0, y1, y1 + 1]) check(x, y, y < b.top + 1 ? 'top' : 'bottom')
+      return bad
+    }, [png, box])
+    assert.deepEqual(lighter, [], 'the box\'s outer edge pixels')
+  })
+
   it('with 2 sides the bottom and right are still filled, and there are no numbers there', async () => {
     const opened = await openWith(browser(), FILES, { mode: 'after-start' })
     context = opened.context

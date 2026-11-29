@@ -224,8 +224,8 @@
       },
       {
         "picture": "adjustable-grid-labels-slide-3-menu.png",
-        "alt": "The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with two chips, 2 sides filled and 4 sides empty, a Row 1, column 1 section with Pick and Reset, and a More settings link",
-        "caption": "The button's menu: 2 sides or 4 sides, or pick the cell for row 1, column 1"
+        "alt": "The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with two chips, 2 sides filled and 4 sides empty, a Look section with a Size slider at 100% and a Color swatch, a Row 1, column 1 section with Pick and Reset, and a More settings link",
+        "caption": "The button's menu: 2 sides or 4 sides, Size and Color, or pick the cell for row 1, column 1"
       },
       {
         "picture": "adjustable-grid-labels-slide-4-pick.png",
@@ -234,8 +234,8 @@
       },
       {
         "picture": "adjustable-grid-labels-slide-5-look.png",
-        "alt": "The Adjustable Grid Labels settings dialog over a 9x9: Font size at 130%, a blue Color, and Bold ticked; behind it the board has larger, bold blue numbers along the top and down the left only",
-        "caption": "Size, color and bold"
+        "alt": "The Adjustable Grid Labels settings dialog over a 9x9: Font size at 130%, a blue Color, and Bold and Highlight on hover ticked; behind it the board has larger, bold blue numbers along the top and down the left only",
+        "caption": "Size, color, bold and the hover highlight"
       },
       {
         "picture": "adjustable-grid-labels-slide-6-dark.png",

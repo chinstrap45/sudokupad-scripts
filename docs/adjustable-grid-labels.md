@@ -9,7 +9,7 @@ the guard and its notice bar, is in [What every script shares](shared.md).
 Adjustable Grid Labels draws a number beside every row and column of the grid, on all four sides, in a group of its own in the
 board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its button in SudokuPad's
 bottom row turns the labels on and off, and its corner arrow opens a menu that picks the sides and moves label 1 to a cell of the
-solver's choice (see "The button and its menu" and "The pick"). Its settings dialog is for how the labels look.
+solver's choice, and whose Look section sets Size (the dialog's Font size) and Color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, and the hover highlight.
 
 ## Where label 1 sits
 
@@ -106,6 +106,12 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   on the other saves the choice
   and draws at once, and the board refits, with no Save. The menu stays open. No path shows a single side, three sides, or the
   bottom or right alone.
+- The menu's **Look** section, between Sides and Row 1, column 1, has **Size** (a slider with the dialog's steps, 50 to 200% by 10, and its
+  readout) and **Color** (the swatch and **Default color**), built by the same row builders as the dialog's, with no Bold control. Each
+  step of the slider draws the labels at once and refits the board; the value is saved once, when the drag ends or on a key step (the
+  slider keeps its focus). A color saves when the picker's choice changes. The menu stops a press and a key inside it from reaching
+  SudokuPad, which would stop the slider's drag and its arrow-key steps. The menu is at most the window's height less 8px and scrolls inside
+  itself past that, so it is never off the page. A throw in the Look section takes the button and its menu away, as any throw in the menu does.
 - **Pick** and **Reset** (Row 1, column 1) are the pick's own (see "The pick"); both are disabled while Show labels is off or the `pick`
   feature is. **More settings…** closes the menu and opens the settings dialog.
 - The `button` feature needs `Framework.addControlButton`, `Framework.setData`, `Framework.removeData` and `app.refreshControls`. A
@@ -116,23 +122,25 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 The entry **Adjustable Grid Labels** in the Experimental group of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
-**Font size**, **Color** and **Bold**. The saved settings are:
+**Font size**, **Color**, **Bold** and **Highlight on hover**. Size and Color are also in the menu's Look section, and both places read and write the
+same saved keys. The saved settings are:
 
 | Setting | Key | Default | Values | Where |
 | --- | --- | --- | --- | --- |
 | Show labels | `AdjustableGridLabels_show` | on | on or off | the button |
 | Sides | `AdjustableGridLabels_sides` | 4 | 2 (top and left) or 4 | the menu |
-| Font size | `AdjustableGridLabels_fontSize` | 100 | 50 to 200, in steps of 10: a percent of Penpa's size, `2rem` | the dialog |
-| Color | `AdjustableGridLabels_color` | none: the page's text color | `#rrggbb` | the dialog |
+| Font size | `AdjustableGridLabels_fontSize` | 100 | 50 to 200, in steps of 10: a percent of Penpa's size, `2rem` | the menu and the dialog |
+| Color | `AdjustableGridLabels_color` | none: the page's text color | `#rrggbb` | the menu and the dialog |
 | Bold | `AdjustableGridLabels_bold` | on | on or off | the dialog |
+| Highlight on hover | `AdjustableGridLabels_highlight` | on | on or off: off draws no hover band and attaches no hover listener | the dialog |
 
 - **Global**: one value for every puzzle, saved through SudokuPad's store in a `{ v, data }` envelope (ADR 0008). A value at its
   default is saved as no key, and Copy settings writes each one by its key, defaults included (an unset Color as the empty string, which
   Paste takes as unset). Copy, Paste and Restore defaults work on the saved keys, so they carry Show labels and the sides though the
   dialog shows no field for them.
-- **Applied on Save**: the dialog edits a draft; Save writes it, redraws the labels and refits the board. Cancel (or Escape) drops
-  it, and Restore defaults puts the draft back to every default, the sides and Show labels included, for Save to keep. The button and the
-  menu's chips save at once instead.
+- **Applied on Save**: the dialog edits a draft; Save writes it. The labels follow the draft as it changes (Size, Color and Bold, and
+  Restore defaults), and Cancel, Escape or any close that is not a Save draws the saved look again and saves nothing. Restore
+  defaults puts the draft back to every default, the sides and Show labels included, for Save to keep. The button and the menu save at once instead.
 - **Color** is a color input; with none chosen it shows the page's text color and reads "page text color", and **Default color** unsets
   a chosen one. A color input has no empty value, so that button is the one way back.
 - **Show labels off** removes the label group and the rule that hides SudokuPad's labels, so SudokuPad's own show again if its
@@ -152,7 +160,7 @@ settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the er
 
 ## The pick
 
-**Pick** and **Reset** are buttons in the button's menu, under "Row 1, column 1", Pick the stronger of the two. They act at once, on the
+**Pick** and **Reset** are buttons in the button's menu, under "Row 1, column 1". They are plain buttons of one style, since a filled button in this menu is a selected one. They act at once, on the
 open puzzle, and are no part of the settings dialog's draft.
 
 - **Pick** closes the menu and turns **pick mode** on. The next primary
