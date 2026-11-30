@@ -35,6 +35,8 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
   where the ends snap and stores a line of one of several kinds.
 - `docs/research/sudokupad-pen-tool.md` — SudokuPad pen tool colors (2026-11-03). The nine pen colors, their CSS variables and the
   pen layer's opacity. See `docs/research/pen-tool-extras/pen-tool-extras-opacity.md`.
+- `docs/research/sudokupad-screenshot-tool.md` — What SudokuPad's screenshot tool copies (2026-11-30). The whole board SVG, so a
+  script's group in it is in every screenshot; a `<style>` in the group scoped by `svg:not(#svgrenderer)` hides it there only. Run live.
 - `docs/research/sudokupad-replay-files.md` — Replay files under every script (#98). What breaks when a saved replay plays with
   the scripts. Verdict: one script breakage (Dark Page's readout, #100), one SudokuPad limitation (#101). Files in
   `docs/research/replay-files/`. See `docs/research/sudokupad-replay-tool.md`.

@@ -1,0 +1,44 @@
+# SudokuPad's screenshot tool copies what a script draws in the board SVG
+
+Read 2026-11-30 from SudokuPad 0.616.0's served `puzzletools.js` and `feature-screenshot.js` (the live recording's copy), and run once
+on the recorded page in headless Chromium through the harness (`openWith`) with Adjustable Grid Labels 0.6.0. Asked by Chris: the
+grid labels show up in SudokuPad's screenshots, and they should not.
+
+**Verdict:** the screenshot is a copy of the whole board SVG, so anything a script appends inside `#svgrenderer` is in it. A `<style>`
+inside the script's own group, scoped with `svg:not(#svgrenderer)`, hides the group in the screenshot and nowhere else.
+
+## How a screenshot is made
+
+- The Screenshot dialog (`FeatureScreenshot`) calls `PuzzleTools.puzzleToSvg({ width, height, trim, showselection })`. Project 9x9's
+  feature and the thumbnails use the same function.
+- `puzzleToSvg` serializes `Framework.app.svgRenderer.svgElem` with `XMLSerializer`. Before it serializes, it strips the root's
+  `id`, `class`, `style`, `width`, `height` and `viewBox`, then sets its own; it puts them back afterwards. Every child stays, the
+  script's groups included.
+- It prepends one `<style>` to the SVG's `defs`, made from the page's style rules that match a fixed set of patterns, with
+  `#svgrenderer` rewritten to `svg`. A rule a script adds to the page's head does not come along unless it matches those patterns.
+- SudokuPad hides its own cell selection the same way: with Show Selection off, it adds `#cell-highlights { display: none; }` to that
+  style.
+
+## Run on the page
+
+| Check | Result |
+| --- | --- |
+| Labels on the page | 36 `text` elements in `#adjustable-grid-labels` |
+| That group in `puzzleToSvg`'s output | yes |
+| The serialized root | no `id`, an empty `class`, `viewBox="-64 -64 704 704"` |
+| Dark pixels in a 400×400 render of the screenshot | 10034 |
+| The same, with `<style>svg:not(#svgrenderer) #adjustable-grid-labels { display: none; }</style>` prepended inside the group | 8952 |
+| The same, with the group itself set to `display: none` | 8952 |
+| The group's computed `display` on the page with that style in place | `inline` (still shown) |
+| `svgRenderer.getContentBounds()`, which Trim Whitespace uses | the same with the group shown and hidden |
+
+So the scoped style removes exactly what hiding the group removes, and the page keeps its labels. A `<style>` element inside an
+inline SVG applies to the whole document, so the selector must name the group; `svg:not(#svgrenderer)` keeps it off the live board,
+whose root keeps its id.
+
+## Not checked
+
+- Whether other scripts' drawings reach the screenshot. Text Anywhere's notes, Pen Tool Extras' marks and Color by Digit's colors
+  may be wanted there; nobody has ruled.
+- The PNG download path end to end (`downloadSvgToFormat`); it starts from the same `puzzleToSvg` string.
+- Dark Page's frame (`#adjustable-grid-labels-frame`): it was not in the screenshot here, since no Dark Page was installed.
