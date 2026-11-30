@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE — Letter Renamer rules</title>
+<style>
+  :root { --accent: #2a6fdb; --ink: #1d1d1f; --muted: #6b6b70; --line: #d9d9de; --bg: #fafafa; --bad: #d22; --hit: #fff1b8; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.4 system-ui, sans-serif; color: var(--ink); background: var(--bg); margin: 0; padding: 16px 24px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .tag { display: inline-block; background: #fde2e2; color: #a11; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; margin-left: 8px; vertical-align: middle; }
+  .intro { max-width: 1250px; color: #333; margin: 4px 0 14px; }
+  .row { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  /* grid */
+  .grid { display: grid; grid-template-columns: repeat(6, 60px); grid-template-rows: repeat(6, 60px); border: 2.5px solid var(--ink); width: max-content; }
+  .cell { position: relative; border: 1px solid #bbb; cursor: pointer; background: #fff; }
+  .cell.bR { border-right: 2.5px solid var(--ink); }
+  .cell.bB { border-bottom: 2.5px solid var(--ink); }
+  .cell.sel { background: #dbe8ff; }
+  .cell.hit { background: var(--hit); }
+  .cell.sel.hit { background: #e9e3b0; }
+  .val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 36px; color: var(--accent); }
+  .val.given { color: var(--ink); font-weight: 600; }
+  .val.bad { color: var(--bad); }
+  .centre { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--accent); letter-spacing: 1px; }
+  .corner { position: absolute; font-size: 12px; color: var(--accent); }
+  .name { position: absolute; right: 3px; bottom: 1px; font-size: 9px; color: #ccc; }
+  /* panels */
+  .state dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 0; }
+  .state dt { color: var(--muted); }
+  .state dd { margin: 0; }
+  .report { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #f1f5ff; border-left: 4px solid var(--accent); white-space: pre-line; }
+  .report.refused { background: #fff1f1; border-left-color: var(--bad); }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .controls > div { margin: 0 0 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .controls .lbl { width: 150px; color: var(--muted); }
+  select { font: inherit; padding: 4px 6px; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: -1px; }
+  .tabs button { border-radius: 8px 8px 0 0; border-bottom: none; font-size: 13px; padding: 4px 8px; }
+  .tabs button.on { background: #fff; color: var(--ink); border-color: var(--line); font-weight: 600; box-shadow: inset 0 3px 0 var(--accent); }
+  .scenario { border-radius: 0 10px 10px 10px; }
+  .steps { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-width: 520px; }
+  .steps button { text-align: left; }
+  .steps button.done { color: var(--muted); text-decoration: line-through; }
+  .steps button.next { border-color: var(--accent); box-shadow: 0 0 0 2px #dbe8ff; }
+  .watch { margin-top: 10px; color: #333; background: #fffbe6; border: 1px solid #f0e2a0; border-radius: 8px; padding: 8px 12px; }
+  ul.q { margin: 6px 0 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+
+<h1>Letter Renamer — how should a rename behave? <span class="tag">PROTOTYPE · throwaway</span></h1>
+<div class="intro">
+  A solver who knows that some cells hold the same unknown digit can enter a placeholder letter (A, B, C…) with SudokuPad's
+  letter tool. Later they work out that A is 5. The proposed script swaps every A for 5 in one go: big digits, centre marks and
+  corner marks. <b>This page tests the rules of that swap</b>, not its look: what happens when a mark already holds the digit,
+  when the digit is already in the row, when two letters turn out to be the same digit, and how many Undo presses a rename costs.
+  The grid is a 6×6 to keep it readable; nothing here talks to SudokuPad.
+  <ul class="q">
+    <li>Click a cell, pick Big digit / Centre / Corner, then press a digit or letter to fill it in.</li>
+    <li>The four rule switches under "Rules" are the open questions. Flip them and rerun a scenario to compare.</li>
+    <li>Yellow cells are the ones the last rename changed. Red digits break a row, column or box.</li>
+  </ul>
+</div>
+
+<div class="row">
+  <div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="card state" style="width: 400px;">
+    <h2>Current state</h2>
+    <dl id="stateList"></dl>
+    <div class="report" id="report"></div>
+  </div>
+
+  <div style="flex: 1; min-width: 380px; max-width: 480px;">
+    <h2>Guided walkthroughs</h2>
+    <div class="tabs" id="tabs"></div>
+    <div class="card scenario" id="scenario"></div>
+  </div>
+</div>
+
+<div class="row" style="margin-top: 24px;">
+  <div class="card controls" style="flex: 1; min-width: 520px;">
+    <h2>Free play</h2>
+    <div><span class="lbl">Enter as</span>
+      <button data-mode="value">Big digit</button>
+      <button data-mode="centre">Centre mark</button>
+      <button data-mode="corner">Corner mark</button>
+    </div>
+    <div><span class="lbl">Symbol</span><span id="symbols" style="display:flex; gap:6px; flex-wrap:wrap"></span>
+      <button id="delete">Delete</button>
+    </div>
+    <div><span class="lbl">Rename</span>
+      every <select id="renFrom"></select> to <select id="renTo"></select>
+      <button class="primary" id="rename">Rename</button>
+    </div>
+    <div><span class="lbl">History</span>
+      <button id="undo">Undo</button><button id="redo">Redo</button>
+      <button id="reset">Empty grid</button>
+    </div>
+    <h2 style="margin-top: 16px;">Rules (the open questions)</h2>
+    <div><span class="lbl">Digit already in a row, column or box</span>
+      <button data-policy="conflict" data-value="allow">Rename anyway, show it red</button>
+      <button data-policy="conflict" data-value="refuse">Refuse the whole rename</button>
+    </div>
+    <div><span class="lbl">Letters in marks</span>
+      <button data-policy="marks" data-value="all">Rename them too</button>
+      <button data-policy="marks" data-value="values">Leave them (big digits only)</button>
+    </div>
+    <div><span class="lbl">Undo after a rename</span>
+      <button data-policy="undo" data-value="one">One press undoes it all</button>
+      <button data-policy="undo" data-value="perCell">One press per cell</button>
+    </div>
+    <div><span class="lbl">Lone corner letter</span>
+      <button data-policy="cornerLetters" data-value="grid">Read from the grid: label → big digit, position mark → corner mark</button>
+      <button data-policy="cornerLetters" data-value="always">Always a big digit</button>
+      <button data-policy="cornerLetters" data-value="never">Always a corner mark</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ============================================================
+     The liftable part: a pure module. No DOM in here.
+     ============================================================ -->
+<script>
+const LetterRenamer = (() => {
+  const SIZE = 6
+  const BOX_ROWS = 2
+  const BOX_COLS = 3
+  const DIGITS = ['1', '2', '3', '4', '5', '6']
+  const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
+  const SYMBOLS = [...DIGITS, ...LETTERS]
+  const DEFAULT_POLICY = { conflict: 'allow', marks: 'all', undo: 'one', cornerLetters: 'grid' }
+
+  const isLetter = s => LETTERS.includes(s)
+  const cellName = i => `r${Math.floor(i / SIZE) + 1}c${(i % SIZE) + 1}`
+  const cellIndex = name => { const m = /^r(\d)c(\d)$/.exec(name); return (m[1] - 1) * SIZE + (m[2] - 1) }
+  const shown = cell => cell.given ?? cell.value
+  const sortMarks = marks => [...marks].sort((a, b) => SYMBOLS.indexOf(a) - SYMBOLS.indexOf(b))
+  const emptyCell = () => ({ given: null, value: null, centre: [], corner: [] })
+  const emptyGrid = () => Array.from({ length: SIZE * SIZE }, emptyCell)
+  const copyCell = c => ({ given: c.given, value: c.value, centre: [...c.centre], corner: [...c.corner] })
+
+  function houses () {
+    const out = []
+    for (let r = 0; r < SIZE; r++) out.push({ name: `row ${r + 1}`, cells: [...Array(SIZE)].map((_, c) => r * SIZE + c) })
+    for (let c = 0; c < SIZE; c++) out.push({ name: `column ${c + 1}`, cells: [...Array(SIZE)].map((_, r) => r * SIZE + c) })
+    for (let b = 0; b < SIZE; b++) {
+      const r0 = Math.floor(b / (SIZE / BOX_COLS)) * BOX_ROWS
+      const c0 = (b % (SIZE / BOX_COLS)) * BOX_COLS
+      const cells = []
+      for (let r = r0; r < r0 + BOX_ROWS; r++) for (let c = c0; c < c0 + BOX_COLS; c++) cells.push(r * SIZE + c)
+      out.push({ name: `box ${b + 1}`, cells })
+    }
+    return out
+  }
+  const HOUSES = houses()
+  const peersOf = i => new Set(HOUSES.filter(h => h.cells.includes(i)).flatMap(h => h.cells).filter(j => j !== i))
+
+  // Is this cell's corner letter a label ("this cell is A") rather than a position mark ("A goes in one of these")?
+  function cornerIsLabel (grid, i, letter, rule) {
+    const cell = grid[i]
+    if (cell.value || cell.given) return false // a big digit is already there
+    if (cell.corner.filter(isLetter).length > 1) return false // "A or B": not a label
+    if (rule === 'always') return true
+    if (rule === 'never') return false
+    // 'grid': labels never share a house, since equal digits cannot; position marks come two or more to a house.
+    for (const j of peersOf(i)) if (grid[j].value === letter || grid[j].corner.includes(letter)) return false
+    return true
+  }
+
+  // Every repeat of a big digit or letter in one house: [{ house, symbol, cells }]
+  function repeats (grid) {
+    const out = []
+    for (const h of HOUSES) {
+      const seen = {}
+      for (const i of h.cells) { const s = shown(grid[i]); if (s) (seen[s] ||= []).push(i) }
+      for (const [symbol, cells] of Object.entries(seen)) if (cells.length > 1) out.push({ house: h.name, symbol, cells })
+    }
+    return out
+  }
+  const badCells = grid => new Set(repeats(grid).flatMap(r => r.cells))
+
+  function replaceMark (marks, from, to) {
+    if (!marks.includes(from)) return marks
+    return sortMarks([...new Set(marks.map(m => (m === from ? to : m)))])
+  }
+
+  // The rename itself. Returns the new grid and one change record per cell it touched.
+  function renameGrid (grid, from, to, marksPolicy, cornerRule) {
+    const changes = []
+    const next = grid.map((cell, i) => {
+      if (cell.given) return cell
+      const c = copyCell(cell)
+      const what = []
+      if (c.value === from) { c.value = to; what.push('big digit') }
+      else if (marksPolicy === 'all' && c.corner.includes(from) && cornerIsLabel(grid, i, from, cornerRule)) {
+        c.value = to
+        c.corner = c.corner.filter(m => m !== from)
+        what.push(`corner ${from} was a label → big digit ${to}`)
+      }
+      if (marksPolicy === 'all') {
+        for (const kind of ['centre', 'corner']) {
+          const before = c[kind].join('')
+          const after = replaceMark(c[kind], from, to)
+          if (after.join('') !== before) {
+            const merged = after.length < c[kind].length
+            what.push(`${kind} ${before}→${after.join('')}${merged ? ' (merged)' : ''}`)
+            c[kind] = after
+          }
+        }
+      }
+      if (!what.length) return cell
+      changes.push({ cell: i, what })
+      return c
+    })
+    return { grid: next, changes }
+  }
+
+  function lettersInUse (grid) {
+    const uses = {}
+    grid.forEach((cell, i) => {
+      const add = (s, kind) => { if (isLetter(s)) (uses[s] ||= []).push(`${cellName(i)} ${kind}`) }
+      add(cell.value, 'big')
+      cell.centre.forEach(s => add(s, 'centre'))
+      cell.corner.forEach(s => add(s, 'corner'))
+    })
+    return uses
+  }
+
+  function initial (setup = {}, policy = DEFAULT_POLICY) {
+    const grid = emptyGrid()
+    for (const [name, d] of Object.entries(setup.givens || {})) grid[cellIndex(name)].given = d
+    for (const [name, e] of Object.entries(setup.entries || {})) {
+      const c = grid[cellIndex(name)]
+      if (e.value) c.value = e.value
+      if (e.centre) c.centre = sortMarks(e.centre)
+      if (e.corner) c.corner = sortMarks(e.corner)
+    }
+    return { grid, selected: null, mode: 'value', policy: { ...policy }, past: [], future: [], changed: [], report: { text: 'Ready.', refused: false } }
+  }
+
+  const say = (state, text, extra = {}) => ({ ...state, report: { text, refused: false }, ...extra })
+  const refuse = (state, text) => ({ ...state, report: { text, refused: true }, changed: [] })
+  const commit = (state, grid, text, changed = []) =>
+    ({ ...state, grid, past: [...state.past, state.grid], future: [], changed, report: { text, refused: false } })
+
+  function reduce (state, action) {
+    switch (action.type) {
+      case 'select': return { ...state, selected: action.cell }
+      case 'mode': return { ...state, mode: action.mode }
+      case 'policy': return say(state, `Rule changed: ${action.key} = ${action.value}.`, { policy: { ...state.policy, [action.key]: action.value } })
+
+      case 'enter': {
+        const i = state.selected
+        if (i == null) return refuse(state, 'Select a cell first.')
+        const cell = state.grid[i]
+        if (cell.given) return refuse(state, `${cellName(i)} is a given; it cannot be changed.`)
+        const c = copyCell(cell)
+        const s = action.symbol
+        if (state.mode === 'value') c.value = c.value === s ? null : s
+        else c[state.mode] = c[state.mode].includes(s) ? c[state.mode].filter(m => m !== s) : sortMarks([...c[state.mode], s])
+        const grid = state.grid.map((x, j) => (j === i ? c : x))
+        return commit(state, grid, `Entered ${s} in ${cellName(i)} (${state.mode === 'value' ? 'big digit' : state.mode + ' mark'}).`)
+      }
+
+      case 'delete': {
+        const i = state.selected
+        if (i == null || state.grid[i].given) return refuse(state, 'Select a cell that is not a given.')
+        const grid = state.grid.map((x, j) => (j === i ? emptyCell() : x))
+        return commit(state, grid, `Cleared ${cellName(i)}.`)
+      }
+
+      case 'rename': {
+        const { from, to } = action
+        if (!isLetter(from)) return refuse(state, `Only letters can be renamed. Renaming ${from} back to a letter would also catch every ${from} you entered as a real digit, so the way back from a rename is Undo.`)
+        if (from === to) return refuse(state, `${from} to ${from} changes nothing.`)
+        const { grid, changes } = renameGrid(state.grid, from, to, state.policy.marks, state.policy.cornerLetters)
+        if (!changes.length) {
+          const left = state.policy.marks === 'values' && lettersInUse(state.grid)[from] ? ` (${from} is only in marks, and marks are left alone)` : ''
+          return refuse(state, `There is no ${from} to rename${left}.`)
+        }
+        const before = new Set(repeats(state.grid).map(r => r.house + r.symbol))
+        const fresh = repeats(grid).filter(r => !before.has(r.house + r.symbol))
+        const clash = fresh.map(r => `${r.symbol} twice in ${r.house} (${r.cells.map(cellName).join(', ')})`).join('; ')
+        if (fresh.length && state.policy.conflict === 'refuse') return refuse(state, `Refused: renaming ${from} to ${to} would put ${clash}. Nothing changed.`)
+
+        const lines = changes.map(ch => `  ${cellName(ch.cell)}: ${ch.what.join(', ')}`).join('\n')
+        const leftInMarks = state.policy.marks === 'values' ? (lettersInUse(grid)[from] || []) : []
+        let text = `Renamed ${from} to ${to} in ${changes.length} cell${changes.length > 1 ? 's' : ''}:\n${lines}`
+        if (leftInMarks.length) text += `\n${from} is still in marks: ${leftInMarks.join(', ')}.`
+        if (fresh.length) text += `\nNow breaks the rules: ${clash}.`
+        const changed = changes.map(c => c.cell)
+
+        if (state.policy.undo === 'one') return commit(state, grid, text + '\nUndo: one press takes the whole rename back.', changed)
+        // One history entry per changed cell, applied in reading order.
+        let past = [...state.past]
+        let g = state.grid
+        for (const ch of changes) { past.push(g); g = g.map((x, j) => (j === ch.cell ? grid[ch.cell] : x)) }
+        return { ...state, grid: g, past, future: [], changed, report: { text: text + `\nUndo: ${changes.length} presses to take it all back.`, refused: false } }
+      }
+
+      case 'undo': {
+        if (!state.past.length) return refuse(state, 'Nothing to undo.')
+        const prev = state.past[state.past.length - 1]
+        const changed = prev.map((c, i) => (JSON.stringify(c) !== JSON.stringify(state.grid[i]) ? i : -1)).filter(i => i >= 0)
+        return { ...state, grid: prev, past: state.past.slice(0, -1), future: [state.grid, ...state.future], changed, report: { text: `Undo: ${changed.map(cellName).join(', ') || 'no cell'} went back. ${state.past.length - 1} more step(s) to undo.`, refused: false } }
+      }
+      case 'redo': {
+        if (!state.future.length) return refuse(state, 'Nothing to redo.')
+        const next = state.future[0]
+        const changed = next.map((c, i) => (JSON.stringify(c) !== JSON.stringify(state.grid[i]) ? i : -1)).filter(i => i >= 0)
+        return { ...state, grid: next, past: [...state.past, state.grid], future: state.future.slice(1), changed, report: { text: `Redo: ${changed.map(cellName).join(', ')} came back.`, refused: false } }
+      }
+      default: return state
+    }
+  }
+
+  return { SIZE, BOX_ROWS, BOX_COLS, DIGITS, LETTERS, SYMBOLS, DEFAULT_POLICY, initial, reduce, badCells, lettersInUse, cellName, cellIndex, shown, isLetter }
+})()
+</script>
+
+<!-- ============================================================
+     The throwaway page around it.
+     ============================================================ -->
+<script>
+const L = LetterRenamer
+let state = L.initial()
+
+const POLICY_WORDS = {
+  conflict: { allow: 'rename anyway, show it red', refuse: 'refuse the whole rename' },
+  marks: { all: 'renamed too', values: 'left alone (big digits only)' },
+  undo: { one: 'one press per rename', perCell: 'one press per cell' },
+  cornerLetters: { grid: 'read from the grid', always: 'always a big digit', never: 'always a corner mark' }
+}
+const MODE_WORDS = { value: 'Big digit', centre: 'Centre mark', corner: 'Corner mark' }
+const CORNER_POS = [['2px', null, null, '4px'], ['2px', '4px', null, null], [null, null, '1px', '4px'], [null, '14px', '1px', null], ['2px', '26px', null, null], [null, '26px', '1px', null]]
+
+function dispatch (action) { state = L.reduce(state, action); render() }
+
+function renderGrid () {
+  const bad = L.badCells(state.grid)
+  const el = document.getElementById('grid')
+  el.innerHTML = ''
+  state.grid.forEach((cell, i) => {
+    const r = Math.floor(i / L.SIZE); const c = i % L.SIZE
+    const d = document.createElement('div')
+    d.className = 'cell'
+    if ((c + 1) % L.BOX_COLS === 0 && c < L.SIZE - 1) d.classList.add('bR')
+    if ((r + 1) % L.BOX_ROWS === 0 && r < L.SIZE - 1) d.classList.add('bB')
+    if (state.selected === i) d.classList.add('sel')
+    if (state.changed.includes(i)) d.classList.add('hit')
+    const v = L.shown(cell)
+    if (v) {
+      d.innerHTML = `<div class="val ${cell.given ? 'given' : ''} ${bad.has(i) ? 'bad' : ''}">${v}</div>`
+    } else {
+      if (cell.centre.length) d.innerHTML += `<div class="centre">${cell.centre.join('')}</div>`
+      cell.corner.forEach((m, k) => {
+        const [top, right, bottom, left] = CORNER_POS[k] || CORNER_POS[0]
+        d.innerHTML += `<div class="corner" style="${top ? 'top:' + top + ';' : ''}${right ? 'right:' + right + ';' : ''}${bottom ? 'bottom:' + bottom + ';' : ''}${left ? 'left:' + left + ';' : ''}">${m}</div>`
+      })
+    }
+    d.innerHTML += `<div class="name">${L.cellName(i)}</div>`
+    d.onclick = () => dispatch({ type: 'select', cell: i })
+    el.appendChild(d)
+  })
+}
+
+function renderState () {
+  const uses = L.lettersInUse(state.grid)
+  const usesHtml = Object.keys(uses).length
+    ? Object.entries(uses).sort().map(([l, where]) => `<b>${l}</b>: ${where.join(', ')}`).join('<br>')
+    : '<span style="color:var(--muted)">none</span>'
+  const sel = state.selected == null ? 'none' : L.cellName(state.selected)
+  const items = [
+    ['Selected cell', sel],
+    ['Entering as', MODE_WORDS[state.mode]],
+    ['Letters on the grid', usesHtml],
+    ['Undo steps available', state.past.length],
+    ['Redo steps available', state.future.length],
+    ['Digit already in house', POLICY_WORDS.conflict[state.policy.conflict]],
+    ['Letters in marks', POLICY_WORDS.marks[state.policy.marks]],
+    ['Undo after a rename', POLICY_WORDS.undo[state.policy.undo]],
+    ['Lone corner letter', POLICY_WORDS.cornerLetters[state.policy.cornerLetters]]
+  ]
+  document.getElementById('stateList').innerHTML = items.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')
+  const rep = document.getElementById('report')
+  rep.textContent = state.report.text
+  rep.className = 'report' + (state.report.refused ? ' refused' : '')
+}
+
+function renderControls () {
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode))
+  document.querySelectorAll('[data-policy]').forEach(b => b.classList.toggle('on', state.policy[b.dataset.policy] === b.dataset.value))
+  const from = document.getElementById('renFrom')
+  const keep = from.value
+  const inUse = Object.keys(L.lettersInUse(state.grid)).sort()
+  from.innerHTML = (inUse.length ? inUse : L.LETTERS).map(l => `<option>${l}</option>`).join('')
+  if ([...from.options].some(o => o.value === keep)) from.value = keep
+}
+
+function render () { renderGrid(); renderState(); renderControls(); renderScenario() }
+
+// free-play wiring
+document.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => dispatch({ type: 'mode', mode: b.dataset.mode }) })
+document.querySelectorAll('[data-policy]').forEach(b => { b.onclick = () => dispatch({ type: 'policy', key: b.dataset.policy, value: b.dataset.value }) })
+document.getElementById('symbols').innerHTML = L.SYMBOLS.map(s => `<button data-symbol="${s}">${s}</button>`).join('')
+document.querySelectorAll('[data-symbol]').forEach(b => { b.onclick = () => dispatch({ type: 'enter', symbol: b.dataset.symbol }) })
+document.getElementById('renTo').innerHTML = L.SYMBOLS.map(s => `<option>${s}</option>`).join('')
+document.getElementById('delete').onclick = () => dispatch({ type: 'delete' })
+document.getElementById('undo').onclick = () => dispatch({ type: 'undo' })
+document.getElementById('redo').onclick = () => dispatch({ type: 'redo' })
+document.getElementById('reset').onclick = () => { state = L.initial({}, state.policy); activeStep = null; render() }
+document.getElementById('rename').onclick = () => dispatch({ type: 'rename', from: document.getElementById('renFrom').value, to: document.getElementById('renTo').value })
+
+// ---------------- guided walkthroughs ----------------
+const ren = (from, to) => ({ label: `Rename every ${from} to ${to}`, action: { type: 'rename', from, to } })
+const undo = { label: 'Undo', action: { type: 'undo' } }
+const redo = { label: 'Redo', action: { type: 'redo' } }
+const RULE_NAMES = { conflict: 'digit already in house', marks: 'letters in marks', undo: 'undo', cornerLetters: 'lone corner letter' }
+const rule = (key, value) => ({ label: `Rule: ${RULE_NAMES[key]} → ${POLICY_WORDS[key][value]}`, action: { type: 'policy', key, value } })
+
+const SCENARIOS = [
+  {
+    title: 'Everyday rename',
+    text: 'Three cells hold A as a big digit and one cell has A among its centre marks. The solver works out that A is 4.',
+    watch: 'Every A becomes 4 at once, in big digits and in the centre mark. One Undo takes all of it back, and Redo brings it back.',
+    setup: { givens: { r2c3: '1', r4c6: '2', r6c5: '3' }, entries: { r1c1: { value: 'A' }, r3c4: { value: 'A' }, r5c2: { value: 'A' }, r2c5: { centre: ['A', '3'] } } },
+    steps: [ren('A', '4'), undo, redo]
+  },
+  {
+    title: 'Mark already has the digit',
+    text: 'r2c2 has centre marks A and 4; r4c4 has corner marks A, B and 4. Renaming A to 4 cannot leave two 4s in one cell.',
+    watch: 'The marks merge: A4 becomes 4, AB4 becomes B4. Then the run repeats with marks left alone, so A stays in those marks. Which do you want?',
+    setup: { entries: { r1c5: { value: 'A' }, r2c2: { centre: ['A', '4'] }, r4c4: { corner: ['A', 'B', '4'] } } },
+    steps: [ren('A', '4'), undo, rule('marks', 'values'), ren('A', '4')]
+  },
+  {
+    title: 'Digit already in the row',
+    text: 'A sits in r1c1 and a given 5 sits in r1c4. The solver renames A to 5 by mistake.',
+    watch: 'First rule: the rename goes through and both 5s turn red, the way SudokuPad shows any repeat. Second rule: the rename is refused and nothing changes. A refusal blocks a slip, but it also blocks a solver who wants to see the break.',
+    setup: { givens: { r1c4: '5' }, entries: { r1c1: { value: 'A' }, r3c2: { value: 'A' } } },
+    steps: [ren('A', '5'), undo, rule('conflict', 'refuse'), ren('A', '5')]
+  },
+  {
+    title: 'Two letters, one digit',
+    text: 'A and B were kept apart, but they turn out to be the same digit: both are 2. r3c3 has both as centre marks.',
+    watch: 'After the second rename r3c3 holds a single 2 (A2 then 2). The grid no longer records that the two groups of 2s came from different letters; only Undo knows.',
+    setup: { entries: { r1c1: { value: 'A' }, r2c4: { value: 'B' }, r3c3: { centre: ['A', 'B'] } } },
+    steps: [ren('A', '2'), ren('B', '2'), undo]
+  },
+  {
+    title: 'Letter to letter',
+    text: 'Renaming a letter to another letter joins two placeholder groups. A is in r1c1, B in r3c2, C in r1c5.',
+    watch: 'B → A is fine. C → A puts two As in row 1, and the A in r1c1 turns red too, so a repeat check works on letters as well as digits. Should letter-to-letter be offered at all?',
+    setup: { entries: { r1c1: { value: 'A' }, r3c2: { value: 'B' }, r1c5: { value: 'C' } } },
+    steps: [ren('B', 'A'), ren('C', 'A')]
+  },
+  {
+    title: 'Undo: one press or many',
+    text: 'A is in four cells. With "one press per cell", a rename becomes four history steps, as if the solver had typed each cell.',
+    watch: 'Count the Undo presses. Four presses for one action is what a script gets if it types each cell through SudokuPad one by one; one press needs the rename to be a single SudokuPad action.',
+    setup: { entries: { r1c1: { value: 'A' }, r3c4: { value: 'A' }, r5c2: { value: 'A' }, r2c6: { value: 'A' } } },
+    steps: [rule('undo', 'perCell'), ren('A', '3'), undo, undo, undo, undo]
+  },
+  {
+    title: 'Getting the letter back',
+    text: 'A becomes 5 in a grid that already has a given 5 and a 5 the solver typed. Can the solver turn the 5s back into A?',
+    watch: 'Renaming 5 back to A is refused: it would also catch the given and the typed 5. Undo is the only way back. Is that enough, or does the script need to remember which cells were A?',
+    setup: { givens: { r6c6: '5' }, entries: { r1c1: { value: 'A' }, r3c4: { value: 'A' }, r4c2: { value: '5' } } },
+    steps: [ren('A', '5'), { label: 'Try to rename every 5 back to A', action: { type: 'rename', from: '5', to: 'A' } }, undo]
+  },
+  {
+    title: 'Corner letters: label or position mark',
+    text: 'r1c1 and r3c4 each have a lone corner A, as a label: "this cell is A" (r3c4 also has centre candidates 45). r5c5 and r6c6 share a box and both have a corner A, as position marks: "A goes in one of these two". r4c2 has corner A and B: "this cell is A or B".',
+    watch: 'Read from the grid: the two labels become big 5s, keeping r3c4\'s centre marks underneath; the pair in box 6 stays corner marks as 5; r4c2 stays B5. "Always a big digit" makes the pair two big 5s in one box, in red. "Always a corner mark" leaves the labels as small corner 5s.',
+    setup: { entries: { r1c1: { corner: ['A'] }, r3c4: { corner: ['A'], centre: ['4', '5'] }, r5c5: { corner: ['A'] }, r6c6: { corner: ['A'] }, r4c2: { corner: ['A', 'B'] } } },
+    steps: [ren('A', '5'), undo, rule('cornerLetters', 'always'), ren('A', '5'), undo, rule('cornerLetters', 'never'), ren('A', '5')]
+  }
+]
+
+let activeTab = 0
+let activeStep = null
+
+function startScenario (k) {
+  activeTab = k
+  state = L.initial(SCENARIOS[k].setup)
+  state.report = { text: 'Scenario loaded with the default rules. Press the first step.', refused: false }
+  activeStep = 0
+  render()
+}
+
+function renderScenario () {
+  document.getElementById('tabs').innerHTML = SCENARIOS.map((s, k) => `<button class="${k === activeTab ? 'on' : ''}" data-tab="${k}">${k + 1}. ${s.title}</button>`).join('')
+  document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => startScenario(+b.dataset.tab) })
+  const s = SCENARIOS[activeTab]
+  const running = activeStep !== null
+  const steps = s.steps.map((st, k) => {
+    const cls = !running ? '' : k < activeStep ? 'done' : k === activeStep ? 'next' : ''
+    return `<button class="${cls}" data-step="${k}" ${running && k === activeStep ? '' : 'disabled'}>${k + 1}. ${st.label}</button>`
+  }).join('')
+  document.getElementById('scenario').innerHTML = `
+    <p style="margin:0">${s.text}</p>
+    <div class="watch"><b>Watch for:</b> ${s.watch}</div>
+    <div style="margin-top:12px"><button class="primary" id="start">${running ? 'Restart' : 'Start'} this scenario</button>
+      ${running && activeStep >= s.steps.length ? '<span style="margin-left:10px;color:var(--muted)">Done. Free play still works on this grid.</span>' : ''}</div>
+    <div class="steps">${steps}</div>`
+  document.getElementById('start').onclick = () => startScenario(activeTab)
+  document.querySelectorAll('[data-step]').forEach(b => {
+    b.onclick = () => { const st = s.steps[+b.dataset.step]; activeStep++; dispatch(st.action) }
+  })
+}
+
+render()
+</script>
+</body>
+</html>
