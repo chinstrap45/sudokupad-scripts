@@ -5,24 +5,23 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
-import { GROUP_ID, LABELS } from './adjustable-grid-labels-fixtures.mjs'
+import { FRAME_ID, GROUP_ID, LABELS } from './adjustable-grid-labels-fixtures.mjs'
 
 const FILE = 'adjustable-grid-labels.user.js'
-const FRAME_ID = `${GROUP_ID}-frame`
 const browser = useBrowser()
 
-// The computed `display` of each id in the page, and in the copy `puzzleToSvg` makes, put in the page as a detached-from-the-board inline SVG so that
-// its own `<style>` applies the way it does in the rendered screenshot. A missing element reads `absent`.
+// The computed `display` of each id in the page, and in the copy `puzzleToSvg` makes, read in an iframe of its own: a `<style>` in an inline SVG applies to the whole
+// document, so the copy among the page's own rules would be hidden by the page's style and not its own. A missing element reads `absent`.
 const displays = (p) => p.evaluate(async ([ids]) => {
   const read = (root, id) => { const el = root.querySelector(`#${id}`); return el ? window.getComputedStyle(el).display : 'absent' }
   const svg = await PuzzleTools.puzzleToSvg({ width: 400, height: 400 })
-  const holder = document.createElement('div')
-  holder.innerHTML = svg
-  document.body.append(holder)
-  const copyRoot = holder.querySelector('svg')
+  const frame = document.createElement('iframe')
+  document.body.append(frame)
+  await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body>${svg}</body></html>` })
+  const copyRoot = frame.contentDocument.querySelector('svg')
   const result = { copyHasId: copyRoot.id, page: {}, copy: {} }
-  for (const id of ids) { result.page[id] = read(document, id); result.copy[id] = read(copyRoot, id) }
-  holder.remove()
+  for (const id of ids) { result.page[id] = read(document, id); result.copy[id] = read(frame.contentDocument, id) }
+  frame.remove()
   return result
 }, [[GROUP_ID, FRAME_ID]])
 

@@ -2053,7 +2053,7 @@
   // SudokuPad's Screenshot copies the whole board SVG (`PuzzleTools.puzzleToSvg`), so what the script draws in it would be in every screenshot
   // (docs/research/sudokupad-screenshot-tool.md). The copy's root has no id, so a rule scoped to `svg:not(#svgrenderer)` hides the labels and the Dark Page frame
   // there and nowhere else; the style travels inside the group, which the copy keeps whole.
-  const SCREENSHOT_CSS = `svg:not(#svgrenderer) #${GROUP_ID}, svg:not(#svgrenderer) #${FRAME_ID} { display: none; }`
+  const SCREENSHOT_CSS = `svg:not(${BOARD_SELECTOR}) #${GROUP_ID}, svg:not(${BOARD_SELECTOR}) #${FRAME_ID} { display: none; }`
   function screenshotRule () {
     const style = document.createElementNS(SVG_NS, 'style')
     style.textContent = SCREENSHOT_CSS
