@@ -404,6 +404,25 @@ GitHub turns off a public repository's scheduled workflows after 60 days with no
 back on, open the Actions tab, pick "Watch SudokuPad" and press "Enable workflow" (or run
 `gh workflow enable watch.yml`).
 
+## The timing script (#1156)
+
+`node live/time.mjs` (`live/time.mjs`, not a check: no suite imports it, `live/**/*.live.mjs` skips it and `npm test` never runs it) times five steps on the recorded SudokuPad, each from the user's action to the result showing, and prints `{ "<metric>": <seconds> }` as JSON on stdout.
+Progress goes to stderr. Each metric is the median of 5 runs (`TIME_RUNS=<k>`), each run on a page of its own with the six scripts that run at `document-idle` (all but Dark Page) injected as Tampermonkey does. The result is read every animation frame, so the time carries no polling step.
+
+| Metric | From | To |
+| --- | --- | --- |
+| `startup` | the click on Start Puzzle | all six scripts ready (`ready` in `live/scripts.mjs`) |
+| `pen-line-empty-board` | a diagonal drag with the pen on an empty board | the line is in the cells |
+| `pen-line-full-board` | the same drag on attack 78's board: 200 notes and a line along every row and column | the line is in the cells |
+| `undo-full-board` | a click on Undo on that board | the line is gone |
+| `note-move-200-notes` | a drag of one note by a cell, among the 200 | the note's left edge has moved |
+| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Color by Digit's Cell mode, on in a fresh install) |
+
+A drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. `perf-baseline.json` at the repo root holds the script (`node live/time.mjs`) and each metric's baseline seconds, in the format
+the `performance` audit reads (`{"script": ..., "metrics": {name: seconds}}`; caneff/agent-skills#2012). The audit runs the script and reports a metric over 1.25 times its baseline. A baseline is moved by hand, in the PR that changes
+what the step does or the box it is measured on: run `TIME_RUNS=5 node live/time.mjs` and copy the result in. `live/time.test.mjs` fails when the file and the script's `METRICS` disagree.
+The nightly watch runs it as its own step (`.github/workflows/watch.yml`) and prints the JSON in the log and the run's summary; it is no gate and files no issue, and the PR seam never runs it (it needs a live page and a quiet box).
+
 ## The Tampermonkey test
 
 `npm run test:tampermonkey` (`live/tampermonkey/install.tampermonkey.mjs`) installs every published script (`publishedScriptFiles()` of
