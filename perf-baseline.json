@@ -1,0 +1,11 @@
+{
+  "script": "node live/time.mjs",
+  "metrics": {
+    "startup": 0.852,
+    "pen-line-empty-board": 0.149,
+    "pen-line-full-board": 0.15,
+    "note-move-200-notes": 0.158,
+    "undo-full-board": 0.036,
+    "color-by-digit-digit": 0.008
+  }
+}
