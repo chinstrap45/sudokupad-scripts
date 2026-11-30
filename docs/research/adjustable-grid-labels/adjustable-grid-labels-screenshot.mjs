@@ -1,6 +1,6 @@
 // Takes the site's four slides of Adjustable Grid Labels:
 // - adjustable-grid-labels-slide-1-plain.png: the classic 9x9 with the cell r3c5 selected, so the bands behind row 3 and column 5 show the selection
-//   highlight, and Name selected cells in the top-left corner on, so the corner of the bands reads r3c5;
+//   highlight (the 2 sides choice saved for the menu slide stays on, so only the top and left bands show), and Name selected cells in the top-left corner on, so the corner of the bands reads r3c5;
 // - adjustable-grid-labels-slide-2-menu.png: the button's menu open over the 9x9, the 2 sides chip chosen so the board shows the bottom and right gone;
 //   the crop is the board's right part and the number pad, with the button and its menu, which is not the board alone;
 // - adjustable-grid-labels-slide-3-pick.png: an 11x11 whose regions cover the inner 9x9, with a ring of clue cells, after a pick of the cell two rows and
@@ -42,6 +42,14 @@ async function shootMenu (p, name) {
   await p.screenshot({ path: slide(name), clip: { x, y: VIEWPORT.height - SIDE, width: SIDE, height: SIDE } })
 }
 
+// Opens a puzzle on a page whose script is installed: starts it, waits for the labels, turns Sven's peek off and deselects.
+async function openPuzzle (p, data) {
+  await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, data), { waitUntil: 'load' })
+  await startPuzzle(p)
+  await p.locator(LABELS).first().waitFor({ state: 'visible' })
+  await p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
+}
+
 const browser = await chromium.launch()
 try {
   const context = await browser.newContext({ viewport: VIEWPORT })
@@ -51,10 +59,7 @@ try {
   await installAtIdle(p, ['adjustable-grid-labels.user.js'])
   await gotoPuzzle(p)
   // The 9x9 with the menu open and 2 sides chosen. Sven's peek is off, so he is not in the crop.
-  await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, PLAIN), { waitUntil: 'load' })
-  await startPuzzle(p)
-  await p.locator(LABELS).first().waitFor({ state: 'visible' })
-  await p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
+  await openPuzzle(p, PLAIN)
   await openMenu(p)
   await p.locator(`${MENU} [data-sides="2"]`).click()
   await p.waitForFunction(() => document.querySelectorAll('#adjustable-grid-labels text').length === 18)
@@ -63,10 +68,7 @@ try {
   await p.keyboard.press('Escape')
   await p.locator(MENU).waitFor({ state: 'detached' })
   // The ring after a pick: Pick in the menu, then a press on the cell.
-  await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, RING_PUZZLE), { waitUntil: 'load' })
-  await startPuzzle(p)
-  await p.locator(LABELS).first().waitFor({ state: 'visible' })
-  await p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
+  await openPuzzle(p, RING_PUZZLE)
   await openMenu(p)
   await p.locator(`${MENU} [data-act="pick"]`).click()
   await p.locator('#adjustable-grid-labels-pick-line').waitFor({ state: 'visible' })
@@ -76,10 +78,7 @@ try {
   await p.mouse.move(0, 0)
   await shoot(p, '3-pick')
   // The plain 9x9 with the corner name on and r3c5 selected: the bands behind row 3 and column 5 show the highlight.
-  await p.goto('https://sudokupad.app/' + await puzzleIdFor(p, PLAIN), { waitUntil: 'load' })
-  await startPuzzle(p)
-  await p.locator(LABELS).first().waitFor({ state: 'visible' })
-  await p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
+  await openPuzzle(p, PLAIN)
   await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
   await p.locator(`${DIALOG} [data-setting="nameSelected"]`).check()
   await closeDialogWith(p, 'Save', DIALOG)
@@ -93,10 +92,7 @@ try {
   await dark.p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
   await installAtIdle(dark.p, ['adjustable-grid-labels.user.js', 'dark-page.user.js'])
   await gotoPuzzle(dark.p)
-  await dark.p.goto('https://sudokupad.app/' + await puzzleIdFor(dark.p, PLAIN), { waitUntil: 'load' })
-  await startPuzzle(dark.p)
-  await dark.p.locator(LABELS).first().waitFor({ state: 'visible' })
-  await dark.p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
+  await openPuzzle(dark.p, PLAIN)
   await dark.p.waitForFunction(() => getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fill === 'rgb(243, 244, 246)')
   await dark.p.mouse.move(0, 0)
   await shoot(dark.p, '4-dark')
