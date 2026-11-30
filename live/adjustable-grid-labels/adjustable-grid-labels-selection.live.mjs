@@ -106,8 +106,9 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await clickCell(p, 4, 4)
       await bandsAre(p, 4)
       const order = await p.evaluate(([id, cls]) => [...document.getElementById(id).children].map((child) => (child.classList.contains(cls) ? 'band' : child.tagName.toLowerCase())), [GROUP_ID, BAND_CLASS])
-      assert.deepEqual(order.slice(0, 8), ['rect', 'rect', 'rect', 'rect', 'band', 'band', 'band', 'band'], 'the four label bands, then the four selection bands')
-      assert.equal(order[8], 'text', 'the numbers come after')
+      assert.equal(order[0], 'style', 'the screenshot rule comes first')
+      assert.deepEqual(order.slice(1, 9), ['rect', 'rect', 'rect', 'rect', 'band', 'band', 'band', 'band'], 'the four label bands, then the four selection bands')
+      assert.equal(order[9], 'text', 'the numbers come after')
       assert.equal(await p.locator(BANDS).first().evaluate((rect) => rect.style.pointerEvents), 'none')
     })
 

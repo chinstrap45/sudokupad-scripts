@@ -89,6 +89,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   the ring. The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on, so every cell has a name.
 - With the pointer over a cell, a soft band sits behind that cell's row and column numbers on every side that shows them, so a cell's place reads at a glance.
 - While its numbers show, SudokuPad's own labels are hidden by a style rule; SudokuPad's setting is never changed.
+- SudokuPad's Screenshot leaves the numbers (and Dark Page's frame) out: the screenshot is a copy of the board's SVG, and a style rule inside the numbers' group hides them in the copy only.
 - SudokuPad makes room for the numbers round the grid, as it does above for its own labels, so the board is smaller than
   with no labels.
 - A **button** in SudokuPad's bottom row, under the number pad, turns the numbers on and off with a click and is lit while they show.
