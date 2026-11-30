@@ -78,8 +78,8 @@ together.
 - `docs/research/adjustable-grid-labels/box-and-bands.md` — The board's box and the label bands (2026-11-28, #1304). SudokuPad fits the viewBox in 16-unit steps 4 clear of what is drawn; a band to the box's edge is fitted out again, a wide stroke past the grid's end is not counted. Run live.
 - `docs/research/adjustable-grid-labels/selection-and-the-pen.md` — Following SudokuPad's selection and where the pen puts a press (2026-11-29, #1326). `act` fires after the selection changes; every pen mark ends in a deselect; a click's mark value and a line's `currentPath[0]` give the snapped edge or corner. Read from the source and run live.
 - `docs/research/adjustable-grid-labels/hover-highlight-in-other-uis.md` — How other UIs highlight a row or column header (2026-11-29). Spreadsheets tie it to the selected cell; hover highlights elsewhere are fainter (about 5% to 8%) and often opt-in. Web research, not run.
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs` — Takes the site's six slides (#1266-#1268, #1282): a plain 9x9
-  and an 11x11 with an outer ring, each numbered on all four sides, the button's menu, the ring after a pick, the look dialog, and the 9x9 on Dark Page.
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs` — Takes the site's four slides (#1266-#1268, #1282, #1336): a plain 9x9 with r3c5
+  selected and named in the corner, the button's menu, an 11x11 with an outer ring after a pick, and the 9x9 on Dark Page.
 
 ### Auto Rules Resizer
 
@@ -254,11 +254,9 @@ The site and the README link these by raw GitHub address on `main`, and Netlify'
 Every path:
 
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-ring.png`
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-menu.png`
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-pick.png`
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-look.png`
-- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-6-dark.png`
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-menu.png`
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-pick.png`
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-dark.png`
 - `docs/research/auto-rules-resizer/auto-rules-resizer.png`
 - `docs/research/color-by-digit/color-by-digit-dialog-annotated.png`
 - `docs/research/color-by-digit/color-by-digit-slide-1-start.png`
