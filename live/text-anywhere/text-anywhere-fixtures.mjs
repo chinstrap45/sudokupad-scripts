@@ -4,7 +4,7 @@
 import { createRequire } from 'node:module'
 import { openWith, reloadWith, scriptSource } from '../session.mjs'
 import { TEXT_ANYWHERE_BUTTON as TOOL_BUTTON, TEXT_ANYWHERE_EDITOR as SETTINGS_EDITOR } from '../scripts.mjs'
-import { currentTool, pickTool, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
+import { currentTool, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
 import { holdUntil } from '../input.mjs'
 
 const { HOLD_TO_EDIT_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
@@ -41,7 +41,6 @@ export const BACKGROUND_BUTTON = '.text-anywhere-background'
 export const HIDE_BUTTON = '.text-anywhere-hide-all'
 export const PICKER = '.text-anywhere-picker input'
 export const DIALOG = '.dialog'
-export const NOTES_PREFIX = 'TextAnywhere_notes_'
 export const INDEX_KEY = 'TextAnywhere_index'
 export const RESTARTED_PREFIX = 'TextAnywhere_restarted_'
 export const COLOR_KEY = 'TextAnywhere_color'
@@ -79,10 +78,8 @@ export const valueOf = (p, slider) => p.evaluate((selector) => Number(document.q
 
 export const pickTextAnywhere = (p) => pickTool(p, 'textanywhere')
 // A finished note stays selected until a second Escape or a click elsewhere.
-export { currentTool as tool, SELECTED, TEXT_BOX, TEXTS, texts }
+export { currentTool as tool, noteStart, NOTES_PREFIX, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts }
 
-// The puzzle's key, as the script keys its notes: its id, or the page URL when it has none, as the recorded puzzle does.
-export const puzzleKey = (p) => p.evaluate(() => String(Framework.app.puzzle.puzzleId || window.location.href))
 // The notes saved for the puzzle on the page: the list inside the `{ v, data }` the store saves (or a planted list, not yet saved over), or null when nothing is saved.
 export const notesOf = (value) => {
   if (value === null || value === undefined) return null
@@ -118,14 +115,6 @@ export const noteLooks = (p) => p.evaluate((selector) => {
     return { text: e.textContent, color: style.color, size: Math.round(parseFloat(style.fontSize) * boxScale / scale * 10) / 10 }
   })
 }, TEXTS)
-
-// Where the note that reads `text` starts, on the screen: the left edge of its text and the middle of its first line, where it was clicked.
-export const noteStart = (p, text) => p.evaluate(([selector, want]) => {
-  const range = document.createRange()
-  range.selectNodeContents([...document.querySelectorAll(selector)].find((e) => e.textContent === want))
-  const first = range.getClientRects()[0]
-  return [first.left, (first.top + first.bottom) / 2]
-}, [TEXTS, text])
 
 // The top left of the text of the note that reads `text`, inside its padding, on the screen: the point a fixed note stores. It stays put while the board's scale changes the note's size.
 export const notePoint = (p, text) => p.evaluate(([selector, want]) => {
@@ -195,11 +184,6 @@ export async function reload (p) {
 export async function reloadOnTextAnywhere (p) {
   await reload(p)
   await pickTextAnywhere(p)
-}
-
-export async function plantNotes (p, items) {
-  const key = NOTES_PREFIX + await puzzleKey(p)
-  await p.evaluate(([k, value]) => Framework.setData(k, value), [key, items])
 }
 
 // The tool buttons in the order they are drawn (the bar fills a column down, then the next one), not their order in the page:

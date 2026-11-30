@@ -11,6 +11,25 @@ export const TEXTS = '#text-anywhere-layer .text-anywhere-text:not(.text-anywher
 export const TEXT_BOX = '#text-anywhere-layer .text-anywhere-textbox'
 export const SELECTED = '#text-anywhere-layer .text-anywhere-selected'
 
+// The key Text Anywhere saves a puzzle's notes under, typed out here (docs/adr/0001-live-tests-type-storage-keys.md), and the puzzle's key as it keys them:
+// its id, or the page URL when it has none, as the recorded puzzle does.
+export const NOTES_PREFIX = 'TextAnywhere_notes_'
+export const puzzleKey = (page) => page.evaluate(() => String(Framework.app.puzzle.puzzleId || window.location.href))
+
+// Saves `items` as the puzzle's notes, ahead of a reload that draws them.
+export async function plantNotes (page, items) {
+  const key = NOTES_PREFIX + await puzzleKey(page)
+  await page.evaluate(([k, value]) => Framework.setData(k, value), [key, items])
+}
+
+// Where the note that reads `text` starts, on the screen: the left edge of its text and the middle of its first line, where it was clicked.
+export const noteStart = (page, text) => page.evaluate(([selector, want]) => {
+  const range = document.createRange()
+  range.selectNodeContents([...document.querySelectorAll(selector)].find((e) => e.textContent === want))
+  const first = range.getClientRects()[0]
+  return [first.left, (first.top + first.bottom) / 2]
+}, [TEXTS, text])
+
 // The text of each note drawn, in document order.
 export const texts = (page) => page.evaluate((selector) => [...document.querySelectorAll(selector)].map((t) => t.textContent), TEXTS)
 

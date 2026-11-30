@@ -3,13 +3,12 @@
 // live/README.md § The timing script has the metrics, the baseline and who runs it.
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
-import { clickCell, emptyCell, finishNote, pickTool } from './board.mjs'
+import { clickCell, emptyCell, finishNote, pickTool, TEXTS, texts } from './board.mjs'
 import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
 import { penDrawnCount } from './pen.mjs'
 import { COLOR_BY_DIGIT_BUTTON, SCRIPTS } from './scripts.mjs'
 import { installAtIdle, scriptSource } from './session.mjs'
-import * as textAnywhere from './text-anywhere/text-anywhere-fixtures.mjs'
 
 export const METRICS = [
   'startup',
@@ -45,7 +44,7 @@ export function runsFrom (env) {
 
 // Expressions the page evaluates, each written once: the pen marks on the board, and a note's left edge (undefined when the note is not drawn).
 const PEN_TOTAL = 'Framework.app.puzzle.cells.reduce((n, c) => n + c.pen.length, 0)'
-const noteLeft = (text) => `[...document.querySelectorAll(${JSON.stringify(textAnywhere.TEXTS)})].find((t) => t.textContent === ${JSON.stringify(text)})?.getBoundingClientRect().left`
+const noteLeft = (text) => `[...document.querySelectorAll(${JSON.stringify(TEXTS)})].find((t) => t.textContent === ${JSON.stringify(text)})?.getBoundingClientRect().left`
 const cellColored = (row, col) => `(Framework.app.puzzle.cells.find((c) => c.row === ${row} && c.col === ${col}).colours || []).length > 0`
 
 // Runs `act`, then waits for the page expression `done` to hold, read every animation frame; the time is the action's to the result's.
@@ -92,7 +91,7 @@ async function runOnce (browser) {
     await startPuzzle(p)
     await p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' })
     await pickTool(p, 'textanywhere')
-    if ((await textAnywhere.texts(p)).length !== NOTE_COUNT) throw new Error(`${NOTE_COUNT} notes are not drawn`)
+    if ((await texts(p)).length !== NOTE_COUNT) throw new Error(`${NOTE_COUNT} notes are not drawn`)
     await pickTool(p, 'pen')
     await fillWithPenLines(p)
     if (await penDrawnCount(p) <= 40) throw new Error('the grid is not full of pen lines')
