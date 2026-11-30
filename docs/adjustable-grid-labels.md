@@ -94,6 +94,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   (`r1c9,10,11`), so `r1c910` is never read for it. It is one bold `text` (class `adjustable-grid-labels-name`, no pointer) after the numbers in the label
   group, in the labels' color; its size is at most 62% of the labels' font size and smaller when its ink would take over 90% of the corner's width or height, so a
   long name is small. It is painted with the bands, so every event that moves them moves it, and it is on the same guard feature (a failure turns both off).
+- **SudokuPad's Screenshot** (#1338): the dialog copies the whole board SVG (`PuzzleTools.puzzleToSvg`), so a `<style>` that is the first child of the label group holds `svg:not(#svgrenderer) #adjustable-grid-labels, svg:not(#svgrenderer) #adjustable-grid-labels-frame { display: none; }`. The copy's root has no id, so the rule hides the labels and Dark Page's frame there and the page keeps them (`docs/research/sudokupad-screenshot-tool.md`).
 - **SudokuPad's labels**: one style rule, `#labels-rowcol { display: none !important; }`, in `<style id="adjustable-grid-labels-style">`.
 - **When**: at startup once a puzzle is loaded, and on the puzzle's `progressloaded` event, which ends every load, so a puzzle opened or
   changed in the tab is labelled again. SudokuPad's `clearAllLayers` on a load empties the group and the redraw fills it. The labels

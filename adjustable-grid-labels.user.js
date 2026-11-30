@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.6.0
+// @version      0.6.1
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.6.0'
+  const VERSION = '0.6.1'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -2050,6 +2050,16 @@
     })
   }
 
+  // SudokuPad's Screenshot copies the whole board SVG (`PuzzleTools.puzzleToSvg`), so what the script draws in it would be in every screenshot
+  // (docs/research/sudokupad-screenshot-tool.md). The copy's root has no id, so a rule scoped to `svg:not(#svgrenderer)` hides the labels and the Dark Page frame
+  // there and nowhere else; the style travels inside the group, which the copy keeps whole.
+  const SCREENSHOT_CSS = `svg:not(#svgrenderer) #${GROUP_ID}, svg:not(#svgrenderer) #${FRAME_ID} { display: none; }`
+  function screenshotRule () {
+    const style = document.createElementNS(SVG_NS, 'style')
+    style.textContent = SCREENSHOT_CSS
+    return style
+  }
+
   // The hole in Dark Page's frame, under everything the puzzle draws: the first child of the board SVG. A normal page has none.
   function drawFrame (svg, hole) {
     document.getElementById(FRAME_ID)?.remove()
@@ -2104,7 +2114,7 @@
     // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
     const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, 'defs')] : []
     defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)))
-    group.replaceChildren(...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
+    group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
