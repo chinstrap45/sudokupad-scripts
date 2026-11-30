@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { assertNoCrash, openWithAllScripts, reloadWithScripts } from './all-scripts.mjs'
-import { cellCentre, finishNote, gridPoint, mouseDrag, pickTool, typeText } from './board.mjs'
+import { finishNote, gridPoint, mouseDrag, pickTool, typeText } from './board.mjs'
+import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
 import { penDrawnCount, penEntries } from './pen.mjs'
 import { evidenceDir, finishEvidence, startEvidence } from './evidence.mjs'
 import { settle } from './settle.mjs'
@@ -18,9 +19,6 @@ const SCREEN = { width: 1600, height: 1000 }
 // rounds to 1/64 of a CSS pixel, up to 0.03 device pixels at a ratio of 2. A note drawn soft sits half a pixel off.
 const CRISP_EPSILON = 0.05
 const ACTION_BUDGET_MS = 3000
-// How long an action gets to show its result in any run: far past the budget, so a loaded box does not fail the check.
-const RESULT_WAIT_MS = 30000
-const NOTE_COUNT = 200
 
 const browser = useBrowser()
 
@@ -120,17 +118,14 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
   })
 
   it('attack 78: 200 notes and a grid full of pen lines: a line drawn, a note moved and an undo each show their result, and stay inside the time budget when the watch runs', async (t) => {
-    await textAnywhere.plantNotes(p, Array.from({ length: NOTE_COUNT }, (_, i) => ({ kind: 'text', color: 1 + (i % 9), size: 14, opacity: 100, text: `n${i}`, at: [10 + (i % 20) * 27, 10 + Math.floor(i / 20) * 54] })))
+    await plantCrowdedNotes(p)
     await reloadWithScripts(p)
     await pickTool(p, 'textanywhere')
     assert.equal((await textAnywhere.texts(p)).length, NOTE_COUNT, `${NOTE_COUNT} notes are drawn`)
 
     // A grid full of pen lines: a line along every row and every column, the first segment of each pen page's color.
     await pickTool(p, 'pen')
-    for (let i = 0; i < 9; i++) {
-      await mouseDrag(p, [[i + 0.5, 0.5], [i + 0.5, 8.5]])
-      await mouseDrag(p, [[0.5, i + 0.5], [8.5, i + 0.5]])
-    }
+    await fillWithPenLines(p)
     const lines = await penDrawnCount(p)
     assert.equal(lines > 40, true, `the grid is full of pen lines: ${lines}`)
 
@@ -146,7 +141,7 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
 
     // Draw a pen line on the full grid, along a diagonal no row or column line covers, then undo it.
     const entriesBefore = (await penEntries(p)).length
-    await timed('draw a pen line', () => mouseDrag(p, [[2.5, 2.5], [3.5, 3.5]]), async () => (await penEntries(p)).length > entriesBefore)
+    await timed('draw a pen line', () => drawDiagonalLine(p), async () => (await penEntries(p)).length > entriesBefore)
     await timed('undo the pen line', () => p.click('#control-undo'), async () => (await penEntries(p)).length === entriesBefore)
 
     // Draw a note among the 200, and move one by a cell.
@@ -156,16 +151,9 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
       await p.keyboard.type('new')
       await finishNote(p)
     }, async () => (await textAnywhere.texts(p)).length === NOTE_COUNT + 1)
-    const [, , size] = await cellCentre(p, 0, 0)
     const moved = async () => (await textAnywhere.saved(p)).find((item) => item.text === 'n105').at.join()
     const placed = await moved()
-    const [x, y] = await textAnywhere.noteStart(p, 'n105')
-    await timed('move a note', async () => {
-      await p.mouse.move(x + 6, y)
-      await p.mouse.down()
-      await p.mouse.move(x + 6 + size, y + size / 2, { steps: 8 })
-      await p.mouse.up()
-    }, async () => (await moved()) !== placed)
+    await timed('move a note', await noteMover(p, 'n105'), async () => (await moved()) !== placed)
 
     t.diagnostic(`budget ${ACTION_BUDGET_MS} ms per action, ${timingGated() ? 'enforced' : 'not enforced (LIVE_TIMING is not 1)'}; measured ${JSON.stringify(times)} ms with ${NOTE_COUNT} notes and ${lines} pen lines`)
     await assertNoCrash(p, errors)

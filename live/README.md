@@ -406,8 +406,13 @@ back on, open the Actions tab, pick "Watch SudokuPad" and press "Enable workflow
 
 ## The timing script (#1156)
 
-`node live/time.mjs` (`live/time.mjs`, not a check: no suite imports it, `live/**/*.live.mjs` skips it and `npm test` never runs it) times five steps on the recorded SudokuPad, each from the user's action to the result showing, and prints `{ "<metric>": <seconds> }` as JSON on stdout.
-Progress goes to stderr. Each metric is the median of 5 runs (`TIME_RUNS=<k>`), each run on a page of its own with the six scripts that run at `document-idle` (all but Dark Page) injected as Tampermonkey does. The result is read every animation frame, so the time carries no polling step.
+`node live/time.mjs` (`live/time.mjs`) times the five steps Chris ruled on (2026-11-23), six metrics since the pen line is timed
+on two boards, on the recorded SudokuPad. Each is timed from the user's action to the result showing, and the JSON `{
+"<metric>": <seconds> }` goes to stdout (progress to stderr). It is a measurement tool, not a check: `live/**/*.live.mjs` skips
+it, and `npm test` runs only its pure parts (`live/time.test.mjs`). Each metric is the median of 5 runs (`TIME_RUNS=<k>`), each
+run on a page of its own with the six scripts that run at `document-idle` (all but Dark Page) injected as Tampermonkey does. The
+result is read once per animation frame, so a time is good to about 16 ms: a baseline of 0.008 s or 0.036 s is mostly the round
+trip from the browser to the script, and a change in it is a change in kind only when it is several frames.
 
 | Metric | From | To |
 | --- | --- | --- |
@@ -415,13 +420,23 @@ Progress goes to stderr. Each metric is the median of 5 runs (`TIME_RUNS=<k>`), 
 | `pen-line-empty-board` | a diagonal drag with the pen on an empty board | the line is in the cells |
 | `pen-line-full-board` | the same drag on attack 78's board: 200 notes and a line along every row and column | the line is in the cells |
 | `undo-full-board` | a click on Undo on that board | the line is gone |
-| `note-move-200-notes` | a drag of one note by a cell, among the 200 | the note's left edge has moved |
+| `note-move-200-notes` | a drag of one note by a cell, among the 200 | the note is drawn somewhere else |
 | `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Color by Digit's Cell mode, on in a fresh install) |
 
-A drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. `perf-baseline.json` at the repo root holds the script (`node live/time.mjs`) and each metric's baseline seconds, in the format
-the `performance` audit reads (`{"script": ..., "metrics": {name: seconds}}`; caneff/agent-skills#2012). The audit runs the script and reports a metric over 1.25 times its baseline. A baseline is moved by hand, in the PR that changes
-what the step does or the box it is measured on: run `TIME_RUNS=5 node live/time.mjs` and copy the result in. `live/time.test.mjs` fails when the file and the script's `METRICS` disagree.
-The nightly watch runs it as its own step (`.github/workflows/watch.yml`) and prints the JSON in the log and the run's summary; it is no gate and files no issue, and the PR seam never runs it (it needs a live page and a quiet box).
+Attack 78's board and its drags are `live/crowded-board.mjs`'s, which that attack uses too, so the two measure one board. The
+drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. It leaves out the
+handler timer of `live/redraw-probe.mjs` the ruling also names: a handler's time is not the time to the result.
+
+`perf-baseline.json` at the repo root holds the script (`node live/time.mjs`) and each metric's baseline seconds, in the format
+the `performance` audit reads (`{"script": ..., "metrics": {name: seconds}}`; caneff/agent-skills#2012). The audit runs the
+script and reports a metric over 1.25 times its baseline. The baseline was measured on the box a worker runs on, so a GitHub
+runner's numbers read against it differ for that reason alone. A baseline is moved by hand, in the PR that changes what a step
+does: run `node live/time.mjs` and copy the result in. `live/time.test.mjs` fails when the file and the script's `METRICS`
+disagree.
+
+The nightly watch runs it as its own step (`.github/workflows/watch.yml`) and prints the JSON in the log and the run's summary.
+It is no gate and files no issue, but a run that fails (a page error, a board that is not full) turns the step red. The PR seam
+never runs it: it needs a live page and a quiet box.
 
 ## The Tampermonkey test
 
