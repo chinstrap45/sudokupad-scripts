@@ -17,7 +17,7 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
 - **Module formats**: CommonJS at the root, in `lib/` and in `test/` (`require`, `.js`); ES modules in `live/` (`import`, `.mjs`), and a `test/` file that reads `live/` as one (`.mjs`).
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
 - **The PR fuzz** (`.github/workflows/fuzz-pr.yml`) is advisory, not a required check: read a red one, do not wait on it to merge; it comments the seed on the PR (`live/README.md` § The pull-request fuzz).
-- **The main-push gate** (`hooks/pre-push-main-gate.sh`, #1328): a push that updates `refs/heads/main` runs `npm test` and `npm run lint` first and is
+- **The main-push gate** (`hooks/pre-push-main-gate.sh`, #1328): a push that updates the `main` branch runs `npm test` and `npm run lint` first and is
   refused on a red one, or when the pushed commit is not the checked-out HEAD or tracked files differ from it. Other pushes pass through, and no live test
   runs (Chris, 2026-12-01). `sh hooks/install.sh` copies it to `.git/hooks/pre-push.foreign`, which the commit-identity guard's `pre-push` calls; rerun it
   after the gate changes. `test/pre-push-main-gate.test.js` covers it.
