@@ -231,12 +231,15 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **Adjustable Grid Labels** — the script `adjustable-grid-labels.user.js`, which draws the **labels**.
 - **band** — the rectangle behind one side's **labels**, drawn in the **label group**: Penpa's gutter, `#e4e1d8` on a normal page,
   `30/19` of the label's font size thick, and moved out with its side's labels past the puzzle's art. It runs on into the corner
-  it shares with a neighbouring side that is on, so the bands join. It has no setting.
+  it shares with a neighbouring side that is on, so the bands join. Its color on a light band is the **band color** setting; on the dark **frame** it is Dark Page's page color.
+- **band color** — the dialog's setting for a light **band**'s color (default Penpa's `#e4e1d8`), key `AdjustableGridLabels_bandColor`.
 - **corner name** — Adjustable Grid Labels' optional name of the cells the **selection highlight** marks (`r3c5`, `r3c567`, `r357c5`, else `6 cells`),
   counted from the **r1c1 cell**, in the square where the top and left bands meet. Off by default; the dialog's checkbox is **Name selected
   cells in the top-left corner**, key `AdjustableGridLabels_nameSelected`.
-- **frame** — with Dark Page on, the board's box (`#svgrenderer`) in Dark Page's page color round a light hole
-  (`#adjustable-grid-labels-frame`) that is the grid and the art drawn past it, so the dark area is one piece to the box's edge.
+- **frame** — with Dark Page on and the **frame setting** at Dark (the default), the board's box (`#svgrenderer`) in Dark Page's page color round a light hole
+  (`#adjustable-grid-labels-frame`) that is the grid and the art drawn past it, so the dark area is one piece to the box's edge. With the frame setting at Light there is no frame: the page looks as a normal page does.
+- **frame setting** — the dialog's Frame under Dark Page choice, `Dark` (default) or `Light`, key `AdjustableGridLabels_frame`.
+- **highlight color** — the dialog's setting for the fill of the **selection highlight**: unset keeps its soft tint, a chosen color fills it opaque, key `AdjustableGridLabels_highlightColor`.
 - **highlight on hover** — see **selection highlight**.
 - **label** — a row's or column's number that Adjustable Grid Labels draws outside the grid: row labels on the left and the right,
   column labels along the top and the bottom. The **r1c1 cell**'s row and column are 1. SudokuPad's own are **SudokuPad's labels**.

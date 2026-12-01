@@ -7,7 +7,9 @@ import assert from 'node:assert/strict'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
 import { readUntil, settle } from '../settle.mjs'
 import { loadInPlace, puzzleIdFor } from '../puzzles.mjs'
-import { LABELS, MENU, openMenu, RING } from './adjustable-grid-labels-fixtures.mjs'
+import { clickCell } from '../board.mjs'
+import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { DIALOG, LABELS, MENU, openMenu, RING } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
 const FILES = ['adjustable-grid-labels.user.js', 'dark-page.user.js']
@@ -177,6 +179,59 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
     assert.equal(found.page, 'rgb(34, 51, 68)')
     assert.equal(await p.evaluate(() => window.getComputedStyle(document.querySelector('#adjustable-grid-labels rect')).fill), 'rgb(34, 51, 68)')
     assert.equal(await whiteOutsideHole(p), 0)
+  })
+})
+
+describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: false }, () => {
+  let context
+  afterEach(async () => { await context?.close() })
+
+  const look = (p) => p.evaluate(() => {
+    const css = (element, name) => window.getComputedStyle(element)[name]
+    const svg = Framework.app.svgRenderer.getElem()
+    return {
+      frame: document.getElementById('adjustable-grid-labels-frame') !== null,
+      box: css(svg, 'backgroundColor'),
+      page: css(document.body, 'backgroundColor'),
+      band: css(document.querySelector('#adjustable-grid-labels rect'), 'fill'),
+      numbers: css(document.querySelector('#adjustable-grid-labels text'), 'fill')
+    }
+  })
+  // The color input takes its value through the page, as a user's pick does.
+  const pick = (p, name, value) => p.locator(`${DIALOG} [data-setting="${name}"]`).evaluate((input, v) => {
+    input.value = v
+    input.dispatchEvent(new window.Event('input', { bubbles: true }))
+  }, value)
+
+  it('a Light frame drops the frame rect and the page-colored box, the bands take the Band color, the numbers are dark and a selected cell\'s highlight is the Highlight color; Dark brings the frame back', async () => {
+    const opened = await openWith(browser(), FILES, { mode: 'after-start' })
+    context = opened.context
+    const { p } = opened
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    const dark = await readUntil(() => look(p), (value) => value.frame)
+    assert.equal(dark.band, dark.box, 'a dark frame: the bands are the box\'s page color')
+    await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+    await p.locator(`${DIALOG} [data-setting="frame"]`).selectOption('light')
+    await pick(p, 'band', '#ffffff')
+    await pick(p, 'highlightColor', '#a9d4f5')
+    const light = await readUntil(() => look(p), (value) => !value.frame)
+    assert.equal(light.band, 'rgb(255, 255, 255)')
+    assert.equal(light.numbers, 'rgb(34, 34, 34)')
+    assert.notEqual(light.box, light.page, 'the box is not painted in Dark Page\'s page color')
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_frame').data), 'light')
+    await clickCell(p, 4, 4)
+    const fills = await readUntil(() => p.evaluate(() => [...document.querySelectorAll('#adjustable-grid-labels rect.adjustable-grid-labels-band')].map((rect) => rect.style.fill)), (found) => found.length > 0)
+    assert.deepEqual([...new Set(fills)], ['rgb(169, 212, 245)'], 'every highlight square is the chosen color, opaque')
+    await reloadWith(p, FILES)
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    assert.deepEqual(await readUntil(() => look(p), (value) => value.band === 'rgb(255, 255, 255)'), light)
+    await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+    await p.locator(`${DIALOG} [data-setting="frame"]`).selectOption('dark')
+    assert.equal((await readUntil(() => look(p), (value) => value.frame)).frame, true)
+    assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), '#ffffff')
+    await p.locator(`${DIALOG} [data-act="default-band"]`).click()
+    assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), '#e4e1d8')
   })
 })
 
