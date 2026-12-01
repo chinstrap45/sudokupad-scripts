@@ -236,8 +236,9 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   route is EventSub over WebSocket with the streamer's token. The map moved to caneff/twitch-rules-scroller#1563.
 - `docs/research/tooling/greenheat-video-clicks.md` — GreenHeat: what a click on the stream video gives the streamer (2026-11-28,
   #1258, map #1256). Each fact marked read or run.
-- `docs/research/tooling/tampermonkey-nightly-failures-1322.md` — Two nightly Tampermonkey test failures (2026-11-29, 11-30): the install click that
-  raced the closing tab (fixed), and an `adjustable-grid-labels` puzzle-page timeout that does not repeat (evidence only).
+- `docs/research/tooling/tampermonkey-nightly-failures-1322.md` — Two nightly Tampermonkey test failures (2026-11-29, 11-30):
+  the install click that raced the closing tab (fixed), and an `adjustable-grid-labels` puzzle-page timeout that does not repeat
+  (evidence only).
 - `docs/research/tooling/tampermonkey-shared-code.md` — Can the userscripts share code? (2026-11-05). What Tampermonkey offers for
   shared code. Led to the `lib/` copies; see `docs/research/tooling/shared-code-inventory.md`.
 - `docs/research/tooling/press-claim-1249.md` — A press that only closes a layer (2026-11-28). Why Pen Tool Extras' erase and mark fallback stand down on a shared `<html>` marker, and why the closers did not move to `window` capture.
