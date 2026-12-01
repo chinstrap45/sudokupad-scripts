@@ -27,7 +27,8 @@ const plainHtml = '<!doctype html><meta charset="utf-8"><body>portal</body>'
 const open = []
 
 // One browser session. `overviews` maps an overview's path and query to its links; `answers` maps a listen.php request's query to its status.
-async function session (profile, { overviews = {}, answers = {} } = {}) {
+// `random` is what Math.random returns, so a pick is not left to chance.
+async function session (profile, { overviews = {}, answers = {}, random = null } = {}) {
   const context = await launchPersistent(profile, { headless: true })
   open.push(context)
   const hits = { overviews: [], actions: [], aborted: [], times: [] }
@@ -50,6 +51,7 @@ async function session (profile, { overviews = {}, answers = {} } = {}) {
     if (url.pathname === PORTAL) return html(plainHtml)
     return route.fulfill({ status: 404, body: '' })
   })
+  if (random !== null) await context.addInitScript({ content: `Math.random = () => ${random}` })
   await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { ${SCRIPT} })` })
   const page = await context.newPage()
   const errors = []
@@ -79,13 +81,19 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(errors, [])
   })
 
-  it('a random opens one of the unsolved puzzles of the search, and never a solved, unrated or own one', async () => {
-    const { page, hits } = await session(join(dir, 'pick'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['mine', 'M1'], ['bewmiss', 'U1'], ['notsolved', 'N1'], ['solved', 'S2']] } })
-    await openMenu(page)
-    await entry(page, 'Observation list').click()
-    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=N1`)
-    assert.deepEqual(hits.overviews, [OBSERVATION_OVERVIEW])
-  })
+  // Whichever end of the page's links the random number points at, the pick is the one unsolved link: none of the others is in the pool.
+  for (const [random, links] of [
+    [0, [['bewmiss', 'U1'], ['solved', 'S1'], ['notsolved', 'N1'], ['mine', 'M1']]],
+    [0.999, [['notsolved', 'N1'], ['mine', 'M1'], ['solved', 'S1'], ['bewmiss', 'U1']]]
+  ]) {
+    it(`a random opens the unsolved puzzle of the search, and never a solved, unrated or own one (random ${random})`, async () => {
+      const { page, hits } = await session(join(dir, `pick-${random}`), { overviews: { [OBSERVATION_OVERVIEW]: links }, random })
+      await openMenu(page)
+      await entry(page, 'Observation list').click()
+      await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=N1`)
+      assert.deepEqual(hits.overviews, [OBSERVATION_OVERVIEW])
+    })
+  }
 
   it('with nothing unsolved the entry says so and the page stays', async () => {
     const { page } = await session(join(dir, 'none'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['mine', 'M1']] } })
@@ -155,6 +163,16 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await page.waitForURL((url) => url.searchParams.get('id') !== first)
     assert.deepEqual(hits.actions, [`?list=ignoriert&id=${first}&aktion=add`])
     assert.equal(currentId(page), first === 'A' ? 'B' : 'A')
+  })
+
+  it('Ignore on the only unsolved puzzle leaves nothing to open, and the puzzle stays', async () => {
+    const { page } = await session(join(dir, 'ignore-last'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] } })
+    await openMenu(page)
+    await entry(page, 'Observation list').click()
+    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=A`)
+    await page.click('#lm-list-tools-ignore')
+    await page.locator('#lm-list-tools-ignore', { hasText: 'Nothing unsolved here' }).waitFor()
+    assert.equal(currentId(page), 'A')
   })
 
   it('a failed Ignore stays on the puzzle and says why', async () => {
