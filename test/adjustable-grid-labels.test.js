@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -172,8 +172,8 @@ test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s o
   assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
 })
 
-test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on, the selection highlight on, the corner name off, the Dark frame, Penpa\'s band color and no highlight color', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true, highlight: true, nameSelected: false, frame: 'dark', band: '#e4e1d8', highlightColor: '' })
+test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on, the selection highlight on, the corner name off, no letters, the Dark frame, Penpa\'s band color and no highlight color', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true, highlight: true, nameSelected: false, letters: false, frame: 'dark', band: '#e4e1d8', highlightColor: '' })
   assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
   assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 2rem;/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, size: 150 }), /font-size: 3rem;/)
@@ -235,11 +235,11 @@ test('renderMenu: two chips, the saved choice pressed, and Pick and Reset off wh
   assert.doesNotMatch(html, /data-side=/)
   assert.doesNotMatch(html, /disabled/)
   assert.match(html, /More settings…/)
-  assert.equal((renderMenu({ ...DEFAULT_SETTINGS, show: false }).match(/disabled/g) || []).length, 2)
-  assert.equal((renderMenu(DEFAULT_SETTINGS, { pickOff: true }).match(/disabled/g) || []).length, 2)
+  assert.equal((renderMenu({ ...DEFAULT_SETTINGS, show: false }).match(/disabled/g) || []).length, 4)
+  assert.equal((renderMenu(DEFAULT_SETTINGS, { pickOff: true }).match(/disabled/g) || []).length, 4)
   assert.doesNotMatch(renderMenu(DEFAULT_SETTINGS, { more: false }), /More settings/)
-  const buttons = [...html.matchAll(/<button type="button"([^>]*data-act="(?:pick|reset)"[^>]*)>/g)].map(([, attributes]) => attributes.replace(/ disabled$/, '').replace(/data-act="\w+"/, '').trim())
-  assert.deepEqual(buttons, ['', ''], 'Pick and Reset are plain buttons of one style: filled means selected in this menu')
+  const buttons = [...html.matchAll(/<button type="button"([^>]*data-act="(?:pick|reset)(?:-range)?"[^>]*)>/g)].map(([, attributes]) => attributes.replace(/ disabled$/, '').replace(/data-act="[\w-]+"/, '').trim())
+  assert.deepEqual(buttons, ['', '', '', ''], 'Pick, Reset, Pick range and its Reset are plain buttons of one style: filled means selected in this menu')
 })
 
 test('sidesOn: 2 sides are the top and the left, 4 are all of them', () => {
@@ -250,7 +250,7 @@ test('sidesOn: 2 sides are the top and the left, 4 are all of them', () => {
 test('renderMenu: a Look section between Sides and Row 1, column 1 with the dialog\'s Size steps, the color input before the slider in one row, and no Default color or Bold', () => {
   const html = renderMenu(DEFAULT_SETTINGS)
   const titles = [...html.matchAll(/menu-title">([^<]+)</g)].map(([, title]) => title)
-  assert.deepEqual(titles, ['Sides', 'Look', 'Row 1, column 1'])
+  assert.deepEqual(titles, ['Sides', 'Look', 'Row 1, column 1', 'Labelled cells'])
   const look = html.slice(html.indexOf('>Look<'), html.indexOf('>Row 1, column 1<'))
   assert.match(look, new RegExp(`<div class="adjustable-grid-labels-menu-slider"[^>]*><input data-setting="size" type="range"[^>]* min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"`))
   assert.match(look, /type="color"[^>]*data-setting="color"/)
@@ -321,6 +321,7 @@ test('Copy settings writes every setting by its key, and Paste takes good values
     AdjustableGridLabels_bold: true,
     AdjustableGridLabels_highlight: true,
     AdjustableGridLabels_nameSelected: false,
+    AdjustableGridLabels_letters: false,
     AdjustableGridLabels_frame: 'dark',
     AdjustableGridLabels_bandColor: '#e4e1d8',
     AdjustableGridLabels_highlightColor: ''
@@ -635,7 +636,7 @@ test('drawnReach: a box with no thickness still counts, the furthest box on each
 
 // The selection highlight: on every side that is on, a square box filling the label band's whole cell for each row and each column that holds a selected
 // cell: the cell's whole length along the side and the band's whole depth across it, with no inset and no radius.
-const selectionFor = (cells, sides, reach) => selectionBands(cells, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach))
+const selectionFor = (cells, sides, reach) => selectionBands(cells, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach), sideLabels({ rows: 3, cols: 2 }, { row: 0, col: 0 }))
 const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} is not ${expected}`)
 const along = (band) => (band.side === 'top' || band.side === 'bottom' ? band.x : band.y)
@@ -769,27 +770,30 @@ test('the dialog names the corner name "Name selected cells in the top-left corn
   assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_nameSelected: true }), READERS).values, { AdjustableGridLabels_nameSelected: true })
 })
 
+// The name of cells by the labels a 12 by 12 grid has from `r1c1`, as the corner draws it.
+const nameOf = (cells, r1c1, labelling) => cellsName(cells, sideLabels({ rows: 12, cols: 12 }, r1c1, labelling))
+
 test('cellsName: one cell is rNcN, counted from the r1c1 cell', () => {
-  assert.equal(cellsName(at([2, 4]), R1C1), 'r3c5')
-  assert.equal(cellsName(at([2, 4]), { row: 1, col: 1 }), 'r2c4')
-  assert.equal(cellsName(at([0, 0]), { row: 1, col: 1 }), 'r0c0')
+  assert.equal(nameOf(at([2, 4]), R1C1), 'r3c5')
+  assert.equal(nameOf(at([2, 4]), { row: 1, col: 1 }), 'r2c4')
+  assert.equal(nameOf(at([0, 0]), { row: 1, col: 1 }), 'r0c0')
 })
 
 test('cellsName: cells in one row are the row and their columns, in one column the rows and the column, each sorted', () => {
-  assert.equal(cellsName(at([2, 6], [2, 4], [2, 5]), R1C1), 'r3c567')
-  assert.equal(cellsName(at([6, 4], [2, 4], [4, 4]), R1C1), 'r357c5')
+  assert.equal(nameOf(at([2, 6], [2, 4], [2, 5]), R1C1), 'r3c567')
+  assert.equal(nameOf(at([6, 4], [2, 4], [4, 4]), R1C1), 'r357c5')
 })
 
 test('cellsName: any other set is a count, a block included; nothing is empty', () => {
-  assert.equal(cellsName(at([0, 0], [1, 1]), R1C1), '2 cells')
-  assert.equal(cellsName(at([0, 0], [0, 1], [1, 0], [1, 1]), R1C1), '4 cells')
-  assert.equal(cellsName([], R1C1), '')
+  assert.equal(nameOf(at([0, 0], [1, 1]), R1C1), '2 cells')
+  assert.equal(nameOf(at([0, 0], [0, 1], [1, 0], [1, 1]), R1C1), '4 cells')
+  assert.equal(nameOf([], R1C1), '')
 })
 
 test('cellsName: labels that are not one digit are joined with commas, so r1c9,10 is not read as r1c910', () => {
-  assert.equal(cellsName(at([0, 8], [0, 9], [0, 10]), R1C1), 'r1c9,10,11')
-  assert.equal(cellsName(at([8, 0], [9, 0]), R1C1), 'r9,10c1')
-  assert.equal(cellsName(at([0, 0], [0, 1], [0, 2]), { row: 0, col: 2 }), 'r1c-1,0,1')
+  assert.equal(nameOf(at([0, 8], [0, 9], [0, 10]), R1C1), 'r1c9,10,11')
+  assert.equal(nameOf(at([8, 0], [9, 0]), R1C1), 'r9,10c1')
+  assert.equal(nameOf(at([0, 0], [0, 1], [0, 2]), { row: 0, col: 2 }), 'r1c-1,0,1')
 })
 
 test('cornerBox: the square where the top and left bands meet, from the top band\'s top and the left band\'s left to the grid\'s corner', () => {
@@ -836,4 +840,161 @@ test('cornerName: a corner that is short and wide is limited by its height', () 
 
 test('cornerName: nothing to name draws nothing', () => {
   assert.equal(cornerName('', { x: -48, y: -48, width: 48, height: 48 }, 20, inkAt(20)), null)
+})
+
+const LETTERS = { letters: true }
+
+test('sideLabels with letters: a ring of 0 alone stays 0, and a -1 or lower turns every label before 1, 0 included, into letters from A (#1345)', () => {
+  const grid = { rows: 11, cols: 11 }
+  assert.deepEqual(sideLabels(grid, { row: 1, col: 1 }, LETTERS).rows.slice(0, 3), ['0', '1', '2'])
+  assert.deepEqual(sideLabels(grid, { row: 2, col: 2 }, LETTERS).rows.slice(0, 4), ['A', 'B', '1', '2'])
+  assert.deepEqual(sideLabels(grid, { row: 4, col: 4 }, LETTERS).cols.slice(0, 5), ['A', 'B', 'C', 'D', '1'])
+})
+
+test('sideLabels with letters: rows and columns are decided apart, and labels past the far end stay numbers', () => {
+  const labels = sideLabels({ rows: 12, cols: 12 }, { row: 2, col: 1 }, LETTERS)
+  assert.deepEqual(labels.rows.slice(0, 3), ['A', 'B', '1'])
+  assert.deepEqual(labels.cols.slice(0, 3), ['0', '1', '2'])
+  assert.deepEqual(labels.rows.slice(-3), ['8', '9', '10'])
+})
+
+test('sideLabels: without letters a ring reads 0, -1 and so on, as before', () => {
+  assert.deepEqual(sideLabels({ rows: 4, cols: 4 }, { row: 3, col: 3 }).rows, ['-2', '-1', '0', '1'])
+  assert.deepEqual(sideLabels({ rows: 4, cols: 4 }, { row: 3, col: 3 }, { letters: false }).rows, ['-2', '-1', '0', '1'])
+})
+
+test('sideLabels with letters: a ring past Z goes on as a spreadsheet\'s columns do', () => {
+  const rows = sideLabels({ rows: 30, cols: 1 }, { row: 28, col: 0 }, LETTERS).rows
+  assert.deepEqual([rows[0], rows[25], rows[26], rows[27], rows[28]], ['A', 'Z', 'AA', 'AB', '1'])
+})
+
+test('sideLabels with a range: rows and columns outside it have no label, the letters still decided over the whole grid (#1346)', () => {
+  const range = { row1: 1, col1: 1, row2: 4, col2: 8 }
+  const labels = sideLabels({ rows: 9, cols: 12 }, { row: 2, col: 2 }, { letters: true, range })
+  assert.deepEqual(labels.rows, ['', 'B', '1', '2', '3', '', '', '', ''])
+  assert.deepEqual(labels.cols.slice(0, 4), ['', 'B', '1', '2'])
+  assert.deepEqual(labels.cols.slice(9), ['', '', ''], 'columns 10 to 12 have none')
+})
+
+test('sideLabels with no range labels every row and column', () => {
+  assert.deepEqual(sideLabels({ rows: 9, cols: 12 }, { row: 0, col: 0 }, { range: null }).cols.length, 12)
+  assert.deepEqual(sideLabels({ rows: 9, cols: 12 }, { row: 0, col: 0 }, { range: null }).cols.filter((label) => label === ''), [])
+})
+
+test('labelPlacements: with a range no label is drawn for a row or column outside it, and the others keep their place (#1346)', () => {
+  const range = { row1: 0, col1: 0, row2: 2, col2: 0 }
+  const all = labelPlacements({ rows: 3, cols: 2 }, { row: 0, col: 0 }, 64, ALL_SIDES, () => LOPSIDED_INK, BAND)
+  const cut = labelPlacements({ rows: 3, cols: 2 }, { row: 0, col: 0 }, 64, ALL_SIDES, () => LOPSIDED_INK, BAND, {}, { range })
+  assert.deepEqual(cut, all.filter((label) => !(['top', 'bottom'].includes(label.side) && label.text === '2')))
+  assert.equal(cut.length, all.length - 2)
+})
+
+test('labelPlacements with letters: a label is a letter where the ring is deeper than 0', () => {
+  const placed = labelPlacements({ rows: 3, cols: 1 }, { row: 2, col: 0 }, 64, { left: true }, () => LOPSIDED_INK, BAND, {}, LETTERS)
+  assert.deepEqual(placed.map(({ text }) => text), ['A', 'B', '1'])
+})
+
+test('selectionBands: a row or column with no label gets no band, the other axis keeps its own (#1346)', () => {
+  const bands = bandRects({ rows: 3, cols: 3 }, 64, ALL_SIDES, BAND)
+  const labels = sideLabels({ rows: 3, cols: 3 }, { row: 0, col: 0 }, { range: { row1: 0, col1: 0, row2: 2, col2: 1 } })
+  const made = selectionBands(at([1, 2]), 64, bands, labels)
+  assert.deepEqual(made.map(({ side }) => side).sort(), ['left', 'right'], 'the row is labelled and the column is not')
+})
+
+test('cellsName with letters: the name follows the labels as drawn, rAc5 and not r0c5 (#1345)', () => {
+  assert.equal(nameOf(at([0, 4]), { row: 2, col: 0 }, LETTERS), 'rAc5')
+  assert.equal(nameOf(at([0, 4], [1, 4]), { row: 2, col: 0 }, LETTERS), 'rABc5')
+  assert.equal(nameOf(at([0, 4]), { row: 1, col: 0 }, LETTERS), 'r0c5', 'a lone 0 stays 0')
+})
+
+test('cellsName with a range: a cell outside it is left out of the name, and none inside leaves the corner empty (#1346)', () => {
+  const range = { row1: 0, col1: 0, row2: 8, col2: 8 }
+  assert.equal(nameOf(at([2, 4], [2, 10]), R1C1, { range }), 'r3c5')
+  assert.equal(nameOf(at([2, 10]), R1C1, { range }), '')
+  assert.equal(nameOf(at([2, 4], [3, 10], [4, 11]), R1C1, { range }), 'r3c5')
+})
+
+test('the settings: Letters is kept under its own key, off as no key, and a malformed value reads as off', () => {
+  const store = fakeStore()
+  saveSettings(store, { ...DEFAULT_SETTINGS, letters: true })
+  assert.deepEqual(store.data, { AdjustableGridLabels_letters: { v: 0, data: true } })
+  assert.equal(readSettings(store).letters, true)
+  assert.equal(quietly(() => readSettings(fakeStore({ AdjustableGridLabels_letters: { v: 0, data: 'yes' } }))).result.letters, false)
+  assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_letters: true }), READERS).values, { AdjustableGridLabels_letters: true })
+  assert.equal(OPTION_NAMES.letters, 'Letters for the labels before 1')
+})
+
+test('savedLabelledRange: two corners of whole numbers, first no later than last, are a range, and anything else is none', () => {
+  const good = { row1: 0, col1: 0, row2: 8, col2: 8 }
+  assert.deepEqual(savedLabelledRange(good), good)
+  assert.deepEqual(savedLabelledRange({ row1: 2, col1: 3, row2: 2, col2: 3 }), { row1: 2, col1: 3, row2: 2, col2: 3 })
+  for (const bad of [null, undefined, 3, [], {}, { row1: 0, col1: 0, row2: 8 }, { ...good, extra: 1 }, { ...good, row1: 9 }, { ...good, col1: 9 }, { ...good, row2: -1 }, { ...good, col2: 1.5 }, { ...good, row1: '0' }]) {
+    assert.equal(savedLabelledRange(bad), undefined, JSON.stringify(bad))
+  }
+})
+
+test('labelledRangeIn: a range the grid has both corners of stands, one outside it reads as no range', () => {
+  const range = { row1: 0, col1: 0, row2: 8, col2: 8 }
+  assert.deepEqual(labelledRangeIn(range, { rows: 9, cols: 12 }), range)
+  assert.equal(labelledRangeIn(range, { rows: 8, cols: 12 }), null)
+  assert.equal(labelledRangeIn(range, { rows: 9, cols: 8 }), null)
+  assert.equal(labelledRangeIn(undefined, { rows: 9, cols: 12 }), null)
+})
+
+test('saveLabelledRange, loadLabelledRange and forgetLabelledRange: a puzzle\'s range is its own envelope and index, apart from its pick', () => {
+  const store = fakeStore()
+  const range = { row1: 0, col1: 0, row2: 8, col2: 8 }
+  savePick(store, 'a', { row: 1, col: 1 })
+  saveLabelledRange(store, 'a', range)
+  assert.deepEqual(store.data[RANGE_PREFIX + 'a'], { v: 0, data: range })
+  assert.deepEqual(store.data[RANGE_INDEX_KEY], ['a'])
+  assert.deepEqual(loadLabelledRange(store, 'a'), range)
+  assert.equal(loadLabelledRange(store, 'b'), undefined)
+  forgetLabelledRange(store, 'a')
+  assert.equal(loadLabelledRange(store, 'a'), undefined)
+  assert.equal(RANGE_INDEX_KEY in store.data, false)
+  assert.deepEqual(loadPick(store, 'a'), { row: 1, col: 1 }, 'Reset of the range leaves the pick')
+  forgetPick(store, 'a')
+  assert.deepEqual(store.data, {})
+})
+
+test('loadLabelledRange: a malformed saved range reads as none and is kept aside', () => {
+  const store = fakeStore({ [RANGE_PREFIX + 'a']: { v: 0, data: { row1: 5, col1: 0, row2: 1, col2: 8 } } })
+  const { result, warnings } = quietly(() => loadLabelledRange(store, 'a'))
+  assert.equal(result, undefined)
+  assert.equal(RANGE_PREFIX + 'a_unreadable' in store.data, true)
+  assert.equal(warnings.length, 1)
+})
+
+test('saveLabelledRange: the 51st puzzle with a range drops the oldest puzzle\'s range only', () => {
+  const store = fakeStore()
+  const ids = Array.from({ length: 51 }, (_, i) => `p${i + 1}`)
+  savePick(store, 'p1', { row: 1, col: 1 })
+  ids.forEach((id) => saveLabelledRange(store, id, { row1: 0, col1: 0, row2: 1, col2: 1 }))
+  assert.deepEqual(store.data[RANGE_INDEX_KEY], ids.slice(1))
+  assert.equal(RANGE_PREFIX + 'p1' in store.data, false)
+  assert.deepEqual(loadPick(store, 'p1'), { row: 1, col: 1 })
+})
+
+test('renderMenu: a Labelled cells row under Row 1, column 1 with Pick range and its own Reset, off while the labels or the pick are', () => {
+  const html = renderMenu(DEFAULT_SETTINGS)
+  const section = html.slice(html.indexOf('>Labelled cells<'))
+  assert.match(section, /data-act="pick-range">Pick range</)
+  assert.match(section, /data-act="reset-range">Reset</)
+  assert.ok(html.indexOf('data-act="reset"') < html.indexOf('>Labelled cells<'), 'the r1c1 Reset is above')
+  const off = renderMenu({ ...DEFAULT_SETTINGS, show: false }).slice(html.indexOf('>Labelled cells<'))
+  assert.match(off, /data-act="pick-range" disabled/)
+  assert.match(off, /data-act="reset-range" disabled/)
+  assert.match(renderMenu(DEFAULT_SETTINGS, { pickOff: true }), /data-act="pick-range" disabled/)
+})
+
+test('cellsName with a range: the count is of the cells inside it, a cut-off cell not counted (#1346)', () => {
+  const range = { row1: 0, col1: 0, row2: 8, col2: 8 }
+  assert.equal(nameOf(at([0, 0], [1, 1], [2, 10]), R1C1, { range }), '2 cells')
+})
+
+test('cellsName and selectionBands: a row or column with no label yet, as before the first draw, counts as unlabelled and throws nothing', () => {
+  const none = { rows: [], cols: [] }
+  assert.equal(cellsName(at([0, 0]), none), '')
+  assert.deepEqual(selectionBands(at([0, 0]), 64, bandRects({ rows: 1, cols: 1 }, 64, ALL_SIDES, BAND), none), [])
 })

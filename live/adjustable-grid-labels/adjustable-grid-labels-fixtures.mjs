@@ -5,8 +5,10 @@ import { createRequire } from 'node:module'
 import { puzzleData } from '../puzzles.mjs'
 import { GRID_LABELS, GRID_LABELS_BUTTON, GRID_LABELS_DIALOG, GRID_LABELS_MENU, SUDOKUPAD_LABELS } from '../scripts.mjs'
 
-export const { GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, SETTING_KEYS } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
+export const { GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, RANGE_PREFIX, SETTING_KEYS } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
 export { GRID_LABELS as LABELS, GRID_LABELS_BUTTON as BUTTON, GRID_LABELS_DIALOG as DIALOG, GRID_LABELS_MENU as MENU, SUDOKUPAD_LABELS }
+
+export const PICK_LINE = '#adjustable-grid-labels-pick-line'
 
 // The corner arrow opens the menu; a press on the button's body turns the labels on and off.
 export const openMenu = async (p) => {

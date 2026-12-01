@@ -276,6 +276,7 @@ Every path:
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-menu.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-pick.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-dark.png`
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-letters.png`
 - `docs/research/auto-rules-resizer/auto-rules-resizer.png`
 - `docs/research/color-by-digit/color-by-digit-dialog-annotated.png`
 - `docs/research/color-by-digit/color-by-digit-slide-1-start.png`

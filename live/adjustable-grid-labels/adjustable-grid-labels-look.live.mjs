@@ -68,7 +68,7 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.ok(line[1].right - line[1].left > 110, `the slider takes the rest of the row, not a fixed 110px (${line[1].right - line[1].left})`)
     assert.equal(await p.locator(`${MENU} .adjustable-grid-labels-row`).count(), 1)
     assert.equal(await p.locator(COLOR).getAttribute('title'), 'Color. The default color is set in More settings.')
-    assert.deepEqual(await p.locator(`${MENU} .adjustable-grid-labels-menu-title`).allTextContents(), ['Sides', 'Look', 'Row 1, column 1'])
+    assert.deepEqual(await p.locator(`${MENU} .adjustable-grid-labels-menu-title`).allTextContents(), ['Sides', 'Look', 'Row 1, column 1', 'Labelled cells'])
     assert.equal(await p.locator(SIZE).inputValue(), '100')
     assert.equal(await p.locator(`${MENU} [data-readout="size"]`).textContent(), '100%')
     assert.equal(await p.locator(COLOR).count(), 1)
