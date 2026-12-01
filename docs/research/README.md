@@ -203,7 +203,7 @@ Research for a script that randomizes the Logic Masters observation list.
   `zeigen.php?id=<id>` link; more pages are `start=20`, `start=40`, … and page 1 does not give the count. The search's overview page
   (`Statistik/uebersicht.php?suchliste=beobachtung`) lists the whole list in one request, solved state included; its
   `sort=zufall` is not random. Ignore, Stop observing and the search's batch actions are plain `GET` links to
-  `Einstellungen/listen.php` (`aktion=add`, `delete`, `massadd`, `massdel`).
+  the site's `listen.php?list=…` (`aktion=add`, `delete`, `massadd`, `massdel`).
 
 ## Setter hints
 
