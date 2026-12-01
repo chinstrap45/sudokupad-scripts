@@ -1,5 +1,6 @@
 // Every request the browser makes is answered by this file's own routes, or aborted: nothing reaches logic-masters.de, whose pages are
-// other authors' work. The pages are synthetic, in the shapes docs/research/logic-masters-observation-list/observation-list-page.md records.
+// other authors' work. The pages are synthetic, in the shapes docs/research/logic-masters-observation-list/observation-list-page.md records
+// (the search page's permanent link and the overview's links).
 import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -18,7 +19,6 @@ const SCRIPT = SOURCE.replace(GAP_LINE, `const UNOBSERVE_GAP_MS = ${TEST_GAP_MS}
 assert.ok(SOURCE.includes(GAP_LINE), `${GAP_LINE} is not in the script, so it is not shortened`)
 
 const link = (kind, id) => `<a class="rp_uebersicht_${kind}" href="${PORTAL}Raetsel/zeigen.php?id=${id}" title="Puzzle ${id}">${id}</a>`
-// `links` is [[kind, id], ...]
 const overviewHtml = (links) => `<!doctype html><meta charset="utf-8"><body>${links.map(([kind, id]) => link(kind, id)).join(' ')}</body>`
 const searchHtml = () => `<!doctype html><meta charset="utf-8"><body><div class="rp_navigation">Page 1</div><p class="rp_permalink"><a href="${SEARCH}">permanent link to this search</a></p></body>`
 const puzzleHtml = (id) => `<!doctype html><meta charset="utf-8"><body><h1>Puzzle ${id}</h1></body>`
@@ -26,9 +26,11 @@ const plainHtml = '<!doctype html><meta charset="utf-8"><body>portal</body>'
 
 const open = []
 
-// One browser session. `overviews` maps an overview's path and query to its links; `answers` maps a listen.php request's query to its status.
-// `random` is what Math.random returns, so a pick is not left to chance.
-async function session (profile, { overviews = {}, answers = {}, random = null } = {}) {
+// One browser session. `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index that
+// returns them or null for a 404, or to LOGIN for an answer that comes from the login page; `answers` maps a listen.php request's query to its status;
+// `actionDelay` holds each listen.php answer that long; `random` is what Math.random returns, so a pick is not left to chance.
+const LOGIN = 'login'
+async function session (profile, { overviews = {}, answers = {}, random = null, actionDelay = 0 } = {}) {
   const context = await launchPersistent(profile, { headless: true })
   open.push(context)
   const hits = { overviews: [], actions: [], aborted: [], times: [] }
@@ -39,18 +41,34 @@ async function session (profile, { overviews = {}, answers = {}, random = null }
     if (url.pathname === `${PORTAL}Suche/erweitert.php`) return html(searchHtml())
     if (url.pathname === `${PORTAL}Statistik/uebersicht.php`) {
       hits.overviews.push(url.pathname + url.search)
-      const links = overviews[url.pathname + url.search]
+      const entry = overviews[url.pathname + url.search]
+      if (entry === LOGIN) return html(plainHtml)
+      const links = typeof entry === 'function' ? entry(hits.overviews.length - 1) : entry
       return links ? html(overviewHtml(links)) : route.fulfill({ status: 404, body: '' })
     }
     if (url.pathname === `${PORTAL}Einstellungen/listen.php`) {
       hits.actions.push(url.search)
       hits.times.push(Date.now())
+      if (actionDelay) await new Promise((resolve) => setTimeout(resolve, actionDelay))
       return route.fulfill({ status: answers[url.search] || 200, contentType: 'text/html; charset=utf-8', body: 'ok' })
     }
     if (url.pathname === `${PORTAL}Raetsel/zeigen.php`) return html(puzzleHtml(url.searchParams.get('id')))
-    if (url.pathname === PORTAL) return html(plainHtml)
+    if (url.pathname === PORTAL || url.pathname === `${PORTAL}Anmelden/login.php`) return html(plainHtml)
     return route.fulfill({ status: 404, body: '' })
   })
+  // Playwright does not follow a redirect it fulfilled for a fetch, so the page's fetch of an overview reports the login page's address instead, as a followed redirect would.
+  if (Object.values(overviews).includes(LOGIN)) {
+    const loginAddress = `${PORTAL}Anmelden/login.php`
+    const stand = `(() => {
+      const real = window.fetch
+      window.fetch = async (...args) => {
+        const response = await real(...args)
+        if (String(args[0]).includes('uebersicht.php')) Object.defineProperty(response, 'url', { value: location.origin + '${loginAddress}' })
+        return response
+      }
+    })()`
+    await context.addInitScript({ content: stand })
+  }
   if (random !== null) await context.addInitScript({ content: `Math.random = () => ${random}` })
   await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { ${SCRIPT} })` })
   const page = await context.newPage()
@@ -69,10 +87,6 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   before(() => { dir = mkdtempSync(join(tmpdir(), 'lm-list-tools-')) })
   afterEach(async () => { await Promise.all(open.splice(0).map((context) => context.close())) })
   after(() => { rmSync(dir, { recursive: true, force: true }) })
-
-  it('the script names a 2 s gap between its "Stop observing" requests', () => {
-    assert.ok(SOURCE.includes(GAP_LINE), `${GAP_LINE} is not in the script`)
-  })
 
   it('a corner button on a portal page opens a menu with the observation list from the start', async () => {
     const { page, errors } = await session(join(dir, 'menu'))
@@ -146,8 +160,15 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.ok(seen.includes(currentId(page)))
   })
 
-  it('a puzzle the script did not open has no Next and no Ignore', async () => {
-    const { page } = await session(join(dir, 'foreign'))
+  it('a puzzle the script did not open has no Next and no Ignore, even when it opened another one in this tab', async () => {
+    const { page } = await session(join(dir, 'foreign'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] } })
+    await page.goto(`https://${HOST}${PORTAL}Raetsel/zeigen.php?id=ZZ`, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('#lm-list-tools-button')
+    assert.equal(await page.locator('#lm-list-tools-next, #lm-list-tools-ignore').count(), 0)
+    await openMenu(page)
+    await entry(page, 'Observation list').click()
+    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=A`)
+    await page.waitForSelector('#lm-list-tools-ignore')
     await page.goto(`https://${HOST}${PORTAL}Raetsel/zeigen.php?id=ZZ`, { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('#lm-list-tools-button')
     assert.equal(await page.locator('#lm-list-tools-next, #lm-list-tools-ignore').count(), 0)
@@ -206,9 +227,8 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openMenu(page)
     await entry(page, 'Unobserve all solveds').click()
     assert.equal(await asked, 'Remove 1 solved puzzle from your observation list?')
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0))) // the script has finished with the dismissed dialog; a request would be in hits by now
+    await page.waitForFunction(() => !document.querySelector('.lm-list-tools-unobserve').disabled) // the run is over, and a request would have been answered before it
     assert.deepEqual(hits.actions, [])
-    assert.equal(await entry(page, 'Unobserve all solveds').isEnabled(), true)
   })
 
   it('Unobserve all solveds stops at the first answer that is not OK and says how many it removed', async () => {
@@ -236,6 +256,47 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await entry(page, 'Observation list: HTTP 404').waitFor()
+  })
+
+  it('an overview the site redirects to its login page is a failure, not an empty search', async () => {
+    const { page } = await session(join(dir, 'login'), { overviews: { [OBSERVATION_OVERVIEW]: LOGIN } })
+    await openMenu(page)
+    await entry(page, 'Observation list').click()
+    await page.locator('#lm-list-tools-menu button', { hasText: 'logged in?' }).first().waitFor()
+    assert.equal(await entry(page, 'Nothing unsolved here').count(), 0)
+    assert.equal(new URL(page.url()).pathname, PORTAL)
+  })
+
+  it('an Ignore that worked, followed by an overview that fails, says the pick failed and not the Ignore', async () => {
+    const { page } = await session(join(dir, 'ignore-then-fail'), { overviews: { [OBSERVATION_OVERVIEW]: (call) => (call === 0 ? [['notsolved', 'A'], ['notsolved', 'B']] : null) } })
+    await openMenu(page)
+    await entry(page, 'Observation list').click()
+    await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=*`)
+    await page.click('#lm-list-tools-ignore')
+    await page.locator('#lm-list-tools-ignore', { hasText: 'Ignored, but the next pick failed: HTTP 404' }).waitFor()
+  })
+
+  it('closing and opening the menu during Unobserve all solveds keeps its status and starts no second run', async () => {
+    const { page, hits } = await session(join(dir, 'reopen'), {
+      overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2'], ['solved', 'S3']] },
+      actionDelay: 300
+    })
+    page.once('dialog', (dialog) => dialog.accept())
+    await openMenu(page)
+    await entry(page, 'Unobserve all solveds').click()
+    await page.click('#lm-list-tools-button')
+    await page.click('#lm-list-tools-button')
+    await entry(page, 'Removed 3 solved puzzles').waitFor()
+    assert.equal(hits.actions.length, 3)
+  })
+
+  it('a Save link that cannot read the saved randoms says so', async () => {
+    const { page } = await session(join(dir, 'save-unreadable'))
+    await page.goto(`https://${HOST}${SEARCH}`, { waitUntil: 'domcontentloaded' })
+    await page.evaluate(() => window.localStorage.setItem('lm-list-tools:randoms', '{not json'))
+    page.once('dialog', (dialog) => dialog.accept('Name'))
+    await page.click('#lm-list-tools-save')
+    await page.locator('#lm-list-tools-save', { hasText: 'Not saved:' }).waitFor()
   })
 
   it('no request leaves logic-masters.de', async () => {

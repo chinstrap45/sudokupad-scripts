@@ -26,13 +26,14 @@
   const UNOBSERVE_GAP_MS = 2000 // from one "Stop observing" request to the next: the site answers 503 to a burst
   const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would leave its button waiting for good
   const OBSERVATION_LIST = { name: 'Observation list', url: PORTAL + 'Suche/erweitert.php?suchliste=beobachtung' }
-  const OBSERVATION_OVERVIEW = PORTAL + 'Statistik/uebersicht.php?suchliste=beobachtung'
   const SEARCH_PAGE = 'Suche/erweitert.php'
   const OVERVIEW_PAGE = 'Statistik/uebersicht.php'
+  const PUZZLE_PAGE = 'Raetsel/zeigen.php'
+  const UNOBSERVE_LABEL = 'Unobserve all solveds'
   const NOTHING_UNSOLVED = 'Nothing unsolved here'
 
   // ---- what the site's pages and links look like ----
-  const puzzleUrl = (id) => `${PORTAL}Raetsel/zeigen.php?id=${encodeURIComponent(id)}`
+  const puzzleUrl = (id) => `${PORTAL}${PUZZLE_PAGE}?id=${encodeURIComponent(id)}`
   const listActionUrl = (list, id, action) => `${PORTAL}Einstellungen/listen.php?list=${list}&id=${encodeURIComponent(id)}&aktion=${action}`
   const ignoreUrl = (id) => listActionUrl('ignoriert', id, 'add')
   const stopObservingUrl = (id) => listActionUrl('beobachtung', id, 'delete')
@@ -90,23 +91,31 @@
   const offeredIn = (storage, url) => JSON.parse(storage.getItem(OFFERED_KEY + url) || '[]')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, addRandom, ignoreUrl, stopObservingUrl, puzzleUrl, UNOBSERVE_GAP_MS, RANDOMS_KEY, OBSERVATION_LIST }
+    module.exports = { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, addRandom, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST }
   }
   if (typeof document === 'undefined') return
 
   // ---- requests ----
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+  // Unlike Logic Masters Puzzle Preview, which asks for hundreds of pages unprompted, this script asks only when clicked, so a busy answer (503)
+  // is shown as the failure it is and the person tries again.
   async function request (url) {
     const response = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     return response
   }
 
-  const overviewOf = async (url) => parseOverview(await (await request(url)).text())
+  // A logged-out session is sent to a login page that answers 200 and has no puzzle links, which would read as an empty search.
+  async function overviewOf (url) {
+    const response = await request(url)
+    const wanted = new URL(url, ORIGIN).pathname
+    if (new URL(response.url).pathname !== wanted) throw new Error(`sent to ${new URL(response.url).pathname} instead of the overview (logged in?)`)
+    return parseOverview(await response.text())
+  }
 
   // ---- the random ----
-  // The puzzle's address to open, or null with nothing left unsolved. `skip` is a puzzle just put on the Ignore list.
+  // `skip` is a puzzle just put on the Ignore list.
   async function pickFor (searchUrl, current, skip) {
     const candidates = idsOfKinds(await overviewOf(overviewUrl(searchUrl)), 'notsolved').filter((id) => id !== skip)
     const picked = pickPuzzle(candidates, offeredIn(sessionStorage, searchUrl), current)
@@ -124,7 +133,7 @@
   }
 
   async function unobserveSolved (report) {
-    const ids = idsOfKinds(await overviewOf(OBSERVATION_OVERVIEW), 'solved', 'bewmiss')
+    const ids = idsOfKinds(await overviewOf(overviewUrl(OBSERVATION_LIST.url)), 'solved', 'bewmiss')
     if (ids.length === 0) return 'No solved puzzles to remove'
     if (!window.confirm(`Remove ${puzzles(ids.length)} from your observation list?`)) return undefined
     let removed = 0
@@ -154,7 +163,10 @@
   }
 
   // While `work` runs the button is off and says so. What `work` returns, or the failure's message, shows in place of the label.
+  let running = 0 // actions in progress: the menu is not rebuilt under them, which would lose their status and let a second run start beside the first
+
   async function withStatus (button, label, work) {
+    running++
     button.disabled = true
     let shown
     try {
@@ -164,6 +176,7 @@
     }
     button.textContent = shown === undefined ? label : shown
     button.disabled = false
+    running--
   }
 
   function menuEntries () {
@@ -185,9 +198,9 @@
       if (random) entry.addEventListener('click', () => withStatus(entry, label, () => goToRandom(random.url, null, null)))
       menu.append(entry)
     }
-    const unobserve = makeButton('Unobserve all solveds')
+    const unobserve = makeButton(UNOBSERVE_LABEL)
     unobserve.className = 'lm-list-tools-unobserve'
-    unobserve.addEventListener('click', () => withStatus(unobserve, 'Unobserve all solveds', unobserveSolved))
+    unobserve.addEventListener('click', () => withStatus(unobserve, UNOBSERVE_LABEL, unobserveSolved))
     menu.append(unobserve)
   }
 
@@ -201,7 +214,7 @@
     menu.style.cssText = 'display: flex; flex-direction: column; gap: 4px;'
     const button = makeButton('Random', 'lm-list-tools-button')
     button.addEventListener('click', () => {
-      if (menu.hidden) fillMenu(menu)
+      if (menu.hidden && running === 0) fillMenu(menu)
       menu.hidden = !menu.hidden
     })
     corner.append(menu, button)
@@ -219,14 +232,18 @@
     const ignore = makeButton('Ignore', 'lm-list-tools-ignore')
     ignore.addEventListener('click', () => withStatus(ignore, 'Ignore', async () => {
       await request(ignoreUrl(id))
-      return goToRandom(opened.url, id, id)
+      try {
+        return await goToRandom(opened.url, id, id)
+      } catch (error) {
+        return `Ignored, but the next pick failed: ${error.message}`
+      }
     }))
     bar.append(ignore, next)
     corner.prepend(bar)
   }
 
   function openedPuzzle () {
-    if (!location.pathname.endsWith(`${PORTAL}Raetsel/zeigen.php`)) return null
+    if (!location.pathname.endsWith(`${PORTAL}${PUZZLE_PAGE}`)) return null
     const id = new URLSearchParams(location.search).get('id')
     const opened = JSON.parse(sessionStorage.getItem(OPENED_KEY) || 'null')
     return id && opened && opened.id === id ? { opened, id } : null
@@ -245,7 +262,11 @@
       const name = window.prompt('Name for this random button:')
       if (name === null) return
       const url = new URL(permalink.href, location.href)
-      save.textContent = addRandom(localStorage, name, url.pathname + url.search) ? 'Saved as a random button' : 'Save as random button'
+      try {
+        save.textContent = addRandom(localStorage, name, url.pathname + url.search) ? 'Saved as a random button' : 'Save as random button'
+      } catch (error) {
+        save.textContent = `Not saved: ${error.message}`
+      }
     })
     permalink.parentElement.append(' | ', save)
   }
