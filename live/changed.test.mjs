@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { changedPaths, isAbsent, liveFilesIn, plan, reachOf, referencesOf, selectLiveFiles } from './changed.mjs'
+import { changedPaths, isAbsent, liveFilesIn, plan, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
 
 // The two tables of every script, which select the top-level live files only (#1276).
 const TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
@@ -209,5 +209,23 @@ describe('the real tree', () => {
   it('widens on a path it cannot place', () => {
     assert.equal(pick('package-lock.json').files.length, liveFilesIn().length)
     assert.equal(pick('package-lock.json').widenedBy, 'package-lock.json')
+  })
+})
+
+describe('runLiveFiles (#1332)', () => {
+  it('waits for the load before it runs the files, logs what the wait found, and returns the run\'s status', async () => {
+    const events = []
+    const status = await runLiveFiles(['live/a.live.mjs'], {
+      wait: async () => { events.push('wait'); return { waitedMs: 0, load: 2, ranAnyway: false } },
+      run: (args) => { events.push(args.join(' ')); return { status: 3 } },
+      log: (line) => events.push(line)
+    })
+    assert.deepEqual(events, ['wait', 'load wait: 1-minute load 2.0 under 8', 'run test:live:files -- live/a.live.mjs'])
+    assert.equal(status, 3)
+  })
+
+  it('a run killed by a signal has no status and is a failure', async () => {
+    const status = await runLiveFiles(['live/a.live.mjs'], { wait: async () => ({ waitedMs: 0, load: 2, ranAnyway: false }), run: () => ({ status: null }), log: () => {} })
+    assert.equal(status, 1)
   })
 })

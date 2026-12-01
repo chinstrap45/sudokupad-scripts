@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { LOAD_LIMIT, MAX_WAIT_MS, loadNote, waitForLoad } from './load-wait.mjs'
+import { LOAD_LIMIT, MAX_WAIT_MS, POLL_MS, busyNote, loadNote, waitForLoad } from './load-wait.mjs'
 
 // A fake clock: `sleep` advances it, `loads` is the 1-minute load average read at each call (the last one repeats).
 const rig = (loads) => {
@@ -45,6 +45,22 @@ describe('waitForLoad (#1332)', () => {
     assert.equal(r.ranAnyway, false)
     assert.equal(r.waitedMs, sleeps.reduce((a, b) => a + b, 0))
     assert.equal(r.load, 4)
+  })
+
+  it('polls every 15 seconds and says once that it is waiting', async () => {
+    const { deps, sleeps } = rig([30, 20, 9, 4])
+    const busy = []
+    await waitForLoad({ ...deps, onBusy: (l) => busy.push(l) })
+    assert.deepEqual(sleeps, [15000, 15000, 15000])
+    assert.equal(POLL_MS, 15000)
+    assert.deepEqual(busy, [30])
+    const none = []
+    await waitForLoad({ ...rig([2]).deps, onBusy: (l) => none.push(l) })
+    assert.deepEqual(none, [])
+  })
+
+  it('the busy note names the limit and the longest wait', () => {
+    assert.equal(busyNote(21.34), 'load wait: 1-minute load 21.3 is not under 8, waiting up to 15 min')
   })
 
   it('after 15 minutes it stops waiting and says it ran anyway, with the load it saw', async () => {

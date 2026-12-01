@@ -45,7 +45,12 @@ A path it cannot place widens the run to every live file, and says which path: `
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.
 
-**It waits for load first** (#1332, Chris 2026-12-01). The live waits that failed at merge (attack 78's `#control-pen`, the Clear all dialog) failed only at 1-minute load 16-33 on the 32-core box. Before it runs the files, `live/changed.mjs` waits (`live/load-wait.mjs`) until the 1-minute load average is under 8, polling every 15 s. After 15 minutes it runs anyway and prints `load wait: ran anyway after 15.0 min, ...`; the controller puts that line in the PR comment that names its skipped runs. `--list` waits for nothing. `--test-concurrency` stays at #1090's cap: the load is waited out, not scaled around.
+**It waits for load first** (#1332, Chris, 2026-12-01). The live waits that failed at merge (attack 78's `#control-pen`, the Clear all dialog) failed only at 1-minute load 16-33 on the 32-core box.
+Before it runs the files, `live/changed.mjs` waits (`live/load-wait.mjs`) until the 1-minute load average is under 8, polling every 15 s, and prints `load wait: ...` first.
+After 15 minutes it runs anyway and prints `load wait: ran anyway after 15.0 min, ...`: a run that did so says it in the PR comment that names the merge's skipped runs.
+The wait is `test:live:changed`'s alone, the worker's run before "PR up" included: `test:live:files` and `test:live` do not wait, so the nightly watch never does. `--list` waits for nothing.
+A tool call that kills a foreground command at 10 minutes (the Bash tool's ceiling) ends the wait with no test run: start `test:live:changed` as a background job (`job-run`).
+`--test-concurrency` stays at #1090's cap: the load is waited out, not scaled around.
 None of the files above loads the fuzz. The pull-request fuzz has `npm run test:fuzz:smoke` (§ The fuzz run) on GitHub for a change under `live/fuzz/`; it is no merge gate (`AGENTS.md` § End-to-end seam).
 
 ## Opening SudokuPad

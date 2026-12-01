@@ -10,7 +10,7 @@ import { posix } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createRequire } from 'node:module'
-import { loadNote, waitForLoad } from './load-wait.mjs'
+import { busyNote, loadNote, waitForLoad } from './load-wait.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SITE_CHECK = 'live/site-slideshow.live.mjs'
@@ -119,6 +119,16 @@ export function plan ({ changed }) {
   return { ...selectLiveFiles({ changed, liveFiles, reach: reachOf(liveFiles), scripts: scriptFiles() }), total: liveFiles.length }
 }
 
+// Waits for the load (#1332), then runs the files through `npm run test:live:files`; resolves the exit status. `wait` and `run` are the seams a test replaces.
+export async function runLiveFiles (files, {
+  wait = () => waitForLoad({ onBusy: (load) => console.log(busyNote(load)) }),
+  run = (args) => spawnSync('npm', args, { cwd: ROOT, stdio: 'inherit' }),
+  log = console.log
+} = {}) {
+  log(loadNote(await wait()))
+  return run(['run', 'test:live:files', '--', ...files]).status ?? 1
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { values } = parseArgs({ options: { changed: { type: 'string', default: 'origin/main' }, list: { type: 'boolean' } } })
   const { files, widenedBy, total } = plan({ changed: changedPaths(values.changed) })
@@ -130,9 +140,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`no live file touched ${note}`)
   } else {
     console.log(note)
-    const waited = await waitForLoad({ onWait: (load, ms) => { if (ms === 0) console.log(`load wait: 1-minute load ${load.toFixed(1)} is not under 8, waiting up to 15 min`) } })
-    console.log(loadNote(waited))
-    const r = spawnSync('npm', ['run', 'test:live:files', '--', ...files], { cwd: ROOT, stdio: 'inherit' })
-    process.exitCode = r.status ?? 1
+    process.exitCode = await runLiveFiles(files)
   }
 }
