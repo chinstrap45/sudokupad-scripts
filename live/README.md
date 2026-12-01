@@ -61,7 +61,7 @@ The settings dialogs' buttons are `live/settings.mjs`'s (`STATUS`, `actButton`).
 (`SETTINGS_SCRIPTS`: entry, editor, owned-key pattern, typed-out keys, `open`), which the settings-shell, copy-paste and storage suites loop over;
 `live/scripts.test.mjs` fails when a script that copies in `lib:settings-dialog` has none.
 
-`live/logic-masters-puzzle-preview/` checks Logic Masters Puzzle Preview, which runs on another site than SudokuPad. It answers every request itself, from its own
+`live/logic-masters-puzzle-preview/` and `live/logic-masters-list-tools/` check Logic Masters Puzzle Preview and Logic Masters List Tools, which run on another site than SudokuPad. Each answers every request itself, from its own
 routes with synthetic pages, and aborts the rest, so nothing reaches logic-masters.de. It opens its pages through `launchPersistent` (`live/session.mjs`), a context that
 keeps its profile in a directory the check owns, and never loads SudokuPad.
 
@@ -441,13 +441,13 @@ never runs it: it needs a live page and a quiet box.
 ## The Tampermonkey test
 
 `npm run test:tampermonkey` (`live/tampermonkey/install.tampermonkey.mjs`) installs every published script (`publishedScriptFiles()` of
-`sync-lib.js`, so Logic Masters Puzzle Preview too) into a real Tampermonkey in Playwright's Chromium,
+`sync-lib.js`, so the Logic Masters scripts too) into a real Tampermonkey in Playwright's Chromium,
 the way a user does: open the script's URL, click Install. Each script's copy on main goes in first, from
 `raw.githubusercontent.com`, then the checkout's copy, served from `127.0.0.1`, over it. Tampermonkey must offer the second as an
 update and its dashboard must list each script once, at the checkout's `@version`, which is what a changed `@name` or `@namespace`
 breaks. Then each SudokuPad script must start on the puzzle page, served from the recording, and its representative action from
-`live/scripts.mjs` must work. Logic Masters Puzzle Preview only installs and updates (#1079): it runs on logic-masters.de, which no check requests,
-so it never starts. The recipe and its caveats are `docs/research/tooling/tampermonkey-in-playwright.md`.
+`live/scripts.mjs` must work. The Logic Masters scripts only install and update (#1079): they run on logic-masters.de, which no check requests,
+so they never start. The recipe and its caveats are `docs/research/tooling/tampermonkey-in-playwright.md`.
 
 - Tampermonkey is closed-source freeware: its CRX is fetched at run time from Google's update endpoint into
   `tampermonkey/` beside the recording, again once it is a day old, and never committed.

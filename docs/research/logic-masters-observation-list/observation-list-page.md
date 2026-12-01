@@ -69,6 +69,15 @@ into an overview by swapping `Suche/erweitert.php` for `Statistik/uebersicht.php
 `rp_uebersicht_mine` (my puzzles), `rp_uebersicht_notsolved`, `rp_uebersicht_solved` and `rp_uebersicht_bewmiss` (solved
 and unrated).
 
+A search result page's "permanent link to this search" is, read 2026-12-01 from one public search page (German UI, one request; the observation-list
+search needs a login), the last element of the page, after the pager:
+
+```html
+<p class="rp_permalink"><a href="/Raetselportal/Suche/erweitert.php?suchbewvergl=leer&amp;suchazvergl=gr&amp;suchaz=12">dauerhafter Link auf diese Suche</a></p>
+```
+
+Its address carries the search's filters and not the page (`start`); a `sort` the person chose is in it only when the search had one.
+
 So a random pick over any search is one fetch of the overview, a random choice among its links, and a jump to
 `zeigen.php?id=<id>`. No page walking and no cache.
 
