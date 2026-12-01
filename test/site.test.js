@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { RAW, PICTURES, TAG_LENGTH, TAGGED_PATH, pictureTags, pictureAddress, pictureFile, tagOf } = require('../tag-pictures.js')
-const { scriptFiles, publishedScriptFiles } = require('../sync-lib.js')
+const { scriptFiles, publishedScriptFiles, DEV_SCRIPTS } = require('../sync-lib.js')
 const { headerField } = require('../userscript-header.js')
 const SCRIPT_SUFFIX = '.user.js'
 // penpa-edit's Redirect script lives in chinstrap45/penpa-edit, not here (#1174): its entry links out and no file of this repo backs it.
@@ -18,6 +18,8 @@ const SITE_DIR = path.join(ROOT, 'site')
 // The two places the site is served from; a link to either by its full address breaks on the other.
 const SITE_ADDRESS = /^https?:\/\/(chinstrap45\.github\.io\/sudokupad-scripts|[^/]*netlify)/i
 const HOME = 'index.html'
+// The unlisted page of the scripts in development (#1348): no page of the site links to it, and the homepage leaves its scripts off.
+const DEV = 'dev.html'
 const DETAILS = 'pen-tool-extras.html'
 const DRAW = 'text-anywhere.html'
 // The page's address before it was renamed, kept so links already shared still reach it.
@@ -71,9 +73,28 @@ test('every picture the site loads is in a script folder of docs/research/ or in
 })
 
 // A handover (draw-tool.user.js) is an old address kept so installed copies move on, and is never linked.
-test('every script in the repo root has an install link on the homepage (Chris: no script is left off the site)', () => {
-  const links = scriptLinks(read(HOME))
-  for (const s of publishedScriptFiles()) assert.ok(links.includes(RAW + s), `${s} has no install link on site/${HOME}`)
+test('every script in the repo root has an install link on the homepage, a dev script on site/dev.html instead (Chris: no script is left off the site)', () => {
+  const home = scriptLinks(read(HOME))
+  const dev = scriptLinks(read(DEV))
+  for (const s of publishedScriptFiles()) {
+    if (DEV_SCRIPTS.includes(s)) {
+      assert.ok(dev.includes(RAW + s), `${s} is a dev script and has no install link on site/${DEV}`)
+      assert.ok(!home.includes(RAW + s), `${s} is a dev script and has an install link on site/${HOME}`)
+    } else {
+      assert.ok(home.includes(RAW + s), `${s} has no install link on site/${HOME}`)
+      assert.ok(!dev.includes(RAW + s), `${s} is no dev script and has an install link on site/${DEV}`)
+    }
+  }
+})
+
+test(`no page of the site links to ${DEV}, by any spelling of its address`, () => {
+  for (const name of fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html') && f !== DEV)) {
+    for (const t of siteLinks(read(name))) assert.notEqual(path.resolve(SITE_DIR, t.split(/[?#]/)[0]), path.join(SITE_DIR, DEV), `site/${name} links ${t}`)
+  }
+})
+
+test('the README script table lists no dev script', () => {
+  for (const s of DEV_SCRIPTS) assert.ok(!fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes(`/${s})`), `the README links ${s}, a dev script`)
 })
 
 for (const name of PAGES) {
@@ -131,7 +152,7 @@ test('every page has a favicon that exists, a meta description and Open Graph ti
 })
 
 test('each details page is named for its h1: lower-case words joined by hyphens', () => {
-  for (const name of PAGES.filter(f => f !== HOME)) {
+  for (const name of PAGES.filter(f => f !== HOME && f !== DEV)) {
     const h1 = read(name).match(/<h1>([^<]*)<\/h1>/)
     assert.ok(h1, `site/${name} has no <h1>`)
     assert.equal(name, h1[1].trim().toLowerCase().split(/\s+/).join('-') + '.html')
@@ -183,7 +204,8 @@ const WARNINGS = {
   [DETAILS]: DETAILS_WARNING,
   [DRAW]: DETAILS_WARNING,
   [CBD]: DETAILS_WARNING,
-  [LABELS]: DETAILS_WARNING
+  [LABELS]: DETAILS_WARNING,
+  [DEV]: "These scripts are in development: they can break at any time, change without notice, and are made for testing, so install one only to try it. They aren't made or supported by SudokuPad."
 }
 
 for (const [name, text] of Object.entries(WARNINGS)) {
@@ -273,8 +295,10 @@ test(`${DETAILS} good to know says others need the script to see dashed and arro
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
 const ROWS = [
-  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Color by Digit', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], [PENPA_REDIRECT_NAME, undefined]
+  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Color by Digit', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Logic Masters Puzzle Preview', undefined], [PENPA_REDIRECT_NAME, undefined]
 ]
+// A dev script's file and the name its entry shows (the file's words, capitalised).
+const DEV_NAMES = Object.fromEntries(DEV_SCRIPTS.map(s => [s, s.slice(0, -SCRIPT_SUFFIX.length).split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')]))
 const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
 
 test(`${HOME} has one row per script in order, each with an Install button beside its Details link where there is one`, () => {
@@ -286,6 +310,22 @@ test(`${HOME} has one row per script in order, each with an Install button besid
     const script = name.toLowerCase().replace(/ /g, '-') + SCRIPT_SUFFIX
     assert.match(row, new RegExp(`<p class="actions"><a class="install" href="${RAW.replace(/\./g, '\\.')}${script}">Install<span class="visually-hidden"> ${name}</span></a>${details ? `<a href="${details}">Details &rarr;</a>` : ''}</p>`), name)
   })
+})
+
+test(`${DEV} is the dev scripts' page: its title, a line saying they are in development, then each dev script's entry with its install link`, () => {
+  const page = read(DEV)
+  assert.match(page, /<h1>Scripts in development<\/h1>/)
+  assert.match(plain(page), /These scripts are in development/)
+  const rows = rowsOf(page)
+  assert.deepEqual(rows.map(r => r.match(/<h2>([^<]*)<\/h2>/)[1]), DEV_SCRIPTS.map(s => DEV_NAMES[s]))
+  for (const row of rows) {
+    assert.equal(imgs(row).length, 1)
+    assert.doesNotMatch(row, /slide-caption|slideshow/)
+  }
+  for (const s of DEV_SCRIPTS) {
+    const name = DEV_NAMES[s]
+    assert.match(page, new RegExp(`<p class="actions"><a class="install" href="${RAW.replace(/\./g, '\\.')}${s.replace(/\./g, '\\.')}">Install<span class="visually-hidden"> ${name}</span></a></p>`), name)
+  }
 })
 
 test('the Install button is styled once, in style.css, and shared by every page', () => {
@@ -332,7 +372,7 @@ test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and
   const groups = [...html.matchAll(/<h2 class="group">([^<]*)<\/h2>([\s\S]*?)(?=<h2 class="group">|<footer>)/g)].map(m => [m[1], rowsOf(m[2]).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])])
   assert.deepEqual(groups, [
     ['SudokuPad', ['Pen Tool Extras', 'Text Anywhere', 'Color by Digit', 'Dark Page', 'Auto Rules Resizer', 'UI Tweaks', 'Adjustable Grid Labels']],
-    ['Other', ['Logic Masters Puzzle Preview', 'Logic Masters List Tools', PENPA_REDIRECT_NAME]]
+    ['Other', ['Logic Masters Puzzle Preview', PENPA_REDIRECT_NAME]]
   ])
 })
 
@@ -590,7 +630,7 @@ test('every page asks for a large link preview: card, site name, picture size an
     for (const key of ['og:image:width', 'og:image:height', 'og:image:alt']) {
       assert.ok(head.indexOf(`"${key}"`) > head.indexOf('"og:image"'), `${where}: ${key} comes before og:image`)
     }
-    if (name === HOME) {
+    if (name === HOME || name === DEV) {
       assert.equal(file, HOME_CARD, `${where}: og:image is not the preview card`)
       assert.ok((meta('og:image:alt') || '').trim().length > 0, `${where}: og:image:alt is empty`)
       continue

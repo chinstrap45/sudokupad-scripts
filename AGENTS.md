@@ -25,7 +25,7 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
   `workflow_dispatch`); `live/README.md` § The daily watch has the rule.
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics) against the recorded SudokuPad; the nightly watch runs it, never the PR seam. Before you change a step or its baseline: read `live/README.md` § The timing script.
 - **Logic Masters Puzzle Preview** (`logic-masters-puzzle-preview.user.js`) and **Logic Masters List Tools** (`logic-masters-list-tools.user.js`): run on logic-masters.de, not SudokuPad. Puzzle Preview's first version is juggler's, published here with their permission
-  (Chris, 2026-11-21). `OTHER_SITE_SCRIPTS` in `sync-lib.js` keeps them out of every loop over SudokuPad's scripts (`scriptFiles()`), while the homepage and version checks still
+  (Chris, 2026-11-21). `OTHER_SITE_SCRIPTS` in `sync-lib.js` keeps them out of every loop over SudokuPad's scripts (`scriptFiles()`), while the homepage (`site/dev.html` for a `DEV_SCRIPTS` script, #1348) and version checks still
   cover them (`publishedScriptFiles()`). No test, check or screenshot requests logic-masters.de, which answered a few requests with a 503: `live/logic-masters-puzzle-preview/` and `live/logic-masters-list-tools/` serve synthetic pages.
   Debugging a bug by hand may query it, a few requests at a time and never in bulk (Chris, 2026-11-21): it answers 503 after a few dozen requests in a minute or two.
 - **`GLOSSARY.md`**: the vocabulary.
@@ -73,7 +73,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 
 - **Shell**: `npm test` runs `shellcheck -S error` over the tracked `*.sh` (`test/shellcheck.test.js`); a missing `shellcheck` fails it.
 - **Seam**: `npm test` (`node --test`), against each script's pure functions (`test/`), each shared module's (`lib/*.test.js`), the live harness's helper tests
-  (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script has an install link on the homepage)
+  (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script has an install link on the homepage, or on `site/dev.html` when `DEV_SCRIPTS` in `sync-lib.js` lists it)
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
   covers them on sudokupad.app in headless Chromium, with the script injected after Start Puzzle by default.
 - Before you write or debug a live test: read `live/README.md`.
