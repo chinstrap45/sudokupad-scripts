@@ -200,7 +200,8 @@ Research for a script that randomizes the Logic Masters observation list.
 
 - `docs/research/logic-masters-observation-list/observation-list-page.md` — The observation list page's address, markup and
   paging (2026-12-01). Verdict: one `table.rp_raetselliste` of 20 rows a page, each with a `list_<id>` checkbox and a
-  `zeigen.php?id=<id>` link; more pages are `start=20`, `start=40`, … and page 1 does not give the count.
+  `zeigen.php?id=<id>` link; more pages are `start=20`, `start=40`, … and page 1 does not give the count. The extended search already sorts
+  the observation list at random (`sort=zufall`, `suchliste=beobachtung`).
 
 ## Setter hints
 

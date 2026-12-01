@@ -35,8 +35,21 @@ Page 1&nbsp;<a href="listen.php?start=20&amp;list=beobachtung">Page 2</a>&nbsp;<
 
 The list shows **20 rows a page**. Further pages are `listen.php?start=<20·k>&list=beobachtung`. The navigation lists
 only a few pages and ends in `...`, so the page count is not on page 1: a script finds the last page by walking `start`
-until a page has fewer than 20 rows. Whether `listen.php` takes a larger page size was not tried.
+until a page has fewer than 20 rows. `listen.php` ignores `anzahl=100` (still 20 rows, tried 2026-12-01); no other page-size name was tried.
 
 Shuffling the rows of one page reorders only those 20 puzzles. A shuffle or random pick over the whole list fetches every
 page, which is one request per 20 puzzles against a site that answers 503 after a few dozen requests in a minute or two
 (`AGENTS.md`, Logic Masters Puzzle Preview).
+
+## The site's own random order
+
+The extended search (`/Raetselportal/Suche/erweitert.php`, a `POST` form) already does a random pick over the list, untried:
+
+- `sort=zufall` ("any") orders the results at random; the other `sort` values are `neu`, `alt`, `schoen`, `nichschoen`,
+  `leicht`, `schwer`, `oft`, `selten`, `aender`, `nichaender`.
+- `suchliste=beobachtung` ("only from my Observation list") limits the results to the observation list; the other values are
+  `alle`, `ignore` and `favorit`.
+- `suchverhalt=nichtgeloest` ("Puzzles that I have not solved") drops solved ones; also `alle`, `vonmir`, `geloest`.
+
+The form has no page-size field. Whether the search's random order holds across its result pages, and whether it answers a
+`GET`, was not tried.
