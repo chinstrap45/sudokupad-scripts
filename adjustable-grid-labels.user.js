@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.0
+// @version      0.8.0
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.0'
+  const VERSION = '0.8.0'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1565,9 +1565,34 @@
     return { row, col }
   }
 
-  function sideLabels ({ rows, cols }, r1c1) {
-    const labels = (count, first) => Array.from({ length: count }, (_, index) => String(labelOf(index, first)))
-    return { rows: labels(rows, r1c1.row), cols: labels(cols, r1c1.col) }
+  // The letters name the labels before 1, the lowest being A: 26 give Z, and a longer ring goes on as a spreadsheet's columns do (AA).
+  function letterName (number) {
+    let rest = number
+    let name = ''
+    while (rest >= 0) {
+      name = String.fromCharCode(65 + (rest % 26)) + name
+      rest = Math.floor(rest / 26) - 1
+    }
+    return name
+  }
+
+  // One axis's labels over its whole length. With `letters`, a ring deeper than label 0 (a -1 or lower) makes every label before 1, 0 included, a letter; a lone 0 stays 0 (#1345).
+  function axisLabels (count, first, letters) {
+    const lowest = labelOf(0, first)
+    return Array.from({ length: count }, (_, index) => {
+      const label = labelOf(index, first)
+      return letters && lowest < 0 && label < 1 ? letterName(label - lowest) : String(label)
+    })
+  }
+
+  // A row or column with no label is '' (#1346). `range` is `{ row1, col1, row2, col2 }`, the labelled cells' corners, or none for every row and column. The letters are decided over the
+  // whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
+  function sideLabels ({ rows, cols }, r1c1, { letters = false, range = null } = {}) {
+    const within = (labels, from, to) => labels.map((label, index) => (!range || (index >= from && index <= to) ? label : ''))
+    return {
+      rows: within(axisLabels(rows, r1c1.row, letters), range?.row1, range?.row2),
+      cols: within(axisLabels(cols, r1c1.col, letters), range?.col1, range?.col2)
+    }
   }
 
   const SIDES = ['top', 'bottom', 'left', 'right']
@@ -1584,8 +1609,8 @@
   // How far a side's drawing goes past the grid, 0 when it stops short.
   const reachOf = (reach, side) => Math.max(0, reach[side] || 0)
 
-  function labelPlacements ({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach = {}) {
-    const labels = sideLabels({ rows, cols }, r1c1)
+  function labelPlacements ({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach = {}, labelling = {}) {
+    const labels = sideLabels({ rows, cols }, r1c1, labelling)
     const centre = (index) => (index + 0.5) * cellSize
     const across = (text, middle) => { const ink = inkOf(text); return middle - (ink.right - ink.left) / 2 }
     const down = (text, middle) => { const ink = inkOf(text); return middle + (ink.ascent - ink.descent) / 2 }
@@ -1598,7 +1623,7 @@
       left: () => labels.rows.map((text, row) => ({ text, x: across(text, outside.left), y: down(text, centre(row)) })),
       right: () => labels.rows.map((text, row) => ({ text, x: across(text, outside.right), y: down(text, centre(row)) }))
     }
-    return SIDES.filter((side) => sides[side]).flatMap((side) => place[side]().map((label) => ({ side, ...label })))
+    return SIDES.filter((side) => sides[side]).flatMap((side) => place[side]().filter((label) => label.text !== '').map((label) => ({ side, ...label })))
   }
 
   // The band of each side that is on, as a rectangle in board units: `band` thick, from the drawing's reach past the grid's edge (see `labelPlacements`) outward.
@@ -1647,24 +1672,26 @@
 
   // The band behind the labels of each row and each column that holds one of `cells` (SudokuPad's selection), each once, as `{ side, x, y, width, height }`
   // in board units, on each side of `bands` (`bandRects`' output, so only the sides that are on): the whole cell along the side and the label band's whole
-  // depth across it, with square corners.
-  function selectionBands (cells, cellSize, bands) {
-    const rows = [...new Set(cells.map((cell) => cell.row))]
-    const cols = [...new Set(cells.map((cell) => cell.col))]
+  // depth across it, with square corners. A row or column with no label in `labels` (`sideLabels`' output) gets no band.
+  function selectionBands (cells, cellSize, bands, labels = null) {
+    const labelled = (side) => (index) => !labels || labels[side][index] !== ''
+    const rows = [...new Set(cells.map((cell) => cell.row))].filter(labelled('rows'))
+    const cols = [...new Set(cells.map((cell) => cell.col))].filter(labelled('cols'))
     return bands.flatMap(({ side, x, y, width, height }) => side === 'top' || side === 'bottom'
       ? cols.map((col) => ({ side, x: col * cellSize, y, width: cellSize, height }))
       : rows.map((row) => ({ side, x, y: row * cellSize, width, height: cellSize })))
   }
 
-  // The name of `cells` ({ row, col } as SudokuPad has them) from the r1c1 cell (#1335), in the form the corner shows. A label that is not one digit (10, 0, -1)
-  // puts commas between a run's labels, so `r1c9,10` is not read as column 910.
-  function cellsName (cells, r1c1) {
-    const along = (key, first) => [...new Set(cells.map((cell) => cell[key]))].sort((a, b) => a - b).map((index) => String(labelOf(index, first)))
-    const [rows, cols] = [along('row', r1c1.row), along('col', r1c1.col)]
-    const join = (labels) => labels.join(labels.every((label) => label.length === 1) ? '' : ',')
-    if (cells.length === 0) return ''
+  // The name of `cells` ({ row, col } as SudokuPad has them) by the labels as drawn (`sideLabels`' output, #1335), in the form the corner shows. A label that is not one character (10, 0, -1)
+  // puts commas between a run's labels, so `r1c9,10` is not read as column 910. A cell with no label (outside the labelled range, #1346) is left out of the name.
+  function cellsName (cells, labels) {
+    const named = cells.filter((cell) => labels.rows[cell.row] !== '' && labels.cols[cell.col] !== '')
+    const along = (key, side) => [...new Set(named.map((cell) => cell[key]))].sort((a, b) => a - b).map((index) => labels[side][index])
+    const [rows, cols] = [along('row', 'rows'), along('col', 'cols')]
+    const join = (names) => names.join(names.every((label) => label.length === 1) ? '' : ',')
+    if (named.length === 0) return ''
     if (rows.length === 1 || cols.length === 1) return `r${join(rows)}c${join(cols)}`
-    return `${cells.length} cells`
+    return `${named.length} cells`
   }
 
   // The square where the top and left bands meet (#1335): the left band's width by the top band's height, where they cross, so with the puzzle drawing past the
@@ -1729,30 +1756,46 @@
 
   // Each setting is global and kept in the store's envelope under its own key, which is also its name in Copy settings.
   const KEY_PREFIX = 'AdjustableGridLabels_'
-  // The pick, per puzzle: the picked cell's own row and column in the grid, not a shift from SudokuPad's rule, so it stays right whatever the rule says.
-  // A puzzle with no pick has no saved row. The index keeps the newest 50 puzzles' picks (lib/puzzle-index.js).
+  // The pick and the labelled range, each per puzzle. A pick is the picked cell's own row and column in the grid, not a shift from SudokuPad's rule, so it stays right whatever the rule says; a range is
+  // its two corner cells' rows and columns. A puzzle with none has no saved row. Each index keeps the newest 50 puzzles' rows (lib/puzzle-index.js).
   const PICK_PREFIX = `${KEY_PREFIX}pick_`
   const PICK_INDEX_KEY = `${KEY_PREFIX}pickIndex`
-  const PICK_INDEX = { indexKey: PICK_INDEX_KEY, forget: (store, puzzle) => store.removeData(PICK_PREFIX + puzzle) }
+  const RANGE_PREFIX = `${KEY_PREFIX}range_`
+  const RANGE_INDEX_KEY = `${KEY_PREFIX}rangeIndex`
   const isGridIndex = (n) => Number.isInteger(n) && n >= 0
   const savedPick = (data) => (isPlainObject(data) && Object.keys(data).length === 2 && isGridIndex(data.row) && isGridIndex(data.col) ? { row: data.row, col: data.col } : undefined)
-  // A malformed index reads as none, kept aside with a warning: it costs the older picks their place in it, never the pick.
-  const readPickIndex = (store) => loadEnveloped(store, { key: PICK_INDEX_KEY, read: readIndex }).value ?? []
-  const loadPick = (store, puzzle) => loadEnveloped(store, { key: PICK_PREFIX + puzzle, read: savedPick }).value
-  const savePick = (store, puzzle, pick) => writeIndexed(store, PICK_INDEX, readPickIndex(store), puzzle, PICK_PREFIX + puzzle, pick, (key, value) => saveEnveloped(store, key, value))
-
-  // Reset: the puzzle's row and its place in the index both go, so a forgotten pick does not take one of the 50 places, even when the row was gone already.
-  function forgetPick (store, puzzle) {
-    store.removeData(PICK_PREFIX + puzzle)
-    const index = readPickIndex(store)
+  const RANGE_KEYS = ['row1', 'col1', 'row2', 'col2']
+  const savedRange = (data) => (isPlainObject(data) && Object.keys(data).length === 4 && RANGE_KEYS.every((key) => isGridIndex(data[key])) && data.row1 <= data.row2 && data.col1 <= data.col2
+    ? Object.fromEntries(RANGE_KEYS.map((key) => [key, data[key]]))
+    : undefined)
+  const PICK_KIND = { prefix: PICK_PREFIX, indexKey: PICK_INDEX_KEY, read: savedPick }
+  const RANGE_KIND = { prefix: RANGE_PREFIX, indexKey: RANGE_INDEX_KEY, read: savedRange }
+  const kept = (kind) => ({ indexKey: kind.indexKey, forget: (store, puzzle) => store.removeData(kind.prefix + puzzle) })
+  // A malformed index reads as none, kept aside with a warning: it costs the older rows their place in it, never the row.
+  const readKeptIndex = (store, kind) => loadEnveloped(store, { key: kind.indexKey, read: readIndex }).value ?? []
+  const loadKept = (store, kind, puzzle) => loadEnveloped(store, { key: kind.prefix + puzzle, read: kind.read }).value
+  const saveKept = (store, kind, puzzle, value) => writeIndexed(store, kept(kind), readKeptIndex(store, kind), puzzle, kind.prefix + puzzle, value, (key, data) => saveEnveloped(store, key, data))
+  // Reset: the puzzle's row and its place in the index both go, so a forgotten row does not take one of the 50 places, even when the row was gone already.
+  function forgetKept (store, kind, puzzle) {
+    store.removeData(kind.prefix + puzzle)
+    const index = readKeptIndex(store, kind)
     const rest = index.filter((key) => key !== puzzle)
     if (rest.length === index.length) return
-    if (rest.length > 0) store.setData(PICK_INDEX_KEY, rest)
-    else store.removeData(PICK_INDEX_KEY)
+    if (rest.length > 0) store.setData(kind.indexKey, rest)
+    else store.removeData(kind.indexKey)
   }
+  const loadPick = (store, puzzle) => loadKept(store, PICK_KIND, puzzle)
+  const savePick = (store, puzzle, pick) => saveKept(store, PICK_KIND, puzzle, pick)
+  const forgetPick = (store, puzzle) => forgetKept(store, PICK_KIND, puzzle)
+  const loadRange = (store, puzzle) => loadKept(store, RANGE_KIND, puzzle)
+  const saveRange = (store, puzzle, range) => saveKept(store, RANGE_KIND, puzzle, range)
+  const forgetRange = (store, puzzle) => forgetKept(store, RANGE_KIND, puzzle)
 
   // Label 1 is on the pick when the grid has that cell, else where SudokuPad's own rule puts it.
   const r1c1For = (range, pick, { rows, cols }) => (pick && pick.row < rows && pick.col < cols ? { row: pick.row, col: pick.col } : r1c1OfRange(range))
+
+  // The labelled range when the grid has both its corners, else none: every row and column is labelled.
+  const rangeIn = (range, { rows, cols }) => (range && range.row2 < rows && range.col2 < cols ? range : null)
 
   // The cell a point in board units is in, or null off the grid: the board's whole grid, a cell being `cellSize` across.
   function cellAtPoint ({ x, y }, { rows, cols }, cellSize) {
@@ -1794,13 +1837,14 @@
     // The selection highlight's key is the one Highlight on hover saved under, so a solver's saved choice carries over.
     { name: 'highlight', key: `${KEY_PREFIX}highlight`, read: savedBoolean, fallback: true },
     { name: 'nameSelected', key: `${KEY_PREFIX}nameSelected`, read: savedBoolean, fallback: false },
+    { name: 'letters', key: `${KEY_PREFIX}letters`, read: savedBoolean, fallback: false },
     { name: 'frame', key: `${KEY_PREFIX}frame`, read: savedFrame, fallback: 'dark' },
     { name: 'band', key: `${KEY_PREFIX}bandColor`, read: savedHex, fallback: BAND_LIGHT },
     // An unset highlight color is the tint of its band, which Dark Page changes: saved as no key, pasted as an empty string.
     { name: 'highlightColor', key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: '' }
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
   // The dialog's checkboxes, by setting.
-  const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner' }
+  const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner', letters: 'Letters for the labels before 1' }
   const DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS)
   const readSettings = (store) => readTable(SETTING_ROWS, store)
   const saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings)
@@ -1899,7 +1943,7 @@
   const frameRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Frame under Dark Page</label>` +
     `<select id="${id}" data-setting="frame">${FRAME_CHOICES.map((choice) => `<option value="${choice}">${FRAME_NAMES[choice]}</option>`).join('')}</select></div>`
 
-  // The menu's sections: the two choices of sides as chips (the filled one is the choice), Size and Color, the pick, and the way to the settings dialog. Pick and Reset move the
+  // The menu's sections: the two choices of sides as chips (the filled one is the choice), Size and Color, the pick, the labelled range, and the way to the settings dialog. Pick, Pick range and the Resets move the
   // labels, so they are off while the labels are, or the pick is. `more` is false when the settings dialog is off.
   function renderMenu ({ show, sides }, { pickOff = false, more = true } = {}) {
     const chip = (count) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="sides" data-sides="${count}" aria-pressed="${sides === count}">${count} sides</button>`
@@ -1908,6 +1952,8 @@
       `<div class="${CLASS_PREFIX}menu-title">Look</div>${menuLookRow(more)}` +
       `<div class="${CLASS_PREFIX}menu-title">Row 1, column 1</div>` +
       `<div class="${CLASS_PREFIX}pair"><button type="button" data-act="pick"${off}>Pick</button><button type="button" data-act="reset"${off}>Reset</button></div>` +
+      `<div class="${CLASS_PREFIX}menu-title">Labelled cells</div>` +
+      `<div class="${CLASS_PREFIX}pair"><button type="button" data-act="pick-range"${off}>Pick range</button><button type="button" data-act="reset-range"${off}>Reset</button></div>` +
       (more ? `<button type="button" class="${CLASS_PREFIX}more" data-act="more">More settings…</button>` : '')
   }
 
@@ -1949,7 +1995,7 @@
         'Framework.removeData': 'function'
       }
     },
-    // The menu's Pick and Reset, pick mode and the saved picks: a failure in any of them costs the pick only, and the labels go on from SudokuPad's rule.
+    // The menu's Pick, Pick range and Resets, pick mode and the saved picks and ranges: a failure in any of them costs them only, and the labels go on from SudokuPad's rule and every row and column.
     pick: {
       label: 'pick',
       needs: {
@@ -2019,7 +2065,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedRange, rangeIn, loadRange, saveRange, forgetRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -2032,6 +2078,8 @@
   let app
   // The label bands as last drawn, which the selection highlight takes its depth from.
   let labelBands = []
+  // The labels as last drawn (`sideLabels`' output), which the corner name and the selection highlight read, so they follow the letters and the range.
+  let drawnLabels = { rows: [], cols: [] }
   const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
@@ -2106,6 +2154,8 @@
     const renderer = Framework.app.svgRenderer
     const picked = pick.run(() => loadPick(pickStore, currentPuzzleKey()))
     const r1c1 = r1c1For(app.puzzle.getMinMaxRC(), picked, { rows, cols })
+    const labelling = { letters: settings.letters, range: rangeIn(pick.run(() => loadRange(pickStore, currentPuzzleKey())), { rows, cols }) }
+    drawnLabels = sideLabels({ rows, cols }, r1c1, labelling)
     const svg = renderer.getElem()
     const group = labelGroup(svg)
     const reach = drawnReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
@@ -2143,7 +2193,7 @@
     // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
     const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, 'defs')] : []
     defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)))
-    group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach).map(({ text, x, y }) => {
+    group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach, labelling).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
@@ -2186,9 +2236,8 @@
   function paintName (group, cells, label) {
     const box = cornerBox(labelBands)
     if (!box) return
-    const r1c1 = { row: Number(group.getAttribute(R1C1_ROW_ATTR)), col: Number(group.getAttribute(R1C1_COL_ATTR)) }
     const fontSize = Number.parseFloat(window.getComputedStyle(label).fontSize)
-    const placed = cornerName(cellsName(cells, r1c1), box, fontSize, inkReader(label, 'bold'))
+    const placed = cornerName(cellsName(cells, drawnLabels), box, fontSize, inkReader(label, 'bold'))
     if (!placed) return
     const name = document.createElementNS(SVG_NS, 'text')
     name.setAttribute('class', NAME_CLASS)
@@ -2212,7 +2261,7 @@
     const cells = highlightedCells()
     if (settings.highlight) {
       const fill = highlightFill(settings, darkPage())
-      firstNumber.before(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, labelBands).map(({ x, y, width, height }) => {
+      firstNumber.before(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, labelBands, drawnLabels).map(({ x, y, width, height }) => {
         const band = document.createElementNS(SVG_NS, 'rect')
         band.setAttribute('class', BAND_CLASS)
         for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, value)
@@ -2348,7 +2397,15 @@
   const PICK_CLASS = `${CLASS_PREFIX}picking`
   const PICK_LINE_ID = `${CLASS_PREFIX}pick-line`
   const PICK_STYLE_ID = `${CLASS_PREFIX}pick-style`
-  const PICK_LINE_TEXT = 'Click the cell that is row 1, column 1. Esc or a click elsewhere cancels.'
+  const CANCEL_NOTE = 'Esc or a click elsewhere cancels.'
+  // What each pick asks of the solver, a press at a time, and what it saves from the cells pressed. The range is its first and last labelled cells, in either order.
+  const PICKS = {
+    r1c1: { asks: [`Click the cell that is row 1, column 1. ${CANCEL_NOTE}`], save: ([cell]) => savePick(pickStore, currentPuzzleKey(), cell) },
+    range: {
+      asks: [`Click the first labelled cell. ${CANCEL_NOTE}`, `Click the last labelled cell. ${CANCEL_NOTE}`],
+      save: ([one, other]) => saveRange(pickStore, currentPuzzleKey(), { row1: Math.min(one.row, other.row), col1: Math.min(one.col, other.col), row2: Math.max(one.row, other.row), col2: Math.max(one.col, other.col) })
+    }
+  }
   const PICK_CSS = [
     `html.${PICK_CLASS} ${BOARD_SELECTOR}, html.${PICK_CLASS} ${BOARD_SELECTOR} * { cursor: crosshair !important; }`,
     `#${PICK_LINE_ID} { ${NOTICE_BAR_CSS} position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10000; pointer-events: none; padding: 6px 14px; }`
@@ -2363,19 +2420,17 @@
   // Ends pick mode while it is on.
   let endPick = null
 
-  function pickCell (cell) {
-    savePick(pickStore, currentPuzzleKey(), cell)
-    labels.run(draw)
-  }
-
-  function startPick () {
+  // Pick mode for `kind` (a key of `PICKS`).
+  function startPick (kind) {
     if (endPick) return
+    const { asks, save } = PICKS[kind]
+    const cells = []
     const releaseClaim = claimPress()
     document.documentElement.classList.add(PICK_CLASS)
     writeStyle(PICK_STYLE_ID, PICK_CSS)
     const line = document.createElement('div')
     line.id = PICK_LINE_ID
-    line.textContent = PICK_LINE_TEXT
+    line.textContent = asks[0]
     document.body.appendChild(line)
     const finish = () => {
       window.removeEventListener('pointerdown', onPress, true)
@@ -2389,16 +2444,23 @@
     const onPress = pick.bind((event) => {
       event.preventDefault()
       event.stopImmediatePropagation()
-      // The press is dropped and pick mode over even when the pick fails.
+      // The press is dropped and pick mode over even when the pick fails; a press that is no cell ends it with nothing saved.
       let cell = null
       try {
         if (event.button === PRIMARY_BUTTON) cell = cellUnder(event)
       } finally {
-        finish()
+        if (!cell || cells.length + 1 === asks.length) finish()
         // A prevented `pointerdown` stops the press's `mousedown` and `mouseup` but not its `click`, which Pen Tool Extras' panel buttons act on.
         dropUntilPressEnds(['click'])
       }
-      if (cell) pickCell(cell)
+      if (!cell) return
+      cells.push(cell)
+      if (cells.length < asks.length) {
+        line.textContent = asks[cells.length]
+        return
+      }
+      save(cells)
+      labels.run(draw)
     }, () => { finish() })
     const onKey = (event) => {
       if (event.key !== 'Escape') return
@@ -2428,7 +2490,7 @@
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
   const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, 'color', 'Color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + frameRow(FRAME_SELECT_ID) +
-    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color') + checkbox('nameSelected', OPTION_NAMES.nameSelected)
+    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color') + checkbox('nameSelected', OPTION_NAMES.nameSelected) + checkbox('letters', OPTION_NAMES.letters)
 
   function saveAndApply (next) {
     saveSettings(savedStore, next)
@@ -2494,7 +2556,8 @@
       },
       bold: () => { body.querySelector('[data-setting="bold"]').checked = draft.bold },
       highlight: () => { body.querySelector('[data-setting="highlight"]').checked = draft.highlight },
-      nameSelected: () => { body.querySelector('[data-setting="nameSelected"]').checked = draft.nameSelected }
+      nameSelected: () => { body.querySelector('[data-setting="nameSelected"]').checked = draft.nameSelected },
+      letters: () => { body.querySelector('[data-setting="letters"]').checked = draft.letters }
     }
     SETTING_ROWS.forEach((row) => drawDraft[row.name]?.())
     body.addEventListener('click', settingsEntry.bind((event) => {
@@ -2547,8 +2610,9 @@
     return rgb ? toHex(rgb) : '#000000'
   }
 
-  function resetPick () {
-    pick.run(() => forgetPick(pickStore, currentPuzzleKey()))
+  // Each Reset clears only its own row's saved value.
+  function resetSaved (forget) {
+    pick.run(() => forget(pickStore, currentPuzzleKey()))
     labels.run(() => { if (app.puzzle.currentPuzzle) draw() })
   }
 
@@ -2600,10 +2664,11 @@
   function menuAct (item) {
     const { act, sides } = item.dataset
     if (act === 'sides') changeSettings({ sides: Number(sides) })
-    else if (act === 'reset') resetPick()
-    else if (act === 'pick') {
+    else if (act === 'reset') resetSaved(forgetPick)
+    else if (act === 'reset-range') resetSaved(forgetRange)
+    else if (act === 'pick' || act === 'pick-range') {
       buttonMenu.close()
-      pick.run(startPick)
+      pick.run(() => startPick(act === 'pick' ? 'r1c1' : 'range'))
     } else {
       buttonMenu.close()
       settingsEntry.run(openDialog)
@@ -2658,10 +2723,12 @@
       // group (docs/research/sudokupad-row-col-labels.md), with saved progress or none.
       app.puzzle.on('progressloaded', labels.bind(draw))
     })
-    // A puzzle opened keeps its pick among the newest 50.
+    // A puzzle opened keeps its pick and its range among the newest 50.
     pick.run(() => app.puzzle.on('progressloaded', pick.bind(() => {
       const picked = loadPick(pickStore, currentPuzzleKey())
       if (picked) savePick(pickStore, currentPuzzleKey(), picked)
+      const range = loadRange(pickStore, currentPuzzleKey())
+      if (range) saveRange(pickStore, currentPuzzleKey(), range)
     })))
     applySettings(read)
     // Dark Page can turn on, off or change its color while the page is open, and its style is in the head or, when it ran before there was one, on <html>.
