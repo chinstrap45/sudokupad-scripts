@@ -71,3 +71,18 @@ and unrated).
 
 So a random pick over any search is one fetch of the overview, a random choice among its links, and a jump to
 `zeigen.php?id=<id>`. No page walking and no cache.
+
+## The list actions: one puzzle, or a whole search
+
+Read 2026-12-01 from link addresses in Chris's logged-in Chrome (copied, never followed), one search request.
+
+- A puzzle page (`Raetsel/zeigen.php?id=<id>`) has "Stop observing", "Add to favourites" and "Ignore" links, each a `GET`:
+  `/Raetselportal/Einstellungen/listen.php?list=<list>&id=<id>&aktion=<add|delete>`, with `<list>` one of `beobachtung`,
+  `favoriten`, `ignoriert`. "Ignore" is `list=ignoriert&id=<id>&aktion=add`; "Stop observing" is
+  `list=beobachtung&id=<id>&aktion=delete`.
+- A search result page's "Batch processing" list acts on every result of the search, with the search's own parameters
+  appended: `/Raetselportal/Einstellungen/listen.php?list=<list>&aktion=<massadd|massdel>&<search parameters>`. "remove from
+  Observation list" for the solved observed puzzles is
+  `listen.php?list=beobachtung&aktion=massdel&suchverhalt=geloest&suchliste=beobachtung`.
+- `suchverhalt=geloest&suchliste=beobachtung` found 4 puzzles that day. Whether `geloest` counts "solved and unrated"
+  puzzles, and whether a batch link asks for confirmation before acting, were not tried: following one changes the list.
