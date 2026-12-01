@@ -87,11 +87,14 @@ test('every script in the repo root has an install link on the homepage, a dev s
   }
 })
 
-test(`no page of the site links to ${DEV}, and every dev script is a script of the repo`, () => {
-  for (const name of PAGES.filter(f => f !== DEV)) {
-    for (const t of targets(read(name))) assert.notEqual(t.split(/[?#]/)[0], DEV, `site/${name} links ${DEV}`)
+test(`no page of the site links to ${DEV}, by any spelling of its address`, () => {
+  for (const name of fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html') && f !== DEV)) {
+    for (const t of siteLinks(read(name))) assert.notEqual(path.resolve(SITE_DIR, t.split(/[?#]/)[0]), path.join(SITE_DIR, DEV), `site/${name} links ${t}`)
   }
-  for (const s of DEV_SCRIPTS) assert.ok(publishedScriptFiles().includes(s), `${s} is a dev script and not a script of the repo`)
+})
+
+test('the README script table lists no dev script', () => {
+  for (const s of DEV_SCRIPTS) assert.ok(!fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes(`/${s})`), `the README links ${s}, a dev script`)
 })
 
 for (const name of PAGES) {
@@ -294,8 +297,8 @@ test(`${DETAILS} good to know says others need the script to see dashed and arro
 const ROWS = [
   ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Color by Digit', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Logic Masters Puzzle Preview', undefined], [PENPA_REDIRECT_NAME, undefined]
 ]
-// A dev script's file and the name its entry shows.
-const DEV_NAMES = { 'logic-masters-list-tools.user.js': 'Logic Masters List Tools' }
+// A dev script's file and the name its entry shows (the file's words, capitalised).
+const DEV_NAMES = Object.fromEntries(DEV_SCRIPTS.map(s => [s, s.slice(0, -SCRIPT_SUFFIX.length).split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')]))
 const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
 
 test(`${HOME} has one row per script in order, each with an Install button beside its Details link where there is one`, () => {
@@ -309,7 +312,7 @@ test(`${HOME} has one row per script in order, each with an Install button besid
   })
 })
 
-test(`${DEV} is the dev scripts' page: its title, a line saying they are in development, then each dev script's entry with its install link, and a link nowhere else`, () => {
+test(`${DEV} is the dev scripts' page: its title, a line saying they are in development, then each dev script's entry with its install link`, () => {
   const page = read(DEV)
   assert.match(page, /<h1>Scripts in development<\/h1>/)
   assert.match(plain(page), /These scripts are in development/)
