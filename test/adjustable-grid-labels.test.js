@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -173,7 +173,7 @@ test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s o
 })
 
 test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on, the selection highlight on and the corner name off', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true, highlight: true, nameSelected: false })
+  assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true, highlight: true, nameSelected: false, frame: 'dark', band: '#e4e1d8', highlightColor: '' })
   assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
   assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 2rem;/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, size: 150 }), /font-size: 3rem;/)
@@ -320,12 +320,81 @@ test('Copy settings writes every setting by its key, and Paste takes good values
     AdjustableGridLabels_color: '',
     AdjustableGridLabels_bold: true,
     AdjustableGridLabels_highlight: true,
-    AdjustableGridLabels_nameSelected: false
+    AdjustableGridLabels_nameSelected: false,
+    AdjustableGridLabels_frame: 'dark',
+    AdjustableGridLabels_bandColor: '#e4e1d8',
+    AdjustableGridLabels_highlightColor: ''
   })
   const { values, skipped } = pastedSettings(JSON.stringify({ AdjustableGridLabels_show: false, AdjustableGridLabels_sides: 3, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false }), READERS)
   assert.deepEqual(values, { AdjustableGridLabels_show: false, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false })
   assert.equal(skipped, 1)
   assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_color: '' }), READERS).values, { AdjustableGridLabels_color: '' })
+})
+
+test('Paste takes the frame, the band color and the highlight color, an unset highlight color as the empty string, and skips a bad one', () => {
+  const paste = (data) => pastedSettings(JSON.stringify(data), READERS)
+  assert.deepEqual(paste({ AdjustableGridLabels_frame: 'light', AdjustableGridLabels_bandColor: '#FFFFFF', AdjustableGridLabels_highlightColor: '#a9d4f5' }).values, { AdjustableGridLabels_frame: 'light', AdjustableGridLabels_bandColor: '#ffffff', AdjustableGridLabels_highlightColor: '#a9d4f5' })
+  assert.deepEqual(paste({ AdjustableGridLabels_highlightColor: '' }).values, { AdjustableGridLabels_highlightColor: '' })
+  assert.deepEqual(paste({ AdjustableGridLabels_frame: 'Light', AdjustableGridLabels_bandColor: '', AdjustableGridLabels_highlightColor: 'blue' }), { values: {}, skipped: 3 })
+})
+
+test('the frame, the band color and the highlight color are saved by their own keys, each default as no key', () => {
+  const store = fakeStore()
+  saveSettings(store, { ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff', highlightColor: '#a9d4f5' })
+  assert.deepEqual(store.data, {
+    AdjustableGridLabels_frame: { v: 0, data: 'light' },
+    AdjustableGridLabels_bandColor: { v: 0, data: '#ffffff' },
+    AdjustableGridLabels_highlightColor: { v: 0, data: '#a9d4f5' }
+  })
+  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff', highlightColor: '#a9d4f5' })
+  saveSettings(store, DEFAULT_SETTINGS)
+  assert.deepEqual(store.data, {})
+})
+
+test('a malformed frame or color reads as its default and is kept aside under its key', () => {
+  const store = fakeStore({
+    AdjustableGridLabels_frame: { v: 0, data: 'white' },
+    AdjustableGridLabels_bandColor: { v: 0, data: 'red' },
+    AdjustableGridLabels_highlightColor: { v: 0, data: '#12345' }
+  })
+  const { result, warnings } = quietly(() => readSettings(store))
+  assert.deepEqual(result, DEFAULT_SETTINGS)
+  assert.deepEqual(store.data.AdjustableGridLabels_frame_unreadable, { v: 0, data: 'white' })
+  assert.deepEqual(store.data.AdjustableGridLabels_bandColor_unreadable, { v: 0, data: 'red' })
+  assert.deepEqual(store.data.AdjustableGridLabels_highlightColor_unreadable, { v: 0, data: '#12345' })
+  assert.equal(warnings.length, 3, warnings.join('\n'))
+})
+
+test('buildCss: the band color fills the bands on a normal page, and not on the dark frame', () => {
+  const band = { ...DEFAULT_SETTINGS, band: '#ffffff' }
+  assert.match(buildCss(band, false), /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
+  assert.match(buildCss(band, false), /stop \{ stop-color: #ffffff; \}/)
+  assert.match(buildCss(band, true), /rect \{ fill: var\(--dark-page-color\); \}/)
+})
+
+test('buildCss: a Light frame under Dark Page is the normal page: the band color, dark numbers, no frame rule, no box background', () => {
+  const css = buildCss({ ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff' }, true)
+  assert.match(css, /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
+  assert.match(css, /stop \{ stop-color: #ffffff; \}/)
+  assert.match(css, /text \{[^}]*fill: #222222;/)
+  assert.doesNotMatch(css, /-frame|dark-page-color|#svgrenderer/)
+  assert.match(buildCss({ ...DEFAULT_SETTINGS, frame: 'light', color: '#ff0000' }, true), /text \{[^}]*fill: #ff0000;/)
+  assert.match(buildCss({ ...DEFAULT_SETTINGS, frame: 'light' }, false), /fill: currentColor;/)
+  assert.match(buildCss({ ...DEFAULT_SETTINGS, frame: 'dark' }, true), /text \{[^}]*fill: #f3f4f6;/)
+})
+
+test('highlightFill: unset is the light band\'s or the dark frame\'s own tint, a chosen color is opaque on both', () => {
+  assert.equal(highlightFill(DEFAULT_SETTINGS, false), 'rgba(17, 24, 39, 0.08)')
+  assert.equal(highlightFill(DEFAULT_SETTINGS, true), 'rgba(255, 255, 255, 0.15)')
+  assert.equal(highlightFill({ ...DEFAULT_SETTINGS, frame: 'light' }, true), 'rgba(17, 24, 39, 0.08)')
+  for (const dark of [false, true]) assert.equal(highlightFill({ ...DEFAULT_SETTINGS, highlightColor: '#a9d4f5' }, dark), '#a9d4f5')
+  assert.equal(highlightFill({ ...DEFAULT_SETTINGS, frame: 'light', highlightColor: '#a9d4f5' }, true), '#a9d4f5')
+})
+
+test('fixedNumbers: the dark frame is Penpa\'s light numbers, a Light frame under Dark Page the dark text, a normal page none (the page\'s own)', () => {
+  assert.equal(fixedNumbers({ frame: 'dark' }, true), '#f3f4f6')
+  assert.equal(fixedNumbers({ frame: 'light' }, true), '#222222')
+  assert.equal(fixedNumbers({ frame: 'dark' }, false), null)
 })
 
 // The four side keys of 0.3.2 and earlier become the choice once: all four on, or none saved, is 4 sides, and anything else is 2.

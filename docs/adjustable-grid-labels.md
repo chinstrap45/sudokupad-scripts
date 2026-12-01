@@ -50,7 +50,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   While **Dark Page** is on
   (its `--dark-page-color` on the body is a color that takes light text) the numbers are `#f3f4f6`, as on Penpa's dark desk, and
   the **frame** is drawn
-  (see "The frame under Dark Page"). A chosen Color sets the numbers on either; the band has no setting. A change of Dark Page
+  (see "The frame under Dark Page"). A chosen Color sets the numbers on either; the Band color setting sets the light band (the frame on Dark Page is always Dark Page's color). A change of Dark Page
   while the page is open
   redraws, through a `MutationObserver` on the head.
 - **The frame under Dark Page**: Dark Page keeps the board's box (`#svgrenderer`) light, so the puzzle reads as on paper, and the
@@ -68,9 +68,12 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   It is a hole in the background and not a shape reaching past the board because SudokuPad fits the board to everything its SVG
   draws: a frame past the
   board's edge shrank the board to a dot. The rect lies inside the extent the fit already reads. A normal page has no frame.
+  **A Light frame** (the Frame under Dark Page setting) draws no frame: no rect, no box background rule, so the box stays the light color Dark Page
+  leaves it, the bands take the Band color, the numbers are `#222222` (the normal page's dark text, as Dark Page's own `DARK_TEXT`; Dark Page's body text is light)
+  unless a Color is chosen, and the selection highlight is its light form. A change of Dark Page or of this setting redraws.
 - **Selection highlight** (#1326): a square band sits behind the row and column numbers of every row and column that holds a selected
   cell, each once, on every side that is on: `rgba(17, 24, 39, .08)` on the light band, `rgba(255, 255, 255, .15)` on the dark frame
-  (Dark Page, by the test the frame uses). It is the whole cell along the side (a column's width on the top and bottom, a row's height on
+  (Dark Page, by the test the frame uses). A chosen **Highlight color** fills it opaque on every band, light or dark, and the numbers keep their color on it. It is the whole cell along the side (a column's width on the top and bottom, a row's height on
   the left and right) and the label band's whole depth across it: no inset and no corner radius, as in Penpa Edit. It is a `rect` in the
   label group above the label band and below the numbers, so they keep their color and weight, and it takes no pointer. Nothing selected,
   nothing banded; it never follows the pointer. It follows SudokuPad's own `act` events (`select`, `deselect`, `undo`, `redo`), as
@@ -151,7 +154,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 The entry **Adjustable Grid Labels** in the Experimental group of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
-**Font size**, **Color**, **Bold**, **Highlight selected rows and columns** and **Name selected cells in the top-left corner**. The size and the color are also in the menu's Look section, and both places read and write the
+**Font size**, **Color**, **Bold**, **Frame under Dark Page**, **Band color**, **Highlight selected rows and columns**, **Highlight color** and **Name selected cells in the top-left corner**. The size and the color are also in the menu's Look section, and both places read and write the
 same saved keys. The saved settings are:
 
 | Setting | Key | Default | Values | Where |
@@ -162,6 +165,9 @@ same saved keys. The saved settings are:
 | Color | `AdjustableGridLabels_color` | none: the page's text color | `#rrggbb` | the menu and the dialog |
 | Bold | `AdjustableGridLabels_bold` | on | on or off | the dialog |
 | Highlight selected rows and columns | `AdjustableGridLabels_highlight` | on | on or off: off draws no selection highlight and attaches none of its listeners. The key is the one Highlight on hover saved, so a saved choice carries over | the dialog |
+| Frame under Dark Page | `AdjustableGridLabels_frame` | Dark | `Dark` or `Light`: Light draws the normal page's look while Dark Page is on (see "The frame under Dark Page") | the dialog |
+| Band color | `AdjustableGridLabels_bandColor` | `#e4e1d8` (Penpa's gutter) | `#rrggbb`: colors the bands wherever they are light, a normal page and Dark Page with a Light frame; a Default button puts it back | the dialog |
+| Highlight color | `AdjustableGridLabels_highlightColor` | none: the band's tint | `#rrggbb`: fills the selection highlight opaque on every band, light or dark; a Default button unsets it | the dialog |
 | Name selected cells in the top-left corner | `AdjustableGridLabels_nameSelected` | off | on or off: on writes the name of the highlighted cells in the corner where the top and left bands meet (see "Corner name"); it works with the highlight off | the dialog |
 
 - **Global**: one value for every puzzle, saved through SudokuPad's store in a `{ v, data }` envelope (ADR 0008). A value at its
@@ -173,6 +179,9 @@ same saved keys. The saved settings are:
   defaults puts the draft back to every default, the sides and Show labels included, for Save to keep. The button and the menu save at once instead.
 - **Color** is a color input; with none chosen it shows the page's text color and reads "page text color", and **Default color** unsets
   a chosen one. A color input has no empty value, so that button is the one way back.
+- **Band color** and **Highlight color** are color inputs like Color, each with its own button (**Default**) that puts the setting back; an unset Highlight color
+  shows the tint's base (`#111827` on a light band, `#ffffff` on the dark frame) and reads "band tint". **Frame under Dark Page** is a drop-down; changing it also
+  changes what the unset Color and Highlight color show.
 - **Show labels off** removes the label group and the rule that hides SudokuPad's labels, so SudokuPad's own show again if its
   Show Row/Col Labels is on, and a reader of the r1c1 attributes falls back to SudokuPad's rule. On again draws them and hides
   SudokuPad's.
