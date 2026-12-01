@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the main-push gate (#1328) as this repo's pre-push.foreign. Rerun it after the gate changes: the hook is a copy.
+# Rerun after the gate changes: the installed hook is a copy.
 set -e
 source_dir=$(cd "$(dirname "$0")" && pwd)
 hooks_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd)/hooks
