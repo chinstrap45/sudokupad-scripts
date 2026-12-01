@@ -118,6 +118,11 @@ together.
 No note. `docs/research/logic-masters-puzzle-preview/juggler-original-1.0.user.js` is juggler's original, kept as the source of
 the first version.
 
+### Logic Masters List Tools
+
+No note of its own: the pages and links it uses are in `docs/research/logic-masters-observation-list/observation-list-page.md`.
+`docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the homepage's picture, from made-up pages.
+
 ### Pen Tool Extras
 
 - `docs/research/pen-tool-extras/puzzle-ui-pen-tools.md` — Pen, line and mark features in other puzzle UIs (2026-11-03). Which
@@ -281,6 +286,7 @@ Every path:
 - `docs/research/color-by-digit/color-by-digit-slide-8-menu.png`
 - `docs/research/color-by-digit/color-by-digit-slide-9-modular.png`
 - `docs/research/dark-page/dark-page.png`
+- `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
 - `docs/research/penpa-redirect/penpa-redirect.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png`
