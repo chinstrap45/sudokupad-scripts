@@ -6,8 +6,8 @@ import { addPage, addScripts, installAtIdle, openWith, reloadWith, PUBLISHED_FIL
 const untouched = new Proxy({}, { get: (_, name) => () => assert.fail(`${String(name)} was called`) })
 
 describe('PUBLISHED_FILES', () => {
-  it('is every script a user installs: SudokuPad\'s, Logic Masters Puzzle Preview, and no handover', () => {
-    assert.deepEqual(PUBLISHED_FILES, [...SCRIPT_FILES, 'logic-masters-puzzle-preview.user.js'].sort())
+  it('is every script a user installs: SudokuPad\'s, the two Logic Masters scripts, and no handover', () => {
+    assert.deepEqual(PUBLISHED_FILES, [...SCRIPT_FILES, 'logic-masters-list-tools.user.js', 'logic-masters-puzzle-preview.user.js'].sort())
     assert.ok(!PUBLISHED_FILES.includes('draw-tool.user.js'))
   })
 
