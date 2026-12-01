@@ -43,7 +43,7 @@ page, which is one request per 20 puzzles against a site that answers 503 after 
 
 ## The search and its overview: the whole list in one request
 
-Tried 2026-12-01 in Chris's logged-in Chrome, five requests in all.
+Tried 2026-12-01 in Chris's logged-in Chrome, seven requests in all.
 
 - The extended search (`/Raetselportal/Suche/erweitert.php`) filters to the observation list with
   `suchliste=beobachtung` ("only from my Observation list"). Its "permanent link to this search" is a plain `GET`:
@@ -61,5 +61,13 @@ Tried 2026-12-01 in Chris's logged-in Chrome, five requests in all.
 
   The class is `rp_uebersicht_notsolved` or `rp_uebersicht_solved`; the `title` is the puzzle's name.
 
-So a random pick over the whole list is one fetch of the overview, a random choice among its links, and a jump to
+The overview applies the search's other filters too (2026-12-01, two requests). Unrated puzzles with more than 12 solves,
+`suchbewvergl=leer&suchazvergl=gr&suchaz=12`: the search said "373 entries have been found" (first rows N/A, 14 to 18
+solves), and `uebersicht.php` with the same parameters held 373 puzzle links in 62 KB, 370 `rp_uebersicht_notsolved` and 3
+`rp_uebersicht_solved`. The search's own "view as an overview" link carries its parameters unchanged, so any search turns
+into an overview by swapping `Suche/erweitert.php` for `Statistik/uebersicht.php`. The legend names four link classes:
+`rp_uebersicht_mine` (my puzzles), `rp_uebersicht_notsolved`, `rp_uebersicht_solved` and `rp_uebersicht_bewmiss` (solved
+and unrated).
+
+So a random pick over any search is one fetch of the overview, a random choice among its links, and a jump to
 `zeigen.php?id=<id>`. No page walking and no cache.
