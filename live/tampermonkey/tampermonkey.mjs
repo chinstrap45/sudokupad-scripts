@@ -148,8 +148,10 @@ async function clickAction (ask) {
   await button.waitFor({ state: 'visible', timeout: PAGE_MS })
   const label = await button.getAttribute('value')
   const closed = ask.waitForEvent('close', { timeout: PAGE_MS })
-  await button.click()
-  await closed
+  closed.catch(() => {})
+  // Tampermonkey closes the page as the click lands, so the click can reject with "Target page, context or browser
+  // has been closed". The close event is the success signal: a click failure counts only when it never comes.
+  await button.click().then(() => closed, (error) => closed.then(() => {}, () => { throw error }))
   return label
 }
 

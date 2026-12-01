@@ -34,9 +34,10 @@ test('crxZip throws when the header length runs past the file', () => {
 })
 
 // A fake context whose wait for the install page fails with `error`; the opener page does nothing.
+const noOpener = { goto: async () => {}, isClosed: () => false, close: async () => {} }
 const failingContext = (error) => ({
   waitForEvent: () => Promise.reject(error),
-  newPage: async () => ({ goto: async () => {}, isClosed: () => false, close: async () => {} })
+  newPage: async () => noOpener
 })
 
 test('installScript throws a non-timeout error from the install wait', async () => {
@@ -45,4 +46,33 @@ test('installScript throws a non-timeout error from the install wait', async () 
 
 test('installScript retries a timed-out wait and then says no install page showed', async () => {
   await assert.rejects(installScript({ context: failingContext(new errors.TimeoutError('t')), id: 'x' }, 'http://x/s.user.js'), /showed no install page/)
+})
+
+// A fake install page. Tampermonkey closes the real one as the click lands, so the click rejects the way Playwright's does
+// ("Target page, context or browser has been closed"). With `closes: false` the close wait times out, as Playwright's does.
+const fakeAsk = ({ clickError, closes = true }) => {
+  const button = {
+    waitFor: async () => {},
+    getAttribute: async () => 'Install',
+    click: async () => { if (clickError) throw clickError }
+  }
+  return {
+    locator: () => ({ first: () => button }),
+    waitForEvent: () => closes ? Promise.resolve() : Promise.reject(new errors.TimeoutError('close'))
+  }
+}
+
+const contextShowing = (ask) => ({ waitForEvent: async () => ask, newPage: async () => noOpener })
+const install = (ask) => installScript({ context: contextShowing(ask), id: 'x' }, 'http://x/s.user.js')
+
+test('installScript succeeds when Tampermonkey closes the install page before the click resolves', async () => {
+  assert.equal(await install(fakeAsk({ clickError: new Error('locator.click: Target page, context or browser has been closed') })), 'Install')
+})
+
+test('installScript throws a click failure when the install page never closed', async () => {
+  await assert.rejects(install(fakeAsk({ clickError: new Error('element is not stable'), closes: false })), /not stable/)
+})
+
+test('installScript throws when the click works and the install page never closes', async () => {
+  await assert.rejects(install(fakeAsk({ closes: false })), errors.TimeoutError)
 })
