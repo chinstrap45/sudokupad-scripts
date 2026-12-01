@@ -41,15 +41,25 @@ Shuffling the rows of one page reorders only those 20 puzzles. A shuffle or rand
 page, which is one request per 20 puzzles against a site that answers 503 after a few dozen requests in a minute or two
 (`AGENTS.md`, Logic Masters Puzzle Preview).
 
-## The site's own random order
+## The search and its overview: the whole list in one request
 
-The extended search (`/Raetselportal/Suche/erweitert.php`, a `POST` form) already does a random pick over the list, untried:
+Tried 2026-12-01 in Chris's logged-in Chrome, five requests in all.
 
-- `sort=zufall` ("any") orders the results at random; the other `sort` values are `neu`, `alt`, `schoen`, `nichschoen`,
-  `leicht`, `schwer`, `oft`, `selten`, `aender`, `nichaender`.
-- `suchliste=beobachtung` ("only from my Observation list") limits the results to the observation list; the other values are
-  `alle`, `ignore` and `favorit`.
-- `suchverhalt=nichtgeloest` ("Puzzles that I have not solved") drops solved ones; also `alle`, `vonmir`, `geloest`.
+- The extended search (`/Raetselportal/Suche/erweitert.php`) filters to the observation list with
+  `suchliste=beobachtung` ("only from my Observation list"). Its "permanent link to this search" is a plain `GET`:
+  `erweitert.php?sort=zufall&suchliste=beobachtung`. Other filters: `suchverhalt=nichtgeloest` ("Puzzles that I have not
+  solved"; also `alle`, `vonmir`, `geloest`) and `suchliste` `alle`, `ignore`, `favorit`.
+- **`sort=zufall` ("any") is not random.** Two submits gave the same order (Everything Bagel, Mictēcacihuātl, Running Wild, …).
+  The other `sort` values are `neu`, `alt`, `schoen`, `nichschoen`, `leicht`, `schwer`, `oft`, `selten`, `aender`, `nichaender`.
+- The search result pages 20 rows too, but says the total first ("89 entries have been found.").
+- Its "view as an overview" link, `/Raetselportal/Statistik/uebersicht.php?sort=zufall&suchliste=beobachtung`, lists
+  **every puzzle on the list on one page** (all 89, 19 KB), grouped by author, one link each:
 
-The form has no page-size field. Whether the search's random order holds across its result pages, and whether it answers a
-`GET`, was not tried.
+  ```html
+  <a class="rp_uebersicht_notsolved" href="/Raetselportal/Raetsel/zeigen.php?id=000A10" title="Wrench Heads (Chaos Construction)">000A10</a>
+  ```
+
+  The class is `rp_uebersicht_notsolved` or `rp_uebersicht_solved`; the `title` is the puzzle's name.
+
+So a random pick over the whole list is one fetch of the overview, a random choice among its links, and a jump to
+`zeigen.php?id=<id>`. No page walking and no cache.
