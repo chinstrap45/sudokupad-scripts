@@ -5,12 +5,11 @@ import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
 import { clickCell, gridPoint } from '../board.mjs'
 import { installAll, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
-import { useBrowser } from '../session.mjs'
+import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
-import { DIALOG, GROUP_ID, MENU, NUMBERS, openMenu, PICK_PREFIX, readLabels, RING } from './adjustable-grid-labels-fixtures.mjs'
+import { DIALOG, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING } from './adjustable-grid-labels-fixtures.mjs'
 
-const PICK_LINE = '#adjustable-grid-labels-pick-line'
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const browser = useBrowser()
 // Choco Banana Lies' shape (#1346): 9 rows by 12 columns, the last three a notes area.
@@ -90,16 +89,52 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await topIs(NUMBERS(2, 10))
   })
 
-  it('a press that is no cell ends the range pick with nothing saved', async () => {
-    await open(WIDE, 12)
+  const startRange = async () => {
     await openMenu(p)
     await p.locator(`${MENU} [data-act="pick-range"]`).click()
     await p.locator(PICK_LINE).waitFor({ state: 'visible' })
-    await pressCell(p, 0, 0)
-    await p.keyboard.press('Escape')
+  }
+  const nothingSaved = async () => {
     await p.locator(PICK_LINE).waitFor({ state: 'detached' })
     assert.deepEqual(await savedKeys(), [])
     assert.equal((await readLabels(p)).top.length, 12)
+  }
+
+  it('Escape after the first press ends the range pick with nothing saved', async () => {
+    await open(WIDE, 12)
+    await startRange()
+    await pressCell(p, 0, 0)
+    await p.keyboard.press('Escape')
+    await nothingSaved()
+  })
+
+  it('a second press that is no cell ends the range pick with nothing saved', async () => {
+    await open(WIDE, 12)
+    await startRange()
+    await pressCell(p, 0, 0)
+    // The bottom bar, off the board.
+    await p.mouse.click(600, 880)
+    await nothingSaved()
+  })
+
+  it('the two presses may come in either order: the last cell first gives the same range', async () => {
+    await open(WIDE, 12)
+    await pickRange([8, 8], [0, 0])
+    await topIs(NUMBERS(1, 9))
+    const saved = await p.evaluate((prefix) => Object.entries(window.localStorage).filter(([k]) => k.includes(prefix)).map(([, v]) => JSON.parse(v)), RANGE_PREFIX)
+    assert.deepEqual(saved[0].data, { row1: 0, col1: 0, row2: 8, col2: 8 })
+  })
+
+  it('a saved range larger than the grid reads as no range, so every row and column is labelled', async () => {
+    await open(WIDE, 12)
+    await pickRange([0, 0], [8, 8])
+    await topIs(NUMBERS(1, 9))
+    await p.evaluate((prefix) => {
+      const key = Object.keys(window.localStorage).find((k) => k.includes(prefix))
+      window.localStorage.setItem(key, JSON.stringify({ v: 0, data: { row1: 0, col1: 0, row2: 8, col2: 20 } }))
+    }, RANGE_PREFIX)
+    await reloadWith(p, [])
+    await topIs(NUMBERS(1, 12))
   })
 
   it('each Reset clears only its own row: the range and the r1c1 pick are separate', async () => {

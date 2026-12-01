@@ -1670,11 +1670,14 @@
     return { x: 0 - from('left'), y: 0 - from('top'), width: from('left') + cols * cellSize + from('right'), height: from('top') + rows * cellSize + from('bottom') }
   }
 
+  // Whether row or column `index` has a label in `labels` (`sideLabels`' output): one cut off by the labelled range is '', and one not drawn yet is missing.
+  const hasLabel = (labels, side, index) => Boolean(labels[side][index])
+
   // The band behind the labels of each row and each column that holds one of `cells` (SudokuPad's selection), each once, as `{ side, x, y, width, height }`
   // in board units, on each side of `bands` (`bandRects`' output, so only the sides that are on): the whole cell along the side and the label band's whole
   // depth across it, with square corners. A row or column with no label in `labels` (`sideLabels`' output) gets no band.
-  function selectionBands (cells, cellSize, bands, labels = null) {
-    const labelled = (side) => (index) => !labels || labels[side][index] !== ''
+  function selectionBands (cells, cellSize, bands, labels) {
+    const labelled = (side) => (index) => hasLabel(labels, side, index)
     const rows = [...new Set(cells.map((cell) => cell.row))].filter(labelled('rows'))
     const cols = [...new Set(cells.map((cell) => cell.col))].filter(labelled('cols'))
     return bands.flatMap(({ side, x, y, width, height }) => side === 'top' || side === 'bottom'
@@ -1685,7 +1688,7 @@
   // The name of `cells` ({ row, col } as SudokuPad has them) by the labels as drawn (`sideLabels`' output, #1335), in the form the corner shows. A label that is not one character (10, 0, -1)
   // puts commas between a run's labels, so `r1c9,10` is not read as column 910. A cell with no label (outside the labelled range, #1346) is left out of the name.
   function cellsName (cells, labels) {
-    const named = cells.filter((cell) => labels.rows[cell.row] !== '' && labels.cols[cell.col] !== '')
+    const named = cells.filter((cell) => hasLabel(labels, 'rows', cell.row) && hasLabel(labels, 'cols', cell.col))
     const along = (key, side) => [...new Set(named.map((cell) => cell[key]))].sort((a, b) => a - b).map((index) => labels[side][index])
     const [rows, cols] = [along('row', 'rows'), along('col', 'cols')]
     const join = (names) => names.join(names.every((label) => label.length === 1) ? '' : ',')
@@ -1765,11 +1768,11 @@
   const isGridIndex = (n) => Number.isInteger(n) && n >= 0
   const savedPick = (data) => (isPlainObject(data) && Object.keys(data).length === 2 && isGridIndex(data.row) && isGridIndex(data.col) ? { row: data.row, col: data.col } : undefined)
   const RANGE_KEYS = ['row1', 'col1', 'row2', 'col2']
-  const savedRange = (data) => (isPlainObject(data) && Object.keys(data).length === 4 && RANGE_KEYS.every((key) => isGridIndex(data[key])) && data.row1 <= data.row2 && data.col1 <= data.col2
+  const savedLabelledRange = (data) => (isPlainObject(data) && Object.keys(data).length === 4 && RANGE_KEYS.every((key) => isGridIndex(data[key])) && data.row1 <= data.row2 && data.col1 <= data.col2
     ? Object.fromEntries(RANGE_KEYS.map((key) => [key, data[key]]))
     : undefined)
   const PICK_KIND = { prefix: PICK_PREFIX, indexKey: PICK_INDEX_KEY, read: savedPick }
-  const RANGE_KIND = { prefix: RANGE_PREFIX, indexKey: RANGE_INDEX_KEY, read: savedRange }
+  const LABELLED_KIND = { prefix: RANGE_PREFIX, indexKey: RANGE_INDEX_KEY, read: savedLabelledRange }
   const kept = (kind) => ({ indexKey: kind.indexKey, forget: (store, puzzle) => store.removeData(kind.prefix + puzzle) })
   // A malformed index reads as none, kept aside with a warning: it costs the older rows their place in it, never the row.
   const readKeptIndex = (store, kind) => loadEnveloped(store, { key: kind.indexKey, read: readIndex }).value ?? []
@@ -1787,15 +1790,15 @@
   const loadPick = (store, puzzle) => loadKept(store, PICK_KIND, puzzle)
   const savePick = (store, puzzle, pick) => saveKept(store, PICK_KIND, puzzle, pick)
   const forgetPick = (store, puzzle) => forgetKept(store, PICK_KIND, puzzle)
-  const loadRange = (store, puzzle) => loadKept(store, RANGE_KIND, puzzle)
-  const saveRange = (store, puzzle, range) => saveKept(store, RANGE_KIND, puzzle, range)
-  const forgetRange = (store, puzzle) => forgetKept(store, RANGE_KIND, puzzle)
+  const loadLabelledRange = (store, puzzle) => loadKept(store, LABELLED_KIND, puzzle)
+  const saveLabelledRange = (store, puzzle, range) => saveKept(store, LABELLED_KIND, puzzle, range)
+  const forgetLabelledRange = (store, puzzle) => forgetKept(store, LABELLED_KIND, puzzle)
 
   // Label 1 is on the pick when the grid has that cell, else where SudokuPad's own rule puts it.
   const r1c1For = (range, pick, { rows, cols }) => (pick && pick.row < rows && pick.col < cols ? { row: pick.row, col: pick.col } : r1c1OfRange(range))
 
   // The labelled range when the grid has both its corners, else none: every row and column is labelled.
-  const rangeIn = (range, { rows, cols }) => (range && range.row2 < rows && range.col2 < cols ? range : null)
+  const labelledRangeIn = (range, { rows, cols }) => (range && range.row2 < rows && range.col2 < cols ? range : null)
 
   // The cell a point in board units is in, or null off the grid: the board's whole grid, a cell being `cellSize` across.
   function cellAtPoint ({ x, y }, { rows, cols }, cellSize) {
@@ -2065,7 +2068,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedRange, rangeIn, loadRange, saveRange, forgetRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -2154,7 +2157,7 @@
     const renderer = Framework.app.svgRenderer
     const picked = pick.run(() => loadPick(pickStore, currentPuzzleKey()))
     const r1c1 = r1c1For(app.puzzle.getMinMaxRC(), picked, { rows, cols })
-    const labelling = { letters: settings.letters, range: rangeIn(pick.run(() => loadRange(pickStore, currentPuzzleKey())), { rows, cols }) }
+    const labelling = { letters: settings.letters, range: labelledRangeIn(pick.run(() => loadLabelledRange(pickStore, currentPuzzleKey())), { rows, cols }) }
     drawnLabels = sideLabels({ rows, cols }, r1c1, labelling)
     const svg = renderer.getElem()
     const group = labelGroup(svg)
@@ -2398,12 +2401,12 @@
   const PICK_LINE_ID = `${CLASS_PREFIX}pick-line`
   const PICK_STYLE_ID = `${CLASS_PREFIX}pick-style`
   const CANCEL_NOTE = 'Esc or a click elsewhere cancels.'
-  // What each pick asks of the solver, a press at a time, and what it saves from the cells pressed. The range is its first and last labelled cells, in either order.
+  // By the menu's `data-act`: what each pick asks of the solver a press at a time, and what it saves from the cells pressed. The labelled range's two cells may come in either order.
   const PICKS = {
-    r1c1: { asks: [`Click the cell that is row 1, column 1. ${CANCEL_NOTE}`], save: ([cell]) => savePick(pickStore, currentPuzzleKey(), cell) },
-    range: {
+    pick: { asks: [`Click the cell that is row 1, column 1. ${CANCEL_NOTE}`], save: ([cell]) => savePick(pickStore, currentPuzzleKey(), cell) },
+    'pick-range': {
       asks: [`Click the first labelled cell. ${CANCEL_NOTE}`, `Click the last labelled cell. ${CANCEL_NOTE}`],
-      save: ([one, other]) => saveRange(pickStore, currentPuzzleKey(), { row1: Math.min(one.row, other.row), col1: Math.min(one.col, other.col), row2: Math.max(one.row, other.row), col2: Math.max(one.col, other.col) })
+      save: ([one, other]) => saveLabelledRange(pickStore, currentPuzzleKey(), { row1: Math.min(one.row, other.row), col1: Math.min(one.col, other.col), row2: Math.max(one.row, other.row), col2: Math.max(one.col, other.col) })
     }
   }
   const PICK_CSS = [
@@ -2420,10 +2423,9 @@
   // Ends pick mode while it is on.
   let endPick = null
 
-  // Pick mode for `kind` (a key of `PICKS`).
-  function startPick (kind) {
+  function startPick (act) {
     if (endPick) return
-    const { asks, save } = PICKS[kind]
+    const { asks, save } = PICKS[act]
     const cells = []
     const releaseClaim = claimPress()
     document.documentElement.classList.add(PICK_CLASS)
@@ -2610,7 +2612,6 @@
     return rgb ? toHex(rgb) : '#000000'
   }
 
-  // Each Reset clears only its own row's saved value.
   function resetSaved (forget) {
     pick.run(() => forget(pickStore, currentPuzzleKey()))
     labels.run(() => { if (app.puzzle.currentPuzzle) draw() })
@@ -2665,10 +2666,10 @@
     const { act, sides } = item.dataset
     if (act === 'sides') changeSettings({ sides: Number(sides) })
     else if (act === 'reset') resetSaved(forgetPick)
-    else if (act === 'reset-range') resetSaved(forgetRange)
+    else if (act === 'reset-range') resetSaved(forgetLabelledRange)
     else if (act === 'pick' || act === 'pick-range') {
       buttonMenu.close()
-      pick.run(() => startPick(act === 'pick' ? 'r1c1' : 'range'))
+      pick.run(() => startPick(act))
     } else {
       buttonMenu.close()
       settingsEntry.run(openDialog)
@@ -2727,8 +2728,8 @@
     pick.run(() => app.puzzle.on('progressloaded', pick.bind(() => {
       const picked = loadPick(pickStore, currentPuzzleKey())
       if (picked) savePick(pickStore, currentPuzzleKey(), picked)
-      const range = loadRange(pickStore, currentPuzzleKey())
-      if (range) saveRange(pickStore, currentPuzzleKey(), range)
+      const range = loadLabelledRange(pickStore, currentPuzzleKey())
+      if (range) saveLabelledRange(pickStore, currentPuzzleKey(), range)
     })))
     applySettings(read)
     // Dark Page can turn on, off or change its color while the page is open, and its style is in the head or, when it ran before there was one, on <html>.

@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, savedRange, rangeIn, loadRange, saveRange, forgetRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -636,7 +636,7 @@ test('drawnReach: a box with no thickness still counts, the furthest box on each
 
 // The selection highlight: on every side that is on, a square box filling the label band's whole cell for each row and each column that holds a selected
 // cell: the cell's whole length along the side and the band's whole depth across it, with no inset and no radius.
-const selectionFor = (cells, sides, reach) => selectionBands(cells, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach))
+const selectionFor = (cells, sides, reach) => selectionBands(cells, 64, bandRects({ rows: 3, cols: 2 }, 64, sides, BAND, reach), sideLabels({ rows: 3, cols: 2 }, { row: 0, col: 0 }))
 const bySide = (bands) => Object.fromEntries(bands.map((band) => [band.side, band]))
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} is not ${expected}`)
 const along = (band) => (band.side === 'top' || band.side === 'bottom' ? band.x : band.y)
@@ -924,53 +924,53 @@ test('the settings: Letters is kept under its own key, off as no key, and a malf
   assert.equal(OPTION_NAMES.letters, 'Letters for the labels before 1')
 })
 
-test('savedRange: two corners of whole numbers, first no later than last, are a range, and anything else is none', () => {
+test('savedLabelledRange: two corners of whole numbers, first no later than last, are a range, and anything else is none', () => {
   const good = { row1: 0, col1: 0, row2: 8, col2: 8 }
-  assert.deepEqual(savedRange(good), good)
-  assert.deepEqual(savedRange({ row1: 2, col1: 3, row2: 2, col2: 3 }), { row1: 2, col1: 3, row2: 2, col2: 3 })
+  assert.deepEqual(savedLabelledRange(good), good)
+  assert.deepEqual(savedLabelledRange({ row1: 2, col1: 3, row2: 2, col2: 3 }), { row1: 2, col1: 3, row2: 2, col2: 3 })
   for (const bad of [null, undefined, 3, [], {}, { row1: 0, col1: 0, row2: 8 }, { ...good, extra: 1 }, { ...good, row1: 9 }, { ...good, col1: 9 }, { ...good, row2: -1 }, { ...good, col2: 1.5 }, { ...good, row1: '0' }]) {
-    assert.equal(savedRange(bad), undefined, JSON.stringify(bad))
+    assert.equal(savedLabelledRange(bad), undefined, JSON.stringify(bad))
   }
 })
 
-test('rangeIn: a range the grid has both corners of stands, one outside it reads as no range', () => {
+test('labelledRangeIn: a range the grid has both corners of stands, one outside it reads as no range', () => {
   const range = { row1: 0, col1: 0, row2: 8, col2: 8 }
-  assert.deepEqual(rangeIn(range, { rows: 9, cols: 12 }), range)
-  assert.equal(rangeIn(range, { rows: 8, cols: 12 }), null)
-  assert.equal(rangeIn(range, { rows: 9, cols: 8 }), null)
-  assert.equal(rangeIn(undefined, { rows: 9, cols: 12 }), null)
+  assert.deepEqual(labelledRangeIn(range, { rows: 9, cols: 12 }), range)
+  assert.equal(labelledRangeIn(range, { rows: 8, cols: 12 }), null)
+  assert.equal(labelledRangeIn(range, { rows: 9, cols: 8 }), null)
+  assert.equal(labelledRangeIn(undefined, { rows: 9, cols: 12 }), null)
 })
 
-test('saveRange, loadRange and forgetRange: a puzzle\'s range is its own envelope and index, apart from its pick', () => {
+test('saveLabelledRange, loadLabelledRange and forgetLabelledRange: a puzzle\'s range is its own envelope and index, apart from its pick', () => {
   const store = fakeStore()
   const range = { row1: 0, col1: 0, row2: 8, col2: 8 }
   savePick(store, 'a', { row: 1, col: 1 })
-  saveRange(store, 'a', range)
+  saveLabelledRange(store, 'a', range)
   assert.deepEqual(store.data[RANGE_PREFIX + 'a'], { v: 0, data: range })
   assert.deepEqual(store.data[RANGE_INDEX_KEY], ['a'])
-  assert.deepEqual(loadRange(store, 'a'), range)
-  assert.equal(loadRange(store, 'b'), undefined)
-  forgetRange(store, 'a')
-  assert.equal(loadRange(store, 'a'), undefined)
+  assert.deepEqual(loadLabelledRange(store, 'a'), range)
+  assert.equal(loadLabelledRange(store, 'b'), undefined)
+  forgetLabelledRange(store, 'a')
+  assert.equal(loadLabelledRange(store, 'a'), undefined)
   assert.equal(RANGE_INDEX_KEY in store.data, false)
   assert.deepEqual(loadPick(store, 'a'), { row: 1, col: 1 }, 'Reset of the range leaves the pick')
   forgetPick(store, 'a')
   assert.deepEqual(store.data, {})
 })
 
-test('loadRange: a malformed saved range reads as none and is kept aside', () => {
+test('loadLabelledRange: a malformed saved range reads as none and is kept aside', () => {
   const store = fakeStore({ [RANGE_PREFIX + 'a']: { v: 0, data: { row1: 5, col1: 0, row2: 1, col2: 8 } } })
-  const { result, warnings } = quietly(() => loadRange(store, 'a'))
+  const { result, warnings } = quietly(() => loadLabelledRange(store, 'a'))
   assert.equal(result, undefined)
   assert.equal(RANGE_PREFIX + 'a_unreadable' in store.data, true)
   assert.equal(warnings.length, 1)
 })
 
-test('saveRange: the 51st puzzle with a range drops the oldest puzzle\'s range only', () => {
+test('saveLabelledRange: the 51st puzzle with a range drops the oldest puzzle\'s range only', () => {
   const store = fakeStore()
   const ids = Array.from({ length: 51 }, (_, i) => `p${i + 1}`)
   savePick(store, 'p1', { row: 1, col: 1 })
-  ids.forEach((id) => saveRange(store, id, { row1: 0, col1: 0, row2: 1, col2: 1 }))
+  ids.forEach((id) => saveLabelledRange(store, id, { row1: 0, col1: 0, row2: 1, col2: 1 }))
   assert.deepEqual(store.data[RANGE_INDEX_KEY], ids.slice(1))
   assert.equal(RANGE_PREFIX + 'p1' in store.data, false)
   assert.deepEqual(loadPick(store, 'p1'), { row: 1, col: 1 })
@@ -986,4 +986,15 @@ test('renderMenu: a Labelled cells row under Row 1, column 1 with Pick range and
   assert.match(off, /data-act="pick-range" disabled/)
   assert.match(off, /data-act="reset-range" disabled/)
   assert.match(renderMenu(DEFAULT_SETTINGS, { pickOff: true }), /data-act="pick-range" disabled/)
+})
+
+test('cellsName with a range: the count is of the cells inside it, a cut-off cell not counted (#1346)', () => {
+  const range = { row1: 0, col1: 0, row2: 8, col2: 8 }
+  assert.equal(nameOf(at([0, 0], [1, 1], [2, 10]), R1C1, { range }), '2 cells')
+})
+
+test('cellsName and selectionBands: a row or column with no label yet, as before the first draw, counts as unlabelled and throws nothing', () => {
+  const none = { rows: [], cols: [] }
+  assert.equal(cellsName(at([0, 0]), none), '')
+  assert.deepEqual(selectionBands(at([0, 0]), 64, bandRects({ rows: 1, cols: 1 }, 64, ALL_SIDES, BAND), none), [])
 })

@@ -245,12 +245,15 @@ Behavior: `docs/adjustable-grid-labels.md`.
   column labels along the top and the bottom. The **r1c1 cell**'s row and column are 1. SudokuPad's own are **SudokuPad's labels**.
 - **label group** — the `<g id="adjustable-grid-labels">` in the board SVG that holds the **labels** and names the **r1c1 cell** in two
   attributes, for other programs to read.
-- **labelled range** — a puzzle's rectangle of labelled cells, picked with the **menu**'s Pick range in two presses (the first and the last labelled cell) and forgotten by its own Reset; rows and columns outside it get no **label** on any side.
+- **labelled range** — a puzzle's rectangle of labelled cells, picked with the **menu**'s Pick range in two presses (the first and
+  the last labelled cell) and forgotten by its own Reset; rows and columns outside it get no **label** on any side.
   Kept per puzzle as `{ row1, col1, row2, col2 }` under `AdjustableGridLabels_range_<puzzle id>`, apart from the **pick**.
-- **letters** — the dialog's setting, **Letters for the labels before 1** (off by default), key `AdjustableGridLabels_letters`: when a row or column has a label -1 or lower before 1, every label before 1, 0 included, is a letter, the lowest A;
+- **letters** — the dialog's setting, **Letters for the labels before 1** (off by default), key `AdjustableGridLabels_letters`:
+  when a row or column has a label -1 or lower before 1, every label before 1, 0 included, is a letter, the lowest A;
   a lone 0 stays 0. Rows and columns are decided apart, over the whole grid, and the **corner name** follows the labels as drawn.
 - **look section** — the **menu**'s one row of Color swatch, Size slider and its percent readout (the dialog has Default color), between the **sides** chips and Pick: each step of the slider draws at once and one change saves.
-- **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens, as does a right click or a hold on the button: its **sides** chips, the **look section**, Pick and Reset, Pick range and its Reset, and
+- **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens, as does a right click or a hold on the
+  button: its **sides** chips, the **look section**, Pick and Reset, Pick range and its Reset, and
   More settings.
 - **outer ring** — the cells of a grid outside its sudoku, such as an 11x11 whose regions cover the inner 9x9.
 - **pick** — the cell a solver clicks, after the **menu**'s Pick, to be the **r1c1 cell**: kept per puzzle as that cell's own row and column in the

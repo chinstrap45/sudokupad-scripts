@@ -24,9 +24,14 @@ widened by a solution's non-blank digits (`docs/research/sudokupad-row-col-label
 Before a pick, and after Reset, that is the whole rule; a **pick** overrides it (see "The pick").
 
 A row's label is its distance from the r1c1 row plus 1, and a column's likewise, so the rows and columns before label 1 read 0, -1
-and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which stop at the range, every row and column is labelled, unless a **labelled range** cuts some off (see "The labelled range").
+and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which stop at the range, every row and column is
+labelled, unless a **labelled range** cuts some off (see "The labelled range").
 
-**Letters** (#1345, the dialog's Letters for the labels before 1, off by default, one setting for every puzzle): rows and columns are decided separately, over the whole grid. When the only label before 1 is 0, it stays 0. When there is a -1 or lower, every label before 1, 0 included, is a letter, the lowest being A: a ring of -1 and 0 reads A, B. A ring longer than 26 goes on as a spreadsheet's columns do (AA). Labels past the far end (10, 11, 12) stay numbers, and the corner name follows the labels as drawn (`rAc5`, not `r0c5`) (Chris, 2026-12-01).
+**Letters** (#1345, the dialog's Letters for the labels before 1, off by default, one setting for every puzzle): rows and columns
+are decided separately, over the whole grid. When the only label before 1 is 0, it stays 0. When there is a -1 or lower, every
+label before 1, 0 included, is a letter, the lowest being A: a ring of -1 and 0 reads A, B. A ring longer than 26 goes on as a
+spreadsheet's columns do (AA). Labels past the far end (10, 11, 12) stay numbers, and the corner name follows the labels as drawn
+(`rAc5`, not `r0c5`) (Chris, 2026-12-01).
 
 ## How the labels are drawn
 
@@ -146,7 +151,8 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   Font size stays the shared dialog's slider. The menu is at most the window's height less 8px and scrolls inside
   itself past that, so it is never off the page. A throw in the Look section takes the button and its menu away, as any throw in the menu does.
 - **The numbers take no stroke.** SudokuPad strokes text in the board SVG white, with a width only under its Outlines on digits setting (`docs/research/sudokupad-text-stroke.md`); the label group's text sets `stroke: none; stroke-width: 0; paint-order: normal`, `!important`, on a normal page and with Dark Page.
-- **Pick** and **Reset** (Row 1, column 1) are the pick's own (see "The pick"), and **Pick range** and its own **Reset** (Labelled cells, under them) the range's (see "The labelled range"); all four are disabled while Show labels is off or the `pick`
+- **Pick** and **Reset** (Row 1, column 1) are the pick's own (see "The pick"), and **Pick range** and its own **Reset** (Labelled
+  cells, under them) the range's (see "The labelled range"); all four are disabled while Show labels is off or the `pick`
   feature is. **More settings…** closes the menu and opens the settings dialog.
 - The `button` feature needs `Framework.addControlButton`, `Framework.setData`, `Framework.removeData` and `app.refreshControls`. A
   missing one, or a throw in the button or the menu, takes the button and its menu away alone, with the skip line and notice bar, and the
@@ -156,7 +162,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 The entry **Adjustable Grid Labels** in the Experimental group of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
-**Font size**, **Color**, **Bold**, **Frame under Dark Page**, **Band color**, **Highlight selected rows and columns**, **Highlight color** and **Name selected cells in the top-left corner** and **Letters for the labels before 1**. The size and the color are also in the menu's Look section, and both places read and write the
+**Font size**, **Color**, **Bold**, **Frame under Dark Page**, **Band color**, **Highlight selected rows and columns**, **Highlight color**, **Name selected cells in the top-left corner** and **Letters for the labels before 1**. The size and the color are also in the menu's Look section, and both places read and write the
 same saved keys. The saved settings are:
 
 | Setting | Key | Default | Values | Where |
@@ -230,17 +236,26 @@ open puzzle, and are no part of the settings dialog's draft.
 
 ## The labelled range
 
-**Pick range** and its **Reset** (Labelled cells, under Row 1, column 1 in the menu) leave rows and columns unlabelled (#1346). Choco Banana Lies is 9 rows by 12 columns and
+**Pick range** and its **Reset** (Labelled cells, under Row 1, column 1 in the menu) leave rows and columns unlabelled (#1346).
+Choco Banana Lies is 9 rows by 12 columns and
 its columns 10 to 12 are a notes area: with a range of r1c1 to r9c9 they get no label.
 
-- **Pick range** closes the menu and turns pick mode on for two presses, the first labelled cell and then the last, in either order, with pick mode's crosshair and a line of text that
-  asks for each press (see "The pick"). Rows and columns outside that rectangle get no label on any side. Escape, or a press that is not on a cell, ends it with nothing saved.
-- **Reset** (Labelled cells) forgets only the range. The range and the r1c1 pick are separate, since label 1 can sit inside the range, such as after a lettered ring, and Reset under Row 1, column 1 forgets only the pick.
-- **Saved** per puzzle under `AdjustableGridLabels_range_<puzzle id>` as `{ row1, col1, row2, col2 }`, in a `{ v, data }` envelope, with its own index `AdjustableGridLabels_rangeIndex` of the newest 50 puzzles
-  (ADR 0008, `lib/puzzle-index.js`). A saved range that is not two corners of whole numbers with the first no later than the last reads as no range (kept under `<key>_unreadable`, with a console warning), and so does one outside the grid the puzzle has now.
-- **The bands and the right-side row labels** stay where they are, at the grid's edge: cutting columns blanks only the top and bottom labels of those columns, and nothing moves in over the puzzle's cells.
-- **Letters** are decided over the whole grid, not the labelled cells, so a range that cuts off the -1 row still shows the 0 row as B.
-- **No label to show** (an ordinary call, 2026-12-01): the selection highlight draws no band for a row or column outside the range, each axis on its own, and the corner name leaves out a cell outside the range
+- **Pick range** closes the menu and turns pick mode on for two presses, the first labelled cell and then the last, in either
+  order, with pick mode's crosshair and a line of text that
+  asks for each press (see "The pick"). Rows and columns outside that rectangle get no label on any side. Escape, or a press that
+  is not on a cell, ends it with nothing saved.
+- **Reset** (Labelled cells) forgets only the range. The range and the r1c1 pick are separate, since label 1 can sit inside the
+  range, such as after a lettered ring, and Reset under Row 1, column 1 forgets only the pick.
+- **Saved** per puzzle under `AdjustableGridLabels_range_<puzzle id>` as `{ row1, col1, row2, col2 }`, in a `{ v, data }`
+  envelope, with its own index `AdjustableGridLabels_rangeIndex` of the newest 50 puzzles
+  (ADR 0008, `lib/puzzle-index.js`). A saved range that is not two corners of whole numbers with the first no later than the last
+  reads as no range (kept under `<key>_unreadable`, with a console warning), and so does one outside the grid the puzzle has now.
+- **The bands and the right-side row labels** stay where they are, at the grid's edge: cutting columns blanks only the top and
+  bottom labels of those columns, and nothing moves in over the puzzle's cells.
+- **Letters** are decided over the whole grid, not the labelled cells, so a range that cuts off the -1 row still shows the 0 row
+  as B.
+- **No label to show** (an ordinary call, 2026-12-01): the selection highlight draws no band for a row or column outside the
+  range, each axis on its own, and the corner name leaves out a cell outside the range
   (a cell whose row or column is cut off), so a selection wholly outside it leaves the corner empty.
 
 ## The r1c1 attributes
@@ -265,9 +280,9 @@ These **features** are each turned off alone (`button`, the bottom-row button an
   goes in, so SudokuPad's own labels show as its setting says. A throw while drawing turns the feature off the same way and removes
   the group and the rule.
 - `saved settings` needs `Framework.getData`. Without it the labels draw with the defaults.
-- `pick`, Pick, Reset, Pick range, pick mode and the saved picks and ranges, needs `Framework.getData`, `Framework.setData`, `Framework.removeData`,
+- `pick`, Pick, Reset, Pick range and its Reset, pick mode and the saved picks and labelled ranges, needs `Framework.getData`, `Framework.setData`, `Framework.removeData`,
   `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize` and `app.puzzle.on`. A missing one, or a throw
-  in picking or in reading a saved pick, turns the pick off alone: pick mode ends, and the labels go on drawing from SudokuPad's rule.
+  in picking or in reading a saved pick or range, turns the pick off alone: pick mode ends, and the labels go on drawing from SudokuPad's rule with every row and column labelled.
 - `selection highlight` needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`, `app.puzzle.on`,
   `app.puzzle.off`, `app.puzzle.selectedCells`, `app.on` and `app.off`. A missing one, or a throw in the highlight, turns it off alone: its
   listeners come off and the labels go on. The labels turning off takes its listeners with them.

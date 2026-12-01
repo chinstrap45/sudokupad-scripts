@@ -100,7 +100,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   it row 1, column 1, and the numbers before it read 0, -1 and so on. The click only picks: it selects nothing, enters nothing and draws
   nothing, with Pen Tool Extras loaded in any order. Esc, a click that is not on a cell, or a right click, ends pick mode and changes nothing. **Reset**
   forgets the puzzle's pick, so 1 returns to SudokuPad's rule. The pick is kept per puzzle, for the last 50 puzzles picked on. While the numbers are
-  off, Pick and Reset are grayed out.
+  off, Pick, Reset, Pick range and its Reset are grayed out.
 - **Pick range** leaves rows and columns unlabelled: two clicks, the first and the last labelled cell, and every row and column outside that rectangle gets no number on any side (a 9 by 12 puzzle whose last three columns are a notes area can drop their 10, 11 and 12). The bands stay at the grid's edge. It is kept per puzzle, like the pick, and its **Reset** forgets only the range. Whether the labels before 1 are letters is decided over the whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
 - Its entry in the Experimental group of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 20% to
   120% of Penpa's size, **Color** (the page's text color until you choose one) and **Bold** (on at first). The settings are global, not per
