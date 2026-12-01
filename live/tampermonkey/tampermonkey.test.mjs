@@ -46,3 +46,39 @@ test('installScript throws a non-timeout error from the install wait', async () 
 test('installScript retries a timed-out wait and then says no install page showed', async () => {
   await assert.rejects(installScript({ context: failingContext(new errors.TimeoutError('t')), id: 'x' }, 'http://x/s.user.js'), /showed no install page/)
 })
+
+// A fake install page: Tampermonkey closes it while the click is still resolving, so the click rejects the way
+// Playwright's does ("Target page, context or browser has been closed", run 46494044817).
+const closingAsk = ({ clickError, closes = true }) => {
+  let closed = false
+  let onClose
+  const closeEvent = new Promise((resolve) => { onClose = resolve })
+  const button = {
+    waitFor: async () => {},
+    getAttribute: async () => 'Install',
+    click: async () => {
+      if (closes) { closed = true; onClose() }
+      throw clickError
+    }
+  }
+  return {
+    isClosed: () => closed,
+    locator: () => ({ first: () => button }),
+    waitForEvent: () => closeEvent
+  }
+}
+
+const contextShowing = (ask) => ({
+  waitForEvent: async () => ask,
+  newPage: async () => ({ goto: async () => {}, isClosed: () => false, close: async () => {} })
+})
+
+test('installScript succeeds when Tampermonkey closes the install page before the click resolves', async () => {
+  const ask = closingAsk({ clickError: new Error('locator.click: Target page, context or browser has been closed') })
+  assert.equal(await installScript({ context: contextShowing(ask), id: 'x' }, 'http://x/s.user.js'), 'Install')
+})
+
+test('installScript still throws a click failure when the install page stayed open', async () => {
+  const ask = closingAsk({ clickError: new Error('element is not stable'), closes: false })
+  await assert.rejects(installScript({ context: contextShowing(ask), id: 'x' }, 'http://x/s.user.js'), /not stable/)
+})
