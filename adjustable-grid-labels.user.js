@@ -1837,29 +1837,32 @@
   const RUN_CLASS = `${CLASS_PREFIX}run`
   // Dark Page's name for its page color on the body (dark-page.user.js; test/cross-script-names.test.js checks it against Dark Page's CSS).
   const DARK_PAGE_COLOR_VAR = '--dark-page-color'
-  // Under Dark Page the band and the frame take its page color, so the dark area runs into the page whatever dark color the solver chose.
+  // On the dark frame (Dark Page on, frame setting Dark) the band and the frame take Dark Page's page color, so the dark area runs into the page whatever dark color the solver chose.
   const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
   const NUMBERS_ON_DARK = '#f3f4f6'
-  // Whether the frame is the dark one: Dark Page is on (`dark`) and the frame setting is Dark.
-  const darkFrame = ({ frame }, dark) => dark && frame === 'dark'
-  // The numbers' color where it is not the page's own (`currentColor`): the dark frame's, or the dark text a Light frame keeps under Dark Page, whose body text is light.
-  const fixedNumbers = (settings, dark) => (darkFrame(settings, dark) ? NUMBERS_ON_DARK : dark ? DARK_TEXT : null)
+  const darkFrame = ({ frame }, darkPageOn) => darkPageOn && frame === 'dark'
+  // Dark Page's body text is light, so a Light frame under it needs a dark color of its own, Dark Page's own.
+  const NUMBERS_ON_LIGHT_FRAME = '#222222'
+  // The numbers' color where it is not the page's own (`currentColor`).
+  const fixedNumbers = (settings, darkPageOn) => (darkFrame(settings, darkPageOn) ? NUMBERS_ON_DARK : darkPageOn ? NUMBERS_ON_LIGHT_FRAME : null)
+  // The highlight's tint on a light band and on the dark frame, and the colors the tints are made of, which the dialog's swatch shows while none is chosen.
+  const SELECTION_INK = '#111827'
+  const SELECTION_INK_DARK_PAGE = '#ffffff'
   const SELECTION_FILL = 'rgba(17, 24, 39, 0.08)'
   const SELECTION_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.15)'
-  // The selection highlight's fill: a chosen color is opaque, and unset is a tint of the band under it.
-  const highlightFill = (settings, dark) => settings.highlightColor || (darkFrame(settings, dark) ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL)
-  // `darkPageOn` is whether Dark Page is on; the frame setting decides whether the frame follows it.
+  // A chosen color is opaque; unset is the tint.
+  const highlightFill = (settings, darkPageOn) => settings.highlightColor || (darkFrame(settings, darkPageOn) ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL)
   // The numbers take no stroke, whatever SudokuPad's own rule gives board text: its Outlines on digits setting strokes every `#svgrenderer text` white (`--text-stroke-width: 2px`), docs/research/sudokupad-text-stroke.md.
   const buildCss = (settings, darkPageOn = false) => {
     const { size, color, bold, band } = settings
-    const dark = darkFrame(settings, darkPageOn)
+    const onDarkFrame = darkFrame(settings, darkPageOn)
     return [
       `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${color || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
-      `#${GROUP_ID} rect { fill: ${dark ? PAGE_COLOR : band}; }`,
-      `#${GROUP_ID} stop { stop-color: ${dark ? PAGE_COLOR : band}; }`,
+      `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
+      `#${GROUP_ID} stop { stop-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
       // The box sits at a fraction of a pixel (SudokuPad scales its board), and the hole's light fill showed through the box's last, partly covered pixel column and row, the right and the bottom: a page-colored shadow round the box covers it.
-      ...(dark ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
+      ...(onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : []),
       `#${SUDOKUPAD_LABELS_ID} { display: none !important; }`
     ].join('\n')
   }
@@ -1889,7 +1892,7 @@
   const MENU_SLIDER_ROW = `${CLASS_PREFIX}menu-slider`
   const menuLookRow = (more) => `<div class="${ROW_CLASS}"><input type="color" id="${MENU_COLOR_ID}" data-setting="color" aria-label="Color" title="Color${more ? '. The default color is set in More settings.' : ''}">` +
     `${sliderRowMarkup(MENU_SLIDER_ROW, true, { id: MENU_SIZE_ID, label: 'Size', range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
-  // The dialog's color rows, each with a button that puts its setting back to the default (`data-act="default-<name>"`).
+  // Each color row's button is `data-act="default-<name>"`.
   const colorRow = (id, name, label, button) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${label}</label>` +
     `<input type="color" id="${id}" data-setting="${name}"><output data-readout="${name}"></output><button type="button" data-act="default-${name}">${button}</button></div>`
   const FRAME_NAMES = { dark: 'Dark', light: 'Light' }
@@ -2411,8 +2414,8 @@
   const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
   const SIZE_ID = `${CLASS_PREFIX}size`
   const COLOR_ID = `${CLASS_PREFIX}color`
-  const FRAME_ID_INPUT = `${CLASS_PREFIX}frame`
-  const BAND_ID = `${CLASS_PREFIX}band`
+  const FRAME_SELECT_ID = `${CLASS_PREFIX}frame-select`
+  const BAND_COLOR_ID = `${CLASS_PREFIX}band-color`
   const HIGHLIGHT_COLOR_ID = `${CLASS_PREFIX}highlight-color`
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the settings at startup (lib/settings-dialog.js).
@@ -2424,8 +2427,8 @@
   })
 
   const checkbox = (name, text) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}</span></label>`
-  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, 'color', 'Color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + frameRow(FRAME_ID_INPUT) +
-    colorRow(BAND_ID, 'band', 'Band color', 'Default') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default') + checkbox('nameSelected', OPTION_NAMES.nameSelected)
+  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, 'color', 'Color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + frameRow(FRAME_SELECT_ID) +
+    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color') + checkbox('nameSelected', OPTION_NAMES.nameSelected)
 
   function saveAndApply (next) {
     saveSettings(savedStore, next)
@@ -2516,7 +2519,7 @@
   const COLOR_SHOWN = {
     color: (values) => ({ value: values.color || pageTextColor(values), readout: values.color || 'page text color', unset: !values.color }),
     band: (values) => ({ value: values.band, readout: values.band, unset: values.band === DEFAULT_SETTINGS.band }),
-    highlightColor: (values) => ({ value: values.highlightColor || (darkFrame(values, darkPage()) ? '#ffffff' : '#111827'), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
+    highlightColor: (values) => ({ value: values.highlightColor || (darkFrame(values, darkPage()) ? SELECTION_INK_DARK_PAGE : SELECTION_INK), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
   }
   function drawControl (root, name, values) {
     const field = root.querySelector(`[data-setting="${name}"]`)

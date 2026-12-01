@@ -48,9 +48,9 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   neighbouring side that is on, out to that
   side's outer edge, so the bands join into one piece with no white corner. With 2 sides, each band also runs on past the grid's far end to the edge of the board's box, so no white is left at the right of the top band or below the left band (docs/research/adjustable-grid-labels/box-and-bands.md).
   While **Dark Page** is on
-  (its `--dark-page-color` on the body is a color that takes light text) the numbers are `#f3f4f6`, as on Penpa's dark desk, and
+  (its `--dark-page-color` on the body is a color that takes light text) and the Frame under Dark Page setting is Dark (the default), the numbers are `#f3f4f6`, as on Penpa's dark desk, and
   the **frame** is drawn
-  (see "The frame under Dark Page"). A chosen Color sets the numbers on either; the Band color setting sets the light band (the frame on Dark Page is always Dark Page's color). A change of Dark Page
+  (see "The frame under Dark Page"). A chosen Color sets the numbers on either; the Band color setting sets every light band (a normal page's and a Light frame's), and the dark frame is always Dark Page's color. A change of Dark Page
   while the page is open
   redraws, through a `MutationObserver` on the head.
 - **The frame under Dark Page**: Dark Page keeps the board's box (`#svgrenderer`) light, so the puzzle reads as on paper, and the
@@ -69,7 +69,7 @@ and so on, and those past the sudoku count on. Unlike SudokuPad's labels, which 
   draws: a frame past the
   board's edge shrank the board to a dot. The rect lies inside the extent the fit already reads. A normal page has no frame.
   **A Light frame** (the Frame under Dark Page setting) draws no frame: no rect, no box background rule, so the box stays the light color Dark Page
-  leaves it, the bands take the Band color, the numbers are `#222222` (the normal page's dark text, as Dark Page's own `DARK_TEXT`; Dark Page's body text is light)
+  leaves it, the bands take the Band color, the numbers are `#222222` (Dark Page's own dark text; the body's text is light there, so `currentColor` would not do)
   unless a Color is chosen, and the selection highlight is its light form. A change of Dark Page or of this setting redraws.
 - **Selection highlight** (#1326): a square band sits behind the row and column numbers of every row and column that holds a selected
   cell, each once, on every side that is on: `rgba(17, 24, 39, .08)` on the light band, `rgba(255, 255, 255, .15)` on the dark frame

@@ -172,7 +172,7 @@ test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s o
   assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
 })
 
-test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on, the selection highlight on and the corner name off', () => {
+test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on, the selection highlight on, the corner name off, the Dark frame, Penpa\'s band color and no highlight color', () => {
   assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true, highlight: true, nameSelected: false, frame: 'dark', band: '#e4e1d8', highlightColor: '' })
   assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
   assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 2rem;/)

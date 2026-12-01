@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
 import { readUntil, settle } from '../settle.mjs'
 import { loadInPlace, puzzleIdFor } from '../puzzles.mjs'
+import { clickCell } from '../board.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { DIALOG, LABELS, MENU, openMenu, RING } from './adjustable-grid-labels-fixtures.mjs'
 
@@ -191,6 +192,7 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     return {
       frame: document.getElementById('adjustable-grid-labels-frame') !== null,
       box: css(svg, 'backgroundColor'),
+      page: css(document.body, 'backgroundColor'),
       band: css(document.querySelector('#adjustable-grid-labels rect'), 'fill'),
       numbers: css(document.querySelector('#adjustable-grid-labels text'), 'fill')
     }
@@ -201,7 +203,7 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     input.dispatchEvent(new window.Event('input', { bubbles: true }))
   }, value)
 
-  it('the box stays Dark Page\'s light one with no frame, the bands take the Band color and the numbers are dark; Dark again brings the frame back, and the highlight color fills the selection', async () => {
+  it('a Light frame drops the frame rect and the page-colored box, the bands take the Band color, the numbers are dark and a selected cell\'s highlight is the Highlight color; Dark brings the frame back', async () => {
     const opened = await openWith(browser(), FILES, { mode: 'after-start' })
     context = opened.context
     const { p } = opened
@@ -215,9 +217,12 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     const light = await readUntil(() => look(p), (value) => !value.frame)
     assert.equal(light.band, 'rgb(255, 255, 255)')
     assert.equal(light.numbers, 'rgb(34, 34, 34)')
-    assert.notEqual(light.box, dark.box, 'the box is no longer painted in the page color')
+    assert.notEqual(light.box, light.page, 'the box is not painted in Dark Page\'s page color')
     await closeDialogWith(p, 'Save', DIALOG)
     assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_frame').data), 'light')
+    await clickCell(p, 4, 4)
+    const fills = await readUntil(() => p.evaluate(() => [...document.querySelectorAll('#adjustable-grid-labels rect.adjustable-grid-labels-band')].map((rect) => rect.style.fill)), (found) => found.length > 0)
+    assert.deepEqual([...new Set(fills)], ['rgb(169, 212, 245)'], 'every highlight square is the chosen color, opaque')
     await reloadWith(p, FILES)
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
     assert.deepEqual(await readUntil(() => look(p), (value) => value.band === 'rgb(255, 255, 255)'), light)
