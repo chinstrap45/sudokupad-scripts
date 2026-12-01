@@ -194,6 +194,14 @@ The research tickets of the co-op room map (#1159), a planned script for one sha
   2026-11-23). sudokupad.app sends no CSP and no `X-Frame-Options`; an owner-run relay on Cloudflare Durable Objects or Fly.io
   is single dollars a month at 1,000 rooms a day, hosted services tens to thousands. Facts only; the pick is a later ticket.
 
+## Logic Masters observation list
+
+Research for a script that randomizes the Logic Masters observation list.
+
+- `docs/research/logic-masters-observation-list/observation-list-page.md` — The observation list page's address, markup and
+  paging (2026-12-01). Verdict: one `table.rp_raetselliste` of 20 rows a page, each with a `list_<id>` checkbox and a
+  `zeigen.php?id=<id>` link; more pages are `start=20`, `start=40`, … and page 1 does not give the count.
+
 ## Setter hints
 
 Research for the setter-hints map (#1167): a format for a setter's own progressive hints and a script that shows them.
