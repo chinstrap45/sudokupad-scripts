@@ -1,7 +1,7 @@
 // `npm run test:live:changed` (#1026): runs the live files a change touches, not the whole suite, which the nightly watch (`live/watch.mjs`) runs on GitHub.
 //   node live/changed.mjs [--changed <ref>] [--list]
 // `--changed <ref>` (default origin/main) is the base: the paths the branch committed since it, plus what is edited or untracked. `--list` prints the
-// selected files, one per line, and runs nothing. Otherwise it runs them with `npm run test:live:files`, so they get the time limit and the width cap.
+// selected files, one per line, and runs nothing. Otherwise it first waits for the 1-minute load to fall under 8, up to 15 minutes (`live/load-wait.mjs`, #1332), then runs them with `npm run test:live:files`, so they get the time limit and the width cap.
 // What a path selects, and which paths widen the run to every live file: `live/README.md` § The live gate. The last line says `(narrowed: ...)` or
 // `(widened: <path> ...)` (on stderr under `--list`); an empty selection says "no live file touched".
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -10,6 +10,7 @@ import { posix } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createRequire } from 'node:module'
+import { busyNote, loadNote, waitForLoad } from './load-wait.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SITE_CHECK = 'live/site-slideshow.live.mjs'
@@ -118,6 +119,16 @@ export function plan ({ changed }) {
   return { ...selectLiveFiles({ changed, liveFiles, reach: reachOf(liveFiles), scripts: scriptFiles() }), total: liveFiles.length }
 }
 
+// Waits for the load (#1332), then runs the files through `npm run test:live:files`; resolves the exit status. `wait` and `run` are the seams a test replaces.
+export async function runLiveFiles (files, {
+  wait = () => waitForLoad({ onBusy: (load) => console.log(busyNote(load)) }),
+  run = (args) => spawnSync('npm', args, { cwd: ROOT, stdio: 'inherit' }),
+  log = console.log
+} = {}) {
+  log(loadNote(await wait()))
+  return run(['run', 'test:live:files', '--', ...files]).status ?? 1
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { values } = parseArgs({ options: { changed: { type: 'string', default: 'origin/main' }, list: { type: 'boolean' } } })
   const { files, widenedBy, total } = plan({ changed: changedPaths(values.changed) })
@@ -129,7 +140,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`no live file touched ${note}`)
   } else {
     console.log(note)
-    const r = spawnSync('npm', ['run', 'test:live:files', '--', ...files], { cwd: ROOT, stdio: 'inherit' })
-    process.exitCode = r.status ?? 1
+    process.exitCode = await runLiveFiles(files)
   }
 }
