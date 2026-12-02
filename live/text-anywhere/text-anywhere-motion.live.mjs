@@ -6,7 +6,7 @@ import { useBrowser } from '../session.mjs'
 import { gridPoint } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
-const { CLEAR_BUTTON, HANDLES: HANDLE, TEXTS, TEXT_BOX, pickTextAnywhere } = textAnywhere
+const { CLEAR_BUTTON, HANDLES, TEXTS, TEXT_BOX, pickTextAnywhere } = textAnywhere
 const ITEMS = [
   { kind: 'text', color: 1, size: 20, opacity: 100, text: 'alpha', at: [160, 160] },
   { kind: 'text', color: 2, size: 20, opacity: 100, text: 'bravo', at: [352, 160] },
@@ -61,7 +61,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
 
     it('stays the handle\'s resize cursor while a handle is dragged with the pointer off the handle', async () => {
       await p.mouse.click(...await noteMiddle('delta'))
-      const [hx, hy] = middleOf(await p.locator(HANDLE).nth(3).boundingBox())
+      const [hx, hy] = middleOf(await p.locator(HANDLES).nth(3).boundingBox())
       const handleCursor = await p.evaluate(([px, py]) => window.getComputedStyle(document.elementFromPoint(px, py)).cursor, [hx, hy])
       assert.match(handleCursor, /resize$/)
       const far = await gridPoint(p, [4.5, 8.5])
@@ -91,17 +91,17 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
           resolve(Number(window.getComputedStyle(handle).opacity))
         }).observe(document.querySelector('#text-anywhere-layer'), { childList: true })
       })
-    }, HANDLE)
+    }, HANDLES)
 
     it('the hover outline takes 80 ms to appear, and the handles start clear and take 80 ms to appear, on the decelerate curve', async () => {
       await p.mouse.move(...await noteMiddle('bravo'))
       assert.deepEqual(await hoverTiming(), [FADE_IN_S, FADE_IN_CURVE])
       await watchHandleOpacity()
       await p.mouse.click(...await noteMiddle('bravo'))
-      await p.locator(HANDLE).first().waitFor()
+      await p.locator(HANDLES).first().waitFor()
       assert.equal(await p.evaluate(() => window.handleOpacity) < 0.5, true, 'a new handle is clear when it appears')
-      assert.equal(await durationOf(HANDLE), FADE_IN_S)
-      assert.equal(await p.evaluate((selector) => window.getComputedStyle(document.querySelector(selector)).transitionTimingFunction, HANDLE), FADE_IN_CURVE)
+      assert.equal(await durationOf(HANDLES), FADE_IN_S)
+      assert.equal(await p.evaluate((selector) => window.getComputedStyle(document.querySelector(selector)).transitionTimingFunction, HANDLES), FADE_IN_CURVE)
     })
 
     it('with reduced motion they are instant', async () => {
@@ -109,7 +109,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
       try {
         await p.mouse.move(...await noteMiddle('charlie'))
         assert.equal((await hoverTiming())[0], '0s')
-        assert.equal(await durationOf(HANDLE), '0s')
+        assert.equal(await durationOf(HANDLES), '0s')
       } finally {
         await p.emulateMedia({ reducedMotion: 'no-preference' })
       }
@@ -187,7 +187,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
     })
 
     it('stays on whole device pixels after a resize', async () => {
-      const [hx, hy] = middleOf(await p.locator(HANDLE).nth(3).boundingBox())
+      const [hx, hy] = middleOf(await p.locator(HANDLES).nth(3).boundingBox())
       await p.mouse.move(hx, hy)
       await p.mouse.down()
       await p.mouse.move(hx + 41.3, hy + 23.7, { steps: 5 })
@@ -196,14 +196,14 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
     })
 
     it('stays on whole device pixels after a double-click on a handle sends the note back to auto size', async () => {
-      await p.mouse.dblclick(...middleOf(await p.locator(HANDLE).nth(3).boundingBox()))
+      await p.mouse.dblclick(...middleOf(await p.locator(HANDLES).nth(3).boundingBox()))
       assert.equal(isWhole(await drawnLeftTop('alpha')), true, `${await drawnLeftTop('alpha')} device pixels`)
     })
 
     it('stays on whole device pixels after a resize while the note is open, once it closes', async () => {
       await p.mouse.dblclick(...await noteMiddle('bravo'))
       await p.locator(TEXT_BOX).waitFor()
-      const [hx, hy] = middleOf(await p.locator(HANDLE).nth(3).boundingBox())
+      const [hx, hy] = middleOf(await p.locator(HANDLES).nth(3).boundingBox())
       await p.mouse.move(hx, hy)
       await p.mouse.down()
       await p.mouse.move(hx + 37.3, hy + 19.7, { steps: 5 })
