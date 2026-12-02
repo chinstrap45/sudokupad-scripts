@@ -8,10 +8,10 @@ import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowded
 import { penDrawnCount, penEntries } from './pen.mjs'
 import { evidenceDir, finishEvidence, startEvidence } from './evidence.mjs'
 import { settle } from './settle.mjs'
-import { timingGated } from './timing.mjs'
 import * as textAnywhere from './text-anywhere/text-anywhere-fixtures.mjs'
 import { useBrowser } from './session.mjs'
 
+const TIMED = process.env.LIVE_TIMING === '1'
 const FULLSCREEN_BUTTON = 'button[data-control="fullscreen"]'
 const WINDOW = { width: 1200, height: 900 }
 const SCREEN = { width: 1600, height: 1000 }
@@ -133,10 +133,10 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
     const timed = async (name, act, done) => {
       const started = Date.now()
       await act()
-      // The result is the gate: it waits out a loaded box. The time is measured, and decides only under LIVE_TIMING=1 (live/timing.mjs).
+      // The result is the gate: it waits out a loaded box. The time is measured, and decides only under LIVE_TIMING=1 (live/README.md § Time budgets).
       assert.equal(await settle(done, true, RESULT_WAIT_MS, RESULT_WAIT_MS), true, `${name} shows its result`)
       times[name] = Date.now() - started
-      if (timingGated()) assert.equal(times[name] < ACTION_BUDGET_MS, true, `${name} takes ${times[name]} ms, over the ${ACTION_BUDGET_MS} ms budget`)
+      if (TIMED) assert.equal(times[name] < ACTION_BUDGET_MS, true, `${name} takes ${times[name]} ms, over the ${ACTION_BUDGET_MS} ms budget`)
     }
 
     // Draw a pen line on the full grid, along a diagonal no row or column line covers, then undo it.
@@ -155,7 +155,7 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
     const placed = await moved()
     await timed('move a note', await noteMover(p, 'n105'), async () => (await moved()) !== placed)
 
-    t.diagnostic(`budget ${ACTION_BUDGET_MS} ms per action, ${timingGated() ? 'enforced' : 'not enforced (LIVE_TIMING is not 1)'}; measured ${JSON.stringify(times)} ms with ${NOTE_COUNT} notes and ${lines} pen lines`)
+    t.diagnostic(`budget ${ACTION_BUDGET_MS} ms per action, ${TIMED ? 'enforced' : 'not enforced (LIVE_TIMING is not 1)'}; measured ${JSON.stringify(times)} ms with ${NOTE_COUNT} notes and ${lines} pen lines`)
     await assertNoCrash(p, errors)
   })
 })

@@ -5,7 +5,8 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { syncText, readLib, scriptFiles, publishedScriptFiles, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, generatedLine, libNamesOnDisk, HANDOVERS, guardId, libBlockNames, withoutLibBlocks } = require('../sync-lib.js')
+const { syncText, readLib, generatedLine, libNamesOnDisk, libBlockNames, withoutLibBlocks } = require('../sync-lib.js')
+const { scriptFiles } = require('../script-registry.js')
 
 const syncPlain = (source, readModule) => syncText(source, readModule, [])
 const modules = { plain: 'const a = 1\n\nconst b = 2\n' }
@@ -140,7 +141,7 @@ test('every form of the global comment is read, and a name with a regex characte
 function runCommand (scripts, libFiles = { plain: modules.plain }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-lib-'))
   try {
-    for (const tool of ['sync-lib.js', 'userscript-header.js']) fs.copyFileSync(path.join(__dirname, '..', tool), path.join(dir, tool))
+    for (const tool of ['sync-lib.js', 'script-registry.js', 'userscript-header.js']) fs.copyFileSync(path.join(__dirname, '..', tool), path.join(dir, tool))
     fs.mkdirSync(path.join(dir, 'lib'))
     for (const [name, text] of Object.entries(libFiles)) fs.writeFileSync(path.join(dir, 'lib', `${name}.js`), text)
     for (const [file, text] of Object.entries(scripts)) fs.writeFileSync(path.join(dir, file), text)
@@ -169,22 +170,6 @@ test('node sync-lib.js exits 1 on a marker problem, names it, and still rewrites
   assert.equal(run.status, 1)
   assert.match(run.stderr, /^b\.user\.js: line 4: malformed lib marker$/m)
   assert.deepEqual(run.files, { 'a.user.js': script(current, '1.2.4'), 'b.user.js': broken })
-})
-
-test('scriptFiles lists every *.user.js at the root but a handover and a script of another site, and each handover names a script', () => {
-  const root = fs.readdirSync(path.join(__dirname, '..')).filter((f) => f.endsWith('.user.js')).sort()
-  for (const old of Object.keys(HANDOVERS)) assert.ok(root.includes(old), `${old} is a handover and is missing`)
-  for (const other of OTHER_SITE_SCRIPTS) assert.ok(root.includes(other), `${other} is a script of another site and is missing`)
-  assert.deepEqual(publishedScriptFiles(), root.filter((f) => !(f in HANDOVERS)))
-  assert.deepEqual(scriptFiles(), publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f)))
-  for (const dev of DEV_SCRIPTS) assert.ok(publishedScriptFiles().includes(dev), `${dev} is a dev script and is missing`)
-  assert.ok(Object.values(HANDOVERS).every((file) => scriptFiles().includes(file)), 'every handover names a script')
-})
-
-test('guardId reads the id a script hands its guard, and says so when a script has no such call', () => {
-  assert.equal(guardId("const guard = createGuard({ script: 'dark-page', features: FEATURES })"), 'dark-page')
-  assert.throws(() => guardId('const guard = createGuard(FEATURES)'), /no createGuard/)
-  assert.equal(guardId("  const SCRIPT_ID = 'ui-tweaks'\n  const guard = createGuard({ script: SCRIPT_ID, features: FEATURES })"), 'ui-tweaks')
 })
 
 test('every script\'s lib blocks match lib/ (run node sync-lib.js to fix)', () => {

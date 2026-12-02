@@ -11,9 +11,8 @@ import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } fro
 import { collectWarnings } from '../page.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { BUTTON, DIALOG, GROUP_ID, LABELS, MENU, openMenu } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, openMenu } from './adjustable-grid-labels-fixtures.mjs'
 
-const FILE = 'adjustable-grid-labels.user.js'
 const DARK_PAGE = 'dark-page.user.js'
 const BAND_CLASS = 'adjustable-grid-labels-band'
 const BANDS = `#${GROUP_ID} rect.${BAND_CLASS}`
@@ -61,13 +60,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
     ;({ context, p, errors } = await openWith(browser(), files))
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
   }
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   describe('with the script alone', () => {
     beforeEach(() => start([FILE]))

@@ -3,24 +3,23 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from './page.mjs'
-import { TEXTS } from './text-anywhere/text-anywhere-fixtures.mjs'
+import { SELECTION, TEXTS } from './text-anywhere/text-anywhere-fixtures.mjs'
 import { cellCentre, clickCell, mouseDrag, pickTool, placeNote } from './board.mjs'
 import { openPenTool, penEntries } from './pen.mjs'
 import { boardOf, CLASSIC_GIVENS, installAll, NOTE_POINT, openPuzzleId, puzzleData, puzzleIdFor } from './puzzles.mjs'
-import { seedOddEvenCells } from './color-by-digit/color-by-digit-fixtures.mjs'
+import { plantOddEvenCells } from './color-by-digit/color-by-digit-fixtures.mjs'
 import { readUntil, settle } from './settle.mjs'
 import { useBrowser } from './session.mjs'
 
 // Long enough that the pane overflows at SudokuPad's own font in every shape here, so only Auto Rules Resizer makes it fit.
 const RULES = 'Normal sudoku rules apply. ' + 'Digits in a region may not repeat, and neither may digits in a row or a column of the grid. '.repeat(6)
 const NOTE_GUIDE_X = '#text-anywhere-layer .text-anywhere-snap-guide[data-axis="x"]'
-const NOTE_OUTLINE = '#text-anywhere-layer .text-anywhere-selection'
 // The selection outline's line is 2 px wide, 2 px outside the note's box: its middle is 3 px out.
 const OUTLINE_MIDDLE_PX = 3
 const NEAR_PX = 0.6
 const SMALLER_NOTE_STEPS = 18
 // Color by Digit's groups hold the digits 0 to 9 only, the keys SudokuPad's keypad has even on a 16x16, so the givens 12 and 16 are in no group.
-// Odd digits take one Color by Digit color and even digits another (`seedOddEvenCells`).
+// Odd digits take one Color by Digit color and even digits another (`plantOddEvenCells`).
 const ODD = 1
 const EVEN = 2
 
@@ -30,7 +29,7 @@ describe('attacks on puzzle shapes with every script installed', { concurrency: 
   let context, p, errors
 
   beforeEach(async () => {
-    ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await installAll(page); await seedOddEvenCells(page) } }))
+    ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await installAll(page); await plantOddEvenCells(page) } }))
   })
   afterEach(async () => {
     try {
@@ -84,7 +83,7 @@ describe('attacks on puzzle shapes with every script installed', { concurrency: 
     await p.mouse.down()
     await p.mouse.move(line + 2 - (note.x - OUTLINE_MIDDLE_PX) + px, py, { steps: 6 })
     await p.locator(NOTE_GUIDE_X).waitFor()
-    const outline = (await p.locator(NOTE_OUTLINE).boundingBox()).x - OUTLINE_MIDDLE_PX
+    const outline = (await p.locator(SELECTION).boundingBox()).x - OUTLINE_MIDDLE_PX
     const guide = await p.locator(NOTE_GUIDE_X).boundingBox()
     await p.mouse.up()
     assert.equal(Math.abs(outline - line) < NEAR_PX, true, `the outline's line ${outline} is on the column line ${line}`)

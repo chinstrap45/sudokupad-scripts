@@ -103,10 +103,10 @@ describe('attacks on input', { concurrency: false }, () => {
     // Notes: a double-click on a note opens it once, a triple-click inside keeps it one box, and Escape keeps the text; the same on empty space leaves no note.
     await pickTool(p, 'textanywhere')
     await typeText(p, [4.5, 4.5], '15')
-    const noteAt = await textAnywhere.middleAt(p, await gridPoint(p, [4.5, 4.5]))
-    await p.mouse.click(...noteAt, { clickCount: 2, delay: 0 })
+    const middle = await textAnywhere.noteAt(p, [4.5, 4.5])
+    await p.mouse.click(...middle, { clickCount: 2, delay: 0 })
     assert.equal(await p.locator(textAnywhere.TEXT_BOX).count(), 1, 'a double-click on a note opens it')
-    await p.mouse.click(...noteAt, { clickCount: 3, delay: 0 })
+    await p.mouse.click(...middle, { clickCount: 3, delay: 0 })
     assert.equal(await p.locator(textAnywhere.TEXT_BOX).count(), 1, 'a triple-click inside the open note keeps it one box')
     await finishNote(p)
     assert.deepEqual(await textAnywhere.texts(p), ['15'], 'the note keeps its text')

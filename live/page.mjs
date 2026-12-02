@@ -2,8 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
-import { guardId } from '../sync-lib.js'
-import { SCRIPT_FILES, scriptSource } from './session.mjs'
+import { guardIds } from '../script-registry.js'
 import { settle } from './settle.mjs'
 
 export { START }
@@ -26,12 +25,8 @@ const FRAMEWORK_MS = 30000
 // A line a script logs when it turns a feature off because SudokuPad has no internal it needs or changed
 // (`<script>: <feature> skipped because SudokuPad has no <internal>` or `... changed:`, lib/sudokupad.js).
 // The ids are the ones each script hands its guard, read from its source, so a new script is matched without an edit here.
-// Built on first use: session.mjs imports this module, so SCRIPT_FILES is not yet set while this one loads.
-let skipLine
-const isSkipLine = (text) => {
-  skipLine ??= new RegExp(`^(?:${SCRIPT_FILES.map((file) => guardId(scriptSource(file))).join('|')}): .* skipped because SudokuPad (?:has no|changed)`)
-  return skipLine.test(text)
-}
+const SKIP_LINE = new RegExp(`^(?:${guardIds().join('|')}): .* skipped because SudokuPad (?:has no|changed)`)
+const isSkipLine = (text) => SKIP_LINE.test(text)
 
 // Collects into `errors` every skip line a script logs, of any console type, so a test that asserts `errors`
 // is empty fails when a script lost a feature. A line an `expectedSkips` pattern matches is the suite's own: it

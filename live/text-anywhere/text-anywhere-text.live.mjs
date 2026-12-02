@@ -7,7 +7,7 @@ import { useBrowser } from '../session.mjs'
 import { boxOpen, cellProps, clickAt, finishNote, gridPoint } from '../board.mjs'
 import { slideTo } from '../slider.mjs'
 
-const { COLOR_KEY, DIALOG, TEXTS, STRIKE_PIECE, SIZE_SLIDER, WIDTH_KEY, valueOf } = textAnywhere
+const { COLOR_KEY, DIALOG, TEXTS, STRIKE_PIECE, SIZE_SLIDER, WIDTH_KEY } = textAnywhere
 // Points in cells from the grid's top left: r2c2's top left corner, where a cage sum goes, and three more spots.
 const SUM_AT = [1.2, 1.2]
 const SECOND_AT = [6.2, 3.25]
@@ -33,9 +33,6 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     const { color, size } = (await textAnywhere.noteLooks(p)).find((note) => note.text === content)
     return { color, size }
   }
-  const penColor = (n) => read((i) => window.getComputedStyle(document.documentElement).getPropertyValue(`--puzzle-pencolor-${i}`).trim(), n)
-  // The text size the Size slider's width gives.
-  const sizeShown = async () => 2 * await valueOf(p, SIZE_SLIDER) + 8
   const textInCells = (content) => textAnywhere.noteInCells(p, content)
 
   before(async () => {
@@ -76,7 +73,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
   })
 
   it('the text is solid, in the current note color, at the default size', async () => {
-    assert.deepEqual(await textStyle('15'), { color: await penColor(2), size: 20 })
+    assert.deepEqual(await textStyle('15'), { color: await textAnywhere.penColor(p, 2), size: 20 })
   })
 
   it('a click elsewhere finishes the box as Escape does, and opens no second box', async () => {
@@ -173,14 +170,14 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
   })
 
   it('the Size slider sets the next text\'s size to the size picked; the earlier text is unchanged, and every note is solid', async () => {
-    assert.equal(await sizeShown(), 20)
+    assert.equal(await textAnywhere.sizeShown(p), 20)
     await slideTo(p, SIZE_SLIDER, 9)
     await p.click('.controls-input button[data-key="4"]')
     await clickAt(p, THIRD_AT)
     await p.keyboard.type('6')
     await finishNote(p)
-    assert.deepEqual(await textStyle('6'), { color: await penColor(4), size: 26 })
-    assert.deepEqual(await textStyle('23'), { color: await penColor(2), size: 20 })
+    assert.deepEqual(await textStyle('6'), { color: await textAnywhere.penColor(p, 4), size: 26 })
+    assert.deepEqual(await textStyle('23'), { color: await textAnywhere.penColor(p, 2), size: 20 })
   })
 
   it('the text and the size come back after a reload', async () => {
@@ -188,14 +185,14 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     await reload()
     assert.deepEqual(await settle(texts, before), before)
     await pickTextAnywhere()
-    assert.equal(await sizeShown(), 26)
+    assert.equal(await textAnywhere.sizeShown(p), 26)
   })
 
   it('a bad saved size reads as the default', async () => {
     await plantUnchecked(p, WIDTH_KEY, '"huge"')
     await reload()
     await pickTextAnywhere()
-    assert.equal(await sizeShown(), 20)
+    assert.equal(await textAnywhere.sizeShown(p), 20)
   })
 
   it('Enter starts a new line in the box and leaves the box open; Escape ends it with both lines, and a reload keeps them', async () => {

@@ -1,6 +1,6 @@
 // #254; the edit mode pickers are #275.
 // A real touch screen stays untested. Pages 2 and 3 of the color buttons and the tray on Dark Page are judged by sight in the PR.
-/* global Framework, getComputedStyle, Image, document */
+/* global Framework, getComputedStyle */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
@@ -9,6 +9,7 @@ import { openPenTool } from '../pen.mjs'
 import { dialogButton } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { EXTRAS_EDITOR, openExtrasEditor } from '../scripts.mjs'
+import { decode } from '../pixels.mjs'
 
 const { HOLD_WAIT_MS } = extras
 
@@ -113,28 +114,18 @@ describe('the pen panel layout', { concurrency: false }, () => {
   const ink = async (selector) => {
     const svg = p.locator(`${selector} > svg`)
     const box = await svg.boundingBox()
-    const shot = (await svg.screenshot()).toString('base64')
-    return p.evaluate(async ([png, scale]) => {
-      const img = new Image()
-      img.src = `data:image/png;base64,${png}`
-      await img.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = img.width; canvas.height = img.height
-      const g = canvas.getContext('2d')
-      g.drawImage(img, 0, 0)
-      const { data } = g.getImageData(0, 0, img.width, img.height)
-      const bg = [data[0], data[1], data[2]]
-      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
-      for (let y = 0; y < img.height; y++) {
-        for (let x = 0; x < img.width; x++) {
-          const i = (y * img.width + x) * 4
-          if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 60) {
-            x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1)
-          }
+    const { width, height, data } = await decode(p, await svg.screenshot())
+    const bg = [data[0], data[1], data[2]]
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4
+        if (Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 60) {
+          x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1)
         }
       }
-      return { x0: x0 / scale, y0: y0 / scale, x1: x1 / scale, y1: y1 / scale }
-    }, [shot, SHOT_SCALE]).then((r) => ({ ...r, left: box.x, top: box.y }))
+    }
+    return { x0: x0 / SHOT_SCALE, y0: y0 / SHOT_SCALE, x1: x1 / SHOT_SCALE, y1: y1 / SHOT_SCALE, left: box.x, top: box.y }
   }
   const checkInk = async (selector, what) => {
     const i = await ink(selector)

@@ -3,13 +3,11 @@
 // a malformed saved setting, and a SudokuPad with no showDialog.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectWarnings } from '../page.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
-import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { DIALOG, expectedLabels, LABELS, readLabels, SETTING_KEYS as KEYS, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, expectedLabels, FILE, fontSize, LABELS, open, readLabels, savedKeys, sidesOf, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
-const FILE = 'adjustable-grid-labels.user.js'
 const NAME = 'Adjustable Grid Labels'
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
 // Penpa's coordinate size, half a cell of 64 board units.
@@ -20,23 +18,12 @@ const field = (p, name) => p.locator(`${DIALOG} [data-setting="${name}"]`)
 const openDialog = (p) => openScriptDialog(p, NAME, DIALOG)
 const sidesNow = async (p) => sidesOf(await readLabels(p))
 const sidesSettle = (p, want) => settle(() => sidesNow(p), want)
-const fontSize = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize)
-const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), KEYS)
 
 describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () => {
   let context, p, errors
 
-  beforeEach(async () => {
-    ;({ context, p, errors } = await openWith(browser(), [FILE]))
-    await p.locator(LABELS).first().waitFor({ state: 'attached' })
-  })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  afterEach(() => closeClean({ context, errors }))
 
   it('the entry in SudokuPad\'s settings opens the dialog: Font size 100%, no color chosen and Bold ticked, with no Show labels, sides or r1c1 row', async () => {
     await openDialog(p)
@@ -167,10 +154,9 @@ describe('Adjustable Grid Labels with a SudokuPad that has no showDialog', () =>
   it('turns the settings off with a skip line, and the labels still draw', async () => {
     const skip = /^adjustable-grid-labels: settings skipped because SudokuPad has no Framework\.showDialog$/
     const code = `Framework.showDialog = undefined;\n${scriptSource(FILE)}`
-    const warned = []
-    const { context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+    const { context, p, errors, oneSkip } = await withPlant(browser(), code, skip)
     try {
-      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      await oneSkip()
       assert.deepEqual(errors, [])
       assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
     } finally {

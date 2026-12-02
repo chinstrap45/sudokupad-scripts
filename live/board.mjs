@@ -1,5 +1,5 @@
 /* global Framework */
-// Shared by the live checks: where a cell is on the screen, the cell actions (select, colour, click), the reads of the board, the current tool, a click and a drag there with the real mouse,
+// Shared by the live checks: where a cell is on the screen, the cell actions (select, type, mark, colour, click), the reads of the board, the current tool, a click and a drag there with the real mouse,
 // Undo back to the start, Restart, and a Text Anywhere note placed. Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { openPenTool } from './pen.mjs'
@@ -74,6 +74,12 @@ export const boardState = (page) => page.evaluate(() => JSON.stringify(Framework
 
 // Every cell's digit, corner and centre marks and colour as one string, so a key that reached SudokuPad shows as a change.
 export const cellProps = (page) => page.evaluate(() => JSON.stringify(Framework.app.puzzle.cells.map((c) => [c.propGet('normal'), c.propGet('corner'), c.propGet('centre'), c.propGet('colour')])))
+
+// Types `key` into the cell at (`row`, `col`), selected alone.
+export const enter = async (page, row, col, key) => { await selectCell(page, row, col); await page.keyboard.press(key) }
+
+// Runs `fn` with the mark tool whose button is `button` picked, then picks the Normal tool again.
+export const markMode = async (page, button, fn) => { await page.click(button); try { await fn() } finally { await page.click('#control-normal') } }
 
 // A real click at the centre of the cell at (`row`, `col`).
 export const clickCell = (page, row, col) => clickAt(page, [row + 0.5, col + 0.5])

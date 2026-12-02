@@ -4,12 +4,11 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
-import { openWith, reloadWith, useBrowser } from '../session.mjs'
+import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
-import { BUTTON, DIALOG, GROUP_ID, LABELS, MENU, openMenu } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, open, openMenu } from './adjustable-grid-labels-fixtures.mjs'
 
-const FILE = 'adjustable-grid-labels.user.js'
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const BAND = `#${GROUP_ID} rect.adjustable-grid-labels-band`
 const browser = useBrowser()
@@ -17,17 +16,8 @@ const browser = useBrowser()
 describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
   let context, p, errors
 
-  beforeEach(async () => {
-    ;({ context, p, errors } = await openWith(browser(), [FILE]))
-    await p.locator(LABELS).first().waitFor({ state: 'attached' })
-  })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  afterEach(() => closeClean({ context, errors }))
 
   const box = () => p.locator(`${DIALOG} [data-setting="nameSelected"]`)
   const setName = async (on) => {

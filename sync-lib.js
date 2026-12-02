@@ -4,6 +4,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { VERSION_LINE } = require('./userscript-header.js')
+const { scriptFiles } = require('./script-registry.js')
 
 const LIB_NAME = '[a-z][a-z0-9-]*'
 const OPEN = new RegExp(`^(\\s*)\\/\\/ <lib:(${LIB_NAME})>\\s*$`)
@@ -131,31 +132,8 @@ const readLib = (name) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined
 }
 const libNamesOnDisk = () => fs.readdirSync(LIB_DIR).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js')).map((f) => f.slice(0, -3)).sort()
-// A script's old install address, which every copy installed from it still checks for updates, to its new one. The old file stays
-// frozen at one handover version whose @updateURL and @downloadURL name the new file, so those copies' next update leads there (#711;
-// docs/research/tooling/tampermonkey-in-playwright.md § Driving an update check has what is known of how).
-const HANDOVERS = { 'draw-tool.user.js': 'text-anywhere.user.js' }
-// The repo's raw address under its first owner. raw.githubusercontent.com still serves it, and the frozen handover and every
-// copy installed from it check it for updates, so no repo of that owner and name may ever be made again.
-const CANEFF_RAW = 'https://raw.githubusercontent.com/caneff/sudokupad-scripts/main/'
-// Scripts for another site than SudokuPad: published like the others (install link on the homepage, or on site/dev.html for a DEV_SCRIPTS one; @version raised on a change) but
-// with no Framework, guard, lib blocks or settings dialog, so every loop over SudokuPad's scripts (scriptFiles) leaves them out.
-const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js']
-// Scripts still in development (#1348): installable from the unlisted site/dev.html only, never offered on the homepage or in the README's table.
-// They keep their root path and @updateURL, so copies already installed still update.
-const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
-const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
-const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))
-
 const libBlockNames = (source) => [...source.matchAll(BLOCK)].map((match) => match[1])
 const withoutLibBlocks = (source) => source.replace(BLOCK, '')
-
-// A script names its id once, as `const SCRIPT_ID = '<id>'`, and passes it to createGuard; a script that writes the id into the call itself is read there.
-function guardId (source) {
-  const found = /^ *const SCRIPT_ID = '([a-z-]+)'$/m.exec(source) ?? /createGuard\(\{ script: '([a-z-]+)'/.exec(source)
-  if (found === null) throw new Error("no const SCRIPT_ID = '<id>' line and no createGuard({ script: '<id>' ... }) call in the script")
-  return found[1]
-}
 
 if (require.main === module) {
   let failed = false
@@ -170,4 +148,4 @@ if (require.main === module) {
   if (failed) process.exit(1)
 }
 
-module.exports = { syncText, readLib, libNamesOnDisk, scriptFiles, publishedScriptFiles, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS, CANEFF_RAW, guardId, generatedLine, RUN, libBlockNames, withoutLibBlocks }
+module.exports = { syncText, readLib, libNamesOnDisk, generatedLine, RUN, libBlockNames, withoutLibBlocks }

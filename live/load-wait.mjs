@@ -2,6 +2,7 @@
 // 1-minute load 16-33 on a 32-core box, and passed alone at head and base. Chris's ruling (2026-12-01): wait for load, never scale `--test-concurrency`
 // (`node-test.js` keeps #1090's cap). Under LOAD_LIMIT the run starts at once; after MAX_WAIT_MS it runs anyway and says so.
 import { loadavg } from 'node:os'
+import { setTimeout as delay } from 'node:timers/promises'
 
 export const LOAD_LIMIT = 8
 export const MAX_WAIT_MS = 15 * 60 * 1000
@@ -10,7 +11,7 @@ export const POLL_MS = 15 * 1000
 // `onBusy(load)` is called once, when the first reading is not under LOAD_LIMIT.
 export async function waitForLoad ({
   load = () => loadavg()[0],
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep = delay,
   now = Date.now,
   onBusy = () => {}
 } = {}) {

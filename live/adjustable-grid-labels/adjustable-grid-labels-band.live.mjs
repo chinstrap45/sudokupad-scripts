@@ -10,6 +10,7 @@ import { loadInPlace, puzzleIdFor } from '../puzzles.mjs'
 import { clickCell } from '../board.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { DIALOG, LABELS, MENU, openMenu, RING } from './adjustable-grid-labels-fixtures.mjs'
+import { decode } from '../pixels.mjs'
 
 const browser = useBrowser()
 const FILES = ['adjustable-grid-labels.user.js', 'dark-page.user.js']
@@ -22,24 +23,17 @@ const whiteOutsideHole = async (p) => {
     const r = document.getElementById('adjustable-grid-labels-frame').getBoundingClientRect()
     return { left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top }
   })
-  const png = (await p.locator('#svgrenderer').screenshot()).toString('base64')
-  return p.evaluate(async ([base64, h]) => {
-    const bitmap = await window.createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
-    const canvas = new window.OffscreenCanvas(bitmap.width, bitmap.height)
-    const context = canvas.getContext('2d')
-    context.drawImage(bitmap, 0, 0)
-    const { data, width, height } = context.getImageData(0, 0, bitmap.width, bitmap.height)
-    let white = 0
-    // The box's own fractional edge leaves a sliver of the page in its last pixel row and column.
-    for (let y = 0; y < height - 1; y++) {
-      for (let x = 0; x < width - 1; x++) {
-        const inside = x >= h.left - 2 && x <= h.right + 2 && y >= h.top - 2 && y <= h.bottom + 2
-        const i = (y * width + x) * 4
-        if (!inside && data[i] === 255 && data[i + 1] === 255 && data[i + 2] === 255) white++
-      }
+  const { data, width, height } = await decode(p, await p.locator('#svgrenderer').screenshot())
+  let white = 0
+  // The box's own fractional edge leaves a sliver of the page in its last pixel row and column.
+  for (let y = 0; y < height - 1; y++) {
+    for (let x = 0; x < width - 1; x++) {
+      const inside = x >= hole.left - 2 && x <= hole.right + 2 && y >= hole.top - 2 && y <= hole.bottom + 2
+      const i = (y * width + x) * 4
+      if (!inside && data[i] === 255 && data[i + 1] === 255 && data[i + 2] === 255) white++
     }
-    return white
-  }, [png, hole])
+  }
+  return white
 }
 
 // The hole in board units, as the script drew it.
@@ -82,24 +76,16 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
       const r = Framework.app.svgRenderer.getElem().getBoundingClientRect()
       return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, page: window.getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0, 3).map(Number) }
     })
-    const png = (await opened.p.screenshot()).toString('base64')
-    const lighter = await opened.p.evaluate(async ([base64, b]) => {
-      const bitmap = await window.createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
-      const canvas = new window.OffscreenCanvas(bitmap.width, bitmap.height)
-      const context = canvas.getContext('2d')
-      context.drawImage(bitmap, 0, 0)
-      const { data, width } = context.getImageData(0, 0, bitmap.width, bitmap.height)
-      const bad = []
-      const check = (x, y, edge) => {
-        const i = (y * width + x) * 4
-        if ([0, 1, 2].some((c) => data[i + c] > b.page[c] + 2)) bad.push(`${edge} (${x},${y}) = ${data[i]},${data[i + 1]},${data[i + 2]}`)
-      }
-      // Each edge's outermost pixel the box touches, and the one just outside it, along its length less the corners.
-      const [x0, y0, x1, y1] = [Math.floor(b.left), Math.floor(b.top), Math.floor(b.right), Math.floor(b.bottom)]
-      for (let y = y0 + 1; y < y1; y++) for (const x of [x0 - 1, x0, x1, x1 + 1]) check(x, y, x < b.left + 1 ? 'left' : 'right')
-      for (let x = x0 + 1; x < x1; x++) for (const y of [y0 - 1, y0, y1, y1 + 1]) check(x, y, y < b.top + 1 ? 'top' : 'bottom')
-      return bad
-    }, [png, box])
+    const { data, width } = await decode(opened.p, await opened.p.screenshot())
+    const lighter = []
+    const check = (x, y, edge) => {
+      const i = (y * width + x) * 4
+      if ([0, 1, 2].some((c) => data[i + c] > box.page[c] + 2)) lighter.push(`${edge} (${x},${y}) = ${data[i]},${data[i + 1]},${data[i + 2]}`)
+    }
+    // Each edge's outermost pixel the box touches, and the one just outside it, along its length less the corners.
+    const [x0, y0, x1, y1] = [Math.floor(box.left), Math.floor(box.top), Math.floor(box.right), Math.floor(box.bottom)]
+    for (let y = y0 + 1; y < y1; y++) for (const x of [x0 - 1, x0, x1, x1 + 1]) check(x, y, x < box.left + 1 ? 'left' : 'right')
+    for (let x = x0 + 1; x < x1; x++) for (const y of [y0 - 1, y0, y1, y1 + 1]) check(x, y, y < box.top + 1 ? 'top' : 'bottom')
     assert.deepEqual(lighter, [], 'the box\'s outer edge pixels')
   })
 
@@ -271,13 +257,9 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
 
   // The pixel of the page at a point, read off a screenshot of it.
   const pixelAt = async (p, [x, y]) => {
-    const png = (await p.screenshot()).toString('base64')
-    return p.evaluate(async ([base64, at]) => {
-      const bitmap = await window.createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
-      const context = new window.OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
-      context.drawImage(bitmap, 0, 0)
-      return [...context.getImageData(at[0], at[1], 1, 1).data.slice(0, 3)]
-    }, [png, [Math.floor(x), Math.floor(y)]])
+    const { width, data } = await decode(p, await p.screenshot())
+    const i = (Math.floor(y) * width + Math.floor(x)) * 4
+    return [...data.subarray(i, i + 3)]
   }
   const BAND_LIGHT_RGB = [0xe4, 0xe1, 0xd8]
 

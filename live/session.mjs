@@ -6,25 +6,28 @@ import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
 import { chromium } from 'playwright'
 import { gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
-import { publishedScriptFiles, scriptFiles } from '../sync-lib.js'
+import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
 const ROOT = new URL('../', import.meta.url)
-// The scripts at the repo root, by file name; a handover (sync-lib.js) is none.
+// The scripts at the repo root, by file name; a handover (script-registry.js) is none.
 export const SCRIPT_FILES = scriptFiles()
 // Every published script, SudokuPad's and other sites' (SCRIPT_FILES is SudokuPad's alone).
 export const PUBLISHED_FILES = publishedScriptFiles()
 
-const readRoot = (file) => readFileSync(new URL(file, ROOT), 'utf8')
-
 export function publishedSource (file) {
   assert.ok(PUBLISHED_FILES.includes(file), `no published script ${file}`)
-  return readRoot(file)
+  return readFileSync(new URL(file, ROOT), 'utf8')
 }
 
-export function scriptSource (file) {
-  assert.ok(SCRIPT_FILES.includes(file), `no script ${file}`)
-  return readRoot(file)
-}
+export { scriptSource }
+
+// Text to run ahead of a script: it hides SudokuPad's `owner.name` from the script's own startup check and puts it back after, so SudokuPad's own code still runs.
+export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
+  const owner = ${owner}
+  const original = owner.${name}
+  owner[${JSON.stringify(name)}] = undefined
+  Framework.getApp().then(() => { owner[${JSON.stringify(name)}] = original })
+});\n`
 
 // Launches one Chromium before the file's tests and closes it after them; call it at the top of a test file. Returns a
 // function that gives the browser, since it exists only once the tests start. `launchOptions` go to Playwright's launch.

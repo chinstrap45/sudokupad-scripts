@@ -2,34 +2,19 @@
 // turn the labels off, a right click opens it, and a resize of the window or a lost focus closes it, while the refit of its own Size slider leaves it open.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openWith, useBrowser } from '../session.mjs'
+import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { BUTTON, GROUP_ID, LABELS, MENU } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, GROUP_ID, MENU, open, openMenu } from './adjustable-grid-labels-fixtures.mjs'
 
-const FILE = 'adjustable-grid-labels.user.js'
 const browser = useBrowser()
 const SIZE = `${MENU} [data-setting="size"]`
 const labelsDrawn = (p) => p.locator(`#${GROUP_ID}`).count()
-const openArrow = async (p) => {
-  await p.locator(`${BUTTON} [data-role="menu"]`).click()
-  await p.locator(MENU).waitFor({ state: 'visible' })
-}
 
 describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s', { concurrency: false }, () => {
   let context, p, errors
 
-  beforeEach(async () => {
-    ;({ context, p, errors } = await openWith(browser(), [FILE]))
-    await p.locator(LABELS).first().waitFor({ state: 'attached' })
-    await p.locator(BUTTON).waitFor({ state: 'visible' })
-  })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  afterEach(() => closeClean({ context, errors }))
 
   it('a hold on the button opens the menu, and letting go does not also turn the labels off', async () => {
     const box = await p.locator(BUTTON).boundingBox()
@@ -50,19 +35,19 @@ describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s'
   })
 
   it('a resize of the window closes the menu', async () => {
-    await openArrow(p)
+    await openMenu(p)
     await p.setViewportSize({ width: 1100, height: 700 })
     await p.locator(MENU).waitFor({ state: 'detached' })
   })
 
   it('a lost focus closes the menu', async () => {
-    await openArrow(p)
+    await openMenu(p)
     await p.evaluate(() => window.dispatchEvent(new window.Event('blur')))
     await p.locator(MENU).waitFor({ state: 'detached' })
   })
 
   it('a drag of the Size slider that refits the board leaves the menu open, placed against the button once the press ends', async () => {
-    await openArrow(p)
+    await openMenu(p)
     await p.evaluate(() => {
       window.__refits = 0
       window.addEventListener('resize', () => { window.__refits += 1 })

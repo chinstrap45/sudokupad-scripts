@@ -11,7 +11,7 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   `main` by design, and Netlify is kept (Chris, 2026-11-05). It will not be pushed for a long time, so no report, PR or ticket mentions
   Netlify or what it lacks (Chris, 2026-11-21).
 
-- **The dev page** (#1348): `site/dev.html` holds the entries of the scripts in `DEV_SCRIPTS` (`sync-lib.js`), installable from there only. No page of the
+- **The dev page** (#1348): `site/dev.html` holds the entries of the scripts in `DEV_SCRIPTS` (`script-registry.js`), installable from there only. No page of the
   site links to it, and neither the homepage nor the README's table lists them (`test/site.test.js` checks both). A script leaves the list by moving its
   entry to the homepage and its row to the README.
 

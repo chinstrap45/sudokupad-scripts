@@ -11,7 +11,8 @@ import { filesUnder, read, ROOT } from './repo-files.mjs'
 // tree as text. Blind to real SudokuPad: that the suites and scripts still work there is `npm run test:live`'s to show.
 const require = createRequire(import.meta.url)
 const { fakeStore } = require('./fake-store.js')
-const { scriptFiles, withoutLibBlocks } = require('../sync-lib.js')
+const { scriptFiles } = require('../script-registry.js')
+const { withoutLibBlocks } = require('../sync-lib.js')
 // The lines of `files` a pattern matches, as `file:line`.
 const hits = (files, pattern) => files.flatMap((file) => read(file).split('\n').flatMap((text, index) => (pattern.test(text) ? [`${file}:${index + 1}`] : [])))
 const liveFiles = filesUnder('live', /\.m?js$/)
@@ -76,10 +77,10 @@ test('every script declares its features through the shared guard', () => {
   }
 })
 
-test('the tests read the script list from the sync tool, and the contract test loops over it', () => {
-  const tests = filesUnder('test', /\.test\.m?js$/).filter((file) => !['test/sync-lib.test.js', 'test/repo-conventions.test.mjs'].includes(file))
+test('the tests read the script list from the registry, and the contract test loops over it', () => {
+  const tests = filesUnder('test', /\.test\.m?js$/).filter((file) => !['test/sync-lib.test.js', 'test/script-registry.test.js', 'test/repo-conventions.test.mjs'].includes(file))
   assert.ok(tests.length > 30, `${tests.length} test files are read`)
-  // A listing of the root by extension, or a regex over the lib block markers, is the tool's grammar written again. A pattern for `@version` is
+  // A listing of the root by extension, or a regex over the lib block markers, is the registry's or the sync tool's grammar written again. A pattern for `@version` is
   // test/userscript-header.test.js's to catch.
   assert.deepEqual(hits(tests, /endsWith\('\.user\.js'\)|<lib:\(/), [])
   assert.match(read('test/script-contract.test.js'), /for \(const \w+ of scriptFiles\(\)\)|scriptFiles\(\)\.(map|forEach|filter)/)
@@ -143,4 +144,11 @@ test('the research index\'s do-not-move list is exactly the research pictures th
   assert.ok(linked.size > 30, `${linked.size} linked pictures are read`)
   assert.deepEqual([...linked].filter((picture) => !listed.has(picture)), [], 'linked but not listed')
   assert.deepEqual([...listed].filter((picture) => !linked.has(picture)), [], 'listed but not linked')
+})
+
+test('the unit tests\' shared note session and sRGB to OKLCH conversion each have one home', () => {
+  const tests = [...filesUnder('test', /\.js$/), ...filesUnder('lib', /\.test\.js$/)]
+  assert.deepEqual(hits(tests, /^(?:const|function) quotaError\b/).map((hit) => hit.split(':')[0]), ['test/fake-store.js'])
+  assert.deepEqual(hits(tests, /^(?:const|function) sessionOn\b/).map((hit) => hit.split(':')[0]), ['test/note-session.js'])
+  assert.deepEqual(hits(tests, /0\.4122214708/).map((hit) => hit.split(':')[0]), ['test/contrast.js'])
 })

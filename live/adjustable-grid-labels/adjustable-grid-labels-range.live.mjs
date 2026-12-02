@@ -8,7 +8,7 @@ import { installAll, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mj
 import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
-import { DIALOG, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const browser = useBrowser()
@@ -18,16 +18,10 @@ const WIDE = puzzleData({ id: 'labels-wide', rows: 9, cols: 12, boxCols: 3, give
 describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: false }, () => {
   let context, p, errors
 
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   const open = async (data, tops) => {
-    ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page, undefined, { first: 'adjustable-grid-labels.user.js' }) }))
+    ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page, undefined, { first: FILE }) }))
     await openPuzzleId(p, await puzzleIdFor(p, data))
     await settle(async () => (await readLabels(p)).top.length, tops)
   }
@@ -49,7 +43,7 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await pressCell(p, row, col)
   }
   const topIs = (want) => readUntil(async () => (await readLabels(p)).top, (got) => got.join(',') === want.join(','))
-  const savedKeys = () => p.evaluate(() => Object.keys(window.localStorage).filter((k) => /AdjustableGridLabels_(range|pick)/.test(k)).sort())
+  const storedKeys = () => p.evaluate(() => Object.keys(window.localStorage).filter((k) => /AdjustableGridLabels_(range|pick)/.test(k)).sort())
   const setLetters = async (on) => {
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
     assert.equal(await p.locator(`${DIALOG} label:has([data-setting="letters"])`).innerText(), 'Letters for the labels before 1')
@@ -75,7 +69,7 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     const read = await readLabels(p)
     assert.deepEqual([cut, read.bottom, read.left, read.right], [NUMBERS(1, 9), NUMBERS(1, 9), NUMBERS(1, 9), NUMBERS(1, 9)])
     assert.equal(await p.locator(`${MENU}`).count(), 0)
-    assert.equal((await savedKeys()).length, 2, 'the range and its index are saved')
+    assert.equal((await storedKeys()).length, 2, 'the range and its index are saved')
   })
 
   it('the range is saved per puzzle and survives a reload', async () => {
@@ -96,7 +90,7 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
   }
   const nothingSaved = async () => {
     await p.locator(PICK_LINE).waitFor({ state: 'detached' })
-    assert.deepEqual(await savedKeys(), [])
+    assert.deepEqual(await storedKeys(), [])
     assert.equal((await readLabels(p)).top.length, 12)
   }
 
@@ -141,15 +135,15 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await open(RING, 11)
     await pickCorner(2, 2)
     await pickRange([1, 1], [9, 9])
-    assert.equal((await savedKeys()).filter((k) => k.includes(PICK_PREFIX)).length, 1)
+    assert.equal((await storedKeys()).filter((k) => k.includes(PICK_PREFIX)).length, 1)
     await topIs(NUMBERS(0, 8))
     await openMenu(p)
     await p.locator(`${MENU} [data-act="reset-range"]`).click()
     await topIs(NUMBERS(-1, 9))
-    assert.equal((await savedKeys()).length, 2, 'the pick and its index stay')
+    assert.equal((await storedKeys()).length, 2, 'the pick and its index stay')
     await p.locator(`${MENU} [data-act="reset"]`).click()
     await topIs(NUMBERS(0, 10))
-    assert.deepEqual(await savedKeys(), [])
+    assert.deepEqual(await storedKeys(), [])
   })
 
   it('with letters, a range that cuts off the -1 row still shows the 0 row as B, and the corner name follows the labels as drawn', async () => {

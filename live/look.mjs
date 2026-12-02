@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
+import { parseArgs as parseFlags } from 'node:util'
 import { chromium } from 'playwright'
 import { harPath } from './cache.mjs'
 import { pickTool } from './board.mjs'
@@ -23,8 +24,8 @@ export const USAGE = `usage: npm run look -- [--scripts a,b] [--setting KEY=VALU
 at least one of --eval and --screenshot is required`
 
 const PEN_SCRIPT = 'pen-tool-extras.user.js'
-const SWITCHES = ['--keep-dialog']
-const FLAGS = ['--scripts', '--setting', '--url', '--tool', '--eval', '--screenshot', '--selector']
+const STRING = { type: 'string' }
+const FLAGS = { scripts: STRING, setting: { ...STRING, multiple: true, default: [] }, url: STRING, tool: STRING, eval: STRING, screenshot: STRING, selector: STRING, 'keep-dialog': { type: 'boolean', default: false } }
 
 const isPuzzleUrl = (text) => {
   try {
@@ -39,25 +40,18 @@ const fail = (why) => { throw new Error(`${why}\n${USAGE}`) }
 
 // The command's options from `argv`; `scriptFiles` are the file names `--scripts` may name. Throws an Error that ends with USAGE.
 export function parseArgs (argv, scriptFiles) {
-  const given = { settings: [] }
-  for (let i = 0; i < argv.length; i += 2) {
-    const flag = argv[i]
-    if (SWITCHES.includes(flag)) {
-      given.keepDialog = true
-      i -= 1
-      continue
-    }
-    if (!FLAGS.includes(flag)) fail(`unknown flag ${flag}`)
-    if (argv[i + 1] === undefined) fail(`${flag} needs a value`)
-    const value = argv[i + 1]
-    if (flag === '--setting') {
-      const at = value.indexOf('=')
-      if (at < 1) fail(`--setting wants KEY=VALUE, got ${value}`)
-      given.settings.push([value.slice(0, at), value.slice(at + 1)])
-    } else {
-      given[flag.slice(2)] = value
-    }
+  let given
+  try {
+    given = parseFlags({ args: argv, options: FLAGS }).values
+  } catch (e) {
+    fail(e.message)
   }
+  const settings = given.setting.map((value) => {
+    const at = value.indexOf('=')
+    if (at < 1) fail(`--setting wants KEY=VALUE, got ${value}`)
+    return [value.slice(0, at), value.slice(at + 1)]
+  })
+  const keepDialog = given['keep-dialog']
   const names = given.scripts === undefined ? undefined : given.scripts.split(',')
   const wanted = names?.map((name) => {
     const file = name.endsWith('.user.js') ? name : `${name}.user.js`
@@ -66,17 +60,17 @@ export function parseArgs (argv, scriptFiles) {
   }) ?? scriptFiles
   if (given.eval === undefined && given.screenshot === undefined) fail('nothing to do')
   if (given.selector !== undefined && given.screenshot === undefined) fail('--selector crops a --screenshot')
-  if (given.keepDialog && given.screenshot === undefined) fail('--keep-dialog changes a --screenshot')
+  if (keepDialog && given.screenshot === undefined) fail('--keep-dialog changes a --screenshot')
   if (given.url !== undefined && !isPuzzleUrl(given.url)) fail(`--url wants a SudokuPad puzzle URL (https://sudokupad.app/<puzzle> or https://sudokupad.app/?puzzleid=<puzzle>), got ${given.url}`)
   const tool = given.tool ?? 'normal'
   if (tool === 'pen' && !wanted.includes(PEN_SCRIPT)) fail(`--tool pen needs ${PEN_SCRIPT}, which turns the pen tool on`)
   return {
     scripts: scriptFiles.filter((file) => wanted.includes(file)),
-    settings: given.settings,
+    settings,
     eval: given.eval,
     screenshot: given.screenshot,
     selector: given.selector,
-    keepDialog: given.keepDialog ?? false,
+    keepDialog,
     url: given.url,
     tool
   }
@@ -84,7 +78,7 @@ export function parseArgs (argv, scriptFiles) {
 
 // Plants each setting under the key SudokuPad's own storage gives it, before the page's scripts run, and hands back the page's
 // `errors` (the skip lines and uncaught page errors `openWith` collects) the moment it exists, so a run that fails still prints them.
-const seedWith = (settings, onErrors) => async (p, errors) => {
+const plantSettings = (settings, onErrors) => async (p, errors) => {
   onErrors(errors)
   await p.addInitScript((entries) => {
     for (const [key, value] of entries) window.localStorage.setItem('svencodes_' + key, value)
@@ -92,7 +86,7 @@ const seedWith = (settings, onErrors) => async (p, errors) => {
 }
 
 // What `look` hands `openWith`: the settings it plants, and the puzzle URL when one is given.
-export const openOptions = (options, onErrors) => ({ seed: seedWith(options.settings, onErrors), url: options.url })
+export const openOptions = (options, onErrors) => ({ seed: plantSettings(options.settings, onErrors), url: options.url })
 
 // Replaying is `look`'s whole job when no URL is given, so it asks for LIVE_OFFLINE=1 and drops LIVE_REFRESH: the watch
 // sets LIVE_REFRESH=1 for every live file and a child inherits it, which `modeFor` reads as a contradiction (#1315).

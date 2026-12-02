@@ -12,19 +12,18 @@ import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.m
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
-import { expectedLabels, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, expectedLabels, FILE as GRID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
 const LINE_MODE_BUTTON = '.pen-tool-extras-mode'
 const PEN = 'pen-tool-extras.user.js'
-const GRID = 'adjustable-grid-labels.user.js'
 const browser = useBrowser()
 
 const expectedFor = ([row, col], rows = 11, cols = 11) => expectedLabels({ rows, cols, r1c1: [row, col] })
 const sidesNow = async (p) => sidesOf(await readLabels(p))
 const labelsAre = (p, want) => settle(() => sidesNow(p), want)
-const savedKeys = (p) => p.evaluate(() => Object.keys(window.localStorage).filter((k) => /AdjustableGridLabels_pick/.test(k)).sort())
+const storedKeys = (p) => p.evaluate(() => Object.keys(window.localStorage).filter((k) => /AdjustableGridLabels_pick/.test(k)).sort())
 const startPick = async (p) => {
   await openMenu(p)
   await p.locator(`${MENU} [data-act="pick"]`).click()
@@ -46,13 +45,7 @@ const timersRun = (p) => p.evaluate(() => new Promise((resolve) => setTimeout(re
 describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: false }, () => {
   let context, p, errors
 
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   // Every script is installed at idle, `first` ahead of the rest; `patch` and `expectedSkips` plant a break, as `installAll` and `openPage` take them.
   const open = async (data, { first = GRID, patch, expectedSkips } = {}) => {
@@ -77,7 +70,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.equal(await p.locator(PICKING).count(), 0, 'the mark is gone')
     assert.notEqual(await cursorOnBoard(p), 'crosshair')
     assert.equal(await claimed(p), false, 'the shared marker is released')
-    assert.deepEqual((await savedKeys(p)).length, 2, 'the pick and the index are saved')
+    assert.deepEqual((await storedKeys(p)).length, 2, 'the pick and the index are saved')
   })
 
   it('the pick survives a reload and a visit to another puzzle and back; another puzzle has none', async () => {
@@ -104,7 +97,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await openMenu(p)
     await p.locator(`${MENU} [data-act="reset"]`).click()
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
-    assert.deepEqual(await savedKeys(p), [], 'no saved row and no index entry')
+    assert.deepEqual(await storedKeys(p), [], 'no saved row and no index entry')
   })
 
   it('Escape ends pick mode with the labels and the saved value unchanged', async () => {
@@ -114,7 +107,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await pickModeEnded(p)
     assert.equal(await p.locator(PICKING).count(), 0)
     assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
-    assert.deepEqual(await savedKeys(p), [])
+    assert.deepEqual(await storedKeys(p), [])
   })
 
   it('a key other than Escape leaves pick mode on, and the next press on a cell picks it', async () => {
@@ -138,7 +131,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await pickModeEnded(p)
     assert.equal(await claimed(p), false, 'the shared marker is released')
     assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
-    assert.deepEqual(await savedKeys(p), [])
+    assert.deepEqual(await storedKeys(p), [])
     assert.deepEqual(await penEntries(p), pens)
     assert.equal(await board(p), before)
     assert.equal(await undoDepth(p), depth)
@@ -168,7 +161,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await p.mouse.click(600, 880)
     await pickModeEnded(p)
     assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
-    assert.deepEqual(await savedKeys(p), [])
+    assert.deepEqual(await storedKeys(p), [])
     assert.equal(await board(p), before)
     assert.equal(await undoDepth(p), depth)
     // Pick mode is over: the next press on a cell is SudokuPad's again and selects it.
@@ -259,7 +252,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await pickModeEnded(p)
     assert.equal(await claimed(p), false, 'the shared marker is released')
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
-    assert.deepEqual(await savedKeys(p), [])
+    assert.deepEqual(await storedKeys(p), [])
   })
 
   it('Pick and Reset are off in the menu while the saved Show labels is off', async () => {

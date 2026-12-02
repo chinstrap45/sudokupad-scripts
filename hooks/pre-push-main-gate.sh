@@ -15,6 +15,7 @@ while read -r _ local_sha remote_ref _; do
 done
 [ -n "$gate" ] || exit 0
 git diff --quiet HEAD || { echo "main-push gate: tracked files differ from HEAD; commit or revert them so the tests read what is pushed" >&2; exit 1; }
+# Word splitting is wanted: rev-parse prints one variable name per line and unset takes each as an argument.
 # shellcheck disable=SC2046
 unset $(git rev-parse --local-env-vars)
 npm test || { echo "main-push gate: npm test failed; the push to main is refused" >&2; exit 1; }

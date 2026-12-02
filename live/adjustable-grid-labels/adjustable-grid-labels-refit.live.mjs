@@ -7,9 +7,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { MODES } from '../page.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { GROUP_ID } from './adjustable-grid-labels-fixtures.mjs'
+import { FILE, GROUP_ID } from './adjustable-grid-labels-fixtures.mjs'
 
-const FILE = 'adjustable-grid-labels.user.js'
 const DARK_PAGE = 'dark-page.user.js'
 const browser = useBrowser()
 

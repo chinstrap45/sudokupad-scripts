@@ -1,5 +1,5 @@
 // A touch screen stays untested.
-/* global Framework, ToolPen, Image, TouchEvent, getComputedStyle */
+/* global Framework, ToolPen, TouchEvent, getComputedStyle */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
@@ -10,6 +10,7 @@ import { slideTo } from '../slider.mjs'
 import { useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
 import { openExtrasEditor } from '../scripts.mjs'
+import { decode } from '../pixels.mjs'
 
 const THICKNESS_KEY = 'PenColor_thickness'
 const SLIDERS_KEY = 'PenColor_sliders'
@@ -176,21 +177,10 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.deepEqual(await p.locator('.pen-tool-extras-slider').evaluateAll((els) => els.map((e) => e.title)), ['Thickness', 'Opacity'])
     // The tracks are shadow parts getComputedStyle cannot read, so the rendered pixels are: how dark the track is near each end.
     const ink = async (selector) => {
-      const shot = (await p.locator(selector).screenshot()).toString('base64')
-      return p.evaluate(async (b64) => {
-        const img = new Image()
-        img.src = `data:image/png;base64,${b64}`
-        await img.decode()
-        const canvas = document.createElement('canvas')
-        canvas.width = img.width
-        canvas.height = img.height
-        const g = canvas.getContext('2d')
-        g.drawImage(img, 0, 0)
-        const data = g.getImageData(0, 0, img.width, img.height).data
-        const dark = (x0, x1) => { let sum = 0; for (let x = x0; x < x1; x++) for (let y = 0; y < img.height; y++) sum += 255 - data[(y * img.width + x) * 4 + 1]; return sum }
-        const edge = Math.floor(img.width * 0.08)
-        return [dark(0, edge), dark(img.width - edge, img.width)]
-      }, shot)
+      const { width, height, data } = await decode(p, await p.locator(selector).screenshot())
+      const dark = (x0, x1) => { let sum = 0; for (let x = x0; x < x1; x++) for (let y = 0; y < height; y++) sum += 255 - data[(y * width + x) * 4 + 1]; return sum }
+      const edge = Math.floor(width * 0.08)
+      return [dark(0, edge), dark(width - edge, width)]
     }
     const [thinEnd, thickEnd] = await ink(THICKNESS)
     assert.equal(thickEnd > thinEnd * 2, true, `the wedge is thicker at the right: ${thinEnd} -> ${thickEnd}`)

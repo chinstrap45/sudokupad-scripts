@@ -53,18 +53,18 @@ describe('reachOf', () => {
     assert.deepEqual([...reach.get('live/a.live.mjs')].sort(), ['b.user.js', 'deep/y.js', 'deep/z.mjs', 'live/a.live.mjs', 'live/data.txt', 'live/lib/x.mjs', 'live/table.mjs', 'own.user.js'])
   })
 
-  it('follows a bare script name in a helper inside the test\'s own script folder, and not one in another script\'s folder or in a shared file such as sync-lib.js', () => {
+  it('follows a bare script name in a helper inside the test\'s own script folder, and not one in another script\'s folder or in a shared file such as script-registry.js', () => {
     const tree = {
-      'live/one/t.live.mjs': "import './helper.mjs'\nimport '../other/helper.mjs'\nimport '../../sync-lib.js'",
+      'live/one/t.live.mjs': "import './helper.mjs'\nimport '../other/helper.mjs'\nimport '../../script-registry.js'",
       'live/one/helper.mjs': "scriptSource('mine.user.js')",
       'live/other/helper.mjs': "scriptSource('theirs.user.js')",
-      'sync-lib.js': "const all = ['listed.user.js']",
+      'script-registry.js': "const all = ['listed.user.js']",
       'mine.user.js': '',
       'theirs.user.js': '',
       'listed.user.js': ''
     }
     const got = reachOf(['live/one/t.live.mjs'], (path) => tree[path] ?? null).get('live/one/t.live.mjs')
-    assert.deepEqual([...got].sort(), ['live/one/helper.mjs', 'live/one/t.live.mjs', 'live/other/helper.mjs', 'mine.user.js', 'sync-lib.js'])
+    assert.deepEqual([...got].sort(), ['live/one/helper.mjs', 'live/one/t.live.mjs', 'live/other/helper.mjs', 'mine.user.js', 'script-registry.js'])
   })
 
   it('reads no further into a script or a data file, though each names a file that exists, and ends on a loop', () => {
@@ -122,7 +122,7 @@ describe('selectLiveFiles', () => {
   const liveFiles = ['live/startup.live.mjs', 'live/pen-tool-extras/pen.live.mjs', 'live/pen-tool-extras/pen-two.live.mjs', 'live/dark-page/dark.live.mjs', 'live/site-slideshow.live.mjs', 'live/logic-masters-puzzle-preview/lm.live.mjs']
   const reach = new Map(liveFiles.map((f) => [f, new Set(['live/session.mjs'])]))
   reach.get('live/dark-page/dark.live.mjs').add('live/dark-page/dark-fixtures.mjs')
-  reach.get('live/startup.live.mjs').add('sync-lib.js')
+  reach.get('live/startup.live.mjs').add('script-registry.js')
   const scripts = ['pen-tool-extras.user.js', 'dark-page.user.js']
   const select = (...changed) => selectLiveFiles({ changed, liveFiles, reach, scripts })
 
@@ -150,7 +150,7 @@ describe('selectLiveFiles', () => {
   it('selects the live files whose references reach a changed helper, however deep', () => {
     assert.deepEqual(select('live/dark-page/dark-fixtures.mjs').files, ['live/dark-page/dark.live.mjs'])
     assert.deepEqual(select('live/session.mjs').files, [...liveFiles].sort())
-    assert.deepEqual(select('sync-lib.js').files, ['live/startup.live.mjs'])
+    assert.deepEqual(select('script-registry.js').files, ['live/startup.live.mjs'])
   })
 
   it('selects only the top-level live files for a change to a script table, though every live file reaches it', () => {
@@ -177,7 +177,7 @@ describe('selectLiveFiles', () => {
   })
 
   it('places a path no live test reads as touching none: docs, tests, workflows, a helper no live file loads, lib/', () => {
-    for (const p of ['docs/a/b.png', 'README.md', 'test/x.test.js', '.github/workflows/ci.yml', 'live/watch.mjs', 'live/fuzz/run.mjs', 'live/changed.test.mjs', 'lib/settings.js', 'lib/settings.test.js', 'sync-slides.js']) {
+    for (const p of ['docs/a/b.png', 'README.md', 'test/x.test.js', '.github/workflows/ci.yml', 'sync-lib.js', 'live/watch.mjs', 'live/fuzz/run.mjs', 'live/changed.test.mjs', 'lib/settings.js', 'lib/settings.test.js', 'sync-slides.js', 'hooks/pre-push-main-gate.sh', 'perf-baseline.json', 'site-pages.js']) {
       assert.deepEqual(select(p), { files: [], widenedBy: null }, p)
     }
   })
@@ -261,8 +261,12 @@ describe('the real tree', () => {
     assert.equal(pick('logic-masters-list-tools.user.js').files.length, 1)
   })
 
-  it('selects, for a changed sync-lib.js, every live file that imports session.mjs, which requires it', () => {
-    const { files } = pick('sync-lib.js')
+  it('selects nothing for a changed sync-lib.js, which no live file loads', () => {
+    assert.deepEqual(pick('sync-lib.js'), { files: [], widenedBy: null, total: liveFilesIn().length })
+  })
+
+  it('selects, for a changed script-registry.js, every live file that imports session.mjs, which requires it', () => {
+    const { files } = pick('script-registry.js')
     const naming = liveFilesIn().filter((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('session.mjs'))
     assert.ok(naming.length > 20)
     assert.deepEqual(naming.filter((f) => !files.includes(f)), [])

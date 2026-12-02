@@ -33,6 +33,8 @@ works out what is under a still pointer late, so no live test pins that hover.
 
 ## The change
 
+Since #1378 this rule is part of `live/fuzz/reach.mjs`, tested in `reach.test.mjs`; `act-where-it-is.mjs` is gone. What follows is the change as it was made.
+
 `live/fuzz/act-where-it-is.mjs`: a hover or a press whose result does not show is made again where the target is now, but only
 when its box changed since the act's read. A target that stayed put and showed nothing gets the full wait it had before (2 s for a
 rules-pane corner or f+ button, 30 s for the pen dialog), so a real bug in a script still fails the run. Used for the rules-box

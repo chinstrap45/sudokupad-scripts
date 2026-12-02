@@ -22,12 +22,12 @@
 //   env.useArrowPen(color)                   opens the pen tool, turns it to the arrow lines page (page 3) and picks its pen color 1 to 9
 //   env.placeNote(text, i)                   a note with `text` at cell `i`, finished with Escape
 //   env.noteCentre() -> [x, y] | null        the middle of the first note drawn
-//   env.profileEditor(edits, save, fromMenu) opens Color by Digit's settings dialog (from the pad menu's Edit profiles when `fromMenu`, else from the settings), makes each edit (`[op, ...numbers]`, `PROFILE_EDITS`) and presses Save or Cancel
+//   env.profileEditor(edits, save, fromMenu) opens Color by Digit's settings dialog (from the pad menu's Edit profiles when `fromMenu`, else from the settings), makes each edit (`[op, ...numbers]`, `PROFILE_EDIT_WORDS`) and presses Save or Cancel
 //   env.holdColorMode(drift)                 holds the left button on the Color by Digit button: until its menu opens, then lets go and presses Escape; or, with `drift`, moves off the button past the hold's slop, waits out the hold, lets go and checks no menu opened
 //   env.pickProfile(i)                       picks profile `i` (counted from 0, wrapped to the profiles there are) from the pad button's menu
 //   env.restartPuzzle()                      restarts the puzzle, as SudokuPad's own Restart does
 //   env.noteHandle(corner) -> [x, y] | null  the middle of the resize handle at `corner` (0 to 3) of the one note selected; null when the page shows no four handles
-//   env.visibleHandlePoint(corner) -> [x, y] | null  the middle of the part of the resize handle at `corner` that lies inside the browser window, where a player can press it; null when none does
+//   env.visibleHandlePoint(corner) -> [x, y] | null  the point nearest the middle of the resize handle's part in the browser window that nothing covers, where a player can press it; null when the handle at `corner` is past the window's edge or covered whole
 //   env.checkBoxPoint() -> [x, y] | null     the middle of the first check box drawn in a note
 //   env.clearNotes(ok)                       presses Text Anywhere's Clear all button, and answers the question it asks (when a note is selected it asks none) with OK or Cancel
 //   env.holdFor(ms)                          lets `ms` of the page's time pass while a key stays down
@@ -53,7 +53,7 @@
 //   env.noteColorPreset(pick, save)          opens Text Anywhere's dialog, picks the Text color preset at position `pick` (wrapped to the pulldown's options), and presses Save or Cancel
 //   env.noteDialogFromMenu(save)             opens Text Anywhere's dialog from SudokuPad's settings menu, and presses Save or Cancel
 //   env.penDialogFromSettingsButton(save)    opens Pen Tool Extras' dialog from the pen panel's settings button, and presses Save or Cancel
-//   env.penShowBoxes({ thickness, opacity }, save)   sets the boxes that show or hide the pen panel's two sliders in Pen Tool Extras' dialog, and presses Save or Cancel
+//   env.penSliderBoxes({ thickness, opacity }, save)   sets the boxes that show or hide the pen panel's two sliders in Pen Tool Extras' dialog, and presses Save or Cancel
 //   env.penSwatchEdit(pick, pen, hex, save)  opens Pen Tool Extras' dialog, picks color preset `pick` and sets the swatch of pen `pen` to `hex` in it, and presses Save or Cancel
 import { createRequire } from 'node:module'
 import fc from 'fast-check'
@@ -62,7 +62,7 @@ import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 const require = createRequire(import.meta.url)
 const { THICKNESS, DASH, ARROW_SPACING } = require('../../pen-tool-extras.user.js')
 const { BOX_LINES, BOX_PRESETS, CORNERS, HELD_REPEAT_MS, SPEED_WINDOW_MS } = require('../../text-anywhere.user.js')
-const { scriptFiles } = require('../../sync-lib.js')
+const { scriptFiles } = require('../../script-registry.js')
 
 const scriptFile = (name) => `${name}.user.js`
 export const scriptName = (file) => file.replace(/\.user\.js$/, '')
@@ -155,13 +155,52 @@ export const MARK_BOXES = ['x', 'directions', 'circle', 'cornerX', 'cornerCircle
 const MARK_SIDES = 8
 const MAX_LINE_MODE_PRESSES = 3
 const COLOR_PRESET_PICKS = 6
-const PEN_EDIT_ENDS = 5
-const NOTE_EDIT_ENDS = 4
 // Longer than the pointer's speed window and the slack on top of it (`SETTLE_SLACK_MS` of text-anywhere.user.js, 20, which it does not export): the settle timer has gone off.
 export const NOTE_SETTLE_MS = SPEED_WINDOW_MS + 20 + 80
 
 const NOTE_DRAG = [70, 40]
 const ownColor = (rgb) => `#${rgb.toString(16).padStart(6, '0')}`
+
+// The entry a drawn choice names. A choice with no entry is a mistake in a table or a hand-written step: it throws, so the fuzz never reports a step it did not do.
+export function choiceIn (table, choice, what) {
+  if (!Object.hasOwn(table, choice)) throw new Error(`no ${what} "${choice}"`)
+  return table[choice]
+}
+
+// The ways a color edit ends once the hold has opened the pickers, each with its step's words and what it does. A seed draws an ending by its place, so a new one goes at the end of `PEN_ENDS`
+// or `NOTE_ENDS`, never in this list: the pen's own ending comes after it and would move.
+const colorEditEnds = (setPicker) => [
+  { words: () => 'press Escape', run: (env) => env.page.keyboard.press('Escape') },
+  {
+    words: ({ rgb }) => `recolor it to ${ownColor(rgb)} and press Escape`,
+    run: async (env, { c, rgb }) => {
+      await env[setPicker](c, ownColor(rgb))
+      await env.page.keyboard.press('Escape')
+    }
+  },
+  { words: ({ a }, at) => `click ${at(a)}`, run: async (env, { a }) => env.page.mouse.click(...await env.cellPoint(a)) },
+  { words: ({ key }) => `press ${key}`, run: (env, { key }) => env.page.keyboard.press(key) }
+]
+const PEN_ENDS = [...colorEditEnds('setPenPicker'), { words: () => 'turn the pen page', run: (env) => env.turnPenPage() }]
+const NOTE_ENDS = colorEditEnds('setNotePicker')
+
+// The words of each edit of the profiles dialog (`[op, ...numbers]`), by its op; `PROFILE_EDITS` of fuzz.mjs makes them on the page.
+export const PROFILE_EDIT_WORDS = {
+  new: () => 'new profile',
+  rename: (a) => `rename to ${PROFILE_NAMES[a]}`,
+  delete: (a) => `delete profile ${a}`,
+  move: (a, b) => `move profile ${a} to ${b}`,
+  select: (a) => `select profile ${a}`,
+  paint: (a, b) => `paint digit ${DIGITS[a]} with swatch ${b}`,
+  'cell profile': (a) => `cell profile ${a}`,
+  'digit profile': (a) => `digit profile ${a}`,
+  'swatch key': (a, b) => `press ${SWATCH_KEYS[b]} on swatch ${a}`,
+  'digit key': (a, b) => `press ${DIGIT_KEYS[b]} on digit ${DIGITS[a]}`,
+  'row key': (a, b) => `press ${ROW_KEYS[b]} on profile row ${a}`,
+  'paint drag': (a, b, c) => `drag from digit ${DIGITS[a]} to digit ${DIGITS[b]} with swatch ${c}`,
+  'clear all': () => 'Clear all'
+}
+const profileEditWords = ([op, ...numbers]) => choiceIn(PROFILE_EDIT_WORDS, op, 'profile edit')(...numbers)
 const OUTSIDE = [-5, -5]
 
 // The kinds. `arg(puzzle)` is the arbitrary of an action's numbers (the puzzle's targets and digit keys, `puzzle-set.mjs`); `label(arg, at)` its readable step
@@ -188,21 +227,6 @@ function buildKinds () {
     fc.tuple(fc.constant('paint drag'), fc.nat(DIGITS.length - 1), fc.nat(DIGITS.length - 1), fc.nat(PROFILE_BRUSHES - 1)),
     fc.constant(['clear all'])
   )
-  const profileEditWords = ([op, a, b, c]) => ({
-    new: () => 'new profile',
-    rename: () => `rename to ${PROFILE_NAMES[a]}`,
-    delete: () => `delete profile ${a}`,
-    move: () => `move profile ${a} to ${b}`,
-    select: () => `select profile ${a}`,
-    paint: () => `paint digit ${DIGITS[a]} with swatch ${b}`,
-    'cell profile': () => `cell profile ${a}`,
-    'digit profile': () => `digit profile ${a}`,
-    'swatch key': () => `press ${SWATCH_KEYS[b]} on swatch ${a}`,
-    'digit key': () => `press ${DIGIT_KEYS[b]} on digit ${DIGITS[a]}`,
-    'row key': () => `press ${ROW_KEYS[b]} on profile row ${a}`,
-    'paint drag': () => `drag from digit ${DIGITS[a]} to digit ${DIGITS[b]} with swatch ${c}`,
-    'clear all': () => 'Clear all'
-  })[op]()
   const note = (puzzle) => fc.tuple(fc.nat(NOTE_TEXTS.length - 1), cell(puzzle))
 
   // A pen drag from cell `a` to cell `b` with the left button still down.
@@ -464,16 +488,13 @@ function buildKinds () {
       start: false,
       stroke: false,
       weight: 2,
-      arg: (puzzle) => fc.tuple(color, fc.nat(PEN_EDIT_ENDS - 1), fc.integer({ min: 0, max: 0xffffff }), cell(puzzle), toolKey),
-      label: ([c, end, rgb, a, key], at) => `hold pen color ${c} to edit its color then ${['press Escape', `recolor it to ${ownColor(rgb)} and press Escape`, `click ${at(a)}`, `press ${key}`, 'turn the pen page'][end]}`,
+      arg: (puzzle) => fc.tuple(color, fc.nat(PEN_ENDS.length - 1), fc.integer({ min: 0, max: 0xffffff }), cell(puzzle), toolKey),
+      label: ([c, end, rgb, a, key], at) => `hold pen color ${c} to edit its color then ${choiceIn(PEN_ENDS, end, 'pen color edit ending').words({ rgb, a, key }, at)}`,
       run: async (env, [c, end, rgb, a, key]) => {
+        const ending = choiceIn(PEN_ENDS, end, 'pen color edit ending')
         await env.usePen(c)
         await env.holdPenColor(c)
-        if (end === 1) await env.setPenPicker(c, ownColor(rgb))
-        if (end === 2) await env.page.mouse.click(...await env.cellPoint(a))
-        else if (end === 3) await env.page.keyboard.press(key)
-        else if (end === 4) await env.turnPenPage()
-        else await env.page.keyboard.press('Escape')
+        await ending.run(env, { c, rgb, a, key })
       }
     },
     {
@@ -843,14 +864,12 @@ function buildKinds () {
       stroke: false,
       weight: 2,
       // The hold of `pen color edit` on Text Anywhere's own text colors; its pickers end on Escape, a press outside the panel or a tool key.
-      arg: (puzzle) => fc.tuple(color, fc.nat(NOTE_EDIT_ENDS - 1), fc.integer({ min: 0, max: 0xffffff }), cell(puzzle), toolKey),
-      label: ([c, end, rgb, a, key], at) => `hold text color ${c} to edit its color then ${['press Escape', `recolor it to ${ownColor(rgb)} and press Escape`, `click ${at(a)}`, `press ${key}`][end]}`,
+      arg: (puzzle) => fc.tuple(color, fc.nat(NOTE_ENDS.length - 1), fc.integer({ min: 0, max: 0xffffff }), cell(puzzle), toolKey),
+      label: ([c, end, rgb, a, key], at) => `hold text color ${c} to edit its color then ${choiceIn(NOTE_ENDS, end, 'note color edit ending').words({ rgb, a, key }, at)}`,
       run: async (env, [c, end, rgb, a, key]) => {
+        const ending = choiceIn(NOTE_ENDS, end, 'note color edit ending')
         await env.holdNoteColor(c)
-        if (end === 1) await env.setNotePicker(c, ownColor(rgb))
-        if (end === 2) await env.page.mouse.click(...await env.cellPoint(a))
-        else if (end === 3) await env.page.keyboard.press(key)
-        else await env.page.keyboard.press('Escape')
+        await ending.run(env, { c, rgb, a, key })
       }
     },
     {
@@ -939,7 +958,7 @@ function buildKinds () {
         await env.page.mouse.up()
         // The note stays selected or open after its drag, so its handle is still there: a missing one is a failure, not a step to skip.
         if (!await env.noteHandle(corner)) throw new Error(`corner ${corner}'s handle is gone after its drag`)
-        // A handle wholly past the window's edge cannot be double-clicked by a player, and the page's pointer events there reach the note under it and open it for typing.
+        // A handle wholly past the window's edge or covered whole cannot be double-clicked by a player, and the page's pointer events there reach the note under it and open it for typing.
         const visible = await env.visibleHandlePoint(corner)
         if (visible) await env.page.mouse.dblclick(...visible)
         if (open) await env.finishNote()
@@ -1203,7 +1222,7 @@ function buildKinds () {
       run: (env, save) => env.penDialogFromSettingsButton(save)
     },
     {
-      kind: 'pen show boxes',
+      kind: 'pen slider boxes',
       group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
@@ -1211,7 +1230,7 @@ function buildKinds () {
       weight: 1,
       arg: () => fc.tuple(fc.boolean(), fc.boolean(), fc.boolean()),
       label: ([thickness, opacity, save]) => `Pen Tool Extras dialog: Thickness slider ${thickness ? 'shown' : 'hidden'} Opacity slider ${opacity ? 'shown' : 'hidden'} ${save ? 'Save' : 'Cancel'}`,
-      run: (env, [thickness, opacity, save]) => env.penShowBoxes({ thickness, opacity }, save)
+      run: (env, [thickness, opacity, save]) => env.penSliderBoxes({ thickness, opacity }, save)
     },
     {
       kind: 'pen swatch edit',

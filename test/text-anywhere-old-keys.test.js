@@ -7,7 +7,7 @@ const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { fakeStore } = require('./fake-store.js')
-const { guardId } = require('../sync-lib.js')
+const { guardId } = require('../script-registry.js')
 const ta = require('../text-anywhere.user.js')
 
 const SCRIPT = 'text-anywhere.user.js'

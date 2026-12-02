@@ -107,7 +107,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['rich note', [4, 1]], ['pen page', null]] })
   })
 
-  // #1068: the page moves a button between the harness's read of its box and its press; the press is made again where the button is now.
+  // #1068: the page moves a button between the harness's read of its place and its press; the press goes where the button is now.
   const moveOnFirstMouseMove = (page, selector, style) => page.evaluate(([sel, css]) => {
     const move = () => {
       const el = document.querySelector(sel)
@@ -118,7 +118,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     window.addEventListener('mousemove', move, true)
   }, [selector, style])
 
-  it('a press on the pen panel\'s settings button is made again where the button moved to (#1068)', async () => {
+  it('a press on the pen panel\'s settings button goes where the button moved to (#1068)', async () => {
     const target = await openTarget(browser(), puzzleByName('recorded 9x9'), {})
     try {
       await moveOnFirstMouseMove(target.env.page, '.pen-tool-extras-settings', { position: 'relative', left: '-400px' })
@@ -650,13 +650,13 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
       assert.deepEqual(await afterSteps(puzzle, [['note color preset', [0, false]]], colors), [null])
     })
 
-    it('Pen Tool Extras\' Show boxes are saved each for its own slider on Save and not on Cancel, and a slider hidden there is skipped by the slider actions', async () => {
+    it('Pen Tool Extras\' slider boxes are saved each for its own slider on Save and not on Cancel, and a slider hidden there is skipped by the slider actions', async () => {
       const sliders = data('PenColor_sliders')
-      assert.deepEqual(await afterSteps(puzzle, [['pen show boxes', [false, true, true]]], sliders), [{ thickness: false, opacity: true }])
-      assert.deepEqual(await afterSteps(puzzle, [['pen show boxes', [true, false, true]]], sliders), [{ thickness: true, opacity: false }])
-      assert.deepEqual(await afterSteps(puzzle, [['pen show boxes', [false, true, false]]], sliders), [null], 'Cancel saved none')
+      assert.deepEqual(await afterSteps(puzzle, [['pen slider boxes', [false, true, true]]], sliders), [{ thickness: false, opacity: true }])
+      assert.deepEqual(await afterSteps(puzzle, [['pen slider boxes', [true, false, true]]], sliders), [{ thickness: true, opacity: false }])
+      assert.deepEqual(await afterSteps(puzzle, [['pen slider boxes', [false, true, false]]], sliders), [null], 'Cancel saved none')
       // The list the correctness review found failing: a hidden slider is no lost control.
-      await fuzzScripted({ browser: browser(), puzzle, steps: [['pen show boxes', [false, true]], ['slider drag', [0, 5, 5]], ['slider drag', [1, 0, 10]], ['slider keys', [0, 1, 2]], ['slider keys', [1, 1, 2]]] })
+      await fuzzScripted({ browser: browser(), puzzle, steps: [['pen slider boxes', [false, true]], ['slider drag', [0, 5, 5]], ['slider drag', [1, 0, 10]], ['slider keys', [0, 1, 2]], ['slider keys', [1, 1, 2]]] })
     })
 
     it('a swatch edit after a preset is saved for its pen on Save, and Cancel drops the preset and the swatch together', async () => {

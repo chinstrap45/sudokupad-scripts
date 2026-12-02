@@ -4,7 +4,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { buttonIds, pickTextAnywhere, TOOL_KEYS, texts as noteTexts, tool } from './text-anywhere/text-anywhere-fixtures.mjs'
-import { seedOddEvenCells } from './color-by-digit/color-by-digit-fixtures.mjs'
+import { plantOddEvenCells } from './color-by-digit/color-by-digit-fixtures.mjs'
 import { openWith, SCRIPT_FILES, useBrowser } from './session.mjs'
 import { cellCentre, clickCell, mouseDrag, pickTool, placeNote } from './board.mjs'
 import { goToPenPage, openPenTool, PAGE_ONE, PAGE_THREE, PAGE_TWO, penStrings } from './pen.mjs'
@@ -21,7 +21,7 @@ const KEY_SWITCHES_MS = 700
 const browser = useBrowser()
 
 async function openSolver (files) {
-  const opened = await openWith(browser(), files, { seed: seedOddEvenCells })
+  const opened = await openWith(browser(), files, { seed: plantOddEvenCells })
   await opened.p.evaluate(() => { Framework.setSetting('toolpen', true); Framework.setSetting('toolreplay', true) })
   await opened.p.locator('#control-pen').waitFor({ state: 'visible' })
   await opened.p.locator(REPLAY_BUTTON).waitFor({ state: 'visible' })

@@ -2,6 +2,7 @@
 /* global Framework */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { captureConsoleErrors, collectWarnings } from '../page.mjs'
 import { gridPoint, undoAll } from '../board.mjs'
@@ -347,7 +348,7 @@ describe('the pulldown is missing at one look of the panel check only', { concur
       parent.prepend(box)
     }, PANEL_CHECK_MS * 1.5)
     // Past the second look; the check is that nothing is skipped, so this one is a sleep.
-    await new Promise((resolve) => setTimeout(resolve, PANEL_CHECK_MS * 2))
+    await sleep(PANEL_CHECK_MS * 2)
     assert.deepEqual(warned, [])
     assert.equal(await p.locator(PAGE_BUTTON).count(), 1)
     assert.equal(await dialogLineOf(p), NOTHING_OFF)

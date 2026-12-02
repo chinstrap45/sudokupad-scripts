@@ -4,6 +4,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { closeDialogWith } from '../settings.mjs'
 import { settle, stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
+import { menuPrevented } from '../input.mjs'
 import { boxOpen, finishNote, gridPoint } from '../board.mjs'
 
 const { DIALOG, TEXT_BOX, TEXTS } = textAnywhere
@@ -94,19 +95,10 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
   })
 
   it('a right click beside the board has its menu suppressed, and one on a control keeps it', async () => {
-    // The listener is added last, so it runs after every listener the page and the script added.
-    const menuPrevented = async (point) => {
-      await read(() => {
-        window.__menuPrevented = []
-        window.addEventListener('contextmenu', (e) => window.__menuPrevented.push(e.defaultPrevented), { once: true })
-      })
-      await p.mouse.click(...point, { button: 'right' })
-      return read(() => window.__menuPrevented)
-    }
     const undo = await p.locator('#control-undo').boundingBox()
     const { below } = await blankPoints()
-    assert.deepEqual(await menuPrevented([below[0] + 60, below[1]]), [true], 'beside the board')
-    assert.deepEqual(await menuPrevented([undo.x + undo.width / 2, undo.y + undo.height / 2]), [false], 'on the undo button')
+    assert.deepEqual(await menuPrevented(p, [below[0] + 60, below[1]]), [true], 'beside the board')
+    assert.deepEqual(await menuPrevented(p, [undo.x + undo.width / 2, undo.y + undo.height / 2]), [false], 'on the undo button')
   })
 
   it('an open dialog is drawn over the notes', async () => {
@@ -209,7 +201,7 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     await typeAt((await blankPoints()).right, 'N')
     await p.mouse.click(...await noteMiddle('N'))
     const before = (await savedNote('N')).fixed
-    const handle = await p.locator('#text-anywhere-layer .text-anywhere-resize').last().boundingBox()
+    const handle = await p.locator(textAnywhere.HANDLES).last().boundingBox()
     const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2]
     const innerWidth = await read(() => window.innerWidth)
     assert.equal(x + 150 > innerWidth - 10, true, `the drag's end ${x + 150} is past the window's edge ${innerWidth}`)

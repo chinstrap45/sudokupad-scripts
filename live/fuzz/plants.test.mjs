@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { applyPlant, PLANTS, plantById, plantPatch } from './plants.mjs'
 import { scriptSource } from '../session.mjs'
 import { mutantsOf } from './mutants.mjs'
-import { scriptFiles } from '../../sync-lib.js'
+import { scriptFiles } from '../../script-registry.js'
 
 const occurrences = (text, find) => text.split(find).length - 1
 

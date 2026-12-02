@@ -8,7 +8,7 @@ import { installAll, loadInPlace, openPuzzleId, puzzleData, puzzleIdFor } from '
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { DIALOG, LABELS, PLAIN } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, LABELS, PLAIN } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
@@ -40,13 +40,7 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
   let context, p, errors
 
   beforeEach(async () => { ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page) })) })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   const open = async () => openPuzzleId(p, await puzzleIdFor(p, PLAIN))
 
