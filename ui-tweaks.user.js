@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.63
+// @version      0.1.65
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.63'
+  const VERSION = '0.1.65'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -149,8 +149,20 @@
   const BOTTOM_ROW = '.controls-aux'
   // SudokuPad's own rules make this row wrap and size its buttons in rem under a scale transform, so a cap in rem holds five a row at every window size, whichever script added which button. !important because an inline max-width on the row beats a stylesheet cap.
   const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
+
+  // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: the script's own listeners (lib/arrow-menu.js) take the press before SudokuPad sees it.
+  function installBottomRowButton (framework, app, { name, title, content }) {
+    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick () {} })
+    app.refreshControls()
+  }
   /* eslint-enable no-unused-vars */
   // </lib:bottom-row>
+  // <lib:wrap-index>
+  // Generated from lib/wrap-index.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  const wrapIndex = (index, delta, count) => (((index + delta) % count) + count) % count
+  /* eslint-enable no-unused-vars */
+  // </lib:wrap-index>
   const TOGGLE_KEY = '/'
   const TAB_KEY = 'Tab'
 
@@ -213,7 +225,7 @@
   }
 
   // `index` is -1 when the current tool is on no button: down then goes to the first, up to the last.
-  const steppedIndex = (index, count, steps) => ((((index < 0 && steps < 0 ? 0 : index) + steps) % count) + count) % count
+  const steppedIndex = (index, count, steps) => wrapIndex(index < 0 && steps < 0 ? 0 : index, steps, count)
   const HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`
 
   // Tab adds no rule: it works on the letter tool's key list.
@@ -596,7 +608,7 @@
   // <lib:sudokupad>
   // Generated from lib/sudokupad.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global Framework */
+  /* global Framework */ // eslint-disable-line no-redeclare
   const NOTICE_HOST_ID = 'sudokupad-scripts-notices'
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
@@ -1207,7 +1219,7 @@
   function listenForWheel () {
     let state = { rest: 0, at: 0 }
     window.addEventListener('wheel', (event) => wheel.run(() => {
-      if (!options.wheelMode || !event.isTrusted || event.ctrlKey || event.altKey || event.metaKey) return
+      if (!options.wheelMode || !event.isTrusted || hasChord(event)) return
       const overBoard = event.target.closest?.(BOARD)
       if (!overBoard && !event.target.closest?.(TOOL_BAR)) return
       if (scrollsUnder(event.target, overBoard)) return

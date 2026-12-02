@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.93
+// @version      0.46.96
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.93'
+  const VERSION = '0.46.96'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -324,7 +324,6 @@
 
   const roundToTenth = (value) => Math.round(value * 10) / 10
   // A placed note's point is kept to a hundredth, fine enough to put its drawn left and top on a whole device pixel.
-  const roundToHundredth = (value) => Math.round(value * 100) / 100
 
   const cross = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
   const segmentsCross = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0
@@ -554,7 +553,7 @@
     return corners.some((corner, i) => segmentsCross(from, to, corner, corners[(i + 1) % 4]))
   }
 
-  const roundPoint = ([x, y]) => [roundToHundredth(x), roundToHundredth(y)]
+  const roundPoint = ([x, y]) => [rem(x), rem(y)]
 
   // A note put down at screen point `point` is pinned to the grid in board units when the point is over the board, and is
   // fixed on the screen, under its own `fixed` field, when it is not: an older version reads every note's `at` as board units.
@@ -823,7 +822,7 @@
   // <lib:store>
   // Generated from lib/store.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global isPlainObject */
+  /* global isPlainObject, Framework */ // eslint-disable-line no-redeclare
   // A saved value is `{ v, data }`, so a later change to its shape has a version to migrate from; a value saved before the envelope is
   // version 0, and so is every shape saved so far. A version above this one was saved by a later script, and is unreadable here.
   const STORE_VERSION = 0
@@ -873,6 +872,7 @@
 
   // A puzzle's saved data is keyed by its id; one with none of its own (a replay or a pack) is told apart by its page URL.
   const puzzleKey = (puzzleId, href) => String(puzzleId || href)
+  const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // A value already saved as it is writes nothing: a write is a storage round trip.
   function saveEnveloped (store, key, data) {
@@ -1995,7 +1995,7 @@
   // <lib:sudokupad>
   // Generated from lib/sudokupad.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global Framework */
+  /* global Framework */ // eslint-disable-line no-redeclare
   const NOTICE_HOST_ID = 'sudokupad-scripts-notices'
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
@@ -2530,8 +2530,8 @@
     const pad = notePadding(item, look.outline)
     const [padX, padY] = pad.map(px)
     return {
-      left: `${roundToHundredth(x - pad[0] * scale)}px`,
-      top: `${roundToHundredth(y - pad[1] * scale)}px`,
+      left: `${rem(x - pad[0] * scale)}px`,
+      top: `${rem(y - pad[1] * scale)}px`,
       caretColor: itemColor(item.color),
       fontSize: px(item.size),
       width,
@@ -3336,7 +3336,6 @@
   let layerFont = ''
   let lastLayout = ''
 
-  const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
   const selectedNotes = () => selected.map((i) => puzzleNotes[i])
 
   // Pointer work waits for the next frame, so a mouse that sends several moves a frame costs one update. Each kind of work keeps only its latest call.

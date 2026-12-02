@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.25
+// @version      0.27.28
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.25'
+  const VERSION = '0.27.28'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -310,7 +310,7 @@
   // <lib:store>
   // Generated from lib/store.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global isPlainObject */
+  /* global isPlainObject, Framework */ // eslint-disable-line no-redeclare
   // A saved value is `{ v, data }`, so a later change to its shape has a version to migrate from; a value saved before the envelope is
   // version 0, and so is every shape saved so far. A version above this one was saved by a later script, and is unreadable here.
   const STORE_VERSION = 0
@@ -360,6 +360,7 @@
 
   // A puzzle's saved data is keyed by its id; one with none of its own (a replay or a pack) is told apart by its page URL.
   const puzzleKey = (puzzleId, href) => String(puzzleId || href)
+  const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // A value already saved as it is writes nothing: a write is a storage round trip.
   function saveEnveloped (store, key, data) {
@@ -632,7 +633,7 @@
   // <lib:sudokupad>
   // Generated from lib/sudokupad.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global Framework */
+  /* global Framework */ // eslint-disable-line no-redeclare
   const NOTICE_HOST_ID = 'sudokupad-scripts-notices'
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
@@ -1404,10 +1405,8 @@
   // The canvas reports `left` positive going left; the character's origin is on the baseline at
   // `extent.x`, its em box starts at `extent.y`.
   function inkMiddle (extent, measure) {
-    // A browser that lacks a measure gives `undefined`, which would draw no circle and say nothing.
-    for (const key of ['left', 'right', 'ascent', 'descent', 'fontAscent']) {
-      if (!Number.isFinite(measure[key])) throw new Error(`color-by-digit: the browser gave no ${key} measure for a mark's digit`)
-    }
+    // inkReader gives the four ink measures whole; the font's own ascent is this script's alone.
+    if (!Number.isFinite(measure.fontAscent)) throw new Error("color-by-digit: the browser gave no fontAscent measure for a mark's digit")
     const baseline = extent.y + measure.fontAscent
     return {
       x: extent.x + (measure.right - measure.left) / 2,
@@ -1460,6 +1459,12 @@
   const BOTTOM_ROW = '.controls-aux'
   // SudokuPad's own rules make this row wrap and size its buttons in rem under a scale transform, so a cap in rem holds five a row at every window size, whichever script added which button. !important because an inline max-width on the row beats a stylesheet cap.
   const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
+
+  // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: the script's own listeners (lib/arrow-menu.js) take the press before SudokuPad sees it.
+  function installBottomRowButton (framework, app, { name, title, content }) {
+    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick () {} })
+    app.refreshControls()
+  }
   /* eslint-enable no-unused-vars */
   // </lib:bottom-row>
   // <lib:pointer-session>
@@ -1683,14 +1688,9 @@
   // </lib:arrow-menu>
   const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
 
-  // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it.
-  // SudokuPad binds button handlers only to buttons present when the controls were built, so a
-  // button added later needs refreshControls. Its onClick is left empty: the arrow menu's listeners (lib/arrow-menu.js)
-  // take every press before SudokuPad sees it.
-  function installButton (framework, app, mode, chips, colorOf) {
-    framework.addControlButton({ parent: BOTTOM_ROW, name: 'colorbydigit', title: buttonLabel(mode), content: iconHtml(mode, chips, colorOf), onClick () {} })
-    app.refreshControls()
-  }
+  // The button joins the bottom row SudokuPad already wraps (lib/bottom-row.js).
+  const installButton = (framework, app, mode, chips, colorOf) =>
+    installBottomRowButton(framework, app, { name: 'colorbydigit', title: buttonLabel(mode), content: iconHtml(mode, chips, colorOf) })
 
   // A page has one color per SudokuPad color button: index 0, then indices 1-9 in rows of three.
   const PAGE_COLUMNS = PICKER_COLUMNS
@@ -2689,16 +2689,29 @@
     })
   }
 
-  let measuring = null
+  // <lib:ink>
+  // Generated from lib/ink.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // What a canvas measures of a text's ink: `left` is positive going left of the start of its baseline, `ascent` and `descent` are above and below it, and `fontAscent` is the font's own.
+  const INK_KEYS = ['left', 'right', 'ascent', 'descent']
 
-  // SudokuPad sizes its fonts in the board's units, which a canvas takes as pixels.
-  function measureInk (mark) {
-    if (!measuring) measuring = document.createElement('canvas').getContext('2d')
-    const style = window.getComputedStyle(mark)
-    measuring.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-    const m = measuring.measureText(mark.textContent)
-    return { left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent, fontAscent: m.fontBoundingBoxAscent }
+  // Reads the ink of any text in `element`'s computed font (SudokuPad sizes its fonts in the board's units, which a canvas takes as pixels). `weight` replaces the element's own.
+  // A browser that lacks a measure gives `undefined`, which would draw nothing and say nothing, so it throws instead.
+  function inkReader (element, weight) {
+    const style = window.getComputedStyle(element)
+    const context = document.createElement('canvas').getContext('2d')
+    context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    return (text) => {
+      const metrics = context.measureText(text)
+      const ink = { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent, fontAscent: metrics.fontBoundingBoxAscent }
+      for (const key of INK_KEYS) {
+        if (!Number.isFinite(ink[key])) throw new Error(`the browser gave no ${key} measure for the ink of "${text}"`)
+      }
+      return ink
+    }
   }
+  /* eslint-enable no-unused-vars */
+  // </lib:ink>
 
   // The ink is centred, not the advance box or the `dominant-baseline: middle` point, which sit off
   // the digit's shape. A corner mark carries a CSS translate its attributes omit, so the point goes
@@ -2706,7 +2719,7 @@
   function markMiddle (mark, space) {
     const text = mark.localName === 'tspan' ? mark.parentNode : mark
     const extent = mark.getExtentOfChar(0)
-    const ink = inkMiddle(extent, measureInk(mark))
+    const ink = inkMiddle(extent, inkReader(mark)(mark.textContent))
     const toSpace = space.getCTM().inverse().multiply(text.getCTM())
     const point = new window.DOMPoint(ink.x, ink.y).matrixTransform(toSpace)
     return { x: point.x, y: point.y, width: extent.width * toSpace.a }

@@ -1800,11 +1800,9 @@ test('inkMiddle centres on the digit\'s ink, not on its advance box or its font\
   assert.equal(inkMiddle({ x: 100, y: 20 }, { left: 1, right: 5, ascent: 7, descent: 0, fontAscent: 10 }).x, 102)
 })
 
-test('inkMiddle throws when the browser lacks a measure, instead of giving NaN', () => {
+test('inkMiddle throws when the browser lacks the font ascent, instead of giving NaN (inkReader checks the rest, lib/ink.test.js)', () => {
   const whole = { left: -1, right: 5, ascent: 7, descent: 0, fontAscent: 10 }
-  for (const key of Object.keys(whole)) {
-    assert.throws(() => inkMiddle({ x: 100, y: 20 }, { ...whole, [key]: undefined }), new RegExp(`no ${key} measure`), key)
-  }
+  assert.throws(() => inkMiddle({ x: 100, y: 20 }, { ...whole, fontAscent: undefined }), /no fontAscent measure/)
 })
 
 test('digitOfText reads a single digit and nothing else', () => {

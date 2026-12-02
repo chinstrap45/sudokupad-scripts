@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.2
+// @version      0.8.5
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.2'
+  const VERSION = '0.8.5'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -70,6 +70,12 @@
   const BOTTOM_ROW = '.controls-aux'
   // SudokuPad's own rules make this row wrap and size its buttons in rem under a scale transform, so a cap in rem holds five a row at every window size, whichever script added which button. !important because an inline max-width on the row beats a stylesheet cap.
   const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
+
+  // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: the script's own listeners (lib/arrow-menu.js) take the press before SudokuPad sees it.
+  function installBottomRowButton (framework, app, { name, title, content }) {
+    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick () {} })
+    app.refreshControls()
+  }
   /* eslint-enable no-unused-vars */
   // </lib:bottom-row>
   // <lib:color-math>
@@ -150,7 +156,7 @@
   // <lib:store>
   // Generated from lib/store.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global isPlainObject */
+  /* global isPlainObject, Framework */ // eslint-disable-line no-redeclare
   // A saved value is `{ v, data }`, so a later change to its shape has a version to migrate from; a value saved before the envelope is
   // version 0, and so is every shape saved so far. A version above this one was saved by a later script, and is unreadable here.
   const STORE_VERSION = 0
@@ -200,6 +206,7 @@
 
   // A puzzle's saved data is keyed by its id; one with none of its own (a replay or a pack) is told apart by its page URL.
   const puzzleKey = (puzzleId, href) => String(puzzleId || href)
+  const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // A value already saved as it is writes nothing: a write is a storage round trip.
   function saveEnveloped (store, key, data) {
@@ -959,7 +966,7 @@
   // <lib:sudokupad>
   // Generated from lib/sudokupad.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global Framework */
+  /* global Framework */ // eslint-disable-line no-redeclare
   const NOTICE_HOST_ID = 'sudokupad-scripts-notices'
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
@@ -1937,7 +1944,6 @@
   let labelBands = []
   // The labels as last drawn (`sideLabels`' output), which the corner name and the selection highlight read, so they follow the letters and the range.
   let drawnLabels = { rows: [], cols: [] }
-  const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
   function darkPage () {
@@ -1957,16 +1963,29 @@
     return group
   }
 
-  // The ink is read in the label's own computed font, which is in board units since the board SVG's user unit is its CSS pixel.
-  function inkReader (label, weight) {
-    const style = window.getComputedStyle(label)
+  // <lib:ink>
+  // Generated from lib/ink.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // What a canvas measures of a text's ink: `left` is positive going left of the start of its baseline, `ascent` and `descent` are above and below it, and `fontAscent` is the font's own.
+  const INK_KEYS = ['left', 'right', 'ascent', 'descent']
+
+  // Reads the ink of any text in `element`'s computed font (SudokuPad sizes its fonts in the board's units, which a canvas takes as pixels). `weight` replaces the element's own.
+  // A browser that lacks a measure gives `undefined`, which would draw nothing and say nothing, so it throws instead.
+  function inkReader (element, weight) {
+    const style = window.getComputedStyle(element)
     const context = document.createElement('canvas').getContext('2d')
     context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`
     return (text) => {
       const metrics = context.measureText(text)
-      return { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent }
+      const ink = { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent, fontAscent: metrics.fontBoundingBoxAscent }
+      for (const key of INK_KEYS) {
+        if (!Number.isFinite(ink[key])) throw new Error(`the browser gave no ${key} measure for the ink of "${text}"`)
+      }
+      return ink
     }
   }
+  /* eslint-enable no-unused-vars */
+  // </lib:ink>
 
   // The boxes of what the puzzle draws in the board SVG, in board units: SudokuPad's layers for it, not the solver's marks, the script's group or
   // SudokuPad's own (hidden) row and column labels. A board with no screen matrix (not rendered) reads as nothing drawn, which is today's placement.
@@ -2556,14 +2575,12 @@
     }))
   }
 
-  // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons
-  // present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: the arrow menu's listeners (lib/arrow-menu.js) act on the press.
+  // The button joins the bottom row SudokuPad already wraps (lib/bottom-row.js).
   function installButton () {
     writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS)
     writeStyle(BUTTON_STYLE_ID, BUTTON_CSS)
     installSliderGuards(`.${MENU_SLIDER_ROW}`)
-    Framework.addControlButton({ parent: BOTTOM_ROW, name: BUTTON_NAME, title: buttonLabel(settings.show), content: iconHtml(), onClick () {} })
-    app.refreshControls()
+    installBottomRowButton(Framework, app, { name: BUTTON_NAME, title: buttonLabel(settings.show), content: iconHtml() })
     showButtonState()
   }
 
