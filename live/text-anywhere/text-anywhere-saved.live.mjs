@@ -240,13 +240,13 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
   })
 
   it('typing, moving and erasing a note leave the stored stroke and shape as they were', async () => {
-    const old = async () => (await saved()).filter((note) => note.kind !== 'text')
+    const old = async () => (await saved()).filter((entry) => entry.kind !== 'text')
     await pickTextAnywhere()
     await typeText(p, [6.5, 6.5], '20')
     assert.deepEqual(await texts(), ['15', '20'])
     assert.deepEqual(await old(), [OLD_STROKE, OLD_SHAPE], 'after typing')
     await mouseDrag(p, [[2.5, 2.5], [2.5, 4.5]])
-    const [first] = (await saved()).filter((note) => note.kind === 'text')
+    const [first] = (await saved()).filter((entry) => entry.kind === 'text')
     assert.equal(first.at[0] > 200, true, `the note moved to x ${first.at[0]}`)
     assert.deepEqual(await old(), [OLD_STROKE, OLD_SHAPE], 'after moving')
     await mouseDrag(p, [[6.5, 6], [6.5, 7]], { button: 'right' })

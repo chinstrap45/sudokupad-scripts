@@ -246,14 +246,14 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     const at = (row, col) => targetAt(puzzle, row, col)
     const NOTE_AT = at(4, 4)
     const NOTE = ['place note', [0, NOTE_AT]]
-    const savedTexts = (page) => (page.notesSaved ?? []).filter((item) => item.kind === 'text').map((item) => item.text)
-    const savedFirst = (page) => page.notesSaved.find((item) => item.kind === 'text')
+    const savedTexts = (page) => (page.notesSaved ?? []).filter((entry) => entry.kind === 'text').map((note) => note.text)
+    const savedFirst = (page) => page.notesSaved.find((entry) => entry.kind === 'text')
 
     it('a nudge moves the saved note, and a held arrow key moves it further than the taps do', async () => {
       const start = savedFirst((await snapshotAfter(puzzle, [NOTE])).page)
       const tapped = savedFirst((await snapshotAfter(puzzle, [NOTE, ['note nudge', [[0, NOTE_AT], 1, false, 3]]])).page)
       const held = savedFirst((await snapshotAfter(puzzle, [NOTE, ['note nudge', [[0, NOTE_AT], 1, false, 0]]])).page)
-      const farther = (item) => Math.hypot(...[0, 1].map((i) => item.at[i] - start.at[i]))
+      const farther = (note) => Math.hypot(...[0, 1].map((i) => note.at[i] - start.at[i]))
       assert.ok(farther(tapped) > 0, 'the taps moved it')
       assert.ok(farther(held) > farther(tapped), `held ${farther(held)} past taps ${farther(tapped)}`)
     })

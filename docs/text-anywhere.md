@@ -74,8 +74,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   selection. A lost pointer (the window losing focus, a tool switch, a release the page never saw) cancels the same way, so a move
   or resize is saved only by its release. Ctrl+Z and Ctrl+Y do nothing while a move, a resize or an erase is held, so SudokuPad's
   undo stack is as the press found it. The arrow keys do nothing during a move or a resize, and one already held down stops
-  nudging at the press, its nudge saved. Escape or Ctrl+Enter on an open text closes it and selects it, and Enter reopens the
-  one selected text, the caret at its end. The selection is not saved.
+  nudging at the press, its nudge saved; but Ctrl pressed during either switches SudokuPad to Centre and ends the selection, so an
+  arrow after it moves SudokuPad's cell cursor and no note. Delete during a move, a Shift press or a selection rectangle deletes
+  the selected notes and cancels the press, so its release does nothing. Escape or Ctrl+Enter on an open text closes it and
+  selects it, and Enter reopens the one selected text, the caret at its end. The selection is not saved.
 - **Move**: a left-drag that starts on a text (the topmost) moves the selection, after the text is selected alone if it was not
   selected. Each text's stored place changes once, on release, pinned or fixed by where it is dropped, then shifted by up to half
   a device pixel so its left and top land on whole device pixels. It stops at the last point inside the window; a text may be

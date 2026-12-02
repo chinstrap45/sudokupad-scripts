@@ -23,7 +23,7 @@ describe('Text Anywhere\'s nudge and bullets', { concurrency: false }, () => {
 
   const saved = () => textAnywhere.saved(p)
   const savedAt = async (text) => (await saved()).find((note) => note.text === text).at
-  const cursor = () => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
+  const cursor = () => textAnywhere.cellCursor(p)
   // SudokuPad's cell cursor is set under the digit tool, then Text Anywhere is picked again with nothing selected.
   const putCursorAt = async (at) => {
     await p.click(textAnywhere.DIGIT_BUTTON)

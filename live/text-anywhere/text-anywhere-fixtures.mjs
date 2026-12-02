@@ -171,6 +171,13 @@ export const topmostAtNotes = (p) => p.evaluate((selector) => [...document.query
   }
 }), TEXTS)
 
+// The cells SudokuPad's own cell cursor is on.
+export const cellCursor = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
+// Whether two page pixels are the same after a drag by a resize handle or of a note: the mouse lands on whole pixels and a release moves a note by up to half a device pixel.
+export const HANDLE_NEAR_PX = 1.5
+export const nearHandle = (a, b) => Math.abs(a - b) <= HANDLE_NEAR_PX
+// A mouse move at page point `at` with no button down, which is what the page sees next when a release was lost.
+export const moveWithButtonUp = (p, at) => p.evaluate(([x, y]) => document.elementFromPoint(x, y).dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y, buttons: 0 })), at)
 // Two frames: the pointer's work waits for the next one.
 export const frames = (p) => p.evaluate(() => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))))
 

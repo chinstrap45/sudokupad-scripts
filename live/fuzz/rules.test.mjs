@@ -63,44 +63,44 @@ describe('the rules', () => {
   })
 
   describe('notes-saved-match-drawn', () => {
-    const items = (...texts) => texts.map((text) => ({ kind: 'text', text }))
+    const notes = (...texts) => texts.map((text) => ({ kind: 'text', text }))
     it('holds with no notes saved and none drawn, and with the same notes in another order', () => {
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: null, notesDrawn: [] }), [])
-      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: items('15', 'a→b'), notesDrawn: ['a→b', '15'] }), [])
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('15', 'a→b'), notesDrawn: ['a→b', '15'] }), [])
     })
     it('fails for a note saved and not drawn', () => {
-      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: items('15'), notesDrawn: [] }), ['saved but not drawn: "15"'])
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('15'), notesDrawn: [] }), ['saved but not drawn: "15"'])
     })
     it('fails for a note drawn and not saved', () => {
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: null, notesDrawn: ['15'] }), ['drawn but not saved: "15"'])
     })
-    it('ignores a saved item that is not a note', () => {
+    it('ignores a saved entry that is not a note', () => {
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: [{ kind: 'stroke' }, { kind: 'text', text: '15' }], notesDrawn: ['15'] }), [])
     })
     it('fails for a note whose saved text differs from the drawn one', () => {
-      assert.equal(check('notes-saved-match-drawn', { notesSaved: items('15'), notesDrawn: ['51'] }).length, 2)
+      assert.equal(check('notes-saved-match-drawn', { notesSaved: notes('15'), notesDrawn: ['51'] }).length, 2)
     })
     it('holds for a list, a check box and a code block, whose drawn text has the markup left out (#815)', () => {
-      const saved = items('- one\n- **two**', '- [ ] buy\n- [x] sold', '```\nsum ->\n  x=1\n```')
+      const saved = notes('- one\n- **two**', '- [ ] buy\n- [x] sold', '```\nsum ->\n  x=1\n```')
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: saved, notesDrawn: ['•one•two', 'buysold', 'sum ->\n  x=1'] }), [])
     })
     it('holds for a header, a subtext line, an italic and inline code, whose drawn text has the markup left out (#930)', () => {
-      const saved = items('# Title\n-# small print\n_slow_ and snake_case and `x = 1`')
+      const saved = notes('# Title\n-# small print\n_slow_ and snake_case and `x = 1`')
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: saved, notesDrawn: ['Title\nsmall print\nslow and snake_case and x = 1'] }), [])
       assert.equal(check('notes-saved-match-drawn', { notesSaved: saved, notesDrawn: ['Title\nsmall print\nfast and snake_case and x = 1'] }).length, 2)
     })
     it('holds for a header, a subtext line and an italic with no backtick among them (#930)', () => {
-      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: items('# Title\n-# small print'), notesDrawn: ['Title\nsmall print'] }), [])
-      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: items('_slow_ now'), notesDrawn: ['slow now'] }), [])
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('# Title\n-# small print'), notesDrawn: ['Title\nsmall print'] }), [])
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('_slow_ now'), notesDrawn: ['slow now'] }), [])
     })
     it('holds for a check box with no dash, and one that ends its line, as the script draws them (#815)', () => {
-      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: items('[x] milk', '- [x]'), notesDrawn: ['milk', ''] }), [])
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('[x] milk', '- [x]'), notesDrawn: ['milk', ''] }), [])
     })
     it('still fails for a rich note whose words differ from the drawn ones (#815)', () => {
-      assert.equal(check('notes-saved-match-drawn', { notesSaved: items('- one\n- **two**'), notesDrawn: ['•one•three'] }).length, 2)
+      assert.equal(check('notes-saved-match-drawn', { notesSaved: notes('- one\n- **two**'), notesDrawn: ['•one•three'] }).length, 2)
     })
     it('still fails for a plain note drawn with a symbol, a space or a line break changed (#815)', () => {
-      for (const [saved, drawn] of [['a->b', 'a b'], ['!= 3', '3'], ['x\ny', 'xy']]) assert.equal(check('notes-saved-match-drawn', { notesSaved: items(saved), notesDrawn: [drawn] }).length, 2, saved)
+      for (const [saved, drawn] of [['a->b', 'a b'], ['!= 3', '3'], ['x\ny', 'xy']]) assert.equal(check('notes-saved-match-drawn', { notesSaved: notes(saved), notesDrawn: [drawn] }).length, 2, saved)
     })
   })
 

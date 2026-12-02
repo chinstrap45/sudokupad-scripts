@@ -188,7 +188,7 @@
   const PRESETS_LEFT_OUT = 'the Darker page presets are left out'
   /* eslint-enable no-unused-vars */
   // </lib:pen-presets>
-  // The page's own color, as SudokuPad's buttons use it behind their icons. Dark Page leaves it on the board's box and paints the page around it its own color, which it puts in
+  // The page background, as SudokuPad's buttons use it behind their icons. Dark Page leaves it on the board's box and paints the page around it its own color, which it puts in
   // DARK_PAGE_COLOR_VAR (Dark Page's name; test/cross-script-names.test.js checks it against Dark Page's CSS): a note off the board takes that.
   const PAGE_BACKGROUND = 'var(--body-bg, #fff)'
   const DARK_PAGE_COLOR_VAR = '--dark-page-color'
@@ -732,10 +732,6 @@
       resizing: resizing && { ...resizing, index, cancelled: resizing.cancelled || (textBoxIndex === null && index === -1) }
     }
   }
-
-  // Whether deleting the selected notes first cancels the press `drag` (null when there is none): a press on a note, which `start` indexes, moves notes or acts on that
-  // one at its release, Shift's included, and a press on empty space (`start` -1) holds none.
-  const pressCancelledByDelete = (drag) => drag !== null && drag.start !== -1
 
   const lookTarget = (textBox, selected) => textBox ? 'open' : selected.length ? 'selected' : 'next'
 
@@ -1503,7 +1499,7 @@
   const isText = (note) => isPlainObject(note) && note.kind === TEXT_KIND && savedColorNumber(note.color) !== undefined && isStoredOpacity(note.opacity) &&
     (note.bg === undefined || note.bg === true) && (note.box === undefined || isBox(note.box)) && isStoredSize(note.size) && typeof note.text === 'string' && note.text.length > 0 &&
     (isPoint(note.at) ? note.fixed === undefined : note.at === undefined && isPoint(note.fixed))
-  const isOldEntry = (note) => isPlainObject(note) && OLD_KINDS.includes(note.kind)
+  const isOldEntry = (entry) => isPlainObject(entry) && OLD_KINDS.includes(entry.kind)
 
   // A puzzle with nothing saved has no notes; saved data that is not a list throws rather than read as none. The list is read note by note:
   // an entry that is not a note, an earlier version's stroke or shape included, is kept, never drawn, and saved back as it is, so `notes` holds notes only.
@@ -2614,7 +2610,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
+    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
   }
   if (typeof document === 'undefined') return
 
@@ -3350,7 +3346,7 @@
   // that window has passed with the pointer still; `move` the notes it moves (each with its index and the note as it was at the press), or null; `shift` and `detail`
   // the press's Shift key and click count; and `rectangle`, the selection rectangle's element once a press on no note has dragged.
   let drag = null
-  // Whether a press that Text Anywhere took (a drag or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
+  // Whether a press that Text Anywhere took (a drag, a resize or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
   let pressHeld = false
   // A right-drag in progress: the last point it reached, the points its moves reached since the last frame, and the notes it has touched, which go on its release.
   // The right button's `buttons` bit holds it.
@@ -3683,7 +3679,10 @@
   function resizeMove (event) {
     if (!resizing) return
     event.stopImmediatePropagation()
-    if (!(event.buttons & PRIMARY_HELD) || resizedIndex() === null) {
+    const released = !(event.buttons & PRIMARY_HELD)
+    if (released || resizedIndex() === null) {
+      // A resize Ctrl's tool switch ended still has its button down, so its press stays held.
+      if (released) pressHeld = false
       loseResize(event)
       return
     }
@@ -3734,10 +3733,10 @@
     }
   }
 
-  const scrollRoom = (note) => note.scrollHeight - note.clientHeight
+  const scrollRoom = (element) => element.scrollHeight - element.clientHeight
   // A pixel of rounding is not text past the box.
-  function markScrolling (note) {
-    note.classList.toggle(SCROLLS_CLASS, scrollRoom(note) > 1)
+  function markScrolling (element) {
+    element.classList.toggle(SCROLLS_CLASS, scrollRoom(element) > 1)
   }
 
   // Whether the notes are hidden by the eye. Not saved, so a reload shows them, and not an undo step.
@@ -3784,7 +3783,7 @@
     return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null
   }
 
-  // The index of the note drawn as `note`, or -1 for none (or null).
+  // The index of the note drawn as `element`, or -1 for none (or null).
   const indexOfNote = (element) => element ? puzzleNotes.findIndex((note) => note[NOTE_ELEMENT] === element) : -1
 
   const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX)
@@ -3798,21 +3797,21 @@
     near?.classList.add(HOVERED_CLASS)
   }
 
-  const WHEEL_UNITS = { [window.WheelEvent.DOM_DELTA_LINE]: (note) => parseFloat(window.getComputedStyle(note).fontSize) * LINE_HEIGHT, [window.WheelEvent.DOM_DELTA_PAGE]: (note) => note.clientHeight }
+  const WHEEL_UNITS = { [window.WheelEvent.DOM_DELTA_LINE]: (element) => parseFloat(window.getComputedStyle(element).fontSize) * LINE_HEIGHT, [window.WheelEvent.DOM_DELTA_PAGE]: (element) => element.clientHeight }
 
   // The wheel over a note with text past its box scrolls it, under any tool, and never reaches SudokuPad, until the note can scroll no further that
   // way; Ctrl+wheel stays the browser's zoom.
   function scrollNote (event) {
     if (event.ctrlKey || event.deltaY === 0) return
-    const note = wheelNote(event)
-    if (!note || !note.classList.contains(SCROLLS_CLASS)) return
-    const room = event.deltaY < 0 ? note.scrollTop : scrollRoom(note) - note.scrollTop
+    const element = wheelNote(event)
+    if (!element || !element.classList.contains(SCROLLS_CLASS)) return
+    const room = event.deltaY < 0 ? element.scrollTop : scrollRoom(element) - element.scrollTop
     if (room < 1) return
     event.preventDefault()
     event.stopImmediatePropagation()
-    note.scrollTop += event.deltaY * (WHEEL_UNITS[event.deltaMode]?.(note) ?? 1)
-    const drawn = shownNotes.get(note)?.note
-    if (drawn) drawn[SCROLL] = note.scrollTop
+    element.scrollTop += event.deltaY * (WHEEL_UNITS[event.deltaMode]?.(element) ?? 1)
+    const note = shownNotes.get(element)?.note
+    if (note) note[SCROLL] = element.scrollTop
   }
 
   function redraw () {
@@ -3885,8 +3884,9 @@
   }
 
   function deleteSelected () {
-    // Cancelled before the notes go, while its indexes still hold, so its release does nothing.
-    if (pressCancelledByDelete(drag)) cancelDrag()
+    // Any press holds note indexes: the one it began on (a Shift press too), the ones it moves, or the ones its selection rectangle covers. It is cancelled before the notes go, while
+    // the indexes still hold, so its release does nothing.
+    if (drag && !drag.cancelled) cancelDrag()
     const gone = selected
     keepNotes((_, i) => !gone.includes(i))
     saveNotes()
@@ -4092,8 +4092,7 @@
     if (event.button !== PRIMARY_BUTTON || event.detail < 2 || textBox || Framework.app.tool === TOOL_NAME || !notesLayer() || overControl(event)) return
     if (!(event.target instanceof window.Element) || event.target.closest(ABOVE_NOTES)) return
     const point = eventPoint(event)
-    const note = noteAt(point, 0)
-    const index = indexOfNote(note)
+    const index = indexOfNote(noteAt(point, 0))
     if (index === -1) return
     event.preventDefault()
     event.stopImmediatePropagation()
@@ -4204,8 +4203,8 @@
     if (textBox && isPanelControl(event.target) && !event.target.closest(`.${SLIDERS_CLASS} input`)) event.preventDefault()
   }
 
-  function tickCheck (note, box) {
-    const index = indexOfNote(note)
+  function tickCheck (element, box) {
+    const index = indexOfNote(element)
     if (index === -1) return
     puzzleNotes[index] = { ...puzzleNotes[index], text: toggledCheck(puzzleNotes[index].text, Number(box.dataset.line)) }
     saveNotes()
@@ -4509,8 +4508,7 @@
     sizeHold.release(event.code)
     heldArrows.delete(event.key)
     if (heldArrows.size > 0) return
-    stopHold()
-    saveNudge()
+    endNudge()
   }
 
   function endMove (d) {
@@ -4653,14 +4651,14 @@
       if (event.button !== PRIMARY_BUTTON) return false
       // A press on a note moves the selection once it drags, after selecting just that note when it was not selected; with Shift it only adds or removes the note on its release.
       // A press on empty space draws a selection rectangle once it drags.
-      const note = edgeNote ?? pressedNote(event)
+      const element = edgeNote ?? pressedNote(event)
       edgeNote = null
       const box = event.target.closest(`.${CHECK_CLASS}`)
-      if (note && box) {
-        tickCheck(note, box)
+      if (element && box) {
+        tickCheck(element, box)
         return true
       }
-      const start = indexOfNote(note)
+      const start = indexOfNote(element)
       const shift = event.shiftKey
       if (start !== -1 && !shift && !selected.includes(start)) select([start])
       if (start !== -1 && !shift) endNudge()

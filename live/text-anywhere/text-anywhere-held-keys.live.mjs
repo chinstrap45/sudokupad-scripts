@@ -7,14 +7,13 @@ import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint, undoDepth } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
-const { HANDLES } = textAnywhere
+const { HANDLES, nearHandle: near } = textAnywhere
 // In cells from the grid's top left: the note's middle, and the cell the digit and SudokuPad's cell cursor go to.
 const NOTE_AT = [3.5, 4.5]
 const CELL_AT = [8.5, 0.5]
 const BOTTOM_RIGHT = 3
 const DRAG_PX = 60
-const NEAR_PX = 1.5
-// How long a check waits to see that nothing more happens.
+// How long a check waits to see that nothing more happens, well past the 120 ms after which a pointer held still draws its move again.
 const QUIET_MS = 700
 
 const browser = useBrowser()
@@ -23,11 +22,10 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
   let context, p, errors, noteBox
 
   const saved = () => textAnywhere.saved(p)
-  const cursor = () => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
+  const cursor = () => textAnywhere.cellCursor(p)
   const wait = () => p.evaluate((ms) => new Promise((resolve) => window.setTimeout(resolve, ms)), QUIET_MS)
   const selectNote = async () => p.mouse.click(...middleOf(await noteBox('N')))
   const handle = async () => middleOf(await p.locator(HANDLES).nth(BOTTOM_RIGHT).boundingBox())
-  const near = (a, b) => Math.abs(a - b) <= NEAR_PX
 
   // Presses at `from` and drags by DRAG_PX each way, leaving the button down for `during`.
   const heldDrag = async (from, during) => {
@@ -53,10 +51,15 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
     await p.keyboard.type('N')
     await finishNote(p)
     await finishNote(p)
-    // A digit in a cell gives SudokuPad's undo something to lose, and the cell stays selected for the arrows to move.
+    // Two digits with the second undone give SudokuPad's undo a step to lose and its redo a step to take, and the cell stays selected for the arrows to move.
     await p.click(textAnywhere.DIGIT_BUTTON)
     await p.mouse.click(...await gridPoint(p, CELL_AT))
     await p.keyboard.press('5')
+    const floor = await undoDepth(p)
+    await p.keyboard.press('6')
+    assert.equal(await undoDepth(p) > floor, true, 'the second digit is a step')
+    await p.keyboard.press('Control+z')
+    assert.equal(await settle(() => undoDepth(p), floor), floor, 'the second digit is undone')
     await textAnywhere.pickTextAnywhere(p)
     await selectNote()
   })
@@ -71,12 +74,16 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
       const depth = await undoDepth(p)
       assert.equal(depth > 0, true, 'SudokuPad has a step to lose')
       await heldDrag(await from(), async () => {
-        await p.keyboard.press('Control+z')
-        assert.equal(await undoDepth(p), depth, 'Ctrl+Z took no step')
         await p.keyboard.press('Control+y')
         assert.equal(await undoDepth(p), depth, 'Ctrl+Y added no step')
+        await p.keyboard.press('Control+z')
+        assert.equal(await undoDepth(p), depth, 'Ctrl+Z took no step')
       })
       await textAnywhere.pickTextAnywhere(p)
+      await p.keyboard.press('Control+y')
+      assert.equal(await settle(async () => await undoDepth(p) > depth, true), true, 'Ctrl+Y after the release reaches SudokuPad')
+      await p.keyboard.press('Control+z')
+      assert.equal(await settle(() => undoDepth(p), depth), depth, 'Ctrl+Z after the release takes the redone step back')
       await p.keyboard.press('Control+z')
       assert.equal(await settle(() => undoDepth(p), depth - 1), depth - 1, 'Ctrl+Z after the release reaches SudokuPad')
     })
@@ -86,8 +93,9 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
       assert.equal(cells.length, 1, 'a cell is selected')
       let held
       await heldDrag(await from(), async () => {
-        // A move held still redraws once more, snapped to a nearby line.
+        // A move held still draws once more, snapped to a nearby line. Its timer is the page's and due before `wait`'s, so it has fired however slow the box is, and `frames` lets it draw.
         await wait()
+        await textAnywhere.frames(p)
         const before = JSON.stringify(await noteBox('N'))
         await p.keyboard.press('ArrowRight')
         await p.keyboard.press('ArrowDown')
@@ -121,6 +129,26 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
         }
       } finally {
         await p.keyboard.up('ArrowRight')
+      }
+    })
+  }
+
+  for (const [gesture, from] of Object.entries(gestures)) {
+    it(`after a ${gesture} whose release the page never saw, Ctrl+Z reaches SudokuPad`, async () => {
+      const depth = await undoDepth(p)
+      const start = await from()
+      await p.mouse.move(...start)
+      await p.mouse.down()
+      try {
+        const at = [start[0] + DRAG_PX, start[1] + DRAG_PX]
+        await p.mouse.move(...at, { steps: 8 })
+        await textAnywhere.frames(p)
+        // The next move with the button up is how the page learns of the release.
+        await textAnywhere.moveWithButtonUp(p, at)
+        await p.keyboard.press('Control+z')
+        assert.equal(await settle(() => undoDepth(p), depth - 1), depth - 1, 'Ctrl+Z took a step')
+      } finally {
+        await p.mouse.up()
       }
     })
   }
