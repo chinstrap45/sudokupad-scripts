@@ -100,7 +100,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 
 ## The sliders
 
-- **Size**: the first slider, under the controls row, drawn as the wedge (thin to thick) of the shared panel (`lib/panel.js`, as
+- **Size**: the first slider, under the controls row, drawn as the wedge (thin to thick) of the shared panel (`lib/slider-row.js`, as
   Pen Tool Extras' Thickness). It runs over widths 1 to 16 in steps of 0.5 (text size = 2 x width + 8, default width 6, size 20)
   and sets the next text's size, saved under `TextAnywhere_width` as the width and kept as it is, off any fixed list of sizes.
 - It never changes a text already made, except the open note and the selected ones: while texts are selected it shows the first

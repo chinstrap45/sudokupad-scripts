@@ -4,10 +4,10 @@
 // removed one no longer runs. Its clipboard holds `clipboard.text` (what `readText` gives, what `writeText` replaces) and its storage is empty.
 const { memoryStorage } = require('./fake-page-storage.js')
 
-const fakeWindow = ({ clipboardText = '' } = {}) => {
+const fakeWindow = () => {
   const listeners = []
   const clipboard = {
-    text: clipboardText,
+    text: '',
     writeText: async (text) => { clipboard.text = text },
     readText: async () => clipboard.text
   }

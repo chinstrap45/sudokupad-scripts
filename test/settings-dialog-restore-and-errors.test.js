@@ -35,7 +35,7 @@ function fakeDialog ({ save, restore }) {
     changed: () => true,
     save,
     snapshot: () => () => {},
-    feature: { runInDialog: (fn) => fn() },
+    feature: { run: (fn) => fn(), runInDialog: (fn) => fn() },
     copyPaste: { copied: () => '{}', readers: {}, apply () {} },
     restore,
     extraButtons: [{ content: 'Reset puzzle size', role: 'reset-size', handler () {} }]

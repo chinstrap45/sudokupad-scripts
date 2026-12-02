@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.30
+// @version      0.27.31
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.30'
+  const VERSION = '0.27.31'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1688,7 +1688,6 @@
   // </lib:arrow-menu>
   const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
 
-  // The button joins the bottom row SudokuPad already wraps (lib/bottom-row.js).
   const installButton = (framework, app, mode, chips, colorOf) =>
     installBottomRowButton(framework, app, { name: 'colorbydigit', title: buttonLabel(mode), content: iconHtml(mode, chips, colorOf) })
 
@@ -2185,11 +2184,18 @@
   }
 
   // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
+  // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
   function watchDialogClosed (body, onClosed, feature, { doc, win }) {
     const observer = new win.MutationObserver(() => {
       if (body.isConnected) return
       observer.disconnect()
-      feature.run(onClosed)
+      if (!feature.off) return feature.run(onClosed)
+      try {
+        onClosed()
+      } catch (error) {
+        // Best effort: the feature is off already, and what the preview left stays until the page reloads.
+        console.warn('could not undo what the settings dialog previewed:', error)
+      }
     })
     observer.observe(doc.body, { childList: true, subtree: true })
   }
@@ -2222,8 +2228,8 @@
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
       { content: CANCEL_LABEL, role: 'cancel', handler: close },
       // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
-      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => { clearError(); restore() } }] : []),
-      ...extraButtons
+      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => feature.run(() => { clearError(); restore() }) }] : []),
+      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
     ]
     framework.showDialog({
       centerOverBoard,
@@ -2706,11 +2712,12 @@
   // <lib:ink>
   // Generated from lib/ink.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  // What a canvas measures of a text's ink: `left` is positive going left of the start of its baseline, `ascent` and `descent` are above and below it, and `fontAscent` is the font's own.
+  // `left` is positive going left of the start of the text's baseline; `ascent` and `descent` are above and below it.
   const INK_KEYS = ['left', 'right', 'ascent', 'descent']
 
   // Reads the ink of any text in `element`'s computed font (SudokuPad sizes its fonts in the board's units, which a canvas takes as pixels). `weight` replaces the element's own.
-  // A browser that lacks a measure gives `undefined`, which would draw nothing and say nothing, so it throws instead.
+  // A browser that lacks one of INK_KEYS gives `undefined`, which would draw nothing and say nothing, so it throws instead. `fontAscent`, the font's own, is not checked: a caller that
+  // reads it checks it, so a browser without it loses only that caller.
   function inkReader (element, weight) {
     const style = window.getComputedStyle(element)
     const context = document.createElement('canvas').getContext('2d')
@@ -3110,7 +3117,7 @@
           draw()
         }
       },
-      restore: editor.bind(() => restoreDefaults())
+      restore: () => restoreDefaults()
     })
     if (!box) return
     // The draft takes the preloaded profiles, and Save or Cancel decides. Profiles of the user's own are lost on Save, so a draft that holds any asks first.

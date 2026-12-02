@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.85
+// @version      1.32.86
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.85'
+  const VERSION = '1.32.86'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -910,11 +910,18 @@
   }
 
   // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
+  // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
   function watchDialogClosed (body, onClosed, feature, { doc, win }) {
     const observer = new win.MutationObserver(() => {
       if (body.isConnected) return
       observer.disconnect()
-      feature.run(onClosed)
+      if (!feature.off) return feature.run(onClosed)
+      try {
+        onClosed()
+      } catch (error) {
+        // Best effort: the feature is off already, and what the preview left stays until the page reloads.
+        console.warn('could not undo what the settings dialog previewed:', error)
+      }
     })
     observer.observe(doc.body, { childList: true, subtree: true })
   }
@@ -947,8 +954,8 @@
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
       { content: CANCEL_LABEL, role: 'cancel', handler: close },
       // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
-      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => { clearError(); restore() } }] : []),
-      ...extraButtons
+      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => feature.run(() => { clearError(); restore() }) }] : []),
+      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
     ]
     framework.showDialog({
       centerOverBoard,
@@ -1086,7 +1093,14 @@
   const FEATURES = {
     saved: { label: 'saved settings', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
     // The panel's settings button goes with the step, so one already showing is taken out now rather than at the next change to the page.
-    settings: { label: 'settings', needs: SETTINGS_DIALOG_NEEDS, onSkip: () => syncPenPanel() },
+    settings: {
+      label: 'settings',
+      needs: SETTINGS_DIALOG_NEEDS,
+      onSkip () {
+        syncPenPanel()
+        Framework.closeDialog()
+      }
+    },
     colors: { label: 'colors', needs: { ...APP, 'Framework.app.tools.colour': 'object' } },
     // The install save runs once the app is ready and waits for the color tool to hold a palette; one that is not ready in time turns only this off, and the pen keeps SudokuPad's own colors.
     colorSave: { label: 'color save', needs: { ...APP, 'Framework.setData': 'function' } },
@@ -1691,7 +1705,7 @@
       // Every button is found before anything changes, so a missing one leaves no half edit mode.
       const buttons = PEN_COLOR_NUMBERS.map((n) => {
         const button = panel.querySelector(`.controls-input button[data-key="${n}"]`)
-        if (!button) throw new Error(`${prefix}color-picker: the ${tool} tool has no button for color ${n}`)
+        if (!button) throw new Error(`${prefix}hold-to-edit: the ${tool} tool has no button for color ${n}`)
         return button
       })
       panel.classList.add(editing)
@@ -3498,7 +3512,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
           draw()
         }
       },
-      restore: steps.settings.bind(() => restoreDefaults())
+      restore: () => restoreDefaults()
     })
     if (!box) return
     draw()

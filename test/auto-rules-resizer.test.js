@@ -945,14 +945,22 @@ test('adoptSizings: more than 50 adopted sizings are trimmed to 50 by the next s
   assert.equal(Object.keys(saved).filter((k) => k.startsWith(SIZING_KEY_PREFIX)).length, 50)
 })
 
-test('saveSizing: a malformed index is kept aside and the sizing still saves, and so does openSizing and a reset to the default', () => {
-  for (const bad of ['x', [1, 2], { v: 0, data: 'x' }]) {
-    const { store, saved } = (() => { const saved = { [SIZING_INDEX_KEY]: bad }; return { saved, store: fakeStore(saved) } })()
-    const sizing = { fontOffsetPx: 2, box: { w: 40, h: 0, x: 0, y: 0 } }
-    const { warnings } = quietly(() => saveSizing(store, 'puzzle-a', sizing))
-    assert.deepEqual(loadSizing(store, 'puzzle-a'), sizing, JSON.stringify(bad))
-    assert.deepEqual(saved[SIZING_INDEX_KEY], ['puzzle-a'], JSON.stringify(bad))
-    assert.deepEqual(saved[`${SIZING_INDEX_KEY}_unreadable`], bad, JSON.stringify(bad))
-    assert.equal(warnings.length, 1, warnings.join('\n'))
-  }
-})
+for (const [name, saved, act, after] of [
+  ['a save', false, (store) => saveSizing(store, 'puzzle-a', sized), true],
+  ['openSizing', true, (store) => openSizing(store, 'puzzle-a'), true],
+  ['a reset to the default', true, (store) => saveSizing(store, 'puzzle-a', noSizing()), false]
+]) {
+  test(`${name} with a malformed index keeps it aside and goes on`, () => {
+    for (const bad of ['x', [1, 2], { v: 0, data: 'x' }]) {
+      const data = { [SIZING_INDEX_KEY]: bad }
+      if (saved) saveEnvelopedSizing(data, 'puzzle-a')
+      const store = fakeStore(data)
+      const { warnings } = quietly(() => act(store))
+      assert.deepEqual(loadSizing(store, 'puzzle-a'), after ? sized : noSizing(), JSON.stringify(bad))
+      assert.equal(SIZING_KEY_PREFIX + 'puzzle-a' in data, after, JSON.stringify(bad))
+      if (after) assert.deepEqual(data[SIZING_INDEX_KEY], ['puzzle-a'], JSON.stringify(bad))
+      assert.deepEqual(data[`${SIZING_INDEX_KEY}_unreadable`], bad, JSON.stringify(bad))
+      assert.equal(warnings.length, 1, warnings.join('\n'))
+    }
+  })
+}

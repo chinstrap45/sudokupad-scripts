@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { failEachDialogListener } = require('./broken-sudokupad.js')
+const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
 const { OPTIONS, DIGIT_PAD_STEPS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
 
@@ -382,13 +382,6 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
   assert.equal(steppedIndex(-1, 5, -1), 4)
 })
 
-test('a settings dialog listener whose own code throws turns only the settings off, logs it, and the throw stays in the script', () => {
-  const runs = failEachDialogListener(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES)
-  assert.equal(runs.length, 6, runs.map(({ where }) => where).join(', '))
-  for (const { where, escaped, warnings } of runs) {
-    assert.deepEqual(escaped.map(({ error }) => String(error)), [], where)
-    const skipped = warnings.filter((warning) => warning.includes('skipped because SudokuPad changed'))
-    assert.equal(skipped.length, 1, `${where}: ${skipped}`)
-    assert.match(skipped[0], /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./, where)
-  }
+test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
+  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 6, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })

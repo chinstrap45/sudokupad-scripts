@@ -4,7 +4,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { failEachDialogListener } = require('./broken-sudokupad.js')
+const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
 const { startScript } = require('./unit-start.js')
 const { pageStandIn } = require('./page-stand-in.js')
@@ -2351,13 +2351,6 @@ test('crossTo to the point it is already at tests that point once', () => {
   assert.equal(calls, 1)
 })
 
-test('a settings dialog listener whose own code throws turns only the settings off, logs it, and the throw stays in the script', () => {
-  const runs = failEachDialogListener(path.join(__dirname, '..', 'pen-tool-extras.user.js'), FEATURES)
-  assert.equal(runs.length, 2, runs.map(({ where }) => where).join(', '))
-  for (const { where, escaped, warnings } of runs) {
-    assert.deepEqual(escaped.map(({ error }) => String(error)), [], where)
-    const skipped = warnings.filter((warning) => warning.includes('skipped because SudokuPad changed'))
-    assert.equal(skipped.length, 1, `${where}: ${skipped}`)
-    assert.match(skipped[0], /^pen-tool-extras: settings skipped because SudokuPad changed: Error: the listener read event\./, where)
-  }
+test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
+  assertDialogListenersGuarded(path.join(__dirname, '..', 'pen-tool-extras.user.js'), FEATURES, { count: 2, warning: /^pen-tool-extras: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })

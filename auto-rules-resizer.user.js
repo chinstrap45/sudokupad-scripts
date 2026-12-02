@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.68
+// @version      0.7.69
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.68'
+  const VERSION = '0.7.69'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -194,8 +194,8 @@
   }
 
   // A record kind is `{ prefix, indexKey, read }`: puzzle `p`'s value is saved under `prefix + p`, `read` is its reader (`loadEnveloped`'s), and `indexKey` holds the list of puzzles
-  // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `moveIndexed` and `writeAt` take the index already read, for a script that
-  // reads it strictly (`readIndex` throws); every other script goes through `loadIndexed`, `saveIndexed` and `forgetIndexed`, which set a malformed index aside (ADR 0008).
+  // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `loadIndexed`, `saveIndexed` and `forgetIndexed` set a malformed index aside (ADR 0008).
+  // `moveIndexed` and `writeAt` take the index already read, so a strict read (`readIndex` throws) can refuse first; of the kind they need only `indexKey` and `forget`, or `prefix`.
   const dataKeyOf = (kind, puzzle) => kind.prefix + puzzle
 
   // A malformed index reads as none and is kept aside with a warning: it costs the older puzzles their place in it, never the value being saved.
@@ -221,13 +221,10 @@
     moveIndexed(store, kind, index, key)
   }
 
-  // Reads the kind's index itself and writes `value` as an envelope by default; a value already saved as it is writes nothing, so this then only moves the puzzle to the newest end.
-  function writeIndexed (store, kind, key, dataKey, value, write = (k, v) => saveEnveloped(store, k, v)) {
-    writeAt(store, kind, readKeptIndex(store, kind), key, dataKey, value, write)
-  }
-
   const loadIndexed = (store, kind, puzzle) => loadEnveloped(store, { key: dataKeyOf(kind, puzzle), read: kind.read }).value
-  const saveIndexed = (store, kind, puzzle, value) => writeIndexed(store, kind, puzzle, dataKeyOf(kind, puzzle), value)
+  // A value already saved as it is writes nothing, so this then only moves the puzzle to the newest end.
+  const saveIndexed = (store, kind, puzzle, value) =>
+    writeAt(store, kind, readKeptIndex(store, kind), puzzle, dataKeyOf(kind, puzzle), value, (key, data) => saveEnveloped(store, key, data))
 
   // The puzzle's value and its place in the index both go, so a forgotten value does not take one of the 50 places, even when the value was gone already.
   function forgetIndexed (store, kind, puzzle) {
@@ -968,11 +965,18 @@
   }
 
   // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
+  // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
   function watchDialogClosed (body, onClosed, feature, { doc, win }) {
     const observer = new win.MutationObserver(() => {
       if (body.isConnected) return
       observer.disconnect()
-      feature.run(onClosed)
+      if (!feature.off) return feature.run(onClosed)
+      try {
+        onClosed()
+      } catch (error) {
+        // Best effort: the feature is off already, and what the preview left stays until the page reloads.
+        console.warn('could not undo what the settings dialog previewed:', error)
+      }
     })
     observer.observe(doc.body, { childList: true, subtree: true })
   }
@@ -1005,8 +1009,8 @@
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
       { content: CANCEL_LABEL, role: 'cancel', handler: close },
       // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
-      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => { clearError(); restore() } }] : []),
-      ...extraButtons
+      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => feature.run(() => { clearError(); restore() }) }] : []),
+      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
     ]
     framework.showDialog({
       centerOverBoard,
@@ -1481,6 +1485,9 @@
         'Framework.getData': 'function',
         'Framework.setData': 'function',
         'Framework.removeData': 'function'
+      },
+      onSkip () {
+        Framework.closeDialog()
       }
     }
   }

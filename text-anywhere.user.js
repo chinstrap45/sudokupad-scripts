@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.98
+// @version      0.46.99
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.98'
+  const VERSION = '0.46.99'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -323,7 +323,6 @@
   }
 
   const roundToTenth = (value) => Math.round(value * 10) / 10
-  // A placed note's point is kept to a hundredth, fine enough to put its drawn left and top on a whole device pixel.
 
   const cross = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
   const segmentsCross = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0
@@ -553,6 +552,7 @@
     return corners.some((corner, i) => segmentsCross(from, to, corner, corners[(i + 1) % 4]))
   }
 
+  // A placed note's point is kept to a hundredth, fine enough to put its drawn left and top on a whole device pixel.
   const roundPoint = ([x, y]) => [rem(x), rem(y)]
 
   // A note put down at screen point `point` is pinned to the grid in board units when the point is over the board, and is
@@ -907,8 +907,8 @@
   }
 
   // A record kind is `{ prefix, indexKey, read }`: puzzle `p`'s value is saved under `prefix + p`, `read` is its reader (`loadEnveloped`'s), and `indexKey` holds the list of puzzles
-  // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `moveIndexed` and `writeAt` take the index already read, for a script that
-  // reads it strictly (`readIndex` throws); every other script goes through `loadIndexed`, `saveIndexed` and `forgetIndexed`, which set a malformed index aside (ADR 0008).
+  // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `loadIndexed`, `saveIndexed` and `forgetIndexed` set a malformed index aside (ADR 0008).
+  // `moveIndexed` and `writeAt` take the index already read, so a strict read (`readIndex` throws) can refuse first; of the kind they need only `indexKey` and `forget`, or `prefix`.
   const dataKeyOf = (kind, puzzle) => kind.prefix + puzzle
 
   // A malformed index reads as none and is kept aside with a warning: it costs the older puzzles their place in it, never the value being saved.
@@ -934,13 +934,10 @@
     moveIndexed(store, kind, index, key)
   }
 
-  // Reads the kind's index itself and writes `value` as an envelope by default; a value already saved as it is writes nothing, so this then only moves the puzzle to the newest end.
-  function writeIndexed (store, kind, key, dataKey, value, write = (k, v) => saveEnveloped(store, k, v)) {
-    writeAt(store, kind, readKeptIndex(store, kind), key, dataKey, value, write)
-  }
-
   const loadIndexed = (store, kind, puzzle) => loadEnveloped(store, { key: dataKeyOf(kind, puzzle), read: kind.read }).value
-  const saveIndexed = (store, kind, puzzle, value) => writeIndexed(store, kind, puzzle, dataKeyOf(kind, puzzle), value)
+  // A value already saved as it is writes nothing, so this then only moves the puzzle to the newest end.
+  const saveIndexed = (store, kind, puzzle, value) =>
+    writeAt(store, kind, readKeptIndex(store, kind), puzzle, dataKeyOf(kind, puzzle), value, (key, data) => saveEnveloped(store, key, data))
 
   // The puzzle's value and its place in the index both go, so a forgotten value does not take one of the 50 places, even when the value was gone already.
   function forgetIndexed (store, kind, puzzle) {
@@ -1313,7 +1310,7 @@
       // Every button is found before anything changes, so a missing one leaves no half edit mode.
       const buttons = PEN_COLOR_NUMBERS.map((n) => {
         const button = panel.querySelector(`.controls-input button[data-key="${n}"]`)
-        if (!button) throw new Error(`${prefix}color-picker: the ${tool} tool has no button for color ${n}`)
+        if (!button) throw new Error(`${prefix}hold-to-edit: the ${tool} tool has no button for color ${n}`)
         return button
       })
       panel.classList.add(editing)
@@ -1964,11 +1961,18 @@
   }
 
   // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
+  // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
   function watchDialogClosed (body, onClosed, feature, { doc, win }) {
     const observer = new win.MutationObserver(() => {
       if (body.isConnected) return
       observer.disconnect()
-      feature.run(onClosed)
+      if (!feature.off) return feature.run(onClosed)
+      try {
+        onClosed()
+      } catch (error) {
+        // Best effort: the feature is off already, and what the preview left stays until the page reloads.
+        console.warn('could not undo what the settings dialog previewed:', error)
+      }
     })
     observer.observe(doc.body, { childList: true, subtree: true })
   }
@@ -2001,8 +2005,8 @@
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
       { content: CANCEL_LABEL, role: 'cancel', handler: close },
       // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
-      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => { clearError(); restore() } }] : []),
-      ...extraButtons
+      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => feature.run(() => { clearError(); restore() }) }] : []),
+      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
     ]
     framework.showDialog({
       centerOverBoard,
