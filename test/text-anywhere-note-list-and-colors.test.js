@@ -19,13 +19,20 @@ test('one rule builds the notes a closing note leaves: empty text removes it, a 
   assert.deepEqual(notesAfterClose(notes, 1, item, 'd'), { notes: [{ text: 'a' }, { size: 20, text: 'd' }], index: 1 })
 })
 
+test('a delete cancels a live press on a note, with a move or without one, and leaves a rectangle drag and no press alone', () => {
+  const { pressCancelledByDelete } = textAnywhere
+  assert.equal(pressCancelledByDelete({ start: 0, move: [{ index: 0 }] }), true, 'a press that moves the selection')
+  assert.equal(pressCancelledByDelete({ start: 0, move: null, shift: true }), true, 'a Shift press, which has no move')
+  assert.equal(pressCancelledByDelete({ start: -1, move: null }), false, 'a rectangle drag from empty space')
+  assert.equal(pressCancelledByDelete(null), false, 'no press')
+})
+
 test('after notes go, the open text box and a resize follow their note, and a selected note\'s resize whose note went is cancelled', () => {
   const { followKept } = textAnywhere
   const keep = [true, false, true]
-  const followed = followKept({ textBoxIndex: 2, resizing: { index: 2, cancelled: false }, move: [{ index: 2 }, { index: 1 }] }, keep)
-  assert.deepEqual(followed, { textBoxIndex: 1, resizing: { index: 1, cancelled: false }, move: [{ index: 1 }], dragCancelled: false })
-  assert.deepEqual(followKept({ textBoxIndex: null, resizing: { index: 1, cancelled: false }, move: null }, keep).resizing, { index: -1, cancelled: true })
-  assert.equal(followKept({ textBoxIndex: null, resizing: null, move: [{ index: 1 }] }, keep).dragCancelled, true)
+  const followed = followKept({ textBoxIndex: 2, resizing: { index: 2, cancelled: false } }, keep)
+  assert.deepEqual(followed, { textBoxIndex: 1, resizing: { index: 1, cancelled: false } })
+  assert.deepEqual(followKept({ textBoxIndex: null, resizing: { index: 1, cancelled: false } }, keep).resizing, { index: -1, cancelled: true })
 })
 
 // Custom is 'custom' in memory in both scripts (lib/color-set.js).

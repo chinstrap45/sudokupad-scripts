@@ -39,10 +39,9 @@ test('a deletion moves every index after it down, and the note-changed rule coun
   const keep = [true, false, true]
   assert.equal(indexAfterKeep(2, keep), 1, 'the open note follows the deletion before it')
   assert.equal(indexAfterKeep(1, keep), -1, 'the note deleted has none')
-  const followed = followKept({ textBoxIndex: 2, resizing: { index: 2 }, move: [{ index: 2 }] }, keep)
+  const followed = followKept({ textBoxIndex: 2, resizing: { index: 2 } }, keep)
   assert.equal(followed.textBoxIndex, 1, 'the open note follows')
   assert.equal(followed.resizing.index, 1, 'its resize follows')
-  assert.deepEqual(followed.move, [{ index: 1 }], 'a move follows')
 
   const saved = { ...textItem([0, 0], 'a', 1, 20), box: [10, 4] }
   assert.equal(noteChanged({ ...saved }, 'a', saved), false)
