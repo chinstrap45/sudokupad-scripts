@@ -1014,6 +1014,18 @@ describe('focusing the actions on a script (#724)', () => {
   })
 })
 
+describe('the edit endings and profile edits (#1377)', () => {
+  const EDIT_KINDS = ['pen color edit', 'note color edit', 'profile editor']
+
+  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays.
+  it('a recorded seed replays to the same steps and the same calls', async () => {
+    const actions = actionsOf(sample(41, 800)).filter((a) => EDIT_KINDS.includes(a.kind))
+    const replayed = []
+    for (const a of actions) replayed.push([String(a), (await runOn(a)).log])
+    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '463684886bee4cb2e9b2ff9f8200e9ede6c9657a')
+  })
+})
+
 describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#928)', () => {
   const calls = (log, name) => log.filter(([n]) => n === name)
   const kindOf = (kind) => actionsOf(sample(43, 1500)).filter((x) => x.kind === kind)
