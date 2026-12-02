@@ -1,7 +1,7 @@
 // `reachFor` on a fake page of boxes: where the fuzz presses a target that is covered, past the window's edge or moving, and when it gives up (#880, #944, #1054, #1060, #1002, #1067, #1068, #1187, #1188).
-import { afterEach, describe, it } from 'node:test'
+import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { runInThisContext } from 'node:vm'
+import { createContext, runInContext } from 'node:vm'
 import { reachFor, DIALOG_OPENS_MS, HOVER_SHOWS_MS, MOVE_LOOK_MS, MOVE_TRIES } from './reach.mjs'
 
 const WINDOW = [1200, 900]
@@ -10,9 +10,6 @@ const NOTE = '.note'
 
 const timeout = (what) => Object.assign(new Error(`Timeout waiting for ${what}`), { name: 'TimeoutError' })
 const holds = ({ x, y, width, height }, [px, py]) => px >= x && px < x + width && py >= y && py < y + height
-
-// Playwright sends a function to the page as its text, so one that reads a name of its module fails there, and here.
-const inPage = (fn) => runInThisContext(`(${fn})`)
 
 // A page of `elements`, the later ones on top: `{ names, x, y, width, height }`, `names` the selectors that find it, `hidden` for one that is laid out but not shown, `gone` for one that is not laid out.
 // `on(event, page)` runs after every mouse event, so a test moves, shows or covers an element when the pointer comes. `events` is every mouse event, and `waits` every wait for a target to show.
@@ -37,12 +34,15 @@ function fakePage (elements, on = () => {}) {
   }
   const topAt = (point) => (holds({ x: 0, y: 0, width: WINDOW[0], height: WINDOW[1] }, point) ? elements.findLast((el) => isShown(el) && holds(el, point)) : undefined)
   const find = (selector) => elements.filter((el) => el.names.some((name) => selector.split(', ').includes(name)))
-  // What the functions the module runs in the page read there.
-  globalThis.window = { innerWidth: WINDOW[0], innerHeight: WINDOW[1] }
-  globalThis.document = {
-    elementFromPoint: (x, y) => { const el = topAt([x, y]); return el ? domOf(el) : null },
-    querySelectorAll: (selector) => find(selector).map(domOf)
-  }
+  // Playwright sends a function to the page as its text, so one that reads a name of its module fails there, and here. What it answers comes back as a copy.
+  const context = createContext({
+    window: { innerWidth: WINDOW[0], innerHeight: WINDOW[1] },
+    document: {
+      elementFromPoint: (x, y) => { const el = topAt([x, y]); return el ? domOf(el) : null },
+      querySelectorAll: (selector) => find(selector).map(domOf)
+    }
+  })
+  const inPage = (fn, ...args) => structuredClone(runInContext(`(${fn})`, context)(...args))
   const page = { elements, events, waits, at: [0, 0], topAt, find: (selector) => find(selector)[0] }
   const event = (name) => async (...args) => {
     if (name === 'move' || name === 'click') page.at = args.slice(0, 2)
@@ -50,14 +50,14 @@ function fakePage (elements, on = () => {}) {
     on(name, page)
   }
   page.mouse = { move: event('move'), click: event('click'), down: event('down'), up: event('up') }
-  page.evaluate = async (fn, arg) => inPage(fn)(arg)
+  page.evaluate = async (fn, arg) => inPage(fn, arg)
   page.locator = (selector) => {
     const locator = {
       first: () => locator,
       count: async () => find(selector).length,
       evaluate: async (fn, arg) => {
         if (!find(selector).length) throw timeout(selector)
-        return inPage(fn)(domOf(find(selector)[0]), arg)
+        return inPage(fn, domOf(find(selector)[0]), arg)
       },
       waitFor: async ({ state, timeout: ms }) => {
         if (state === 'visible') waits.push([selector, ms])
@@ -75,10 +75,6 @@ function fakePage (elements, on = () => {}) {
   }
   return page
 }
-afterEach(() => {
-  delete globalThis.window
-  delete globalThis.document
-})
 
 const reach = (page) => reachFor(page, { layer: LAYER, notes: NOTE })
 const box = (name, x, y, width, height, more) => ({ names: [name], x, y, width, height, ...more })
