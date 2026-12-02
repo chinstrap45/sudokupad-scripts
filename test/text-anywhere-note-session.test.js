@@ -17,7 +17,8 @@ const textAnywhere = require(join(ROOT, 'text-anywhere.user.js'))
 const { noteSession, textItem, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY } = textAnywhere
 
 const Framework = {}
-const { createGuard, trackRestartUndo } = loadLib(['sudokupad'], ['createGuard', 'trackRestartUndo'], { Framework })
+const { createGuard } = loadLib(['sudokupad'], ['createGuard'], { Framework })
+const { trackRestartUndo } = loadLib(['restart-undo'], ['trackRestartUndo'])
 
 const quotaError = () => Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' })
 const note = textItem([100, 50], '15', 3, 20)
