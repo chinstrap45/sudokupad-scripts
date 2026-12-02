@@ -15,7 +15,7 @@ const OUTLINE_KEY = 'PenColor_outline'
 const OPACITY_KEY = 'PenColor_opacity'
 const THICKNESS_KEY = 'PenColor_thickness'
 // A line is 5 wide, so its edge is 2.5 units from its middle. The outline is 1 unit wide by default (0.5 to 4): 3 units out is outline at the default,
-// 4.5 is past the outline of width 0.5 (3 out, plus its soft edge), 5.5 is outline only from a width of 3 up, and 14 is clear of every width (the widest, 4, reaches 6.5 and fades out over about 3 units more).
+// 4.5 is past the outline of width 0.5 (3 out, plus its soft edge), 5.5 is full outline from a width of 3 up and half strength at width 2 (measured: width 2 fades out by 6, widths 3 and 4 by 6.5), and 14 is clear of every width.
 const OUTLINE_UNITS = 3
 const WIDE_UNITS = 5.5
 const PAST_NARROW_UNITS = 4.5
@@ -142,7 +142,8 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Save')
     assert.equal(await settle(layerFilter, 'none'), 'none')
     assert.equal(await saved(OUTLINE_KEY), false)
-    assert.equal(await brightnessAbove(OUTLINE_UNITS) < 100, true, 'no white beside the line with no outline (the line\'s own soft edge reads about 80 here, the outline about 140)')
+    const beside = await brightnessAbove(OUTLINE_UNITS)
+    assert.equal(beside < 100, true, `no white beside the line with no outline, read ${beside} (the line's own soft edge reads about 80 here, the outline about 140)`)
     await unback()
     await reload()
     assert.equal(await layerFilter(), 'none')
@@ -169,11 +170,19 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Save')
     assert.equal(await saved(OUTLINE_WIDTH_KEY), 4)
     assert.equal(await settle(() => brightnessAbove(WIDE_UNITS).then((v) => v > 100), true), true, 'white 5.5 units out at width 4')
+    const wideAt4 = await brightnessAbove(WIDE_UNITS)
     assert.equal(await brightnessAbove(CLEAR_UNITS), 0, 'black beyond width 4')
+    await openExtrasEditor(p)
+    await setWidth(2)
+    await closeExtrasEditorWith(p, 'Save')
+    assert.equal(await settle(() => brightnessAbove(4).then((v) => v > 100), true), true, 'white 4 units out at width 2, where width 1 reads black')
+    const wideAt2 = await brightnessAbove(WIDE_UNITS)
+    assert.equal(wideAt2 < wideAt4, true, `5.5 units out reads ${wideAt4} at width 4 and ${wideAt2} at width 2: the saved width, not a fixed one, reaches the drawing`)
     await openExtrasEditor(p)
     await setWidth(0.5)
     await closeExtrasEditorWith(p, 'Save')
     assert.equal(await settle(() => brightnessAbove(PAST_NARROW_UNITS), 0), 0, 'black 4.5 units out at width 0.5')
+    assert.equal(await brightnessAbove(OUTLINE_UNITS) > 100, true, 'width 0.5 still draws: white 3 units out, where no outline reads about 80')
     await openExtrasEditor(p)
     await dialogButton(p, 'Restore defaults').click()
     assert.equal(await widthSlider().inputValue(), '1')
@@ -250,7 +259,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await clearSaved()
   })
 
-  it('a mark much thinner than the outline still gets the full outline: page 2 dots at Thickness 1 are white 3 units out at width 4 and 2 units out at width 3', async () => {
+  it('a mark much thinner than the outline still gets the outline: page 2 dots at Thickness 1 are white 3 units out at width 4 (it reaches 4.5 from the middle of a dot) and 2 units out at width 3', async () => {
     // A row no earlier test draws in, so the pixel read sits over the dots alone.
     const DOT_ROW = 3
     await read(([t, d, o, w, op]) => { Framework.setData(t, 1); Framework.setData(d, 0); Framework.setData(o, true); Framework.setData(w, 4); Framework.setData(op, 100) }, [THICKNESS_KEY, DASH_KEY, OUTLINE_KEY, OUTLINE_WIDTH_KEY, OPACITY_KEY])

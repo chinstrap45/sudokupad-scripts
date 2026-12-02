@@ -106,7 +106,7 @@ The dialog's Other section has a White outlines box, on by default and saved und
 | Outline width | 0.5 to 4 units, in steps of 0.5 | 1 | How far the outline reaches past a mark's edge (a cell is 64 units, a default line 5 wide) | `PenColor_outlinewidth` |
 
 - On, every pen mark on every page gets the outline, lines and marks already drawn included. The width doesn't scale with Thickness.
-- The outline wraps the combined shape, so it doesn't cut across lines where they join or cross, and it follows the shape's curves with round corners. Its edge is a little soft: about 1 unit wide at width 1, wider at the top of the range.
+- The outline wraps the combined shape, so it doesn't cut across lines where they join or cross, and it follows the shape's curves with round corners. Its edge is a little soft: about half a unit wide at width 1, wider at the top of the range.
 - It follows Opacity: the outline is part of the pen layer, so at 40% the white fades with the marks.
 - The outline is a filter on the pen layer (`#cell-pen`). The line preview sits in its own group beside the layer, so the drag and
   erase highlights are not outlined.

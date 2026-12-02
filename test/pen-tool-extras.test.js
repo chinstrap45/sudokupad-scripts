@@ -1607,8 +1607,8 @@ test('the outline width setting keeps a saved half step from 0.5 to 4 and reads 
 test('the outline filter grows and blurs more for a wider outline', () => {
   const blurOf = (width) => Number(/stdDeviation="([\d.]+)"/.exec(renderOutlineFilter(width))[1])
   const squareOf = (width) => Number(/radius="([\d.]+)"/.exec(renderOutlineFilter(width))[1])
-  assert.equal(blurOf(1) < blurOf(3) && blurOf(3) < blurOf(8), true, `${blurOf(1)}, ${blurOf(3)}, ${blurOf(8)}`)
-  assert.equal(squareOf(1) < squareOf(3) && squareOf(3) < squareOf(8), true, `${squareOf(1)}, ${squareOf(3)}, ${squareOf(8)}`)
+  assert.equal(blurOf(0.5) < blurOf(1) && blurOf(1) < blurOf(2.5) && blurOf(2.5) < blurOf(4), true, `${blurOf(0.5)}, ${blurOf(1)}, ${blurOf(2.5)}, ${blurOf(4)}`)
+  assert.equal(squareOf(0.5) < squareOf(1) && squareOf(1) < squareOf(2.5) && squareOf(2.5) < squareOf(4), true, `${squareOf(0.5)}, ${squareOf(1)}, ${squareOf(2.5)}, ${squareOf(4)}`)
 })
 
 test('arrow spacing runs 3 to 12 in whole steps and starts at 5, and the arrow spacing setting keeps a saved whole number in range', () => {
