@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.101
+// @version      0.46.102
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.101'
+  const VERSION = '0.46.102'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -908,7 +908,7 @@
 
   // A record kind is `{ prefix, indexKey, read }`: puzzle `p`'s value is saved under `prefix + p`, `read` is its reader (`loadEnveloped`'s), and `indexKey` holds the list of puzzles
   // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `loadIndexed`, `saveIndexed` and `forgetIndexed` set a malformed index aside (ADR 0008).
-  // `moveIndexed` and `writeAt` take the index already read, so a strict read (`readIndex` throws) can refuse first; of the kind they need only `indexKey` and `forget`, or `prefix`.
+  // `moveIndexed` and `writeAt` take the index already read, as `readKeptIndex` gives it; of the kind they need only `indexKey` and `forget`, or `prefix`.
   const dataKeyOf = (kind, puzzle) => kind.prefix + puzzle
 
   // A malformed index reads as none and is kept aside with a warning: it costs the older puzzles their place in it, never the value being saved.
@@ -1529,30 +1529,29 @@
     store.removeData(restartedKey(key))
   }
 
-  const NOTES_INDEX = { indexKey: INDEX_KEY, forget: forgetPuzzle }
+  const NOTES_INDEX = { prefix: NOTES_PREFIX, indexKey: INDEX_KEY, forget: forgetPuzzle }
 
-  // A puzzle is in the index while it has notes, saved or kept by its Restart. An index that cannot be read throws before anything is written.
+  // A puzzle is in the index while it has notes, saved or kept by its Restart.
   function saveNotesTo (store, key, items, kept = []) {
     const notes = items.concat(kept)
-    const index = readIndex(store.getData(INDEX_KEY))
     if (notes.length > 0) {
-      writeAt(store, NOTES_INDEX, index, key, notesKey(key), notes, (k, v) => saveEnveloped(store, k, v))
+      saveIndexed(store, NOTES_INDEX, key, notes)
       return
     }
     store.removeData(notesKey(key))
-    if (store.getData(restartedKey(key)) == null) store.setData(INDEX_KEY, index.filter((k) => k !== key))
+    if (store.getData(restartedKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key))
   }
 
   function keepRestartedTo (store, key, notes) {
-    if (notes.length > 0) writeAt(store, NOTES_INDEX, readIndex(store.getData(INDEX_KEY)), key, restartedKey(key), notes, (k, v) => store.setData(k, v))
+    if (notes.length > 0) writeAt(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key, restartedKey(key), notes, (k, v) => store.setData(k, v))
     else store.removeData(restartedKey(key))
   }
 
   const UNSAVABLE_MESSAGE = 'This puzzle\'s saved notes cannot be read, so Text Anywhere leaves them as they are and does not save notes on this puzzle. Clear all or Restart replaces them.'
 
   // One puzzle's notes in the saved data. `store` is the script's guarded store (`guard.storeFor`), so a read or write that throws follows the guard's one
-  // failure policy; a throw that still reaches here is told through `report(message, id)` and never skips the next step. Saved data the script cannot read
-  // is the browser's and not SudokuPad's, so it is left as it is and never turns the saved data off.
+  // failure policy; a throw that still reaches here is told through `report(message, id)` and never skips the next step. Saved notes the script cannot read
+  // are the browser's and not SudokuPad's, so they are left as they are and never turn the saved data off.
   function noteSession ({ store, report }) {
     // The puzzle the notes were loaded for, so a save lands there even when the page's puzzle has changed since; null before the first load.
     let key = null
@@ -1581,8 +1580,7 @@
     function touchOpened (loaded) {
       if (loaded.items.length + loaded.kept.length === 0) return
       try {
-        const saved = store.getData(INDEX_KEY)
-        if (saved !== null) moveIndexed(store, NOTES_INDEX, readIndex(saved), key)
+        if (store.getData(INDEX_KEY) !== null) moveIndexed(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key)
       } catch (err) {
         report(`Text Anywhere could not keep this puzzle's notes among the ${KEPT_PUZZLES} kept: ${err.message}`)
       }
