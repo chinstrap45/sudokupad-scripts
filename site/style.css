@@ -81,3 +81,12 @@ body.details { max-width: 62rem; margin: 2rem auto; padding: 1.5rem 2rem; backgr
 .details .notes li { margin-bottom: .45rem; }
 .details .notes { padding-left: 1.4rem; }
 .details footer { margin: 2.5rem 0 1rem; padding-top: 1rem; border-top: 1px solid var(--frame-edge); font-size: .95rem; }
+
+/* The script cards of index.html and dev.html. After the .details rules: dev.html's body has that class, and .row h2 must win over .details h2. */
+.row { display: grid; grid-template-columns: 30rem 1fr; gap: 2rem; align-items: center; padding: 1.2rem 1.4rem; background: #fff; border: 12px solid var(--card); border-radius: 30px; box-shadow: var(--card-ring); }
+.row-text { max-width: 36rem; }
+.row h2 { font-size: 1.25rem; margin-bottom: .35rem; }
+.row-text p { margin-bottom: .75rem; }
+.row .actions { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 44rem) { .row { grid-template-columns: 1fr; gap: .9rem; } }

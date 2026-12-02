@@ -21,13 +21,7 @@
 <link rel="preload" href="Nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <style>
-  .row { display: grid; grid-template-columns: 30rem 1fr; gap: 2rem; align-items: center; padding: 1.2rem 1.4rem; background: #fff; border: 12px solid var(--blue); border-radius: 30px; box-shadow: var(--card-ring); margin-top: 1.5rem; }
-  .row-text { max-width: 36rem; }
-  .row h2 { font-size: 1.25rem; margin-bottom: .35rem; }
-  .row-text p { margin-bottom: .75rem; }
-  .actions { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
-  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (max-width: 44rem) { .row { grid-template-columns: 1fr; gap: .9rem; } }
+  .row { --card: var(--blue); margin-top: 1.5rem; }
 </style>
 </head>
 <body class="details">

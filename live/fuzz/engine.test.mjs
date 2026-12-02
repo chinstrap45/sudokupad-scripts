@@ -1,5 +1,6 @@
 import { before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
 import fc from 'fast-check'
 import { actionList, MAX_START_STEPS, scriptedList } from './actions.mjs'
 import { CONFIGS, WAITS } from './configs.mjs'
@@ -166,7 +167,7 @@ describe('the fuzz engine on a fake page', () => {
   it('times the hunt: huntMs covers the lists it ran, on a pass and on a failure', async () => {
     const slowTargets = (options) => {
       const { openTarget } = fakeTargets(options)
-      return async () => { await new Promise((resolve) => setTimeout(resolve, 10)); return openTarget() }
+      return async () => { await sleep(10); return openTarget() }
     }
     const passed = await runFuzz({ openTarget: slowTargets(), puzzles: PUZZLES, kinds: KINDS, seed: SEED, runs: 5, ...FIXED_WAIT })
     assert.ok(passed.huntMs >= 40, `5 lists of 10 ms each took ${passed.huntMs} ms`)
@@ -187,7 +188,7 @@ describe('the fuzz engine on a fake page', () => {
 
     it('the lists counted per puzzle are the lists the run reports, also when the time limit cuts the last one off', async () => {
       const { openTarget } = fakeTargets()
-      const slow = async (puzzle) => { await new Promise((resolve) => setTimeout(resolve, 5)); return openTarget(puzzle) }
+      const slow = async (puzzle) => { await sleep(5); return openTarget(puzzle) }
       const result = await runFuzz({ openTarget: slow, puzzles: FUZZ_PUZZLES, kinds: KINDS, seed: SEED, minutes: 0.01, ...FIXED_WAIT })
       assert.equal(Object.values(result.puzzleRuns).reduce((a, b) => a + b, 0), result.runs)
     })
@@ -226,7 +227,7 @@ describe('the fuzz engine on a fake page', () => {
 
   it('a time limit that fires before the first list has run is a run that did not get to run, not a failure', async () => {
     const { openTarget } = fakeTargets()
-    const slow = async () => { await new Promise((resolve) => setTimeout(resolve, 150)); return openTarget() }
+    const slow = async () => { await sleep(150); return openTarget() }
     const result = await runFuzz({ openTarget: slow, puzzles: PUZZLES, kinds: KINDS, seed: SEED, minutes: 0.001, ...FIXED_WAIT })
     assert.equal(result.failed, false)
   })

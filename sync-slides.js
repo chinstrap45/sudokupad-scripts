@@ -6,7 +6,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { pictureAddress, syncPictureCopies, tagOf } = require('./tag-pictures.js')
-const { SITE_DIR, rewritePages, runOnSite } = require('./site-pages.js')
+const { SITE_DIR, runOnSite } = require('./site-pages.js')
 
 const SHOWS = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'slideshows.json'), 'utf8'))
 const BLOCK = /^([ \t]*)<!-- slideshow:([\w-]+) -->\n[\s\S]*?\n[ \t]*<!-- \/slideshow:\2 -->/gm
@@ -53,11 +53,9 @@ const syncText = (text, shows = SHOWS, hashOf = tagOf) => {
   return { text: problems.length ? text : out, problems }
 }
 
-const syncDir = (dir, shows = SHOWS, hashOf = tagOf) => rewritePages(dir, html => syncText(html, shows, hashOf))
-
 if (require.main === module) {
   runOnSite(html => syncText(html))
   syncPictureCopies()
 }
 
-module.exports = { renderShow, syncText, syncDir, SHOWS, escape }
+module.exports = { renderShow, syncText, SHOWS, escape }

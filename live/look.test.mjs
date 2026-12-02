@@ -39,8 +39,8 @@ describe('parseArgs', () => {
   for (const [why, argv, message] of [
     ['a run that does nothing', [], /nothing to do/],
     ['a selector with no screenshot', ['--selector', '.board', '--eval', 's.js'], /--selector crops a --screenshot/],
-    ['an unknown flag', ['--bogus', '--eval', 's.js'], /unknown flag --bogus/],
-    ['a flag with no value', ['--eval'], /--eval needs a value/],
+    ['an unknown flag', ['--bogus', '--eval', 's.js'], /Unknown option '--bogus'/],
+    ['a flag with no value', ['--eval'], /Option '--eval <value>' argument missing/],
     ['a setting with no key', ['--setting', '=9', '--eval', 's.js'], /KEY=VALUE/],
     ['an empty script list', ['--scripts', '', '--eval', 's.js'], /no script ""/],
     ['the pen tool without Pen Tool Extras', ['--scripts', 'text-anywhere', '--tool', 'pen', '--eval', 's.js'], /--tool pen needs pen-tool-extras\.user\.js/]

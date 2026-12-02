@@ -2,6 +2,7 @@
 // room for a loaded box: the lower one is the rule, the upper one only tells a stop at the rule from a wait for the backstop.
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { CLICK_TAKES_MS, FLOOR_MS, STABLE_MS, clickUntil, readUntil, settle, stable } from './settle.mjs'
 
 const timed = async (fn) => { const t = Date.now(); const value = await fn(); return { value, ms: Date.now() - t } }
@@ -10,7 +11,7 @@ const scripted = (steps) => {
   return async () => steps.filter((s) => Date.now() - t0 >= s.at).at(-1).value
 }
 
-describe('settle', () => {
+describe('settle', { concurrency: true }, () => {
   it('returns at once when the first read is the expected value', async () => {
     const { value, ms } = await timed(() => settle(async () => ({ a: 1 }), { a: 1 }))
     assert.deepEqual(value, { a: 1 })
@@ -60,7 +61,7 @@ describe('settle', () => {
   })
 })
 
-describe('stable', () => {
+describe('stable', { concurrency: true }, () => {
   it('returns a value that has not changed for the quiet window', async () => {
     const { value, ms } = await timed(() => stable(async () => 'still'))
     assert.equal(value, 'still')
@@ -80,7 +81,7 @@ describe('stable', () => {
     let reads = 0
     const read = async () => {
       const sampled = ++reads <= 2 ? 'a' : 'b'
-      await new Promise((resolve) => setTimeout(resolve, STABLE_MS + 100))
+      await sleep(STABLE_MS + 100)
       return sampled
     }
     assert.equal(await stable(read), 'b')
@@ -114,7 +115,7 @@ describe('stable', () => {
   })
 })
 
-describe('readUntil', () => {
+describe('readUntil', { concurrency: true }, () => {
   const agrees = (r) => r.region === r.regionAfter
 
   it('returns the first reading that holds, with no second read', async () => {
@@ -133,7 +134,7 @@ describe('readUntil', () => {
 
   it('returns a reading that holds even when reading it took past the deadline', async () => {
     const slow = async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await sleep(150)
       return { region: 1, regionAfter: 1 }
     }
     assert.deepEqual(await readUntil(slow, agrees, 50), { region: 1, regionAfter: 1 })
@@ -143,7 +144,7 @@ describe('readUntil', () => {
     let reads = 0
     const read = async () => {
       reads++
-      await new Promise((resolve) => setTimeout(resolve, reads === 2 ? 600 : 0))
+      await sleep(reads === 2 ? 600 : 0)
       return { region: 1, regionAfter: reads === 1 ? 2 : 1 }
     }
     assert.deepEqual(await readUntil(read, agrees, 300), { region: 1, regionAfter: 1 })
@@ -159,14 +160,14 @@ describe('readUntil', () => {
 
   it('does not return a reading that moved during a capture that ran past the deadline', async () => {
     const moved = async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await sleep(150)
       return { region: 1, regionAfter: 2 }
     }
     await assert.rejects(() => readUntil(moved, agrees, 50), /last \{"region":1,"regionAfter":2\}/)
   })
 })
 
-describe('clickUntil', () => {
+describe('clickUntil', { concurrency: true }, () => {
   it('clicks once when the first click takes', async () => {
     let clicks = 0
     let value = 0

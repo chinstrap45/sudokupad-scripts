@@ -11,7 +11,7 @@ The full suite never runs in `npm test` or CI; the nightly watch runs it on GitH
 ## Time budgets (#1031)
 
 A wall-clock budget is not a correctness check on a shared box: attack 78's 3 s budget failed 3 of 3 merge checks at load 12-50 on code that was fine. Attack 78's time budget
-therefore decides the test only when the run sets `LIVE_TIMING=1` (`timingGated` in `live/timing.mjs`; exactly `1`, anything else is off). The watch sets it (`suiteRunEnv` in `live/watch.mjs`), so a
+therefore decides the test only when the run sets `LIVE_TIMING=1` (`TIMED` in `live/attacks-display.live.mjs`; exactly `1`, anything else is off). The watch sets it (`suiteRunEnv` in `live/watch.mjs`), so a
 regression in the time is a red check there and files the watch's bug. The watch runs the full suite every night. A merge check and a
 bare `npm run test:live` measure the time, print it as a diagnostic, and fail only when the result is wrong (the action's result still has to show within 30 s). Attack 78 is the one budget gated this way;
 attack 74's paste budget (`attacks-storage.live.mjs`) and Text Anywhere's frame budget (`text-anywhere-render.live.mjs`) still decide their tests everywhere. There is no retry and no quarantine: nothing is
@@ -48,8 +48,8 @@ npm run test:live:changed -- [--changed <ref>] [--list]
   What it gives up: a table change that breaks one script's folder suites while that script is untouched shows in the nightly
   watch, not at the merge (Chris, 2026-11-28).
 
-Docs, `test/`, `.github/`, `lib/` and `sync-lib.js` (a script their change reaches changes in the same diff) and a `live/` file no
-live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their own tests run in `npm test`.
+Docs, `test/`, `.github/`, `lib/` and `sync-lib.js` (a script their change reaches changes in the same diff), `hooks/`,
+`perf-baseline.json`, `site-pages.js` and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their tests run in `npm test`.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.
