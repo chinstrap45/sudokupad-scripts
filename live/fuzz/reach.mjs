@@ -16,24 +16,24 @@ const FRACTIONS = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92]
 const PRESS_POINTS = [[0.5, 0.5], [0.3, 0.6]]
 
 // Runs in the page. null for a target that is not laid out; else whether it is `shown`, the `middle` of its box, and `point`, the place nearest the middle of its part in the window where it is the topmost
-// element (null when there is none, and `covered` says whether that is because something covers the part in the window). `offset` is `point` from the corner Playwright counts a click's position from.
-const READ_TARGET = (el, fractions) => {
+// element (null when there is none, and `underNote` says whether that is because notes cover the part in the window; any other cover is a script's fault). `offset` is `point` from the corner Playwright counts a click's position from.
+const READ_TARGET = (el, [fractions, layer]) => {
   if (el.getClientRects().length === 0) return null
   const box = el.getBoundingClientRect()
   const [left, right] = [Math.max(box.left, 0), Math.min(box.right, window.innerWidth)]
   const [top, bottom] = [Math.max(box.top, 0), Math.min(box.bottom, window.innerHeight)]
   const inWindow = right > left && bottom > top
-  const point = inWindow
+  const tried = inWindow
     ? fractions.flatMap((fx) => fractions.map((fy) => [fx, fy]))
       .sort((a, b) => Math.hypot(a[0] - 0.5, a[1] - 0.5) - Math.hypot(b[0] - 0.5, b[1] - 0.5))
       .map(([fx, fy]) => [left + (right - left) * fx, top + (bottom - top) * fy])
-      .find(([x, y]) => el.contains(document.elementFromPoint(x, y))) ?? null
-    : null
+    : []
+  const point = tried.find(([x, y]) => el.contains(document.elementFromPoint(x, y))) ?? null
   return {
     shown: el.checkVisibility({ visibilityProperty: true }),
     middle: [box.x + box.width / 2, box.y + box.height / 2],
     point,
-    covered: inWindow && !point,
+    underNote: inWindow && tried.every(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest(layer))),
     offset: point && { x: point[0] - box.left - el.clientLeft, y: point[1] - box.top - el.clientTop }
   }
 }
@@ -75,7 +75,7 @@ const inTime = (waiting) => waiting.then(() => true, (error) => {
 // `layer` is the selector of the element Text Anywhere draws in, and `notes` of its notes.
 export function reachFor (p, { layer, notes }) {
   const found = (target) => p.locator(target).first()
-  const read = async (target) => await p.locator(target).count() === 0 ? null : found(target).evaluate(READ_TARGET, FRACTIONS)
+  const read = async (target) => await p.locator(target).count() === 0 ? null : found(target).evaluate(READ_TARGET, [FRACTIONS, layer])
   const visiblePoint = async (target) => (await read(target))?.point ?? null
 
   // Moves the pointer onto the target, and again when the target is elsewhere by then; resolves to where the pointer is, or null with nothing to point at.
@@ -146,12 +146,13 @@ export function reachFor (p, { layer, notes }) {
       if (!pressed) throw new Error(`no ${target} on the page to press`)
     },
 
-    // Presses `target`, a button that shows only while the pointer is over `pane`; false when a player could not, since the pane or the button is covered or not there.
+    // Presses `target`, a button that shows only while the pointer is over `pane`; false when a player could not, since the pane cannot be hovered or notes cover the button.
+    // A button covered by anything else is pressed until its wait runs out, and fails: a script drew over it.
     // The pane can move under the pointer before the press and hide the button (after a restart, #1188), so a press that waits is made again after a new hover.
     async pressOver (pane, target) {
       for (let tries = 1; ; tries++) {
         const now = await shownOver(pane, target)
-        if (!now || now.covered) return false
+        if (!now || now.underNote) return false
         const click = (timeout) => found(target).click({ position: now.offset ?? undefined, timeout })
         if (tries === MOVE_TRIES) {
           await click(HOVER_SHOWS_MS)
@@ -161,7 +162,7 @@ export function reachFor (p, { layer, notes }) {
       }
     },
 
-    // Drags `target`, which shows only while the pointer is over `pane`, by `[dx, dy]`; false when a player could not, as `pressOver`, or when it lies past the window's edge.
+    // Drags `target`, which shows only while the pointer is over `pane`, by `[dx, dy]`; false when the pane cannot be hovered, or `target` is covered whole or lies past the window's edge.
     async dragOver (pane, target, [dx, dy]) {
       const at = await shownOver(pane, target) && await pointAt(target)
       if (!at) return false

@@ -5,9 +5,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from '../session.mjs'
-import { FRAME_ID, GROUP_ID, LABELS } from './adjustable-grid-labels-fixtures.mjs'
+import { FILE, FRAME_ID, GROUP_ID, LABELS } from './adjustable-grid-labels-fixtures.mjs'
 
-const FILE = 'adjustable-grid-labels.user.js'
 const browser = useBrowser()
 
 // The computed `display` of each id in the page, and in the copy `puzzleToSvg` makes, read in an iframe of its own: a `<style>` in an inline SVG applies to the whole

@@ -7,7 +7,7 @@ import { openPage } from '../page.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { expectedLabels as expected, FILE, GROUP_ID, PLAIN, readLabels, RING, RING_CAGE, sidesOf as sides, sudokupadLabels, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, expectedLabels as expected, FILE, GROUP_ID, PLAIN, readLabels, RING, RING_CAGE, sidesOf as sides, sudokupadLabels, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 import { GRID_LABELS_STYLE } from '../scripts.mjs'
 
 const browser = useBrowser()
@@ -16,13 +16,7 @@ describe('Adjustable Grid Labels on built puzzles, with every script installed',
   let context, p, errors
 
   beforeEach(async () => { ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page) })) })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   const open = async (data) => openPuzzleId(p, await puzzleIdFor(p, data))
   const labelsOf = async (want) => sides(await settle(async () => {

@@ -104,7 +104,6 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
       return { key: b.dataset.key, current: b.classList.contains('current'), label: after.content, swatch: after.color, text: window.getComputedStyle(b).color }
     }))
   const currentKey = async () => (await keypad()).filter((b) => b.current).map((b) => b.key)
-  // The text size the Size slider's width gives.
   const savedColors = () => savedValue(p, COLORS_KEY)
   const look = ({ color, size }) => ({ color, size })
   const lastNote = async () => look((await textAnywhere.noteLooks(p)).pop())

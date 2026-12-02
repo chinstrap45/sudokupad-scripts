@@ -27,7 +27,7 @@
 //   env.pickProfile(i)                       picks profile `i` (counted from 0, wrapped to the profiles there are) from the pad button's menu
 //   env.restartPuzzle()                      restarts the puzzle, as SudokuPad's own Restart does
 //   env.noteHandle(corner) -> [x, y] | null  the middle of the resize handle at `corner` (0 to 3) of the one note selected; null when the page shows no four handles
-//   env.visibleHandlePoint(corner) -> [x, y] | null  the middle of the part of the resize handle at `corner` that lies inside the browser window, where a player can press it; null when none does
+//   env.visibleHandlePoint(corner) -> [x, y] | null  the point nearest the middle of the resize handle's part in the browser window that nothing covers, where a player can press it; null when the handle at `corner` is past the window's edge or covered whole
 //   env.checkBoxPoint() -> [x, y] | null     the middle of the first check box drawn in a note
 //   env.clearNotes(ok)                       presses Text Anywhere's Clear all button, and answers the question it asks (when a note is selected it asks none) with OK or Cancel
 //   env.holdFor(ms)                          lets `ms` of the page's time pass while a key stays down
@@ -167,7 +167,8 @@ export function choiceIn (table, choice, what) {
   return table[choice]
 }
 
-// The ways a color edit ends once the hold has opened the pickers, each with its step's words and what it does. A seed draws an ending by its place, so a new one goes last.
+// The ways a color edit ends once the hold has opened the pickers, each with its step's words and what it does. A seed draws an ending by its place, so a new one goes at the end of `PEN_ENDS`
+// or `NOTE_ENDS`, never in this list: the pen's own ending comes after it and would move.
 const colorEditEnds = (setPicker) => [
   { words: () => 'press Escape', run: (env) => env.page.keyboard.press('Escape') },
   {
@@ -957,7 +958,7 @@ function buildKinds () {
         await env.page.mouse.up()
         // The note stays selected or open after its drag, so its handle is still there: a missing one is a failure, not a step to skip.
         if (!await env.noteHandle(corner)) throw new Error(`corner ${corner}'s handle is gone after its drag`)
-        // A handle wholly past the window's edge cannot be double-clicked by a player, and the page's pointer events there reach the note under it and open it for typing.
+        // A handle wholly past the window's edge or covered whole cannot be double-clicked by a player, and the page's pointer events there reach the note under it and open it for typing.
         const visible = await env.visibleHandlePoint(corner)
         if (visible) await env.page.mouse.dblclick(...visible)
         if (open) await env.finishNote()

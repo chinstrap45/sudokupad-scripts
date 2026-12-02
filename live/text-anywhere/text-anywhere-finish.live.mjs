@@ -23,7 +23,6 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
 
   const saved = () => textAnywhere.saved(p)
   const texts = () => textAnywhere.texts(p)
-  // A note starts at its click, so a press meant for the note at cell spot `at` lands in its middle.
   const slip = async (at, dx, dy) => {
     const [x, y] = await gridPoint(p, at)
     await p.mouse.move(x, y)

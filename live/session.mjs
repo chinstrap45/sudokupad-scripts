@@ -14,11 +14,9 @@ export const SCRIPT_FILES = scriptFiles()
 // Every published script, SudokuPad's and other sites' (SCRIPT_FILES is SudokuPad's alone).
 export const PUBLISHED_FILES = publishedScriptFiles()
 
-const readRoot = (file) => readFileSync(new URL(file, ROOT), 'utf8')
-
 export function publishedSource (file) {
   assert.ok(PUBLISHED_FILES.includes(file), `no published script ${file}`)
-  return readRoot(file)
+  return readFileSync(new URL(file, ROOT), 'utf8')
 }
 
 export { scriptSource }

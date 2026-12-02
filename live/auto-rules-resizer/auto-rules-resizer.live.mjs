@@ -60,7 +60,6 @@ const inject = async (p, scripts = [SCRIPT_FILE]) => {
   await p.locator(STYLE).waitFor({ state: 'attached' })
 }
 
-// The rules pane as it lays out now, in visual px, with its computed font in px.
 // What text is under the rules pane's top-left content corner: its offset in its node, whether that node is the pane itself (a break between
 // blank lines) and whether it is inside the pane at all.
 const topOffset = (p) => p.evaluate(() => {
@@ -71,6 +70,7 @@ const topOffset = (p) => p.evaluate(() => {
   return { offset: at.offset, onPane: at.offsetNode === rules, inPane: rules.contains(at.offsetNode) }
 })
 
+// The rules pane as it lays out now, in visual px, with its computed font in px.
 const pane = (p) => p.evaluate(() => {
   const rules = document.querySelector('.puzzle-rules')
   const r = rules.getBoundingClientRect()

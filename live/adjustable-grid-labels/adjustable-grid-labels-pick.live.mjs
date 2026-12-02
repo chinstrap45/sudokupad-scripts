@@ -12,13 +12,12 @@ import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.m
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
-import { expectedLabels, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, expectedLabels, FILE as GRID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
 const LINE_MODE_BUTTON = '.pen-tool-extras-mode'
 const PEN = 'pen-tool-extras.user.js'
-const GRID = 'adjustable-grid-labels.user.js'
 const browser = useBrowser()
 
 const expectedFor = ([row, col], rows = 11, cols = 11) => expectedLabels({ rows, cols, r1c1: [row, col] })
@@ -46,13 +45,7 @@ const timersRun = (p) => p.evaluate(() => new Promise((resolve) => setTimeout(re
 describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: false }, () => {
   let context, p, errors
 
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   // Every script is installed at idle, `first` ahead of the rest; `patch` and `expectedSkips` plant a break, as `installAll` and `openPage` take them.
   const open = async (data, { first = GRID, patch, expectedSkips } = {}) => {

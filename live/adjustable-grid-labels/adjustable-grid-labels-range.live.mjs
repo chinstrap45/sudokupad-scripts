@@ -8,7 +8,7 @@ import { installAll, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mj
 import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
-import { DIALOG, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const browser = useBrowser()
@@ -18,16 +18,10 @@ const WIDE = puzzleData({ id: 'labels-wide', rows: 9, cols: 12, boxCols: 3, give
 describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: false }, () => {
   let context, p, errors
 
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  afterEach(() => closeClean({ context, errors }))
 
   const open = async (data, tops) => {
-    ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page, undefined, { first: 'adjustable-grid-labels.user.js' }) }))
+    ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page, undefined, { first: FILE }) }))
     await openPuzzleId(p, await puzzleIdFor(p, data))
     await settle(async () => (await readLabels(p)).top.length, tops)
   }

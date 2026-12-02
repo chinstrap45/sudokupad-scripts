@@ -33,7 +33,6 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     const { color, size } = (await textAnywhere.noteLooks(p)).find((note) => note.text === content)
     return { color, size }
   }
-  // The text size the Size slider's width gives.
   const textInCells = (content) => textAnywhere.noteInCells(p, content)
 
   before(async () => {

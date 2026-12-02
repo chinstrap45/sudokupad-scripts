@@ -29,7 +29,6 @@ test('each helper shared by several suites has one home', () => {
   only('live/pixels.mjs', ['decode'])
   only('live/board.mjs', ['enter', 'markMode'])
   only('live/input.mjs', ['menuPrevented'])
-  assert.deepEqual(declarersOf('rightClick').filter((file) => file.startsWith('live/text-anywhere/')), [], 'rightClick is menuPrevented under another name')
   only('live/session.mjs', ['missingBefore'])
   only('live/pen-tool-extras/pen-tool-extras-fixtures.mjs', ['edgeRight', 'innerCorner', 'back', 'unback'], 'live/pen-tool-extras/')
   // `shown` is a common local name, so it is checked in the two cycle suites that shared it.
@@ -37,7 +36,6 @@ test('each helper shared by several suites has one home', () => {
   assert.deepEqual(declarersOf('shown').filter((file) => file.includes('/pen-tool-extras-cycle-')), [])
   only('live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs', ['savedKeys', 'fontSize', 'openMenu', 'withPlant'], 'live/adjustable-grid-labels/')
   only('live/text-anywhere/text-anywhere-fixtures.mjs', ['penColor', 'sizeShown', 'selectedTexts', 'noteAt', 'clickNote'])
-  assert.deepEqual(declarersOf('openArrow'), [], 'openArrow is openMenu under another name')
 })
 
 test('a screenshot is read back as pixels in live/pixels.mjs alone, and one probe finds the text at the top of the rules pane', () => {

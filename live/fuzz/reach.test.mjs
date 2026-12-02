@@ -174,6 +174,24 @@ describe('press', () => {
       assert.deepEqual(page.waits.at(-1), ['#dialog', DIALOG_OPENS_MS])
     })
 
+    it('passes on an error that is no timeout, such as a closed page, and does not read it as nothing shown yet', async () => {
+      const page = fakePage([box('#b', 100, 100, 40, 40), box('#dialog', 400, 400, 200, 200)])
+      const { locator } = page
+      let closed = false
+      page.locator = (selector) => {
+        const found = locator(selector)
+        if (selector !== '#dialog') return found
+        const { waitFor } = found
+        found.waitFor = async (options) => {
+          if (closed) return waitFor(options)
+          closed = true
+          throw new Error('the page was closed')
+        }
+        return found
+      }
+      await assert.rejects(reach(page).press('#b', { shows: '#dialog' }), /the page was closed/)
+    })
+
     it('gives up after its tries on a target that moves at every press', async () => {
       const page = fakePage([box('#b', 100, 100, 40, 40), dialog()], (event, { find }) => { if (event === 'click') find('#b').x += 50 })
       await assert.rejects(reach(page).press('#b', { shows: '#dialog' }), /Timeout waiting for #dialog/)
@@ -280,6 +298,35 @@ describe('dragOver', () => {
     }
   })
 
+  // The corner hides again right after it showed, the first `times` times: the pane moved from under the pointer.
+  const hidesAgain = (times) => {
+    const page = rulesPage()
+    const { locator } = page
+    page.locator = (selector) => {
+      const found = locator(selector)
+      if (selector !== '#corner') return found
+      const { waitFor } = found
+      found.waitFor = async (options) => {
+        await waitFor(options)
+        if (times-- <= 0) return
+        page.at = [0, 0]
+        page.hover()
+      }
+      return found
+    }
+    return page
+  }
+
+  it('hovers the pane again when its corner hid before it was read', async () => {
+    const page = hidesAgain(1)
+    assert.equal(await reach(page).dragOver('#pane', '#corner', [0, 0]), true)
+    assert.deepEqual(named(page, 'down'), [[700, 400]])
+  })
+
+  it('fails on a corner that hides again after every hover, which is no player\'s miss', async () => {
+    await assert.rejects(reach(hidesAgain(Infinity)).dragOver('#pane', '#corner', [0, 0]), new RegExp(`#corner hid again after each of ${MOVE_TRIES} hovers of #pane`))
+  })
+
   it('fails when the pane is hovered, stays put and shows no corner', async () => {
     const page = rulesPage()
     page.hover = () => {}
@@ -324,7 +371,13 @@ describe('pressOver', () => {
     assert.equal(named(page, 'click').length, 1)
   })
 
-  it('presses nothing when the button is covered whole or the pane cannot be reached', async () => {
+  it('fails on a button something other than a note covers, as a script that drew over it would', async () => {
+    const page = rulesPage([box('#stray', 1030, 70, 60, 40)])
+    await assert.rejects(reach(page).pressOver('#pane', '#bigger'), /Timeout waiting for #bigger to take the press/)
+    assert.deepEqual(named(page, 'click'), [])
+  })
+
+  it('presses nothing when a note covers the button whole or the pane cannot be reached', async () => {
     for (const page of [rulesPage([note(1030, 70, 60, 40)]), fakePage([])]) {
       assert.equal(await reach(page).pressOver('#pane', '#bigger'), false)
       assert.deepEqual(named(page, 'click'), [])
@@ -356,6 +409,13 @@ describe('clearButtons', () => {
     assert.equal(await clear(page), true)
     assert.deepEqual(named(page, 'up'), [MIDDLE])
     assert.equal(await clear(page), false)
+  })
+
+  it('drags a note off the point where the Color by Digit hold presses, which its centre does not show (#1015)', async () => {
+    const page = draggable([button(740, 463), note(700, 440, 55, 80)])
+    assert.equal(page.topAt([760, 483]).names[0], 'button', 'the centre shows')
+    assert.equal(await clear(page), true)
+    assert.equal(page.topAt([752, 487]).names[0], 'button')
   })
 
   it('drags the note whose handle covers the button (#880)', async () => {

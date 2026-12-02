@@ -20,7 +20,7 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
 - **The main-push gate** (`hooks/pre-push-main-gate.sh`, #1328): a push that updates the `main` branch runs `npm test` and `npm run lint` first and is
   refused on a red one, or when the pushed commit is not the checked-out HEAD or tracked files differ from it. Other pushes pass through, and no live test
   runs (Chris, 2026-12-01). `sh hooks/install.sh` writes `.git/hooks/pre-push.foreign`, which the commit-identity guard's `pre-push` calls; it runs the pushing
-  checkout's tracked gate, so a gate change needs no reinstall. `test/pre-push-main-gate.test.js` covers both.
+  checkout's tracked gate, so a gate change needs no reinstall, and a checkout whose branch lacks the gate file has every push refused until `main` is merged into it. `test/pre-push-main-gate.test.js` covers both.
 - **The daily watch**: `.github/workflows/watch.yml` runs `npm run watch:live`, the full live suite, every night at 06:17 UTC on GitHub Actions (and by hand through
   `workflow_dispatch`); `live/README.md` § The daily watch has the rule.
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics) against the recorded SudokuPad; the nightly watch runs it, never the PR seam. Before you change a step or its baseline: read `live/README.md` § The timing script.

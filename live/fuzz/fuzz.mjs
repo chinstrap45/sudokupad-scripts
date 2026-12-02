@@ -162,7 +162,9 @@ export const PROFILE_EDITS = {
     if (await clear.isEnabled()) await clear.click()
   }
 }
-export const profileEditRun = (op) => choiceIn(PROFILE_EDITS, op, 'profile edit')
+export async function makeProfileEdits (p, edits) {
+  for (const [op, ...numbers] of edits) await choiceIn(PROFILE_EDITS, op, 'profile edit')(p, ...numbers)
+}
 
 // Color by Digit's profiles dialog (#814): opens it the way a user finds it, makes each edit of `actions.mjs`'s `profileEdit` on the dialog as it stands (a row, a
 // swatch or an option is counted from 0 and wrapped to how many there are, an edit the dialog's state does not allow, such as a delete of the only profile, is
@@ -176,7 +178,7 @@ async function editProfiles (p, edits, save, fromMenu) {
   } else {
     await COLOR_BY_DIGIT_DIALOG.open(p)
   }
-  for (const [op, ...numbers] of edits) await profileEditRun(op)(p, ...numbers)
+  await makeProfileEdits(p, edits)
   await closeDialogWith(p, save ? 'Save' : 'Cancel', PROFILE_EDITOR)
 }
 

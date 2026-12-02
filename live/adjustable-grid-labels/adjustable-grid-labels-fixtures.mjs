@@ -40,13 +40,12 @@ export async function closeClean ({ context, errors }) {
   }
 }
 
-// Opens SudokuPad with `code`, the script's text with a failure planted that makes it log `skip`. `warned` collects the script's warnings, and
-// `oneSkip()` asserts one `skip` line among them.
+// Opens SudokuPad with `code`, the script's text with a failure planted that makes it log `skip`. `oneSkip()` asserts one `skip` line among the script's warnings.
 export async function withPlant (browser, code, skip) {
   const warned = []
   const opened = await openWith(browser, [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
   const oneSkip = async () => assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
-  return { ...opened, warned, oneSkip }
+  return { ...opened, oneSkip }
 }
 
 // The keys of the script's settings that hold a saved value.

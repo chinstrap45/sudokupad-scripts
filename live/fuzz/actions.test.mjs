@@ -4,7 +4,7 @@ import fc from 'fast-check'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { actionList, MORE_TEXT, NOTE_SLIDERS, SIZE_KEYS, AUTO_RULES_RESIZER_TEXTS, COLOR_BY_DIGIT_TEXTS, DARK_COLORS, DARK_PAGE_TEXTS, ERROR_LOG_SCRIPTS, PEN_TOOL_EXTRAS_TEXTS, TEXT_ANYWHERE_TEXTS, DEFAULT_MAX_COMMANDS, focusFiles, FOCUS_FACTOR, REPLAY_PATH, SETTINGS_KINDS, KIND_GROUPS, KIND_NAMES, KINDS, kindWeights, MARK_BOXES, MAX_PROFILE_EDITS, MAX_PROFILES, ARROW_KEYS, PROFILE_NAMES, ROW_KEYS, SWATCH_KEYS, NOTE_SETTLE_MS, RICH_NOTES, RULES_CORNERS, RULES_DRAG_REACH_PX, RULES_LIMIT_TEXTS, scriptedList, UI_TWEAKS_TEXTS, PROFILE_EDIT_WORDS } from './actions.mjs'
-import { PROFILE_EDITS, profileEditRun } from './fuzz.mjs'
+import { makeProfileEdits, PROFILE_EDITS } from './fuzz.mjs'
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 import { FUZZ_PUZZLES, puzzleByName } from './puzzle-set.mjs'
@@ -1035,7 +1035,7 @@ describe('the edit endings and profile edits (#1377)', () => {
   })
 
   const stepOf = (kind, arg) => scriptedList(puzzleByName('4x4'), [[kind, arg]])[0]
-  // The last number of each is an ending past the kind's table.
+  // The second number of each is an ending past the kind's table.
   const UNKNOWN_ENDINGS = { 'pen color edit': [1, 5, 0, 0, 'z'], 'note color edit': [1, 4, 0, 0, 'z'] }
 
   it('an unknown ending throws, naming the choice, instead of pressing Escape', async () => {
@@ -1049,9 +1049,9 @@ describe('the edit endings and profile edits (#1377)', () => {
     }
   })
 
-  it('an unknown profile edit throws, naming it, in the step\'s words and on the page', () => {
+  it('an unknown profile edit throws, naming it, in the step\'s words and on the page', async () => {
     assert.throws(() => String(stepOf('profile editor', [[['bogus']], true, false])), /no profile edit "bogus"/)
-    assert.throws(() => profileEditRun('bogus'), /no profile edit "bogus"/)
+    await assert.rejects(makeProfileEdits({}, [['bogus']]), /no profile edit "bogus"/)
   })
 
   it('every profile edit the words name is one the page can make, and no other', () => {
