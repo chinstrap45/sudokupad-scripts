@@ -274,7 +274,9 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
       await p.mouse.down()
       await p.keyboard.down('Delete')
       await p.mouse.up()
-      assert.equal(await textAnywhere.tool(p), 'textanywhere', 'the tool is still on')
+      assert.equal(await textAnywhere.tool(p), 'textanywhere', 'the tool is still current')
+      // A tool whose handler threw is switched off for the page: its button goes.
+      assert.equal(await p.locator(textAnywhere.TOOL_BUTTON).count(), 1, 'the tool is still on')
       assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'the release selected nothing')
     } finally {
       await p.keyboard.up('Delete')
