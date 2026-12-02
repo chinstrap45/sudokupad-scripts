@@ -24,7 +24,7 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
 - `docs/research/sudokupad-killer-calculator.md` — SudokuPad's Killer Calculator (2026-11-03). How a script hooks into it. Read
   from tool-calculator.js, some items run live.
 - `docs/research/sudokupad-letter-tool.md` — SudokuPad's letter mode stays on between puzzles (2026-11-03). What `toolletter`
-  saves and why the mode survives. Basis of UI Tweaks' No Tab Letters part.
+  saves and why the mode survives. Basis of UI Tweaks' No Tab Letters part. Releasing a held Alt saves `"undefined"`, which loads as letters (2026-12-02).
 - `docs/research/sudokupad-mark-ink-centre.md` — Where a SudokuPad mark's digit sits (2026-11-03). Measured baseline and ink
   centre of a corner mark.
 - `docs/research/sudokupad-page-layers.md` — SudokuPad's page: where presses go and what stacks over what (#406). Read from

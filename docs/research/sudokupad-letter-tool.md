@@ -52,10 +52,37 @@ replaced by one that only calls `preventDefault`.
 
 - The setting `toolletter_mode`, shown as "Letter Tool Hotkey" in the `advanced` settings group, defaults to `altletter`,
   "1. ALT for letters (SHIFT for corner marks)". In that mode, `canTempSwitch` makes holding Alt switch to letters for as
-  long as it's held. A temporary switch isn't saved.
+  long as it's held. The switch itself isn't saved, but releasing Alt saves `undefined` (next section).
 - Only `altletter` switches on Alt. `shiftletter` switches on Shift. `althotkey`, `shifthotkey` and `nohotkey` ("5. Toggle
   ("/") for letters") don't switch on either.
 - `handleKey` gates letter entry only for `althotkey` and `shifthotkey`, so `nohotkey` enters letters the same way as
   `altletter` once letter mode is on.
 - The setting also moves the corner mark modifier (`getAltShift`): Shift in `altletter` and `althotkey`, Alt in `shiftletter`
   and `shifthotkey`, and either in `nohotkey`. So in `nohotkey`, holding Alt gives temporary corner marks.
+
+## Releasing a held Alt saves `undefined`, and every later page opens in letters (read 2026-12-02 from v0.616.0; not run)
+
+Read from `tool-letter.js`, `framework.js` and `script.js` of v0.616.0. The saved value was read from the stream profile's
+`Local Storage` (a copy of its leveldb, Chrome left running), and it matches. The sequence itself was not run on a page.
+
+- `handleKeydown` sets `this.tempSwitch = true` and then calls `setLetterMode(true, true)`. `setLetterMode` records
+  `prevMode` only when `tempSwitch && !this.tempSwitch`, which is now false, so `prevMode` is never assigned and stays
+  `undefined` (the constructor never sets it).
+- On the Alt keyup, `handleKeyup` calls `setLetterMode()`. The unswitch branch sets `letterMode = this.prevMode`, which is
+  `undefined`, and, since this call is not a temporary switch, saves it: `Framework.setData('ToolLetter_letterMode',
+  undefined)`. `setData` stringifies only objects, so `localStorage.setItem` stores the string `"undefined"`.
+- On the page the mode then reads `undefined`, which is falsy, so the pad shows digits again and nothing looks wrong.
+- On the next load `ToolLetter.init` reads `Framework.getData('ToolLetter_letterMode')`. `JSON.parse("undefined")` throws,
+  and `getData` keeps the raw string, so `letterMode` is `"undefined"`, which is truthy. `handleToolEnter` then shows the
+  letters: **every page opens in letter mode** until a toggle (`/`, Tab or the button) saves `false`. The next Alt press and
+  release saves `"undefined"` again.
+- Any Alt press on the page does it under `altletter`, the default, Alt+Tab included (the Alt keydown reaches the page
+  before Windows takes the switch). `althotkey`, `shifthotkey` and `nohotkey` never temp-switch, so they never save it;
+  `shiftletter` does the same with Shift.
+- The stream profile, 2026-12-02: `toolletter: true`, `toolletter_mode: "altletter"`, `svencodes_ToolLetter_letterMode` =
+  `undefined`.
+- Not the mouse: the iCUE profile's side keys send only `Keypad0`-`Keypad9`, PageUp, PageDown and Mouse5, and no Alt, Tab or
+  `/`. `App.updateKeys` rebuilds `altPressed` from every key event's `altKey` and `handleBlur` clears the keys, so a stale
+  Alt from leaving the window is not it either.
+- A temp switch still on when the window loses focus stays on: the letter tool has no blur handler, so the pad shows letters
+  after an Alt+Tab until the next keyup unswitches it.
