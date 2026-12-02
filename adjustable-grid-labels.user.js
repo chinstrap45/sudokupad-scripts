@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.8
+// @version      0.8.9
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.8'
+  const VERSION = '0.8.9'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -242,7 +242,7 @@
 
   // A record kind is `{ prefix, indexKey, read }`: puzzle `p`'s value is saved under `prefix + p`, `read` is its reader (`loadEnveloped`'s), and `indexKey` holds the list of puzzles
   // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `loadIndexed`, `saveIndexed` and `forgetIndexed` set a malformed index aside (ADR 0008).
-  // `moveIndexed` and `writeAt` take the index already read, so a strict read (`readIndex` throws) can refuse first; of the kind they need only `indexKey` and `forget`, or `prefix`.
+  // `moveIndexed` and `writeAt` take the index already read, as `readKeptIndex` gives it; of the kind they need only `indexKey` and `forget`, or `prefix`.
   const dataKeyOf = (kind, puzzle) => kind.prefix + puzzle
 
   // A malformed index reads as none and is kept aside with a warning: it costs the older puzzles their place in it, never the value being saved.

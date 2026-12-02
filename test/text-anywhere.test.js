@@ -86,11 +86,22 @@ test('a save whose write throws loses no saved notes and leaves the index as it 
   assert.deepEqual(saved, before)
 })
 
-test('an index that cannot be read refuses the save, and nothing is written', () => {
+test('a malformed index is kept aside and the note saves', () => {
   const saved = { [INDEX_KEY]: 'oops', [NOTES_PREFIX + 'p1']: [line] }
-  assert.throws(() => saveNotesTo(fakeStore(saved), 'p1', []), /saved index/)
-  assert.throws(() => saveNotesTo(fakeStore(saved), 'p2', [line]), /saved index/)
-  assert.deepEqual(saved, { [INDEX_KEY]: 'oops', [NOTES_PREFIX + 'p1']: [line] })
+  quietly(() => saveNotesTo(fakeStore(saved), 'p2', [sum]))
+  assert.deepEqual(saved, { [INDEX_KEY]: ['p2'], [INDEX_KEY + '_unreadable']: 'oops', [NOTES_PREFIX + 'p1']: [line], [NOTES_PREFIX + 'p2']: { v: 0, data: [sum] } })
+})
+
+test('a malformed index is kept aside and saving no notes removes the puzzle\'s saved notes', () => {
+  const saved = { [INDEX_KEY]: 'oops', [NOTES_PREFIX + 'p1']: [line] }
+  quietly(() => saveNotesTo(fakeStore(saved), 'p1', []))
+  assert.deepEqual(saved, { [INDEX_KEY]: [], [INDEX_KEY + '_unreadable']: 'oops' })
+})
+
+test('a malformed index is kept aside and Restart\'s notes are kept, with no envelope', () => {
+  const saved = { [INDEX_KEY]: 'oops' }
+  quietly(() => keepRestartedTo(fakeStore(saved), 'p1', [sum]))
+  assert.deepEqual(saved, { [INDEX_KEY]: ['p1'], [INDEX_KEY + '_unreadable']: 'oops', [RESTARTED_PREFIX + 'p1']: [sum] })
 })
 
 test('saving no notes removes the puzzle\'s saved notes and takes it out of the index', () => {
@@ -217,12 +228,11 @@ test('note session: opening a puzzle with notes before the index is saved writes
   assert.equal(INDEX_KEY in saved, false)
 })
 
-test('note session: opening a puzzle with notes over an index that cannot be read reports it and still loads the notes', () => {
+test('note session: opening a puzzle with notes over a malformed index keeps it aside, lists the puzzle and loads the notes', () => {
   const saved = { [INDEX_KEY]: 'oops', [NOTES_PREFIX + 'p1']: { v: 0, data: [line] } }
-  const { reports } = writesDuring(saved, (session) => assert.deepEqual(session.load('p1'), [line]))
-  assert.equal(reports.length, 1)
-  assert.match(reports[0], /could not keep this puzzle's notes among the 50 kept: .*saved index/)
-  assert.deepEqual(saved[INDEX_KEY], 'oops')
+  const { reports } = writesDuring(saved, (session) => quietly(() => assert.deepEqual(session.load('p1'), [line])))
+  assert.deepEqual(reports, [])
+  assert.deepEqual([saved[INDEX_KEY], saved[INDEX_KEY + '_unreadable']], [['p1'], 'oops'])
 })
 
 test('note session: a save before any puzzle is loaded writes nothing', () => {
@@ -286,12 +296,14 @@ test('note session over the guarded store: a remove that fails for another reaso
   assert.deepEqual(reports, [])
 })
 
-test('note session: a save whose index cannot be read is reported and writes nothing', () => {
+test('note session: a save over a malformed index keeps it aside and saves the note, with no report', () => {
   const { session, saved, reports } = sessionOver({ [INDEX_KEY]: 'oops' })
-  session.load('p1')
-  session.save([line])
-  assert.deepEqual(saved, { [INDEX_KEY]: 'oops' })
-  assert.match(reports[0][0], /could not save this puzzle's notes: .*saved index/)
+  quietly(() => {
+    session.load('p1')
+    session.save([sum])
+  })
+  assert.deepEqual(saved, { [INDEX_KEY]: ['p1'], [INDEX_KEY + '_unreadable']: 'oops', [NOTES_PREFIX + 'p1']: { v: 0, data: [sum] } })
+  assert.deepEqual(reports, [])
 })
 
 test('note session: an entry that cannot be read is kept, saved after the notes, and reported under one id per puzzle', () => {

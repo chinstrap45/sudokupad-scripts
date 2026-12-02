@@ -325,23 +325,20 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await read((k) => Framework.removeData(k), INDEX_KEY)
   })
 
-  // The open note autosaves OPEN_NOTE_SAVE_MS after a key (#631). Under load the failed save's dialog can come before the note ends, and the Escape that ends it would
-  // dismiss the dialog (#647), so the dialog is waited for and closed first, and the index is mended in `finally`: a failure here must not leave the later tests an unreadable one.
-  it('an index that cannot be read leaves every puzzle\'s saved notes as they are, and the solver is told these notes were not saved', async () => {
+  it('a malformed index is kept aside, and the note saves with no dialog', async () => {
     await reload()
+    const kept = INDEX_KEY + '_unreadable'
     await read((k) => Framework.setData(k, 'not an index {'), INDEX_KEY)
     try {
       await pickTextAnywhere()
-      await p.mouse.click(...await gridPoint(p, [2.5, 2.5]))
-      await p.keyboard.type('15')
-      assert.match(await dialogText(), /could not save this puzzle's notes: .*saved index/)
-      await closeDialog()
-      await finishNote(p)
+      await typeText(p, [2.5, 2.5], '15')
       assert.deepEqual(await texts(), ['15'])
-      assert.equal(await saved(), null)
-      assert.equal(await read((k) => Framework.getData(k), INDEX_KEY), 'not an index {')
+      assert.deepEqual((await saved()).map((item) => item.text), ['15'])
+      assert.deepEqual(await read((k) => Framework.getData(k), INDEX_KEY), [await puzzleKey()])
+      assert.equal(await read((k) => Framework.getData(k), kept), 'not an index {')
+      assert.equal(await p.locator(DIALOG).count(), 0)
     } finally {
-      await read((k) => Framework.removeData(k), INDEX_KEY)
+      await read((keys) => keys.forEach((k) => Framework.removeData(k)), [INDEX_KEY, kept, NOTES_PREFIX + await puzzleKey()])
     }
   })
 
