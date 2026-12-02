@@ -213,7 +213,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     await p.click(CLEAR_BUTTON)
     assert.equal(await p.locator(DIALOG).count(), 0, 'no question asked')
     assert.deepEqual(await texts(), ['E'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['E'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['E'])
   })
 
   it('Clear all with nothing selected asks to clear every note', async () => {
@@ -256,6 +256,79 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     assert.equal(await textAnywhere.selectedTexts(p).then((t) => t.length), 1)
     await p.keyboard.press('Backspace')
     assert.equal(await textAnywhere.texts(p).then((t) => t.length), 1, 'Backspace deleted the selected note')
+  })
+
+  // A Shift press on a note has no move to cancel. Delete under it must still end the press: its release would use the index of a note that is gone. The button is let go
+  // with Delete still down, because Delete's own release under Shift switches to Corner (its tempKey), which ends the press before the button's release can act.
+  const deleteUnderShiftPress = async (written) => {
+    await textAnywhere.forgetNotes(p)
+    await reload()
+    for (const [text, at] of written) await typeText(p, at, text)
+    await clickAt(p, EMPTY)
+    const [, at] = written[0]
+    await textAnywhere.clickNote(p, at)
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [written[0][0]])
+    await p.keyboard.down('Shift')
+    try {
+      await p.mouse.move(...await textAnywhere.noteAt(p, at))
+      await p.mouse.down()
+      await p.keyboard.down('Delete')
+      await p.mouse.up()
+      assert.equal(await textAnywhere.tool(p), 'textanywhere', 'the tool is still current')
+      // A tool whose handler threw is switched off for the page: its button goes.
+      assert.equal(await p.locator(textAnywhere.TOOL_BUTTON).count(), 1, 'the tool is still on')
+      assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'the release selected nothing')
+    } finally {
+      await p.keyboard.up('Delete')
+      await p.keyboard.up('Shift')
+    }
+    assert.deepEqual(await textAnywhere.texts(p), written.slice(1).map(([text]) => text))
+  }
+
+  it('Delete while a Shift press is held on the only note removes it and leaves the tool on', async () => {
+    await deleteUnderShiftPress([['H', NOTES.A]])
+  })
+
+  it('Delete while a Shift press is held on the first of two notes leaves the other unselected by the release', async () => {
+    await deleteUnderShiftPress([['I', NOTES.A], ['J', NOTES.D]])
+  })
+
+  // A press on empty space holds no note, but once it drags its rectangle previews a selection by index, and its release on the same spot opens a new note.
+  const deleteUnderEmptyPress = async ([from, to], shift = false) => {
+    await textAnywhere.forgetNotes(p)
+    await reload()
+    for (const [text, at] of [['K', NOTES.A], ['L', NOTES.D]]) await typeText(p, at, text)
+    await clickAt(p, EMPTY)
+    await textAnywhere.clickNote(p, NOTES.A)
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['K'])
+    if (shift) await p.keyboard.down('Shift')
+    try {
+      await p.mouse.move(...await gridPoint(p, from))
+      await p.mouse.down()
+      if (to) await p.mouse.move(...await gridPoint(p, to), { steps: 8 })
+      await textAnywhere.frames(p)
+      assert.equal(await p.locator(SELECTION_RECTANGLE).count(), to ? 1 : 0)
+      await p.keyboard.down('Delete')
+      await p.mouse.up()
+      await textAnywhere.frames(p)
+      assert.equal(await p.locator(textAnywhere.TOOL_BUTTON).count(), 1, 'the tool is still on')
+      assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 0, 'the rectangle is gone')
+      assert.equal(await p.locator(TEXT_BOX).count(), 0, 'the release opened no note')
+      assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'the release selected nothing')
+    } finally {
+      await p.keyboard.up('Delete')
+      if (shift) await p.keyboard.up('Shift')
+    }
+    assert.deepEqual(await textAnywhere.texts(p), ['L'])
+  }
+
+  it('Delete while a selection rectangle covers another note deletes the selected one, ends the rectangle and leaves the tool on, with Shift or without', async () => {
+    await deleteUnderEmptyPress([[6.5, 6.5], [8.5, 8.5]])
+    await deleteUnderEmptyPress([[6.5, 6.5], [8.5, 8.5]], true)
+  })
+
+  it('Delete while a press on empty space is held deletes the selected note, and the release opens no new one', async () => {
+    await deleteUnderEmptyPress([EMPTY])
   })
 
   it('the page shows no error', () => {

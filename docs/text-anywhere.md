@@ -72,9 +72,12 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - A click on empty space, Escape, opening a text and leaving the tool end the selection, except that Escape in the middle of a
   drag (a move or a selection rectangle), a resize or a right-button erase puts the notes back (or removes none) and leaves the
   selection. A lost pointer (the window losing focus, a tool switch, a release the page never saw) cancels the same way, so a move
-  or resize is saved only by its release. Ctrl+Z and Ctrl+Y do nothing while a move or an erase is held, so SudokuPad's undo stack is as the press found it. Escape or Ctrl+Enter on
-  an open text closes it and selects it, and Enter reopens the one selected text, the caret at its end. The selection is not
-  saved.
+  or resize is saved only by its release. Ctrl+Z and Ctrl+Y do nothing while a move, a resize or an erase is held, so SudokuPad's
+  undo stack is as the press found it. The arrow keys do nothing during a move or a resize, and one already held down stops
+  nudging at the press, its nudge saved; but Ctrl pressed during either switches SudokuPad to Centre and ends the selection, so an
+  arrow after it moves SudokuPad's cell cursor and no note. Delete during a move, a Shift press or a selection rectangle deletes
+  the selected notes and cancels the press, so its release does nothing. Escape or Ctrl+Enter on an open text closes it and
+  selects it, and Enter reopens the one selected text, the caret at its end. The selection is not saved.
 - **Move**: a left-drag that starts on a text (the topmost) moves the selection, after the text is selected alone if it was not
   selected. Each text's stored place changes once, on release, pinned or fixed by where it is dropped, then shifted by up to half
   a device pixel so its left and top land on whole device pixels. It stops at the last point inside the window; a text may be
@@ -148,10 +151,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   all off when all have one.
 - **Box color** row: the color of the box behind every note that has one. Five sample buttons, each a short "A=B" note in the text
   color on that box: Page (the default, `--body-bg`; a note off the board takes Dark Page's page color, `--dark-page-color`, where
-  Dark Page is on), White, Yellow (`#fff4b0`), Tint (15% of each note's own color over the light page color, on the board and off
+  Dark Page is on), White, Yellow (`#fff4b0`), Tint (15% of each note's own color over the light page background, on the board and off
   it, even where Dark Page paints the margin) or Own (a #rrggbb color from a picker shown under the row while Own is picked). Global: it recolors every boxed note, old and new, since a note stores
   only `bg: true`. Saved under `TextAnywhere_box` as the preset's id or the hex color; a value that is not one reads as Page. The
-  halo stays the page color.
+  halo stays the page background.
 - **Box border** row (the frame): two sample buttons, None and Thin gray, each a boxed note. With Thin gray, every boxed note gets
   a 1 screen pixel `#c4c4c4` ring round its box, drawn as a `box-shadow` so it takes no room; a note with no box gets none.
   Global, off by default, saved under `TextAnywhere_frame` (only `true` is on). Copy and Paste settings carry it and the box
@@ -161,7 +164,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   its text size), global like the box color and the frame, applied on Save, saved under `TextAnywhere_outline` (the ids `none`,
   `thin`, `medium`; anything else reads as Thick) and carried by Copy and Paste settings. A note's own `outline` field, saved by
   an earlier version, is ignored and left as saved.
-- **The halo** is drawn in the page's color round each letter (the board's own white on the board, and Dark Page's page color for
+- **The halo** is drawn in the page background's color round each letter (the board's own white on the board, and Dark Page's page color for
   a note whose middle is off the board), a ring of 16 zero-blur `text-shadow`s (a stroke joins with miters and grows spikes on A,
   V, W, M and 4), so a note reads over digits, pencil marks and colored cells. A note with a background box has none, since the
   box is that color already.
@@ -183,7 +186,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - Restart keeps the notes it cleared (`TextAnywhere_restarted_*`), and the Undo that finds SudokuPad's undo stack empty, the one
   that brings back what Restart cleared, brings them back too; any other change to the notes, the next Restart, or loading the
   puzzle again drops them. Undo touches the notes in no other way.
-- A stored item of kind `stroke` or `shape`, from before 0.17.0, and a stored note that fails its check (read against the stored
+- A stored entry of kind `stroke` or `shape`, from before 0.17.0, and a stored note that fails its check (read against the stored
   format, not the slider ranges) are never drawn, and a save, Clear all and Restart leave them as they are; the solver is told
   once a puzzle at load that notes were set aside.
 

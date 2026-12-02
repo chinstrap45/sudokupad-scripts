@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.99
+// @version      0.46.103
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.99'
+  const VERSION = '0.46.103'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -40,7 +40,7 @@
   const WIDTH_RANGE = { min: MIN_WIDTH, max: MAX_WIDTH, step: WIDTH_STEP }
   const OPACITY_RANGE = { min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP }
   const DEFAULT_OPACITY = 100
-  // An item saves its color as a number, 1 to 9, the number of one of the nine colors, so a recolor recolors it.
+  // A note saves its color as a number, 1 to 9, the number of one of the nine colors, so a recolor recolors it.
   const NOTE_COLOR_COUNT = 9
   const COLOR_NUMBERS = Array.from({ length: NOTE_COLOR_COUNT }, (_, i) => i + 1)
   // Color 2 is #525252 by default, 7.81:1 on white; color 1 (#919191) is 3.15:1.
@@ -188,11 +188,11 @@
   const PRESETS_LEFT_OUT = 'the Darker page presets are left out'
   /* eslint-enable no-unused-vars */
   // </lib:pen-presets>
-  // The page's own color, as SudokuPad's buttons use it behind their icons. Dark Page leaves it on the board's box and paints the page around it its own color, which it puts in
+  // The page background, as SudokuPad's buttons use it behind their icons. Dark Page leaves it on the board's box and paints the page around it its own color, which it puts in
   // DARK_PAGE_COLOR_VAR (Dark Page's name; test/cross-script-names.test.js checks it against Dark Page's CSS): a note off the board takes that.
-  const PAGE_COLOR = 'var(--body-bg, #fff)'
+  const PAGE_BACKGROUND = 'var(--body-bg, #fff)'
   const DARK_PAGE_COLOR_VAR = '--dark-page-color'
-  const MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_COLOR})`
+  const MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`
   const PEN_PRESET = 'pen'
   // The next note's size is saved as a width; a text size is 2 x the width + 8.
   const WIDTH_KEY = KEY_PREFIX + 'width'
@@ -499,35 +499,35 @@
     return (shownLength(runs) + markerChars) * lineScale(runs)
   }
 
-  // The size a note was last drawn at, in board units, kept on its item under a symbol, which a spread copies and JSON leaves out, so no save stores it.
+  // The size a note was last drawn at, in board units, kept on the note under a symbol, which a spread copies and JSON leaves out, so no save stores it.
   const DRAWN_SIZE = Symbol('drawn size')
 
-  function noteSize (item) {
-    if (item.box) return item.box
-    if (item[DRAWN_SIZE]) return item[DRAWN_SIZE]
-    const lines = parsedText(item.text)
+  function noteSize (note) {
+    if (note.box) return note.box
+    if (note[DRAWN_SIZE]) return note[DRAWN_SIZE]
+    const lines = parsedText(note.text)
     const widths = lines.map((runs) => Math.max(1, lineChars(runs)) * CHAR_WIDTH)
     const rows = widths.reduce((sum, width, i) => sum + Math.ceil(width / BOX_WIDTH_EM) * lineScale(lines[i]), 0)
-    return [Math.min(BOX_WIDTH_EM, Math.max(...widths)) * item.size, Math.min(BOX_LINES, rows) * LINE_HEIGHT * item.size]
+    return [Math.min(BOX_WIDTH_EM, Math.max(...widths)) * note.size, Math.min(BOX_LINES, rows) * LINE_HEIGHT * note.size]
   }
 
   // The box a text takes on the board: its point is the top left of the text, so the first character starts where the solver clicked.
-  function textRect (item) {
-    const [width, height] = noteSize(item)
-    const [x, y] = item.at
+  function textRect (note) {
+    const [width, height] = noteSize(note)
+    const [x, y] = note.at
     return { left: x, right: x + width, top: y, bottom: y + height }
   }
 
-  const backgroundPadding = (item) => [BACKGROUND_PAD_X, BACKGROUND_PAD_Y].map((share) => share * item.size)
+  const backgroundPadding = (note) => [BACKGROUND_PAD_X, BACKGROUND_PAD_Y].map((share) => share * note.size)
 
-  function notePadding (item, outline) {
-    return item.bg ? backgroundPadding(item) : Array(2).fill(OUTLINE_EM[outline] * item.size)
+  function notePadding (note, outline) {
+    return note.bg ? backgroundPadding(note) : Array(2).fill(OUTLINE_EM[outline] * note.size)
   }
 
   // The box a note is drawn in, in board units: its text, padded by its background box or by its halo's reach.
-  function noteBox (item, outline) {
-    const box = textRect(item)
-    const [padX, padY] = notePadding(item, outline)
+  function noteBox (note, outline) {
+    const box = textRect(note)
+    const [padX, padY] = notePadding(note, outline)
     return { left: box.left - padX, right: box.right + padX, top: box.top - padY, bottom: box.bottom + padY }
   }
 
@@ -540,8 +540,8 @@
 
   function notesTouched (notes, [ax, ay], [bx, by], outline) {
     const [left, right, top, bottom] = [Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by), Math.max(ay, by)]
-    return notes.flatMap((item, i) => {
-      const box = noteBox(item, outline)
+    return notes.flatMap((note, i) => {
+      const box = noteBox(note, outline)
       return box.left <= right && box.right >= left && box.top <= bottom && box.bottom >= top ? [i] : []
     })
   }
@@ -558,33 +558,33 @@
   // A note put down at screen point `point` is pinned to the grid in board units when the point is over the board, and is
   // fixed on the screen, under its own `fixed` field, when it is not: an older version reads every note's `at` as board units.
   // `board` is the board's screen box and the map from a screen point to board units.
-  function placedItem (item, point, board) {
-    const { at, fixed, ...rest } = item
+  function placedNote (note, point, board) {
+    const { at, fixed, ...rest } = note
     return inBox(point, board.box) ? { ...rest, at: roundPoint(board.toBoard(point)) } : { ...rest, fixed: roundPoint(point) }
   }
 
-  // A fixed note whose point the window or the layout has put out of reach is drawn at a point it can be reached at, kept on its item under this symbol with
+  // A fixed note whose point the window or the layout has put out of reach is drawn at a point it can be reached at, kept on the note under this symbol with
   // the stored point it was worked out for: a spread copies it and JSON leaves it out, so no save stores it, and a note given a new point is drawn at that one.
   const SHOWN_AT = Symbol('shown at')
 
-  const drawnPoint = (item) => item[SHOWN_AT]?.from === item.fixed ? item[SHOWN_AT].point : item.fixed
+  const drawnPoint = (note) => note[SHOWN_AT]?.from === note.fixed ? note[SHOWN_AT].point : note.fixed
 
   // The note in board units, wherever it is stored, so a selection rectangle and an erase test notes on and off the board alike.
-  const boardView = (item, toBoard) => item.fixed ? { ...item, at: toBoard(drawnPoint(item)) } : item
+  const boardView = (note, toBoard) => note.fixed ? { ...note, at: toBoard(drawnPoint(note)) } : note
 
-  const screenPoint = (item, toScreen) => item.fixed ? drawnPoint(item) : toScreen(item.at)
+  const screenPoint = (note, toScreen) => note.fixed ? drawnPoint(note) : toScreen(note.at)
 
-  function noteScreenBox (item, map, outline) {
-    const box = noteBox(boardView(item, map.toBoard), outline)
+  function noteScreenBox (note, map, outline) {
+    const box = noteBox(boardView(note, map.toBoard), outline)
     const [left, top] = map.toScreen([box.left, box.top])
     const [right, bottom] = map.toScreen([box.right, box.bottom])
     return { left, right, top, bottom }
   }
 
-  const noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_COLOR : MARGIN_COLOR
+  const noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKGROUND : MARGIN_COLOR
 
-  function noteMiddle (item, map, outline) {
-    const { left, right, top, bottom } = noteScreenBox(item, map, outline)
+  function noteMiddle (note, map, outline) {
+    const { left, right, top, bottom } = noteScreenBox(note, map, outline)
     return [(left + right) / 2, (top + bottom) / 2]
   }
 
@@ -605,15 +605,15 @@
   // The note with the box corner `corner` of CORNERS dragged to screen point `point`, the opposite corner kept at screen point `anchor`. The box is in board
   // units on the board and off it, since a note off the board is drawn at the board's scale too; the note's point moves to the box's new top left, pinned or fixed as it was.
   // A short note can shrink back to its `autoSize` in board units, which is why the floor is not MIN_BOX_EM alone.
-  function resizedItem (item, anchor, point, board, corner, autoSize) {
-    const box = [0, 1].map((i) => roundToTenth(Math.max(GRABBABLE_EM * item.size, Math.min(MIN_BOX_EM[i] * item.size, autoSize[i]), corner[i] * (point[i] - anchor[i]) / board.scale)))
+  function resizedNote (note, anchor, point, board, corner, autoSize) {
+    const box = [0, 1].map((i) => roundToTenth(Math.max(GRABBABLE_EM * note.size, Math.min(MIN_BOX_EM[i] * note.size, autoSize[i]), corner[i] * (point[i] - anchor[i]) / board.scale)))
     const topLeft = [0, 1].map((i) => corner[i] < 0 ? anchor[i] - box[i] * board.scale : anchor[i])
-    const { at, fixed, ...rest } = item
-    return item.fixed ? { ...rest, box, fixed: roundPoint(topLeft) } : { ...rest, box, at: roundPoint(board.toBoard(topLeft)) }
+    const { at, fixed, ...rest } = note
+    return note.fixed ? { ...rest, box, fixed: roundPoint(topLeft) } : { ...rest, box, at: roundPoint(board.toBoard(topLeft)) }
   }
 
-  function autoSized (item) {
-    const { box, ...rest } = item
+  function autoSized (note) {
+    const { box, ...rest } = note
     return rest
   }
 
@@ -646,10 +646,10 @@
     page: (noteColor, backdrop) => backdrop,
     white: () => BOX_WHITE,
     yellow: () => BOX_YELLOW,
-    tint: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_COLOR})`
+    tint: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`
   }
   // `backdrop` is the color behind the note (noteBackdrop). Tint ignores it: 15% of a color on Dark Page's black would be near black.
-  const boxFill = (setting, noteColor, backdrop = PAGE_COLOR) => BOX_FILLS[setting]?.(noteColor, backdrop) ?? setting
+  const boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => BOX_FILLS[setting]?.(noteColor, backdrop) ?? setting
   // The frame is one screen pixel: PIXEL_VAR is that in the units of a note's group, and a fixed note's group, in screen pixels, sets none.
   const FRAME_COLOR = '#c4c4c4'
   const readFrame = readFlag
@@ -671,7 +671,7 @@
     const pickButton = (role, value, label, pressed, sample) =>
       `<button type="button" class="${CLASS_PREFIX}pick" data-role="${role}" data-value="${value}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}">${sample}<span class="${CLASS_PREFIX}pick-label">${escapeHtml(label)}</span></button>`
     const row = (title, note, buttons, after = '') => `<div class="${CLASS_PREFIX}section-title">${title}<span class="${CLASS_PREFIX}pick-note">${note}</span></div><div class="${CLASS_PREFIX}pick-row">${buttons.join('')}</div>${after}`
-    const halo = (name) => `<span class="${CLASS_PREFIX}sample" data-cell style="background:${HALO_CELL_COLOR};color:${escapeHtml(textColor)};font-size:20px;text-shadow:${escapeHtml(haloShadow(name, PAGE_COLOR))}">A</span>`
+    const halo = (name) => `<span class="${CLASS_PREFIX}sample" data-cell style="background:${HALO_CELL_COLOR};color:${escapeHtml(textColor)};font-size:20px;text-shadow:${escapeHtml(haloShadow(name, PAGE_BACKGROUND))}">A</span>`
     const boxed = (fill, framed) => `<span class="${CLASS_PREFIX}sample" style="color:${escapeHtml(textColor)};font-size:18px"><span style="${SAMPLE_BOX_STYLE};background:${escapeHtml(fill)};box-shadow:${frameShadow(framed)}">A=B</span></span>`
     const choice = boxChoice(box)
     const fillFor = (id) => id === BOX_CUSTOM ? custom : boxFill(id, textColor)
@@ -698,44 +698,44 @@
   // The saved next-note size stays in 9x9 units, so a size taken from a note on this grid is scaled back.
   const nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize))
   // A note steps from its own size, not from the width the panel shows for the first selected note.
-  const steppedNote = (item, direction) => ({ ...item, size: textSizeFor(sizeStep(widthFor(item.size), direction)) })
+  const steppedNote = (note, direction) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction)) })
   const widthFor = (size) => (size - TEXT_SIZE_BASE) / TEXT_SIZE_PER_WIDTH
-  const itemOpacity = (item) => item.opacity ?? DEFAULT_OPACITY
-  const noteOpacity = (item) => itemOpacity(item) / 100
+  const noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY
+  const noteOpacity = (note) => noteOpacityPercent(note) / 100
   const readOpacity = (saved) => savedSliderValue(OPACITY_RANGE, saved) ?? DEFAULT_OPACITY
 
   // A color or background the notes do not share is null; a slider must show one value, so it shows the first note's (the oldest).
-  function panelLooks (items) {
+  function panelLooks (notes) {
     const shared = (values) => values.every((v) => v === values[0]) ? values[0] : null
-    return { color: shared(items.map((item) => item.color)), width: widthFor(items[0].size), opacity: itemOpacity(items[0]), bg: shared(items.map((item) => Boolean(item.bg))) }
+    return { color: shared(notes.map((note) => note.color)), width: widthFor(notes[0].size), opacity: noteOpacityPercent(notes[0]), bg: shared(notes.map((note) => Boolean(note.bg))) }
   }
 
-  const noteChanged = (item, text, before) => text !== (before?.text ?? '') ||
-    (before !== null && (item.color !== before.color || item.size !== before.size || itemOpacity(item) !== itemOpacity(before) || Boolean(item.bg) !== Boolean(before.bg) || String(item.box) !== String(before.box)))
+  const noteChanged = (note, text, before) => text !== (before?.text ?? '') ||
+    (before !== null && (note.color !== before.color || note.size !== before.size || noteOpacityPercent(note) !== noteOpacityPercent(before) || Boolean(note.bg) !== Boolean(before.bg) || String(note.box) !== String(before.box)))
 
   // `index` is -1 for a note never saved. The index returned is -1 when the closing note left nothing.
-  const notesAfterClose = (notes, index, item, text) => {
+  const notesAfterClose = (notes, index, note, text) => {
     if (text === '') return { notes: notes.filter((_, i) => i !== index), index: -1 }
-    if (index === -1) return { notes: [...notes, { ...item, text }], index: notes.length }
-    return { notes: notes.map((note, i) => i === index ? { ...item, text } : note), index }
+    if (index === -1) return { notes: [...notes, { ...note, text }], index: notes.length }
+    return { notes: notes.map((other, i) => i === index ? { ...note, text } : other), index }
   }
 
   // Where the note at index `index` sits after the notes `keep` marks false went, or -1 when it went (or was never saved, as a new note's -1).
   const indexAfterKeep = (index, keep) => index < 0 || !keep[index] ? -1 : keep.slice(0, index).filter(Boolean).length
 
-  // The open note's index, a resize and a move after the notes `marks` marks false went. An open note that went is unsaved (-1, so closing it adds it back with what was typed),
-  // and so is its resize. A selected note's resize whose note went is cancelled, so its release saves nothing; a move leaves the notes that went, and a move left with none is
-  // `dragCancelled`. `textBoxIndex`, `resizing` and `move` are null when there is none.
-  function followKept ({ textBoxIndex, resizing, move }, marks) {
+  // The open note's index and a resize after the notes `marks` marks false went. An open note that went is unsaved (-1, so closing it adds it back with what was typed),
+  // and so is its resize. A selected note's resize whose note went is cancelled, so its release saves nothing. `textBoxIndex` and `resizing` are null when there is none.
+  function followKept ({ textBoxIndex, resizing }, marks) {
     const index = resizing && indexAfterKeep(resizing.index, marks)
-    const moved = move && move.map((entry) => ({ ...entry, index: indexAfterKeep(entry.index, marks) })).filter((entry) => entry.index !== -1)
     return {
       textBoxIndex: textBoxIndex === null ? null : indexAfterKeep(textBoxIndex, marks),
-      resizing: resizing && { ...resizing, index, cancelled: resizing.cancelled || (textBoxIndex === null && index === -1) },
-      move: moved,
-      dragCancelled: moved !== null && moved.length === 0
+      resizing: resizing && { ...resizing, index, cancelled: resizing.cancelled || (textBoxIndex === null && index === -1) }
     }
   }
+
+  // Whether deleting the selected notes first cancels the press `drag` (null when there is none). Any press holds note indexes: the one it began on (a Shift press too),
+  // the ones it moves, or the ones its selection rectangle covers.
+  const pressCancelledByDelete = (drag) => drag !== null && !drag.cancelled
 
   const lookTarget = (textBox, selected) => textBox ? 'open' : selected.length ? 'selected' : 'next'
 
@@ -908,7 +908,7 @@
 
   // A record kind is `{ prefix, indexKey, read }`: puzzle `p`'s value is saved under `prefix + p`, `read` is its reader (`loadEnveloped`'s), and `indexKey` holds the list of puzzles
   // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `loadIndexed`, `saveIndexed` and `forgetIndexed` set a malformed index aside (ADR 0008).
-  // `moveIndexed` and `writeAt` take the index already read, so a strict read (`readIndex` throws) can refuse first; of the kind they need only `indexKey` and `forget`, or `prefix`.
+  // `moveIndexed` and `writeAt` take the index already read, as `readKeptIndex` gives it; of the kind they need only `indexKey` and `forget`, or `prefix`.
   const dataKeyOf = (kind, puzzle) => kind.prefix + puzzle
 
   // A malformed index reads as none and is kept aside with a warning: it costs the older puzzles their place in it, never the value being saved.
@@ -1493,32 +1493,32 @@
 
   const copiedSettings = (store, looks = LOOKS) => copiedSettingsWithColors(looks, store, COLORS_KEY, NOTE_PRESETS)
 
-  const textItem = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...(background ? { bg: true } : {}), text, at: [roundToTenth(x), roundToTenth(y)] })
+  const textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...(background ? { bg: true } : {}), text, at: [roundToTenth(x), roundToTenth(y)] })
 
   // A saved note is checked against the stored format only, not the panel's slider ranges, so a later change to a slider cannot make a note saved before it unreadable.
   const isStoredOpacity = (value) => value === undefined || (isNumber(value) && value > 0 && value <= 100)
   const isStoredSize = (value) => Number.isInteger(value) && value > 0
   const isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(isNumber)
   const isBox = (box) => isPoint(box) && box.every((side) => side > 0)
-  const isText = (item) => isPlainObject(item) && item.kind === TEXT_KIND && savedColorNumber(item.color) !== undefined && isStoredOpacity(item.opacity) &&
-    (item.bg === undefined || item.bg === true) && (item.box === undefined || isBox(item.box)) && isStoredSize(item.size) && typeof item.text === 'string' && item.text.length > 0 &&
-    (isPoint(item.at) ? item.fixed === undefined : item.at === undefined && isPoint(item.fixed))
-  const isOldEntry = (item) => isPlainObject(item) && OLD_KINDS.includes(item.kind)
+  const isText = (note) => isPlainObject(note) && note.kind === TEXT_KIND && savedColorNumber(note.color) !== undefined && isStoredOpacity(note.opacity) &&
+    (note.bg === undefined || note.bg === true) && (note.box === undefined || isBox(note.box)) && isStoredSize(note.size) && typeof note.text === 'string' && note.text.length > 0 &&
+    (isPoint(note.at) ? note.fixed === undefined : note.at === undefined && isPoint(note.fixed))
+  const isOldEntry = (entry) => isPlainObject(entry) && OLD_KINDS.includes(entry.kind)
 
   // A puzzle with nothing saved has no notes; saved data that is not a list throws rather than read as none. The list is read note by note:
-  // an entry that is not a note, an earlier version's stroke or shape included, is kept, never drawn, and saved back as it is, so `items` is notes only.
+  // an entry that is not a note, an earlier version's stroke or shape included, is kept, never drawn, and saved back as it is, so `notes` holds notes only.
   function readNotes (saved) {
-    if (saved === null || saved === undefined) return { items: [], kept: [] }
+    if (saved === null || saved === undefined) return { notes: [], kept: [] }
     if (!Array.isArray(saved)) throw new Error(`the saved notes are not a list: ${JSON.stringify(saved).slice(0, 200)}`)
-    const read = { items: [], kept: [] }
-    for (const entry of saved) (isText(entry) ? read.items : read.kept).push(entry)
+    const read = { notes: [], kept: [] }
+    for (const entry of saved) (isText(entry) ? read.notes : read.kept).push(entry)
     return read
   }
 
   // `unreadable` is the reason when the whole saved value could not be read, and is then copied aside by `loadEnveloped`.
   function loadNotes (store, key) {
     const { value, unreadable } = loadEnveloped(store, { key: notesKey(key), read: readNotes })
-    return { ...(value ?? { items: [], kept: [] }), unreadable }
+    return { ...(value ?? { notes: [], kept: [] }), unreadable }
   }
 
   const notesKey = (key) => NOTES_PREFIX + key
@@ -1529,30 +1529,29 @@
     store.removeData(restartedKey(key))
   }
 
-  const NOTES_INDEX = { indexKey: INDEX_KEY, forget: forgetPuzzle }
+  const NOTES_INDEX = { prefix: NOTES_PREFIX, indexKey: INDEX_KEY, forget: forgetPuzzle }
 
-  // A puzzle is in the index while it has notes, saved or kept by its Restart. An index that cannot be read throws before anything is written.
-  function saveNotesTo (store, key, items, kept = []) {
-    const notes = items.concat(kept)
-    const index = readIndex(store.getData(INDEX_KEY))
-    if (notes.length > 0) {
-      writeAt(store, NOTES_INDEX, index, key, notesKey(key), notes, (k, v) => saveEnveloped(store, k, v))
+  // A puzzle is in the index while it has notes, saved or kept by its Restart.
+  function saveNotesTo (store, key, notes, kept = []) {
+    const entries = notes.concat(kept)
+    if (entries.length > 0) {
+      saveIndexed(store, NOTES_INDEX, key, entries)
       return
     }
     store.removeData(notesKey(key))
-    if (store.getData(restartedKey(key)) == null) store.setData(INDEX_KEY, index.filter((k) => k !== key))
+    if (store.getData(restartedKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key))
   }
 
   function keepRestartedTo (store, key, notes) {
-    if (notes.length > 0) writeAt(store, NOTES_INDEX, readIndex(store.getData(INDEX_KEY)), key, restartedKey(key), notes, (k, v) => store.setData(k, v))
+    if (notes.length > 0) writeAt(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key, restartedKey(key), notes, (k, v) => store.setData(k, v))
     else store.removeData(restartedKey(key))
   }
 
   const UNSAVABLE_MESSAGE = 'This puzzle\'s saved notes cannot be read, so Text Anywhere leaves them as they are and does not save notes on this puzzle. Clear all or Restart replaces them.'
 
   // One puzzle's notes in the saved data. `store` is the script's guarded store (`guard.storeFor`), so a read or write that throws follows the guard's one
-  // failure policy; a throw that still reaches here is told through `report(message, id)` and never skips the next step. Saved data the script cannot read
-  // is the browser's and not SudokuPad's, so it is left as it is and never turns the saved data off.
+  // failure policy; a throw that still reaches here is told through `report(message, id)` and never skips the next step. Saved notes the script cannot read
+  // are the browser's and not SudokuPad's, so they are left as they are and never turn the saved data off.
   function noteSession ({ store, report }) {
     // The puzzle the notes were loaded for, so a save lands there even when the page's puzzle has changed since; null before the first load.
     let key = null
@@ -1579,10 +1578,9 @@
     // Opening a puzzle with notes makes it the newest in the index, as saving does, and writes no notes. An index not yet saved is left for
     // `copyOldKeys`, which saves it once every old puzzle is copied.
     function touchOpened (loaded) {
-      if (loaded.items.length + loaded.kept.length === 0) return
+      if (loaded.notes.length + loaded.kept.length === 0) return
       try {
-        const saved = store.getData(INDEX_KEY)
-        if (saved !== null) moveIndexed(store, NOTES_INDEX, readIndex(saved), key)
+        if (store.getData(INDEX_KEY) !== null) moveIndexed(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key)
       } catch (err) {
         report(`Text Anywhere could not keep this puzzle's notes among the ${KEPT_PUZZLES} kept: ${err.message}`)
       }
@@ -1598,9 +1596,9 @@
         if (!savable) report(UNSAVABLE_MESSAGE, `unsavable ${key}`)
         reportKept()
         touchOpened(loaded)
-        return loaded.items
+        return loaded.notes
       },
-      save (items) {
+      save (notes) {
         if (key === null) return
         reportKept()
         if (!savable) {
@@ -1608,7 +1606,7 @@
           return
         }
         try {
-          saveNotesTo(store, key, items, kept)
+          saveNotesTo(store, key, notes, kept)
         } catch (err) {
           report(`Text Anywhere could not save this puzzle's notes: ${err.message}`)
         }
@@ -1626,7 +1624,7 @@
       restoreAfterRestart () {
         if (key === null) return []
         try {
-          return readNotes(store.getData(restartedKey(key))).items
+          return readNotes(store.getData(restartedKey(key))).notes
         } catch (err) {
           report(`Text Anywhere cannot read the notes Restart cleared, so Undo does not bring them back: ${err.message}`)
           return []
@@ -2564,33 +2562,33 @@
   }
   const nudgeStep = (heldMs, shift) => shift ? heldRamp(heldMs, NUDGE_SHIFT_PX, NUDGE_SHIFT_MAX_PX) : heldRamp(heldMs, NUDGE_PX, NUDGE_MAX_PX)
   // Until Text Anywhere is first made current its colors are not copied yet, so a note drawn by an older version shows in the pen color.
-  const itemColor = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${n}))`
+  const noteColorCss = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${n}))`
 
   // `scale` is pixels of the note's box per board unit. A note with no background is padded by its halo's reach, since its box clips what overflows it.
-  function noteStyle (item, [x, y], scale, backdrop, look) {
+  function noteStyle (note, [x, y], scale, backdrop, look) {
     const px = (units) => `${roundToTenth(units * scale)}px`
-    const [width, height] = item.box ? item.box.map(px) : ['', '']
-    const limit = item.box ? 'none' : ''
-    const pad = notePadding(item, look.outline)
+    const [width, height] = note.box ? note.box.map(px) : ['', '']
+    const limit = note.box ? 'none' : ''
+    const pad = notePadding(note, look.outline)
     const [padX, padY] = pad.map(px)
     return {
       left: `${rem(x - pad[0] * scale)}px`,
       top: `${rem(y - pad[1] * scale)}px`,
-      caretColor: itemColor(item.color),
-      fontSize: px(item.size),
+      caretColor: noteColorCss(note.color),
+      fontSize: px(note.size),
       width,
       height,
       maxWidth: limit,
       maxHeight: limit,
-      color: itemColor(item.color),
-      opacity: String(noteOpacity(item)),
-      [NOTE_OPACITY_VAR]: String(noteOpacity(item)),
-      [NOTE_COLOR_VAR]: itemColor(item.color),
-      backgroundColor: item.bg ? boxFill(look.boxColor, itemColor(item.color), backdrop) : 'transparent',
-      boxShadow: item.bg ? frameShadow(look.frame) : 'none',
-      textShadow: item.bg ? 'none' : haloShadow(look.outline, backdrop),
+      color: noteColorCss(note.color),
+      opacity: String(noteOpacity(note)),
+      [NOTE_OPACITY_VAR]: String(noteOpacity(note)),
+      [NOTE_COLOR_VAR]: noteColorCss(note.color),
+      backgroundColor: note.bg ? boxFill(look.boxColor, noteColorCss(note.color), backdrop) : 'transparent',
+      boxShadow: note.bg ? frameShadow(look.frame) : 'none',
+      textShadow: note.bg ? 'none' : haloShadow(look.outline, backdrop),
       padding: `${padY} ${padX}`,
-      borderRadius: item.bg ? px(BACKGROUND_RADIUS * item.size) : '0'
+      borderRadius: note.bg ? px(BACKGROUND_RADIUS * note.size) : '0'
     }
   }
 
@@ -2616,7 +2614,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, itemOpacity, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textItem, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedItem, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedItem, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
+    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
   }
   if (typeof document === 'undefined') return
 
@@ -2689,11 +2687,11 @@
     }
   }
 
-  const backdropOf = (item, map) => noteBackdrop(noteMiddle(item, map, look.outline), map.box)
+  const backdropOf = (note, map) => noteBackdrop(noteMiddle(note, map, look.outline), map.box)
 
-  function styleNote (element, item, map) {
-    applyNoteStyle(element, noteStyle(item, screenPoint(item, map.toScreen), map.scale, backdropOf(item, map), look))
-    element.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(item.bg))
+  function styleNote (element, note, map) {
+    applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdropOf(note, map), look))
+    element.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg))
   }
 
   // A struck run is drawn by its own line, not `text-decoration: line-through`: the browser paints a decoration's halo shadow over the letters, which hides their top half. Each word and each
@@ -2773,11 +2771,11 @@
     return pieces.flatMap((piece, i) => [...(i && breaksBefore(piece, pieces[i - 1]) ? ['\n'] : []), ...piece.content])
   }
 
-  function newTextBox (item, map) {
+  function newTextBox (note, map) {
     const element = document.createElement('div')
     element.className = `${TEXT_CLASS} ${TEXT_BOX_CLASS}`
-    element.textContent = item.text
-    styleNote(element, item, map)
+    element.textContent = note.text
+    styleNote(element, note, map)
     return element
   }
 
@@ -3007,7 +3005,7 @@
   const unmarkColor = () => { for (const button of keypad().querySelectorAll('button.digit.current')) button.classList.remove('current') }
 
   function changeOpen (change) {
-    writeNote(textBox.index, change(textBox.item))
+    writeNote(textBox.index, change(textBox.note))
     showPanelValues()
   }
 
@@ -3027,10 +3025,10 @@
 
   function targetNotes () {
     const target = lookTarget(textBox, selected)
-    return target === 'open' ? [textBox.item] : target === 'selected' ? selectedNotes() : null
+    return target === 'open' ? [textBox.note] : target === 'selected' ? selectedNotes() : null
   }
 
-  const pickColor = (next) => applyLook((item) => ({ ...item, color: next }), () => setColor(next))
+  const pickColor = (next) => applyLook((note) => ({ ...note, color: next }), () => setColor(next))
 
   function showColors () {
     writeStyle(COLORS_STYLE_ID, colorSet ? colorSetCss(colorSet.colors, colorVar) : '')
@@ -3251,8 +3249,8 @@
 
   // `read` puts a value off the slider's steps on the default, where the row's reader would refuse it: a slider always sets a look.
   const SLIDER_LOOKS = {
-    [SIZE_SLIDER]: { name: 'width', shown: 'sizeShown', label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (item) => ({ ...item, size: textSizeFor(value) }) },
-    [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (item) => ({ ...item, opacity: value }) }
+    [SIZE_SLIDER]: { name: 'width', shown: 'sizeShown', label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
+    [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
   }
 
   // A width the panel shows for a note is that note's, scaled to this grid; the next note's is saved in 9x9 units.
@@ -3268,7 +3266,7 @@
     for (let i = 0; i < steps; i++) {
       // The next note takes the first note's new size, as the panel shows it.
       const next = sizeStep(panelValues().width, direction)
-      applyLook((item) => steppedNote(item, direction), () => setNextLook('width', readWidth(next)))
+      applyLook((note) => steppedNote(note, direction), () => setNextLook('width', readWidth(next)))
     }
     showPanelValues()
   }
@@ -3349,18 +3347,18 @@
 
   // A left press in progress: `start` is the index of the note it began on, or -1 for none; `points` its points on the screen, and `pending` those its
   // moves reached since the last frame; `samples` the pointer's `[x, y, time]` of the last SPEED_WINDOW_MS, and `settle` the timer that draws the move again once
-  // that window has passed with the pointer still; `move` the notes it moves (each with its index and the item as it was at the press), or null; `shift` and `detail`
+  // that window has passed with the pointer still; `move` the notes it moves (each with its index and the note as it was at the press), or null; `shift` and `detail`
   // the press's Shift key and click count; and `rectangle`, the selection rectangle's element once a press on no note has dragged.
   let drag = null
-  // Whether a press that Text Anywhere took (a drag or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
+  // Whether a press that Text Anywhere took (a drag, a resize or an erase) is still down: until its pointerup or pointercancel, or an endGesture that is not a tool switch (a blur, a release the page never saw).
   let pressHeld = false
   // A right-drag in progress: the last point it reached, the points its moves reached since the last frame, and the notes it has touched, which go on its release.
   // The right button's `buttons` bit holds it.
   let erasing = null
-  // The note open for typing: the index of the text it reopened, or -1 for a new one, the item and its element, which the solver types in.
+  // The note open for typing: the index of the text it reopened, or -1 for a new one, the note and its element, which the solver types in.
   let textBox = null
   let handles = []
-  // A drag of a resize handle: the note's index in `puzzleNotes`, its item at the press, the corner dragged, the opposite corner on
+  // A drag of a resize handle: the note's index in `puzzleNotes`, the note as it was at the press, the corner dragged, the opposite corner on
   // the screen, the dragged corner's offset from the pointer at the press, and the point the last move reached, or null.
   let resizing = null
   // True from a press that finished a text box until its release, so the press does nothing else on the page.
@@ -3371,7 +3369,7 @@
   // The selection a rectangle being dragged would leave at its release, outlined in place of the selection; null with no rectangle.
   let previewed = null
   const reported = new Set()
-  // Each drawn note's element is kept on its item under a symbol, which a spread copies and JSON leaves out, so a moved, recolored or retyped note keeps
+  // Each drawn note's element is kept on the note under a symbol, which a spread copies and JSON leaves out, so a moved, recolored or retyped note keeps
   // its element and no save stores it. Its scroll position is kept the same way, for an element put back in the page, which starts unscrolled.
   const NOTE_ELEMENT = Symbol('note element')
   const SCROLL = Symbol('scroll')
@@ -3419,7 +3417,7 @@
     window.addEventListener('scroll', placeSoon, { passive: true })
   }
 
-  const notesOnBoard = (map) => puzzleNotes.map((item) => boardView(item, map.toBoard))
+  const notesOnBoard = (map) => puzzleNotes.map((note) => boardView(note, map.toBoard))
 
   function noteGroups (layer) {
     if (groups?.board.parentNode !== layer) {
@@ -3439,17 +3437,17 @@
   }
 
   // A note on the board is placed in board units, in the group that carries the board's transform; a fixed one in screen pixels at the board's scale.
-  function showNote (element, item, map) {
+  function showNote (element, note, map) {
     const shown = shownNotes.get(element) ?? {}
-    if (shown.text !== item.text) element.replaceChildren(...noteContent(item.text))
-    const backdrop = backdropOf(item, map)
-    const style = item.fixed ? noteStyle(item, drawnPoint(item), map.scale, backdrop, look) : noteStyle(item, item.at, 1, backdrop, look)
+    if (shown.text !== note.text) element.replaceChildren(...noteContent(note.text))
+    const backdrop = backdropOf(note, map)
+    const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, look) : noteStyle(note, note.at, 1, backdrop, look)
     const drawn = JSON.stringify(style)
     if (drawn !== shown.drawn) {
       applyNoteStyle(element, style)
-      element.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(item.bg))
+      element.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg))
     }
-    shownNotes.set(element, { ...shown, item, text: item.text, drawn })
+    shownNotes.set(element, { ...shown, note, text: note.text, drawn })
   }
 
   // Puts each group's notes in the order of `puzzleNotes`, moving only the elements out of place. The elements it put back in the page.
@@ -3459,8 +3457,8 @@
     const inserted = []
     for (const group of [groups.board, groups.screen]) {
       let next = group.firstChild
-      for (const { element, item } of notes) {
-        if ((item.fixed ? groups.screen : groups.board) !== group) continue
+      for (const { element, note } of notes) {
+        if ((note.fixed ? groups.screen : groups.board) !== group) continue
         if (element === next) {
           next = next.nextSibling
           continue
@@ -3473,18 +3471,18 @@
   }
 
   // A note's size depends on these, on the layer's font, and on the board's scale for a fixed note, which is drawn in screen pixels.
-  const measuredFor = (item, map) => JSON.stringify([item.text, item.size, item.box, Boolean(item.bg), look.outline, layerFont, item.fixed ? map.scale : null])
+  const measuredFor = (note, map) => JSON.stringify([note.text, note.size, note.box, Boolean(note.bg), look.outline, layerFont, note.fixed ? map.scale : null])
 
   // Measures the notes whose size may have changed, every read before every write: whether its text runs past its box, then, with its scroll bar's
   // room settled, its text's size in board units.
   function measureNotes (notes, map) {
-    const stale = notes.filter(({ element, item }) => shownNotes.get(element).measured !== measuredFor(item, map))
+    const stale = notes.filter(({ element, note }) => shownNotes.get(element).measured !== measuredFor(note, map))
     const rooms = stale.map(({ element }) => scrollRoom(element))
     stale.forEach(({ element }, i) => element.classList.toggle(SCROLLS_CLASS, rooms[i] > 1))
-    const boxes = stale.map(({ element, item }) => contentBox(element, item.fixed ? 1 : map.scale))
-    stale.forEach(({ element, item }, i) => {
-      item[DRAWN_SIZE] = [boxes[i].right - boxes[i].left, boxes[i].bottom - boxes[i].top].map((side) => side / map.scale)
-      shownNotes.get(element).measured = measuredFor(item, map)
+    const boxes = stale.map(({ element, note }) => contentBox(element, note.fixed ? 1 : map.scale))
+    stale.forEach(({ element, note }, i) => {
+      note[DRAWN_SIZE] = [boxes[i].right - boxes[i].left, boxes[i].bottom - boxes[i].top].map((side) => side / map.scale)
+      shownNotes.get(element).measured = measuredFor(note, map)
     })
     return stale
   }
@@ -3502,19 +3500,19 @@
     noteGroups(layer)
     placeBoardGroup(map)
     const claimed = new Set()
-    const notes = puzzleNotes.flatMap((item, index) => {
+    const notes = puzzleNotes.flatMap((note, index) => {
       if (textBox && textBox.index === index) return []
-      if (!item[NOTE_ELEMENT] || claimed.has(item[NOTE_ELEMENT])) item[NOTE_ELEMENT] = Object.assign(document.createElement('div'), { className: TEXT_CLASS })
-      const element = item[NOTE_ELEMENT]
+      if (!note[NOTE_ELEMENT] || claimed.has(note[NOTE_ELEMENT])) note[NOTE_ELEMENT] = Object.assign(document.createElement('div'), { className: TEXT_CLASS })
+      const element = note[NOTE_ELEMENT]
       claimed.add(element)
-      showNote(element, item, map)
+      showNote(element, note, map)
       element.classList.toggle(SELECTED_CLASS, selected.includes(index))
-      return [{ element, item, index }]
+      return [{ element, note, index }]
     })
     const inserted = orderNotes(notes)
     // The color behind a note comes from where its middle is, which its drawn size sets, so a note is styled again once measured.
-    for (const { element, item } of measureNotes(notes, map)) showNote(element, item, map)
-    for (const element of inserted) element.scrollTop = shownNotes.get(element).item[SCROLL] ?? 0
+    for (const { element, note } of measureNotes(notes, map)) showNote(element, note, map)
+    for (const element of inserted) element.scrollTop = shownNotes.get(element).note[SCROLL] ?? 0
     if (!drag?.move && !resizing) showFixedReachable(notes, map)
     if (drag?.move) showMove(drag, map)
     if (textBox) showTextBox(map)
@@ -3527,32 +3525,32 @@
   // point is left as it is: a short-lived small window (devtools opened, a window snap) never moves a note for good. Only the solver's own move or resize saves
   // a new point. A note being dragged or resized is left to follow the pointer, and is drawn in reach once it is let go.
   function showFixedReachable (notes, map) {
-    const fixed = notes.filter(({ item }) => item.fixed)
+    const fixed = notes.filter(({ note }) => note.fixed)
     if (fixed.length === 0) return
-    for (const { element, item } of fixed) {
-      const point = reachOf(item, map)
-      if (point[0] === item.fixed[0] && point[1] === item.fixed[1]) delete item[SHOWN_AT]
-      else item[SHOWN_AT] = { from: item.fixed, point }
-      showNote(element, item, map)
+    for (const { element, note } of fixed) {
+      const point = reachOf(note, map)
+      if (point[0] === note.fixed[0] && point[1] === note.fixed[1]) delete note[SHOWN_AT]
+      else note[SHOWN_AT] = { from: note.fixed, point }
+      showNote(element, note, map)
     }
   }
 
-  function reachOf (item, map) {
-    const { left, right, top, bottom } = noteScreenBox(item, map, look.outline)
+  function reachOf (note, map) {
+    const { left, right, top, bottom } = noteScreenBox(note, map, look.outline)
     const win = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
     // The box is where the note is drawn now, which may not be its stored point, so the middle is taken from the stored point by the box's own offset from the drawn one.
-    const drawn = drawnPoint(item)
-    const toMiddle = noteMiddle(item, map, look.outline).map((v, i) => v - drawn[i])
-    const reached = reachablePoint(item.fixed.map((v, i) => v + toMiddle[i]), [right - left, bottom - top], win)
+    const drawn = drawnPoint(note)
+    const toMiddle = noteMiddle(note, map, look.outline).map((v, i) => v - drawn[i])
+    const reached = reachablePoint(note.fixed.map((v, i) => v + toMiddle[i]), [right - left, bottom - top], win)
     return roundPoint(reached.map((v, i) => v - toMiddle[i]))
   }
 
   // Restyles the open note and puts the handles on its corners. The note is shown moved in from the window's edge when its box would cross it: the view of it,
-  // `textBox.shift`, is a translation of its element, and its item's point is never changed.
+  // `textBox.shift`, is a translation of its element, and its note's point is never changed.
   function showTextBox (map) {
-    const { element, item } = textBox
+    const { element, note } = textBox
     element.style.translate = ''
-    styleNote(element, item, map)
+    styleNote(element, note, map)
     element.classList.toggle(EMPTY_CLASS, typedText(element) === '')
     markScrolling(element)
     const { left, top, right, bottom } = element.getBoundingClientRect()
@@ -3574,7 +3572,7 @@
   }
 
   function showSelection (map, offset = [0, 0]) {
-    const outlines = textBox ? [{ box: textBox.box, color: itemColor(textBox.item.color) }] : (previewed ?? selected).map((index) => ({ box: noteScreenBox(puzzleNotes[index], map, look.outline) }))
+    const outlines = textBox ? [{ box: textBox.box, color: noteColorCss(textBox.note.color) }] : (previewed ?? selected).map((index) => ({ box: noteScreenBox(puzzleNotes[index], map, look.outline) }))
     const layer = notesLayer()
     const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)]
     for (const element of shown.slice(outlines.length)) element.remove()
@@ -3633,14 +3631,14 @@
   }
 
   // The note being typed in, else the note at `index`: one rule for where the open note lives.
-  const readNote = (index) => textBox ? textBox.item : puzzleNotes[index]
+  const readNote = (index) => textBox ? textBox.note : puzzleNotes[index]
 
-  function writeNote (index, item) {
+  function writeNote (index, note) {
     if (textBox) {
-      textBox.item = item
+      textBox.note = note
       showTextBox(boardMap())
     } else {
-      puzzleNotes[index] = item
+      puzzleNotes[index] = note
       renderNotes()
     }
   }
@@ -3653,16 +3651,18 @@
     event.stopPropagation()
     const index = resizedIndex()
     if (event.button !== PRIMARY_BUTTON || index === null) return
-    const item = readNote(index)
-    const element = textBox ? textBox.element : item[NOTE_ELEMENT]
-    const unit = textBox || item.fixed ? 1 : boardMap().scale
+    endNudge()
+    pressHeld = true
+    const note = readNote(index)
+    const element = textBox ? textBox.element : note[NOTE_ELEMENT]
+    const unit = textBox || note.fixed ? 1 : boardMap().scale
     const box = contentBox(element, unit)
     const [x, y] = eventPoint(event)
     const shift = textBox?.shift ?? [0, 0]
     const grabbed = cornerPoint(box, corner)
     const anchor = cornerPoint(box, corner, true).map((v, i) => v - shift[i])
     const autoSize = unresizedSize(element, unit)
-    resizing = { index, item, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null }
+    resizing = { index, note, corner, anchor, offset: [grabbed[0] - x, grabbed[1] - y], autoSize, to: null }
     holdCursor(cornerCursor(corner))
   }
 
@@ -3683,7 +3683,10 @@
   function resizeMove (event) {
     if (!resizing) return
     event.stopImmediatePropagation()
-    if (!(event.buttons & PRIMARY_HELD) || resizedIndex() === null) {
+    const released = !(event.buttons & PRIMARY_HELD)
+    if (released || resizedIndex() === null) {
+      // A resize Ctrl's tool switch ended still has its button down, so its press stays held.
+      if (released) pressHeld = false
       loseResize(event)
       return
     }
@@ -3694,11 +3697,11 @@
 
   function showResize () {
     if (!resizing?.to || resizing.cancelled) return
-    const { index, item, corner, anchor, offset, autoSize, to } = resizing
+    const { index, note, corner, anchor, offset, autoSize, to } = resizing
     const map = boardMap()
     // The anchor is where the note's box lies without the view shift of an open note, so the pointer is taken out of that shift too.
     const shift = textBox?.shift ?? [0, 0]
-    const resized = resizedItem(item, anchor, [to[0] + offset[0] - shift[0], to[1] + offset[1] - shift[1]], map, corner, autoSize)
+    const resized = resizedNote(note, anchor, [to[0] + offset[0] - shift[0], to[1] + offset[1] - shift[1]], map, corner, autoSize)
     writeNote(index, resized)
   }
 
@@ -3712,10 +3715,10 @@
     if (!resizing) return
     event?.stopImmediatePropagation()
     flushFrame()
-    const { index, item, cancelled } = resizing
+    const { index, note, cancelled } = resizing
     resizing = null
     holdCursor(null)
-    if (cancelled || textBox || String(puzzleNotes[index]?.box) === String(item.box)) return
+    if (cancelled || textBox || String(puzzleNotes[index]?.box) === String(note.box)) return
     keepDrawnPoints([index], boardMap())
     renderNotes()
     snapToPixels([index])
@@ -3734,10 +3737,10 @@
     }
   }
 
-  const scrollRoom = (note) => note.scrollHeight - note.clientHeight
+  const scrollRoom = (element) => element.scrollHeight - element.clientHeight
   // A pixel of rounding is not text past the box.
-  function markScrolling (note) {
-    note.classList.toggle(SCROLLS_CLASS, scrollRoom(note) > 1)
+  function markScrolling (element) {
+    element.classList.toggle(SCROLLS_CLASS, scrollRoom(element) > 1)
   }
 
   // Whether the notes are hidden by the eye. Not saved, so a reload shows them, and not an undo step.
@@ -3779,13 +3782,13 @@
   function noteAt (point, margin) {
     if (notesHidden) return null
     const map = boardMap()
-    const drawn = puzzleNotes.filter((item) => item[NOTE_ELEMENT]?.isConnected)
-    const onTop = [...drawn.filter((item) => !item.fixed), ...drawn.filter((item) => item.fixed)]
-    return onTop[noteAtPoint(onTop.map((item) => noteScreenBox(item, map, look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null
+    const drawn = puzzleNotes.filter((note) => note[NOTE_ELEMENT]?.isConnected)
+    const onTop = [...drawn.filter((note) => !note.fixed), ...drawn.filter((note) => note.fixed)]
+    return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null
   }
 
-  // The index of the note drawn as `note`, or -1 for none (or null).
-  const indexOfNote = (note) => note ? puzzleNotes.findIndex((item) => item[NOTE_ELEMENT] === note) : -1
+  // The index of the note drawn as `element`, or -1 for none (or null).
+  const indexOfNote = (element) => element ? puzzleNotes.findIndex((note) => note[NOTE_ELEMENT] === element) : -1
 
   const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX)
 
@@ -3798,21 +3801,21 @@
     near?.classList.add(HOVERED_CLASS)
   }
 
-  const WHEEL_UNITS = { [window.WheelEvent.DOM_DELTA_LINE]: (note) => parseFloat(window.getComputedStyle(note).fontSize) * LINE_HEIGHT, [window.WheelEvent.DOM_DELTA_PAGE]: (note) => note.clientHeight }
+  const WHEEL_UNITS = { [window.WheelEvent.DOM_DELTA_LINE]: (element) => parseFloat(window.getComputedStyle(element).fontSize) * LINE_HEIGHT, [window.WheelEvent.DOM_DELTA_PAGE]: (element) => element.clientHeight }
 
   // The wheel over a note with text past its box scrolls it, under any tool, and never reaches SudokuPad, until the note can scroll no further that
   // way; Ctrl+wheel stays the browser's zoom.
   function scrollNote (event) {
     if (event.ctrlKey || event.deltaY === 0) return
-    const note = wheelNote(event)
-    if (!note || !note.classList.contains(SCROLLS_CLASS)) return
-    const room = event.deltaY < 0 ? note.scrollTop : scrollRoom(note) - note.scrollTop
+    const element = wheelNote(event)
+    if (!element || !element.classList.contains(SCROLLS_CLASS)) return
+    const room = event.deltaY < 0 ? element.scrollTop : scrollRoom(element) - element.scrollTop
     if (room < 1) return
     event.preventDefault()
     event.stopImmediatePropagation()
-    note.scrollTop += event.deltaY * (WHEEL_UNITS[event.deltaMode]?.(note) ?? 1)
-    const item = shownNotes.get(note)?.item
-    if (item) item[SCROLL] = note.scrollTop
+    element.scrollTop += event.deltaY * (WHEEL_UNITS[event.deltaMode]?.(element) ?? 1)
+    const note = shownNotes.get(element)?.note
+    if (note) note[SCROLL] = element.scrollTop
   }
 
   function redraw () {
@@ -3839,15 +3842,15 @@
   }
 
   function forgetParsedTexts () {
-    const texts = new Set(puzzleNotes.map((item) => item.text))
+    const texts = new Set(puzzleNotes.map((note) => note.text))
     for (const text of parsedTexts.keys()) if (!texts.has(text)) parsedTexts.delete(text)
   }
 
   const savedNotes = noteSession({ store: savedData, report })
 
-  function writeNotes (items = puzzleNotes) {
+  function writeNotes (notes = puzzleNotes) {
     forgetParsedTexts()
-    savedNotes.save(items)
+    savedNotes.save(notes)
   }
 
   // Any edit after a Restart ends what Undo can bring back.
@@ -3862,14 +3865,14 @@
     redraw()
   }
 
-  function keepItems (keep) {
+  function keepNotes (keep) {
     const kept = []
     const stillSelected = []
-    const marks = puzzleNotes.map((item, i) => keep(item, i))
-    puzzleNotes.forEach((item, i) => {
+    const marks = puzzleNotes.map((note, i) => keep(note, i))
+    puzzleNotes.forEach((note, i) => {
       if (!marks[i]) return
       if (selected.includes(i)) stillSelected.push(kept.length)
-      kept.push(item)
+      kept.push(note)
     })
     const removed = kept.length !== puzzleNotes.length
     puzzleNotes = kept
@@ -3879,17 +3882,16 @@
   }
 
   function keepMarked (marks) {
-    const next = followKept({ textBoxIndex: textBox ? textBox.index : null, resizing, move: drag?.move ?? null }, marks)
+    const next = followKept({ textBoxIndex: textBox ? textBox.index : null, resizing }, marks)
     if (textBox) textBox.index = next.textBoxIndex
     resizing = next.resizing
-    if (!drag?.move) return
-    if (next.dragCancelled) cancelDrag()
-    else drag.move = next.move
   }
 
   function deleteSelected () {
+    // Cancelled before the notes go, while its indexes still hold, so its release does nothing.
+    if (pressCancelledByDelete(drag)) cancelDrag()
     const gone = selected
-    keepItems((_, i) => !gone.includes(i))
+    keepNotes((_, i) => !gone.includes(i))
     saveNotes()
     redraw()
   }
@@ -3898,7 +3900,7 @@
   // screen is decided by the point clicked.
   function newNote (point, map) {
     const size = textSizeFor(newNoteWidth(look.width, gridSize()))
-    const placed = placedItem(textItem(map.toBoard(point), '', color, size, background, look.opacity), point, map)
+    const placed = placedNote(textNote(map.toBoard(point), '', color, size, background, look.opacity), point, map)
     const halfLine = LINE_HEIGHT * size / 2
     return placed.fixed
       ? { ...placed, fixed: roundPoint([placed.fixed[0], placed.fixed[1] - halfLine * map.scale]) }
@@ -3940,12 +3942,12 @@
     setNotesHidden(false)
     selected = []
     const map = boardMap()
-    const item = index === -1 ? newNote(point, map) : { ...puzzleNotes[index] }
+    const note = index === -1 ? newNote(point, map) : { ...puzzleNotes[index] }
     // The note the solver double-clicked shows its text without markers, and the open one shows them, so the caret is worked out against the closed one before it goes.
-    const closed = index === -1 ? null : item[NOTE_ELEMENT]
+    const closed = index === -1 ? null : note[NOTE_ELEMENT]
     const shownIndex = closed && point ? shownCaretIndex(closed, point) : null
     const shownText = closed?.textContent
-    const element = newTextBox(item, map)
+    const element = newTextBox(note, map)
     element.contentEditable = 'plaintext-only'
     element.spellcheck = false
     // As SudokuPad's own buttons do: a press in the note is the note's, and never reaches a tool.
@@ -3967,13 +3969,13 @@
       clearTimeout(openNoteSaveTimer)
       openNoteSaveTimer = setTimeout(textTool.bind(saveOpenNote), OPEN_NOTE_SAVE_MS)
     }))
-    textBox = { index, item, element }
+    textBox = { index, note, element }
     notesLayer().append(element)
     redraw()
     element.focus()
     window.getSelection().selectAllChildren(element)
     window.getSelection().collapseToEnd()
-    if (shownIndex !== null && element.firstChild) window.getSelection().collapse(element.firstChild, rawOffset(item.text, shownText, shownIndex))
+    if (shownIndex !== null && element.firstChild) window.getSelection().collapse(element.firstChild, rawOffset(note.text, shownText, shownIndex))
   }
 
   // A symbol the last typed character completed is typed over with its sign, as an insertion, so the caret stays after it and the browser's Undo can give the typed characters back.
@@ -4047,9 +4049,9 @@
     if (!textBox) return
     const text = closingText(textBox)
     if (text === '' && !textBox.saved) return
-    const { index, item } = textBox
+    const { index, note } = textBox
     textBox.saved = true
-    writeNotes(notesAfterClose(puzzleNotes, index, item, text).notes)
+    writeNotes(notesAfterClose(puzzleNotes, index, note, text).notes)
   }
 
   function closeTextBox () {
@@ -4068,12 +4070,12 @@
     const open = closeTextBox()
     const back = returnTool
     returnTool = null
-    const { index, item, saved } = open
+    const { index, note, saved } = open
     const text = closingText(open)
-    const resized = index !== -1 && String(item.box) !== String(puzzleNotes[index].box)
+    const resized = index !== -1 && String(note.box) !== String(puzzleNotes[index].box)
     let left = index
-    const changed = noteChanged(item, text, index === -1 ? null : puzzleNotes[index])
-    if (changed) ({ notes: puzzleNotes, index: left } = notesAfterClose(puzzleNotes, index, item, text))
+    const changed = noteChanged(note, text, index === -1 ? null : puzzleNotes[index])
+    if (changed) ({ notes: puzzleNotes, index: left } = notesAfterClose(puzzleNotes, index, note, text))
     renderNotes()
     if (changed && resized && text !== '') snapToPixels([index])
     // A save made while typing is written over, even when the note ended as it began; that is no edit, so it leaves what Undo can bring back after a Restart.
@@ -4093,8 +4095,7 @@
     if (event.button !== PRIMARY_BUTTON || event.detail < 2 || textBox || Framework.app.tool === TOOL_NAME || !notesLayer() || overControl(event)) return
     if (!(event.target instanceof window.Element) || event.target.closest(ABOVE_NOTES)) return
     const point = eventPoint(event)
-    const note = noteAt(point, 0)
-    const index = indexOfNote(note)
+    const index = indexOfNote(noteAt(point, 0))
     if (index === -1) return
     event.preventDefault()
     event.stopImmediatePropagation()
@@ -4205,8 +4206,8 @@
     if (textBox && isPanelControl(event.target) && !event.target.closest(`.${SLIDERS_CLASS} input`)) event.preventDefault()
   }
 
-  function tickCheck (note, box) {
-    const index = indexOfNote(note)
+  function tickCheck (element, box) {
+    const index = indexOfNote(element)
     if (index === -1) return
     puzzleNotes[index] = { ...puzzleNotes[index], text: toggledCheck(puzzleNotes[index].text, Number(box.dataset.line)) }
     saveNotes()
@@ -4251,9 +4252,9 @@
   }
 
   function cancelResize () {
-    const { index, item } = resizing
+    const { index, note } = resizing
     resizing.cancelled = true
-    writeNote(index, item)
+    writeNote(index, note)
   }
 
   // A press that never moved opens no text box. A lost pointer (a blur, a tool switch, a move with the button up) cancels an erase, a move and a resize as Escape does, so nothing is saved that the release never confirmed.
@@ -4320,23 +4321,23 @@
     showHandles(null)
     showSelection(map, [dx, dy])
     showGuides(guides)
-    for (const { item } of d.move) {
-      const element = item[NOTE_ELEMENT]
+    for (const { note } of d.move) {
+      const element = note[NOTE_ELEMENT]
       if (!element) continue
-      const [x, y] = screenPoint(item, map.toScreen)
-      const [tx, ty] = item.fixed ? [dx, dy] : map.toBoard([x + dx, y + dy]).map((v, i) => v - item.at[i])
+      const [x, y] = screenPoint(note, map.toScreen)
+      const [tx, ty] = note.fixed ? [dx, dy] : map.toBoard([x + dx, y + dy]).map((v, i) => v - note.at[i])
       element.style.translate = `${tx}px ${ty}px`
-      element.style.opacity = String(noteOpacity(item) * MOVING_OPACITY)
+      element.style.opacity = String(noteOpacity(note) * MOVING_OPACITY)
     }
   }
 
   function snappedOffset (d, map) {
     const raw = dragOffset(d)
-    const item = puzzleNotes[d.start]
-    if (!item) return { offset: raw, guides: [] }
+    const note = puzzleNotes[d.start]
+    if (!note) return { offset: raw, guides: [] }
     const reach = SELECTION_OFFSET_PX + SELECTION_OUTLINE_PX / 2
     const lines = (axis) => gridLines(Framework.app.grid[axis === 0 ? 'cols' : 'rows'], (k) => map.toScreen(axis === 0 ? [k * CELL_UNITS, 0] : [0, k * CELL_UNITS])[axis])
-    const box = noteScreenBox(item, map, look.outline)
+    const box = noteScreenBox(note, map, look.outline)
     const others = puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, look.outline))
     const snaps = [['left', 'right'], ['top', 'bottom']].map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
       lines: lines(axis), reach, others: others.map((other) => ({ lo: other[near], hi: other[far] }))
@@ -4351,7 +4352,7 @@
     // The pressed note then lands on whole device pixels, as it will once let go, and a guide moves with it so the outline lies on its guide.
     const ratio = window.devicePixelRatio
     // Read at the first move, before any translation moves the note, and not at the press, which a click never needs.
-    d.origin ??= (({ left, top }) => [left, top])(item[NOTE_ELEMENT].getBoundingClientRect())
+    d.origin ??= (({ left, top }) => [left, top])(note[NOTE_ELEMENT].getBoundingClientRect())
     const crisp = d.origin.map((side, axis) => Math.round((side + offset[axis]) * ratio) / ratio - side - offset[axis])
     return { offset: offset.map((v, axis) => v + crisp[axis]), guides: snaps.map((snap, axis) => snap ? snap.guide + crisp[axis] : null) }
   }
@@ -4371,7 +4372,7 @@
 
   function clearMove (d) {
     showGuides(null)
-    for (const { item } of d.move) if (item[NOTE_ELEMENT]) Object.assign(item[NOTE_ELEMENT].style, { translate: '', opacity: String(noteOpacity(item)) })
+    for (const { note } of d.move) if (note[NOTE_ELEMENT]) Object.assign(note[NOTE_ELEMENT].style, { translate: '', opacity: String(noteOpacity(note)) })
   }
 
   function dragMoves () {
@@ -4386,15 +4387,15 @@
     } else if (d.start === -1) showRectangle(d)
   }
 
-  const movedBy = (moves, [dx, dy], map) => moves.map(({ index, item }) => {
-    const [x, y] = screenPoint(item, map.toScreen)
-    const [middleX, middleY] = noteMiddle(item, map, look.outline)
-    return { index, item, point: [x + dx, y + dy], middle: [middleX + dx, middleY + dy] }
+  const movedBy = (moves, [dx, dy], map) => moves.map(({ index, note }) => {
+    const [x, y] = screenPoint(note, map.toScreen)
+    const [middleX, middleY] = noteMiddle(note, map, look.outline)
+    return { index, note, point: [x + dx, y + dy], middle: [middleX + dx, middleY + dy] }
   })
 
   // Each note keeps its offset from the pointer, and its own drop point decides whether it is pinned to the grid or fixed on the screen.
   function place (moved, map) {
-    for (const { index, item, point } of moved) puzzleNotes[index] = placedItem(item, point, map)
+    for (const { index, note, point } of moved) puzzleNotes[index] = placedNote(note, point, map)
   }
 
   // Moves each note of `indices` by the part of a device pixel that puts its drawn left and top on whole device pixels, so its text is never rendered soft between pixels,
@@ -4412,7 +4413,7 @@
     if (moving.length === 0) return
     for (const { index, shift } of moving) {
       const [x, y] = screenPoint(puzzleNotes[index], map.toScreen)
-      puzzleNotes[index] = placedItem(puzzleNotes[index], [x + shift[0], y + shift[1]], map)
+      puzzleNotes[index] = placedNote(puzzleNotes[index], [x + shift[0], y + shift[1]], map)
     }
     renderNotes()
   }
@@ -4427,7 +4428,7 @@
 
   function nudgeSelected (direction, step) {
     const map = boardMap()
-    const moved = movedBy(selected.map((index) => ({ index, item: puzzleNotes[index] })), direction.map((v) => v * step), map)
+    const moved = movedBy(selected.map((index) => ({ index, note: puzzleNotes[index] })), direction.map((v) => v * step), map)
     if (!moved.every(({ middle }) => reachable(middle))) return
     place(moved, map)
     keepDrawnPoints(selected, map)
@@ -4458,6 +4459,12 @@
     if (!nudged) return
     nudged = false
     saveNotes()
+  }
+
+  // A move or a resize holds its notes as they were at the press, so a nudge still running ends there.
+  function endNudge () {
+    stopHold()
+    saveNudge()
   }
 
   const heldArrows = new Set()
@@ -4504,8 +4511,7 @@
     sizeHold.release(event.code)
     heldArrows.delete(event.key)
     if (heldArrows.size > 0) return
-    stopHold()
-    saveNudge()
+    endNudge()
   }
 
   function endMove (d) {
@@ -4527,7 +4533,7 @@
   function endErase () {
     const { touched } = erasing
     erasing = null
-    if (!keepItems((item) => !touched.has(item))) return
+    if (!keepNotes((note) => !touched.has(note))) return
     saveNotes()
     redraw()
   }
@@ -4592,8 +4598,8 @@
 
   function touchAlong (from, to, map) {
     const [a, b] = [from, to].map(map.toScreen)
-    for (const item of puzzleNotes) {
-      if (touchesBox(grownBox(noteScreenBox(item, map, look.outline), HIT_MARGIN_PX), a, b)) erasing.touched.add(item)
+    for (const note of puzzleNotes) {
+      if (touchesBox(grownBox(noteScreenBox(note, map, look.outline), HIT_MARGIN_PX), a, b)) erasing.touched.add(note)
     }
   }
 
@@ -4648,17 +4654,18 @@
       if (event.button !== PRIMARY_BUTTON) return false
       // A press on a note moves the selection once it drags, after selecting just that note when it was not selected; with Shift it only adds or removes the note on its release.
       // A press on empty space draws a selection rectangle once it drags.
-      const note = edgeNote ?? pressedNote(event)
+      const element = edgeNote ?? pressedNote(event)
       edgeNote = null
       const box = event.target.closest(`.${CHECK_CLASS}`)
-      if (note && box) {
-        tickCheck(note, box)
+      if (element && box) {
+        tickCheck(element, box)
         return true
       }
-      const start = indexOfNote(note)
+      const start = indexOfNote(element)
       const shift = event.shiftKey
       if (start !== -1 && !shift && !selected.includes(start)) select([start])
-      const move = start === -1 || shift ? null : selected.map((index) => ({ index, item: puzzleNotes[index] }))
+      if (start !== -1 && !shift) endNudge()
+      const move = start === -1 || shift ? null : selected.map((index) => ({ index, note: puzzleNotes[index] }))
       drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null }
       pressHeld = true
       return true
@@ -4756,14 +4763,13 @@
         if (!drag && !resizing) pressSizeKey(event.code, sizeDirection)
         return true
       }
+      // A nudge would move or save a note the gesture holds as it was at the press.
+      if ((drag?.move || resizing) && ARROWS[event.key]) return true
       if (selected.length === 0) return false
       if (event.key === 'Escape') select([])
       else if (ARROWS[event.key]) pressArrow(event.key, event.shiftKey)
-      else if (event.key === 'Delete' || event.key === 'Backspace') {
-        // A move in progress holds the note; cancelling it first leaves its release nothing to place.
-        if (drag?.move) cancelDrag()
-        deleteSelected()
-      } else return false
+      else if (event.key === 'Delete' || event.key === 'Backspace') deleteSelected()
+      else return false
       return true
     },
     // SudokuPad calls every tool's handleKeyup too. An arrow released with Shift still held would otherwise switch to Corner (its tempKey), which leaves this tool and ends the selection.

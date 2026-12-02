@@ -7,7 +7,7 @@
 //   cells         SudokuPad's serialized state of every cell, in row order: '' for a cell that holds nothing
 //   penState      one `pen-<value> pencolor-<color>` per pen entry in the cells, as SudokuPad names the stroke it draws
 //   penDrawn      the same for every stroke on the board
-//   notesSaved    the notes Text Anywhere saved for the puzzle, as its stored items; null when none is saved
+//   notesSaved    the notes Text Anywhere saved for the puzzle, as its stored entries; null when none is saved
 //   notesDrawn    the text of every finished note on the board
 //   notesSeen     the same plus the text typed so far in the note open for typing, which is not yet in notesSaved
 //   colorByDigit  { mode: 'Cell' | 'Digit' | 'Both' | 'Off', groups: [{ key, digits }], cells: [{ digit, given, colours }] with `colours` the keys the cell holds }
@@ -140,7 +140,7 @@ export const RULES = [
     // Text Anywhere: no open note at a snapshot (every action finishes the note it opened; `undo-redo-restores` is the one place a note is open, and reads around it), so the saved notes are exactly the ones on the board.
     // A plain note is drawn as it was typed. A note with markup is drawn with the markup left out, so a saved one that finds no drawn twin as typed is matched to one with the same letters and digits (`wordsOf`).
     check: ({ now }) => {
-      const saved = (now.page.notesSaved ?? []).filter((item) => item.kind === 'text').map((item) => item.text)
+      const saved = (now.page.notesSaved ?? []).filter((entry) => entry.kind === 'text').map((note) => note.text)
       const unmatchedSaved = without(saved, now.page.notesDrawn)
       const unmatchedDrawn = without(now.page.notesDrawn, saved)
       const stillSaved = unmatchedSaved.filter((text) => {

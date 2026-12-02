@@ -87,7 +87,7 @@ describe('Text Anywhere\'s Hide all notes button', { concurrency: false }, () =>
 
   it('a right click where a note was erases nothing', async () => {
     await p.mouse.click(...await gridPoint(p, A), { button: 'right' })
-    assert.deepEqual((await textAnywhere.saved(p)).map((item) => item.text), ['one', 'two'])
+    assert.deepEqual((await textAnywhere.saved(p)).map((note) => note.text), ['one', 'two'])
   })
 
   it('a second click shows every note again in place, and the eye opens', async () => {
@@ -183,7 +183,7 @@ describe('Text Anywhere\'s Hide all notes button', { concurrency: false }, () =>
     await eye().click()
     assert.equal(await p.locator(TEXT_BOX).count(), 0)
     assert.equal(await pressed(), 'true')
-    assert.ok((await textAnywhere.saved(p)).some((item) => item.text === 'four'))
+    assert.ok((await textAnywhere.saved(p)).some((note) => note.text === 'four'))
     await eye().click()
     assert.equal(await painted(), 4)
   })

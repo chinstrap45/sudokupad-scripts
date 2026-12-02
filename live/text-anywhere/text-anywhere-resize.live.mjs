@@ -6,14 +6,12 @@ import { readUntil } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint, typeText } from '../board.mjs'
 
-const { HANDLES, TEXT_BOX, TEXTS } = textAnywhere
+const { HANDLE_NEAR_PX, HANDLES, nearHandle: near, TEXT_BOX, TEXTS } = textAnywhere
 // In cells from the grid's top left: the note's middle, and a cell clear of it.
 const NOTE_AT = [3.5, 4.5]
 const EMPTY_AT = [8.5, 0.5]
 const SHORT_AT = [1.5, 7.5]
 const NOTE_TEXT = 'word '.repeat(12).trim()
-// A real mouse lands on whole page pixels.
-const NEAR_PX = 1.5
 // The smallest box, in em of the note's text size.
 const { MIN_BOX_EM: MIN_EM } = createRequire(import.meta.url)('../../text-anywhere.user.js')
 // The handles in the order of the layer, typed out here and not read from the script: the sign on x and y of the side of the box each sits on (top left, top right, bottom left, bottom right).
@@ -56,7 +54,6 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     await p.mouse.move(x + dx, y + dy, { steps: 8 })
     await p.mouse.up()
   }
-  const near = (a, b) => Math.abs(a - b) <= NEAR_PX
 
   before(async () => {
     ;({ context, p, errors } = await textAnywhere.open(browser()))
@@ -199,7 +196,7 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     await p.mouse.dblclick(...await handleMiddle())
     assert.equal((await saved())[0].box, undefined)
     const auto = await box(TEXTS)
-    assert.ok(Math.abs(auto.right - auto.left - (wide.right - wide.left)) > NEAR_PX, 'the note changed size')
+    assert.ok(Math.abs(auto.right - auto.left - (wide.right - wide.left)) > HANDLE_NEAR_PX, 'the note changed size')
     assert.equal(await handleCount(), 4)
     await textAnywhere.reload(p)
     await readUntil(() => textAnywhere.texts(p), (t) => t.length === 1)
@@ -251,7 +248,7 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
   })
 
   it('a right click on the handle erases nothing and leaves the note open', async () => {
-    const before = (await saved()).map((item) => item.text)
+    const before = (await saved()).map((note) => note.text)
     await p.mouse.click(...await gridPoint(p, EMPTY_AT))
     await p.keyboard.type('second')
     await finishNote(p)
@@ -260,7 +257,7 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     await p.mouse.click(...await handleMiddle(), { button: 'right' })
     assert.equal(await p.locator(TEXT_BOX).count(), 1, 'the note is still open')
     await finishNote(p)
-    assert.deepEqual((await saved()).map((item) => item.text), [...before, 'second'])
+    assert.deepEqual((await saved()).map((note) => note.text), [...before, 'second'])
   })
 
   it('a note narrower than three characters widened by a handle shrinks back to its own size and no further', async () => {
@@ -271,13 +268,13 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     const index = (await saved()).length - 1
     const start = await box(TEXTS + ':last-of-type')
     const startWidth = start.right - start.left
-    assert.ok(startWidth < MIN_EM[0] * start.em * start.scale - NEAR_PX, `${startWidth} wide is under the three characters of the minimum box`)
+    assert.ok(startWidth < MIN_EM[0] * start.em * start.scale - HANDLE_NEAR_PX, `${startWidth} wide is under the three characters of the minimum box`)
     await dragHandle(80, 0)
     const wide = await box(TEXTS + ':last-of-type')
     assert.ok(wide.right - wide.left > startWidth + 40, `${wide.right - wide.left} wide after the widen`)
     await dragHandle(-300, 0)
     const back = await box(TEXTS + ':last-of-type')
-    assert.ok(back.right - back.left <= startWidth + NEAR_PX, `${back.right - back.left} wide after the shrink, started at ${startWidth}`)
+    assert.ok(back.right - back.left <= startWidth + HANDLE_NEAR_PX, `${back.right - back.left} wide after the shrink, started at ${startWidth}`)
     assert.ok(near(back.bottom - back.top, start.bottom - start.top), 'the text did not wrap onto a second line')
     assert.equal((await saved()).length, index + 1)
     await p.keyboard.press('Delete')
@@ -367,7 +364,7 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     await p.mouse.down()
     await p.mouse.move(x + 40, y + 20, { steps: 6 })
     await textAnywhere.frames(p)
-    await read(([cx, cy]) => document.elementFromPoint(cx, cy).dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: cx, clientY: cy, buttons: 0 })), [x + 40, y + 20])
+    await textAnywhere.moveWithButtonUp(p, [x + 40, y + 20])
     await textAnywhere.frames(p)
     await p.mouse.up()
     await textAnywhere.frames(p)

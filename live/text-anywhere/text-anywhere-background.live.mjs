@@ -23,7 +23,7 @@ describe('Text Anywhere\'s Background button', { concurrency: false }, () => {
   const bgCount = () => p.locator(TEXT_BGS).count()
   const pressed = () => p.locator(BACKGROUND_BUTTON).getAttribute('aria-pressed')
   const storedSetting = () => savedValue(p, BACKGROUND_KEY)
-  const savedBgs = async () => Object.fromEntries((await saved()).map((item) => [item.text, item.bg ?? false]))
+  const savedBgs = async () => Object.fromEntries((await saved()).map((note) => [note.text, note.bg ?? false]))
   const openAt = async (at) => textAnywhere.reopen(p, await gridPoint(p, at))
   const boxFilled = () => p.locator(TEXT_BOX).evaluate((e) => window.getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)')
 
@@ -114,7 +114,7 @@ describe('Text Anywhere\'s Background button', { concurrency: false }, () => {
     await finishNote(p)
     assert.equal(await bgCount(), 1)
     assert.deepEqual(await savedBgs(), { a: false, b: true, c: false })
-    assert.equal('bg' in (await saved()).find((item) => item.text === 'a'), false)
+    assert.equal('bg' in (await saved()).find((note) => note.text === 'a'), false)
   })
 
   it('a new note opened with Background on and then toggled off is saved without a box', async () => {

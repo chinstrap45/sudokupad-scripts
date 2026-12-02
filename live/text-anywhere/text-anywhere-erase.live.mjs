@@ -98,7 +98,7 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
     await makeTwo()
     await rightDrag([[1.5, 2.2], [1.5, 2.8]])
     assert.deepEqual(await texts(), ['20'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['20'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['20'])
     await reload()
     assert.deepEqual(await settle(texts, ['20']), ['20'])
   })
@@ -114,7 +114,7 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
     assert.deepEqual(await texts(), ['20', '15'])
     await p.mouse.click(...await gridPoint(p, UPPER_AT), { button: 'right' })
     assert.deepEqual(await texts(), ['20'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['20'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['20'])
   })
 
   // Z switches to Digit with the right button still held, so the release goes to the Digit tool and not to Text Anywhere.
@@ -145,7 +145,7 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
     await p.mouse.move(...await gridPoint(p, [1.5, 2.5]), { steps: 4 })
     await p.mouse.move(...await gridPoint(p, [3.5, 2.5]), { steps: 12 })
     assert.deepEqual(await texts(), ['20', '15'], 'both notes are still there while the button is held')
-    assert.deepEqual((await saved()).map((item) => item.text), ['20', '15'], 'and still saved')
+    assert.deepEqual((await saved()).map((note) => note.text), ['20', '15'], 'and still saved')
     await p.mouse.up({ button: 'right' })
     assert.deepEqual(await settle(texts, []), [])
     assert.equal(await saved(), null)
@@ -181,8 +181,7 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
     await p.mouse.move(...await gridPoint(p, [3.5, 1.5]))
     await p.mouse.down({ button: 'right' })
     await p.mouse.move(...await gridPoint(p, [3.5, 2.5]), { steps: 8 })
-    const [x, y] = await gridPoint(p, [5.5, 2.5])
-    await read(([cx, cy]) => document.elementFromPoint(cx, cy).dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: cx, clientY: cy, buttons: 0 })), [x, y])
+    await textAnywhere.moveWithButtonUp(p, await gridPoint(p, [5.5, 2.5]))
     await p.mouse.up({ button: 'right' })
     assert.deepEqual(await texts(), ['20'], 'the note the drag crossed before the loss is kept')
     assert.equal((await saved()).length, 1)
@@ -216,13 +215,13 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
 
   // The window's blur stands for the solver switching window mid-drag; the release then goes to the other window.
   it('a move cut short by the window losing focus puts the note back and saves nothing', async () => {
-    const [before] = (await saved()).map((item) => item.at)
+    const [before] = (await saved()).map((note) => note.at)
     await p.mouse.move(...await gridPoint(p, LOWER_AT))
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, [3.5, 4.5]), { steps: 8 })
     await read(() => window.dispatchEvent(new window.Event('blur')))
     await p.mouse.up()
-    assert.deepEqual((await saved()).map((item) => item.at), [before], 'nothing saved at the blur')
+    assert.deepEqual((await saved()).map((note) => note.at), [before], 'nothing saved at the blur')
     assert.deepEqual(await texts(), ['20'])
     assert.equal(await textBoxCount(), 0)
     await p.mouse.click(...await gridPoint(p, LOWER_AT), { button: 'right' })

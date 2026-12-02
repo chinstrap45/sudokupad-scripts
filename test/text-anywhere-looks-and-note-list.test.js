@@ -10,7 +10,7 @@ const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const {
   LOOKS, READERS, tableKeys, pasteReaders, readLooks, changedRows, copiedSettings, pastedSettings, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, BOX_KEY,
-  FRAME_KEY, FONT_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, lookTarget, indexAfterKeep, followKept, noteChanged, textItem, FEATURES
+  FRAME_KEY, FONT_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, lookTarget, indexAfterKeep, followKept, noteChanged, textNote, FEATURES
 } = require('../text-anywhere.user.js')
 
 test('the looks table holds every saved look once, and a look added to it reaches Copy, Paste, the start load and Save\'s changed rows', () => {
@@ -29,8 +29,8 @@ test('the looks table holds every saved look once, and a look added to it reache
 })
 
 test('a look change reaches the open note, else the selected notes, else the next note', () => {
-  const note = textItem([0, 0], 'a', 1, 20)
-  assert.equal(lookTarget({ item: note }, [0]), 'open')
+  const note = textNote([0, 0], 'a', 1, 20)
+  assert.equal(lookTarget({ note }, [0]), 'open')
   assert.equal(lookTarget(null, [0]), 'selected')
   assert.equal(lookTarget(null, []), 'next')
 })
@@ -39,12 +39,11 @@ test('a deletion moves every index after it down, and the note-changed rule coun
   const keep = [true, false, true]
   assert.equal(indexAfterKeep(2, keep), 1, 'the open note follows the deletion before it')
   assert.equal(indexAfterKeep(1, keep), -1, 'the note deleted has none')
-  const followed = followKept({ textBoxIndex: 2, resizing: { index: 2 }, move: [{ index: 2 }] }, keep)
+  const followed = followKept({ textBoxIndex: 2, resizing: { index: 2 } }, keep)
   assert.equal(followed.textBoxIndex, 1, 'the open note follows')
   assert.equal(followed.resizing.index, 1, 'its resize follows')
-  assert.deepEqual(followed.move, [{ index: 1 }], 'a move follows')
 
-  const saved = { ...textItem([0, 0], 'a', 1, 20), box: [10, 4] }
+  const saved = { ...textNote([0, 0], 'a', 1, 20), box: [10, 4] }
   assert.equal(noteChanged({ ...saved }, 'a', saved), false)
   for (const [part, changed] of [['text', [saved, 'b']], ['color', [{ ...saved, color: 2 }, 'a']], ['size', [{ ...saved, size: 24 }, 'a']], ['opacity', [{ ...saved, opacity: 50 }, 'a']],
     ['background', [{ ...saved, bg: true }, 'a']], ['box', [{ ...saved, box: [12, 4] }, 'a']]]) assert.equal(noteChanged(...changed, saved), true, part)

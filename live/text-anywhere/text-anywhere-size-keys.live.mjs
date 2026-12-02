@@ -16,7 +16,7 @@ const browser = useBrowser()
 describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
   let context, p, errors
 
-  const savedSize = async (text) => (await textAnywhere.saved(p)).find((item) => item.text === text).size
+  const savedSize = async (text) => (await textAnywhere.saved(p)).find((note) => note.text === text).size
 
   before(async () => {
     ;({ context, p, errors } = await textAnywhere.open(browser(), { contextOptions: { viewport: { width: 1280, height: 720 } } }))

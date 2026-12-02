@@ -37,7 +37,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
   }
   const undo = () => p.click('#control-undo')
   const kept = async () => read((k) => Framework.getData(k), RESTARTED_PREFIX + await puzzleKey())
-  const savedTexts = async () => ((await saved()) ?? []).map((item) => item.text)
+  const savedTexts = async () => ((await saved()) ?? []).map((note) => note.text)
   const enterDigit = async (digit) => {
     await p.click(DIGIT_BUTTON)
     await selectCell(p, ...EMPTY_CELL)
@@ -89,9 +89,9 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.deepEqual(await settle(texts, before), before)
   })
 
-  it('the notes are saved under the puzzle\'s key, as a list of text items in color 2 with opacity 100 and no background', async () => {
-    const items = await saved()
-    assert.deepEqual(items.map(({ kind, color, size, opacity, bg }) => [kind, color, size, opacity, bg]), [['text', 2, 20, 100, undefined], ['text', 2, 20, 100, undefined]])
+  it('the notes are saved under the puzzle\'s key, as a list of text notes in color 2 with opacity 100 and no background', async () => {
+    const notes = await saved()
+    assert.deepEqual(notes.map(({ kind, color, size, opacity, bg }) => [kind, color, size, opacity, bg]), [['text', 2, 20, 100, undefined], ['text', 2, 20, 100, undefined]])
     assert.deepEqual(await read((key) => Framework.getData(key), INDEX_KEY), [await puzzleKey()])
   })
 
@@ -240,13 +240,13 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
   })
 
   it('typing, moving and erasing a note leave the stored stroke and shape as they were', async () => {
-    const old = async () => (await saved()).filter((item) => item.kind !== 'text')
+    const old = async () => (await saved()).filter((entry) => entry.kind !== 'text')
     await pickTextAnywhere()
     await typeText(p, [6.5, 6.5], '20')
     assert.deepEqual(await texts(), ['15', '20'])
     assert.deepEqual(await old(), [OLD_STROKE, OLD_SHAPE], 'after typing')
     await mouseDrag(p, [[2.5, 2.5], [2.5, 4.5]])
-    const [first] = (await saved()).filter((item) => item.kind === 'text')
+    const [first] = (await saved()).filter((entry) => entry.kind === 'text')
     assert.equal(first.at[0] > 200, true, `the note moved to x ${first.at[0]}`)
     assert.deepEqual(await old(), [OLD_STROKE, OLD_SHAPE], 'after moving')
     await mouseDrag(p, [[6.5, 6], [6.5, 7]], { button: 'right' })
@@ -325,23 +325,20 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await read((k) => Framework.removeData(k), INDEX_KEY)
   })
 
-  // The open note autosaves OPEN_NOTE_SAVE_MS after a key (#631). Under load the failed save's dialog can come before the note ends, and the Escape that ends it would
-  // dismiss the dialog (#647), so the dialog is waited for and closed first, and the index is mended in `finally`: a failure here must not leave the later tests an unreadable one.
-  it('an index that cannot be read leaves every puzzle\'s saved notes as they are, and the solver is told these notes were not saved', async () => {
+  it('a malformed index is kept aside, and the note saves with no dialog', async () => {
     await reload()
+    const kept = INDEX_KEY + '_unreadable'
     await read((k) => Framework.setData(k, 'not an index {'), INDEX_KEY)
     try {
       await pickTextAnywhere()
-      await p.mouse.click(...await gridPoint(p, [2.5, 2.5]))
-      await p.keyboard.type('15')
-      assert.match(await dialogText(), /could not save this puzzle's notes: .*saved index/)
-      await closeDialog()
-      await finishNote(p)
+      await typeText(p, [2.5, 2.5], '15')
       assert.deepEqual(await texts(), ['15'])
-      assert.equal(await saved(), null)
-      assert.equal(await read((k) => Framework.getData(k), INDEX_KEY), 'not an index {')
+      assert.deepEqual((await saved()).map((note) => note.text), ['15'])
+      assert.deepEqual(await read((k) => Framework.getData(k), INDEX_KEY), [await puzzleKey()])
+      assert.equal(await read((k) => Framework.getData(k), kept), 'not an index {')
+      assert.equal(await p.locator(DIALOG).count(), 0)
     } finally {
-      await read((k) => Framework.removeData(k), INDEX_KEY)
+      await read((keys) => keys.forEach((k) => Framework.removeData(k)), [INDEX_KEY, kept, NOTES_PREFIX + await puzzleKey()])
     }
   })
 
@@ -370,7 +367,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     const first = errors.length
     const warnedBefore = warnings.length
     await finishNote(p)
-    assert.deepEqual((await saved()).map((item) => item.text), ['15'], 'stored before the redraw failed')
+    assert.deepEqual((await saved()).map((note) => note.text), ['15'], 'stored before the redraw failed')
     planted(first, warnedBefore)
     await reload()
     assert.deepEqual(await settle(texts, ['15']), ['15'])
@@ -383,7 +380,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     let first = errors.length
     let warnedBefore = warnings.length
     await p.click(`${textAnywhere.KEYPAD} button[data-key="6"]`)
-    assert.deepEqual((await saved()).map((item) => item.color), [6], 'the recolor is stored')
+    assert.deepEqual((await saved()).map((note) => note.color), [6], 'the recolor is stored')
     planted(first, warnedBefore)
     // The held throw turned its feature off until the page reloads, so the delete gets a fresh page and its own plant.
     await selectNote()
@@ -404,7 +401,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await p.evaluate(([tray, sliders]) => { document.querySelector(tray).remove(); document.querySelector(sliders).remove() }, [textAnywhere.TRAY, textAnywhere.SLIDERS])
     await typeText(p, [2.5, 2.5], '15')
     assert.deepEqual(await texts(), ['15'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['15'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['15'])
     assert.deepEqual(errors.slice(first), [])
     await restart(p)
   })

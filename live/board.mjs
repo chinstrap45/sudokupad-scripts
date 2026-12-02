@@ -16,10 +16,10 @@ export const SELECTED = '#text-anywhere-layer .text-anywhere-selected'
 export const NOTES_PREFIX = 'TextAnywhere_notes_'
 export const puzzleKey = (page) => page.evaluate(() => String(Framework.app.puzzle.puzzleId || window.location.href))
 
-// Saves `items` as the puzzle's notes, ahead of a reload that draws them.
-export async function plantNotes (page, items) {
+// Saves `entries` (notes, and whatever else a check plants among them) as the puzzle's saved notes, ahead of a reload that draws them.
+export async function plantNotes (page, entries) {
   const key = NOTES_PREFIX + await puzzleKey(page)
-  await page.evaluate(([k, value]) => Framework.setData(k, value), [key, items])
+  await page.evaluate(([k, value]) => Framework.setData(k, value), [key, entries])
 }
 
 // Where the note that reads `text` starts, on the screen: the left edge of its text and the middle of its first line, where it was clicked.

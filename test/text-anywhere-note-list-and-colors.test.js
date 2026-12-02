@@ -13,19 +13,27 @@ const { storedColorSet, editedColorSet } = loadLib(['color-math', 'oklab', 'plai
 test('one rule builds the notes a closing note leaves: empty text removes it, a new note is appended, any other replaces the saved one', () => {
   const { notesAfterClose } = textAnywhere
   const notes = [{ text: 'a' }, { text: 'b' }]
-  const item = { size: 20 }
-  assert.deepEqual(notesAfterClose(notes, 0, item, ''), { notes: [{ text: 'b' }], index: -1 })
-  assert.deepEqual(notesAfterClose(notes, -1, item, 'c'), { notes: [...notes, { size: 20, text: 'c' }], index: 2 })
-  assert.deepEqual(notesAfterClose(notes, 1, item, 'd'), { notes: [{ text: 'a' }, { size: 20, text: 'd' }], index: 1 })
+  const note = { size: 20 }
+  assert.deepEqual(notesAfterClose(notes, 0, note, ''), { notes: [{ text: 'b' }], index: -1 })
+  assert.deepEqual(notesAfterClose(notes, -1, note, 'c'), { notes: [...notes, { size: 20, text: 'c' }], index: 2 })
+  assert.deepEqual(notesAfterClose(notes, 1, note, 'd'), { notes: [{ text: 'a' }, { size: 20, text: 'd' }], index: 1 })
+})
+
+test('a delete cancels any live press: one that moves notes, a Shift press and one on empty space; not one already cancelled', () => {
+  const { pressCancelledByDelete } = textAnywhere
+  assert.equal(pressCancelledByDelete({ start: 0, move: [{ index: 0 }] }), true, 'a press that moves the selection')
+  assert.equal(pressCancelledByDelete({ start: 0, move: null, shift: true }), true, 'a Shift press, which has no move')
+  assert.equal(pressCancelledByDelete({ start: -1, move: null }), true, 'a press on empty space, whose rectangle covers notes')
+  assert.equal(pressCancelledByDelete({ start: 0, move: null, cancelled: true }), false, 'a press already cancelled')
+  assert.equal(pressCancelledByDelete(null), false, 'no press')
 })
 
 test('after notes go, the open text box and a resize follow their note, and a selected note\'s resize whose note went is cancelled', () => {
   const { followKept } = textAnywhere
   const keep = [true, false, true]
-  const followed = followKept({ textBoxIndex: 2, resizing: { index: 2, cancelled: false }, move: [{ index: 2 }, { index: 1 }] }, keep)
-  assert.deepEqual(followed, { textBoxIndex: 1, resizing: { index: 1, cancelled: false }, move: [{ index: 1 }], dragCancelled: false })
-  assert.deepEqual(followKept({ textBoxIndex: null, resizing: { index: 1, cancelled: false }, move: null }, keep).resizing, { index: -1, cancelled: true })
-  assert.equal(followKept({ textBoxIndex: null, resizing: null, move: [{ index: 1 }] }, keep).dragCancelled, true)
+  const followed = followKept({ textBoxIndex: 2, resizing: { index: 2, cancelled: false } }, keep)
+  assert.deepEqual(followed, { textBoxIndex: 1, resizing: { index: 1, cancelled: false } })
+  assert.deepEqual(followKept({ textBoxIndex: null, resizing: { index: 1, cancelled: false } }, keep).resizing, { index: -1, cancelled: true })
 })
 
 // Custom is 'custom' in memory in both scripts (lib/color-set.js).

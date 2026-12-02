@@ -64,7 +64,7 @@ describe('Text Anywhere\'s Outline setting', { concurrency: false }, () => {
     assert.equal(await savedValue(p, OUTLINE_KEY), 'none')
     await typeText(p, [5.5, 5.5], 'C')
     assert.equal(await reach('C'), 0, 'a note made after it too')
-    assert.equal((await textAnywhere.saved(p)).find((item) => item.text === 'C').outline, undefined, 'and no note gets an outline field of its own')
+    assert.equal((await textAnywhere.saved(p)).find((note) => note.text === 'C').outline, undefined, 'and no note gets an outline field of its own')
     await chooseOutline('Thin')
     const thin = await reach('A')
     assert.ok(thin > 0, 'a ring')

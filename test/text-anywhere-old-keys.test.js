@@ -12,7 +12,7 @@ const ta = require('../text-anywhere.user.js')
 
 const SCRIPT = 'text-anywhere.user.js'
 
-const NOTE = ta.textItem([100, 50], '15', 3, 20)
+const NOTE = ta.textNote([100, 50], '15', 3, 20)
 const COLORS = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, '#112233']))
 const DISMISSAL = { version: '0.616.0', features: ['tool'] }
 // What 0.44.14 copied with Copy settings, and the rest of what it saved for a board: its keys as that version named them, not mapped from the new ones.
@@ -40,7 +40,7 @@ test('a board saved by 0.44.14 starts with its notes, settings and dismissal und
   const saved = structuredClone(OLD_BOARD)
   const store = fakeStore(saved)
   ta.copyOldKeys(store)
-  assert.deepEqual(ta.loadNotes(store, 'p1').items, [NOTE])
+  assert.deepEqual(ta.loadNotes(store, 'p1').notes, [NOTE])
   assert.deepEqual(store.getData(ta.RESTARTED_PREFIX + 'p2'), [NOTE], 'Restart\'s kept notes')
   assert.deepEqual(ta.readIndex(store.getData(ta.INDEX_KEY)), ['p1', 'p2'])
   assert.deepEqual(ta.readLooks(store), NEW_LOOKS)
@@ -53,18 +53,18 @@ test('a board saved by 0.44.14 starts with its notes, settings and dismissal und
   // A puzzle cleared after the start is not brought back from its old notes at the next one.
   ta.saveNotesTo(store, 'p1', [])
   ta.copyOldKeys(store)
-  assert.deepEqual(ta.loadNotes(store, 'p1').items, [])
+  assert.deepEqual(ta.loadNotes(store, 'p1').notes, [])
 })
 
 test('a start the browser refused room for leaves the index unsaved, and the next start copies the rest', () => {
-  const big = [ta.textItem([0, 0], 'x'.repeat(2000), 1, 20)]
+  const big = [ta.textNote([0, 0], 'x'.repeat(2000), 1, 20)]
   const saved = { DrawTool_index: ['small', 'big'], DrawTool_drawing_small: [NOTE], DrawTool_drawing_big: big }
   const store = fakeStore(saved)
   // The guarded store drops a write the browser refuses, after telling the user.
   ta.copyOldKeys({ ...store, setData: (key, value) => { if (JSON.stringify(value).length < 1000) store.setData(key, value) } })
   assert.equal(store.getData(ta.INDEX_KEY), null)
   ta.copyOldKeys(store)
-  assert.deepEqual(ta.loadNotes(store, 'big').items, big)
+  assert.deepEqual(ta.loadNotes(store, 'big').notes, big)
   assert.deepEqual(ta.readIndex(store.getData(ta.INDEX_KEY)), ['small', 'big'])
 })
 

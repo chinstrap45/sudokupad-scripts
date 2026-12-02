@@ -18,14 +18,14 @@ test('Text Anywhere\'s Size slider range and text size, a missing opacity read a
   assert.deepEqual([1, 6.5, 16, 0.5, 6.25, 16.5].map(textAnywhere.readWidth), [1, 6.5, 16, 6, 6, 6])
   assert.deepEqual([1, 6, 16].map(textAnywhere.textSizeFor), [10, 20, 40])
 
-  // A saved text keeps its own opacity; an old item with none reads as solid.
-  const text = { ...textAnywhere.textItem([32, 32], '15', 4, textAnywhere.textSizeFor(2.5)), opacity: 40 }
+  // A saved text keeps its own opacity; an old note with none reads as solid.
+  const text = { ...textAnywhere.textNote([32, 32], '15', 4, textAnywhere.textSizeFor(2.5)), opacity: 40 }
   const oldText = { kind: 'text', color: 1, size: 20, text: '7', at: [64, 64] }
-  assert.deepEqual(textAnywhere.readNotes([text]).items, [text])
-  assert.deepEqual([text, oldText].map(textAnywhere.itemOpacity), [40, 100])
+  assert.deepEqual(textAnywhere.readNotes([text]).notes, [text])
+  assert.deepEqual([text, oldText].map(textAnywhere.noteOpacityPercent), [40, 100])
   // Read against the stored format only (#488), so an opacity off today's slider still reads, and one that is not a percentage is kept, not drawn.
-  assert.deepEqual(textAnywhere.readNotes([{ ...text, opacity: 10 }]).items, [{ ...text, opacity: 10 }])
-  assert.deepEqual(textAnywhere.readNotes([{ ...text, opacity: 0 }]), { items: [], kept: [{ ...text, opacity: 0 }] })
+  assert.deepEqual(textAnywhere.readNotes([{ ...text, opacity: 10 }]).notes, [{ ...text, opacity: 10 }])
+  assert.deepEqual(textAnywhere.readNotes([{ ...text, opacity: 0 }]), { notes: [], kept: [{ ...text, opacity: 0 }] })
 
   // Its own colors: nothing usable saved means the pen colors are still to be copied; once saved they are its own. A saved
   // value with no usable color counts as nothing saved, as in Pen Tool Extras (ruled by Chris 2026-11-17).

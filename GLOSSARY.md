@@ -186,7 +186,7 @@ Behavior: `docs/text-anywhere.md`.
 - **erase** — Text Anywhere's right click or drag, which removes whole texts.
 - **font setting** — the settings dialog's Font pulldown, Proportional or Fixed width, for every note.
 - **frame** — the settings dialog's Box border row: a thin gray ring round every note's box, or none.
-- **halo** — the outline in the page's color round each letter of a note, so a note reads over what is under it.
+- **halo** — the outline in the page background's color round each letter of a note, so a note reads over what is under it.
 - **handover** — see **Text Anywhere**.
 - **header** (a note's) — a line of a note that starts with `# `, `## ` or `### `, drawn bold and larger. **Subtext** starts with
   `-# ` and is drawn smaller and faded.
