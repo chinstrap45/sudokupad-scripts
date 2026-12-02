@@ -692,7 +692,7 @@ test('saveSizing: a sizing already saved as it is, or a default with no key, wri
   saveSizing(store, 'puzzle-b', noSizing())
   assert.deepEqual(store.writes, [['setData', `${SIZING_KEY_PREFIX}puzzle-a`], ['setData', SIZING_INDEX_KEY]])
   saveSizing(store, 'puzzle-a', noSizing())
-  assert.deepEqual(store.writes.slice(-2), [['removeData', `${SIZING_KEY_PREFIX}puzzle-a`], ['setData', SIZING_INDEX_KEY]], 'back to the default removes the key and its index entry')
+  assert.deepEqual(store.writes.slice(-2), [['removeData', `${SIZING_KEY_PREFIX}puzzle-a`], ['removeData', SIZING_INDEX_KEY]], 'back to the default removes the key and its index entry, and the index once it is empty')
 })
 
 test('saveSizing and loadSizing: a font offset stopped at the floor or cap, a fraction of a px, survives a reload', () => {
@@ -943,4 +943,16 @@ test('adoptSizings: more than 50 adopted sizings are trimmed to 50 by the next s
   saveSizing(store, 'p53', sized)
   assert.equal(saved[SIZING_INDEX_KEY].length, 50)
   assert.equal(Object.keys(saved).filter((k) => k.startsWith(SIZING_KEY_PREFIX)).length, 50)
+})
+
+test('saveSizing: a malformed index is kept aside and the sizing still saves, and so does openSizing and a reset to the default', () => {
+  for (const bad of ['x', [1, 2], { v: 0, data: 'x' }]) {
+    const { store, saved } = (() => { const saved = { [SIZING_INDEX_KEY]: bad }; return { saved, store: fakeStore(saved) } })()
+    const sizing = { fontOffsetPx: 2, box: { w: 40, h: 0, x: 0, y: 0 } }
+    const { warnings } = quietly(() => saveSizing(store, 'puzzle-a', sizing))
+    assert.deepEqual(loadSizing(store, 'puzzle-a'), sizing, JSON.stringify(bad))
+    assert.deepEqual(saved[SIZING_INDEX_KEY], ['puzzle-a'], JSON.stringify(bad))
+    assert.deepEqual(saved[`${SIZING_INDEX_KEY}_unreadable`], bad, JSON.stringify(bad))
+    assert.equal(warnings.length, 1, warnings.join('\n'))
+  }
 })

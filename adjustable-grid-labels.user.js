@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.6
+// @version      0.8.7
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.6'
+  const VERSION = '0.8.7'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -219,7 +219,7 @@
   // <lib:puzzle-index>
   // Generated from lib/puzzle-index.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global readSaved */
+  /* global readSaved, loadEnveloped, saveEnveloped */
   const KEPT_PUZZLES = 50
 
   // The index lists puzzle keys least recently used first: the one a script last wrote or opened is at the end.
@@ -240,22 +240,50 @@
     return saved !== null && JSON.stringify(readSaved(saved, (data) => data)) === JSON.stringify(value)
   }
 
-  // `store` has Framework's getData, setData and removeData; `kept` is `{ indexKey, forget(store, puzzleKey) }`. Makes puzzle `key` the newest in `index` and
+  // A record kind is `{ prefix, indexKey, read }`: puzzle `p`'s value is saved under `prefix + p`, `read` is its reader (`loadEnveloped`'s), and `indexKey` holds the list of puzzles
+  // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `moveIndexed` and `writeAt` take the index already read, for a script that
+  // reads it strictly (`readIndex` throws); every other script goes through `loadIndexed`, `saveIndexed` and `forgetIndexed`, which set a malformed index aside (ADR 0008).
+  const dataKeyOf = (kind, puzzle) => kind.prefix + puzzle
+
+  // A malformed index reads as none and is kept aside with a warning: it costs the older puzzles their place in it, never the value being saved.
+  const readKeptIndex = (store, kind) => loadEnveloped(store, { key: kind.indexKey, read: readIndex }).value ?? []
+
+  const forgetData = (store, kind, puzzle) => (kind.forget ? kind.forget(store, puzzle) : store.removeData(dataKeyOf(kind, puzzle)))
+
+  // `store` has Framework's getData, setData and removeData. Makes puzzle `key` the newest in `index` and
   // removes the dropped puzzles' data last, each step only once the one before it landed.
-  function moveIndexed (store, kept, index, key) {
+  function moveIndexed (store, kind, index, key) {
     const touched = touchIndex(index, key)
     // An index already in this order writes nothing: a write is a storage round trip.
-    if (JSON.stringify(touched.index) !== JSON.stringify(index)) store.setData(kept.indexKey, touched.index)
-    if (!landed(store, kept.indexKey, touched.index)) return
-    for (const dropped of touched.dropped) kept.forget(store, dropped)
+    if (JSON.stringify(touched.index) !== JSON.stringify(index)) store.setData(kind.indexKey, touched.index)
+    if (!landed(store, kind.indexKey, touched.index)) return
+    for (const dropped of touched.dropped) forgetData(store, kind, dropped)
   }
 
-  // Writes `value` under `dataKey`, then moves puzzle `key` as `moveIndexed` does. The value is written before the index, so a write that throws or is
+  // Writes `value` under `dataKey` through `write`, then moves puzzle `key` as `moveIndexed` does. The value is written before the index, so a write that throws or is
   // dropped loses nothing already saved.
-  function writeIndexed (store, kept, index, key, dataKey, value, write = (k, v) => store.setData(k, v)) {
+  function writeAt (store, kind, index, key, dataKey, value, write) {
     write(dataKey, value)
     if (!landed(store, dataKey, value)) return
-    moveIndexed(store, kept, index, key)
+    moveIndexed(store, kind, index, key)
+  }
+
+  // Reads the kind's index itself and writes `value` as an envelope by default; a value already saved as it is writes nothing, so this then only moves the puzzle to the newest end.
+  function writeIndexed (store, kind, key, dataKey, value, write = (k, v) => saveEnveloped(store, k, v)) {
+    writeAt(store, kind, readKeptIndex(store, kind), key, dataKey, value, write)
+  }
+
+  const loadIndexed = (store, kind, puzzle) => loadEnveloped(store, { key: dataKeyOf(kind, puzzle), read: kind.read }).value
+  const saveIndexed = (store, kind, puzzle, value) => writeIndexed(store, kind, puzzle, dataKeyOf(kind, puzzle), value)
+
+  // The puzzle's value and its place in the index both go, so a forgotten value does not take one of the 50 places, even when the value was gone already.
+  function forgetIndexed (store, kind, puzzle) {
+    if (store.getData(dataKeyOf(kind, puzzle)) !== null) forgetData(store, kind, puzzle)
+    const index = readKeptIndex(store, kind)
+    const rest = index.filter((key) => key !== puzzle)
+    if (rest.length === index.length) return
+    if (rest.length > 0) store.setData(kind.indexKey, rest)
+    else store.removeData(kind.indexKey)
   }
   /* eslint-enable no-unused-vars */
   // </lib:puzzle-index>
@@ -1646,26 +1674,12 @@
     : undefined)
   const PICK_KIND = { prefix: PICK_PREFIX, indexKey: PICK_INDEX_KEY, read: savedPick }
   const LABELLED_KIND = { prefix: RANGE_PREFIX, indexKey: RANGE_INDEX_KEY, read: savedLabelledRange }
-  const kept = (kind) => ({ indexKey: kind.indexKey, forget: (store, puzzle) => store.removeData(kind.prefix + puzzle) })
-  // A malformed index reads as none, kept aside with a warning: it costs the older rows their place in it, never the row.
-  const readKeptIndex = (store, kind) => loadEnveloped(store, { key: kind.indexKey, read: readIndex }).value ?? []
-  const loadKept = (store, kind, puzzle) => loadEnveloped(store, { key: kind.prefix + puzzle, read: kind.read }).value
-  const saveKept = (store, kind, puzzle, value) => writeIndexed(store, kept(kind), readKeptIndex(store, kind), puzzle, kind.prefix + puzzle, value, (key, data) => saveEnveloped(store, key, data))
-  // Reset: the puzzle's row and its place in the index both go, so a forgotten row does not take one of the 50 places, even when the row was gone already.
-  function forgetKept (store, kind, puzzle) {
-    store.removeData(kind.prefix + puzzle)
-    const index = readKeptIndex(store, kind)
-    const rest = index.filter((key) => key !== puzzle)
-    if (rest.length === index.length) return
-    if (rest.length > 0) store.setData(kind.indexKey, rest)
-    else store.removeData(kind.indexKey)
-  }
-  const loadPick = (store, puzzle) => loadKept(store, PICK_KIND, puzzle)
-  const savePick = (store, puzzle, pick) => saveKept(store, PICK_KIND, puzzle, pick)
-  const forgetPick = (store, puzzle) => forgetKept(store, PICK_KIND, puzzle)
-  const loadLabelledRange = (store, puzzle) => loadKept(store, LABELLED_KIND, puzzle)
-  const saveLabelledRange = (store, puzzle, range) => saveKept(store, LABELLED_KIND, puzzle, range)
-  const forgetLabelledRange = (store, puzzle) => forgetKept(store, LABELLED_KIND, puzzle)
+  const loadPick = (store, puzzle) => loadIndexed(store, PICK_KIND, puzzle)
+  const savePick = (store, puzzle, pick) => saveIndexed(store, PICK_KIND, puzzle, pick)
+  const forgetPick = (store, puzzle) => forgetIndexed(store, PICK_KIND, puzzle)
+  const loadLabelledRange = (store, puzzle) => loadIndexed(store, LABELLED_KIND, puzzle)
+  const saveLabelledRange = (store, puzzle, range) => saveIndexed(store, LABELLED_KIND, puzzle, range)
+  const forgetLabelledRange = (store, puzzle) => forgetIndexed(store, LABELLED_KIND, puzzle)
 
   // Label 1 is on the pick when the grid has that cell, else where SudokuPad's own rule puts it.
   const r1c1For = (range, pick, { rows, cols }) => (pick && pick.row < rows && pick.col < cols ? { row: pick.row, col: pick.col } : r1c1OfRange(range))
