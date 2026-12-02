@@ -149,10 +149,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   all off when all have one.
 - **Box color** row: the color of the box behind every note that has one. Five sample buttons, each a short "A=B" note in the text
   color on that box: Page (the default, `--body-bg`; a note off the board takes Dark Page's page color, `--dark-page-color`, where
-  Dark Page is on), White, Yellow (`#fff4b0`), Tint (15% of each note's own color over the light page color, on the board and off
+  Dark Page is on), White, Yellow (`#fff4b0`), Tint (15% of each note's own color over the light page background, on the board and off
   it, even where Dark Page paints the margin) or Own (a #rrggbb color from a picker shown under the row while Own is picked). Global: it recolors every boxed note, old and new, since a note stores
   only `bg: true`. Saved under `TextAnywhere_box` as the preset's id or the hex color; a value that is not one reads as Page. The
-  halo stays the page color.
+  halo stays the page background.
 - **Box border** row (the frame): two sample buttons, None and Thin gray, each a boxed note. With Thin gray, every boxed note gets
   a 1 screen pixel `#c4c4c4` ring round its box, drawn as a `box-shadow` so it takes no room; a note with no box gets none.
   Global, off by default, saved under `TextAnywhere_frame` (only `true` is on). Copy and Paste settings carry it and the box
@@ -162,7 +162,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   its text size), global like the box color and the frame, applied on Save, saved under `TextAnywhere_outline` (the ids `none`,
   `thin`, `medium`; anything else reads as Thick) and carried by Copy and Paste settings. A note's own `outline` field, saved by
   an earlier version, is ignored and left as saved.
-- **The halo** is drawn in the page's color round each letter (the board's own white on the board, and Dark Page's page color for
+- **The halo** is drawn in the page background's color round each letter (the board's own white on the board, and Dark Page's page color for
   a note whose middle is off the board), a ring of 16 zero-blur `text-shadow`s (a stroke joins with miters and grows spikes on A,
   V, W, M and 4), so a note reads over digits, pencil marks and colored cells. A note with a background box has none, since the
   box is that color already.
@@ -184,7 +184,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - Restart keeps the notes it cleared (`TextAnywhere_restarted_*`), and the Undo that finds SudokuPad's undo stack empty, the one
   that brings back what Restart cleared, brings them back too; any other change to the notes, the next Restart, or loading the
   puzzle again drops them. Undo touches the notes in no other way.
-- A stored item of kind `stroke` or `shape`, from before 0.17.0, and a stored note that fails its check (read against the stored
+- A stored entry of kind `stroke` or `shape`, from before 0.17.0, and a stored note that fails its check (read against the stored
   format, not the slider ranges) are never drawn, and a save, Clear all and Restart leave them as they are; the solver is told
   once a puzzle at load that notes were set aside.
 

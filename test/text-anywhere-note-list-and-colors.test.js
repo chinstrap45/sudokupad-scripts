@@ -13,10 +13,10 @@ const { storedColorSet, editedColorSet } = loadLib(['color-math', 'oklab', 'plai
 test('one rule builds the notes a closing note leaves: empty text removes it, a new note is appended, any other replaces the saved one', () => {
   const { notesAfterClose } = textAnywhere
   const notes = [{ text: 'a' }, { text: 'b' }]
-  const item = { size: 20 }
-  assert.deepEqual(notesAfterClose(notes, 0, item, ''), { notes: [{ text: 'b' }], index: -1 })
-  assert.deepEqual(notesAfterClose(notes, -1, item, 'c'), { notes: [...notes, { size: 20, text: 'c' }], index: 2 })
-  assert.deepEqual(notesAfterClose(notes, 1, item, 'd'), { notes: [{ text: 'a' }, { size: 20, text: 'd' }], index: 1 })
+  const note = { size: 20 }
+  assert.deepEqual(notesAfterClose(notes, 0, note, ''), { notes: [{ text: 'b' }], index: -1 })
+  assert.deepEqual(notesAfterClose(notes, -1, note, 'c'), { notes: [...notes, { size: 20, text: 'c' }], index: 2 })
+  assert.deepEqual(notesAfterClose(notes, 1, note, 'd'), { notes: [{ text: 'a' }, { size: 20, text: 'd' }], index: 1 })
 })
 
 test('a delete cancels a live press on a note, with a move or without one, and leaves a rectangle drag and no press alone', () => {

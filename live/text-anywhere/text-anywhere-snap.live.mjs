@@ -217,7 +217,7 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     const { left } = await dragBy(gap, 0.5, true)
     assert.equal(Math.abs(left - line) < NEAR_PX, true, `the outline's line ${left} is on the line ${line} before the release`)
     assert.equal(Math.abs(await outlineLeft() - left) < textAnywhere.CRISP_HALF_PX + 0.05, true, 'the release moved the outline by more than the half pixel that puts it on a whole device pixel')
-    const [at] = (await textAnywhere.saved(p)).filter((item) => item.kind === 'text' && item.text === '15').map((item) => item.at)
+    const [at] = (await textAnywhere.saved(p)).filter((note) => note.kind === 'text' && note.text === '15').map((note) => note.at)
     await textAnywhere.reloadOnTextAnywhere(p)
     assert.equal(Math.abs((await noteBox('15')).x - OUTLINE_MIDDLE_PX - line) < NEAR_PX, true, `the saved note ${at} is drawn on the line again after a reload`)
   })
@@ -270,13 +270,13 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
   })
 
   it('a note dragged to 2 px from an older version\'s stroke and shape edges is not pulled to them: they are no targets', async () => {
-    // The note is planted alone first and measured where it is drawn, so the older items' edges are placed against the note this test drags.
+    // The note is planted alone first and measured where it is drawn, so the older notes' edges are placed against the note this test drags.
     await textAnywhere.plantNotes(p, [NOTE])
     await textAnywhere.reloadOnTextAnywhere(p)
     const { x, width } = await noteBox('15')
     const [x0, , size] = await cellCentre(p, 0, 0)
     // A drag of about 40 px after which none of the outline's left, middle and right lines is within CLEAR_PX of a cell line or a cell's middle, so those cannot pull the note
-    // and a guide could only come from the older items.
+    // and a guide could only come from the older notes.
     const [left, middle, right] = [x - OUTLINE_MIDDLE_PX, x + width / 2, x + width + OUTLINE_MIDDLE_PX]
     const clearOfCells = (dx) => [left, middle, right].every((line) => {
       const into = (line + dx - (x0 - size / 2)) % (size / 2)
@@ -285,7 +285,7 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     // 40, 41, 39, 42, 38, ... out to 50 and 30.
     const DX = Array.from({ length: 21 }, (_, i) => 40 + (i % 2 ? (i + 1) / 2 : -i / 2)).find(clearOfCells)
     assert.notEqual(DX, undefined, 'a drag of 30 to 50 px clear of every cell line exists')
-    // Where the note's left edge would land with no pull, in board units (64 to a cell); each older item's left edge lies 2 px past it, on the rows the note crosses.
+    // Where the note's left edge would land with no pull, in board units (64 to a cell); each older note's left edge lies 2 px past it, on the rows the note crosses.
     const edge = (x + DX + 2 - (x0 - size / 2)) * 64 / size
     const stroke = { ...OLD_STROKE, points: [[edge, 100], [edge + 200, 200], [edge + 400, 100]] }
     const shape = { ...OLD_SHAPE, box: [edge, 128, edge + 192, 224] }

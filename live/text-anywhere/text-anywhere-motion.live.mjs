@@ -7,7 +7,7 @@ import { gridPoint } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
 const { CLEAR_BUTTON, HANDLES, TEXTS, TEXT_BOX, pickTextAnywhere } = textAnywhere
-const ITEMS = [
+const NOTES = [
   { kind: 'text', color: 1, size: 20, opacity: 100, text: 'alpha', at: [160, 160] },
   { kind: 'text', color: 2, size: 20, opacity: 100, text: 'bravo', at: [352, 160] },
   { kind: 'text', color: 3, size: 20, opacity: 100, text: 'charlie', at: [160, 352] },
@@ -27,7 +27,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
   const noteMiddle = async (text) => middleOf(await p.locator(TEXTS, { hasText: text }).boundingBox())
   const reset = async () => {
     await textAnywhere.forgetNotes(p)
-    await textAnywhere.plantNotes(p, ITEMS)
+    await textAnywhere.plantNotes(p, NOTES)
     await textAnywhere.reload(p)
     await pickTextAnywhere(p)
   }
@@ -38,7 +38,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
     return [left * ratio, top * ratio]
   }, [TEXTS, text, DEVICE_PIXEL_RATIO])
   const isWhole = ([x, y]) => [x, y].every((v) => Math.abs(v - Math.round(v)) < WHOLE_DEVICE_PX)
-  const savedTexts = async () => (await textAnywhere.saved(p)).map((item) => item.text)
+  const savedTexts = async () => (await textAnywhere.saved(p)).map((note) => note.text)
 
   before(async () => {
     ;({ context, p } = await textAnywhere.open(browser(), { contextOptions: { viewport: { width: 1200, height: 900 }, deviceScaleFactor: DEVICE_PIXEL_RATIO } }))
@@ -220,7 +220,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
     before(async () => {
       ;({ context: halfContext, p: half } = await textAnywhere.open(browser(), { contextOptions: { viewport: { width: 1200, height: 900 }, deviceScaleFactor: 0.5 } }))
       await textAnywhere.forgetNotes(half)
-      await textAnywhere.plantNotes(half, ITEMS)
+      await textAnywhere.plantNotes(half, NOTES)
       await textAnywhere.reload(half)
       await pickTextAnywhere(half)
     })

@@ -92,7 +92,7 @@ export const notesOf = (value) => {
 export const saved = async (p) => notesOf(await p.evaluate((key) => Framework.getData(key), NOTES_PREFIX + await puzzleKey(p)))
 
 // One note of the saved list, by its text.
-const savedNote = async (p, text) => (await saved(p)).find((item) => item.text === text)
+const savedNote = async (p, text) => (await saved(p)).find((note) => note.text === text)
 // The text in the open note box.
 const boxText = (p) => p.locator(TEXT_BOX).textContent()
 // The screen box of the closed note whose whole text is `text`.

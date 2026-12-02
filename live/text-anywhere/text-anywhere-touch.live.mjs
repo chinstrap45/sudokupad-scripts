@@ -114,7 +114,7 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
       const overlapping = controls.filter((c) => box.x < c.right && box.x + box.width > c.left && box.y < c.bottom && box.y + box.height > c.top)
       assert.equal(overlapping.length > 0, true, `the open note ${JSON.stringify(box)} overlaps no control: it was moved off them`)
       await p.keyboard.press('Escape')
-      const [x] = (await textAnywhere.saved(p)).find((item) => item.text.startsWith('a long note')).at
+      const [x] = (await textAnywhere.saved(p)).find((note) => note.text.startsWith('a long note')).at
       const [wantX] = await boardPoint(click)
       assert.equal(Math.abs(x - wantX) < 1.5, true, `the saved x ${x} is the click's ${wantX}`)
     })
@@ -183,7 +183,7 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
       await p.keyboard.type('x')
       await p.mouse.click(...middleOf(await noteBox('BB')))
       assert.equal(await p.locator(TEXT_BOX).count(), 0, 'the open note is closed')
-      assert.equal((await textAnywhere.saved(p)).some((item) => item.text.includes('x')), true, 'and was saved with the typed x')
+      assert.equal((await textAnywhere.saved(p)).some((note) => note.text.includes('x')), true, 'and was saved with the typed x')
       assert.equal(await onlySelected('BB'), true, 'the other note is selected')
       assert.equal(await p.locator(SELECTION).count(), 1)
     })

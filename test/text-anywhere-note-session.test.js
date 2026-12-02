@@ -15,11 +15,11 @@ const { sessionOn } = require('./note-session.js')
 
 const ROOT = join(__dirname, '..')
 const textAnywhere = require(join(ROOT, 'text-anywhere.user.js'))
-const { textItem, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY } = textAnywhere
+const { textNote, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY } = textAnywhere
 
 const { trackRestartUndo } = loadLib(['restart-undo'], ['trackRestartUndo'])
 
-const note = textItem([100, 50], '15', 3, 20)
+const note = textNote([100, 50], '15', 3, 20)
 const oldStroke = { kind: 'stroke', color: 1, width: 6, opacity: 100, points: [[0, 50], [200, 50]] }
 const puzzles = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`)
 
@@ -28,7 +28,7 @@ test('notes saved through the guarded store load back for their puzzle, and an o
   const { session, reports } = sessionOn(saved)
   assert.deepEqual(session.load('p1'), [note])
   session.save([note, { ...note, text: '16' }])
-  assert.deepEqual(readNotes(saved[NOTES_PREFIX + 'p1'].data), { items: [note, { ...note, text: '16' }], kept: [oldStroke] })
+  assert.deepEqual(readNotes(saved[NOTES_PREFIX + 'p1'].data), { notes: [note, { ...note, text: '16' }], kept: [oldStroke] })
   assert.deepEqual(sessionOn(saved).session.load('p1'), [note, { ...note, text: '16' }])
   assert.deepEqual(reports, [], 'an old entry is not reported as unreadable')
 })
@@ -106,11 +106,11 @@ test('the restart-Undo tracker answers "does this Undo load the board from befor
 
 test('a note is found by one padded box, on the board and on the screen, and its style and pieces are pure functions', () => {
   const same = { toBoard: (point) => point, toScreen: (point) => point }
-  for (const item of [note, { ...note, bg: true }]) {
-    assert.deepEqual(noteScreenBox(item, same, 'medium'), noteBox(item, 'medium'))
-    const { right } = noteBox(item, 'medium')
-    assert.deepEqual(notesTouched([item], [right, 60], [right + 5, 60], 'medium'), [0])
-    assert.deepEqual(notesTouched([item], [right + 0.1, 60], [right + 5, 60], 'medium'), [])
+  for (const boxed of [note, { ...note, bg: true }]) {
+    assert.deepEqual(noteScreenBox(boxed, same, 'medium'), noteBox(boxed, 'medium'))
+    const { right } = noteBox(boxed, 'medium')
+    assert.deepEqual(notesTouched([boxed], [right, 60], [right + 5, 60], 'medium'), [0])
+    assert.deepEqual(notesTouched([boxed], [right + 0.1, 60], [right + 5, 60], 'medium'), [])
   }
   assert.equal(noteStyle(note, [0, 0], 1, '#fff', { outline: 'none', boxColor: 'page', frame: false }).textShadow, 'none')
   assert.deepEqual(flagStyle({ bold: true, underline: true }), { fontWeight: 'bold', textDecoration: 'underline' })

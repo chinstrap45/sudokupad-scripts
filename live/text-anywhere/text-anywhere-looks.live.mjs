@@ -10,7 +10,7 @@ const A = [1.5, 1.5]
 const B = [1.5, 4.5]
 const EMPTY = [7.5, 7.5]
 const FADED = [7.5, 4.5]
-const ITEMS = [
+const NOTES = [
   { kind: 'text', color: 1, size: 20, opacity: 100, text: 'A', at: [96, 96] },
   { kind: 'text', color: 4, size: 20, opacity: 100, text: 'B', at: [288, 96] },
   { kind: 'text', color: 1, size: 20, opacity: 40, bg: true, text: 'F', at: [288, 480] }
@@ -42,7 +42,7 @@ describe('Text Anywhere\'s looks', { concurrency: false }, () => {
   before(async () => {
     ;({ context, p, errors } = await textAnywhere.open(browser(), { contextOptions: { viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' } }))
     await textAnywhere.forgetNotes(p)
-    await textAnywhere.plantNotes(p, ITEMS)
+    await textAnywhere.plantNotes(p, NOTES)
     await textAnywhere.reload(p)
     await pickTextAnywhere(p)
   })

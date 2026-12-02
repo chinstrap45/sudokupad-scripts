@@ -9,7 +9,7 @@ const { quietly, fakeStore, quotaError } = require('./fake-store.js')
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, itemOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textItem, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedItem, boardView, screenPoint, SHOWN_AT, resizedItem, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY } = require('../text-anywhere.user.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 
 // The parts of an Event toolNamesFor reads: eventPhase is 0 once the browser has finished dispatching it.
@@ -50,15 +50,15 @@ test('wantsTextTool: not with the Letter tool on, Text Anywhere already current,
 })
 
 test('a puzzle with no saved notes starts empty', () => {
-  assert.deepEqual(readNotes(null), { items: [], kept: [] })
+  assert.deepEqual(readNotes(null), { notes: [], kept: [] })
 })
 
-const line = textItem([0, 0], 'a', 1, 20)
+const line = textNote([0, 0], 'a', 1, 20)
 const puzzles = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`)
 
 // A cage sum "15" at size 20, centred on (100, 50) in board units.
-const sum = textItem([100, 50], '15', 3, 20)
-const readItems = (saved) => readNotes(saved).items
+const sum = textNote([100, 50], '15', 3, 20)
+const readNoteList = (saved) => readNotes(saved).notes
 // What an earlier version saved: neither is drawn, and both stay in storage.
 const oldStroke = { kind: 'stroke', color: 1, width: 6, opacity: 100, points: [[0, 50], [200, 50]] }
 const oldShape = { kind: 'shape', shape: 'rect', color: 2, width: 6, opacity: 100, box: [0, 0, 100, 100] }
@@ -387,7 +387,7 @@ test('copyOldKeys: old keys only, so every setting, the index and each puzzle\'s
   copyOldKeys(store)
   const copied = Object.fromEntries(Object.entries(old).map(([key, value]) => [newKey(key), value]))
   assert.deepEqual(saved, { ...old, ...copied })
-  assert.deepEqual(loadNotes(store, 'p1').items, [sum], 'the copied notes load under the new key')
+  assert.deepEqual(loadNotes(store, 'p1').notes, [sum], 'the copied notes load under the new key')
   assert.deepEqual(readLooks(store).width, 3.5, 'the copied settings read under the new keys')
 })
 
@@ -449,14 +449,14 @@ const fullStore = (saved, room) => {
 }
 
 test('copyOldKeys: a notes copy the browser refuses leaves the new index unsaved, so the next start copies it once there is room', () => {
-  const big = [textItem([0, 0], 'x'.repeat(2000), 1, 20)]
+  const big = [textNote([0, 0], 'x'.repeat(2000), 1, 20)]
   const old = withOldKeys({ [INDEX_KEY]: ['small', 'big'], [NOTES_PREFIX + 'small']: [sum], [NOTES_PREFIX + 'big']: big })
   const saved = structuredClone(old)
   copyOldKeys(fullStore(saved, 1000))
   assert.deepEqual(saved, { ...old, [NOTES_PREFIX + 'small']: [sum] }, 'the small notes are copied, and neither the big notes nor the index')
   copyOldKeys(fakeStore(saved))
   assert.deepEqual(saved, { ...old, [NOTES_PREFIX + 'small']: [sum], [NOTES_PREFIX + 'big']: big, [INDEX_KEY]: ['small', 'big'] })
-  assert.deepEqual(loadNotes(fakeStore(saved), 'big').items, big)
+  assert.deepEqual(loadNotes(fakeStore(saved), 'big').notes, big)
 })
 
 test('copyOldKeys: the notice bar\'s dismissal saved under the old script id, draw-tool, is copied when the new one is missing, and kept', () => {
@@ -726,7 +726,7 @@ test('the box choice is the preset, and Custom for a color', () => {
   assert.deepEqual(Object.keys(BOX_PRESETS), ['page', 'white', 'yellow', 'tint'])
 })
 
-test('the box is filled with the page color, white, the yellow, a tint of the note\'s own color, or the custom color', () => {
+test('the box is filled with the page background, white, the yellow, a tint of the note\'s own color, or the custom color', () => {
   assert.equal(boxFill('page', 'var(--c)'), 'var(--body-bg, #fff)')
   assert.equal(boxFill('white', 'var(--c)'), '#ffffff')
   assert.equal(boxFill('yellow', 'var(--c)'), BOX_YELLOW)
@@ -793,25 +793,25 @@ test('Paste settings fills a missing color with SudokuPad\'s and refuses text th
   assert.throws(() => readPaste('[1]'), /not a settings object/)
 })
 
-test('a text item holds its kind, color number, text size, full opacity, text and its point rounded to a tenth, and a background only when it is made with one', () => {
-  assert.deepEqual(textItem([10.04, 20.06], '15', 3, 20), { kind: 'text', color: 3, size: 20, opacity: 100, text: '15', at: [10, 20.1] })
-  assert.deepEqual(textItem([10, 20], '15', 3, 20, true), { kind: 'text', color: 3, size: 20, opacity: 100, bg: true, text: '15', at: [10, 20] })
-  assert.deepEqual(textItem([10, 20], '15', 3, 20, false), textItem([10, 20], '15', 3, 20))
+test('a text note holds its kind, color number, text size, full opacity, text and its point rounded to a tenth, and a background only when it is made with one', () => {
+  assert.deepEqual(textNote([10.04, 20.06], '15', 3, 20), { kind: 'text', color: 3, size: 20, opacity: 100, text: '15', at: [10, 20.1] })
+  assert.deepEqual(textNote([10, 20], '15', 3, 20, true), { kind: 'text', color: 3, size: 20, opacity: 100, bg: true, text: '15', at: [10, 20] })
+  assert.deepEqual(textNote([10, 20], '15', 3, 20, false), textNote([10, 20], '15', 3, 20))
 })
 
-test('notes saved as JSON read back equal, item for item, with or without a background', () => {
-  const notes = [sum, textItem([5, 5], 'a b', 9, 24, true)]
-  assert.deepEqual(readItems(JSON.parse(JSON.stringify(notes))), notes)
+test('notes saved as JSON read back equal, note for note, with or without a background', () => {
+  const notes = [sum, textNote([5, 5], 'a b', 9, 24, true)]
+  assert.deepEqual(readNoteList(JSON.parse(JSON.stringify(notes))), notes)
 })
 
 test('the strokes and shapes of an earlier version are kept apart from the notes, so a walk over the notes sees notes only', () => {
-  assert.deepEqual(readNotes(JSON.parse(JSON.stringify([oldStroke, sum, oldShape]))), { items: [sum], kept: [oldStroke, oldShape] })
+  assert.deepEqual(readNotes(JSON.parse(JSON.stringify([oldStroke, sum, oldShape]))), { notes: [sum], kept: [oldStroke, oldShape] })
 })
 
 test('note session: the strokes and shapes of an earlier version round-trip unchanged after the notes, and are never reported as unreadable', () => {
   const { session, saved, reports } = sessionOver({ [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [oldStroke, sum, oldShape] })
   assert.deepEqual(session.load('p1'), [sum])
-  const x = textItem([1, 1], 'x', 1, 20)
+  const x = textNote([1, 1], 'x', 1, 20)
   session.save([sum, x])
   assert.deepEqual(saved[NOTES_PREFIX + 'p1'], { v: 0, data: [sum, x, oldStroke, oldShape] })
   session.replaceUnreadable()
@@ -829,9 +829,9 @@ test('note session: only the entries that fail their check are counted as unread
 
 test('a note saved before opacity existed reads back as it was, and a saved opacity is kept', () => {
   const old = [{ kind: 'text', color: 3, size: 14, text: '9', at: [1, 1] }, { kind: 'text', color: 3, size: 28, text: '9', at: [1, 1], opacity: 65 }]
-  assert.deepEqual(readItems(JSON.parse(JSON.stringify(old))), old)
-  assert.equal(itemOpacity(old[0]), DEFAULT_OPACITY)
-  assert.equal(itemOpacity(old[1]), 65)
+  assert.deepEqual(readNoteList(JSON.parse(JSON.stringify(old))), old)
+  assert.equal(noteOpacityPercent(old[0]), DEFAULT_OPACITY)
+  assert.equal(noteOpacityPercent(old[1]), 65)
 })
 
 // Framework.getData hands back the raw text when it is not JSON.
@@ -841,14 +841,14 @@ test('saved data that is not a list throws, and is never read as no notes', () =
 
 test('a list with one bad note returns the good notes and keeps the bad one, whatever is wrong with it', () => {
   for (const bad of [{ kind: 'blob' }, { ...sum, text: '' }, { ...sum, text: 15 }, { ...sum, at: [1] }, { ...sum, size: 'big' }, { ...sum, size: 20.5 }, { ...sum, size: 0 }, { ...sum, opacity: 0 }, { ...sum, opacity: 101 }, { ...sum, color: null }, { ...sum, color: 42 }, { ...sum, bg: 'yes' }, { ...sum, bg: false }, null, 7, 'x', [], { ...oldStroke, kind: 'line' }]) {
-    const good = textItem([5, 5], 'ok', 2, 20)
-    assert.deepEqual(readNotes([sum, bad, good]), { items: [sum, good], kept: [bad] }, JSON.stringify(bad))
+    const good = textNote([5, 5], 'ok', 2, 20)
+    assert.deepEqual(readNotes([sum, bad, good]), { notes: [sum, good], kept: [bad] }, JSON.stringify(bad))
   }
 })
 
 test('a note at a size or opacity outside today\'s sliders still reads', () => {
   const old = [{ ...sum, size: 9 }, { ...sum, size: 41 }, { ...sum, size: 200 }, { ...sum, opacity: 10 }, { ...sum, opacity: 52 }, { ...sum, opacity: 100 }]
-  assert.deepEqual(readNotes(JSON.parse(JSON.stringify(old))), { items: old, kept: [] })
+  assert.deepEqual(readNotes(JSON.parse(JSON.stringify(old))), { notes: old, kept: [] })
 })
 
 test('a save writes the kept entries back after the notes, versioned, and keeps them when no note is left', () => {
@@ -866,11 +866,11 @@ test('loadNotes reads versioned notes, unversioned ones and none, and reports a 
   const key = NOTES_PREFIX + 'p1'
   const saved = {}
   saveNotesTo(fakeStore(saved), 'p1', [sum], [bad])
-  assert.deepEqual(loadNotes(fakeStore(saved), 'p1'), { items: [sum], kept: [bad], unreadable: undefined })
-  assert.deepEqual(loadNotes(fakeStore({ [key]: [sum, bad] }), 'p1'), { items: [sum], kept: [bad], unreadable: undefined })
-  assert.deepEqual(loadNotes(fakeStore({}), 'p1'), { items: [], kept: [], unreadable: undefined })
+  assert.deepEqual(loadNotes(fakeStore(saved), 'p1'), { notes: [sum], kept: [bad], unreadable: undefined })
+  assert.deepEqual(loadNotes(fakeStore({ [key]: [sum, bad] }), 'p1'), { notes: [sum], kept: [bad], unreadable: undefined })
+  assert.deepEqual(loadNotes(fakeStore({}), 'p1'), { notes: [], kept: [], unreadable: undefined })
   const { result, warnings } = quietly(() => loadNotes(fakeStore({ [key]: 'not a list' }), 'p1'))
-  assert.deepEqual([result.items, result.kept], [[], []])
+  assert.deepEqual([result.notes, result.kept], [[], []])
   assert.match(result.unreadable, /saved notes/)
   assert.equal(warnings.length, 1)
 })
@@ -885,7 +885,7 @@ test('a text\'s box starts at its point, as tall as its line and wider with more
   assert.equal(box.left, 100)
   assert.equal(box.top, 50)
   assert.equal(box.bottom - box.top, 23)
-  const longer = textRect(textItem([100, 50], '150', 3, 20))
+  const longer = textRect(textNote([100, 50], '150', 3, 20))
   assert.ok(longer.right - longer.left > box.right - box.left, `'150' is ${longer.right - longer.left} wide, '15' ${box.right - box.left}`)
 })
 
@@ -904,55 +904,55 @@ const toBoard = ([x, y]) => [(x - 100) / 2, (y - 50) / 2]
 const toScreen = ([x, y]) => [x * 2 + 100, y * 2 + 50]
 const board = { box: { left: 100, top: 50, right: 1300, bottom: 1250 }, toBoard }
 
-test('a note placed on the board is stored in board units, rounded to a hundredth, and keeps the rest of the item', () => {
-  const note = textItem([50, 60], 'hi', 3, 20, true)
-  assert.deepEqual(placedItem(note, [300.06, 250], board), { ...note, at: [100.03, 100] })
-  assert.deepEqual(placedItem(note, [100, 1250], board).at, [0, 600], 'on the board\'s edge')
+test('a note placed on the board is stored in board units, rounded to a hundredth, and keeps the rest of the note', () => {
+  const note = textNote([50, 60], 'hi', 3, 20, true)
+  assert.deepEqual(placedNote(note, [300.06, 250], board), { ...note, at: [100.03, 100] })
+  assert.deepEqual(placedNote(note, [100, 1250], board).at, [0, 600], 'on the board\'s edge')
   assert.deepEqual(note.at, [50, 60])
 })
 
 test('a note placed off the board is stored as a fixed screen point in its own key, with no board point an older version could read', () => {
-  const note = textItem([50, 60], 'hi', 3, 20, true)
-  const off = placedItem(note, [40.044, 700], board)
+  const note = textNote([50, 60], 'hi', 3, 20, true)
+  const off = placedNote(note, [40.044, 700], board)
   assert.deepEqual(off, { kind: 'text', color: 3, size: 20, opacity: 100, bg: true, text: 'hi', fixed: [40.04, 700] })
   assert.equal('at' in off, false)
-  assert.deepEqual(placedItem(off, [300, 250], board), { ...note, at: [100, 100] }, 'moved back onto the board, it is pinned again')
+  assert.deepEqual(placedNote(off, [300, 250], board), { ...note, at: [100, 100] }, 'moved back onto the board, it is pinned again')
 })
 
 test('the board view of a note gives an off-board note its board point under the screen point, and leaves an on-board note as it is', () => {
-  const on = textItem([50, 60], 'hi', 3, 20)
-  const off = placedItem(on, [40, 700], board)
+  const on = textNote([50, 60], 'hi', 3, 20)
+  const off = placedNote(on, [40, 700], board)
   assert.deepEqual(boardView(on, toBoard), on)
   assert.deepEqual(boardView(off, toBoard).at, [-30, 325])
   const point = toBoard([40, 700])
-  assert.deepEqual(notesTouched([on, off].map((item) => boardView(item, toBoard)), point, point, 'none'), [1])
+  assert.deepEqual(notesTouched([on, off].map((note) => boardView(note, toBoard)), point, point, 'none'), [1])
 })
 
 test('a note\'s screen point is its fixed point off the board, and its board point taken to the screen on it', () => {
-  const on = textItem([50, 60], 'hi', 3, 20)
+  const on = textNote([50, 60], 'hi', 3, 20)
   assert.deepEqual(screenPoint(on, toScreen), [200, 170])
-  assert.deepEqual(screenPoint(placedItem(on, [40, 700], board), toScreen), [40, 700])
+  assert.deepEqual(screenPoint(placedNote(on, [40, 700], board), toScreen), [40, 700])
 })
 
 test('an off-board note drawn in reach is placed and hit at its drawn point, and at its own point again once that point changes', () => {
-  const off = placedItem(textItem([50, 60], 'hi', 3, 20), [40, 700], board)
+  const off = placedNote(textNote([50, 60], 'hi', 3, 20), [40, 700], board)
   const drawn = { ...off, [SHOWN_AT]: { from: off.fixed, point: [60, 650] } }
   assert.deepEqual(screenPoint(drawn, toScreen), [60, 650])
   assert.deepEqual(boardView(drawn, toBoard).at, toBoard([60, 650]))
-  const moved = placedItem(drawn, [30, 720], board)
+  const moved = placedNote(drawn, [30, 720], board)
   assert.deepEqual(screenPoint(moved, toScreen), [30, 720], 'a note given a new point is drawn at it')
   assert.deepEqual(boardView(moved, toBoard).at, toBoard([30, 720]))
 })
 
 test('saved off-board notes read back, and a note with both a board point and a fixed point, or neither, does not', () => {
-  const off = placedItem(sum, [40, 700], board)
-  assert.deepEqual(readItems(JSON.parse(JSON.stringify([sum, off]))), [sum, off])
-  for (const bad of [{ ...off, at: [1, 1] }, { ...sum, at: undefined }, { ...off, fixed: [1] }]) assert.deepEqual(readNotes([bad]), { items: [], kept: [bad] }, JSON.stringify(bad))
+  const off = placedNote(sum, [40, 700], board)
+  assert.deepEqual(readNoteList(JSON.parse(JSON.stringify([sum, off]))), [sum, off])
+  for (const bad of [{ ...off, at: [1, 1] }, { ...sum, at: undefined }, { ...off, fixed: [1] }]) assert.deepEqual(readNotes([bad]), { notes: [], kept: [bad] }, JSON.stringify(bad))
 })
 
 test('a note with a background answers to the box drawn behind it: a selection rectangle and an erase just outside its text land on it', () => {
-  const plain = textItem([100, 50], '15', 3, 20)
-  const boxed = textItem([100, 50], '15', 3, 20, true)
+  const plain = textNote([100, 50], '15', 3, 20)
+  const boxed = textNote([100, 50], '15', 3, 20, true)
   const edge = [textRect(boxed).right + 3, 50]
   assert.deepEqual(notesTouched([plain], edge, edge, 'none'), [])
   assert.deepEqual(notesTouched([boxed], edge, edge, 'none'), [0])
@@ -963,7 +963,7 @@ test('a note with a background answers to the box drawn behind it: a selection r
 })
 
 // Three notes near the top left and one far off: sum's box is 88 to 112 across and 38.5 to 61.5 down.
-const rectNotes = [sum, textItem([30, 30], 'a', 1, 20), textItem([60, 90], 'b', 2, 20), textItem([400, 400], 'far', 3, 20)]
+const rectNotes = [sum, textNote([30, 30], 'a', 1, 20), textNote([60, 90], 'b', 2, 20), textNote([400, 400], 'far', 3, 20)]
 
 test('a selection rectangle selects every note it touches, whichever way it was dragged', () => {
   assert.deepEqual(notesTouched(rectNotes, [0, 0], [150, 100], 'none'), [0, 1, 2])
@@ -979,25 +979,25 @@ test('a selection rectangle that only touches the corner of a note\'s box select
 })
 
 test('a selection rectangle finds a note by the box a click finds it by: a note with no background reaches as far as its halo', () => {
-  const plain = textItem([100, 50], '15', 3, 20)
+  const plain = textNote([100, 50], '15', 3, 20)
   const inHalo = [textRect(plain).right + 2, 50]
   assert.deepEqual(notesTouched([plain], inHalo, inHalo, 'medium'), [0])
   assert.deepEqual(notesTouched([plain], inHalo, inHalo, 'thin'), [])
   const same = { toBoard: (point) => point, toScreen: (point) => point }
-  for (const item of [plain, { ...plain, bg: true }]) assert.deepEqual(noteScreenBox(item, same, 'medium'), noteBox(item, 'medium'))
+  for (const note of [plain, { ...plain, bg: true }]) assert.deepEqual(noteScreenBox(note, same, 'medium'), noteBox(note, 'medium'))
 })
 
 test('a selection rectangle touches a note\'s background box, which reaches past its text', () => {
-  const boxed = textItem([100, 50], '15', 3, 20, true)
+  const boxed = textNote([100, 50], '15', 3, 20, true)
   const justPast = [textRect(boxed).right + 3, 50]
   assert.deepEqual(notesTouched([sum], justPast, [justPast[0] + 10, 55], 'none'), [])
   assert.deepEqual(notesTouched([boxed], justPast, [justPast[0] + 10, 55], 'none'), [0])
 })
 
 // Size 20 is the slider's 6, and 14 its 3.
-const red20 = textItem([0, 0], 'a', 4, 20)
-const red14Boxed = textItem([0, 0], 'b', 4, 14, true)
-const blue20Boxed = textItem([0, 0], 'c', 6, 20, true)
+const red20 = textNote([0, 0], 'a', 4, 20)
+const red14Boxed = textNote([0, 0], 'b', 4, 14, true)
+const blue20Boxed = textNote([0, 0], 'c', 6, 20, true)
 
 test('the panel shows a selection that agrees on everything as its color, size, opacity and background', () => {
   assert.deepEqual(panelLooks([red20, { ...red20, text: 'd' }]), { color: 4, width: 6, opacity: 100, bg: false })
@@ -1020,8 +1020,8 @@ test('a saved opacity reads back for any slider value, and a missing or bad one 
 })
 
 test('a new note carries the opacity it is given, and 100 when none is', () => {
-  assert.equal(textItem([0, 0], 'a', 1, 20, false, 60).opacity, 60)
-  assert.equal(textItem([0, 0], 'a', 1, 20).opacity, 100)
+  assert.equal(textNote([0, 0], 'a', 1, 20, false, 60).opacity, 60)
+  assert.equal(textNote([0, 0], 'a', 1, 20).opacity, 100)
 })
 
 test('an outline is none, thin or medium, None, Thin or Thick in the dialog, and anything else reads as medium', () => {
@@ -1033,8 +1033,8 @@ test('an outline is none, thin or medium, None, Thin or Thick in the dialog, and
 })
 
 test('a note\'s own outline field is ignored: it loads, stays as saved and is not read', () => {
-  assert.deepEqual(readItems([{ ...red20, outline: 'none' }]), [{ ...red20, outline: 'none' }])
-  assert.deepEqual(readItems([{ ...red20, outline: 'huge' }]), [{ ...red20, outline: 'huge' }])
+  assert.deepEqual(readNoteList([{ ...red20, outline: 'none' }]), [{ ...red20, outline: 'none' }])
+  assert.deepEqual(readNoteList([{ ...red20, outline: 'huge' }]), [{ ...red20, outline: 'huge' }])
   const map = { scale: 1, toScreen: (p) => p, toBoard: (p) => p }
   assert.deepEqual(noteScreenBox({ ...red20, outline: 'none' }, map, 'medium'), noteScreenBox(red20, map, 'medium'))
 })
@@ -1060,7 +1060,7 @@ test('a halo is a ring of sixteen zero-blur shadows, whose radius is the outline
 
 test('a note\'s padding is its outline\'s reach, none for none', () => {
   const map = { scale: 1, toScreen: (p) => p, toBoard: (p) => p }
-  const box = (outline) => noteScreenBox(textItem([100, 50], 'sum', 1, 20), map, outline)
+  const box = (outline) => noteScreenBox(textNote([100, 50], 'sum', 1, 20), map, outline)
   assert.equal(Math.round((box('thin').right - box('none').right) * 1000) / 1000, Math.round(OUTLINE_EM.thin * 20 * 1000) / 1000)
   assert.equal(Math.round((box('medium').right - box('none').right) * 1000) / 1000, 2.8)
 })
@@ -1244,14 +1244,14 @@ test('toggledCheck ticks an indented item', () => {
 })
 
 test('a note of headers is boxed taller and wider than the same text plain', () => {
-  const plain = textRect(textItem([0, 0], 'word word', 1, 20))
-  const header = textRect(textItem([0, 0], '# word word', 1, 20))
+  const plain = textRect(textNote([0, 0], 'word word', 1, 20))
+  const header = textRect(textNote([0, 0], '# word word', 1, 20))
   assert.ok(header.bottom > plain.bottom, `header ${header.bottom} vs plain ${plain.bottom}`)
   assert.ok(header.right > plain.right, `header ${header.right} vs plain ${plain.right}`)
-  const sub = textRect(textItem([0, 0], '-# word word', 1, 20))
+  const sub = textRect(textNote([0, 0], '-# word word', 1, 20))
   assert.ok(sub.bottom < plain.bottom, `subtext ${sub.bottom} vs plain ${plain.bottom}`)
-  const nested = textRect(textItem([0, 0], '  - word', 1, 20))
-  const flat = textRect(textItem([0, 0], '- word', 1, 20))
+  const nested = textRect(textNote([0, 0], '  - word', 1, 20))
+  const flat = textRect(textNote([0, 0], '- word', 1, 20))
   assert.ok(nested.right > flat.right, 'a nested item is boxed further right')
 })
 
@@ -1374,44 +1374,44 @@ test('a caret on a shown letter is put before the same letter in the raw text, p
   assert.equal(rawOffset('abcdefgh', 'abcdefgh', 4), 4, 'plain text')
   assert.equal(rawOffset('**ab**cdefgh', 'abcdefgh', 4), 8, 'after a bold run')
   assert.equal(rawOffset('~~ab~~ *cd*', 'ab cd', 3), 8, 'inside an italic run')
-  assert.equal(rawOffset('- item', '•item', 1), 2, 'a bullet is shown in place of its dash and space')
+  assert.equal(rawOffset('- note', '•note', 1), 2, 'a bullet is shown in place of its dash and space')
   assert.equal(rawOffset('- [ ] task', 'task', 0), 6, 'a checklist box has no shown text')
   assert.equal(rawOffset('**ab**', 'ab', 2), 6, 'past the end is the end')
   assert.equal(rawOffset('a\nb', 'a\nb', 2), 2, 'a line break is the same in both')
 })
 
-const width = (item) => textRect(item).right - textRect(item).left
-const height = (item) => textRect(item).bottom - textRect(item).top
+const width = (note) => textRect(note).right - textRect(note).left
+const height = (note) => textRect(note).bottom - textRect(note).top
 
 test('a note\'s box is as wide as its longest line shown, markers left out, and one line taller for each line break', () => {
-  assert.equal(width(textItem([100, 50], '**15**', 3, 20)), width(sum))
-  const two = textItem([100, 50], '15\n150', 3, 20)
-  assert.equal(width(two), width(textItem([100, 50], '150', 3, 20)))
+  assert.equal(width(textNote([100, 50], '**15**', 3, 20)), width(sum))
+  const two = textNote([100, 50], '15\n150', 3, 20)
+  assert.equal(width(two), width(textNote([100, 50], '150', 3, 20)))
   assert.equal(height(two), 46)
   assert.equal(textRect(two).top, 50)
 })
 
 // A note of text size 20 has a line 1.15 x 20 = 23 board units high, so its automatic box is 16 x 20 = 320 wide and 8 x 23 = 184 high.
 test('a line longer than the box wraps: the box stops at 16 em wide and is a line taller for each wrap', () => {
-  const long = textItem([100, 50], 'x'.repeat(40), 3, 20)
+  const long = textNote([100, 50], 'x'.repeat(40), 3, 20)
   assert.equal(width(long), 320)
   assert.equal(height(long), 46)
   assert.equal(textRect(long).left, 100)
 })
 
 test('a note of more than 8 lines stops growing at 8 lines high', () => {
-  assert.equal(height(textItem([100, 50], Array(8).fill('a').join('\n'), 3, 20)), 184)
-  assert.equal(height(textItem([100, 50], Array(12).fill('a').join('\n'), 3, 20)), 184)
+  assert.equal(height(textNote([100, 50], Array(8).fill('a').join('\n'), 3, 20)), 184)
+  assert.equal(height(textNote([100, 50], Array(12).fill('a').join('\n'), 3, 20)), 184)
 })
 
 test('a resized note\'s box is its stored size, whatever its text, from its point', () => {
-  const resized = { ...textItem([100, 50], 'a', 3, 20), box: [200, 60] }
+  const resized = { ...textNote([100, 50], 'a', 3, 20), box: [200, 60] }
   assert.deepEqual(textRect(resized), { left: 100, right: 300, top: 50, bottom: 110 })
 })
 
 test('a saved size reads back, and a note without one has none', () => {
   const resized = { ...sum, box: [200.5, 60] }
-  assert.deepEqual(readItems(JSON.parse(JSON.stringify([resized, sum]))), [resized, sum])
+  assert.deepEqual(readNoteList(JSON.parse(JSON.stringify([resized, sum]))), [resized, sum])
   for (const box of [[1], 'big', [0, 10], [10, -1], [10, 'a'], null]) assert.deepEqual(readNotes([{ ...sum, box }]).kept, [{ ...sum, box }], JSON.stringify(box))
 })
 
@@ -1420,60 +1420,60 @@ const AUTO = [132, 23]
 
 // A resize keeps the corner opposite the dragged one still: on the board the stub's scale is 2 screen pixels a board unit.
 test('dragging a note\'s bottom right corner sets its box in board units and puts its point on the box\'s top left', () => {
-  const on = textItem([50, 60], 'hi', 3, 20)
-  const resized = resizedItem(on, [200, 170], [600, 290], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO)
+  const on = textNote([50, 60], 'hi', 3, 20)
+  const resized = resizedNote(on, [200, 170], [600, 290], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO)
   assert.deepEqual(resized, { ...on, box: [200, 60], at: [50, 60] })
 })
 
 test('dragging each other corner keeps the opposite corner still and sets the same box', () => {
-  const on = textItem([50, 60], 'hi', 3, 20)
+  const on = textNote([50, 60], 'hi', 3, 20)
   const scaled = { ...board, scale: 2 }
   // The box is 200 x 60 board units, 400 x 120 pixels, with its opposite corner at (600, 290), (200, 290), (600, 170) and (200, 170).
-  assert.deepEqual(resizedItem(on, [600, 290], [200, 170], scaled, CORNERS.topLeft, AUTO), { ...on, box: [200, 60], at: [50, 60] })
-  assert.deepEqual(resizedItem(on, [200, 290], [600, 170], scaled, CORNERS.topRight, AUTO), { ...on, box: [200, 60], at: [50, 60] })
-  assert.deepEqual(resizedItem(on, [600, 170], [200, 290], scaled, CORNERS.bottomLeft, AUTO), { ...on, box: [200, 60], at: [50, 60] })
+  assert.deepEqual(resizedNote(on, [600, 290], [200, 170], scaled, CORNERS.topLeft, AUTO), { ...on, box: [200, 60], at: [50, 60] })
+  assert.deepEqual(resizedNote(on, [200, 290], [600, 170], scaled, CORNERS.topRight, AUTO), { ...on, box: [200, 60], at: [50, 60] })
+  assert.deepEqual(resizedNote(on, [600, 170], [200, 290], scaled, CORNERS.bottomLeft, AUTO), { ...on, box: [200, 60], at: [50, 60] })
 })
 
 test('dragging a corner past its opposite one still leaves the minimum box on the corner\'s own side', () => {
-  const on = textItem([50, 60], 'a longer note', 3, 20)
+  const on = textNote([50, 60], 'a longer note', 3, 20)
   // The top left dragged to the right of and below the fixed bottom right: the box is the minimum and ends at the bottom right.
-  const resized = resizedItem(on, [600, 290], [900, 500], { ...board, scale: 2 }, CORNERS.topLeft, AUTO)
+  const resized = resizedNote(on, [600, 290], [900, 500], { ...board, scale: 2 }, CORNERS.topLeft, AUTO)
   assert.deepEqual(resized.box, [60, 23])
   assert.deepEqual(resized.at, [190, 97])
 })
 
 test('a note off the board keeps its fixed point\'s kind, and its box is in board units too, as its text is', () => {
-  const off = placedItem(textItem([50, 60], 'hi', 3, 20), [40, 700], board)
-  assert.deepEqual(resizedItem(off, [0, 680], [400, 800], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO), { ...off, box: [200, 60], fixed: [0, 680] })
+  const off = placedNote(textNote([50, 60], 'hi', 3, 20), [40, 700], board)
+  assert.deepEqual(resizedNote(off, [0, 680], [400, 800], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO), { ...off, box: [200, 60], fixed: [0, 680] })
 })
 
 test('a resize of a note wider than three characters stops at about three characters wide and one line high', () => {
-  const on = textItem([50, 60], 'a longer note', 3, 20)
-  assert.deepEqual(resizedItem(on, [200, 170], [190, 160], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO).box, [60, 23])
+  const on = textNote([50, 60], 'a longer note', 3, 20)
+  assert.deepEqual(resizedNote(on, [200, 170], [190, 160], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO).box, [60, 23])
 })
 
 test('a note narrower than three characters can be resized back down to its own width and no further than it', () => {
-  const short = textItem([50, 60], 'hi', 3, 20)
+  const short = textNote([50, 60], 'hi', 3, 20)
   // Two characters at 0.6 em each, and one line of 1.15 em, at a text size of 20 board units.
   const own = [24, 23]
-  const dragged = (to) => resizedItem(short, [200, 170], to, { ...board, scale: 2 }, CORNERS.bottomRight, own).box
+  const dragged = (to) => resizedNote(short, [200, 170], to, { ...board, scale: 2 }, CORNERS.bottomRight, own).box
   assert.deepEqual(dragged([200 + own[0] * 2, 170 + own[1] * 2]), own, 'dragged to its own size')
   assert.deepEqual(dragged([190, 160]), own, 'dragged past it, it stops at its own size')
 })
 
 test('a resize never leaves a note without a box to grab, even from an auto size of nothing', () => {
-  const note = textItem([50, 60], 'x', 3, 20)
-  assert.deepEqual(resizedItem(note, [200, 170], [190, 160], { ...board, scale: 2 }, CORNERS.bottomRight, [0, 0]).box, [5, 5])
+  const note = textNote([50, 60], 'x', 3, 20)
+  assert.deepEqual(resizedNote(note, [200, 170], [190, 160], { ...board, scale: 2 }, CORNERS.bottomRight, [0, 0]).box, [5, 5])
 })
 
 test('a note sent back to auto size loses its box and keeps its point', () => {
-  const resized = { ...textItem([50, 60], 'hi', 3, 20), box: [200, 60] }
-  assert.deepEqual(autoSized(resized), textItem([50, 60], 'hi', 3, 20))
+  const resized = { ...textNote([50, 60], 'hi', 3, 20), box: [200, 60] }
+  assert.deepEqual(autoSized(resized), textNote([50, 60], 'hi', 3, 20))
   assert.equal('box' in autoSized(resized), false)
 })
 
 test('once a note is drawn its box is the size drawn, not the guess from its characters, and a resized note keeps its stored box', () => {
-  const long = textItem([100, 50], 'x'.repeat(40), 3, 20)
+  const long = textNote([100, 50], 'x'.repeat(40), 3, 20)
   assert.deepEqual(textRect({ ...long, [DRAWN_SIZE]: [300, 23] }), { left: 100, right: 400, top: 50, bottom: 73 })
   assert.deepEqual(textRect({ ...long, box: [200, 60], [DRAWN_SIZE]: [300, 23] }), { left: 100, right: 300, top: 50, bottom: 110 })
 })
@@ -1501,7 +1501,7 @@ test('a note\'s box on the screen is its text\'s box and its padding at the boar
   // A board drawn at twice its units, from (10, 20) on the screen.
   const map = { scale: 2, toScreen: ([x, y]) => [10 + 2 * x, 20 + 2 * y], toBoard: ([x, y]) => [(x - 10) / 2, (y - 20) / 2] }
   const near = (box) => Object.fromEntries(Object.entries(box).map(([side, v]) => [side, Math.round(v * 1e6) / 1e6]))
-  const pinned = { ...textItem([100, 50], 'sum', 1, 20), box: [40, 23] }
+  const pinned = { ...textNote([100, 50], 'sum', 1, 20), box: [40, 23] }
   // Without a background the padding is the halo's reach, 0.14 of 20 units.
   assert.deepEqual(near(noteScreenBox(pinned, map, 'medium')), { left: 204.4, right: 295.6, top: 114.4, bottom: 171.6 })
   // With one it is the background's, 7 units across and 3 down.
@@ -1831,8 +1831,8 @@ test('the font pulldown lists Proportional then Fixed width and selects the one 
 })
 
 test('lookTarget: the open note, else the selected notes, else the next note', () => {
-  assert.equal(lookTarget({ item: red20 }, []), 'open')
-  assert.equal(lookTarget({ item: red20 }, [0, 1]), 'open', 'an open note wins over a selection')
+  assert.equal(lookTarget({ note: red20 }, []), 'open')
+  assert.equal(lookTarget({ note: red20 }, [0, 1]), 'open', 'an open note wins over a selection')
   assert.equal(lookTarget(null, [2]), 'selected')
   assert.equal(lookTarget(null, []), 'next')
 })
@@ -1880,17 +1880,17 @@ test('followKept: no open note or resize stays none, and the state given is not 
 test('notesAfterClose: empty text removes the note, -1 appends, otherwise the text replaces; the index left follows', () => {
   const a = { text: 'a', x: 1 }
   const b = { text: 'b', x: 2 }
-  const item = { text: 'ignored', x: 9 }
+  const note = { text: 'ignored', x: 9 }
   const notes = [a, b]
-  assert.deepEqual(notesAfterClose(notes, 0, item, ''), { notes: [b], index: -1 })
-  assert.deepEqual(notesAfterClose(notes, -1, item, 'new'), { notes: [a, b, { text: 'new', x: 9 }], index: 2 })
-  assert.deepEqual(notesAfterClose(notes, 1, item, 'two'), { notes: [a, { text: 'two', x: 9 }], index: 1 })
-  assert.deepEqual(notesAfterClose(notes, -1, item, ''), { notes: [a, b], index: -1 })
+  assert.deepEqual(notesAfterClose(notes, 0, note, ''), { notes: [b], index: -1 })
+  assert.deepEqual(notesAfterClose(notes, -1, note, 'new'), { notes: [a, b, { text: 'new', x: 9 }], index: 2 })
+  assert.deepEqual(notesAfterClose(notes, 1, note, 'two'), { notes: [a, { text: 'two', x: 9 }], index: 1 })
+  assert.deepEqual(notesAfterClose(notes, -1, note, ''), { notes: [a, b], index: -1 })
   assert.deepEqual(notes, [a, b], 'the notes given are not changed')
 })
 
 test('noteChanged: text, color, size, opacity, background and box each count; an untouched note does not', () => {
-  const saved = { ...textItem([0, 0], 'a', 1, 20), box: [10, 4] }
+  const saved = { ...textNote([0, 0], 'a', 1, 20), box: [10, 4] }
   assert.equal(noteChanged({ ...saved }, 'a', saved), false)
   assert.equal(noteChanged({ ...saved }, 'b', saved), true, 'text')
   assert.equal(noteChanged({ ...saved, color: 2 }, 'a', saved), true, 'color')
@@ -1903,7 +1903,7 @@ test('noteChanged: text, color, size, opacity, background and box each count; an
 })
 
 test('noteChanged: a new note changes with any text, and not with none', () => {
-  const fresh = textItem([0, 0], '', 1, 20)
+  const fresh = textNote([0, 0], '', 1, 20)
   assert.equal(noteChanged(fresh, 'x', null), true)
   assert.equal(noteChanged(fresh, '', null), false)
   assert.equal(noteChanged({ ...fresh, color: 5 }, '', null), false, 'an empty new note is not saved however it looks')
@@ -1913,15 +1913,15 @@ test('noteChanged: a new note changes with any text, and not with none', () => {
 // text-anywhere-saved.live.mjs's 'Undo straight after Restart brings the notes back, and they are saved'.
 test('the store over load, edit, Restart and Undo: what Restart keeps reads back as the edited notes', () => {
   const store = fakeStore({ [NOTES_PREFIX + 'p1']: [line, sum], [INDEX_KEY]: ['p1'] })
-  const loaded = loadNotes(store, 'p1').items
+  const loaded = loadNotes(store, 'p1').notes
   assert.deepEqual(loaded, [line, sum])
   const edited = [loaded[0], { ...loaded[1], text: '16' }]
   saveNotesTo(store, 'p1', edited)
   keepRestartedTo(store, 'p1', edited)
   saveNotesTo(store, 'p1', [])
   assert.equal(store.getData(NOTES_PREFIX + 'p1'), null, 'Restart cleared the saved notes')
-  assert.deepEqual(loadNotes(store, 'p1').items, [], 'a reload after Restart draws nothing')
-  assert.deepEqual(readItems(store.getData(RESTARTED_PREFIX + 'p1')), edited, 'Undo reads the edited notes back')
+  assert.deepEqual(loadNotes(store, 'p1').notes, [], 'a reload after Restart draws nothing')
+  assert.deepEqual(readNoteList(store.getData(RESTARTED_PREFIX + 'p1')), edited, 'Undo reads the edited notes back')
   assert.deepEqual(store.getData(INDEX_KEY), ['p1'], 'the puzzle stays indexed while its kept notes wait')
 })
 
@@ -2034,7 +2034,7 @@ test('Clear all asks nothing with no notes, speaks of the one note with one, and
 
 // noteStyle, flagStyle and pieceKinds: note geometry and markdown grouping, with no page.
 const LOOK = { outline: 'medium', boxColor: DEFAULT_BOX_COLOR, frame: false }
-const styled = (props, look = LOOK, at = [100, 50], scale = 2) => noteStyle({ ...textItem([0, 0], 'A', 1, 20), ...props }, at, scale, '#fff', look)
+const styled = (props, look = LOOK, at = [100, 50], scale = 2) => noteStyle({ ...textNote([0, 0], 'A', 1, 20), ...props }, at, scale, '#fff', look)
 
 test('noteStyle places a note with no box by its halo reach: left/top move out by the pad, scaled', () => {
   const pad = OUTLINE_EM.medium * 20
@@ -2103,7 +2103,7 @@ test('pieceKinds groups plain lines, with an empty line marked empty', () => {
 })
 
 test('pieceKinds makes a bullet, a header and a subtext line each a block', () => {
-  assert.deepEqual(kindsOf('- item'), [['bullet', true, false]])
+  assert.deepEqual(kindsOf('- note'), [['bullet', true, false]])
   assert.deepEqual(kindsOf('# Head'), [['sized', true, false]])
   assert.deepEqual(kindsOf('-# small'), [['sized', true, false]])
 })

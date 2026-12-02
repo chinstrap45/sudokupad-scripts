@@ -40,7 +40,7 @@ describe('Text Anywhere\'s code in notes', { concurrency: false }, () => {
     await p.keyboard.type(NOTE_TEXT)
     assert.equal(await p.locator(TEXT_BOX).textContent(), TYPED_TEXT)
     await finishNote(p)
-    assert.deepEqual((await textAnywhere.saved(p)).map((item) => item.text), [TYPED_TEXT])
+    assert.deepEqual((await textAnywhere.saved(p)).map((note) => note.text), [TYPED_TEXT])
   })
 
   it('a pair typed in the middle of a later line keeps the caret right after it, and "sum" closed by its backtick stays', async () => {

@@ -151,7 +151,7 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
       await p.keyboard.type('new')
       await finishNote(p)
     }, async () => (await textAnywhere.texts(p)).length === NOTE_COUNT + 1)
-    const moved = async () => (await textAnywhere.saved(p)).find((item) => item.text === 'n105').at.join()
+    const moved = async () => (await textAnywhere.saved(p)).find((note) => note.text === 'n105').at.join()
     const placed = await moved()
     await timed('move a note', await noteMover(p, 'n105'), async () => (await moved()) !== placed)
 

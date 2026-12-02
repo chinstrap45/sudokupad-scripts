@@ -9,7 +9,7 @@ const { BOX_CUSTOM_INPUT: CUSTOM, SCRIPT_FILE, TOOL_BUTTON, BOX_KEY, BOX_PICKS: 
 const FRAME_PICKS = `${EDITOR} button[data-role="frame-pick"]`
 const FRAME_ON = `${FRAME_PICKS}[data-value="on"]`
 const FRAME_OFF = `${FRAME_PICKS}[data-value="off"]`
-const ITEMS = [
+const NOTES = [
   { kind: 'text', color: 1, size: 20, opacity: 100, bg: true, text: 'one', at: [30, 30] },
   { kind: 'text', color: 6, size: 20, opacity: 100, bg: true, text: 'six', at: [90, 30] },
   { kind: 'text', color: 4, size: 20, opacity: 100, text: 'bare', at: [150, 30] }
@@ -31,7 +31,7 @@ const colorOf = (p, value) => p.evaluate((css) => {
   probe.remove()
   return color
 }, value)
-const pageColor = (p) => colorOf(p, 'var(--body-bg, #fff)')
+const pageBackground = (p) => colorOf(p, 'var(--body-bg, #fff)')
 const dialog = async (p, work, close = 'Save') => {
   await p.click(SETTINGS_BUTTON)
   await p.locator(EDITOR).waitFor({ state: 'visible' })
@@ -48,14 +48,14 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
     ;({ context, p, errors } = await open())
     await textAnywhere.forgetNotes(p)
     await p.evaluate(([box, frame]) => { Framework.removeData(box); Framework.removeData(frame) }, [BOX_KEY, FRAME_KEY])
-    await textAnywhere.plantNotes(p, ITEMS)
+    await textAnywhere.plantNotes(p, NOTES)
     await textAnywhere.reload(p)
     await pickTextAnywhere(p)
   })
   after(async () => { await context.close() })
 
-  it('by default the boxes are the page color, there is no frame, and a note without a box has neither', async () => {
-    const page = await pageColor(p)
+  it('by default the boxes are the page background, there is no frame, and a note without a box has neither', async () => {
+    const page = await pageBackground(p)
     assert.deepEqual(await looks(p), { one: { fill: page, shadow: 'none' }, six: { fill: page, shadow: 'none' }, bare: { fill: TRANSPARENT, shadow: 'none' } })
     await p.click(SETTINGS_BUTTON)
     assert.equal(await pickedBox(p), 'page')
@@ -205,7 +205,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
 
     const other = await open()
     try {
-      await textAnywhere.plantNotes(other.p, ITEMS)
+      await textAnywhere.plantNotes(other.p, NOTES)
       await textAnywhere.reload(other.p)
       await pickTextAnywhere(other.p)
       // An invalid paste reads as the fallbacks, Page and off, which keep no key.
@@ -261,7 +261,7 @@ describe('Text Anywhere\'s Tint box with Dark Page on', { concurrency: false }, 
   })
 
   // A code block is drawn shorter than the script's guess from its text, and the script learns the drawn size only after the first draw: a note drawn on
-  // the board's bottom edge, between the two middles, is the page color on the board and Dark Page's color off it.
+  // the board's bottom edge, between the two middles, is the page background on the board and Dark Page's color off it.
   // Where the note is drawn from `at[1]` = 0, its middle's distance below its point in board units.
   const drawnMiddleOf = async (note) => {
     await textAnywhere.plantNotes(p, [note])
@@ -274,7 +274,7 @@ describe('Text Anywhere\'s Tint box with Dark Page on', { concurrency: false }, 
     }, TEXTS)
   }
 
-  it('a note whose drawn middle is on the board has the page color, though its text guesses a middle off the board', async () => {
+  it('a note whose drawn middle is on the board has the page background, though its text guesses a middle off the board', async () => {
     const note = { kind: 'text', color: 1, size: 20, opacity: 100, bg: true, text: '```\nsum ->\n  x=1\n```', at: [30, 0] }
     const guessed = noteBox(note, DEFAULT_OUTLINE)
     const [drawnMiddle, guessedMiddle] = [await drawnMiddleOf(note), (guessed.top + guessed.bottom) / 2]
@@ -287,7 +287,7 @@ describe('Text Anywhere\'s Tint box with Dark Page on', { concurrency: false }, 
     await textAnywhere.plantNotes(p, [{ ...note, at: [30, edge - (drawnMiddle + guessedMiddle) / 2] }])
     await reloadWith(p, SCRIPTS)
     await pickTextAnywhere(p)
-    const [page, margin] = [await pageColor(p), await colorOf(p, 'var(--dark-page-color)')]
+    const [page, margin] = [await pageBackground(p), await colorOf(p, 'var(--dark-page-color)')]
     assert.notEqual(page, margin, 'the board and its margin differ')
     assert.deepEqual(Object.values(await looks(p)).map(({ fill }) => fill), [page])
     assert.deepEqual(errors, [])

@@ -22,7 +22,7 @@ describe('Text Anywhere\'s nudge and bullets', { concurrency: false }, () => {
   let context, p, errors, noteBox
 
   const saved = () => textAnywhere.saved(p)
-  const savedAt = async (text) => (await saved()).find((item) => item.text === text).at
+  const savedAt = async (text) => (await saved()).find((note) => note.text === text).at
   const cursor = () => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
   // SudokuPad's cell cursor is set under the digit tool, then Text Anywhere is picked again with nothing selected.
   const putCursorAt = async (at) => {
@@ -193,7 +193,7 @@ describe('Text Anywhere\'s nudge and bullets', { concurrency: false }, () => {
     await p.click('#control-undo')
     const back = await settle(async () => (await textAnywhere.texts(p)).includes('N'), true)
     assert.equal(back, true, 'Undo brought the notes back')
-    assert.equal((await saved()).some((item) => item.text === 'N'), true, 'the notes brought back are saved')
+    assert.equal((await saved()).some((note) => note.text === 'N'), true, 'the notes brought back are saved')
   })
 
   it('with nothing selected the arrow keys move the cell cursor', async () => {
