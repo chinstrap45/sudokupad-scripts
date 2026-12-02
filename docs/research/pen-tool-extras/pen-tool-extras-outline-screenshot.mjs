@@ -39,7 +39,7 @@ async function shoot (thickness, outline, dark) {
   await page.evaluate(([d, t, o, dash]) => {
     Framework.setData(d, dash)
     Framework.setData(t[0], t[1])
-    if (o[1]) Framework.setData(o[0], true)
+    Framework.setData(o[0], o[1])
   }, [DASH_KEY, [THICKNESS_KEY, thickness], [OUTLINE_KEY, outline], DASH_LENGTH])
   if (dark) {
     await page.addScriptTag({ content: darkScript })

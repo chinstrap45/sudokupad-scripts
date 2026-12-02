@@ -14,11 +14,11 @@ import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
 const OUTLINE_KEY = 'PenColor_outline'
 const OPACITY_KEY = 'PenColor_opacity'
 const THICKNESS_KEY = 'PenColor_thickness'
-// A line is 5 wide, so its edge is 2.5 units from its middle. The outline is 2 units wide by default (up to 8): 4 units out is outline at the default,
-// 5.5 is past the outline of width 1 (3.5 out, plus its soft edge), 7 is outline only from a width of 5 up, and 14 is clear of every width (the widest, 8, reaches 10.5 and fades out over about 3 units more).
-const OUTLINE_UNITS = 4
-const WIDE_UNITS = 7
-const PAST_NARROW_UNITS = 5.5
+// A line is 5 wide, so its edge is 2.5 units from its middle. The outline is 1 unit wide by default (0.5 to 4): 3 units out is outline at the default,
+// 4.5 is past the outline of width 0.5 (3 out, plus its soft edge), 5.5 is full outline from a width of 3 up and half strength at width 2 (measured: width 2 fades out by 6, widths 3 and 4 by 6.5), and 14 is clear of every width.
+const OUTLINE_UNITS = 3
+const WIDE_UNITS = 5.5
+const PAST_NARROW_UNITS = 4.5
 const CLEAR_UNITS = 14
 const OUTLINE_WIDTH_KEY = 'PenColor_outlinewidth'
 const DASH_KEY = 'PenColor_dash'
@@ -98,7 +98,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
 
   const widthRow = () => editor().locator('[data-row="outlineWidth"]')
 
-  it('is on by default at width 2 with nothing saved: the filter on the pen layer, the filter in the page, the box ticked and white beside the line', async () => {
+  it('is on by default at width 1 with nothing saved: the filter on the pen layer, the filter in the page, the box ticked and white beside the line', async () => {
     assert.equal(await saved(OUTLINE_KEY), null)
     assert.equal(await saved(OUTLINE_WIDTH_KEY), null)
     assert.equal(await layerFilter(), FILTER_ON)
@@ -109,14 +109,14 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await unback()
     await openExtrasEditor(p)
     assert.equal(await outlineBox().isChecked(), true)
-    assert.equal(await widthSlider().inputValue(), '2')
+    assert.equal(await widthSlider().inputValue(), '1')
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
   it('Outline width is a line under the box in the slider column, hidden at once while the box is unticked and back when it is ticked; the slider keeps its value', async () => {
     await openExtrasEditor(p)
     assert.equal(await widthRow().isVisible(), true)
-    await setWidth(6)
+    await setWidth(3)
     const column = (locator) => locator.evaluate((el) => Math.round(el.getBoundingClientRect().x))
     assert.equal(await column(widthSlider()), await column(editor().locator('input[data-setting="thickness"]')), 'in the column of the Line settings sliders')
     assert.equal(await column(widthSlider()), await column(editor().locator('input[data-setting="dash"]')), 'in the column of the Line styles sliders')
@@ -126,7 +126,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.equal(await widthRow().isVisible(), false)
     await outlineBox().check()
     assert.equal(await widthRow().isVisible(), true)
-    assert.equal(await widthSlider().inputValue(), '6')
+    assert.equal(await widthSlider().inputValue(), '3')
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
@@ -142,7 +142,8 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Save')
     assert.equal(await settle(layerFilter, 'none'), 'none')
     assert.equal(await saved(OUTLINE_KEY), false)
-    assert.equal(await brightnessAbove(OUTLINE_UNITS), 0, 'black beside the line with no outline')
+    const beside = await brightnessAbove(OUTLINE_UNITS)
+    assert.equal(beside < 100, true, `no white beside the line with no outline, read ${beside} (the line's own soft edge reads about 80 here, the outline about 140)`)
     await unback()
     await reload()
     assert.equal(await layerFilter(), 'none')
@@ -156,30 +157,38 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.equal(await saved(OUTLINE_KEY), null, 'on is the default and is not kept')
   })
 
-  it('the Outline width slider is 1 to 8 at 2 by default; Cancel leaves the width, Save applies it to the line already drawn and saves it, and Restore defaults then Save puts back 2', async () => {
+  it('the Outline width slider is 0.5 to 4 at 1 by default; Cancel leaves the width, Save applies it to the line already drawn and saves it, and Restore defaults then Save puts back 1', async () => {
     await back()
     await openExtrasEditor(p)
-    assert.deepEqual(await widthSlider().evaluate((el) => [el.min, el.max, el.step, el.value]), ['1', '8', '1', '2'])
-    await setWidth(8)
+    assert.deepEqual(await widthSlider().evaluate((el) => [el.min, el.max, el.step, el.value]), ['0.5', '4', '0.5', '1'])
+    await setWidth(4)
     await closeExtrasEditorWith(p, 'Cancel')
-    assert.equal(await brightnessAbove(WIDE_UNITS), 0, 'Cancel left the width at 2')
+    assert.equal(await brightnessAbove(WIDE_UNITS), 0, 'Cancel left the width at 1')
     await openExtrasEditor(p)
-    assert.equal(await widthSlider().inputValue(), '2', 'the dialog opens at the width in force')
-    await setWidth(8)
+    assert.equal(await widthSlider().inputValue(), '1', 'the dialog opens at the width in force')
+    await setWidth(4)
     await closeExtrasEditorWith(p, 'Save')
-    assert.equal(await saved(OUTLINE_WIDTH_KEY), 8)
-    assert.equal(await settle(() => brightnessAbove(WIDE_UNITS).then((v) => v > 100), true), true, 'white 7 units out at width 8')
-    assert.equal(await brightnessAbove(CLEAR_UNITS), 0, 'black beyond width 8')
+    assert.equal(await saved(OUTLINE_WIDTH_KEY), 4)
+    assert.equal(await settle(() => brightnessAbove(WIDE_UNITS).then((v) => v > 100), true), true, 'white 5.5 units out at width 4')
+    const wideAt4 = await brightnessAbove(WIDE_UNITS)
+    assert.equal(await brightnessAbove(CLEAR_UNITS), 0, 'black beyond width 4')
     await openExtrasEditor(p)
-    await setWidth(1)
+    await setWidth(2)
     await closeExtrasEditorWith(p, 'Save')
-    assert.equal(await settle(() => brightnessAbove(PAST_NARROW_UNITS), 0), 0, 'black 5.5 units out at width 1')
+    assert.equal(await settle(() => brightnessAbove(4).then((v) => v > 100), true), true, 'white 4 units out at width 2, where width 1 reads black')
+    const wideAt2 = await brightnessAbove(WIDE_UNITS)
+    assert.equal(wideAt2 < wideAt4, true, `5.5 units out reads ${wideAt4} at width 4 and ${wideAt2} at width 2: the saved width, not a fixed one, reaches the drawing`)
+    await openExtrasEditor(p)
+    await setWidth(0.5)
+    await closeExtrasEditorWith(p, 'Save')
+    assert.equal(await settle(() => brightnessAbove(PAST_NARROW_UNITS), 0), 0, 'black 4.5 units out at width 0.5')
+    assert.equal(await brightnessAbove(OUTLINE_UNITS) > 100, true, 'width 0.5 still draws: white 3 units out, where no outline reads about 80')
     await openExtrasEditor(p)
     await dialogButton(p, 'Restore defaults').click()
-    assert.equal(await widthSlider().inputValue(), '2')
+    assert.equal(await widthSlider().inputValue(), '1')
     assert.equal(await outlineBox().isChecked(), true)
     await closeExtrasEditorWith(p, 'Cancel')
-    assert.equal(await saved(OUTLINE_WIDTH_KEY), 1, 'Restore defaults waits for Save')
+    assert.equal(await saved(OUTLINE_WIDTH_KEY), 0.5, 'Restore defaults waits for Save')
     await openExtrasEditor(p)
     await dialogButton(p, 'Restore defaults').click()
     await closeExtrasEditorWith(p, 'Save')
@@ -224,15 +233,15 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.deepEqual(hint, { found: true, inPenLayer: false, filters: ['none'] })
   })
 
-  it('Restore defaults then Save turns it on at width 2 and clears the saved values; settings saved without the fields load with it on at width 2', async () => {
-    await read(([k, w]) => { Framework.setData(k, false); Framework.setData(w, 5) }, [OUTLINE_KEY, OUTLINE_WIDTH_KEY])
+  it('Restore defaults then Save turns it on at width 1 and clears the saved values; settings saved without the fields load with it on at width 1', async () => {
+    await read(([k, w]) => { Framework.setData(k, false); Framework.setData(w, 3) }, [OUTLINE_KEY, OUTLINE_WIDTH_KEY])
     await reload()
     assert.equal(await layerFilter(), 'none')
     await openExtrasEditor(p)
     assert.equal(await outlineBox().isChecked(), false)
     await dialogButton(p, 'Restore defaults').click()
     assert.equal(await outlineBox().isChecked(), true)
-    assert.equal(await widthSlider().inputValue(), '2')
+    assert.equal(await widthSlider().inputValue(), '1')
     await closeExtrasEditorWith(p, 'Save')
     assert.equal(await settle(layerFilter, FILTER_ON), FILTER_ON)
     assert.equal(await saved(OUTLINE_KEY), null)
@@ -241,29 +250,28 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await read(([k]) => Framework.setData(k, 9), [THICKNESS_KEY])
     await reload()
     assert.equal(await layerFilter(), FILTER_ON)
-    // A saved width that is not a whole number from 1 to 8 reads as 2.
-    await read(([k]) => Framework.setData(k, 99), [OUTLINE_WIDTH_KEY])
+    // A saved width that is not a half step from 0.5 to 4 reads as 1.
+    await read(([k]) => Framework.setData(k, 5), [OUTLINE_WIDTH_KEY])
     await reload()
     await openExtrasEditor(p)
-    assert.equal(await widthSlider().inputValue(), '2')
+    assert.equal(await widthSlider().inputValue(), '1')
     await closeExtrasEditorWith(p, 'Cancel')
     await clearSaved()
   })
 
-  it('a mark much thinner than the outline still gets the full outline: page 2 dots at Thickness 1 are white 4 and 7 units out at width 8 and 2 units out at width 3', async () => {
+  it('a mark much thinner than the outline still gets the outline: page 2 dots at Thickness 1 are white 3 units out at width 4 (it reaches 4.5 from the middle of a dot) and 2 units out at width 3', async () => {
     // A row no earlier test draws in, so the pixel read sits over the dots alone.
     const DOT_ROW = 3
-    await read(([t, d, o, w, op]) => { Framework.setData(t, 1); Framework.setData(d, 0); Framework.setData(o, true); Framework.setData(w, 8); Framework.setData(op, 100) }, [THICKNESS_KEY, DASH_KEY, OUTLINE_KEY, OUTLINE_WIDTH_KEY, OPACITY_KEY])
+    await read(([t, d, o, w, op]) => { Framework.setData(t, 1); Framework.setData(d, 0); Framework.setData(o, true); Framework.setData(w, 4); Framework.setData(op, 100) }, [THICKNESS_KEY, DASH_KEY, OUTLINE_KEY, OUTLINE_WIDTH_KEY, OPACITY_KEY])
     await reload()
     await drawCenterOnlyLine(DOT_ROW, 1)
     await back()
-    assert.equal(await settle(() => brightnessAbove(OUTLINE_UNITS, DOT_ROW).then((v) => v > 200), true), true, 'white 4 units above the dots at width 8')
-    assert.equal(await brightnessAbove(WIDE_UNITS, DOT_ROW) > 200, true, 'white 7 units above the dots at width 8')
+    assert.equal(await settle(() => brightnessAbove(OUTLINE_UNITS, DOT_ROW).then((v) => v > 200), true), true, 'white 3 units above the dots at width 4')
     await unback()
     await read(([w]) => Framework.setData(w, 3), [OUTLINE_WIDTH_KEY])
     await reload()
     await back()
-    assert.equal(await settle(() => brightnessAbove(OUTLINE_UNITS - 2, DOT_ROW).then((v) => v > 200), true), true, 'white 2 units above the dots at width 3 (a dot edge is 0.5 out, so the outline reaches 3.5 from its middle, and the pixel may sit between two dots 5 units apart)')
+    assert.equal(await settle(() => brightnessAbove(2, DOT_ROW).then((v) => v > 200), true), true, 'white 2 units above the dots at width 3 (a dot edge is 0.5 out, so the outline reaches 3.5 from its middle, and the pixel may sit between two dots 5 units apart)')
     await unback()
     await clearSaved()
   })
