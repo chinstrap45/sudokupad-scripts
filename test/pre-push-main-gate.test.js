@@ -106,14 +106,51 @@ describe('the main-push gate (#1328)', () => {
 })
 
 describe('hooks/install.sh (#1328)', () => {
-  it('copies the gate to <git dir>/hooks/pre-push.foreign, executable, and a rerun replaces it', () => {
-    const run = () => spawnSync('sh', [INSTALL], { cwd: dir, encoding: 'utf8', env: cleanEnv() })
-    const target = path.join(dir, '.git', 'hooks', 'pre-push.foreign')
-    assert.equal(run().status, 0)
-    assert.equal(fs.readFileSync(target, 'utf8'), fs.readFileSync(GATE, 'utf8'))
-    assert.ok(fs.statSync(target).mode & 0o100, 'owner-executable')
-    fs.writeFileSync(target, 'stale')
-    assert.equal(run().status, 0)
-    assert.equal(fs.readFileSync(target, 'utf8'), fs.readFileSync(GATE, 'utf8'))
+  const install = (cwd = dir) => spawnSync('sh', [INSTALL], { cwd, encoding: 'utf8', env: cleanEnv() })
+  const installed = () => path.join(dir, '.git', 'hooks', 'pre-push.foreign')
+
+  // A stand-in for a checkout's tracked gate that reports which one ran and what git handed it.
+  function fakeGate (checkout, name) {
+    fs.mkdirSync(path.join(checkout, 'hooks'))
+    fs.writeFileSync(path.join(checkout, 'hooks', 'pre-push-main-gate.sh'), `#!/bin/sh\necho "${name} $* $(cat)"\nexit 7\n`)
+  }
+  const runInstalled = (cwd, env = {}) => spawnSync(installed(), ['origin', 'url'], { cwd, encoding: 'utf8', input: 'refs\n', env: { ...cleanEnv(), ...env } })
+
+  it('writes an executable two-line <git dir>/hooks/pre-push.foreign, and a rerun replaces it', () => {
+    assert.equal(install().status, 0)
+    const wrapper = fs.readFileSync(installed(), 'utf8')
+    assert.equal(wrapper.trimEnd().split('\n').length, 2)
+    assert.ok(fs.statSync(installed()).mode & 0o100, 'owner-executable')
+    fs.writeFileSync(installed(), 'stale')
+    assert.equal(install().status, 0)
+    assert.equal(fs.readFileSync(installed(), 'utf8'), wrapper)
+  })
+
+  it('installs a wrapper that runs the tracked gate with the hook\'s arguments, stdin and exit status', () => {
+    assert.equal(install().status, 0)
+    fakeGate(dir, 'main')
+    const result = runInstalled(dir)
+    assert.equal(result.stdout, 'main origin url refs\n', result.stderr)
+    assert.equal(result.status, 7)
+  })
+
+  it('runs the pushing checkout\'s own gate from a linked worktree, where git exports GIT_DIR', () => {
+    assert.equal(install().status, 0)
+    fakeGate(dir, 'main')
+    const linked = path.join(dir, 'linked')
+    assert.equal(git('worktree', 'add', '-q', linked).status, 0)
+    fakeGate(linked, 'linked')
+    const result = runInstalled(linked, { GIT_DIR: path.join(dir, '.git', 'worktrees', 'linked') })
+    assert.equal(result.stdout, 'linked origin url refs\n', result.stderr)
+  })
+
+  it('exits non-zero outside a repo and writes nothing', () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'pre-push-outside-'))
+    try {
+      assert.notEqual(install(outside).status, 0)
+      assert.deepEqual(fs.readdirSync(outside), [])
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true })
+    }
   })
 })
