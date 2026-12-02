@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.100
+// @version      0.46.101
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.100'
+  const VERSION = '0.46.101'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -3653,6 +3653,8 @@
     event.stopPropagation()
     const index = resizedIndex()
     if (event.button !== PRIMARY_BUTTON || index === null) return
+    endNudge()
+    pressHeld = true
     const item = readNote(index)
     const element = textBox ? textBox.element : item[NOTE_ELEMENT]
     const unit = textBox || item.fixed ? 1 : boardMap().scale
@@ -4459,6 +4461,12 @@
     saveNotes()
   }
 
+  // A move or a resize holds its notes as they were at the press, so a nudge still running ends there.
+  function endNudge () {
+    stopHold()
+    saveNudge()
+  }
+
   const heldArrows = new Set()
   let holdStart = 0
   let holdShift = false
@@ -4657,6 +4665,7 @@
       const start = indexOfNote(note)
       const shift = event.shiftKey
       if (start !== -1 && !shift && !selected.includes(start)) select([start])
+      if (start !== -1 && !shift) endNudge()
       const move = start === -1 || shift ? null : selected.map((index) => ({ index, item: puzzleNotes[index] }))
       drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null }
       pressHeld = true
@@ -4755,6 +4764,8 @@
         if (!drag && !resizing) pressSizeKey(event.code, sizeDirection)
         return true
       }
+      // A nudge would move or save a note the gesture holds as it was at the press.
+      if ((drag?.move || resizing) && ARROWS[event.key]) return true
       if (selected.length === 0) return false
       if (event.key === 'Escape') select([])
       else if (ARROWS[event.key]) pressArrow(event.key, event.shiftKey)
