@@ -16,7 +16,7 @@ import { ARROW, BUTTON as COLOR_BUTTON, buttonPoint, deleteProfileRow, dragProfi
 import { installAll, puzzleIdFor, openPuzzleId, resumeAfterHistory, startWithTools } from '../puzzles.mjs'
 import { configOptions, DEFAULT_CONFIG } from './configs.mjs'
 import { runFuzz, runScript } from './engine.mjs'
-import { DIGIT_KEYS, DIGITS, KINDS, MARK_BOXES, PROFILE_NAMES, ROW_KEYS, scriptedList, SLIDERS, SWATCH_KEYS } from './actions.mjs'
+import { choiceIn, DIGIT_KEYS, DIGITS, KINDS, MARK_BOXES, PROFILE_NAMES, ROW_KEYS, scriptedList, SLIDERS, SWATCH_KEYS } from './actions.mjs'
 import { readPageState } from './page-state.mjs'
 import { tagSource, trackClosing } from './coverage.mjs'
 import { plantPatch } from './plants.mjs'
@@ -161,6 +161,75 @@ async function openPadMenu (p) {
   await p.locator(PROFILE_MENU).waitFor({ state: 'visible' })
 }
 
+const wrapped = async (locator, n) => {
+  const count = await locator.count()
+  if (count === 0) throw new Error(`the profiles dialog has none of ${locator} to pick`)
+  return locator.nth(n % count)
+}
+const swatchAt = (p, n) => wrapped(p.locator(`${PROFILE_EDITOR} button[data-role=swatch]`), n)
+const digitKey = (p, digit) => p.locator(`${PROFILE_EDITOR} button[data-act=digit][data-digit="${digit}"]`)
+const pickFromPulldown = (role) => async (p, a) => {
+  const select = p.locator(`${PROFILE_EDITOR} select[data-role=${role}]`)
+  await select.selectOption({ index: a % await select.locator('option').count() })
+}
+
+// How each edit of `PROFILE_EDIT_WORDS` (actions.mjs) is made on the open profiles dialog, by its op.
+export const PROFILE_EDITS = {
+  new: async (p) => {
+    const add = p.locator(`${PROFILE_EDITOR} [data-act=new-profile]`)
+    if (await add.isEnabled()) await add.click()
+  },
+  rename: (p, a) => typeProfileName(p, PROFILE_NAMES[a]),
+  delete: async (p, a) => {
+    const rows = p.locator(PROFILE_ROWS)
+    await wrapped(rows, 0)
+    const n = a % await rows.count()
+    if (await p.locator(`${PROFILE_ROWS}:nth-child(${n + 1}) button[data-act=delete]`).isEnabled()) await deleteProfileRow(p, n + 1)
+  },
+  move: async (p, a, b) => {
+    const rows = p.locator(PROFILE_ROWS)
+    await wrapped(rows, 0)
+    const count = await rows.count()
+    await dragProfileRow(p, a % count, b % count)
+  },
+  select: async (p, a) => (await wrapped(p.locator(PROFILE_ROWS), a)).click(ROW_CORNER),
+  paint: async (p, a, b) => {
+    await (await swatchAt(p, b)).click()
+    await digitKey(p, a).click()
+  },
+  'cell profile': pickFromPulldown('cell-profile'),
+  'digit profile': pickFromPulldown('digit-profile'),
+  'swatch key': async (p, a, b) => {
+    const swatch = await swatchAt(p, a)
+    await swatch.focus()
+    await swatch.press(SWATCH_KEYS[b])
+  },
+  'digit key': async (p, a, b) => {
+    await digitKey(p, DIGITS[a]).focus()
+    await p.keyboard.press(DIGIT_KEYS[b])
+  },
+  'row key': async (p, a, b) => {
+    const button = await wrapped(p.locator(`${PROFILE_EDITOR} [data-act=select]`), a)
+    await button.focus()
+    await button.press(ROW_KEYS[b])
+  },
+  'paint drag': async (p, a, b, c) => {
+    await (await swatchAt(p, c)).click()
+    const from = await digitKey(p, DIGITS[a]).boundingBox({ timeout: BOX_TIMEOUT_MS })
+    const to = await digitKey(p, DIGITS[b]).boundingBox({ timeout: BOX_TIMEOUT_MS })
+    if (!from || !to) throw new Error('a digit key is not on the page to drag across')
+    await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await p.mouse.down()
+    await p.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 })
+    await p.mouse.up()
+  },
+  'clear all': async (p) => {
+    const clear = p.locator(`${PROFILE_EDITOR} [data-act=clear]`)
+    if (await clear.isEnabled()) await clear.click()
+  }
+}
+export const profileEditRun = (op) => choiceIn(PROFILE_EDITS, op, 'profile edit')
+
 // Color by Digit's profiles dialog (#814): opens it the way a user finds it, makes each edit of `actions.mjs`'s `profileEdit` on the dialog as it stands (a row, a
 // swatch or an option is counted from 0 and wrapped to how many there are, an edit the dialog's state does not allow, such as a delete of the only profile, is
 // not made), and presses Save or Cancel.
@@ -173,59 +242,7 @@ async function editProfiles (p, edits, save, fromMenu) {
   } else {
     await COLOR_BY_DIGIT_DIALOG.open(p)
   }
-  const wrapped = async (locator, n) => {
-    const count = await locator.count()
-    if (count === 0) throw new Error(`the profiles dialog has none of ${locator} to pick`)
-    return locator.nth(n % count)
-  }
-  const rows = p.locator(PROFILE_ROWS)
-  for (const [op, a, b, c] of edits) {
-    if (op === 'new') {
-      const add = p.locator(`${PROFILE_EDITOR} [data-act=new-profile]`)
-      if (await add.isEnabled()) await add.click()
-    } else if (op === 'rename') {
-      await typeProfileName(p, PROFILE_NAMES[a])
-    } else if (op === 'delete') {
-      await wrapped(rows, 0)
-      const n = a % await rows.count()
-      if (await p.locator(`${PROFILE_ROWS}:nth-child(${n + 1}) button[data-act=delete]`).isEnabled()) await deleteProfileRow(p, n + 1)
-    } else if (op === 'move') {
-      await wrapped(rows, 0)
-      const count = await rows.count()
-      await dragProfileRow(p, a % count, b % count)
-    } else if (op === 'select') {
-      await (await wrapped(rows, a)).click(ROW_CORNER)
-    } else if (op === 'paint') {
-      await (await wrapped(p.locator(`${PROFILE_EDITOR} button[data-role=swatch]`), b)).click()
-      await p.locator(`${PROFILE_EDITOR} button[data-act=digit][data-digit="${a}"]`).click()
-    } else if (op === 'swatch key') {
-      const swatch = await wrapped(p.locator(`${PROFILE_EDITOR} button[data-role=swatch]`), a)
-      await swatch.focus()
-      await swatch.press(SWATCH_KEYS[b])
-    } else if (op === 'digit key') {
-      await p.locator(`${PROFILE_EDITOR} button[data-act=digit][data-digit="${DIGITS[a]}"]`).focus()
-      await p.keyboard.press(DIGIT_KEYS[b])
-    } else if (op === 'row key') {
-      const button = await wrapped(p.locator(`${PROFILE_EDITOR} [data-act=select]`), a)
-      await button.focus()
-      await button.press(ROW_KEYS[b])
-    } else if (op === 'paint drag') {
-      await (await wrapped(p.locator(`${PROFILE_EDITOR} button[data-role=swatch]`), c)).click()
-      const from = await p.locator(`${PROFILE_EDITOR} button[data-act=digit][data-digit="${DIGITS[a]}"]`).boundingBox({ timeout: BOX_TIMEOUT_MS })
-      const to = await p.locator(`${PROFILE_EDITOR} button[data-act=digit][data-digit="${DIGITS[b]}"]`).boundingBox({ timeout: BOX_TIMEOUT_MS })
-      if (!from || !to) throw new Error('a digit key is not on the page to drag across')
-      await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
-      await p.mouse.down()
-      await p.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 })
-      await p.mouse.up()
-    } else if (op === 'clear all') {
-      const clear = p.locator(`${PROFILE_EDITOR} [data-act=clear]`)
-      if (await clear.isEnabled()) await clear.click()
-    } else {
-      const select = p.locator(`${PROFILE_EDITOR} select[data-role=${op === 'cell profile' ? 'cell-profile' : 'digit-profile'}]`)
-      await select.selectOption({ index: a % await select.locator('option').count() })
-    }
-  }
+  for (const [op, ...numbers] of edits) await profileEditRun(op)(p, ...numbers)
   await closeDialogWith(p, save ? 'Save' : 'Cancel', PROFILE_EDITOR)
 }
 

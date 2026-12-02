@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { actionList, MORE_TEXT, NOTE_SLIDERS, SIZE_KEYS, AUTO_RULES_RESIZER_TEXTS, COLOR_BY_DIGIT_TEXTS, DARK_COLORS, DARK_PAGE_TEXTS, ERROR_LOG_SCRIPTS, PEN_TOOL_EXTRAS_TEXTS, TEXT_ANYWHERE_TEXTS, DEFAULT_MAX_COMMANDS, focusFiles, FOCUS_FACTOR, REPLAY_PATH, SETTINGS_KINDS, KIND_GROUPS, KIND_NAMES, KINDS, kindWeights, MARK_BOXES, MAX_PROFILE_EDITS, MAX_PROFILES, ARROW_KEYS, PROFILE_NAMES, ROW_KEYS, SWATCH_KEYS, NOTE_SETTLE_MS, RICH_NOTES, RULES_CORNERS, RULES_DRAG_REACH_PX, RULES_LIMIT_TEXTS, scriptedList, UI_TWEAKS_TEXTS } from './actions.mjs'
+import { actionList, MORE_TEXT, NOTE_SLIDERS, SIZE_KEYS, AUTO_RULES_RESIZER_TEXTS, COLOR_BY_DIGIT_TEXTS, DARK_COLORS, DARK_PAGE_TEXTS, ERROR_LOG_SCRIPTS, PEN_TOOL_EXTRAS_TEXTS, TEXT_ANYWHERE_TEXTS, DEFAULT_MAX_COMMANDS, focusFiles, FOCUS_FACTOR, REPLAY_PATH, SETTINGS_KINDS, KIND_GROUPS, KIND_NAMES, KINDS, kindWeights, MARK_BOXES, MAX_PROFILE_EDITS, MAX_PROFILES, ARROW_KEYS, PROFILE_NAMES, ROW_KEYS, SWATCH_KEYS, NOTE_SETTLE_MS, RICH_NOTES, RULES_CORNERS, RULES_DRAG_REACH_PX, RULES_LIMIT_TEXTS, scriptedList, UI_TWEAKS_TEXTS, PROFILE_EDIT_WORDS } from './actions.mjs'
+import { PROFILE_EDITS, profileEditRun } from './fuzz.mjs'
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 import { FUZZ_PUZZLES, puzzleByName } from './puzzle-set.mjs'
@@ -18,6 +19,20 @@ const sample = (seed, count = 6, puzzles = FUZZ_PUZZLES) => fc.sample(actionList
 // fast-check wraps each generated command (`.cmd`), and prints a list only once it ran, so the steps are read from the commands.
 const actionsOf = (lists) => lists.flatMap((l) => [...l.commands].map((wrapped) => wrapped.cmd))
 const stepsOf = (lists) => actionsOf(lists).map(String)
+// The actions of the lists a seed draws, by kind. Each (seed, count) sample is drawn once, since drawing one takes seconds across the file.
+const drawn = new Map()
+const kindsDrawn = (seed, count) => (kind) => {
+  const key = `${seed} ${count}`
+  if (!drawn.has(key)) drawn.set(key, actionsOf(sample(seed, count)))
+  return drawn.get(key).filter((a) => a.kind === kind)
+}
+// What each script takes is its own reader's say: how many settings its `pastedSettings` takes from `text`, through the upgrade its Paste passes. A refused text is one it takes none from.
+const taken = (script, text) => {
+  try { return Object.keys(script.pastedSettings(text, script.READERS, script.withUpgradedMode ?? script.withNewKeys).values).length } catch (error) {
+    if (!/^the clipboard text is not/.test(error.message)) throw error
+    return 0
+  }
+}
 
 const { THICKNESS, DASH, ARROW_SPACING } = createRequire(import.meta.url)('../../pen-tool-extras.user.js')
 const UI_TWEAKS = createRequire(import.meta.url)('../../ui-tweaks.user.js')
@@ -199,7 +214,7 @@ describe('the action vocabulary', () => {
 
   describe("Color by Digit's profile editor, menu and Restart (#814)", () => {
     const calls = (log, name) => log.filter(([n]) => n === name)
-    const kindOf = (kind) => actionsOf(sample(21, 600)).filter((x) => x.kind === kind)
+    const kindOf = kindsDrawn(21, 600)
     const editorCalls = async (pool = kindOf('profile editor').slice(0, 200)) => {
       const seen = []
       for (const a of pool) seen.push({ step: String(a), call: calls((await runOn(a)).log, 'profileEditor')[0] })
@@ -278,7 +293,7 @@ describe('the action vocabulary', () => {
   describe("Text Anywhere's resize, rectangle select, nudge, clear and rich notes (#815)", () => {
     const calls = (log, name) => log.filter(([n]) => n === name)
     const names = (log) => log.map(([n]) => n)
-    const kindOf = (kind) => actionsOf(sample(31, 800)).filter((x) => x.kind === kind)
+    const kindOf = kindsDrawn(31, 800)
     const NEW_KINDS = ['rich note', 'note resize', 'note wheel', 'note rectangle', 'note nudge', 'clear notes', 'tick check box', 'reopen note']
 
     it('all eight kinds exercise Text Anywhere, are generated, and are ordinary use', () => {
@@ -725,7 +740,7 @@ describe('focusing the actions on a script (#724)', () => {
   describe("Pen Tool Extras' line modes, marks, color editing and presets (#816)", () => {
     const calls = (log, name) => log.filter(([n]) => n === name)
     const names = (log) => log.map(([n]) => n)
-    const kindOf = (kind) => actionsOf(sample(41, 800)).filter((x) => x.kind === kind)
+    const kindOf = kindsDrawn(41, 800)
     const NEW_KINDS = ['pen line mode', 'pen mark', 'pen color edit', 'pen colors dialog']
 
     it('all four kinds exercise Pen Tool Extras, are generated, and are ordinary use', () => {
@@ -815,7 +830,7 @@ describe('focusing the actions on a script (#724)', () => {
 
   describe('the settings dialogs of UI Tweaks and Dark Page (#817)', () => {
     const calls = (log, name) => log.filter(([n]) => n === name)
-    const kindOf = (kind) => actionsOf(sample(41, 800)).filter((x) => x.kind === kind)
+    const kindOf = kindsDrawn(41, 800)
     const NEW_KINDS = { 'ui tweaks dialog': 'ui-tweaks.user.js', 'ui tweaks settings text': 'ui-tweaks.user.js', 'dark page settings text': 'dark-page.user.js', 'dark page defaults': 'dark-page.user.js' }
 
     it('each kind exercises its script, is generated, and is page use', () => {
@@ -850,13 +865,6 @@ describe('focusing the actions on a script (#724)', () => {
       }
     })
 
-    // What each script takes is its own reader's say, so a "valid" text is one its `pastedSettings` takes a setting from, and a refused one is no text it takes any from.
-    const taken = (script, text) => {
-      try { return Object.keys(script.pastedSettings(text, script.READERS, script.withUpgradedMode ?? script.withNewKeys).values).length } catch (error) {
-        if (!/^the clipboard text is not/.test(error.message)) throw error
-        return 0
-      }
-    }
     const SCRIPTS = [['UI Tweaks', UI_TWEAKS, UI_TWEAKS_TEXTS], ['Dark Page', DARK_PAGE, DARK_PAGE_TEXTS]]
 
     it('the texts hold Copy, texts each script takes a setting from, and texts it takes none from', () => {
@@ -920,7 +928,7 @@ describe('focusing the actions on a script (#724)', () => {
 
   describe('the rules box of Auto Rules Resizer (#818)', () => {
     const calls = (log, name) => log.filter(([n]) => n === name)
-    const kindOf = (kind) => actionsOf(sample(41, 800)).filter((x) => x.kind === kind)
+    const kindOf = kindsDrawn(41, 800)
     const NEW_KINDS = ['rules drag', 'rules font', 'rules dialog', 'rules wheel']
     const AUTO = 'auto-rules-resizer.user.js'
 
@@ -1024,11 +1032,35 @@ describe('the edit endings and profile edits (#1377)', () => {
     for (const a of actions) replayed.push([String(a), (await runOn(a)).log])
     assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '463684886bee4cb2e9b2ff9f8200e9ede6c9657a')
   })
+
+  const stepOf = (kind, arg) => scriptedList(puzzleByName('4x4'), [[kind, arg]])[0]
+  // The last number of each is an ending past the kind's table.
+  const UNKNOWN_ENDINGS = { 'pen color edit': [1, 5, 0, 0, 'z'], 'note color edit': [1, 4, 0, 0, 'z'] }
+
+  it('an unknown ending throws, naming the choice, instead of pressing Escape', async () => {
+    for (const [kind, arg] of Object.entries(UNKNOWN_ENDINGS)) {
+      const step = stepOf(kind, arg)
+      const unknown = new RegExp(`no ${kind} ending "${arg[1]}"`)
+      assert.throws(() => String(step), unknown)
+      const target = await fakeTargets().openTarget()
+      await assert.rejects(step.run({ selected: true }, { env: target.env }), unknown)
+      assert.deepEqual(target.log.filter(([name]) => name === 'keyboard.press'), [], `${kind} pressed no key`)
+    }
+  })
+
+  it('an unknown profile edit throws, naming it, in the step\'s words and on the page', () => {
+    assert.throws(() => String(stepOf('profile editor', [[['bogus']], true, false])), /no profile edit "bogus"/)
+    assert.throws(() => profileEditRun('bogus'), /no profile edit "bogus"/)
+  })
+
+  it('every profile edit the words name is one the page can make, and no other', () => {
+    assert.deepEqual(Object.keys(PROFILE_EDITS).sort(), Object.keys(PROFILE_EDIT_WORDS).sort())
+  })
 })
 
 describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#928)', () => {
   const calls = (log, name) => log.filter(([n]) => n === name)
-  const kindOf = (kind) => actionsOf(sample(43, 1500)).filter((x) => x.kind === kind)
+  const kindOf = kindsDrawn(43, 1500)
   const stepOf = (kind, arg) => String(scriptedList(puzzleByName('4x4'), [[kind, arg]])[0])
   const requireScript = (file) => createRequire(import.meta.url)(`../../${file}`)
   // The kinds that only open a dialog and close it, as 'pen settings' does, so a busy start leaves them out.
@@ -1056,13 +1088,6 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     }
   })
 
-  // A "valid" text is one the script's own `pastedSettings` takes a setting from, through the `upgrade` its Paste passes; a refused one is a text it takes none from.
-  const taken = (script, text) => {
-    try { return Object.keys(script.pastedSettings(text, script.READERS).values).length } catch (error) {
-      if (!/^the clipboard text is not/.test(error.message)) throw error
-      return 0
-    }
-  }
   const TEXT_SCRIPTS = [
     ['Color by Digit', 'color-by-digit.user.js', COLOR_BY_DIGIT_TEXTS, 'color by digit'],
     ['Text Anywhere', 'text-anywhere.user.js', TEXT_ANYWHERE_TEXTS, 'text anywhere'],
@@ -1079,6 +1104,12 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
       for (const refused of ['', 'not json', '[]']) assert.ok(pastes.includes(refused), `${name}: ${JSON.stringify(refused)}`)
       assert.ok(pastes.filter((t) => taken(script, t) === 0).length >= 4, `${name}: texts it refuses`)
     }
+  })
+
+  it('a text only the upgrade turns into a setting counts as taken', () => {
+    assert.ok(COLOR_BY_DIGIT_TEXTS.includes('{"ColorByDigit_auto":true}'))
+    assert.equal(taken(requireScript('color-by-digit.user.js'), '{"ColorByDigit_auto":true}'), 1)
+    assert.equal(taken(requireScript('text-anywhere.user.js'), '{"DrawTool_width":3.5}'), 1)
   })
 
   it('the texts reach what the ticket names: a legacy auto mode, a pasted limit of none, a pasted palette and a foreign key', () => {
@@ -1228,7 +1259,7 @@ describe('longer lists and no empty list (#730)', () => {
 describe("Text Anywhere's color hold and note gestures (#930)", () => {
   const calls = (log, name) => log.filter(([n]) => n === name)
   const names = (log) => log.map(([n]) => n)
-  const kindOf = (kind) => actionsOf(sample(41, 800)).filter((x) => x.kind === kind)
+  const kindOf = kindsDrawn(41, 800)
   const NEW_KINDS = ['note color edit', 'note shift drag', 'note drag held still', 'note press lost', 'note resize escape']
 
   it('each kind exercises Text Anywhere, is generated, is ordinary use, and is left out of a busy start', () => {
@@ -1324,7 +1355,7 @@ describe("Text Anywhere's color hold and note gestures (#930)", () => {
 
 describe('Color by Digit: a held button and a conflicting mark (#931)', () => {
   const calls = (log, name) => log.filter(([n]) => n === name)
-  const kindOf = (kind) => actionsOf(sample(51, 1500)).filter((x) => x.kind === kind)
+  const kindOf = kindsDrawn(51, 1500)
 
   it('the hold and the conflict mark exercise Color by Digit, are generated and are ordinary use; the hold is a gesture a busy start leaves out and the mark can sit in one', () => {
     for (const kind of ['color button hold', 'conflict mark']) {
