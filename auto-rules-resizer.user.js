@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.62
+// @version      0.7.63
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.62'
+  const VERSION = '0.7.63'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -155,13 +155,6 @@
       }
       return { value: undefined, unreadable, slot }
     }
-  }
-
-  // Slots fill in order, so the first empty one ends the list.
-  function unreadableSlots (store, key) {
-    const slots = []
-    while (store.getData(slotName(key, slots.length + 1)) !== null) slots.push(slotName(key, slots.length + 1))
-    return slots
   }
 
   // A puzzle's saved data is keyed by its id; one with none of its own (a replay or a pack) is told apart by its page URL.
@@ -1433,32 +1426,6 @@
     })
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
-  }
-
-  // Which Undo SudokuPad gives to a Restart. Its Undo on an empty undo stack loads the board kept from before the last Restart,
-  // `app.preRestartSavedProgress`, which it keeps only when something was entered (docs/research/sudokupad-custom-tool.md § Saving the notes).
-  // A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run, and an Undo that finds
-  // no more than that on it is the Restart's. A reset or a load starts the count again. `wrap` is the caller's guard for the listeners.
-  function trackRestartUndo (app, wrap) {
-    let restartLength = 0
-    const atRestart = () => app.puzzle.undoStack.length <= restartLength
-    // SudokuPad triggers `act` after the action, so what the stack was before an Undo is read off the event before it.
-    let wasAtRestart = false
-    const read = () => { wasAtRestart = atRestart() }
-    const callbacks = []
-    app.on('restarted', wrap(() => queueMicrotask(() => { restartLength = app.puzzle.undoStack.length; read() })))
-    const forgetRestart = wrap(() => { restartLength = 0; read() })
-    for (const event of ['reset', 'progressloaded']) app.puzzle.on(event, forgetRestart)
-    app.puzzle.on('act', wrap((_, action) => {
-      const was = wasAtRestart
-      read()
-      if (action?.type === 'undo' && was) callbacks.forEach((fn) => fn())
-    }))
-    return {
-      loadsBoard: () => atRestart() && app.preRestartSavedProgress !== undefined,
-      // `fn` runs after the Undo that found the stack where the Restart left it, whether or not that Undo loaded a board.
-      onRestartUndo: (fn) => { callbacks.push(fn) }
-    }
   }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>

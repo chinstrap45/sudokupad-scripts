@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.0
+// @version      0.8.1
 // @author       ChinStrap
 // @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.0'
+  const VERSION = '0.8.1'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -67,24 +67,9 @@
   // <lib:bottom-row>
   // Generated from lib/bottom-row.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global SUDOKUPAD_PURPLE */
   const BOTTOM_ROW = '.controls-aux'
   // SudokuPad's own rules make this row wrap and size its buttons in rem under a scale transform, so a cap in rem holds five a row at every window size, whichever script added which button. !important because an inline max-width on the row beats a stylesheet cap.
   const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
-
-  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
-  const MIN_TARGET_PX = 24
-  const ARROW_BOX_PX = 14
-
-  // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`, in SudokuPad's purple.
-  function arrowBoxHtml (label, title) {
-    return '<span data-role="menu" role="button" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
-      'style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + 'px;height:' + ARROW_BOX_PX + 'px;' +
-      `border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
-  }
-
-  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner.
-  const arrowBoxCss = (arrow) => `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`
   /* eslint-enable no-unused-vars */
   // </lib:bottom-row>
   // <lib:color-math>
@@ -261,13 +246,6 @@
       }
       return { value: undefined, unreadable, slot }
     }
-  }
-
-  // Slots fill in order, so the first empty one ends the list.
-  function unreadableSlots (store, key) {
-    const slots = []
-    while (store.getData(slotName(key, slots.length + 1)) !== null) slots.push(slotName(key, slots.length + 1))
-    return slots
   }
 
   // A puzzle's saved data is keyed by its id; one with none of its own (a replay or a pack) is told apart by its page URL.
@@ -507,7 +485,21 @@
   // <lib:arrow-menu>
   // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
+  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
+  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
+  const MIN_TARGET_PX = 24
+  const ARROW_BOX_PX = 14
+
+  // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`, in SudokuPad's purple.
+  function arrowBoxHtml (label, title) {
+    return '<span data-role="menu" role="button" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
+      'style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + 'px;height:' + ARROW_BOX_PX + 'px;' +
+      `border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
+  }
+
+  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner.
+  const arrowBoxCss = (arrow) => `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`
+
   // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
   // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
   const MENU_BOX_CSS = 'position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow-y:auto;box-sizing:border-box;padding:6px;' +
@@ -1411,32 +1403,6 @@
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
   }
-
-  // Which Undo SudokuPad gives to a Restart. Its Undo on an empty undo stack loads the board kept from before the last Restart,
-  // `app.preRestartSavedProgress`, which it keeps only when something was entered (docs/research/sudokupad-custom-tool.md § Saving the notes).
-  // A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run, and an Undo that finds
-  // no more than that on it is the Restart's. A reset or a load starts the count again. `wrap` is the caller's guard for the listeners.
-  function trackRestartUndo (app, wrap) {
-    let restartLength = 0
-    const atRestart = () => app.puzzle.undoStack.length <= restartLength
-    // SudokuPad triggers `act` after the action, so what the stack was before an Undo is read off the event before it.
-    let wasAtRestart = false
-    const read = () => { wasAtRestart = atRestart() }
-    const callbacks = []
-    app.on('restarted', wrap(() => queueMicrotask(() => { restartLength = app.puzzle.undoStack.length; read() })))
-    const forgetRestart = wrap(() => { restartLength = 0; read() })
-    for (const event of ['reset', 'progressloaded']) app.puzzle.on(event, forgetRestart)
-    app.puzzle.on('act', wrap((_, action) => {
-      const was = wasAtRestart
-      read()
-      if (action?.type === 'undo' && was) callbacks.forEach((fn) => fn())
-    }))
-    return {
-      loadsBoard: () => atRestart() && app.preRestartSavedProgress !== undefined,
-      // `fn` runs after the Undo that found the stack where the Restart left it, whether or not that Undo loaded a board.
-      onRestartUndo: (fn) => { callbacks.push(fn) }
-    }
-  }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
   // <lib:panel>
@@ -1975,7 +1941,7 @@
     return '<div class="icon" style="position:relative"><svg viewBox="0 0 64 64" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
       `<g fill="currentColor">${band}</g><g fill="none" stroke="currentColor" stroke-width="2" opacity=".55">${cells}</g>` +
       `<g style="fill:var(${ICON_INK_VAR},${ICON_INK});font:900 12px sans-serif" text-anchor="middle">${across}${down}</g></svg>` +
-      arrowBoxHtml(`${SCRIPT_NAME} menu`, 'Sides and row 1, column 1', SUDOKUPAD_PURPLE) + '</div>'
+      arrowBoxHtml(`${SCRIPT_NAME} menu`, 'Sides and row 1, column 1') + '</div>'
   }
 
   const FEATURES = {
