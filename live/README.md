@@ -32,9 +32,17 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 - a root `*.user.js`: `live/<script name>/*.live.mjs`, and for a SudokuPad script every top-level `live/*.live.mjs`, since most of them load every script;
 - `site/`: `live/site-slideshow.live.mjs`;
 - `package.json` or `node-test.js`, which every live run goes through: `live/startup.live.mjs`, so one live file runs through the changed runner;
-- a file a live file names by a relative path in a string (`./x.mjs`, `../sync-lib.js`, `createRequire(...)('../../x.user.js')`, `new URL('./y.txt', import.meta.url)`) or, from a file in a script's own folder, by a bare script name (`'dark-page.user.js'`: Pen Tool Extras' panel suite loads Dark Page):
-  every live file that reaches it, through the files it loads in turn. A change to `live/session.mjs` or `lib/sudokupad.js` therefore selects nearly everything, and one to `live/board.mjs` most of it.
-  A bare name in a file directly under `live/` (`scripts.mjs`, `all-scripts.mjs`) is not followed: those tables name every script and nearly every suite loads them.
+- a file a live file names by a relative path in a string (`./x.mjs`, `../sync-lib.js`, `createRequire(...)('../../x.user.js')`,
+  `new URL('./y.txt', import.meta.url)`): every live file that reaches it, through the files it loads in turn. A change to
+  `live/session.mjs`, `sync-lib.js` or `lib/sudokupad.js` therefore selects nearly everything, and one to `live/board.mjs` most of it.
+  A bare script name (`'dark-page.user.js'`: Pen Tool Extras' panel suite loads Dark Page) counts as reach only where the test itself
+  names it: in the live file, or in a helper inside its own `live/<script>/` folder (#1356). Shared code (`sync-lib.js`, `lib/`,
+  `live/*.mjs` tables such as `scripts.mjs` and `all-scripts.mjs`, another script's folder) never adds reach by naming a script, since
+  it names every one: a Logic Masters script's change selects its own folder only.
+  A live file that installs every SudokuPad script is also selected by every SudokuPad script's change, and no Logic Masters script's. A helper installs
+  every script when it reads the whole list (`SCRIPT_FILES`, `scriptFiles()`, `SCRIPTS.map((s) => s.file)`, or a module constant holding one) or calls
+  another helper that does (`installAll`, `openWithAllScripts`, `loadScripts`, `reloadWithScripts`, `attack`); a live file installs every script when it
+  calls one, itself or through any file it reaches. A file that only imports another export of such a module (`puzzles.mjs`, `all-scripts.mjs`) does not.
 - `live/scripts.mjs` or `live/all-scripts.mjs` itself: every top-level `live/*.live.mjs`, which load every script through it,
   and no script's folder (#1276). A script's row changes in the same diff as its script, whose own change selects its folder.
   What it gives up: a table change that breaks one script's folder suites while that script is untouched shows in the nightly
