@@ -66,19 +66,55 @@ export function reachOf (liveFiles, read = readOrNull) {
   return reach
 }
 
-// Whether a file's own code installs every SudokuPad script (#1356): it calls `installAll` (live/puzzles.mjs), or hands `SCRIPT_FILES` (live/session.mjs) on or iterates it. An import, a
-// comment, `SCRIPT_FILES` only read as a list of names (`.map`, `.includes`, its own definition) and the body of `installAll` itself are not: a file that only imports another export of
-// puzzles.mjs or session.mjs does not install anything.
-export function installsAll (source) {
-  const code = source.split('\n').filter((line) => !/^\s*(\/\/|import\b)/.test(line)).join('\n')
-  if (/(?<!function )\binstallAll\s*\(/.test(code)) return true
-  return !/\bfunction installAll\b/.test(code) && /\bSCRIPT_FILES\b(?!\s*=[^=]|\.map\b|\.includes\b)/.test(code)
-}
+// Which live files install every SudokuPad script (#1356). Read from the code, not from a list of helper names:
+//   - a helper installs every script when it reads the whole list: `SCRIPT_FILES`, `scriptFiles()`, `SCRIPTS.map((s) => s.file)`, or a module constant bound to one of those
+//     (`const FILES = SCRIPTS.map(...)` in all-scripts.mjs), or when it calls another such helper;
+//   - a live file installs every script when it calls such a helper, in its own file or in any file it reaches.
+// `SCRIPT_FILES.map` and `.includes` only read it as names. A helper's own definition is not a use of it, so a file that merely imports another export of a module that
+// defines one (puzzles.mjs, all-scripts.mjs) installs nothing. Statements are cut at a line that starts in column 0; names are matched across files, a clash is counted.
+const chunksOf = (source) => source.split('\n').filter((line) => !/^\s*\/\//.test(line)).join('\n').split(/^(?=[^\s})\]])/m).filter((chunk) => !/^import\b/.test(chunk))
+const FUNCTION_DEFINITION = /^(?:export\s+)?(?:async\s+)?function\s+(\w+)|^(?:export\s+)?const\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/
+const CONSTANT_DEFINITION = /^(?:export\s+)?const\s+(\w+)\s*=/
+const ALL_SCRIPT_FILES = [/\bSCRIPT_FILES\b(?!\s*=[^=]|\.map\b|\.includes\b)/, /\bscriptFiles\s*\(/, /\bSCRIPTS\s*\.map\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1\.file\b/]
+const functionNameOf = (chunk) => { const m = FUNCTION_DEFINITION.exec(chunk); return m && (m[1] ?? m[2]) }
+const mentions = (chunk, name) => new RegExp(`(?<![\\w.])${name}\\b(?!\\.map\\b|\\.includes\\b)`).test(chunk)
+const calls = (chunk, name) => new RegExp(`(?<![\\w.])(?<!function )${name}\\s*\\(`).test(chunk)
 
-// The live files that install every SudokuPad script, in their own file or through any file they reach: a change to any SudokuPad script selects them.
 export function installersOf (liveFiles, reach, read = readOrNull) {
-  const installs = (file) => /\.m?js$/.test(file) && !file.endsWith('.user.js') && installsAll(read(file) ?? '')
-  return new Set(liveFiles.filter((root) => [...reach.get(root)].some(installs)))
+  const files = new Map()
+  for (const file of new Set(liveFiles.flatMap((root) => [...reach.get(root)]))) {
+    // Only the harness under live/: sync-lib.js defines `scriptFiles()` and is not a helper that installs.
+    if (!/^live\/.*\.mjs$/.test(file)) continue
+    const chunks = chunksOf(read(file) ?? '')
+    // The module constants bound to the whole list, closed over each other, never counted as a use: `export const SCRIPT_FILES = scriptFiles()` is the list itself.
+    const aliases = new Set()
+    const listed = (chunk) => ALL_SCRIPT_FILES.some((re) => re.test(chunk)) || [...aliases].some((name) => mentions(chunk, name))
+    for (let grown = true; grown;) {
+      grown = false
+      for (const chunk of chunks) {
+        const name = functionNameOf(chunk) ? null : CONSTANT_DEFINITION.exec(chunk)?.[1]
+        if (name && !aliases.has(name) && listed(chunk)) { aliases.add(name); grown = true }
+      }
+    }
+    files.set(file, { chunks, aliases, listed })
+  }
+  const helpers = new Set()
+  for (let grown = true; grown;) {
+    grown = false
+    for (const { chunks, listed } of files.values()) {
+      for (const chunk of chunks) {
+        const name = functionNameOf(chunk)
+        if (name && !helpers.has(name) && (listed(chunk) || [...helpers].some((h) => calls(chunk, h)))) { helpers.add(name); grown = true }
+      }
+    }
+  }
+  const installs = ({ chunks, aliases, listed }) => chunks.some((chunk) => {
+    if (functionNameOf(chunk)) return false
+    const constant = CONSTANT_DEFINITION.exec(chunk)?.[1]
+    if (constant && aliases.has(constant)) return false
+    return listed(chunk) || [...helpers].some((h) => calls(chunk, h))
+  })
+  return new Set(liveFiles.filter((root) => [...reach.get(root)].some((file) => files.has(file) && installs(files.get(file)))))
 }
 
 // `scripts`: the root `*.user.js` of the scripts that run on SudokuPad (`scriptFiles()` of `sync-lib.js`).

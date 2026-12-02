@@ -39,9 +39,10 @@ npm run test:live:changed -- [--changed <ref>] [--list]
   names it: in the live file, or in a helper inside its own `live/<script>/` folder (#1356). Shared code (`sync-lib.js`, `lib/`,
   `live/*.mjs` tables such as `scripts.mjs` and `all-scripts.mjs`, another script's folder) never adds reach by naming a script, since
   it names every one: a Logic Masters script's change selects its own folder only.
-  A live file that installs every SudokuPad script, in its own file or through any file it reaches (it calls `installAll` or hands on
-  or iterates `SCRIPT_FILES`; a file that only imports another export of `puzzles.mjs` or `session.mjs` does not), is selected by
-  every SudokuPad script's change, and no Logic Masters script's.
+  A live file that installs every SudokuPad script is also selected by every SudokuPad script's change, and no Logic Masters script's. A helper installs
+  every script when it reads the whole list (`SCRIPT_FILES`, `scriptFiles()`, `SCRIPTS.map((s) => s.file)`, or a module constant holding one) or calls
+  another helper that does (`installAll`, `openWithAllScripts`, `loadScripts`, `reloadWithScripts`, `attack`); a live file installs every script when it
+  calls one, itself or through any file it reaches. A file that only imports another export of such a module (`puzzles.mjs`, `all-scripts.mjs`) does not.
 - `live/scripts.mjs` or `live/all-scripts.mjs` itself: every top-level `live/*.live.mjs`, which load every script through it,
   and no script's folder (#1276). A script's row changes in the same diff as its script, whose own change selects its folder.
   What it gives up: a table change that breaks one script's folder suites while that script is untouched shows in the nightly
