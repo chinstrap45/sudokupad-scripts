@@ -20,7 +20,7 @@ const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.u
 
 const Framework = {}
 const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(['plain', 'sudokupad', 'write-style', 'press-end', 'settings-dialog'], ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework })
-const { editedColorSet } = loadLib(['color-math', 'plain', 'palette', 'color-set'], ['editedColorSet'])
+const { editedColorSet } = loadLib(['color-math', 'oklab', 'plain', 'pen-presets', 'color-set'], ['editedColorSet'])
 const { loadEnveloped } = loadLib(['plain', 'store'], ['loadEnveloped'])
 const { escapeHtml } = loadLib(['plain'], ['escapeHtml'])
 

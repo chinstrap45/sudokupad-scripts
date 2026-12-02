@@ -108,10 +108,11 @@ test('the same load-time read is fine when its module is copied first, and a rea
   assert.deepEqual(syncText(script(`${wrap('needy', '  const use = 1')}\n${eagerBase}`), (name) => lazy[name], libNames).problems, [])
 })
 
-test('the real panel module, copied before plain or sudokupad, is a problem', () => {
-  const order = ['panel', 'plain', 'sudokupad']
-  const problems = syncText(script(order.map((name) => wrap(name, '  const x = 1')).join('\n')), readLib, libNamesOnDisk()).problems
-  assert.deepEqual(problems.map((p) => p.replace(/^lib:panel reads \w+ /, '')), ['when it loads, from lib:plain, which this script copies after it', 'when it loads, from lib:sudokupad, which this script copies after it'])
+test('the real panel and slider-row modules, copied before what they read when they load, are a problem', () => {
+  const problemsOf = (order, module) => syncText(script(order.map((name) => wrap(name, '  const x = 1')).join('\n')), readLib, libNamesOnDisk()).problems
+    .filter((p) => p.startsWith(`lib:${module} reads `)).map((p) => p.replace(/^lib:[\w-]+ reads \w+ /, ''))
+  assert.deepEqual(problemsOf(['panel', 'plain', 'sudokupad', 'slider-row'], 'panel'), ['when it loads, from lib:plain, which this script copies after it'])
+  assert.deepEqual(problemsOf(['slider-row', 'plain', 'sudokupad'], 'slider-row'), ['when it loads, from lib:plain, which this script copies after it', 'when it loads, from lib:sudokupad, which this script copies after it'])
 })
 
 test('a name no lib module defines (a browser global, or one the script defines) is not a dependency', () => {
@@ -119,10 +120,10 @@ test('a name no lib module defines (a browser global, or one the script defines)
   assert.deepEqual(syncText(script(needyBlock), (name) => unrelated[name], libNames).problems, [])
 })
 
-test('the issue\'s case on the real modules: palette without color-math names it', () => {
-  const problems = syncText(script(wrap('palette', '  const x = 1')), readLib, libNamesOnDisk()).problems
-  assert.notEqual(problems.length, 0, 'palette\'s dependency on color-math is found')
-  for (const problem of problems) assert.match(problem, /^lib:palette reads \w+ from lib:color-math, which this script does not copy in$/)
+test('the issue\'s case on the real modules: pen-presets without color-math names it', () => {
+  const problems = syncText(script(wrap('pen-presets', '  const x = 1')), readLib, libNamesOnDisk()).problems
+  assert.notEqual(problems.length, 0, 'pen-presets\' dependency on color-math is found')
+  for (const problem of problems) assert.match(problem, /^lib:pen-presets reads \w+ from lib:(color-math|oklab), which this script does not copy in$/)
 })
 
 test('every form of the global comment is read, and a name with a regex character is matched', () => {

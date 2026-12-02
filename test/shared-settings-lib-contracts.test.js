@@ -13,7 +13,7 @@ const ROOT = join(__dirname, '..')
 const SCRIPTS = ['adjustable-grid-labels', 'auto-rules-resizer', 'color-by-digit', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
 const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(join(ROOT, `${name}.user.js`))]))
 const lib = loadLib(
-  ['plain', 'sudokupad', 'color-math', 'slider-keys', 'panel', 'write-style', 'store', 'settings-table'],
+  ['plain', 'sudokupad', 'color-math', 'slider-keys', 'slider-row', 'write-style', 'store', 'settings-table'],
   ['savedHex', 'onSliderStep', 'sliderRowMarkup', 'writeStyle', 'saveEnveloped', 'sameValue']
 )
 

@@ -30,12 +30,12 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
 
 ## The color block and edit mode
 
-- **The color block** is the part of a dialog that `lib/color-picker.js` draws for Pen Tool Extras, Text Anywhere and Color by
+- **The color block** is the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Color by
   Digit: a pulldown (the presets or the cell color page) above a grid of swatches, three to a row. Text Anywhere's and Pen Tool
   Extras' swatches are color inputs, one per pen or ink color. The block's palette mode, used by Color by Digit, makes them
   buttons.
 - **Edit mode** starts with a hold of 1000 ms on a color button, the delay SudokuPad's color tool uses, which
-  `lib/color-picker.js` turns into edit mode for a script's panel: a color picker sits over each of the nine buttons. A press that slides more than 10 px off the button before the delay is up is no hold. A second
+  `lib/hold-to-edit.js` turns into edit mode for a script's panel: a color picker sits over each of the nine buttons. A press that slides more than 10 px off the button before the delay is up is no hold. A second
   hold, leaving the tool, Escape, a press outside the panel, the window losing focus or a pen page change ends it. SudokuPad's
   color tool has the same state for its cell color buttons.
 

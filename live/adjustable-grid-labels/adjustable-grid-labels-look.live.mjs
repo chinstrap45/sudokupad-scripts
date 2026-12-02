@@ -16,7 +16,7 @@ const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
 
 const SIZE = `${MENU} [data-setting="size"]`
-// The pen panel's thumb: 1.1rem across, ringed in SudokuPad's purple (lib/panel.js).
+// The pen panel's thumb: 1.1rem across, ringed in SudokuPad's purple (lib/slider-row.js).
 const THUMB_REM = 1.1
 const PANEL_PURPLE = 'rgb(106, 27, 154)'
 const COLOR = `${MENU} [data-setting="color"]`

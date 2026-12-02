@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.24
+// @version      0.27.25
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.24'
+  const VERSION = '0.27.25'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1063,9 +1063,6 @@
   /* eslint-disable no-unused-vars */
   const clamp255 = (x) => Math.max(0, Math.min(255, x))
 
-  // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
-  const LIGHTNESS_FACTOR = 0.75
-  const GAMUT_EDGE = 1e-6
   const LIGHT_TEXT = '#dddddd'
   const DARK_TEXT = '#222222'
 
@@ -1114,6 +1111,36 @@
 
   const toHex = (rgb) => '#' + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, '0')).join('')
 
+  function wcagLuminance (rgb) {
+    const [r, g, b] = rgb.map((c) => {
+      const x = c / 255
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+
+  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
+  function contrastRatio (one, other) {
+    const a = wcagLuminance(one) + 0.05
+    const b = wcagLuminance(other) + 0.05
+    return Math.max(a, b) / Math.min(a, b)
+  }
+
+  function textColorFor (background, light = LIGHT_TEXT, dark = DARK_TEXT) {
+    const rgb = parseColor(background)
+    if (!rgb) throw new RangeError(`color-math: ${background} is not a color`)
+    return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:color-math>
+  // <lib:oklab>
+  // Generated from lib/oklab.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global clamp255, toHex */
+  // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
+  const LIGHTNESS_FACTOR = 0.75
+  const GAMUT_EDGE = 1e-6
+
   const toLinear = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }
   const fromLinear = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
 
@@ -1160,107 +1187,11 @@
     const out = fromOklabLinear([target, a * low, b * low])
     return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))))
   }
-
-  function wcagLuminance (rgb) {
-    const [r, g, b] = rgb.map((c) => {
-      const x = c / 255
-      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
-    })
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-  }
-
-  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
-  function contrastRatio (one, other) {
-    const a = wcagLuminance(one) + 0.05
-    const b = wcagLuminance(other) + 0.05
-    return Math.max(a, b) / Math.min(a, b)
-  }
-
-  function textColorFor (background, light = LIGHT_TEXT, dark = DARK_TEXT) {
-    const rgb = parseColor(background)
-    if (!rgb) throw new RangeError(`color-math: ${background} is not a color`)
-    return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark
-  }
   /* eslint-enable no-unused-vars */
-  // </lib:color-math>
+  // </lib:oklab>
   // <lib:palette>
   // Generated from lib/palette.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global parseColor, darkenColor, toOklab */
-  // SudokuPad's own pen colors (tool-pen.css). Color 9 is rgb(-36, -36, -36) there, which clamps to black.
-  const SUDOKUPAD_PEN_COLORS = Object.freeze({
-    1: '#1f8020',
-    2: '#e87cf1',
-    3: '#e49632',
-    4: '#f53a37',
-    5: '#d2be32',
-    6: '#3d99f5',
-    7: '#d6d6d6',
-    8: '#7c7c7c',
-    9: '#000000'
-  })
-  const PEN_COLOR_NUMBERS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9])
-  // The OKLCH chroma under which a darkened color counts as gray: SudokuPad's grays are 0, a tinted dark gray such as rgb(10, 20, 30) is about 0.024, and the
-  // least saturated darkened default colors are above 0.08.
-  const GREY_CHROMA = 0.04
-  const PAGE_PRESETS = ['page-1', 'page-2', 'page-3']
-  const SUDOKUPAD_PRESET = 'sudokupad'
-  const PALETTE_PRESET_LABELS = {
-    'page-1': 'Darker page 1',
-    'page-2': 'Darker page 2',
-    'page-3': 'Darker page 3',
-    [SUDOKUPAD_PRESET]: 'SudokuPad colors'
-  }
-
-  // A color set (lib/color-set.js) without its `fromPreset`.
-  const SUDOKUPAD_SET = Object.freeze({ colors: SUDOKUPAD_PEN_COLORS, preset: SUDOKUPAD_PRESET, missing: Object.freeze([]) })
-
-  // Color N is the color at index N of the page: SudokuPad shows index K on the cell color button with data-key K, so color N lines up with cell color button N.
-  // Of the darkened colors, the darkest one under GREY_CHROMA becomes #000000, so the darkest color is black as in SudokuPad's own set.
-  function darkerPageColors (keys, readCell) {
-    const colors = {}
-    const missing = []
-    const derived = []
-    PEN_COLOR_NUMBERS.forEach((n) => {
-      const rgb = n < keys.length ? parseColor(readCell(keys[n])) : null
-      if (rgb) {
-        colors[n] = darkenColor(rgb)
-        derived.push(n)
-      } else {
-        colors[n] = SUDOKUPAD_PEN_COLORS[n]
-        missing.push(n)
-      }
-    })
-    let darkest = null
-    let darkestLightness = Infinity
-    for (const n of derived) {
-      const [lightness, a, b] = toOklab(parseColor(colors[n]))
-      if (Math.hypot(a, b) < GREY_CHROMA && lightness < darkestLightness) {
-        darkest = n
-        darkestLightness = lightness
-      }
-    }
-    if (darkest) colors[darkest] = '#000000'
-    return { colors, missing }
-  }
-
-  function missingColorsText (missing, fromPreset) {
-    const page = PAGE_PRESETS.indexOf(fromPreset) + 1
-    const list = (missing.length === 1 ? 'pen color ' : 'pen colors ') + missing.join(', ')
-    return `Cell color page ${page} has no usable color at the matching button, so ${list} keep${missing.length === 1 ? 's' : ''} SudokuPad's own.`
-  }
-
-  function paletteOptions (pageCount) {
-    return [...PAGE_PRESETS.slice(0, pageCount), SUDOKUPAD_PRESET]
-  }
-
-  function paletteColors (preset, pages, readCell) {
-    if (preset === SUDOKUPAD_PRESET) return SUDOKUPAD_SET
-    const page = paletteOptions(pages.length).indexOf(preset)
-    if (page === -1) throw new RangeError(`palette: ${preset} is not a preset of this palette`)
-    return { ...darkerPageColors(pages[page], readCell), preset }
-  }
-
   const colorTool = () => Framework.app?.tools?.colour
 
   const BAD_PALETTE = 'SudokuPad\'s color palette has no pages of color keys'
@@ -1287,8 +1218,6 @@
     }
   }
 
-  // What a script with the Darker page presets loses to a bad palette, for paletteNoteHtml.
-  const PRESETS_LEFT_OUT = 'the Darker page presets are left out'
   // A dialog's line for a bad palette: readPalettePages' `note`, then `outcome`, what the script does without the palette's pages. '' with no note.
   const paletteNoteHtml = (note, outcome, className = '') => note ? `<div${className ? ` class="${className}"` : ''} data-role="palette-note">${note}, so ${outcome}.</div>` : ''
 
@@ -1367,23 +1296,15 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:press-end>
-  // <lib:color-picker>
-  // Generated from lib/color-picker.js; edit that file and run node sync-lib.js.
+  // <lib:color-block>
+  // Generated from lib/color-block.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // A script that copies in settings-dialog as well has a second `global` naming DIALOG_PURPLE, which the linter calls a redeclaration.
-  /* global PEN_COLOR_NUMBERS, escapeHtml, DIALOG_PURPLE, PRIMARY_BUTTON, claimPress, dropUntilPressEnds */ // eslint-disable-line no-redeclare
-  // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
-  const HOLD_TO_EDIT_MS = 1000
-  // A press that slides more than this many px off where it began is no longer a hold.
-  const HOLD_TO_EDIT_SLOP_PX = 10
+  /* global escapeHtml, DIALOG_PURPLE */ // eslint-disable-line no-redeclare
   const SWATCH_PX = 34
   const SWATCH_GAP_PX = 4
-  // The pickers over the panel's buttons, in the size SudokuPad's color tool uses for the same job.
-  const PICKER_INPUT_REM = 2.4
+  // The grid's three columns; the hold-to-edit pickers (lib/hold-to-edit.js) sit over the panel's buttons in the same three.
   const PICKER_COLUMNS = 3
-  // The pickers are rare enough to fade in; ending edit mode takes them away at once, with no fade out.
-  const PICKER_ENTRY_SCALE = 0.95
-  const PICKER_ENTRY_MS = 150
   // Percent-encoded; its inner quotes are single, so the url("...") wrapper's double quotes hold it.
   const CHOICE_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`
 
@@ -1436,123 +1357,8 @@
       `${at('swatch')}::-moz-color-swatch { border: none; border-radius: 5px; }`
     ].join('\n')
   }
-
-  // A picker is out of the flow, so it takes no cell from the buttons the panel places itself.
-  function pickerCss (prefix, tool) {
-    const panel = `.tool-${tool} .controls-input`
-    const picker = (n) => `${panel} .${prefix}picker[data-key="${n}"]`
-    const rows = PEN_COLOR_NUMBERS.length / PICKER_COLUMNS
-    return [
-      `.${prefix}editing .controls-input button[data-key]::after { opacity: 0; }`,
-      // The button held to open edit mode is still pressed, and the panel's press shrink (lib/panel.js) would leave it a different size from the rest.
-      `.tool-${tool}.${prefix}editing .controls-input button[data-key]:active { transform: none; transition: none; }`,
-      `.${prefix}editing .${prefix}picker { position: absolute; inset: 0; z-index: 10; animation: ${prefix}picker-in ${PICKER_ENTRY_MS}ms ease-out; }`,
-      `@keyframes ${prefix}picker-in { from { opacity: 0; transform: scale(${PICKER_ENTRY_SCALE}); } }`,
-      `@media (prefers-reduced-motion: reduce) { .${prefix}editing .${prefix}picker { animation: none; } }`,
-      `.${prefix}editing .${prefix}picker input { position: absolute; inset: 0; margin: auto; width: ${PICKER_INPUT_REM}rem; height: ${PICKER_INPUT_REM}rem; padding: 0; pointer-events: all; }`,
-      ...PEN_COLOR_NUMBERS.map((n) => `${picker(n)} { grid-row: ${Math.ceil(n / PICKER_COLUMNS)} / span 1; grid-column: ${(n - 1) % PICKER_COLUMNS + 1} / span 1; }`),
-      // SudokuPad's Keypad Flipped swaps the first and third rows of buttons, so each picker follows its button.
-      ...[[[1, 2, 3], rows], [[7, 8, 9], 1]].flatMap(([keys, row]) => keys.map((n) => `.setting-flipkeypad ${picker(n)} { grid-row: ${row} / span 1; }`))
-    ].join('\n')
-  }
-
-  function refreshPickers (prefix, colorOf) {
-    document.querySelectorAll(`.${prefix}picker input`).forEach((input) => { input.value = colorOf(input.dataset.key) })
-  }
-
-  function installHoldToEdit ({ prefix, tool, colorOf, save, guard = (toggle) => toggle() }) {
-    const toolClass = `tool-${tool}`
-    const editing = `${prefix}editing`
-    const pickerClass = `${prefix}picker`
-    // A right-click hold ends over a picker in edit mode, and Windows opens the context menu on release, so it is suppressed over the pickers as well as the buttons.
-    const targets = `.${toolClass} .controls-input button[data-key], .${toolClass} .${pickerClass} input`
-    // SudokuPad keeps one panel element and swaps its `tool-<name>` class for the next tool's, so a class watcher ends edit mode when the panel stops being this tool's.
-    let leaveWatch = null
-    let editPanel = null
-    let releasePress = null
-
-    function exit () {
-      releasePress?.()
-      releasePress = null
-      if (leaveWatch) leaveWatch.disconnect()
-      leaveWatch = null
-      editPanel.classList.remove(editing)
-      editPanel.querySelectorAll(`.${pickerClass}`).forEach((el) => el.remove())
-      editPanel = null
-    }
-
-    const endEditMode = () => { if (editPanel) exit() }
-
-    function enter (panel) {
-      // Every button is found before anything changes, so a missing one leaves no half edit mode.
-      const buttons = PEN_COLOR_NUMBERS.map((n) => {
-        const button = panel.querySelector(`.controls-input button[data-key="${n}"]`)
-        if (!button) throw new Error(`${prefix}color-picker: the ${tool} tool has no button for color ${n}`)
-        return button
-      })
-      panel.classList.add(editing)
-      editPanel = panel
-      releasePress = claimPress()
-      buttons.forEach((button, i) => {
-        const n = PEN_COLOR_NUMBERS[i]
-        button.insertAdjacentHTML('beforebegin', `<div class="${pickerClass}" data-key="${n}"><input type="color" data-key="${n}" value="${escapeHtml(colorOf(String(n)))}"></div>`)
-      })
-      leaveWatch = new window.MutationObserver(() => {
-        if (!panel.classList.contains(toolClass)) exit()
-      })
-      leaveWatch.observe(panel, { attributes: true, attributeFilter: ['class'] })
-    }
-
-    let timer
-    let holdDone = false
-    let pressAt = null
-    const cancel = () => { clearTimeout(timer); timer = undefined; pressAt = null }
-    // Pointer events carry a mouse button of either kind.
-    document.addEventListener('pointerdown', (event) => {
-      cancel()
-      holdDone = false
-      if (editPanel && !editPanel.contains(event.target)) {
-        event.preventDefault()
-        event.stopImmediatePropagation()
-        // The press only ends edit mode, so the click it ends with is dropped as well.
-        if (event.button === PRIMARY_BUTTON) dropUntilPressEnds(['click'], document)
-        endEditMode()
-        return
-      }
-      const target = event.target.closest(targets)
-      if (!target) return
-      const panel = target.closest(`.${toolClass}`)
-      pressAt = { x: event.clientX, y: event.clientY }
-      timer = setTimeout(() => {
-        timer = undefined
-        holdDone = true
-        if (!panel.classList.contains(toolClass)) return
-        guard(() => panel.classList.contains(editing) ? exit() : enter(panel))
-      }, HOLD_TO_EDIT_MS)
-    }, true)
-    window.addEventListener('pointermove', (event) => {
-      if (pressAt && Math.hypot(event.clientX - pressAt.x, event.clientY - pressAt.y) > HOLD_TO_EDIT_SLOP_PX) cancel()
-    }, true)
-    window.addEventListener('pointerup', cancel, true)
-    window.addEventListener('pointercancel', cancel, true)
-    // The browser's menu would open over the picker during a right-click hold: when the press is still going (Linux opens it on press),
-    // or after the hold has run its course (Windows opens it on release, over the picker that appeared under the pointer).
-    // A quick right-click on a button, released before the delay, keeps its menu on Windows.
-    document.addEventListener('contextmenu', (event) => {
-      if ((timer !== undefined || holdDone) && event.target.closest(targets)) event.preventDefault()
-    }, true)
-    window.addEventListener('keydown', (event) => guard(() => {
-      if (event.code === 'Escape' || event.key === 'Escape') endEditMode()
-    }), true)
-    window.addEventListener('blur', () => guard(endEditMode))
-    document.addEventListener('input', (event) => {
-      const input = event.target
-      if (input.matches(`.${pickerClass} input`)) save(input.dataset.key, input.value)
-    })
-    return { endEditMode }
-  }
   /* eslint-enable no-unused-vars */
-  // </lib:color-picker>
+  // </lib:color-block>
 
   // An entered digit's text element carries no digit attribute, so the script adds this one.
   const DIGIT_ATTR = 'data-color-by-digit'
