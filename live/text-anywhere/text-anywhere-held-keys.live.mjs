@@ -76,6 +76,9 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
       await heldDrag(await from(), async () => {
         await p.keyboard.press('Control+y')
         assert.equal(await undoDepth(p), depth, 'Ctrl+Y added no step')
+        // Ctrl's switch to Centre ended the selection, so the next move ends the gesture with the button still down: the press is held all the same.
+        await p.mouse.move(...await gridPoint(p, NOTE_AT), { steps: 4 })
+        await textAnywhere.frames(p)
         await p.keyboard.press('Control+z')
         assert.equal(await undoDepth(p), depth, 'Ctrl+Z took no step')
       })
