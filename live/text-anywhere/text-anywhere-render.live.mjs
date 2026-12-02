@@ -81,7 +81,7 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
   // function into the page, so `look` goes as its source.
   const movesInOneTask = (points, buttons, look, arg) => read(async ([all, held, lookSource, lookArg]) => {
     // eslint-disable-next-line no-new-func
-    const lookAt = new Function(`return (${lookSource})()`)
+    const lookAt = new Function('arg', `return (${lookSource})(arg)`)
     for (const point of all) window.__move(point, held)
     const straightAfter = lookAt(lookArg)
     await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
