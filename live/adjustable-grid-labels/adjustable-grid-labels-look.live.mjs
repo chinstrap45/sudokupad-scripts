@@ -4,14 +4,12 @@
 // and a failure in the section costing the menu only.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectWarnings } from '../page.mjs'
 import { gridPoint } from '../board.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { BUTTON, DIALOG, LABELS, MENU, openMenu, SETTING_KEYS as KEYS } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, FILE, fontSize, LABELS, MENU, open, openMenu, savedKeys, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
-const FILE = 'adjustable-grid-labels.user.js'
 const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
 
@@ -20,9 +18,7 @@ const SIZE = `${MENU} [data-setting="size"]`
 const THUMB_REM = 1.1
 const PANEL_PURPLE = 'rgb(106, 27, 154)'
 const COLOR = `${MENU} [data-setting="color"]`
-const fontSize = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize)
 const fill = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fill)
-const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), KEYS)
 // Each wrote value of the saved store, counted from here.
 const countWrites = (p) => p.evaluate(() => {
   window.__writes = []
@@ -39,18 +35,8 @@ const step = (p, selector, value) => p.locator(selector).evaluate((input, v) => 
 describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => {
   let context, p, errors
 
-  beforeEach(async () => {
-    ;({ context, p, errors } = await openWith(browser(), [FILE]))
-    await p.locator(LABELS).first().waitFor({ state: 'attached' })
-    await p.locator(BUTTON).waitFor({ state: 'visible' })
-  })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  afterEach(() => closeClean({ context, errors }))
 
   it('the menu has one nameless row of swatch, Size slider and readout between Sides and Row 1, column 1, with no Default color and no Bold', async () => {
     await openMenu(p)
@@ -287,13 +273,12 @@ describe('Adjustable Grid Labels with a failing Look section', () => {
   it('a throw on a Size step turns the button off with a skip line, and the labels still draw', async () => {
     const skip = /^adjustable-grid-labels: button skipped because SudokuPad changed:/
     const code = scriptSource(FILE).replace('function previewSettings (next) {', 'function previewSettings (next) {\n    if (next.size !== 100) throw new Error(\'planted\')')
-    const warned = []
-    const { context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+    const { context, p, errors, oneSkip } = await withPlant(browser(), code, skip)
     try {
       await p.locator(BUTTON).waitFor({ state: 'visible' })
       await openMenu(p)
       await step(p, SIZE, 120)
-      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      await oneSkip()
       assert.equal(await p.locator(BUTTON).count(), 0)
       assert.deepEqual(errors, [])
       assert.equal(await p.locator(LABELS).count(), 36)

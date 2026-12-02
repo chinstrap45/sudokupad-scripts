@@ -1,7 +1,7 @@
 // The throw comes before the mode step, which runs under guards that swallow a throw, so the mode restore has no failing step to witness it.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { EDITOR, MODE_KEY, openSession, PROFILES_KEY, savedProfiles, SEED, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { EDITOR, MODE_KEY, openSession, PROFILES_KEY, savedProfiles, PLANTED_PROFILES, openEditorOn } from './color-by-digit-fixtures.mjs'
 import { dialogButton, savedValue } from '../settings.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
@@ -13,7 +13,7 @@ const browser = useBrowser()
 describe('Color by Digit\'s Save is all-or-nothing', { concurrency: false }, () => {
   let context, p
   before(async () => {
-    ;({ context, p } = await openSession(browser(), script, { saved: savedProfiles(SEED) }))
+    ;({ context, p } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES) }))
   })
   after(async () => { await context.close() })
 

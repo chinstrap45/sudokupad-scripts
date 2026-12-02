@@ -44,7 +44,7 @@ async function showRules (p, puzzle) {
   }, rules)
 }
 
-// Each slider `actions.mjs` names: its selector, whether the pen tool or Text Anywhere's tool shows it, and for a pen slider the key of the Show boxes that can hide it. Pen Tool Extras' ids are typed out, as the live tests type them.
+// Each slider `actions.mjs` names: its selector, whether the pen tool or Text Anywhere's tool shows it, and for a pen slider the key of the slider box that can hide it. Pen Tool Extras' ids are typed out, as the live tests type them.
 const SLIDER_SELECTORS = {
   'pen thickness': { selector: '#pen-tool-extras-thickness', tool: 'pen', shown: 'thickness' },
   'pen opacity': { selector: '#pen-tool-extras-opacity', tool: 'pen', shown: 'opacity' },
@@ -277,7 +277,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     // A note blocks clicks only while its tool is current, so a button it covers shows only now.
     await clearControls()
   }
-  // Pen Tool Extras saves the Show boxes a player unticked as `false` under their key, and nothing while both are ticked.
+  // Pen Tool Extras saves the slider boxes a player unticked as `false` under their key, and nothing while both are ticked.
   const sliderHidden = (name) => p.evaluate(([key]) => Framework.getData('PenColor_sliders')?.[key] === false, [SLIDER_SELECTORS[name].shown])
   // Picking the tool again ends a selection, so a caller that has chosen a note keeps the tool it has.
   const keepNotes = async () => {
@@ -568,7 +568,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       await animationsDone(p.locator(EXTRAS_EDITOR))
       await closeExtrasEditorWith(p, save ? 'Save' : 'Cancel')
     },
-    async penShowBoxes ({ thickness, opacity }, save) {
+    async penSliderBoxes ({ thickness, opacity }, save) {
       await openExtrasEditor(p)
       await p.locator(`${EXTRAS_EDITOR} input[data-box="show.thickness"]`).setChecked(thickness)
       await p.locator(`${EXTRAS_EDITOR} input[data-box="show.opacity"]`).setChecked(opacity)

@@ -12,10 +12,9 @@ import { assertSliderDragEndsOnHotkey } from '../slider.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from '../all-scripts.mjs'
 import { middleOf } from '../input.mjs'
 
-const { HANDLES, KEYPAD, NOT_NOTES, OPACITY_KEY, OPACITY_SLIDER, PICKER, SIZE_SLIDER, TEXTS, TEXT_BOX, WIDTH_KEY } = textAnywhere
+const { HANDLES, KEYPAD, NOT_NOTES, OPACITY_KEY, OPACITY_SLIDER, PICKER, SELECTION_RECTANGLE, SIZE_SLIDER, TEXT_BOX, TEXTS, WIDTH_KEY } = textAnywhere
 const { HOLD_TO_EDIT_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
 const COLOR_BUTTON = `${KEYPAD} button[data-key="4"]`
-const RECTANGLE = '#text-anywhere-layer .text-anywhere-selection-rectangle'
 // In cells from the grid's top left: the note's start, a drag's end (a move by BY) and a cell clear of both.
 const NOTE_AT = [4.5, 4.5]
 const BY = [1, 2]
@@ -68,7 +67,7 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.deepEqual(await settle(() => textAnywhere.texts(p), texts), texts, `${why}: the drawn notes`)
     assert.equal((await noteItems()).length, texts.length, `${why}: one saved note for each drawn note`)
     assert.equal(await p.locator(NOT_NOTES).count(), 0, `${why}: nothing but notes is drawn`)
-    assert.equal(await p.locator(RECTANGLE).count(), 0, `${why}: no selection rectangle is left`)
+    assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 0, `${why}: no selection rectangle is left`)
     assert.equal(await p.locator(TEXT_BOX).count(), 0, `${why}: no text box is open`)
     const placed = await noteBox()
     assert.equal(placed.inWindow && !placed.overControls, true, `${why}: the note is inside the window and clear of the controls: ${JSON.stringify(placed)}`)
@@ -237,11 +236,11 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, [6.5, 6.5]), { steps: 8 })
     await textAnywhere.frames(p)
-    assert.equal(await p.locator(RECTANGLE).count(), 1, 'the drag draws its rectangle')
+    assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 1, 'the drag draws its rectangle')
     await p.keyboard.press(OTHER_TOOL_KEY)
     await textAnywhere.frames(p)
     assert.equal(await tool(), OTHER_TOOL, 'the hotkey switched the tool')
-    assert.equal(await p.locator(RECTANGLE).count(), 0, 'the rectangle is gone')
+    assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 0, 'the rectangle is gone')
     await p.mouse.up()
     await textAnywhere.frames(p)
     assert.equal(await tool(), OTHER_TOOL, 'the release kept the new tool')

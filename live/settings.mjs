@@ -40,7 +40,7 @@ export async function closeDialogWith (p, text, editorSel) {
 // What a script saved under `key` through SudokuPad's own store, or null when nothing is.
 export const savedValue = (p, key) => p.evaluate((k) => Framework.getData(k) ?? null, key)
 
-// The state a script saved inside the `{ v, data }` envelope, or a value seeded in the shape saved before the envelope.
+// The state a script saved inside the `{ v, data }` envelope, or a value planted in the shape saved before the envelope.
 export const savedState = (saved) => (saved !== null && Object.hasOwn(saved, 'data') ? saved.data : saved)
 
 export const STATUS = '.dialog [data-role="settings-status"]'

@@ -1,8 +1,13 @@
-// What the Adjustable Grid Labels suites share: the puzzles with an outer ring, and the labels read off the page by side.
+// What the Adjustable Grid Labels suites share: opening and closing a page, a planted failure, the menu, the saved keys, the puzzles with an outer ring,
+// and the labels read off the page by side.
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 /* global Framework */
 import { createRequire } from 'node:module'
+import assert from 'node:assert/strict'
+import { collectWarnings } from '../page.mjs'
 import { puzzleData } from '../puzzles.mjs'
+import { openWith } from '../session.mjs'
+import { settle } from '../settle.mjs'
 import { GRID_LABELS, GRID_LABELS_BUTTON, GRID_LABELS_DIALOG, GRID_LABELS_MENU, SUDOKUPAD_LABELS } from '../scripts.mjs'
 
 export const { GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, RANGE_PREFIX, SETTING_KEYS } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
@@ -15,6 +20,40 @@ export const openMenu = async (p) => {
   await p.locator(`${GRID_LABELS_BUTTON} [data-role="menu"]`).click()
   await p.locator(GRID_LABELS_MENU).waitFor({ state: 'visible' })
 }
+
+export const FILE = 'adjustable-grid-labels.user.js'
+
+// Opens SudokuPad with the script injected and returns `{ context, p, errors }` once its labels are drawn and its button shows.
+export async function open (browser) {
+  const opened = await openWith(browser, [FILE])
+  await opened.p.locator(GRID_LABELS).first().waitFor({ state: 'attached' })
+  await opened.p.locator(GRID_LABELS_BUTTON).waitFor({ state: 'visible' })
+  return opened
+}
+
+// What each test ends with: no page error or skip line, and the context closed either way.
+export async function closeClean ({ context, errors }) {
+  try {
+    assert.deepEqual(errors, [], 'no page error or skip line')
+  } finally {
+    await context?.close()
+  }
+}
+
+// Opens SudokuPad with `code`, the script's text with a failure planted that makes it log `skip`. `warned` collects the script's warnings, and
+// `oneSkip()` asserts one `skip` line among them.
+export async function withPlant (browser, code, skip) {
+  const warned = []
+  const opened = await openWith(browser, [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+  const oneSkip = async () => assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+  return { ...opened, warned, oneSkip }
+}
+
+// The keys of the script's settings that hold a saved value.
+export const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), Object.values(SETTING_KEYS))
+
+// The computed font size of the first label.
+export const fontSize = (p) => p.locator(GRID_LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize)
 
 // An 11x11 whose regions cover only the inner 9x9, a ring of cells around a sudoku.
 const ringRegions = () => [1, 4, 7].flatMap((r0) => [1, 4, 7].map((c0) => [0, 1, 2].flatMap((dr) => [0, 1, 2].map((dc) => [r0 + dr, c0 + dc]))))

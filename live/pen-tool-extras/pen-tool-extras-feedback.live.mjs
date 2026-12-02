@@ -9,6 +9,7 @@ import { gridPoint, undoAll, undoDepth } from '../board.mjs'
 import { drag, penEntries, selectPenOnPage } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
+import { decode } from '../pixels.mjs'
 
 const KEYS = ['PenColor_pen', 'PenColor_colors', 'PenColor_thickness', 'PenColor_opacity', 'ToolPen_color', 'PenColor_middleerase']
 const HEADS = '.pen-tool-extras-hint-arrows'
@@ -30,28 +31,10 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   const NOT_DIMMED = { copies: 0, under1: 0 }
   const pixelAt = async (x, y) => {
     const png = await p.screenshot({ clip: { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 } })
-    const color = await reader.evaluate(async (b64) => {
-      const img = new window.Image()
-      img.src = 'data:image/png;base64,' + b64
-      await img.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = 1
-      canvas.height = 1
-      const ctx = canvas.getContext('2d')
-      ctx.drawImage(img, 0, 0)
-      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)]
-    }, png.toString('base64'))
+    const color = [...(await decode(reader, png)).data.subarray(0, 3)]
     await p.bringToFront() // the second page took the focus, and a drag on this one then draws nothing
     return color
   }
-  // A white rectangle under the pen layer: the page behind the board is transparent in the screenshot, so a stroke drawn under 1 opacity would read black over it.
-  const back = () => read(() => {
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-    rect.id = 'live-backing'
-    for (const [name, value] of [['x', -100], ['y', -100], ['width', 1000], ['height', 1000], ['fill', '#fff']]) rect.setAttribute(name, value)
-    document.querySelector('#cell-pen').before(rect)
-  })
-  const unback = () => read(() => document.getElementById('live-backing')?.remove())
   const sameColor = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2)
 
   before(async () => {
@@ -220,7 +203,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       await selectPenOnPage(p, 3, 3)
       await holdDrag([[2.5, 2.5], [2.5, 4.5]])
       await settle(async () => (await hint()) !== null && (await hint()).headsD !== null, true)
-      await back()
+      await extras.back(p, '#fff')
       const [x, y] = await read((heads) => {
         const el = document.querySelector(heads)
         const nums = el.getAttribute('d').match(/M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)Z/).slice(1).map(Number)
@@ -235,7 +218,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       const lineOnly = await pixelAt(x, y)
       assert.ok(sameColor(withHeads, lineOnly), `an arrowhead over the line ${withHeads} matches the line alone ${lineOnly}`)
       await p.mouse.up()
-      await unback()
+      await extras.unback(p)
       await undoAll(p)
       await p.mouse.click(5, 5)
     })

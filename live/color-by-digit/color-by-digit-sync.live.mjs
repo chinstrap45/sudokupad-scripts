@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { allFillsOn, BUTTON, DEFAULT_FILL, EDITOR, group, MENU, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, modeTick, modeTo, pressTo, ROW_CORNER, savedProfiles, shadeReaders, watch, reloadSession, openEditorOn, openMenuOn, tools as pageTools } from './color-by-digit-fixtures.mjs'
-import { colorCell, selectCell, undoDepth } from '../board.mjs'
+import { colorCell, enter, undoDepth } from '../board.mjs'
 import { closeDialogWith } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -31,7 +31,6 @@ const tools = (p) => {
   const cells = () => read(() => [[0, 0], [1, 0]].map(([r, c]) => [...(Framework.app.grid.getCell(r, c).colours || [])]))
   const icon = () => p.$$eval(`${BUTTON} svg text`, (es) => es.map((e) => e.textContent))
   const shownCircles = () => read((sel) => [...document.querySelectorAll(sel + ' circle')].filter((c) => window.getComputedStyle(c.parentNode).display !== 'none').length, CIRCLES)
-  const enter = async (r, c, digit) => { await selectCell(p, r, c); await p.keyboard.press(digit) }
   const redo = () => p.click('#control-redo')
   const closeMenu = async () => {
     await p.keyboard.press('Escape')
@@ -56,7 +55,7 @@ const tools = (p) => {
     await p.selectOption(DIGIT_SELECT, value)
     assert.equal(await settle(() => p.locator(DIGIT_SELECT).inputValue(), value), value)
   }
-  return { read, label, cells, coloredCount, getState, icon, shownCircles, enter, undo, redo, menu, pick, save, chooseDigit }
+  return { read, label, cells, coloredCount, getState, icon, shownCircles, undo, redo, menu, pick, save, chooseDigit }
 }
 
 describe('the digit profile unsynced, saved synced in Both, injected after Start Puzzle', { concurrency: false }, () => {
@@ -68,7 +67,7 @@ describe('the digit profile unsynced, saved synced in Both, injected after Start
     ;({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles({ profiles: TWO, active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Both } }))
     t = tools(p)
     for (const key of ['1', '2', '4']) SHADE[key] = await shadeOn(p, key)
-    await t.enter(0, 2, '4')
+    await enter(p, 0, 2, '4')
   })
   after(async () => { await context.close() })
 
@@ -124,7 +123,7 @@ describe('the digit profile unsynced, saved synced in Both, injected after Start
     await colorCell(p, [4, 4], '4')
     await colorCell(p, [0, 0], '4')
     assert.deepEqual(await settle(handColors, [['4'], []]), [['4'], []])
-    await t.enter(2, 0, '7')
+    await enter(p, 2, 0, '7')
     assert.equal(await settle(() => valueAt(2, 0), '7'), '7')
     await t.undo()
     assert.equal(await settle(() => valueAt(2, 0), ''), '')
@@ -194,7 +193,7 @@ describe('the dialog\'s Cell and Digit pulldowns, saved synced in Both, injected
     ;({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles({ profiles: TWO, active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Both } }))
     t = tools(p)
     for (const key of ['1', '2', '4']) SHADE[key] = await shadeOn(p, key)
-    await t.enter(0, 2, '4')
+    await enter(p, 0, 2, '4')
   })
   after(async () => { await context.close() })
 
@@ -257,10 +256,10 @@ describe('the Digit tick off and back, saved unsynced in Both, injected after St
     ;({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles({ profiles: TWO, active: 0, digitActive: 1 }), [MODE_STORAGE_KEY]: SAVED_MODE.Both } }))
     t = tools(p)
     for (const key of ['1', '2']) SHADE[key] = await shadeOn(p, key)
-    await t.enter(0, 2, '4')
+    await enter(p, 0, 2, '4')
     // A corner 5 beside the given 5 in row 1: a mark in SudokuPad's conflict state.
     await p.click('#control-corner')
-    await t.enter(0, 5, '5')
+    await enter(p, 0, 5, '5')
     await p.click('#control-normal')
   })
   after(async () => { await context.close() })

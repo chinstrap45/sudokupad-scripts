@@ -23,6 +23,14 @@ export function publishedSource (file) {
 
 export { scriptSource }
 
+// Text to run ahead of a script: it hides SudokuPad's `owner.name` from the script's own startup check and puts it back after, so SudokuPad's own code still runs.
+export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
+  const owner = ${owner}
+  const original = owner.${name}
+  owner[${JSON.stringify(name)}] = undefined
+  Framework.getApp().then(() => { owner[${JSON.stringify(name)}] = original })
+});\n`
+
 // Launches one Chromium before the file's tests and closes it after them; call it at the top of a test file. Returns a
 // function that gives the browser, since it exists only once the tests start. `launchOptions` go to Playwright's launch.
 export function useBrowser (launchOptions) {

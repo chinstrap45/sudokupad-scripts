@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { allFillsOn, ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonBoxesOn, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_WORD_STORAGE_KEY, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, SEED, SEEDED_OFF, savedProfiles, tickMode, shadeReaders, watch, wordOn, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { allFillsOn, ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonBoxesOn, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_WORD_STORAGE_KEY, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, PLANTED_OFF, savedProfiles, tickMode, shadeReaders, watch, wordOn, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn } from './color-by-digit-fixtures.mjs'
 import { MODES } from '../page.mjs'
 import { colorCell, restart, selectCell } from '../board.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
@@ -475,7 +475,7 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
 
 describe('the mode word on the button, injected after Start Puzzle (#509)', { concurrency: false }, () => {
   let context, p
-  before(async () => { ({ context, p } = await openSession(browser(), script, { saved: savedProfiles(SEED) })) })
+  before(async () => { ({ context, p } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES) })) })
   after(async () => { await context.close() })
 
   it('shows the word the ticks give while on, and OFF while off: a press turns Both off and back on to Both', async () => {
@@ -510,13 +510,13 @@ for (const [what, force, label, colored] of [
   ['nothing saved', {}, 'Cell', GIVEN_COUNT],
   ['auto mode saved off', { [AUTO_STORAGE_KEY]: false }, 'Off', 0],
   ['the mode word Digit saved', { [MODE_WORD_STORAGE_KEY]: 'digit' }, 'Digit', 0],
-  ['the mode word Digit saved with digit colors off', { [MODE_WORD_STORAGE_KEY]: 'digit', [PROFILES_STORAGE_KEY]: { ...SEED, useDigitColors: false } }, 'Off', 0]
+  ['the mode word Digit saved with digit colors off', { [MODE_WORD_STORAGE_KEY]: 'digit', [PROFILES_STORAGE_KEY]: { ...PLANTED_PROFILES, useDigitColors: false } }, 'Off', 0]
 ]) {
   describe(`the starting mode with ${what}, injected after Start Puzzle`, { concurrency: false }, () => {
     let context, p, errors
 
     before(async () => {
-      ({ context, p, errors } = await openSession(browser(), script, { saved: savedProfiles(SEED), force }))
+      ({ context, p, errors } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES), force }))
     })
     after(async () => { await context.close() })
 
@@ -538,7 +538,7 @@ for (const mode of MODES) {
     let context, p, errors
 
     before(async () => {
-      ({ context, p, errors } = await openSession(browser(), script, { saved: savedProfiles(SEED), force: { [AUTO_STORAGE_KEY]: true }, mode }))
+      ({ context, p, errors } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES), force: { [AUTO_STORAGE_KEY]: true }, mode }))
     })
     after(async () => { await context.close() })
 
@@ -556,7 +556,7 @@ for (const mode of MODES) {
     let context, p, errors
 
     before(async () => {
-      ({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles(SEED), [AUTO_STORAGE_KEY]: false }, mode }))
+      ({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles(PLANTED_PROFILES), [AUTO_STORAGE_KEY]: false }, mode }))
       await selectCell(p, 0, 2)
       await p.keyboard.press('4')
       // SudokuPad saves progress a moment after a change.
@@ -608,7 +608,7 @@ describe('the solver\'s own colors and Digit alone, injected after Start Puzzle'
   const cellColors = () => cellColorsOn(p)
 
   before(async () => {
-    ({ context, p, errors } = await openSession(browser(), script, { saved: SEEDED_OFF }))
+    ({ context, p, errors } = await openSession(browser(), script, { saved: PLANTED_OFF }))
   })
   after(async () => { await context.close() })
 

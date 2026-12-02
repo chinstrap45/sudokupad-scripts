@@ -10,6 +10,7 @@ import { setInputValue } from '../input.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
+import { decode } from '../pixels.mjs'
 
 const OUTLINE_KEY = 'PenColor_outline'
 const OPACITY_KEY = 'PenColor_opacity'
@@ -44,19 +45,6 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await p.mouse.move(5, 5)
   }
 
-  const back = () => read(() => {
-    const layer = document.querySelector('#cell-pen')
-    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-    rect.id = 'live-backing'
-    rect.setAttribute('x', '-100')
-    rect.setAttribute('y', '-100')
-    rect.setAttribute('width', '1000')
-    rect.setAttribute('height', '1000')
-    rect.setAttribute('fill', '#000')
-    layer.before(rect)
-  })
-  const unback = () => read(() => document.getElementById('live-backing')?.remove())
-
   // The brightness (0 to 255, red channel) of the pixel `units` above the middle of the drawn line, read off a screenshot loaded
   // into a second page's canvas. The line is the one `drawCenterOnlyLine` made in the middle of its row.
   const brightnessAbove = async (units, row = 8) => {
@@ -66,17 +54,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     }, row)
     const y = geometry.y - units * geometry.perUnit
     const png = await p.screenshot({ clip: { x: geometry.x, y: Math.floor(y), width: 1, height: 2 } })
-    return reader.evaluate(async (b64) => {
-      const img = new window.Image()
-      img.src = 'data:image/png;base64,' + b64
-      await img.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = img.width
-      canvas.height = img.height
-      const ctx = canvas.getContext('2d')
-      ctx.drawImage(img, 0, 0)
-      return ctx.getImageData(0, 0, 1, 1).data[0]
-    }, png.toString('base64'))
+    return (await decode(reader, png)).data[0]
   }
 
   const reload = () => extras.reload(p)
@@ -103,10 +81,10 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.equal(await saved(OUTLINE_WIDTH_KEY), null)
     assert.equal(await layerFilter(), FILTER_ON)
     assert.equal(await read(() => document.getElementById('pen-tool-extras-outline-holder') !== null), true)
-    await back()
+    await extras.back(p, '#000')
     assert.equal(await brightnessAbove(OUTLINE_UNITS) > 100, true, 'white beside the line')
     assert.equal(await brightnessAbove(CLEAR_UNITS), 0, 'black beyond the outline')
-    await unback()
+    await extras.unback(p)
     await openExtrasEditor(p)
     assert.equal(await outlineBox().isChecked(), true)
     assert.equal(await widthSlider().inputValue(), '1')
@@ -131,7 +109,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   })
 
   it('Cancel leaves it on and Save with the box unticked turns it off for the line already drawn and stores an explicit false that survives a reload', async () => {
-    await back()
+    await extras.back(p, '#000')
     await openExtrasEditor(p)
     await outlineBox().uncheck()
     await closeExtrasEditorWith(p, 'Cancel')
@@ -144,7 +122,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.equal(await saved(OUTLINE_KEY), false)
     const beside = await brightnessAbove(OUTLINE_UNITS)
     assert.equal(beside < 100, true, `no white beside the line with no outline, read ${beside} (the line's own soft edge reads about 80 here, the outline about 140)`)
-    await unback()
+    await extras.unback(p)
     await reload()
     assert.equal(await layerFilter(), 'none')
     assert.equal(await read(() => document.getElementById('pen-tool-extras-outline-holder')), null)
@@ -158,7 +136,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   })
 
   it('the Outline width slider is 0.5 to 4 at 1 by default; Cancel leaves the width, Save applies it to the line already drawn and saves it, and Restore defaults then Save puts back 1', async () => {
-    await back()
+    await extras.back(p, '#000')
     await openExtrasEditor(p)
     assert.deepEqual(await widthSlider().evaluate((el) => [el.min, el.max, el.step, el.value]), ['0.5', '4', '0.5', '1'])
     await setWidth(4)
@@ -194,19 +172,19 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Save')
     assert.equal(await saved(OUTLINE_WIDTH_KEY), null, 'the default width is not kept')
     assert.equal(await settle(() => brightnessAbove(OUTLINE_UNITS).then((v) => v > 100), true), true)
-    await unback()
+    await extras.unback(p)
   })
 
   it('the outline fades with the opacity slider: the pixel beside a line is brighter at 100 than at 40', async () => {
     await read(([k]) => Framework.setData(k, 100), [OPACITY_KEY])
     await reload()
-    await back()
+    await extras.back(p, '#000')
     const solid = await brightnessAbove(OUTLINE_UNITS)
     await read(([k]) => Framework.setData(k, 40), [OPACITY_KEY])
     await reload()
-    await back()
+    await extras.back(p, '#000')
     const faded = await brightnessAbove(OUTLINE_UNITS)
-    await unback()
+    await extras.unback(p)
     await read(([k]) => Framework.removeData(k), [OPACITY_KEY])
     assert.equal(solid > faded && faded > 0, true, `solid ${solid}, faded ${faded}`)
   })
@@ -265,14 +243,14 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await read(([t, d, o, w, op]) => { Framework.setData(t, 1); Framework.setData(d, 0); Framework.setData(o, true); Framework.setData(w, 4); Framework.setData(op, 100) }, [THICKNESS_KEY, DASH_KEY, OUTLINE_KEY, OUTLINE_WIDTH_KEY, OPACITY_KEY])
     await reload()
     await drawCenterOnlyLine(DOT_ROW, 1)
-    await back()
+    await extras.back(p, '#000')
     assert.equal(await settle(() => brightnessAbove(OUTLINE_UNITS, DOT_ROW).then((v) => v > 200), true), true, 'white 3 units above the dots at width 4')
-    await unback()
+    await extras.unback(p)
     await read(([w]) => Framework.setData(w, 3), [OUTLINE_WIDTH_KEY])
     await reload()
-    await back()
+    await extras.back(p, '#000')
     assert.equal(await settle(() => brightnessAbove(2, DOT_ROW).then((v) => v > 200), true), true, 'white 2 units above the dots at width 3 (a dot edge is 0.5 out, so the outline reaches 3.5 from its middle, and the pixel may sit between two dots 5 units apart)')
-    await unback()
+    await extras.unback(p)
     await clearSaved()
   })
 

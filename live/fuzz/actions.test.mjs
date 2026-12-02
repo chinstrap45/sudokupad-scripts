@@ -1032,7 +1032,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     'note color preset': 'text-anywhere.user.js',
     'note dialog from menu': 'text-anywhere.user.js',
     'pen dialog from settings button': 'pen-tool-extras.user.js',
-    'pen show boxes': 'pen-tool-extras.user.js',
+    'pen slider boxes': 'pen-tool-extras.user.js',
     'pen swatch edit': 'pen-tool-extras.user.js'
   }
 
@@ -1157,15 +1157,15 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     }
   })
 
-  it('a Show boxes action sets the Thickness and Opacity boxes, then Save or Cancel', async () => {
+  it('a slider boxes action sets the Thickness and Opacity boxes, then Save or Cancel', async () => {
     const seen = { thickness: new Set(), opacity: new Set(), save: new Set() }
-    for (const a of kindOf('pen show boxes')) {
-      const [, boxes, save] = calls((await runOn(a)).log, 'penShowBoxes')[0]
+    for (const a of kindOf('pen slider boxes')) {
+      const [, boxes, save] = calls((await runOn(a)).log, 'penSliderBoxes')[0]
       assert.deepEqual(Object.keys(boxes).sort(), ['opacity', 'thickness'])
       seen.thickness.add(boxes.thickness); seen.opacity.add(boxes.opacity); seen.save.add(save)
     }
     for (const [name, set] of Object.entries(seen)) assert.deepEqual([...set].sort(), [false, true], name)
-    assert.equal(stepOf('pen show boxes', [true, false, true]), 'Pen Tool Extras dialog: Thickness slider shown Opacity slider hidden Save')
+    assert.equal(stepOf('pen slider boxes', [true, false, true]), 'Pen Tool Extras dialog: Thickness slider shown Opacity slider hidden Save')
   })
 
   it('a slider drag or key press on a pen slider the player hid does nothing, instead of failing for a lost control', async () => {

@@ -3,7 +3,8 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { captureConsoleErrors, collectWarnings, START } from '../page.mjs'
-import { pickTool, placeNote, selectCell } from '../board.mjs'
+import { enter, markMode, pickTool, placeNote } from '../board.mjs'
+import { decode } from '../pixels.mjs'
 import { openWithAllScripts } from '../all-scripts.mjs'
 import { DARK_PAGE_STYLE } from '../scripts.mjs'
 import { openSettings } from '../settings.mjs'
@@ -65,12 +66,10 @@ const OTHER_BOARDS = {
 // Enters digits, corner marks, centre marks and colored cells, then deselects, so the board holds
 // every kind of entry the script could disturb and no selection highlight.
 async function fillBoard (p) {
-  const enter = async (r, c, digit) => { await selectCell(p, r, c); await p.keyboard.press(digit) }
-  const markMode = async (id, fn) => { await p.click(id); try { await fn() } finally { await p.click('#control-normal') } }
-  await enter(0, 2, '4')
-  await enter(0, 3, '2')
-  await markMode('#control-corner', async () => { await enter(0, 5, '8'); await enter(0, 5, '6'); await enter(7, 1, '8') })
-  await markMode('#control-centre', async () => { await enter(1, 6, '8'); await enter(1, 6, '7') })
+  await enter(p, 0, 2, '4')
+  await enter(p, 0, 3, '2')
+  await markMode(p, '#control-corner', async () => { await enter(p, 0, 5, '8'); await enter(p, 0, 5, '6'); await enter(p, 7, 1, '8') })
+  await markMode(p, '#control-centre', async () => { await enter(p, 1, 6, '8'); await enter(p, 1, 6, '7') })
   await p.evaluate(() => {
     const a = Framework.app
     a.deselect(); a.select(a.grid.getCell(2, 0)); a.act({ type: 'colour', arg: '3' })
@@ -117,24 +116,6 @@ const boardShot = (p) => readUntil(async () => {
   const regionAfter = await regionOf(p)
   return { region, regionAfter, png }
 }, (r) => JSON.stringify(r.region) === JSON.stringify(r.regionAfter))
-
-// A PNG's pixels: { width, height, data } with `data` the RGBA bytes, carried out of the page as
-// base64 because a plain array of them is slow to serialize.
-const decode = async (p, png) => {
-  const image = await p.evaluate(async (base64) => {
-    const bitmap = await window.createImageBitmap(await (await fetch('data:image/png;base64,' + base64)).blob())
-    const canvas = document.createElement('canvas')
-    canvas.width = bitmap.width
-    canvas.height = bitmap.height
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(bitmap, 0, 0)
-    const image = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
-    let binary = ''
-    for (let i = 0; i < image.data.length; i += 0x8000) binary += String.fromCharCode(...image.data.subarray(i, i + 0x8000))
-    return { width: image.width, height: image.height, data: window.btoa(binary) }
-  }, png.toString('base64'))
-  return { ...image, data: Buffer.from(image.data, 'base64') }
-}
 
 const sameColor = (image, i, [r, g, b]) => image.data[i] === r && image.data[i + 1] === g && image.data[i + 2] === b
 const at = (image, x, y) => (y * image.width + x) * 4

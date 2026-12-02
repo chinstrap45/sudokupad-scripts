@@ -145,3 +145,10 @@ test('the research index\'s do-not-move list is exactly the research pictures th
   assert.deepEqual([...linked].filter((picture) => !listed.has(picture)), [], 'linked but not listed')
   assert.deepEqual([...listed].filter((picture) => !linked.has(picture)), [], 'listed but not linked')
 })
+
+test('the unit tests\' shared note session and sRGB to OKLCH conversion each have one home', () => {
+  const tests = [...filesUnder('test', /\.js$/), ...filesUnder('lib', /\.test\.js$/)]
+  assert.deepEqual(hits(tests, /^(?:const|function) quotaError\b/).map((hit) => hit.split(':')[0]), ['test/fake-store.js'])
+  assert.deepEqual(hits(tests, /^(?:const|function) (?:guardedSessionOver|sessionOn)\b/).map((hit) => hit.split(':')[0]), ['test/note-session.js'])
+  assert.deepEqual(hits(tests, /0\.4122214708/).map((hit) => hit.split(':')[0]), ['test/contrast.js'])
+})

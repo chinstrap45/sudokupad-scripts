@@ -4,10 +4,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 
-const { DIGIT_BUTTON, TEXT_BOX, TEXTS, pickTextAnywhere } = textAnywhere
-const SELECTION = '#text-anywhere-layer .text-anywhere-selection'
-const HANDLE = '#text-anywhere-layer .text-anywhere-resize'
-const RECTANGLE = '#text-anywhere-layer .text-anywhere-selection-rectangle'
+const { DIGIT_BUTTON, HANDLES, pickTextAnywhere, SELECTION, SELECTION_RECTANGLE, TEXT_BOX, TEXTS } = textAnywhere
 // In cells from the grid's top left: two notes and empty space.
 const A = [1.5, 1.5]
 const B = [1.5, 4.5]
@@ -107,8 +104,8 @@ describe('Text Anywhere\'s looks', { concurrency: false }, () => {
 
   it('the resize handles are 11 px squares with a 2 px white border, a purple ring and a shadow', async () => {
     await p.mouse.click(...await gridPoint(p, A))
-    assert.equal(await p.locator(HANDLE).count(), 4)
-    const handle = await styleOf(HANDLE, ['width', 'height', 'borderTopWidth', 'borderTopColor', 'boxShadow', 'cursor'])
+    assert.equal(await p.locator(HANDLES).count(), 4)
+    const handle = await styleOf(HANDLES, ['width', 'height', 'borderTopWidth', 'borderTopColor', 'boxShadow', 'cursor'])
     assert.equal(handle.width, '11px')
     assert.equal(handle.height, '11px')
     assert.equal(handle.borderTopWidth, '2px')
@@ -118,7 +115,7 @@ describe('Text Anywhere\'s looks', { concurrency: false }, () => {
     assert.match(handle.boxShadow, /0px 0px 0px 1px/, 'a 1 px ring')
     assert.match(handle.boxShadow, /0px 1px 3px 0px/, 'a small shadow')
     assert.match(handle.cursor, /nwse-resize|nesw-resize/, 'the diagonal resize cursor stays')
-    const box = await p.locator(HANDLE).first().boundingBox()
+    const box = await p.locator(HANDLES).first().boundingBox()
     assert.ok(Math.abs(box.width - 11) <= 0.5 && Math.abs(box.height - 11) <= 0.5, `drawn ${box.width} x ${box.height}`)
   })
 
@@ -133,8 +130,8 @@ describe('Text Anywhere\'s looks', { concurrency: false }, () => {
     await p.mouse.move(x, y)
     await p.mouse.down()
     await p.mouse.move(x + 60, y + 60, { steps: 4 })
-    await p.locator(RECTANGLE).waitFor()
-    const box = await styleOf(RECTANGLE, ['borderTopStyle', 'borderTopWidth', 'backgroundColor'])
+    await p.locator(SELECTION_RECTANGLE).waitFor()
+    const box = await styleOf(SELECTION_RECTANGLE, ['borderTopStyle', 'borderTopWidth', 'backgroundColor'])
     await p.mouse.up()
     assert.deepEqual({ style: box.borderTopStyle, width: box.borderTopWidth }, { style: 'solid', width: '1px' })
     assert.notEqual(box.backgroundColor, 'rgba(0, 0, 0, 0)', 'a faint fill')

@@ -9,9 +9,8 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { cellCentre, finishNote, gridPoint } from '../board.mjs'
 
-const { TEXT_BOX } = textAnywhere
+const { SELECTION, TEXT_BOX } = textAnywhere
 const { SNAP_PX, SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
-const SELECTION = '#text-anywhere-layer .text-anywhere-selection'
 const GUIDE_X = '#text-anywhere-layer .text-anywhere-snap-guide[data-axis="x"]'
 // The selection outline's line is 2 px wide, 2 px outside the note's box: its middle is 3 px out.
 const OUTLINE_MIDDLE_PX = 3

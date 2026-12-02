@@ -10,33 +10,18 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
 const { loadLib } = require('./load-lib.js')
-const { quietly } = require('./fake-store.js')
+const { quietly, quotaError } = require('./fake-store.js')
+const { sessionOn } = require('./note-session.js')
 
 const ROOT = join(__dirname, '..')
 const textAnywhere = require(join(ROOT, 'text-anywhere.user.js'))
-const { noteSession, textItem, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY } = textAnywhere
+const { textItem, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY } = textAnywhere
 
-const Framework = {}
-const { createGuard } = loadLib(['sudokupad'], ['createGuard'], { Framework })
 const { trackRestartUndo } = loadLib(['restart-undo'], ['trackRestartUndo'])
 
-const quotaError = () => Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' })
 const note = textItem([100, 50], '15', 3, 20)
 const oldStroke = { kind: 'stroke', color: 1, width: 6, opacity: 100, points: [[0, 50], [200, 50]] }
 const puzzles = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`)
-
-// The script's note session over its guarded store, on a Framework holding `saved`; `fail(call, key)` is the error a write throws, or nothing.
-function sessionOn (saved, fail = () => null) {
-  const thrown = (call, key) => { const error = fail(call, key); if (error) throw error }
-  Object.assign(Framework, {
-    getData: (key) => (key in saved ? saved[key] : null),
-    setData (key, value) { thrown('setData', key); saved[key] = value },
-    removeData (key) { thrown('removeData', key); delete saved[key] }
-  })
-  const guard = createGuard({ script: 'text-anywhere', name: 'Text Anywhere', version: '1.0.0', features: { saved: { label: 'saved notes and settings', needs: {} } } })
-  const reports = []
-  return { session: noteSession({ store: guard.storeFor(guard.features.saved), report: (message) => reports.push(message) }), guard, reports }
-}
 
 test('notes saved through the guarded store load back for their puzzle, and an old stroke rides aside, never drawn, and is saved back as it was', () => {
   const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [note, oldStroke] }

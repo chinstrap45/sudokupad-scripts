@@ -6,8 +6,7 @@ import { readUntil } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint, typeText } from '../board.mjs'
 
-const { TEXT_BOX, TEXTS } = textAnywhere
-const HANDLE = '#text-anywhere-layer .text-anywhere-resize'
+const { HANDLES, TEXT_BOX, TEXTS } = textAnywhere
 // In cells from the grid's top left: the note's middle, and a cell clear of it.
 const NOTE_AT = [3.5, 4.5]
 const EMPTY_AT = [8.5, 0.5]
@@ -45,9 +44,9 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
       scrollHeight: e.scrollHeight
     }
   }, selector)
-  const handleCount = () => p.locator(HANDLE).count()
+  const handleCount = () => p.locator(HANDLES).count()
   const handleMiddle = async (which = BOTTOM_RIGHT) => {
-    const { x, y, width, height } = await p.locator(HANDLE).nth(which).boundingBox()
+    const { x, y, width, height } = await p.locator(HANDLES).nth(which).boundingBox()
     return [x + width / 2, y + height / 2]
   }
   const dragHandle = async (dx, dy, which = BOTTOM_RIGHT) => {

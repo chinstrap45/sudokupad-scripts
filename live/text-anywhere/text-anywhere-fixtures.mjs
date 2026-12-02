@@ -4,7 +4,7 @@
 import { createRequire } from 'node:module'
 import { openWith, reloadWith, scriptSource } from '../session.mjs'
 import { TEXT_ANYWHERE_BUTTON as TOOL_BUTTON, TEXT_ANYWHERE_EDITOR as SETTINGS_EDITOR } from '../scripts.mjs'
-import { currentTool, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
+import { currentTool, gridPoint, noteStart, NOTES_PREFIX, pickTool, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts } from '../board.mjs'
 import { holdUntil } from '../input.mjs'
 
 const { HOLD_TO_EDIT_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
@@ -67,6 +67,8 @@ export const NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 export const KEYPAD = '.controls-input'
 // The outline of each note selected.
 export const SELECTION = '#text-anywhere-layer .text-anywhere-selection'
+// The rectangle a drag over empty space draws.
+export const SELECTION_RECTANGLE = '#text-anywhere-layer .text-anywhere-selection-rectangle'
 export const BOX_PICKS = `${SETTINGS_EDITOR} button[data-role="box-pick"]`
 export const BOX_CUSTOM_INPUT = `${SETTINGS_EDITOR} input[data-role="box-custom"]`
 export const PICKER_BOX = '.text-anywhere-picker'
@@ -138,6 +140,17 @@ export const middleAt = (p, point) => p.evaluate(([selector, [x, y]]) => {
   const box = boxes.reduce((best, next) => distance(next) < distance(best) ? next : best)
   return [box.x + box.width / 2, box.y + box.height / 2]
 }, [TEXTS, point])
+
+// The sorted texts of the selected notes.
+export const selectedTexts = (p) => p.evaluate((selector) => [...document.querySelectorAll(selector)].map((e) => e.textContent).sort(), SELECTED)
+// The middle of the note that starts at cell spot `at`: a press on a note lands there, and a drag keeps the offset between that and the spot.
+export const noteAt = async (p, at) => middleAt(p, await gridPoint(p, at))
+export const clickNote = async (p, at) => p.mouse.click(...await noteAt(p, at))
+
+// Pen color `n` as the page's CSS holds it.
+export const penColor = (p, n) => p.evaluate((i) => window.getComputedStyle(document.documentElement).getPropertyValue(`--puzzle-pencolor-${i}`).trim(), n)
+// The font size the Size slider gives a note.
+export const sizeShown = async (p) => 2 * await valueOf(p, SIZE_SLIDER) + 8
 
 // Opens the closed note that starts nearest screen point `point` with a double-click in its middle, and takes the caret to the end of its text, where the cases type.
 export async function reopen (p, point) {

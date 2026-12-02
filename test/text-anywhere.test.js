@@ -5,10 +5,10 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { compareVersions, headerField, headerVersion } = require('../userscript-header.js')
-const { quietly, fakeStore } = require('./fake-store.js')
+const { quietly, fakeStore, quotaError } = require('./fake-store.js')
+const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { loadLib } = require('./load-lib.js')
 const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, itemOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textItem, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedItem, boardView, screenPoint, SHOWN_AT, resizedItem, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 
@@ -240,24 +240,6 @@ test('note session: a remove that throws past the store is caught by the session
   assert.equal(reports.some(([message]) => /remove refused/.test(message)), true, JSON.stringify(reports))
 })
 
-const quotaError = () => Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' })
-const Framework = {}
-const { createGuard } = loadLib(['sudokupad'], ['createGuard'], { Framework })
-
-// The note session over the script's guarded store, on a Framework holding `saved`: `fail(call, key)` returns the error a setData or removeData of `key` throws, or nothing.
-function guardedSessionOver (saved, fail) {
-  const thrown = (call, key) => { const error = fail(call, key); if (error) throw error }
-  Object.assign(Framework, {
-    getData: (key) => (key in saved ? saved[key] : null),
-    setData (key, value) { thrown('setData', key); saved[key] = value },
-    removeData (key) { thrown('removeData', key); delete saved[key] }
-  })
-  const guard = createGuard({ script: 'text-anywhere', name: 'Text Anywhere', version: '1.0.0', features: { saved: { label: 'saved notes and settings', needs: {} } } })
-  const reports = []
-  const session = noteSession({ store: guard.storeFor(guard.features.saved), report: (message) => reports.push(message) })
-  return { session, saved, reports, guard }
-}
-
 const fiftyPuzzles = () => {
   const saved = { [INDEX_KEY]: puzzles(50) }
   for (const key of puzzles(50)) {
@@ -271,7 +253,7 @@ test('note session: a write the browser refuses for a 51st puzzle leaves the ind
   const writes = { [NOTES_PREFIX + 'p51']: (session) => session.save([line]), [RESTARTED_PREFIX + 'p51']: (session) => session.keepForRestart([sum]) }
   for (const [refused, write] of Object.entries(writes)) {
     const before = fiftyPuzzles()
-    const { session, saved, reports, guard } = guardedSessionOver(structuredClone(before), (call, key) => (call === 'setData' && key === refused ? quotaError() : null))
+    const { session, saved, reports, guard } = sessionOn(structuredClone(before), (call, key) => (call === 'setData' && key === refused ? quotaError() : null))
     quietly(() => {
       session.load('p51')
       write(session)
@@ -283,7 +265,7 @@ test('note session: a write the browser refuses for a 51st puzzle leaves the ind
 
 test('note session: an index write the browser refuses removes no other puzzle\'s notes', () => {
   const before = fiftyPuzzles()
-  const { session, saved } = guardedSessionOver(structuredClone(before), (call, key) => (call === 'setData' && key === INDEX_KEY ? quotaError() : null))
+  const { session, saved } = sessionOn(structuredClone(before), (call, key) => (call === 'setData' && key === INDEX_KEY ? quotaError() : null))
   quietly(() => {
     session.load('p51')
     session.save([line])
@@ -294,7 +276,7 @@ test('note session: an index write the browser refuses removes no other puzzle\'
 })
 
 test('note session over the guarded store: a remove that fails for another reason turns saving off, by the guard\'s one policy, and nothing throws', () => {
-  const { session, saved, reports, guard } = guardedSessionOver({ [INDEX_KEY]: ['p1'] }, (call) => (call === 'removeData' ? new Error('remove failed') : null))
+  const { session, saved, reports, guard } = sessionOn({ [INDEX_KEY]: ['p1'] }, (call) => (call === 'removeData' ? new Error('remove failed') : null))
   quietly(() => {
     assert.deepEqual(session.load('p1'), [])
     session.save([line])

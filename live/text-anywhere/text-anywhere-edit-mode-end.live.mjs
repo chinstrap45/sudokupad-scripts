@@ -15,7 +15,7 @@ describe('leaving Text Anywhere\'s color edit mode', { concurrency: false }, () 
   let context, p
   const pickerCount = () => p.locator(PICKER).count()
   const editModeOn = () => p.locator(EDITING).count()
-  const enter = () => textAnywhere.holdForPickers(p, `${KEYPAD} button[data-key="4"]`, 'left', 'visible')
+  const enterEditMode = () => textAnywhere.holdForPickers(p, `${KEYPAD} button[data-key="4"]`, 'left', 'visible')
 
   before(async () => {
     ;({ context, p } = await textAnywhere.open(browser()))
@@ -25,7 +25,7 @@ describe('leaving Text Anywhere\'s color edit mode', { concurrency: false }, () 
   after(async () => { await context.close() })
 
   it('Escape ends it', async () => {
-    await enter()
+    await enterEditMode()
     assert.equal(await pickerCount(), 9)
     await p.keyboard.press('Escape')
     assert.equal(await settle(editModeOn, 0), 0)
@@ -33,7 +33,7 @@ describe('leaving Text Anywhere\'s color edit mode', { concurrency: false }, () 
   })
 
   it('a press on the board ends it and opens no note box', async () => {
-    await enter()
+    await enterEditMode()
     const selected = () => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => `${c.row},${c.col}`))
     const selectedBefore = await selected()
     await p.mouse.click(...await gridPoint(p, [3.5, 3.5]))
@@ -46,7 +46,7 @@ describe('leaving Text Anywhere\'s color edit mode', { concurrency: false }, () 
   })
 
   it('a press on another color button in the panel keeps it', async () => {
-    await enter()
+    await enterEditMode()
     const box = await p.locator(`${KEYPAD} button[data-key="5"]`).boundingBox()
     await p.mouse.click(...middleOf(box))
     assert.equal(await editModeOn(), 1)
@@ -68,7 +68,7 @@ describe('leaving Text Anywhere\'s color edit mode', { concurrency: false }, () 
   })
 
   it('the window losing focus ends it', async () => {
-    await enter()
+    await enterEditMode()
     // The headless page has no window to take focus away from, so the event SudokuPad's own edit mode listens for is dispatched.
     await p.evaluate(() => window.dispatchEvent(new window.Event('blur')))
     assert.equal(await settle(editModeOn, 0), 0)

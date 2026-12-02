@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUTTON, cellsStateOn, coloredCountOn, EDITOR, GIVENS, labelOn, openSession, paintedKeys, modeTo, pressTo, PROFILES_KEY, reloadSession, SEED, watch, wrongColorCountOn, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { BUTTON, cellsStateOn, coloredCountOn, EDITOR, GIVENS, labelOn, openSession, paintedKeys, modeTo, pressTo, PROFILES_KEY, reloadSession, PLANTED_PROFILES, watch, wrongColorCountOn, openEditorOn } from './color-by-digit-fixtures.mjs'
 import { colorCell, selectCell } from '../board.mjs'
 import { closeDialogWith, openSettings, savedState } from '../settings.mjs'
 import { settle, stable } from '../settle.mjs'
@@ -301,7 +301,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
 
   it('Cancel saves nothing', async () => {
     await closeDialogWith(p, 'Cancel', EDITOR)
-    assert.deepEqual(await getData(), SEED)
+    assert.deepEqual(await getData(), PLANTED_PROFILES)
   })
 
   describe('saved groups', { concurrency: false }, () => {
@@ -309,7 +309,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       await openEditorOn(p)
       await p.selectOption(`${EDITOR} select[data-role=cell-profile]`, '1')
       await closeDialogWith(p, 'Save', EDITOR)
-      const expected = { ...SEED, active: 1 }
+      const expected = { ...PLANTED_PROFILES, active: 1 }
       assert.deepEqual(await settle(getData, expected), expected)
     })
 

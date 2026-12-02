@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { filesUnder, read } from './repo-files.mjs'
 
 // The live harness's shared helpers each have one home: the cell actions and board reads in live/board.mjs, middleOf and the hold-for-pickers gesture in
-// live/input.mjs, the saved-value reads in live/settings.mjs, and Color by Digit's row drag and name typing in its fixtures. A check by name misses a copy
+// live/input.mjs, the saved-value reads in live/settings.mjs, a screenshot's pixels in live/pixels.mjs, and each script's own helpers in its fixtures. A check by name misses a copy
 // under a new name, so these read the bodies too. Blind to real SudokuPad: that the helpers still work on sudokupad.app is `npm run test:live`'s to show.
 const liveFiles = filesUnder('live', /\.mjs$/)
 const declares = (text, name) => new RegExp(`^\\s*(?:export\\s+)?(?:(?:async\\s+)?function\\s+|(?:const|let|var)\\s+)${name}\\b`, 'm').test(text)
@@ -19,6 +19,38 @@ test('board.mjs is the only home of the cell actions and the board reads, and at
   assert.deepEqual(liveFiles.filter((file) => /a\.deselect\(\); a\.select\(a\.grid\.getCell\([a-z]\w*, [a-z]\w*\)\)/.test(read(file))), ['live/board.mjs'])
   assert.doesNotMatch(read('live/scripts.mjs'), /getBoundingClientRect/, 'Pen Tool Extras\' act finds its point through board.mjs')
   assert.deepEqual(liveFiles.filter((file) => read(file).includes("c.propGet('normal'), c.propGet('corner'), c.propGet('centre'), c.propGet('colour')")), ['live/board.mjs'])
+})
+
+test('each helper shared by several suites has one home', () => {
+  // The harness's own unit tests (`*.test.mjs`) are left out: a local of the same name there is no browser helper.
+  const only = (home, names, under = '') => {
+    for (const name of names) assert.deepEqual(declarersOf(name).filter((file) => file.startsWith(under) && !file.endsWith('.test.mjs')), [home], name)
+  }
+  only('live/pixels.mjs', ['decode'])
+  only('live/board.mjs', ['enter', 'markMode'])
+  only('live/input.mjs', ['menuPrevented'])
+  assert.deepEqual(declarersOf('rightClick').filter((file) => file.startsWith('live/text-anywhere/')), [], 'rightClick is menuPrevented under another name')
+  only('live/session.mjs', ['missingBefore'])
+  only('live/pen-tool-extras/pen-tool-extras-fixtures.mjs', ['edgeRight', 'innerCorner', 'back', 'unback'], 'live/pen-tool-extras/')
+  // `shown` is a common local name, so it is checked in the two cycle suites that shared it.
+  assert.ok(declares(read('live/pen-tool-extras/pen-tool-extras-fixtures.mjs'), 'shown'))
+  assert.deepEqual(declarersOf('shown').filter((file) => file.includes('/pen-tool-extras-cycle-')), [])
+  only('live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs', ['savedKeys', 'fontSize', 'openMenu', 'withPlant'], 'live/adjustable-grid-labels/')
+  only('live/text-anywhere/text-anywhere-fixtures.mjs', ['penColor', 'sizeShown', 'selectedTexts', 'noteAt', 'clickNote'])
+  assert.deepEqual(declarersOf('openArrow'), [], 'openArrow is openMenu under another name')
+})
+
+test('a screenshot is read back as pixels in live/pixels.mjs alone, and one probe finds the text at the top of the rules pane', () => {
+  assert.deepEqual(liveFiles.filter((file) => read(file).includes('getImageData(')), ['live/pixels.mjs'])
+  assert.deepEqual(liveFiles.flatMap((file) => read(file).match(/caretPositionFromPoint\(/g)?.map(() => file) ?? []), ['live/auto-rules-resizer/auto-rules-resizer.live.mjs'])
+})
+
+test('Text Anywhere\'s selectors are typed in one module each', () => {
+  const typing = (selector) => liveFiles.filter((file) => new RegExp(`${selector.replaceAll('.', '\\.')}(?![\\w-])['\`]`).test(read(file)))
+  assert.deepEqual(typing('#text-anywhere-layer .text-anywhere-selection'), ['live/text-anywhere/text-anywhere-fixtures.mjs'])
+  assert.deepEqual(typing('#text-anywhere-layer .text-anywhere-resize'), ['live/text-anywhere/text-anywhere-fixtures.mjs'])
+  assert.deepEqual(typing('.text-anywhere-selection-rectangle'), ['live/text-anywhere/text-anywhere-fixtures.mjs'])
+  assert.deepEqual(typing('#text-anywhere-layer .text-anywhere-selected'), ['live/board.mjs'])
 })
 
 test('input.mjs is the only home of middleOf and the hold-for-pickers gesture', () => {

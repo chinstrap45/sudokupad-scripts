@@ -4,9 +4,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { boxOpen, cellProps, clickAt, finishNote, gridPoint, typeText } from '../board.mjs'
 
-const { SELECTED, TEXTS, TEXT_BOX } = textAnywhere
-const RECTANGLE = '#text-anywhere-layer .text-anywhere-selection-rectangle'
-const HANDLE = '#text-anywhere-layer .text-anywhere-resize'
+const { HANDLES, SELECTED, SELECTION_RECTANGLE, TEXT_BOX, TEXTS } = textAnywhere
 // In cells from the grid's top left: two notes, and empty space for new ones.
 const A_AT = [1.5, 1.5]
 const B_AT = [4.5, 4.5]
@@ -25,10 +23,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
 
   const saved = () => textAnywhere.saved(p)
   const texts = () => textAnywhere.texts(p)
-  const selectedTexts = () => p.evaluate((selector) => [...document.querySelectorAll(selector)].map((e) => e.textContent).sort(), SELECTED)
   // A note starts at its click, so a press meant for the note at cell spot `at` lands in its middle.
-  const noteAt = async (at) => textAnywhere.middleAt(p, await gridPoint(p, at))
-  const clickNote = async (at) => p.mouse.click(...await noteAt(at))
   const slip = async (at, dx, dy) => {
     const [x, y] = await gridPoint(p, at)
     await p.mouse.move(x, y)
@@ -38,7 +33,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
   }
   const near = (a, b) => Math.abs(a - b) <= NEAR_CELLS
   const handleMiddle = async () => {
-    const { x, y, width, height } = await p.locator(HANDLE).nth(BOTTOM_RIGHT).boundingBox()
+    const { x, y, width, height } = await p.locator(HANDLES).nth(BOTTOM_RIGHT).boundingBox()
     return [x + width / 2, y + height / 2]
   }
 
@@ -73,33 +68,33 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.keyboard.type('X')
     await p.keyboard.press('Escape')
     assert.equal(await boxOpen(p), false)
-    assert.deepEqual(await selectedTexts(), ['X'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['X'])
     assert.equal(await textAnywhere.tool(p), 'textanywhere')
     const before = (await savedNote('X')).at
     await p.keyboard.press('ArrowRight')
     assert.ok((await savedNote('X')).at[0] > before[0], 'the arrow key moved the note')
     await p.keyboard.press('Escape')
-    assert.deepEqual(await selectedTexts(), [])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [])
     await textAnywhere.reopen(p, await gridPoint(p, A_AT))
     assert.equal(await boxOpen(p), true)
     await clickAt(p, EMPTY_TWO)
     assert.equal(await boxOpen(p), false, 'a click outside closed the note')
-    assert.deepEqual(await selectedTexts(), [], 'and selected nothing')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'and selected nothing')
     assert.deepEqual(await texts(), ['A', 'B', 'X'])
   })
 
   it('Enter reopens the one selected note with the caret at its end, and starts no new line', async () => {
-    await clickNote(A_AT)
-    assert.deepEqual(await selectedTexts(), ['A'])
+    await textAnywhere.clickNote(p, A_AT)
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A'])
     await p.keyboard.press('Enter')
     assert.equal(await boxOpen(p), true)
     assert.equal(await p.locator(TEXT_BOX).textContent(), 'A', 'no line break came with the Enter')
     await p.keyboard.type('z')
     await p.keyboard.press('Escape')
     assert.deepEqual(await texts(), ['Az', 'B', 'X'])
-    assert.deepEqual(await selectedTexts(), ['Az'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az'])
     await p.keyboard.press('Escape')
-    assert.deepEqual(await selectedTexts(), [])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [])
   })
 
   it('a click that slips opens a note on empty space and only ends a selection; a real rectangle still selects', async () => {
@@ -108,14 +103,14 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.keyboard.type('S')
     await finishNote(p)
     assert.deepEqual(await texts(), ['Az', 'B', 'X', 'S'])
-    await clickNote(B_AT)
+    await textAnywhere.clickNote(p, B_AT)
     await slip(FREE, 5, 5)
     assert.equal(await boxOpen(p), false, 'with a selection, a slip only ends it')
-    assert.deepEqual(await selectedTexts(), [])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [])
     await slip(FREE, 40, 40)
     assert.equal(await boxOpen(p), false, 'a larger rectangle that selects nothing opens no note')
     await slip([0.4, 0.4], 150, 150)
-    assert.deepEqual(await selectedTexts(), ['Az'], 'a rectangle over a note selects it')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az'], 'a rectangle over a note selects it')
     await p.keyboard.press('Escape')
   })
 
@@ -125,7 +120,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
       const r = [...document.querySelectorAll(selector)].find((e) => e.textContent === 'B').getBoundingClientRect()
       return [r.left, r.top]
     }, TEXTS)
-    const [x, y] = await noteAt(B_AT)
+    const [x, y] = await textAnywhere.noteAt(p, B_AT)
     const start = await drawnAt()
     await p.mouse.move(x, y)
     await p.mouse.down()
@@ -134,7 +129,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     const held = await drawnAt()
     assert.ok(Math.abs(held[0] - start[0]) <= 0.5 && Math.abs(held[1] - start[1]) <= 0.5, `with the button held the note is drawn at ${held}, not ${start}: it follows a drag`)
     await p.mouse.up()
-    assert.deepEqual(await selectedTexts(), ['B'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['B'])
     assert.deepEqual((await savedNote('B')).at, before)
     await p.keyboard.press('Escape')
   })
@@ -144,7 +139,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.keyboard.type('   ')
     await p.keyboard.press('Escape')
     assert.deepEqual(await texts(), ['Az', 'B', 'X', 'S'])
-    assert.deepEqual(await selectedTexts(), [])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [])
     await textAnywhere.reopen(p, await gridPoint(p, B_AT))
     await p.keyboard.press('Backspace')
     await p.keyboard.type('  ')
@@ -165,16 +160,16 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
   })
 
   it('Escape during a drag puts the notes back and ends the drag, and the release does nothing', async () => {
-    await clickNote(A_AT)
+    await textAnywhere.clickNote(p, A_AT)
     await p.keyboard.down('Shift')
     try {
-      await clickNote(EMPTY_TWO)
+      await textAnywhere.clickNote(p, EMPTY_TWO)
     } finally {
       await p.keyboard.up('Shift')
     }
-    assert.deepEqual(await selectedTexts(), ['Az', 'S'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az', 'S'])
     const [az, s] = [await textAnywhere.noteInCells(p, 'Az'), await textAnywhere.noteInCells(p, 'S')]
-    const [x, y] = await noteAt(A_AT)
+    const [x, y] = await textAnywhere.noteAt(p, A_AT)
     await p.mouse.move(x, y)
     await p.mouse.down()
     await p.mouse.move(x + 120, y + 60, { steps: 8 })
@@ -185,12 +180,12 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     assert.ok(near(back[0], az[0]) && near(back[1], az[1]), `back at ${az}, now ${back}`)
     await p.mouse.move(x + 200, y + 100, { steps: 5 })
     await p.mouse.up()
-    assert.deepEqual(await selectedTexts(), ['Az', 'S'], 'the selection stays')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az', 'S'], 'the selection stays')
     for (const [text, was] of [['Az', az], ['S', s]]) {
       const now = await textAnywhere.noteInCells(p, text)
       assert.ok(near(now[0], was[0]) && near(now[1], was[1]), `${text} stayed at ${was}, now ${now}`)
     }
-    assert.equal(await p.locator(RECTANGLE).count(), 0)
+    assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 0)
     await p.keyboard.press('Escape')
   })
 
@@ -199,17 +194,17 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.mouse.move(x, y)
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, [3, 3]), { steps: 6 })
-    assert.equal(await p.locator(RECTANGLE).count(), 1, 'the rectangle shows')
+    assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 1, 'the rectangle shows')
     await p.keyboard.press('Escape')
-    assert.equal(await p.locator(RECTANGLE).count(), 0, 'Escape dropped it')
+    assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 0, 'Escape dropped it')
     await p.mouse.move(...await gridPoint(p, A_AT), { steps: 3 })
     await p.mouse.up()
-    assert.deepEqual(await selectedTexts(), [], 'the release over a note selected nothing')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'the release over a note selected nothing')
     assert.equal(await boxOpen(p), false)
   })
 
   it('Escape during a resize puts the size back: a selected note, and the open note, which stays open', async () => {
-    await clickNote(A_AT)
+    await textAnywhere.clickNote(p, A_AT)
     const before = await p.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().toJSON(), SELECTED)
     const [hx, hy] = await handleMiddle()
     await p.mouse.move(hx, hy)
@@ -223,7 +218,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     const after = await p.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().toJSON(), SELECTED)
     assert.ok(Math.abs(after.width - before.width) < 1 && Math.abs(after.height - before.height) < 1, `size back to ${before.width}x${before.height}, now ${after.width}x${after.height}`)
     assert.equal((await savedNote('Az')).box, undefined, 'nothing saved')
-    assert.deepEqual(await selectedTexts(), ['Az'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az'])
     await p.keyboard.press('Escape')
 
     await resizeUndoneBy('Escape')
@@ -241,7 +236,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.keyboard.type('two')
     await p.keyboard.press('Control+Enter')
     assert.equal(await boxOpen(p), false, 'Ctrl+Enter closed the note')
-    assert.deepEqual(await selectedTexts(), ['one\ntwo'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['one\ntwo'])
     assert.deepEqual((await saved()).map((item) => item.text), ['Az', 'X', 'S', 'one\ntwo'])
     await p.keyboard.press('Delete')
     assert.deepEqual((await saved()).map((item) => item.text), ['Az', 'X', 'S'])
@@ -275,7 +270,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.keyboard.type('m')
     await p.keyboard.press('Meta+Enter')
     assert.equal(await boxOpen(p), false)
-    assert.deepEqual(await selectedTexts(), ['m'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['m'])
     await p.keyboard.press('Delete')
   })
 

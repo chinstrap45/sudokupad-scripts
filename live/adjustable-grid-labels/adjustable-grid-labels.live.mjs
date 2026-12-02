@@ -3,14 +3,13 @@
 // rule, SudokuPad's labels hidden, the r1c1 attributes, a puzzle change in the tab, and a missing SudokuPad internal.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openPage, collectWarnings } from '../page.mjs'
+import { openPage } from '../page.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
-import { openWith, scriptSource, useBrowser } from '../session.mjs'
+import { scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { expectedLabels as expected, GROUP_ID, PLAIN, readLabels, RING, RING_CAGE, sidesOf as sides, sudokupadLabels } from './adjustable-grid-labels-fixtures.mjs'
+import { expectedLabels as expected, FILE, GROUP_ID, PLAIN, readLabels, RING, RING_CAGE, sidesOf as sides, sudokupadLabels, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 import { GRID_LABELS_STYLE } from '../scripts.mjs'
 
-const FILE = 'adjustable-grid-labels.user.js'
 const browser = useBrowser()
 
 describe('Adjustable Grid Labels on built puzzles, with every script installed', { concurrency: false }, () => {
@@ -74,10 +73,9 @@ describe('Adjustable Grid Labels with a SudokuPad that has no getMinMaxRC', () =
   it('turns the labels off with a skip line and no page error, and never hides SudokuPad\'s own labels', async () => {
     const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
     const code = `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
-    const warned = []
-    const { context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+    const { context, p, errors, oneSkip } = await withPlant(browser(), code, skip)
     try {
-      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      await oneSkip()
       assert.deepEqual(errors, [])
       assert.equal(await p.locator(`#${GROUP_ID}`).count(), 0, 'no label group')
       // SudokuPad's own labels need the planted-away getMinMaxRC too, so what is checked is that the rule hiding them never went in.

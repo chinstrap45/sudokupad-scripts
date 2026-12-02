@@ -159,7 +159,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.deepEqual(await settle(shown, ['old+new']), ['old+new'], 'Undo brought the Restart\'s notes back')
   })
 
-  it('attack 22: Undo and Redo pressed over and over inside a note, and Undo from the toolbar, keep the note\'s text and SudokuPad\'s state sound', async () => {
+  it('attack 22: Undo and Redo pressed over and over inside a note, and Undo from the bottom row, keep the note\'s text and SudokuPad\'s state sound', async () => {
     await clickAt(p, SPOT)
     await p.keyboard.type('abc')
     for (let i = 0; i < 6; i++) {

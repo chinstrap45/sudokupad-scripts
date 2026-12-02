@@ -2,6 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
+import { decode } from '../pixels.mjs'
 
 const { OUTLINE_KEY, STRIKE_PIECES, TEXTS } = textAnywhere
 // A letter pixel is a green one: pen color 1 is green, and the board's grid lines and digits are not.
@@ -21,20 +22,10 @@ describe('Text Anywhere\'s struck text under the halo', { concurrency: false }, 
   const reload = () => textAnywhere.reloadOnTextAnywhere(p)
   // Which pixels of a screen rectangle are the note's green, one flag each, row by row: the board's grid lines and digits are not green.
   const greenIn = async (clip) => {
-    const png = await p.screenshot({ clip })
-    return p.evaluate(async ([base64, lead]) => {
-      const image = new window.Image()
-      await new Promise((resolve) => { image.onload = resolve; image.src = `data:image/png;base64,${base64}` })
-      const canvas = document.createElement('canvas')
-      canvas.width = image.width
-      canvas.height = image.height
-      const context = canvas.getContext('2d')
-      context.drawImage(image, 0, 0)
-      const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
-      const flags = []
-      for (let i = 0; i < data.length; i += 4) flags.push(data[i + 1] - data[i] > lead && data[i + 1] - data[i + 2] > lead)
-      return { width: canvas.width, flags }
-    }, [png.toString('base64'), GREEN_LEAD])
+    const { width, data } = await decode(p, await p.screenshot({ clip }))
+    const flags = []
+    for (let i = 0; i < data.length; i += 4) flags.push(data[i + 1] - data[i] > GREEN_LEAD && data[i + 1] - data[i + 2] > GREEN_LEAD)
+    return { width, flags }
   }
   // The rectangle of what the first element matching `selector` holds that reads `text`: the text's own extent, the same whatever the halo's padding.
   const textRect = (selector, text) => p.evaluate(([sel, want]) => {

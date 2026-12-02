@@ -1,4 +1,4 @@
-/* global Replay, Framework, ToolPen, MouseEvent, Node, createImageBitmap, OffscreenCanvas */
+/* global Replay, Framework, ToolPen, MouseEvent, Node */
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -11,6 +11,7 @@ import { openPenTool, penDrawnCount, penValuesAt, plantUnchecked, setSlider } fr
 import { settle, stable, STABLE_MS } from '../settle.mjs'
 import { addPage, openWith, useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
+import { decode } from '../pixels.mjs'
 
 const DATA_KEY = extras.MARKS_DATA_KEY
 const OPACITY_KEY = 'PenColor_opacity'
@@ -896,16 +897,8 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       assert.equal(await sameAt('0.8')(), true, 'SudokuPad\'s own rule gives 0.8 alone')
       const without = await grid()
       // Fading the layer as one picture and fading each stroke differ only in rounding where nothing overlaps.
-      const largest = await read(async ([a, b]) => {
-        const pixels = async (base64) => {
-          const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + base64)).blob())
-          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
-          context.drawImage(bitmap, 0, 0)
-          return context.getImageData(0, 0, bitmap.width, bitmap.height).data
-        }
-        const [x, y] = [await pixels(a), await pixels(b)]
-        return x.length === y.length ? x.reduce((max, v, i) => Math.max(max, Math.abs(v - y[i])), 0) : Infinity
-      }, [withRule.toString('base64'), without.toString('base64')])
+      const [x, y] = [(await decode(p, withRule)).data, (await decode(p, without)).data]
+      const largest = x.length === y.length ? x.reduce((max, v, i) => Math.max(max, Math.abs(v - y[i])), 0) : Infinity
       assert.equal(largest <= 4, true, `largest channel difference ${largest}`)
       await reload()
       await drawAll()

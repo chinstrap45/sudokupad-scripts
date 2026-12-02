@@ -103,10 +103,8 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
       const after = window.getComputedStyle(b, '::after')
       return { key: b.dataset.key, current: b.classList.contains('current'), label: after.content, swatch: after.color, text: window.getComputedStyle(b).color }
     }))
-  const penColor = (n) => read((i) => window.getComputedStyle(document.documentElement).getPropertyValue(`--puzzle-pencolor-${i}`).trim(), n)
   const currentKey = async () => (await keypad()).filter((b) => b.current).map((b) => b.key)
   // The text size the Size slider's width gives.
-  const sizeShown = async () => 2 * await valueOf(p, SIZE_SLIDER) + 8
   const savedColors = () => savedValue(p, COLORS_KEY)
   const look = ({ color, size }) => ({ color, size })
   const lastNote = async () => look((await textAnywhere.noteLooks(p)).pop())
@@ -137,7 +135,7 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
 
   it('nothing is saved for the colors until Text Anywhere is first made current, which copies the nine pen colors and saves them', async () => {
     assert.equal(await savedColors(), null)
-    const pens = await Promise.all(NINE.map(penColor))
+    const pens = await Promise.all(NINE.map((n) => textAnywhere.penColor(p, n)))
     await pickTextAnywhere()
     const colors = await savedColors()
     assert.deepEqual(NINE.map((n) => rgb(colors[n])), pens.map((c) => c.replace(/^rgb\(-\d+, -\d+, -\d+\)$/, 'rgb(0, 0, 0)')))
@@ -150,7 +148,7 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
     assert.deepEqual(buttons.map((b) => b.label), Array(9).fill('"Aa"'))
     assert.deepEqual(buttons.map((b) => b.text), Array(9).fill('rgba(0, 0, 0, 0)'), 'the digits are not shown')
     assert.deepEqual(await currentKey(), ['2'])
-    assert.equal(await sizeShown(), 20)
+    assert.equal(await textAnywhere.sizeShown(p), 20)
     const marked = await p.locator('.controls-input button.digit.current').evaluate((e) => { const style = window.getComputedStyle(e); return { face: style.backgroundColor, ring: style.boxShadow } })
     assert.equal(marked.face, 'rgb(255, 255, 255)', 'the marked color has a white face')
     assert.match(marked.ring, /rgb\(106, 27, 154\) 0px 0px 0px 3px inset/, 'and a 3px inset purple ring')
@@ -249,7 +247,7 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
     await pickTextAnywhere()
     assert.deepEqual(await currentKey(), ['7'])
     assert.equal((await keypad())[3].swatch, 'rgb(18, 52, 86)')
-    assert.equal(await sizeShown(), 32)
+    assert.equal(await textAnywhere.sizeShown(p), 32)
     await makeNote()
     assert.deepEqual(await lastNote(), { color: rgb((await savedColors())[7]), size: 32 })
   })
@@ -260,7 +258,7 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
     await reload()
     await pickTextAnywhere()
     assert.deepEqual(await currentKey(), ['2'])
-    assert.equal(await sizeShown(), 20)
+    assert.equal(await textAnywhere.sizeShown(p), 20)
     await makeNote()
     assert.deepEqual(await lastNote(), { color: rgb((await savedColors())[2]), size: 20 })
   })
