@@ -103,15 +103,15 @@ The dialog's Other section has a White outlines box, on by default and saved und
 | Setting | Range | Default | Changes | Saved under |
 | --- | --- | --- | --- | --- |
 | White outline | on or off | on | Whether every pen mark gets a white outline | `PenColor_outline` (only `false`) |
-| Outline width | 1 to 8 units, in steps of 1 | 2 | How far the outline reaches past a mark's edge (a cell is 64 units, a default line 5 wide) | `PenColor_outlinewidth` |
+| Outline width | 0.5 to 4 units, in steps of 0.5 | 1 | How far the outline reaches past a mark's edge (a cell is 64 units, a default line 5 wide) | `PenColor_outlinewidth` |
 
 - On, every pen mark on every page gets the outline, lines and marks already drawn included. The width doesn't scale with Thickness.
-- The outline wraps the combined shape, so it doesn't cut across lines where they join or cross, and it follows the shape's curves with round corners. Its edge is a little soft: about 1 unit wide at width 2, wider at the top of the range.
+- The outline wraps the combined shape, so it doesn't cut across lines where they join or cross, and it follows the shape's curves with round corners. Its edge is a little soft: about 1 unit wide at width 1, wider at the top of the range.
 - It follows Opacity: the outline is part of the pen layer, so at 40% the white fades with the marks.
 - The outline is a filter on the pen layer (`#cell-pen`). The line preview sits in its own group beside the layer, so the drag and
   erase highlights are not outlined.
 - With Dark Page, a mark stays inside the rectangle Dark Page keeps, but its outline can reach past it. Dark Page's rectangle also stops at the puzzle's own edge, which on a standard puzzle is a quarter of a cell (16 units) outside the grid, and nothing is drawn past that edge. At a cell width of about 70 px (measured on sudokupad.app) that edge is 17.6 px out, so the part of the white band past it is cut, whatever Dark Page's margin. Only on cells wider than 128 px does Dark Page's own 32 px margin set the cut instead.
-- Nothing about it is stored in the puzzle, so replays don't change. Settings saved before the outline was on by default, with no value saved, load with it on at width 2. Restore defaults sets the box on and the width to 2 in the dialog (Save keeps them).
+- Nothing about it is stored in the puzzle, so replays don't change. Settings saved before the outline was on by default, with no value saved, load with it on at width 1. Restore defaults sets the box on and the width to 1 in the dialog (Save keeps them).
 
 ## Pen pages
 
@@ -250,7 +250,7 @@ choice.
 
 ## Restore defaults
 
-The dialog's Restore defaults picks the Darker page 1 preset, or SudokuPad colors when the color tool has no page 1 to read. It also sets the dialog's Thickness, Opacity, Dash length (3) and Arrow spacing (5) sliders, the Slider in panel and line style boxes, the White outlines box (on), the Outline width slider (2) and the Right click erase box (on) back to their defaults. It leaves the mark boxes as they are. All of it waits for Save, and Cancel leaves what was in force.
+The dialog's Restore defaults picks the Darker page 1 preset, or SudokuPad colors when the color tool has no page 1 to read. It also sets the dialog's Thickness, Opacity, Dash length (3) and Arrow spacing (5) sliders, the Slider in panel and line style boxes, the White outlines box (on), the Outline width slider (1) and the Right click erase box (on) back to their defaults. It leaves the mark boxes as they are. All of it waits for Save, and Cancel leaves what was in force.
 
 ## If SudokuPad changes
 

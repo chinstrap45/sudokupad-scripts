@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.78
+// @version      1.32.79
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.78'
+  const VERSION = '1.32.79'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -44,8 +44,8 @@
   // SudokuPad draws every pen mark with `.cell-pen { opacity: 0.8 }` (tool-pen.css), so 80 leaves the marks as they are; 20 is the floor where a mark still shows.
   const OPACITY = { min: 20, max: 100, step: 5, fallback: 80 }
   const OPACITY_LABEL = 'Opacity'
-  // The outline's width on each side of the pen layer's shape, in cell units. It does not scale with the thickness; 2 shows over a colored cell and a digit without covering the digits beside a line.
-  const OUTLINE_WIDTH = { min: 1, max: 8, step: 1, fallback: 2 }
+  // The outline's width on each side of the pen layer's shape, in cell units. It does not scale with the thickness; 1 shows over a colored cell and a digit without covering the digits beside a line, and nobody wants more than 4 (Chris, 2026-12-01).
+  const OUTLINE_WIDTH = { min: 0.5, max: 4, step: 0.5, fallback: 1 }
   // The pen values (the `pen-<value>` class of a stroke) SudokuPad draws at the full width, from `docs/research/sudokupad-pen-edge-marks.md`: the free lines, and 5 and 6
   // (the cell circle and cross). Not 3, 4, b and c (the edge X marks, half the width), nor h to z (the marks this script adds, also half).
   const FULL_WIDTH_VALUES = ['1', '2', '5', '6', '7', '8', '9', 'a', 'd', 'e', 'f', 'g']

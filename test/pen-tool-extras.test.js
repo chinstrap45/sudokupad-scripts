@@ -860,7 +860,7 @@ const editorState = (over = {}) => ({
   lineStyles: { dashed: true, arrows: true },
   eraseClicks: true,
   outline: true,
-  outlineWidth: 2,
+  outlineWidth: 1,
   ...over
 })
 
@@ -985,13 +985,13 @@ test('a Slider in panel sub-line is indented and in #444', () => {
 
 test('the dialog always holds the thickness, opacity, dash, arrow spacing and outline width sliders, at the values in force, whether or not the panel shows them', () => {
   const html = renderEditor(editorState({ thickness: 9, opacity: 35, show: { thickness: false, opacity: false } }))
-  const ranges = [...html.matchAll(/<input type="range" data-setting="(\w+)" min="(\d+)" max="(\d+)" step="([\d.]+)" value="([\d.]+)"/g)].map((m) => m.slice(1))
+  const ranges = [...html.matchAll(/<input type="range" data-setting="(\w+)" min="([\d.]+)" max="(\d+)" step="([\d.]+)" value="([\d.]+)"/g)].map((m) => m.slice(1))
   assert.deepEqual(ranges, [
     ['thickness', String(THICKNESS.min), String(THICKNESS.max), String(THICKNESS.step), '9'],
     ['opacity', String(OPACITY.min), String(OPACITY.max), String(OPACITY.step), '35'],
     ['dash', String(DASH.min), String(DASH.max), String(DASH.step), '0'],
     ['arrowSpacing', String(ARROW_SPACING.min), String(ARROW_SPACING.max), String(ARROW_SPACING.step), '7'],
-    ['outlineWidth', String(OUTLINE_WIDTH.min), String(OUTLINE_WIDTH.max), String(OUTLINE_WIDTH.step), '2']
+    ['outlineWidth', String(OUTLINE_WIDTH.min), String(OUTLINE_WIDTH.max), String(OUTLINE_WIDTH.step), '1']
   ])
 })
 
@@ -1123,9 +1123,9 @@ test('Other: the White outlines box has its own line with Outline width under it
   assert.match(DIALOG_CSS, /\.pen-tool-extras-label\.pen-tool-extras-under \{ padding-left: 1\.2em;/, 'the indent')
   assert.match(rowOf(html, 'outlineWidth'), /<label for="pen-tool-extras-setting-outlineWidth"[^>]*>Outline width<\/label>/)
   assert.match(DIALOG_CSS, /#pen-tool-extras-editor:not\(:has\(input\[data-box="outline"\]:checked\)\) \[data-row="outlineWidth"\] \{ visibility: hidden; \}/)
-  const off = renderEditor(editorState({ outline: false, outlineWidth: 5 }))
+  const off = renderEditor(editorState({ outline: false, outlineWidth: 3.5 }))
   assert.doesNotMatch(off, /data-box="outline" checked/)
-  assert.match(rowOf(off, 'outlineWidth'), /value="5"/)
+  assert.match(rowOf(off, 'outlineWidth'), /value="3.5"/)
 })
 
 test('the right click erase box is ticked unless the setting is off', () => {
@@ -1598,10 +1598,10 @@ test('the outline filter grows the layer\'s combined shape by the default width 
   assert.match(svg, /<feMerge><feMergeNode in="halo"\/><feMergeNode in="SourceGraphic"\/><\/feMerge>/, 'the layer is merged over the white')
 })
 
-test('the outline width setting keeps a saved whole number from 1 to 8 and reads anything else, nothing saved included, as 2', () => {
-  assert.deepEqual(OUTLINE_WIDTH, { min: 1, max: 8, step: 1, fallback: 2 })
-  for (const ok of [1, 3, 8]) assert.equal(savedAs('outlineWidth', ok), ok)
-  for (const bad of [undefined, null, 0, 9, 2.5, '4', true, {}, []]) assert.equal(savedAs('outlineWidth', bad), 2, JSON.stringify(bad))
+test('the outline width setting keeps a saved half step from 0.5 to 4 and reads anything else, nothing saved included, as 1', () => {
+  assert.deepEqual(OUTLINE_WIDTH, { min: 0.5, max: 4, step: 0.5, fallback: 1 })
+  for (const ok of [0.5, 1, 1.5, 2.5, 4]) assert.equal(savedAs('outlineWidth', ok), ok)
+  for (const bad of [undefined, null, 0, 0.25, 1.2, 4.5, 5, 8, '2', true, {}, []]) assert.equal(savedAs('outlineWidth', bad), 1, JSON.stringify(bad))
 })
 
 test('the outline filter grows and blurs more for a wider outline', () => {
@@ -1815,7 +1815,7 @@ test('the table holds each setting\'s saved key and default', () => {
     opacity: ['PenColor_opacity', 80],
     dash: ['PenColor_dash', 3],
     arrowSpacing: ['PenColor_arrowspacing', 5],
-    outlineWidth: ['PenColor_outlinewidth', 2],
+    outlineWidth: ['PenColor_outlinewidth', 1],
     outline: ['PenColor_outline', true],
     eraseClicks: ['PenColor_middleerase', true],
     lineStyles: ['PenColor_linestyles', { dashed: true, arrows: true }],
@@ -2149,7 +2149,7 @@ test('pastedSettings: a setting that reads back is kept, one its reader would re
     PenColor_linestyles: { dashed: false },
     PenColor_sliders: { thickness: 1 },
     EdgeMarks_marks: { x: false, circle: true },
-    PenColor_outlinewidth: 2.5,
+    PenColor_outlinewidth: 5,
     PenColor_arrowspacing: { foo: true }
   }))
   assert.deepEqual(pasted.values, {
