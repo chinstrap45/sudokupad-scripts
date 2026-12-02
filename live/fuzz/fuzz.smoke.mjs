@@ -107,7 +107,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['rich note', [4, 1]], ['pen page', null]] })
   })
 
-  // #1068: the page moves a button between the harness's read of its box and its press; the press is made again where the button is now.
+  // #1068: the page moves a button between the harness's read of its place and its press; the press goes where the button is now.
   const moveOnFirstMouseMove = (page, selector, style) => page.evaluate(([sel, css]) => {
     const move = () => {
       const el = document.querySelector(sel)
@@ -118,7 +118,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     window.addEventListener('mousemove', move, true)
   }, [selector, style])
 
-  it('a press on the pen panel\'s settings button is made again where the button moved to (#1068)', async () => {
+  it('a press on the pen panel\'s settings button goes where the button moved to (#1068)', async () => {
     const target = await openTarget(browser(), puzzleByName('recorded 9x9'), {})
     try {
       await moveOnFirstMouseMove(target.env.page, '.pen-tool-extras-settings', { position: 'relative', left: '-400px' })
