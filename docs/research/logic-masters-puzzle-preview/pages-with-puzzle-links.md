@@ -1,0 +1,33 @@
+# Which portal pages hold many puzzle links
+
+Puzzle Preview looks up every puzzle link (`Raetsel/zeigen.php?id=…`) on a page: those near the screen first, then the rest
+in page order. A page that holds hundreds of puzzle links means hundreds of fetches against a site that answers 503 after a
+few dozen requests in a minute or two. This note records which portal pages are like that, for the script's `@exclude` list
+(#1354).
+
+## Method
+
+Read 2026-12-01, seven requests in all, a few seconds apart, logged out: the portal start page, then the pages its menu and
+the top 100 page link to that could list puzzles. Each count is the number of `zeigen.php?id=` links in the served HTML.
+
+| Page | Puzzle links | How it lists them |
+|---|---|---|
+| `Raetselportal/` (start page) | 36 | the newest puzzles and the menu |
+| `Statistik/top100.php` | 0 | users, not puzzles |
+| `Statistik/allgemein.php` | 0 | totals |
+| `Benutzer/allgemein.php?name=…` (a user's profile) | 0 | profile |
+| `Benutzer/eingestellt.php?name=…` (a user's published puzzles) | 20 | `table.rp_raetselliste`, paged by 20 |
+| `Benutzer/geloest.php?name=…` (a user's solved puzzles) | 20 | `table.rp_raetselliste`, paged by 20 |
+| `Statistik/uebersicht.php?<search>` (a search's overview) | every result | one page, no paging (373 links in 62 KB for one search) |
+
+Also paged by 20, from earlier notes: the observation list (`Einstellungen/listen.php`) and a search's result pages
+(`Suche/erweitert.php`), both in `docs/research/logic-masters-observation-list/observation-list-page.md`.
+
+## Verdict
+
+The search overview, `Statistik/uebersicht.php`, is the only page found that lists puzzles without paging, and the only one to
+exclude. Every other list pages at 20 puzzles, the size Puzzle Preview is built for. The overview is linked from every
+search's result page ("view as an overview") and from the Statistics menu.
+
+Not read: `Suche/spezial.php` (the special searches the start page links), `Eigene/*` (needs a login),
+`Raetsel/kommentarezeigen.php` and `Raetsel/loeserzeigen.php` (already excluded with all of `Raetsel/*`).
