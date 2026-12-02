@@ -31,3 +31,17 @@ search's result page ("view as an overview") and from the Statistics menu.
 
 Not read: `Suche/spezial.php` (the special searches the start page links), `Eigene/*` (needs a login),
 `Raetsel/kommentarezeigen.php` and `Raetsel/loeserzeigen.php` (already excluded with all of `Raetsel/*`).
+
+## The image address cannot be built from the puzzle id
+
+Could the script skip the puzzle page and ask for the image directly? Read 2026-12-01 from two puzzle pages (two requests,
+logged out): no. The preview is `/Dateien/bild.php?data=<a>-<b>-<c>`:
+
+| Puzzle | `data` |
+|---|---|
+| `000MLS` | `5e5770f6-38747-3030304d4c532d31` |
+| `000W3K` | `af26a3e1-54813-30303057334b2d31` |
+
+`<c>` is the hex of the puzzle id and the image number (`000MLS-1`). `<b>` looks like the file size in bytes (40 to 50 KB is the
+usual picture), not checked. `<a>` is 8 hex digits that differ per puzzle and do not follow from the id (as a Unix time,
+`5e5770f6` is February 2020, too early for `000MLS`). So the puzzle page fetch stays: each uncached puzzle costs two requests.
