@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.84
+// @version      1.32.85
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.84'
+  const VERSION = '1.32.85'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -3498,20 +3498,20 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
           draw()
         }
       },
-      restore: restoreDefaults
+      restore: steps.settings.bind(() => restoreDefaults())
     })
     if (!box) return
     draw()
     // `change` fires when a color picker closes (the swatch the user sees is already the new color), and when a mark box or a slider box is ticked.
-    box.addEventListener('input', (event) => {
+    box.addEventListener('input', steps.settings.bind((event) => {
       const el = event.target.closest('input[type="range"]')
       if (!el) return
       const value = Number(el.value)
       if (!SETTINGS[el.dataset.setting]) throw new Error(`pen-tool-extras: the dialog has no slider named ${el.dataset.setting}`)
       draft[el.dataset.setting] = value
       box.querySelector(`output[data-readout="${el.dataset.setting}"]`).textContent = String(value)
-    })
-    box.addEventListener('change', (event) => {
+    }))
+    box.addEventListener('change', steps.settings.bind((event) => {
       const choice = event.target.closest('select[data-role="color-choice"]')
       if (choice) {
         pickPreset(choice.value)
@@ -3528,7 +3528,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       set = editedColorSet(set, el.dataset.key, el.value)
       colorsChosen = true
       draw()
-    })
+    }))
   }
 
   // SudokuPad builds its controls after Start Puzzle and can rebuild them, and builds the line mode pulldown each time the pen tool is turned on, so the panel syncs on every change to the page.

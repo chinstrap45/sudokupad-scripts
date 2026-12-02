@@ -5,6 +5,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { startScript } = require('./unit-start.js')
+const { failEachDialogListener } = require('./broken-sudokupad.js')
 const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readSaved, earlyColor, LOCAL_DATA_KEY, DATA_KEY, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, PAGE_COLOR_VAR } = require('../dark-page.user.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
 const readPaste = (text) => pastedSettings(text, READERS)
@@ -259,4 +260,16 @@ test('without one internal, only the feature that needs it is lacking', () => {
   const roots = completeFramework()
   delete roots.Framework.getApp
   assert.deepEqual(lackingInternals(FEATURES, roots), new Map(), 'getApp')
+})
+
+test('a settings dialog listener whose own code throws turns only the settings off, logs it, and the throw stays in the script', () => {
+  const runs = failEachDialogListener(path.join(__dirname, '..', 'dark-page.user.js'), FEATURES)
+  assert.equal(runs.length, 1, runs.map(({ where }) => where).join(', '))
+  for (const { where, escaped, warnings } of runs) {
+    assert.deepEqual(escaped.map(({ error }) => String(error)), [], where)
+    const skipped = warnings.filter((warning) => warning.includes('skipped because SudokuPad changed'))
+    assert.equal(skipped.length, 1, `${where}: ${skipped}`)
+    // The listener reads the color input, not the event, so what throws is the stand-in color input's empty value.
+    assert.match(skipped[0], /^dark-page: settings skipped because SudokuPad changed: RangeError: color-math: {2}is not a color/, where)
+  }
 })

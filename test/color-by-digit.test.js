@@ -6,7 +6,7 @@ const path = require('node:path')
 const { loadLib } = require('./load-lib.js')
 const { SUDOKUPAD_PURPLE } = loadLib(['sudokupad'], ['SUDOKUPAD_PURPLE'])
 const { saveEnveloped, loadEnveloped } = loadLib(['plain', 'store'], ['saveEnveloped', 'loadEnveloped'])
-const { failEachListener } = require('./broken-sudokupad.js')
+const { failEachListener, failEachDialogListener, openSettingsDialog } = require('./broken-sudokupad.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 const { createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, BOTTOM_ROW_CSS, buttonLabel, colorSteps, planColoring, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, setSync, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
@@ -2085,7 +2085,7 @@ test('without one internal, only the features that need it are lacking', () => {
     ['app.refreshControls', ['button']], ['Framework.addControlButton', ['button']],
     ['Framework.getApp', ['cells', 'button', 'loading']],
     ['Framework.getData', ['saved', 'editor']], ['Framework.setData', ['saved', 'editor']], ['Framework.removeData', ['saved']],
-    ['Framework.addSetting', ['editor']], ['Framework.showDialog', ['editor']], ['Framework.closeDialog', ['editor']], ['Framework.app.tools.colour', ['editor']]
+    ['Framework.addSetting', ['editor']], ['Framework.showDialog', ['editor']], ['Framework.closeDialog', ['editor']], ['Framework.app.tools.colour', ['palette']]
   ]
   for (const [internal, features] of cases) {
     assert.deepEqual(lackingInternals(FEATURES, withoutPath(completeRoots(), internal)), new Map([[internal, features]]), internal)
@@ -2471,4 +2471,24 @@ test('unreadableSlots: every slot holding a copy of an unreadable value for the 
   store.setData(key, 'other garbage')
   quietly(() => loadEnveloped(store, { key, read }))
   assert.deepEqual(unreadableSlots(store, key), [`${key}_unreadable`, `${key}_unreadable2`])
+})
+
+test('a settings dialog listener whose own code throws turns only the settings off, logs it, and the throw stays in the script', () => {
+  const runs = failEachDialogListener(path.join(__dirname, '..', 'color-by-digit.user.js'), FEATURES, (roots) => { roots.Framework.getData = () => null })
+  assert.equal(runs.length, 9, runs.map(({ where }) => where).join(', '))
+  for (const { where, escaped, warnings } of runs) {
+    assert.deepEqual(escaped.map(({ error }) => String(error)), [], where)
+    const skipped = warnings.filter((warning) => warning.includes('skipped because SudokuPad changed'))
+    assert.equal(skipped.length, 1, `${where}: ${skipped}`)
+    assert.match(skipped[0], /^color-by-digit: settings skipped because SudokuPad changed: Error: the listener read event\./, where)
+  }
+})
+
+test('with no color tool in SudokuPad the settings dialog still opens, and only the palette is off', () => {
+  const noColorTool = Object.fromEntries(Object.entries(FEATURES).map(([name, feature]) => [name, name === 'palette' ? { ...feature, needs: {} } : feature]))
+  const { opened, dialog, startupWarnings, warnings, escaped } = openSettingsDialog(SCRIPT, noColorTool, (roots) => { roots.Framework.getData = () => null })
+  assert.equal(opened, true)
+  assert.deepEqual(escaped, [])
+  assert.equal(dialog.length, 9, 'the dialog was built and wired as far as its last listener')
+  assert.deepEqual([...startupWarnings, ...warnings].filter((warning) => /skipped because/.test(warning)), ['color-by-digit: palette skipped because SudokuPad has no Framework.app.tools.colour'])
 })

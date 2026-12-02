@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.29
+// @version      0.27.30
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.29'
+  const VERSION = '0.27.30'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -2506,11 +2506,13 @@
     },
     editor: {
       label: 'settings',
-      needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', ...SETTINGS_DIALOG_NEEDS, 'Framework.app.tools.colour': 'object' },
+      needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', ...SETTINGS_DIALOG_NEEDS },
       onSkip () {
         Framework.closeDialog()
       }
     },
+    // Only the dialog's palette: with the color tool gone the dialog still opens, says there are no palette colors, and paints no digits.
+    palette: { label: 'palette', needs: { 'Framework.app.tools.colour': 'object' } },
     // Only the page's own markup is read and styled, so there is no internal to name; a throw from a changed page still turns it off.
     digits: {
       label: 'digit colors',
@@ -2544,7 +2546,7 @@
   ].join('\n')
   const BUTTON_STYLE_ID = 'color-by-digit-button'
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved: storage, cells: coloring, button: modeButton, editor, digits: digitColors, loading } = guard.features
+  const { saved: storage, cells: coloring, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { VERSION, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, BOTTOM_ROW_CSS, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planColoring, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, setSync, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
@@ -3081,7 +3083,7 @@
   function openDialog (app) {
     let savedState = loadState()
     const keptSlots = unreadableSlots(savedData, PROFILES_KEY)
-    const palette = readPalette(paletteKeyColor)
+    const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: '' }))
     let draft = openingDraft(savedState, mode, palette.pages)
     const box = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
@@ -3108,7 +3110,7 @@
           draw()
         }
       },
-      restore: () => restoreDefaults()
+      restore: editor.bind(() => restoreDefaults())
     })
     if (!box) return
     // The draft takes the preloaded profiles, and Save or Cancel decides. Profiles of the user's own are lost on Save, so a draft that holds any asks first.
@@ -3130,10 +3132,10 @@
       box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state, draftMode), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' })
       box.querySelectorAll(PAINT_GRIDS).forEach((grid) => setStop(grid, grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')))
     }
-    box.addEventListener('focusin', (event) => {
+    box.addEventListener('focusin', editor.bind((event) => {
       const grid = event.target.closest(PAINT_GRIDS)
       if (grid && event.target.matches('button')) setStop(grid, event.target)
-    })
+    }))
     const edit = (event) => {
       const before = draft
       draft = reduceDraft(draft, event)
@@ -3147,23 +3149,23 @@
     }
     draw()
     // Typing renames the draft, its row and the pulldowns' options in place, so the name field keeps the focus.
-    box.addEventListener('input', (event) => {
+    box.addEventListener('input', editor.bind((event) => {
       if (!event.target.matches('[data-role="profile-name"]')) return
       edit({ type: 'rename', name: event.target.value })
       const { state, selected } = draft
       const name = state.profiles[selected].name
       box.querySelector(`[data-role="profile-row"][data-index="${selected}"]`).setAttribute('aria-label', name)
       box.querySelectorAll(`.${CLASS_PREFIX}pulldown option[data-index="${selected}"]`).forEach((option) => { option.textContent = name })
-    })
+    }))
     // Enter, or leaving the box, shows the name the draft holds: a blank box shows the kept name again.
     const settleName = (nameBox) => { nameBox.value = draft.state.profiles[draft.selected].name }
-    box.addEventListener('keydown', (event) => {
+    box.addEventListener('keydown', editor.bind((event) => {
       if (event.key !== 'Enter' || !event.target.matches('[data-role="profile-name"]')) return
       event.preventDefault()
       event.stopPropagation()
       settleName(event.target)
-    })
-    box.addEventListener('change', (event) => {
+    }))
+    box.addEventListener('change', editor.bind((event) => {
       if (event.target.matches('[data-role="profile-name"]')) { settleName(event.target); return }
       // A refused untick puts the tick back; nothing else on the page shows the draft mode.
       if (event.target.matches('[data-role="mode-tick"]')) {
@@ -3177,10 +3179,10 @@
       edit(role === 'color-choice' ? { type: 'page', page: Number(pulldown.value) } : { type: 'choose', role, value: pulldown.value })
       draw()
       box.querySelector(`select[data-role="${role}"]`).focus()
-    })
+    }))
     // A press on a digit paints it, and a drag paints each digit the pointer then passes over; the first digit decides paint or clear.
     // A press in a gap (not on a control) paints from the first digit the drag reaches, so a slightly early press selects no text and drags no page.
-    box.addEventListener('pointerdown', (event) => {
+    box.addEventListener('pointerdown', editor.bind((event) => {
       const target = event.target
       if (target.closest('select, input, [data-role="handle"]') || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
       event.preventDefault()
@@ -3190,15 +3192,15 @@
       edit({ type: 'press' })
       if (pressed) paint(pressed.dataset.digit)
       const stop = trackPointer(document, {
-        move: (e) => {
+        move: editor.bind((e) => {
           if (e.buttons === 0) { stop(); return }
           const under = document.elementFromPoint(e.clientX, e.clientY)
           const digit = under && box.contains(under) && under.closest('[data-act="digit"]')
           if (digit) paint(digit.dataset.digit)
-        }
+        })
       })
-    })
-    box.addEventListener('pointerdown', (event) => {
+    }))
+    box.addEventListener('pointerdown', editor.bind((event) => {
       const handle = event.target.closest('[data-role="handle"]')
       if (!handle || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
       event.preventDefault()
@@ -3211,27 +3213,27 @@
       box.classList.add(DRAGGING_CLASS)
       handle.setPointerCapture(event.pointerId)
       trackPointer(handle, {
-        move: (e) => {
+        move: editor.bind((e) => {
           to = dropIndex(mids, from, e.clientY)
           rows.forEach((row, i) => {
             const shift = i === from ? e.clientY - event.clientY : asideOf(from, to, step, i)
             row.style.transform = shift ? `translateY(${shift}px)` : ''
           })
-        },
-        end: (e) => {
+        }),
+        end: editor.bind((e) => {
           box.classList.remove(DRAGGING_CLASS)
           if (e.type === 'pointerup') edit({ type: 'move', from, to })
           draw()
-        }
+        })
       })
-    })
+    }))
     const selectRow = (index, refocus) => {
       edit({ type: 'select', index })
       draw()
       if (refocus) box.querySelector(`[data-act="select"][data-index="${index}"]`).focus()
     }
     const focusDigitKey = (digit) => box.querySelector(`[data-act="digit"][data-digit="${digit}"]`)?.focus()
-    box.addEventListener('keydown', (event) => {
+    box.addEventListener('keydown', editor.bind((event) => {
       const grid = event.target.closest(PAINT_GRIDS)
       if (!grid || hasChord(event)) return
       const slots = [...grid.children]
@@ -3250,16 +3252,16 @@
         draw()
         focusDigitKey(event.key)
       }
-    })
-    box.addEventListener('keydown', (event) => {
+    }))
+    box.addEventListener('keydown', editor.bind((event) => {
       if (!event.target.matches('[data-act="select"]')) return
       const target = rowAfterKey(event.key, Number(event.target.dataset.index), draft.state.profiles.length)
       if (target === null) return
       event.preventDefault()
       event.stopPropagation()
       selectRow(target, true)
-    })
-    box.addEventListener('click', (event) => {
+    }))
+    box.addEventListener('click', editor.bind((event) => {
       const row = event.target.closest('[data-act="select"]')
       if (row && !event.target.closest('[data-role="handle"], [data-role="profile-name"], button')) {
         event.preventDefault()
@@ -3308,7 +3310,7 @@
       draw()
       // The redraw replaced the button; a keyboard user keeps the focus on its successor.
       if (event.detail === 0 && act === 'digit') focusDigitKey(el.dataset.digit)
-    })
+    }))
   }
 
   const start = (app) => {

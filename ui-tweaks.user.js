@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.66
+// @version      0.1.67
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.66'
+  const VERSION = '0.1.67'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -1162,7 +1162,7 @@
           })
         }
       },
-      restore: () => restoreDefaults()
+      restore: settingsEntry.bind(() => restoreDefaults())
     })
     if (!body) return
     const field = (name) => body.querySelector(`[data-option="${name}"]`)
@@ -1177,9 +1177,9 @@
     body.innerHTML = OPTIONS.map(optionRow).join('') + DIGIT_PAD_ROW
     OPTION_ROWS.forEach((row) => {
       showDraft(row.name)
-      field(row.name).addEventListener('change', (event) => {
+      field(row.name).addEventListener('change', settingsEntry.bind((event) => {
         draft[row.name] = row.name === DIGIT_PAD ? Number(event.target.value) : event.target.checked
-      })
+      }))
     })
   }
 
