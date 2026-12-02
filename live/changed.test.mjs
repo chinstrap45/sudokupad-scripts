@@ -32,9 +32,10 @@ describe('isAbsent', () => {
 
 describe('reachOf', () => {
   const files = {
-    'live/a.live.mjs': "import { x } from './lib/x.mjs'\nimport './table.mjs'\nconst s = require('../b.user.js')\nnew URL('./data.txt', import.meta.url)",
+    'live/a.live.mjs': "import { x } from './lib/x.mjs'\nimport './table.mjs'\nconst s = require('../b.user.js')\nnew URL('./data.txt', import.meta.url)\nscriptSource('own.user.js')",
     'live/table.mjs': "scriptSource('t.user.js')",
     't.user.js': '',
+    'own.user.js': '',
     'live/lib/x.mjs': "import { y } from '../../deep/y.js'\nscriptSource('c.user.js')",
     'deep/y.js': "import './z.mjs'",
     'deep/z.mjs': '',
@@ -48,13 +49,22 @@ describe('reachOf', () => {
   const read = (path) => files[path] ?? null
   const reach = reachOf(['live/a.live.mjs', 'live/loop.live.mjs'], read)
 
-  it('follows a reference through every file it reaches, however deep, and a bare script name in a script\'s folder to the repo root, but not one in a table directly under live/', () => {
-    assert.deepEqual([...reach.get('live/a.live.mjs')].sort(), ['b.user.js', 'c.user.js', 'deep/y.js', 'deep/z.mjs', 'live/a.live.mjs', 'live/data.txt', 'live/lib/x.mjs', 'live/table.mjs'])
+  it('follows a relative reference through every file it reaches, however deep, and a bare script name written in the test\'s own file, but not one in a shared file', () => {
+    assert.deepEqual([...reach.get('live/a.live.mjs')].sort(), ['b.user.js', 'deep/y.js', 'deep/z.mjs', 'live/a.live.mjs', 'live/data.txt', 'live/lib/x.mjs', 'live/table.mjs', 'own.user.js'])
   })
 
-  it('does not follow a bare script name read from a file outside a script\'s folder, such as sync-lib.js, which lists every script', () => {
-    const table = { 'live/s.live.mjs': "require('../sync-lib.js')", 'sync-lib.js': "const all = ['c.user.js', 'd.user.js']", 'c.user.js': '', 'd.user.js': '' }
-    assert.deepEqual([...reachOf(['live/s.live.mjs'], (path) => table[path] ?? null).get('live/s.live.mjs')].sort(), ['live/s.live.mjs', 'sync-lib.js'])
+  it('follows a bare script name in a helper inside the test\'s own script folder, and not one in another script\'s folder or in a shared file such as sync-lib.js', () => {
+    const tree = {
+      'live/one/t.live.mjs': "import './helper.mjs'\nimport '../other/helper.mjs'\nimport '../../sync-lib.js'",
+      'live/one/helper.mjs': "scriptSource('mine.user.js')",
+      'live/other/helper.mjs': "scriptSource('theirs.user.js')",
+      'sync-lib.js': "const all = ['listed.user.js']",
+      'mine.user.js': '',
+      'theirs.user.js': '',
+      'listed.user.js': ''
+    }
+    const got = reachOf(['live/one/t.live.mjs'], (path) => tree[path] ?? null).get('live/one/t.live.mjs')
+    assert.deepEqual([...got].sort(), ['live/one/helper.mjs', 'live/one/t.live.mjs', 'live/other/helper.mjs', 'mine.user.js', 'sync-lib.js'])
   })
 
   it('reads no further into a script or a data file, though each names a file that exists, and ends on a loop', () => {

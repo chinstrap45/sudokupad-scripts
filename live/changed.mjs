@@ -45,16 +45,16 @@ export function reachOf (liveFiles, read = readOrNull) {
   const reach = new Map()
   for (const root of liveFiles) {
     const seen = new Set([root])
+    const folder = root.match(/^live\/[^/]+\//)?.[0]
     const queue = [root]
     while (queue.length) {
       const file = queue.pop()
       const source = /\.m?js$/.test(file) && !file.endsWith('.user.js') ? read(file) : null
       for (const ref of source === null ? [] : referencesOf(source)) {
         const bare = !ref.includes('/')
-        // A bare script name counts only from a file inside a script's own folder under live/. A file directly under live/ (scripts.mjs, session.mjs, all-scripts.mjs) and
-        // sync-lib.js (or any file outside live/) are tables of every script, reached by nearly every suite: they would select them all for any script, the Logic Masters ones
-        // too (#1356). The top-level suites are already selected by every SudokuPad script's own change.
-        if (bare && !/^live\/[^/]+\//.test(file)) continue
+        // A bare script name counts only where the test itself names a script: in its own file, or in a helper inside its own `live/<script>/` folder (#1356). Shared code
+        // (sync-lib.js, lib/, live/*.mjs, another script's folder) lists every script, so a name there would make every suite reach every script. Its relative imports still count.
+        if (bare && file !== root && !(folder && file.startsWith(folder))) continue
         const target = bare ? ref : posix.normalize(posix.join(posix.dirname(file), ref))
         if (seen.has(target) || target.startsWith('..') || read(target) === null) continue
         seen.add(target)
