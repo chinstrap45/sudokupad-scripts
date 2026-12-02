@@ -8,7 +8,7 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 
 - **closing test** — the test a spec's last ticket once added to pin the whole spec's rules against the tree, retired in #1029;
   those rules now live in `test/repo-conventions.test.mjs`.
-- **color block** — the part of a dialog that `lib/color-picker.js` draws for Pen Tool Extras, Text Anywhere and Color by Digit: a pulldown (the **presets** or the cell color page) above a grid of **swatches**, three to a row.
+- **color block** — the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Color by Digit: a pulldown (the **presets** or the cell color page) above a grid of **swatches**, three to a row.
 - **crash signal** — one of the four things the live suites read as a script failing: a **skip line**, an uncaught page error, a
   console error and the **notice bar**.
 - **draft** — a setting's value while a settings dialog is open, which Save writes and Cancel drops.

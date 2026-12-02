@@ -31,6 +31,11 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 1600, height: 900
       assert.deepEqual(stray, [])
     })
 
+    it('names each picker for a screen reader', async () => {
+      const labels = await p.locator(`${PICKER_BOX} input[type="color"]`).evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
+      assert.deepEqual(labels, NINE.map((n) => `Text color ${n}`))
+    })
+
     it('keeps each color button in the cell of its picker', async () => {
       const offsets = await p.evaluate(([keypad, pickerBox, numbers]) => numbers.map((n) => {
         const button = document.querySelector(`${keypad} button[data-key="${n}"]`).getBoundingClientRect()

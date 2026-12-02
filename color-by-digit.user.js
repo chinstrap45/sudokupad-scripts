@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.23
+// @version      0.27.31
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.23'
+  const VERSION = '0.27.31'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -310,7 +310,7 @@
   // <lib:store>
   // Generated from lib/store.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global isPlainObject */
+  /* global isPlainObject, Framework */ // eslint-disable-line no-redeclare
   // A saved value is `{ v, data }`, so a later change to its shape has a version to migrate from; a value saved before the envelope is
   // version 0, and so is every shape saved so far. A version above this one was saved by a later script, and is unreadable here.
   const STORE_VERSION = 0
@@ -358,15 +358,9 @@
     }
   }
 
-  // Slots fill in order, so the first empty one ends the list.
-  function unreadableSlots (store, key) {
-    const slots = []
-    while (store.getData(slotName(key, slots.length + 1)) !== null) slots.push(slotName(key, slots.length + 1))
-    return slots
-  }
-
   // A puzzle's saved data is keyed by its id; one with none of its own (a replay or a pack) is told apart by its page URL.
   const puzzleKey = (puzzleId, href) => String(puzzleId || href)
+  const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // A value already saved as it is writes nothing: a write is a storage round trip.
   function saveEnveloped (store, key, data) {
@@ -376,6 +370,13 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:store>
+
+  // Slots fill in order, so the first empty one ends the list.
+  function unreadableSlots (store, key) {
+    const slots = []
+    while (store.getData(slotName(key, slots.length + 1)) !== null) slots.push(slotName(key, slots.length + 1))
+    return slots
+  }
   // <lib:settings-table>
   // Generated from lib/settings-table.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -632,7 +633,7 @@
   // <lib:sudokupad>
   // Generated from lib/sudokupad.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global Framework */
+  /* global Framework */ // eslint-disable-line no-redeclare
   const NOTICE_HOST_ID = 'sudokupad-scripts-notices'
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
@@ -1026,7 +1027,11 @@
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
   }
-
+  /* eslint-enable no-unused-vars */
+  // </lib:sudokupad>
+  // <lib:restart-undo>
+  // Generated from lib/restart-undo.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
   // Which Undo SudokuPad gives to a Restart. Its Undo on an empty undo stack loads the board kept from before the last Restart,
   // `app.preRestartSavedProgress`, which it keeps only when something was entered (docs/research/sudokupad-custom-tool.md § Saving the notes).
   // A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run, and an Undo that finds
@@ -1053,15 +1058,12 @@
     }
   }
   /* eslint-enable no-unused-vars */
-  // </lib:sudokupad>
+  // </lib:restart-undo>
   // <lib:color-math>
   // Generated from lib/color-math.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   const clamp255 = (x) => Math.max(0, Math.min(255, x))
 
-  // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
-  const LIGHTNESS_FACTOR = 0.75
-  const GAMUT_EDGE = 1e-6
   const LIGHT_TEXT = '#dddddd'
   const DARK_TEXT = '#222222'
 
@@ -1110,6 +1112,36 @@
 
   const toHex = (rgb) => '#' + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, '0')).join('')
 
+  function wcagLuminance (rgb) {
+    const [r, g, b] = rgb.map((c) => {
+      const x = c / 255
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+
+  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
+  function contrastRatio (one, other) {
+    const a = wcagLuminance(one) + 0.05
+    const b = wcagLuminance(other) + 0.05
+    return Math.max(a, b) / Math.min(a, b)
+  }
+
+  function textColorFor (background, light = LIGHT_TEXT, dark = DARK_TEXT) {
+    const rgb = parseColor(background)
+    if (!rgb) throw new RangeError(`color-math: ${background} is not a color`)
+    return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:color-math>
+  // <lib:oklab>
+  // Generated from lib/oklab.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global clamp255, toHex */
+  // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
+  const LIGHTNESS_FACTOR = 0.75
+  const GAMUT_EDGE = 1e-6
+
   const toLinear = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }
   const fromLinear = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
 
@@ -1156,107 +1188,11 @@
     const out = fromOklabLinear([target, a * low, b * low])
     return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))))
   }
-
-  function wcagLuminance (rgb) {
-    const [r, g, b] = rgb.map((c) => {
-      const x = c / 255
-      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
-    })
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-  }
-
-  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
-  function contrastRatio (one, other) {
-    const a = wcagLuminance(one) + 0.05
-    const b = wcagLuminance(other) + 0.05
-    return Math.max(a, b) / Math.min(a, b)
-  }
-
-  function textColorFor (background, light = LIGHT_TEXT, dark = DARK_TEXT) {
-    const rgb = parseColor(background)
-    if (!rgb) throw new RangeError(`color-math: ${background} is not a color`)
-    return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark
-  }
   /* eslint-enable no-unused-vars */
-  // </lib:color-math>
+  // </lib:oklab>
   // <lib:palette>
   // Generated from lib/palette.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global parseColor, darkenColor, toOklab */
-  // SudokuPad's own pen colors (tool-pen.css). Color 9 is rgb(-36, -36, -36) there, which clamps to black.
-  const SUDOKUPAD_PEN_COLORS = Object.freeze({
-    1: '#1f8020',
-    2: '#e87cf1',
-    3: '#e49632',
-    4: '#f53a37',
-    5: '#d2be32',
-    6: '#3d99f5',
-    7: '#d6d6d6',
-    8: '#7c7c7c',
-    9: '#000000'
-  })
-  const PEN_COLOR_NUMBERS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9])
-  // The OKLCH chroma under which a darkened color counts as gray: SudokuPad's grays are 0, a tinted dark gray such as rgb(10, 20, 30) is about 0.024, and the
-  // least saturated darkened default colors are above 0.08.
-  const GREY_CHROMA = 0.04
-  const PAGE_PRESETS = ['page-1', 'page-2', 'page-3']
-  const SUDOKUPAD_PRESET = 'sudokupad'
-  const PALETTE_PRESET_LABELS = {
-    'page-1': 'Darker page 1',
-    'page-2': 'Darker page 2',
-    'page-3': 'Darker page 3',
-    [SUDOKUPAD_PRESET]: 'SudokuPad colors'
-  }
-
-  // A color set (lib/color-set.js) without its `fromPreset`.
-  const SUDOKUPAD_SET = Object.freeze({ colors: SUDOKUPAD_PEN_COLORS, preset: SUDOKUPAD_PRESET, missing: Object.freeze([]) })
-
-  // Color N is the color at index N of the page: SudokuPad shows index K on the cell color button with data-key K, so color N lines up with cell color button N.
-  // Of the darkened colors, the darkest one under GREY_CHROMA becomes #000000, so the darkest color is black as in SudokuPad's own set.
-  function darkerPageColors (keys, readCell) {
-    const colors = {}
-    const missing = []
-    const derived = []
-    PEN_COLOR_NUMBERS.forEach((n) => {
-      const rgb = n < keys.length ? parseColor(readCell(keys[n])) : null
-      if (rgb) {
-        colors[n] = darkenColor(rgb)
-        derived.push(n)
-      } else {
-        colors[n] = SUDOKUPAD_PEN_COLORS[n]
-        missing.push(n)
-      }
-    })
-    let darkest = null
-    let darkestLightness = Infinity
-    for (const n of derived) {
-      const [lightness, a, b] = toOklab(parseColor(colors[n]))
-      if (Math.hypot(a, b) < GREY_CHROMA && lightness < darkestLightness) {
-        darkest = n
-        darkestLightness = lightness
-      }
-    }
-    if (darkest) colors[darkest] = '#000000'
-    return { colors, missing }
-  }
-
-  function missingColorsText (missing, fromPreset) {
-    const page = PAGE_PRESETS.indexOf(fromPreset) + 1
-    const list = (missing.length === 1 ? 'pen color ' : 'pen colors ') + missing.join(', ')
-    return `Cell color page ${page} has no usable color at the matching button, so ${list} keep${missing.length === 1 ? 's' : ''} SudokuPad's own.`
-  }
-
-  function paletteOptions (pageCount) {
-    return [...PAGE_PRESETS.slice(0, pageCount), SUDOKUPAD_PRESET]
-  }
-
-  function paletteColors (preset, pages, readCell) {
-    if (preset === SUDOKUPAD_PRESET) return SUDOKUPAD_SET
-    const page = paletteOptions(pages.length).indexOf(preset)
-    if (page === -1) throw new RangeError(`palette: ${preset} is not a preset of this palette`)
-    return { ...darkerPageColors(pages[page], readCell), preset }
-  }
-
   const colorTool = () => Framework.app?.tools?.colour
 
   const BAD_PALETTE = 'SudokuPad\'s color palette has no pages of color keys'
@@ -1283,8 +1219,6 @@
     }
   }
 
-  // What a script with the Darker page presets loses to a bad palette, for paletteNoteHtml.
-  const PRESETS_LEFT_OUT = 'the Darker page presets are left out'
   // A dialog's line for a bad palette: readPalettePages' `note`, then `outcome`, what the script does without the palette's pages. '' with no note.
   const paletteNoteHtml = (note, outcome, className = '') => note ? `<div${className ? ` class="${className}"` : ''} data-role="palette-note">${note}, so ${outcome}.</div>` : ''
 
@@ -1363,23 +1297,15 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:press-end>
-  // <lib:color-picker>
-  // Generated from lib/color-picker.js; edit that file and run node sync-lib.js.
+  // <lib:color-block>
+  // Generated from lib/color-block.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // A script that copies in settings-dialog as well has a second `global` naming DIALOG_PURPLE, which the linter calls a redeclaration.
-  /* global PEN_COLOR_NUMBERS, escapeHtml, DIALOG_PURPLE, PRIMARY_BUTTON, claimPress, dropUntilPressEnds */ // eslint-disable-line no-redeclare
-  // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
-  const HOLD_TO_EDIT_MS = 1000
-  // A press that slides more than this many px off where it began is no longer a hold.
-  const HOLD_TO_EDIT_SLOP_PX = 10
+  /* global escapeHtml, DIALOG_PURPLE */ // eslint-disable-line no-redeclare
   const SWATCH_PX = 34
   const SWATCH_GAP_PX = 4
-  // The pickers over the panel's buttons, in the size SudokuPad's color tool uses for the same job.
-  const PICKER_INPUT_REM = 2.4
+  // The grid's three columns; the hold-to-edit pickers (lib/hold-to-edit.js) sit over the panel's buttons in the same three.
   const PICKER_COLUMNS = 3
-  // The pickers are rare enough to fade in; ending edit mode takes them away at once, with no fade out.
-  const PICKER_ENTRY_SCALE = 0.95
-  const PICKER_ENTRY_MS = 150
   // Percent-encoded; its inner quotes are single, so the url("...") wrapper's double quotes hold it.
   const CHOICE_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`
 
@@ -1432,123 +1358,8 @@
       `${at('swatch')}::-moz-color-swatch { border: none; border-radius: 5px; }`
     ].join('\n')
   }
-
-  // A picker is out of the flow, so it takes no cell from the buttons the panel places itself.
-  function pickerCss (prefix, tool) {
-    const panel = `.tool-${tool} .controls-input`
-    const picker = (n) => `${panel} .${prefix}picker[data-key="${n}"]`
-    const rows = PEN_COLOR_NUMBERS.length / PICKER_COLUMNS
-    return [
-      `.${prefix}editing .controls-input button[data-key]::after { opacity: 0; }`,
-      // The button held to open edit mode is still pressed, and the panel's press shrink (lib/panel.js) would leave it a different size from the rest.
-      `.tool-${tool}.${prefix}editing .controls-input button[data-key]:active { transform: none; transition: none; }`,
-      `.${prefix}editing .${prefix}picker { position: absolute; inset: 0; z-index: 10; animation: ${prefix}picker-in ${PICKER_ENTRY_MS}ms ease-out; }`,
-      `@keyframes ${prefix}picker-in { from { opacity: 0; transform: scale(${PICKER_ENTRY_SCALE}); } }`,
-      `@media (prefers-reduced-motion: reduce) { .${prefix}editing .${prefix}picker { animation: none; } }`,
-      `.${prefix}editing .${prefix}picker input { position: absolute; inset: 0; margin: auto; width: ${PICKER_INPUT_REM}rem; height: ${PICKER_INPUT_REM}rem; padding: 0; pointer-events: all; }`,
-      ...PEN_COLOR_NUMBERS.map((n) => `${picker(n)} { grid-row: ${Math.ceil(n / PICKER_COLUMNS)} / span 1; grid-column: ${(n - 1) % PICKER_COLUMNS + 1} / span 1; }`),
-      // SudokuPad's Keypad Flipped swaps the first and third rows of buttons, so each picker follows its button.
-      ...[[[1, 2, 3], rows], [[7, 8, 9], 1]].flatMap(([keys, row]) => keys.map((n) => `.setting-flipkeypad ${picker(n)} { grid-row: ${row} / span 1; }`))
-    ].join('\n')
-  }
-
-  function refreshPickers (prefix, colorOf) {
-    document.querySelectorAll(`.${prefix}picker input`).forEach((input) => { input.value = colorOf(input.dataset.key) })
-  }
-
-  function installHoldToEdit ({ prefix, tool, colorOf, save, guard = (toggle) => toggle() }) {
-    const toolClass = `tool-${tool}`
-    const editing = `${prefix}editing`
-    const pickerClass = `${prefix}picker`
-    // A right-click hold ends over a picker in edit mode, and Windows opens the context menu on release, so it is suppressed over the pickers as well as the buttons.
-    const targets = `.${toolClass} .controls-input button[data-key], .${toolClass} .${pickerClass} input`
-    // SudokuPad keeps one panel element and swaps its `tool-<name>` class for the next tool's, so a class watcher ends edit mode when the panel stops being this tool's.
-    let leaveWatch = null
-    let editPanel = null
-    let releasePress = null
-
-    function exit () {
-      releasePress?.()
-      releasePress = null
-      if (leaveWatch) leaveWatch.disconnect()
-      leaveWatch = null
-      editPanel.classList.remove(editing)
-      editPanel.querySelectorAll(`.${pickerClass}`).forEach((el) => el.remove())
-      editPanel = null
-    }
-
-    const endEditMode = () => { if (editPanel) exit() }
-
-    function enter (panel) {
-      // Every button is found before anything changes, so a missing one leaves no half edit mode.
-      const buttons = PEN_COLOR_NUMBERS.map((n) => {
-        const button = panel.querySelector(`.controls-input button[data-key="${n}"]`)
-        if (!button) throw new Error(`${prefix}color-picker: the ${tool} tool has no button for color ${n}`)
-        return button
-      })
-      panel.classList.add(editing)
-      editPanel = panel
-      releasePress = claimPress()
-      buttons.forEach((button, i) => {
-        const n = PEN_COLOR_NUMBERS[i]
-        button.insertAdjacentHTML('beforebegin', `<div class="${pickerClass}" data-key="${n}"><input type="color" data-key="${n}" value="${escapeHtml(colorOf(String(n)))}"></div>`)
-      })
-      leaveWatch = new window.MutationObserver(() => {
-        if (!panel.classList.contains(toolClass)) exit()
-      })
-      leaveWatch.observe(panel, { attributes: true, attributeFilter: ['class'] })
-    }
-
-    let timer
-    let holdDone = false
-    let pressAt = null
-    const cancel = () => { clearTimeout(timer); timer = undefined; pressAt = null }
-    // Pointer events carry a mouse button of either kind.
-    document.addEventListener('pointerdown', (event) => {
-      cancel()
-      holdDone = false
-      if (editPanel && !editPanel.contains(event.target)) {
-        event.preventDefault()
-        event.stopImmediatePropagation()
-        // The press only ends edit mode, so the click it ends with is dropped as well.
-        if (event.button === PRIMARY_BUTTON) dropUntilPressEnds(['click'], document)
-        endEditMode()
-        return
-      }
-      const target = event.target.closest(targets)
-      if (!target) return
-      const panel = target.closest(`.${toolClass}`)
-      pressAt = { x: event.clientX, y: event.clientY }
-      timer = setTimeout(() => {
-        timer = undefined
-        holdDone = true
-        if (!panel.classList.contains(toolClass)) return
-        guard(() => panel.classList.contains(editing) ? exit() : enter(panel))
-      }, HOLD_TO_EDIT_MS)
-    }, true)
-    window.addEventListener('pointermove', (event) => {
-      if (pressAt && Math.hypot(event.clientX - pressAt.x, event.clientY - pressAt.y) > HOLD_TO_EDIT_SLOP_PX) cancel()
-    }, true)
-    window.addEventListener('pointerup', cancel, true)
-    window.addEventListener('pointercancel', cancel, true)
-    // The browser's menu would open over the picker during a right-click hold: when the press is still going (Linux opens it on press),
-    // or after the hold has run its course (Windows opens it on release, over the picker that appeared under the pointer).
-    // A quick right-click on a button, released before the delay, keeps its menu on Windows.
-    document.addEventListener('contextmenu', (event) => {
-      if ((timer !== undefined || holdDone) && event.target.closest(targets)) event.preventDefault()
-    }, true)
-    window.addEventListener('keydown', (event) => guard(() => {
-      if (event.code === 'Escape' || event.key === 'Escape') endEditMode()
-    }), true)
-    window.addEventListener('blur', () => guard(endEditMode))
-    document.addEventListener('input', (event) => {
-      const input = event.target
-      if (input.matches(`.${pickerClass} input`)) save(input.dataset.key, input.value)
-    })
-    return { endEditMode }
-  }
   /* eslint-enable no-unused-vars */
-  // </lib:color-picker>
+  // </lib:color-block>
 
   // An entered digit's text element carries no digit attribute, so the script adds this one.
   const DIGIT_ATTR = 'data-color-by-digit'
@@ -1594,10 +1405,8 @@
   // The canvas reports `left` positive going left; the character's origin is on the baseline at
   // `extent.x`, its em box starts at `extent.y`.
   function inkMiddle (extent, measure) {
-    // A browser that lacks a measure gives `undefined`, which would draw no circle and say nothing.
-    for (const key of ['left', 'right', 'ascent', 'descent', 'fontAscent']) {
-      if (!Number.isFinite(measure[key])) throw new Error(`color-by-digit: the browser gave no ${key} measure for a mark's digit`)
-    }
+    // inkReader gives the four ink measures whole; the font's own ascent is this script's alone.
+    if (!Number.isFinite(measure.fontAscent)) throw new Error("color-by-digit: the browser gave no fontAscent measure for a mark's digit")
     const baseline = extent.y + measure.fontAscent
     return {
       x: extent.x + (measure.right - measure.left) / 2,
@@ -1640,18 +1449,51 @@
   // SudokuPad's own app buttons put their icon in <div class="icon">.
   const iconHtml = (mode, chips, colorOf) =>
     '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
-    iconRun(mode, chips, colorOf) + '</svg>' + modeWordHtml(mode) + ARROW_BOX_HTML + '</div>'
+    iconRun(mode, chips, colorOf) + '</svg>' + modeWordHtml(mode) + arrowBoxHtml('Color by Digit profiles', 'Profiles') + '</div>'
 
   const buttonLabel = (mode) => `Color by Digit: ${MODE_NAMES[mode]}`
 
   // <lib:bottom-row>
   // Generated from lib/bottom-row.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global SUDOKUPAD_PURPLE */
   const BOTTOM_ROW = '.controls-aux'
   // SudokuPad's own rules make this row wrap and size its buttons in rem under a scale transform, so a cap in rem holds five a row at every window size, whichever script added which button. !important because an inline max-width on the row beats a stylesheet cap.
   const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
 
+  // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: the script's own listeners (lib/arrow-menu.js) take the press before SudokuPad sees it.
+  function installBottomRowButton (framework, app, { name, title, content }) {
+    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick () {} })
+    app.refreshControls()
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:bottom-row>
+  // <lib:pointer-session>
+  // Generated from lib/pointer-session.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global PRESS_END_EVENTS */
+  // Capture phase, so a page handler that stops a release cannot leave the session listening.
+  // The object form: Node's EventTarget, which the tests use, keeps a listener removed with a bare `true`.
+  const CAPTURE = { capture: true }
+
+  function trackPointer (target, { move, end = () => {} }) {
+    const finish = (event) => {
+      stop()
+      end(event)
+    }
+    const stop = () => {
+      target.removeEventListener('pointermove', move, CAPTURE)
+      PRESS_END_EVENTS.forEach((type) => target.removeEventListener(type, finish, CAPTURE))
+    }
+    target.addEventListener('pointermove', move, CAPTURE)
+    PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE))
+    return stop
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:pointer-session>
+  // <lib:arrow-menu>
+  // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
   // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
   const MIN_TARGET_PX = 24
   const ARROW_BOX_PX = 14
@@ -1665,19 +1507,189 @@
 
   // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner.
   const arrowBoxCss = (arrow) => `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`
+
+  // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
+  // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
+  const MENU_BOX_CSS = 'position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow-y:auto;box-sizing:border-box;padding:6px;' +
+    'border-radius:10px;background:#fff;color:#1d1b26;box-shadow:0 10px 30px rgba(30,20,60,.28),0 0 0 1px rgba(0,0,0,.08);font:14px/1.2 sans-serif;text-align:left;user-select:none'
+  // A menu should open fast, so the hold is shorter than a hold to edit.
+  const MENU_HOLD_MS = 500
+  const MENU_HOLD_SLOP_PX = 10
+  const MENU_EDGE_PX = 4
+  const MENU_GAP_PX = 12
+  // The menu's right edge reaches this far past the button's.
+  const MENU_OVERHANG_PX = 8
+  // What a user does inside the menu: a resize that comes in the task of one of these events is the menu's own refit, not the window's.
+  const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
+  // A field a press must reach unprevented (a slider's drag, a color picker). A checkbox is no field: its press is prevented with the rest of the menu's, so it takes no focus.
+  const MENU_FIELD = 'input:not([type=checkbox])'
+
+  // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id selector (`#name`).
+  // `press` is what a short press on the button proper does; `draw(element)` fills the menu and `act(item)` follows a click on one of its `[data-act]` items;
+  // `beforeOpen` runs before each open.
+  function arrowMenu ({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {} }) {
+    let menu = null
+    // The open menu claims the press that would only close it (lib/press-claim.js).
+    let releaseClaim = null
+    // A press is on an input in the menu: a refit under a drag moves the button and with it the menu, which would move the slider under the pointer.
+    let held = false
+    let ownAction = false
+
+    const within = (event, selector) => event.target.closest && event.target.closest(selector)
+    const onArrow = (event) => within(event, arrow)
+    const onButtonProper = (event) => within(event, button) && !onArrow(event)
+
+    // The menu leaves the open state and is handed back still on the page, for a script that fades it out.
+    function release () {
+      const leaving = menu
+      releaseClaim?.()
+      releaseClaim = null
+      menu = null
+      held = false
+      return leaving
+    }
+
+    const close = () => release()?.remove()
+
+    function place () {
+      const element = document.querySelector(button)
+      if (!menu || !element) return
+      const rect = element.getBoundingClientRect()
+      const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX)
+      menu.style.left = `${Math.max(left, 0)}px`
+      menu.style.top = `${Math.max(rect.top - menu.offsetHeight - MENU_GAP_PX, MENU_EDGE_PX)}px`
+    }
+
+    function open () {
+      close()
+      beforeOpen()
+      if (!document.querySelector(button)) return
+      menu = document.createElement('div')
+      menu.id = menuSelector.slice(1)
+      menu.setAttribute('role', 'menu')
+      menu.style.cssText = MENU_BOX_CSS
+      document.body.appendChild(menu)
+      draw(menu)
+      releaseClaim = claimPress()
+      menu.addEventListener('pointerdown', feature.bind((event) => { held = Boolean(event.target.closest(MENU_FIELD)) }))
+      // SudokuPad prevents the default of a press that reaches the page, which stops a slider's drag.
+      for (const type of ['mousedown', 'pointerdown']) menu.addEventListener(type, feature.bind((event) => event.stopPropagation()))
+      place()
+    }
+
+    // SudokuPad reads `event.target.dataset.control` on a control press, which the arrow lacks, and on a touch cancels the touchstart so no click follows: the arrow
+    // takes the touch itself. SudokuPad runs a button's handler on press, which would step the button under a right click or a hold, so a press on the button proper
+    // never reaches it. A mouse press on the button or arrow must not focus the button, so the keyboard stays with the puzzle.
+    function listen () {
+      const toggle = (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (menu) close()
+        else open()
+      }
+      document.addEventListener('mousedown', feature.bind((event) => {
+        if (onButtonProper(event)) event.stopPropagation()
+        if (onArrow(event) || onButtonProper(event) || (within(event, menuSelector) && !within(event, MENU_FIELD))) event.preventDefault()
+      }), true)
+      document.addEventListener('click', feature.bind((event) => {
+        if (onArrow(event)) return toggle(event)
+        const item = within(event, `${menuSelector} [data-act]`)
+        if (!item) return
+        event.preventDefault()
+        event.stopPropagation()
+        act(item)
+      }), true)
+      document.addEventListener('touchstart', feature.bind((event) => {
+        if (onArrow(event)) toggle(event)
+        else if (onButtonProper(event)) { event.preventDefault(); event.stopPropagation() }
+      }), { capture: true, passive: false })
+      document.addEventListener('contextmenu', feature.bind((event) => {
+        if (!within(event, button)) return
+        event.preventDefault()
+        if (!menu) open()
+      }), true)
+      let hold = null
+      const endHold = () => {
+        clearTimeout(hold)
+        hold = null
+      }
+      const setPressed = (on) => document.querySelector(button)?.classList.toggle(pressedClass, on)
+      document.addEventListener('pointerdown', feature.bind((event) => {
+        if (menu && !within(event, menuSelector) && !onArrow(event)) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          // A press outside the menu only closes it, so the click it ends with is dropped as well.
+          if (event.button === PRIMARY_BUTTON) dropUntilPressEnds(['click'], document)
+          close()
+          return
+        }
+        endHold()
+        if (!onButtonProper(event) || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
+        const { clientX, clientY } = event
+        const moved = (e) => Math.hypot(e.clientX - clientX, e.clientY - clientY) > MENU_HOLD_SLOP_PX
+        setPressed(true)
+        hold = setTimeout(() => {
+          hold = null
+          feature.run(open)
+        }, MENU_HOLD_MS)
+        trackPointer(document, {
+          move: (e) => { if (moved(e)) { endHold(); setPressed(false) } },
+          end: (e) => {
+            setPressed(false)
+            feature.run(() => { if (hold !== null && e.type === 'pointerup') press() })
+            endHold()
+          }
+        })
+      }), true)
+      // SudokuPad takes the arrow keys for the grid and prevents them, which would stop a slider's step: a key in the menu goes no further than the menu.
+      window.addEventListener('keydown', feature.bind((event) => {
+        if (!menu) return
+        if (event.key !== 'Escape') {
+          if (menu.contains(event.target)) event.stopPropagation()
+          return
+        }
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        close()
+      }), true)
+      // A refit the menu's own action asks for (a chip, a slider step) only places the menu again, once the press ends if one is held; the window's resize closes it.
+      MENU_ACTION_EVENTS.forEach((type) => window.addEventListener(type, feature.bind((event) => {
+        if (!menu?.contains(event.target)) return
+        ownAction = true
+        setTimeout(() => { ownAction = false }, 0)
+      }), true))
+      window.addEventListener('resize', feature.bind(() => {
+        if (!menu) return
+        if (!ownAction) close()
+        else if (!held) place()
+      }))
+      PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, feature.bind(() => {
+        if (!held) return
+        held = false
+        place()
+      }), true))
+      // The window loses focus to a color input's own picker, which is not leaving the menu.
+      window.addEventListener('blur', feature.bind(() => {
+        if (!menu) return
+        const focused = document.activeElement
+        if (focused?.type !== 'color' || !menu.contains(focused)) close()
+      }))
+    }
+
+    return {
+      listen,
+      close,
+      release,
+      isOpen: () => menu !== null,
+      redraw: () => { if (menu) draw(menu) }
+    }
+  }
   /* eslint-enable no-unused-vars */
-  // </lib:bottom-row>
-  const ARROW_BOX_HTML = arrowBoxHtml('Color by Digit profiles', 'Profiles')
+  // </lib:arrow-menu>
   const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
 
-  // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it.
-  // SudokuPad binds button handlers only to buttons present when the controls were built, so a
-  // button added later needs refreshControls. Its onClick is left empty: the arrow menu's listeners (lib/arrow-menu.js)
-  // take every press before SudokuPad sees it.
-  function installButton (framework, app, mode, chips, colorOf) {
-    framework.addControlButton({ parent: BOTTOM_ROW, name: 'colorbydigit', title: buttonLabel(mode), content: iconHtml(mode, chips, colorOf), onClick () {} })
-    app.refreshControls()
-  }
+  const installButton = (framework, app, mode, chips, colorOf) =>
+    installBottomRowButton(framework, app, { name: 'colorbydigit', title: buttonLabel(mode), content: iconHtml(mode, chips, colorOf) })
 
   // A page has one color per SudokuPad color button: index 0, then indices 1-9 in rows of three.
   const PAGE_COLUMNS = PICKER_COLUMNS
@@ -2020,14 +2032,13 @@
   function renderDialogTitle ({ prefix, name, version }) {
     return `<style>${dialogTitleCss(prefix)}</style>` +
       `<div class="${prefix}title-row"><span><b>${name}</b> <small class="${prefix}version">v${version} by ${AUTHOR}</small></span>` +
-      `<span ${STATUS_ATTRIBUTE}></span>` +
+      `<span ${STATUS_ATTRIBUTE} role="status"></span>` +
       `<span class="${prefix}tools">${titleIconButton('copy-settings', 'Copy settings', COPY_PASTE_PICTURES.copy)}${titleIconButton('paste-settings', 'Paste settings', COPY_PASTE_PICTURES.paste)}</span></div>`
   }
 
   // SudokuPad styles a dialog's buttons by tag, so a button that is to look like bare text or a bare icon has each of these forced.
   const BARE_BUTTON = 'background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;'
   const ERROR_LOG_ATTRIBUTE = 'data-role="error-log"'
-  const ERROR_LOG_SELECTOR = `[${ERROR_LOG_ATTRIBUTE}]`
 
   function errorLogCss (prefix) {
     return [
@@ -2172,9 +2183,28 @@
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
   }
 
+  // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
+  // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
+  function watchDialogClosed (body, onClosed, feature, { doc, win }) {
+    const observer = new win.MutationObserver(() => {
+      if (body.isConnected) return
+      observer.disconnect()
+      if (!feature.off) return feature.run(onClosed)
+      try {
+        onClosed()
+      } catch (error) {
+        // Best effort: the feature is off already, and what the preview left stays until the page reloads.
+        console.warn('could not undo what the settings dialog previewed:', error)
+      }
+    })
+    observer.observe(doc.body, { childList: true, subtree: true })
+  }
+
+  // Which store a dialog uses (#1109): `save` and the Copy button's `copyPaste.copied` go through the store of the feature that reads the saved data at startup, so a feature turned off by a failed read
+  // also drops the dialog's write, and the data that failed to read is never saved over. `snapshot` holds that same store's keys.
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
   // Returns the body container for the script to fill and wire, or null when SudokuPad showed no dialog (it ignores showDialog while another dialog is open).
-  function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [] }, { doc = document, win = window } = {}) {
+  function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== 'function') throw new Error(`${name}: a settings dialog needs a snapshot`)
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
     writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId), doc)
@@ -2198,8 +2228,8 @@
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
       { content: CANCEL_LABEL, role: 'cancel', handler: close },
       // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
-      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => { clearError(); restore() } }] : []),
-      ...extraButtons
+      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => feature.run(() => { clearError(); restore() }) }] : []),
+      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
     ]
     framework.showDialog({
       centerOverBoard,
@@ -2221,6 +2251,7 @@
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
     for (const type of ['input', 'click']) body.addEventListener(type, clearOnEdit)
     wireActs(dialog, { ...copyPaste, snapshot, feature }, win)
+    if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win })
     // No selector tells the buttons apart but their text, so the shell marks each with its role for the script's stylesheet.
     const row = dialog?.querySelector('.dialog-options')
     if (row) row.querySelectorAll('button').forEach((button, index) => { button.dataset.role = buttons[index].role })
@@ -2446,211 +2477,6 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:write-style>
-  // <lib:pointer-session>
-  // Generated from lib/pointer-session.js; edit that file and run node sync-lib.js.
-  /* eslint-disable no-unused-vars */
-  /* global PRESS_END_EVENTS */
-  // Capture phase, so a page handler that stops a release cannot leave the session listening.
-  // The object form: Node's EventTarget, which the tests use, keeps a listener removed with a bare `true`.
-  const CAPTURE = { capture: true }
-
-  function trackPointer (target, { move, end = () => {} }) {
-    const finish = (event) => {
-      stop()
-      end(event)
-    }
-    const stop = () => {
-      target.removeEventListener('pointermove', move, CAPTURE)
-      PRESS_END_EVENTS.forEach((type) => target.removeEventListener(type, finish, CAPTURE))
-    }
-    target.addEventListener('pointermove', move, CAPTURE)
-    PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE))
-    return stop
-  }
-  /* eslint-enable no-unused-vars */
-  // </lib:pointer-session>
-  // <lib:arrow-menu>
-  // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
-  /* eslint-disable no-unused-vars */
-  /* global claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
-  // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
-  // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
-  const MENU_BOX_CSS = 'position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow-y:auto;box-sizing:border-box;padding:6px;' +
-    'border-radius:10px;background:#fff;color:#1d1b26;box-shadow:0 10px 30px rgba(30,20,60,.28),0 0 0 1px rgba(0,0,0,.08);font:14px/1.2 sans-serif;text-align:left;user-select:none'
-  // A menu should open fast, so the hold is shorter than a hold to edit.
-  const MENU_HOLD_MS = 500
-  const MENU_HOLD_SLOP_PX = 10
-  const MENU_EDGE_PX = 4
-  const MENU_GAP_PX = 12
-  // The menu's right edge reaches this far past the button's.
-  const MENU_OVERHANG_PX = 8
-  // What a user does inside the menu: a resize that comes in the task of one of these events is the menu's own refit, not the window's.
-  const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
-  // A field a press must reach unprevented (a slider's drag, a color picker). A checkbox is no field: its press is prevented with the rest of the menu's, so it takes no focus.
-  const MENU_FIELD = 'input:not([type=checkbox])'
-
-  // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id selector (`#name`).
-  // `press` is what a short press on the button proper does; `draw(element)` fills the menu and `act(item)` follows a click on one of its `[data-act]` items;
-  // `beforeOpen` runs before each open.
-  function arrowMenu ({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {} }) {
-    let menu = null
-    // The open menu claims the press that would only close it (lib/press-claim.js).
-    let releaseClaim = null
-    // A press is on an input in the menu: a refit under a drag moves the button and with it the menu, which would move the slider under the pointer.
-    let held = false
-    let ownAction = false
-
-    const within = (event, selector) => event.target.closest && event.target.closest(selector)
-    const onArrow = (event) => within(event, arrow)
-    const onButtonProper = (event) => within(event, button) && !onArrow(event)
-
-    // The menu leaves the open state and is handed back still on the page, for a script that fades it out.
-    function release () {
-      const leaving = menu
-      releaseClaim?.()
-      releaseClaim = null
-      menu = null
-      held = false
-      return leaving
-    }
-
-    const close = () => release()?.remove()
-
-    function place () {
-      const element = document.querySelector(button)
-      if (!menu || !element) return
-      const rect = element.getBoundingClientRect()
-      const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX)
-      menu.style.left = `${Math.max(left, 0)}px`
-      menu.style.top = `${Math.max(rect.top - menu.offsetHeight - MENU_GAP_PX, MENU_EDGE_PX)}px`
-    }
-
-    function open () {
-      close()
-      beforeOpen()
-      if (!document.querySelector(button)) return
-      menu = document.createElement('div')
-      menu.id = menuSelector.slice(1)
-      menu.setAttribute('role', 'menu')
-      menu.style.cssText = MENU_BOX_CSS
-      document.body.appendChild(menu)
-      draw(menu)
-      releaseClaim = claimPress()
-      menu.addEventListener('pointerdown', feature.bind((event) => { held = Boolean(event.target.closest(MENU_FIELD)) }))
-      // SudokuPad prevents the default of a press that reaches the page, which stops a slider's drag.
-      for (const type of ['mousedown', 'pointerdown']) menu.addEventListener(type, feature.bind((event) => event.stopPropagation()))
-      place()
-    }
-
-    // SudokuPad reads `event.target.dataset.control` on a control press, which the arrow lacks, and on a touch cancels the touchstart so no click follows: the arrow
-    // takes the touch itself. SudokuPad runs a button's handler on press, which would step the button under a right click or a hold, so a press on the button proper
-    // never reaches it. A mouse press on the button or arrow must not focus the button, so the keyboard stays with the puzzle.
-    function listen () {
-      const toggle = (event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        if (menu) close()
-        else open()
-      }
-      document.addEventListener('mousedown', feature.bind((event) => {
-        if (onButtonProper(event)) event.stopPropagation()
-        if (onArrow(event) || onButtonProper(event) || (within(event, menuSelector) && !within(event, MENU_FIELD))) event.preventDefault()
-      }), true)
-      document.addEventListener('click', feature.bind((event) => {
-        if (onArrow(event)) return toggle(event)
-        const item = within(event, `${menuSelector} [data-act]`)
-        if (!item) return
-        event.preventDefault()
-        event.stopPropagation()
-        act(item)
-      }), true)
-      document.addEventListener('touchstart', feature.bind((event) => {
-        if (onArrow(event)) toggle(event)
-        else if (onButtonProper(event)) { event.preventDefault(); event.stopPropagation() }
-      }), { capture: true, passive: false })
-      document.addEventListener('contextmenu', feature.bind((event) => {
-        if (!within(event, button)) return
-        event.preventDefault()
-        if (!menu) open()
-      }), true)
-      let hold = null
-      const endHold = () => {
-        clearTimeout(hold)
-        hold = null
-      }
-      const setPressed = (on) => document.querySelector(button)?.classList.toggle(pressedClass, on)
-      document.addEventListener('pointerdown', feature.bind((event) => {
-        if (menu && !within(event, menuSelector) && !onArrow(event)) {
-          event.preventDefault()
-          event.stopImmediatePropagation()
-          // A press outside the menu only closes it, so the click it ends with is dropped as well.
-          if (event.button === PRIMARY_BUTTON) dropUntilPressEnds(['click'], document)
-          close()
-          return
-        }
-        endHold()
-        if (!onButtonProper(event) || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
-        const { clientX, clientY } = event
-        const moved = (e) => Math.hypot(e.clientX - clientX, e.clientY - clientY) > MENU_HOLD_SLOP_PX
-        setPressed(true)
-        hold = setTimeout(() => {
-          hold = null
-          feature.run(open)
-        }, MENU_HOLD_MS)
-        trackPointer(document, {
-          move: (e) => { if (moved(e)) { endHold(); setPressed(false) } },
-          end: (e) => {
-            setPressed(false)
-            feature.run(() => { if (hold !== null && e.type === 'pointerup') press() })
-            endHold()
-          }
-        })
-      }), true)
-      // SudokuPad takes the arrow keys for the grid and prevents them, which would stop a slider's step: a key in the menu goes no further than the menu.
-      window.addEventListener('keydown', feature.bind((event) => {
-        if (!menu) return
-        if (event.key !== 'Escape') {
-          if (menu.contains(event.target)) event.stopPropagation()
-          return
-        }
-        event.preventDefault()
-        event.stopImmediatePropagation()
-        close()
-      }), true)
-      // A refit the menu's own action asks for (a chip, a slider step) only places the menu again, once the press ends if one is held; the window's resize closes it.
-      MENU_ACTION_EVENTS.forEach((type) => window.addEventListener(type, feature.bind((event) => {
-        if (!menu?.contains(event.target)) return
-        ownAction = true
-        setTimeout(() => { ownAction = false }, 0)
-      }), true))
-      window.addEventListener('resize', feature.bind(() => {
-        if (!menu) return
-        if (!ownAction) close()
-        else if (!held) place()
-      }))
-      PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, feature.bind(() => {
-        if (!held) return
-        held = false
-        place()
-      }), true))
-      // The window loses focus to a color input's own picker, which is not leaving the menu.
-      window.addEventListener('blur', feature.bind(() => {
-        if (!menu) return
-        const focused = document.activeElement
-        if (focused?.type !== 'color' || !menu.contains(focused)) close()
-      }))
-    }
-
-    return {
-      listen,
-      close,
-      release,
-      isOpen: () => menu !== null,
-      redraw: () => { if (menu) draw(menu) }
-    }
-  }
-  /* eslint-enable no-unused-vars */
-  // </lib:arrow-menu>
   // Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is
   // what `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": the cells of a puzzle not loaded
   // (`app.puzzle.cells` is an empty array until then), and the methods on each cell, which the cell coloring's own `run` covers.
@@ -2686,11 +2512,13 @@
     },
     editor: {
       label: 'settings',
-      needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', ...SETTINGS_DIALOG_NEEDS, 'Framework.app.tools.colour': 'object' },
+      needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', ...SETTINGS_DIALOG_NEEDS },
       onSkip () {
         Framework.closeDialog()
       }
     },
+    // Only the dialog's palette: with the color tool gone the dialog still opens, says there are no palette colors, and paints no digits.
+    palette: { label: 'palette', needs: { 'Framework.app.tools.colour': 'object' } },
     // Only the page's own markup is read and styled, so there is no internal to name; a throw from a changed page still turns it off.
     digits: {
       label: 'digit colors',
@@ -2724,9 +2552,9 @@
   ].join('\n')
   const BUTTON_STYLE_ID = 'color-by-digit-button'
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved: storage, cells: coloring, button: modeButton, editor, digits: digitColors, loading } = guard.features
+  const { saved: storage, cells: coloring, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, BOTTOM_ROW_CSS, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planColoring, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, setSync, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, BOTTOM_ROW_CSS, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planColoring, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, setSync, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -2881,16 +2709,30 @@
     })
   }
 
-  let measuring = null
+  // <lib:ink>
+  // Generated from lib/ink.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // `left` is positive going left of the start of the text's baseline; `ascent` and `descent` are above and below it.
+  const INK_KEYS = ['left', 'right', 'ascent', 'descent']
 
-  // SudokuPad sizes its fonts in the board's units, which a canvas takes as pixels.
-  function measureInk (mark) {
-    if (!measuring) measuring = document.createElement('canvas').getContext('2d')
-    const style = window.getComputedStyle(mark)
-    measuring.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-    const m = measuring.measureText(mark.textContent)
-    return { left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent, fontAscent: m.fontBoundingBoxAscent }
+  // Reads the ink of any text in `element`'s computed font (SudokuPad sizes its fonts in the board's units, which a canvas takes as pixels). `weight` replaces the element's own.
+  // A browser that lacks one of INK_KEYS gives `undefined`, which would draw nothing and say nothing, so it throws instead. `fontAscent`, the font's own, is not checked: a caller that
+  // reads it checks it, so a browser without it loses only that caller.
+  function inkReader (element, weight) {
+    const style = window.getComputedStyle(element)
+    const context = document.createElement('canvas').getContext('2d')
+    context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    return (text) => {
+      const metrics = context.measureText(text)
+      const ink = { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent, fontAscent: metrics.fontBoundingBoxAscent }
+      for (const key of INK_KEYS) {
+        if (!Number.isFinite(ink[key])) throw new Error(`the browser gave no ${key} measure for the ink of "${text}"`)
+      }
+      return ink
+    }
   }
+  /* eslint-enable no-unused-vars */
+  // </lib:ink>
 
   // The ink is centred, not the advance box or the `dominant-baseline: middle` point, which sit off
   // the digit's shape. A corner mark carries a CSS translate its attributes omit, so the point goes
@@ -2898,7 +2740,7 @@
   function markMiddle (mark, space) {
     const text = mark.localName === 'tspan' ? mark.parentNode : mark
     const extent = mark.getExtentOfChar(0)
-    const ink = inkMiddle(extent, measureInk(mark))
+    const ink = inkMiddle(extent, inkReader(mark)(mark.textContent))
     const toSpace = space.getCTM().inverse().multiply(text.getCTM())
     const point = new window.DOMPoint(ink.x, ink.y).matrixTransform(toSpace)
     return { x: point.x, y: point.y, width: extent.width * toSpace.a }
@@ -3248,7 +3090,7 @@
   function openDialog (app) {
     let savedState = loadState()
     const keptSlots = unreadableSlots(savedData, PROFILES_KEY)
-    const palette = readPalette(paletteKeyColor)
+    const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: '' }))
     let draft = openingDraft(savedState, mode, palette.pages)
     const box = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
@@ -3297,10 +3139,10 @@
       box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state, draftMode), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' })
       box.querySelectorAll(PAINT_GRIDS).forEach((grid) => setStop(grid, grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')))
     }
-    box.addEventListener('focusin', (event) => {
+    box.addEventListener('focusin', editor.bind((event) => {
       const grid = event.target.closest(PAINT_GRIDS)
       if (grid && event.target.matches('button')) setStop(grid, event.target)
-    })
+    }))
     const edit = (event) => {
       const before = draft
       draft = reduceDraft(draft, event)
@@ -3314,23 +3156,23 @@
     }
     draw()
     // Typing renames the draft, its row and the pulldowns' options in place, so the name field keeps the focus.
-    box.addEventListener('input', (event) => {
+    box.addEventListener('input', editor.bind((event) => {
       if (!event.target.matches('[data-role="profile-name"]')) return
       edit({ type: 'rename', name: event.target.value })
       const { state, selected } = draft
       const name = state.profiles[selected].name
       box.querySelector(`[data-role="profile-row"][data-index="${selected}"]`).setAttribute('aria-label', name)
       box.querySelectorAll(`.${CLASS_PREFIX}pulldown option[data-index="${selected}"]`).forEach((option) => { option.textContent = name })
-    })
+    }))
     // Enter, or leaving the box, shows the name the draft holds: a blank box shows the kept name again.
     const settleName = (nameBox) => { nameBox.value = draft.state.profiles[draft.selected].name }
-    box.addEventListener('keydown', (event) => {
+    box.addEventListener('keydown', editor.bind((event) => {
       if (event.key !== 'Enter' || !event.target.matches('[data-role="profile-name"]')) return
       event.preventDefault()
       event.stopPropagation()
       settleName(event.target)
-    })
-    box.addEventListener('change', (event) => {
+    }))
+    box.addEventListener('change', editor.bind((event) => {
       if (event.target.matches('[data-role="profile-name"]')) { settleName(event.target); return }
       // A refused untick puts the tick back; nothing else on the page shows the draft mode.
       if (event.target.matches('[data-role="mode-tick"]')) {
@@ -3344,10 +3186,10 @@
       edit(role === 'color-choice' ? { type: 'page', page: Number(pulldown.value) } : { type: 'choose', role, value: pulldown.value })
       draw()
       box.querySelector(`select[data-role="${role}"]`).focus()
-    })
+    }))
     // A press on a digit paints it, and a drag paints each digit the pointer then passes over; the first digit decides paint or clear.
     // A press in a gap (not on a control) paints from the first digit the drag reaches, so a slightly early press selects no text and drags no page.
-    box.addEventListener('pointerdown', (event) => {
+    box.addEventListener('pointerdown', editor.bind((event) => {
       const target = event.target
       if (target.closest('select, input, [data-role="handle"]') || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
       event.preventDefault()
@@ -3357,15 +3199,15 @@
       edit({ type: 'press' })
       if (pressed) paint(pressed.dataset.digit)
       const stop = trackPointer(document, {
-        move: (e) => {
+        move: editor.bind((e) => {
           if (e.buttons === 0) { stop(); return }
           const under = document.elementFromPoint(e.clientX, e.clientY)
           const digit = under && box.contains(under) && under.closest('[data-act="digit"]')
           if (digit) paint(digit.dataset.digit)
-        }
+        })
       })
-    })
-    box.addEventListener('pointerdown', (event) => {
+    }))
+    box.addEventListener('pointerdown', editor.bind((event) => {
       const handle = event.target.closest('[data-role="handle"]')
       if (!handle || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
       event.preventDefault()
@@ -3378,27 +3220,27 @@
       box.classList.add(DRAGGING_CLASS)
       handle.setPointerCapture(event.pointerId)
       trackPointer(handle, {
-        move: (e) => {
+        move: editor.bind((e) => {
           to = dropIndex(mids, from, e.clientY)
           rows.forEach((row, i) => {
             const shift = i === from ? e.clientY - event.clientY : asideOf(from, to, step, i)
             row.style.transform = shift ? `translateY(${shift}px)` : ''
           })
-        },
-        end: (e) => {
+        }),
+        end: editor.bind((e) => {
           box.classList.remove(DRAGGING_CLASS)
           if (e.type === 'pointerup') edit({ type: 'move', from, to })
           draw()
-        }
+        })
       })
-    })
+    }))
     const selectRow = (index, refocus) => {
       edit({ type: 'select', index })
       draw()
       if (refocus) box.querySelector(`[data-act="select"][data-index="${index}"]`).focus()
     }
     const focusDigitKey = (digit) => box.querySelector(`[data-act="digit"][data-digit="${digit}"]`)?.focus()
-    box.addEventListener('keydown', (event) => {
+    box.addEventListener('keydown', editor.bind((event) => {
       const grid = event.target.closest(PAINT_GRIDS)
       if (!grid || hasChord(event)) return
       const slots = [...grid.children]
@@ -3417,16 +3259,16 @@
         draw()
         focusDigitKey(event.key)
       }
-    })
-    box.addEventListener('keydown', (event) => {
+    }))
+    box.addEventListener('keydown', editor.bind((event) => {
       if (!event.target.matches('[data-act="select"]')) return
       const target = rowAfterKey(event.key, Number(event.target.dataset.index), draft.state.profiles.length)
       if (target === null) return
       event.preventDefault()
       event.stopPropagation()
       selectRow(target, true)
-    })
-    box.addEventListener('click', (event) => {
+    }))
+    box.addEventListener('click', editor.bind((event) => {
       const row = event.target.closest('[data-act="select"]')
       if (row && !event.target.closest('[data-role="handle"], [data-role="profile-name"], button')) {
         event.preventDefault()
@@ -3475,7 +3317,7 @@
       draw()
       // The redraw replaced the button; a keyboard user keeps the focus on its successor.
       if (event.detail === 0 && act === 'digit') focusDigitKey(el.dataset.digit)
-    })
+    }))
   }
 
   const start = (app) => {

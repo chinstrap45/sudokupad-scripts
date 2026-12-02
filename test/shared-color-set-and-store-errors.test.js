@@ -20,8 +20,8 @@ const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.u
 
 const Framework = {}
 const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(['plain', 'sudokupad', 'write-style', 'press-end', 'settings-dialog'], ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework })
-const { editedColorSet } = loadLib(['color-math', 'plain', 'palette', 'color-set'], ['editedColorSet'])
-const { loadEnveloped, unreadableSlots } = loadLib(['plain', 'store'], ['loadEnveloped', 'unreadableSlots'])
+const { editedColorSet } = loadLib(['color-math', 'oklab', 'plain', 'pen-presets', 'color-set'], ['editedColorSet'])
+const { loadEnveloped } = loadLib(['plain', 'store'], ['loadEnveloped'])
 const { escapeHtml } = loadLib(['plain'], ['escapeHtml'])
 
 const NINE = { 1: '#010101', 2: '#020202', 3: '#030303', 4: '#040404', 5: '#050505', 6: '#060606', 7: '#070707', 8: '#080808', 9: '#090909' }
@@ -94,7 +94,7 @@ test('the store names the slot it kept an unreadable value in, the next slot for
   assert.equal(quietly(() => loadEnveloped(store, { key, read })).result.slot, `${key}_unreadable`)
   store.setData(key, { profiles: 'later still', active: 0 })
   assert.equal(quietly(() => loadEnveloped(store, { key, read })).result.slot, `${key}_unreadable2`)
-  const slots = unreadableSlots(store, key)
+  const slots = colorByDigit.unreadableSlots(store, key)
   assert.deepEqual(slots, [`${key}_unreadable`, `${key}_unreadable2`])
   const html = colorByDigit.renderEditor({ groups: [], pages: [], page: 0, brush: null, unreadableSlots: slots })
   assert.match(html, new RegExp(`kept under ${key}_unreadable and ${key}_unreadable2\\.`))

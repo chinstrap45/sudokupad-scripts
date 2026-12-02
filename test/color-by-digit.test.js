@@ -5,11 +5,11 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { loadLib } = require('./load-lib.js')
 const { SUDOKUPAD_PURPLE } = loadLib(['sudokupad'], ['SUDOKUPAD_PURPLE'])
-const { saveEnveloped } = loadLib(['plain', 'store'], ['saveEnveloped'])
-const { failEachListener } = require('./broken-sudokupad.js')
+const { saveEnveloped, loadEnveloped } = loadLib(['plain', 'store'], ['saveEnveloped', 'loadEnveloped'])
+const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, throwingEvent } = require('./broken-sudokupad.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
-const { createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, BOTTOM_ROW_CSS, buttonLabel, colorSteps, planColoring, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, setSync, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
+const { createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, BOTTOM_ROW_CSS, buttonLabel, colorSteps, planColoring, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, setSync, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
 
 const chipsOf = (groups, style = 'cell', digitGroups = groups) => shownChips(style, groups, digitGroups)
 const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
@@ -1800,11 +1800,9 @@ test('inkMiddle centres on the digit\'s ink, not on its advance box or its font\
   assert.equal(inkMiddle({ x: 100, y: 20 }, { left: 1, right: 5, ascent: 7, descent: 0, fontAscent: 10 }).x, 102)
 })
 
-test('inkMiddle throws when the browser lacks a measure, instead of giving NaN', () => {
+test('inkMiddle throws when the browser lacks the font ascent, instead of giving NaN (inkReader checks the rest, lib/ink.test.js)', () => {
   const whole = { left: -1, right: 5, ascent: 7, descent: 0, fontAscent: 10 }
-  for (const key of Object.keys(whole)) {
-    assert.throws(() => inkMiddle({ x: 100, y: 20 }, { ...whole, [key]: undefined }), new RegExp(`no ${key} measure`), key)
-  }
+  assert.throws(() => inkMiddle({ x: 100, y: 20 }, { ...whole, fontAscent: undefined }), /no fontAscent measure/)
 })
 
 test('digitOfText reads a single digit and nothing else', () => {
@@ -2087,7 +2085,7 @@ test('without one internal, only the features that need it are lacking', () => {
     ['app.refreshControls', ['button']], ['Framework.addControlButton', ['button']],
     ['Framework.getApp', ['cells', 'button', 'loading']],
     ['Framework.getData', ['saved', 'editor']], ['Framework.setData', ['saved', 'editor']], ['Framework.removeData', ['saved']],
-    ['Framework.addSetting', ['editor']], ['Framework.showDialog', ['editor']], ['Framework.closeDialog', ['editor']], ['Framework.app.tools.colour', ['editor']]
+    ['Framework.addSetting', ['editor']], ['Framework.showDialog', ['editor']], ['Framework.closeDialog', ['editor']], ['Framework.app.tools.colour', ['palette']]
   ]
   for (const [internal, features] of cases) {
     assert.deepEqual(lackingInternals(FEATURES, withoutPath(completeRoots(), internal)), new Map([[internal, features]]), internal)
@@ -2462,3 +2460,75 @@ test('createModeHistory: a restart sets the steps aside, and the Undo that loads
   history.restoreBeforeRestart()
   assert.equal(history.redo(99).mode, 'cell')
 })
+
+test('unreadableSlots: every slot holding a copy of an unreadable value for the key, in order, and none for a key with none', () => {
+  const key = 'ColorByDigit_profiles'
+  const store = fakeStore({ [key]: 'garbage' })
+  const read = () => undefined
+  assert.deepEqual(unreadableSlots(store, key), [])
+  quietly(() => loadEnveloped(store, { key, read }))
+  assert.deepEqual(unreadableSlots(store, key), [`${key}_unreadable`])
+  store.setData(key, 'other garbage')
+  quietly(() => loadEnveloped(store, { key, read }))
+  assert.deepEqual(unreadableSlots(store, key), [`${key}_unreadable`, `${key}_unreadable2`])
+})
+
+const nothingSaved = (roots) => { roots.Framework.getData = () => null }
+
+test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
+  assertDialogListenersGuarded(SCRIPT, FEATURES, { count: 9, warning: /^color-by-digit: settings skipped because SudokuPad changed: Error: the listener read event\./, setUp: nothingSaved })
+})
+
+test('with no color tool in SudokuPad the settings dialog still opens, and only the palette is off', () => {
+  const noColorTool = Object.fromEntries(Object.entries(FEATURES).map(([name, feature]) => [name, name === 'palette' ? { ...feature, needs: {} } : feature]))
+  const { opened, dialog, startupWarnings, warnings, escaped } = openSettingsDialog(SCRIPT, noColorTool, nothingSaved)
+  assert.equal(opened, true)
+  assert.deepEqual(escaped, [])
+  assert.equal(dialog.length, 9, 'the dialog was built and wired as far as its last listener')
+  assert.deepEqual([...startupWarnings, ...warnings].filter((warning) => /skipped because/.test(warning)), ['color-by-digit: palette skipped because SudokuPad has no Framework.app.tools.colour'])
+})
+
+test('a throw while the palette is read costs the palette only: the settings dialog still opens', () => {
+  const { dialog, warnings, escaped, closes } = openSettingsDialog(SCRIPT, FEATURES, (roots) => {
+    nothingSaved(roots)
+    roots.Framework.app.tools.colour = { get currentPage () { throw new Error('no page') } }
+  })
+  assert.deepEqual(escaped, [])
+  assert.equal(dialog.length, 9, 'the dialog was built and wired as far as its last listener')
+  assert.equal(closes(), 0)
+  assert.deepEqual(warnings.filter((warning) => /skipped because/.test(warning)), ['color-by-digit: palette skipped because SudokuPad changed: Error: no page'])
+})
+
+// A press in the dialog adds the drag's own listeners, so each is failed here after a press that works. `press` is what the pointerdown's target is
+// for a selector; a listener on the pressed element itself is kept by it.
+for (const [name, selector, index, types] of [
+  ['painting over the digit keys', '[data-act="digit"]', 0, ['pointermove']],
+  ['dragging a profile', '[data-role="handle"]', 1, ['pointermove', 'pointerup']]
+]) {
+  for (const type of types) {
+    test(`${name}: a ${type} listener whose own code throws turns only the settings off, closes the dialog, and the throw stays in the script`, () => {
+      const row = () => ({ style: {}, getBoundingClientRect: () => ({ top: 0, height: 20 }) })
+      const { dialog, take, added, escaped, warnings, closes } = openSettingsDialog(SCRIPT, FEATURES, (roots, document) => {
+        nothingSaved(roots)
+        const getElementById = document.getElementById
+        document.getElementById = (id) => {
+          const element = getElementById(id)
+          const all = element.querySelectorAll
+          element.querySelectorAll = (what) => (what === '[data-role="profile-row"]' ? [row(), row()] : all(what))
+          return element
+        }
+      })
+      const listeners = []
+      const pressed = { dataset: { digit: '1', index: '0' }, setPointerCapture () {}, removeEventListener () {}, addEventListener: (type, fn) => listeners.push({ where: `${type} listener`, on: 'handle', fn }) }
+      const before = added.length
+      const pointerdowns = dialog.filter(({ where }) => where === 'element pointerdown listener')
+      take(pointerdowns[index], { button: 0, pointerType: 'mouse', pointerId: 1, clientY: 0, preventDefault () {}, target: { closest: (what) => (what === selector ? pressed : null) } })
+      assert.deepEqual([escaped, closes()], [[], 0], 'the press works')
+      const listener = [...listeners, ...added.slice(before)].find(({ where }) => where.includes(`${type} listener`))
+      take(listener, throwingEvent())
+      assert.deepEqual(escaped.map(({ error }) => String(error)), [])
+      assert.equal(closes(), 1)
+      assert.deepEqual(warnings.filter((warning) => /skipped because/.test(warning)).map((warning) => warning.split(':')[1]), [' settings skipped because SudokuPad changed'])
+    })
+  }
+}

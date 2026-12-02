@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.62
+// @version      0.7.69
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.62'
+  const VERSION = '0.7.69'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -109,7 +109,7 @@
   // <lib:store>
   // Generated from lib/store.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global isPlainObject */
+  /* global isPlainObject, Framework */ // eslint-disable-line no-redeclare
   // A saved value is `{ v, data }`, so a later change to its shape has a version to migrate from; a value saved before the envelope is
   // version 0, and so is every shape saved so far. A version above this one was saved by a later script, and is unreadable here.
   const STORE_VERSION = 0
@@ -157,15 +157,9 @@
     }
   }
 
-  // Slots fill in order, so the first empty one ends the list.
-  function unreadableSlots (store, key) {
-    const slots = []
-    while (store.getData(slotName(key, slots.length + 1)) !== null) slots.push(slotName(key, slots.length + 1))
-    return slots
-  }
-
   // A puzzle's saved data is keyed by its id; one with none of its own (a replay or a pack) is told apart by its page URL.
   const puzzleKey = (puzzleId, href) => String(puzzleId || href)
+  const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // A value already saved as it is writes nothing: a write is a storage round trip.
   function saveEnveloped (store, key, data) {
@@ -178,7 +172,7 @@
   // <lib:puzzle-index>
   // Generated from lib/puzzle-index.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global readSaved */
+  /* global readSaved, loadEnveloped, saveEnveloped */
   const KEPT_PUZZLES = 50
 
   // The index lists puzzle keys least recently used first: the one a script last wrote or opened is at the end.
@@ -199,22 +193,47 @@
     return saved !== null && JSON.stringify(readSaved(saved, (data) => data)) === JSON.stringify(value)
   }
 
-  // `store` has Framework's getData, setData and removeData; `kept` is `{ indexKey, forget(store, puzzleKey) }`. Makes puzzle `key` the newest in `index` and
+  // A record kind is `{ prefix, indexKey, read }`: puzzle `p`'s value is saved under `prefix + p`, `read` is its reader (`loadEnveloped`'s), and `indexKey` holds the list of puzzles
+  // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `loadIndexed`, `saveIndexed` and `forgetIndexed` set a malformed index aside (ADR 0008).
+  // `moveIndexed` and `writeAt` take the index already read, so a strict read (`readIndex` throws) can refuse first; of the kind they need only `indexKey` and `forget`, or `prefix`.
+  const dataKeyOf = (kind, puzzle) => kind.prefix + puzzle
+
+  // A malformed index reads as none and is kept aside with a warning: it costs the older puzzles their place in it, never the value being saved.
+  const readKeptIndex = (store, kind) => loadEnveloped(store, { key: kind.indexKey, read: readIndex }).value ?? []
+
+  const forgetData = (store, kind, puzzle) => (kind.forget ? kind.forget(store, puzzle) : store.removeData(dataKeyOf(kind, puzzle)))
+
+  // `store` has Framework's getData, setData and removeData. Makes puzzle `key` the newest in `index` and
   // removes the dropped puzzles' data last, each step only once the one before it landed.
-  function moveIndexed (store, kept, index, key) {
+  function moveIndexed (store, kind, index, key) {
     const touched = touchIndex(index, key)
     // An index already in this order writes nothing: a write is a storage round trip.
-    if (JSON.stringify(touched.index) !== JSON.stringify(index)) store.setData(kept.indexKey, touched.index)
-    if (!landed(store, kept.indexKey, touched.index)) return
-    for (const dropped of touched.dropped) kept.forget(store, dropped)
+    if (JSON.stringify(touched.index) !== JSON.stringify(index)) store.setData(kind.indexKey, touched.index)
+    if (!landed(store, kind.indexKey, touched.index)) return
+    for (const dropped of touched.dropped) forgetData(store, kind, dropped)
   }
 
-  // Writes `value` under `dataKey`, then moves puzzle `key` as `moveIndexed` does. The value is written before the index, so a write that throws or is
+  // Writes `value` under `dataKey` through `write`, then moves puzzle `key` as `moveIndexed` does. The value is written before the index, so a write that throws or is
   // dropped loses nothing already saved.
-  function writeIndexed (store, kept, index, key, dataKey, value, write = (k, v) => store.setData(k, v)) {
+  function writeAt (store, kind, index, key, dataKey, value, write) {
     write(dataKey, value)
     if (!landed(store, dataKey, value)) return
-    moveIndexed(store, kept, index, key)
+    moveIndexed(store, kind, index, key)
+  }
+
+  const loadIndexed = (store, kind, puzzle) => loadEnveloped(store, { key: dataKeyOf(kind, puzzle), read: kind.read }).value
+  // A value already saved as it is writes nothing, so this then only moves the puzzle to the newest end.
+  const saveIndexed = (store, kind, puzzle, value) =>
+    writeAt(store, kind, readKeptIndex(store, kind), puzzle, dataKeyOf(kind, puzzle), value, (key, data) => saveEnveloped(store, key, data))
+
+  // The puzzle's value and its place in the index both go, so a forgotten value does not take one of the 50 places, even when the value was gone already.
+  function forgetIndexed (store, kind, puzzle) {
+    if (store.getData(dataKeyOf(kind, puzzle)) !== null) forgetData(store, kind, puzzle)
+    const index = readKeptIndex(store, kind)
+    const rest = index.filter((key) => key !== puzzle)
+    if (rest.length === index.length) return
+    if (rest.length > 0) store.setData(kind.indexKey, rest)
+    else store.removeData(kind.indexKey)
   }
   /* eslint-enable no-unused-vars */
   // </lib:puzzle-index>
@@ -411,12 +430,10 @@
   }
 
   const SIZING_INDEX_KEY = 'AutoRulesResizer_index'
-  const SIZING_INDEX = { indexKey: SIZING_INDEX_KEY, forget: (store, puzzle) => store.removeData(SIZING_KEY_PREFIX + puzzle) }
+  const SIZING_KIND = { prefix: SIZING_KEY_PREFIX, indexKey: SIZING_INDEX_KEY, read: savedPuzzleSizing }
   const UNREADABLE_COPY = /_unreadable\d*$/
 
-  const loadSizing = (store, puzzle) => loadEnveloped(store, { key: SIZING_KEY_PREFIX + puzzle, read: savedPuzzleSizing }).value ?? noSizing()
-
-  const readSizingIndex = (store) => readIndex(store.getData(SIZING_INDEX_KEY))
+  const loadSizing = (store, puzzle) => loadIndexed(store, SIZING_KIND, puzzle) ?? noSizing()
 
   // Loads the sizing and, when the puzzle has one, makes it the newest in the index. A puzzle never resized writes nothing.
   function openSizing (store, puzzle) {
@@ -436,22 +453,12 @@
     if (puzzles.length > 0) store.setData(SIZING_INDEX_KEY, [...new Set(puzzles)])
   }
 
-  // saveEnveloped writes nothing for a value already saved, so this only moves the puzzle to the newest end of the index then.
   function writeSizing (store, puzzle, sizing) {
     const { w, h, x, y } = sizing.box
-    writeIndexed(store, SIZING_INDEX, readSizingIndex(store), puzzle, SIZING_KEY_PREFIX + puzzle, { nudgePx: sizing.fontOffsetPx, box: { w, h, x, y } }, (k, v) => saveEnveloped(store, k, v))
+    saveIndexed(store, SIZING_KIND, puzzle, { nudgePx: sizing.fontOffsetPx, box: { w, h, x, y } })
   }
 
-  function saveSizing (store, puzzle, sizing) {
-    const key = SIZING_KEY_PREFIX + puzzle
-    if (isDefaultSizing(sizing)) {
-      if (store.getData(key) === null) return
-      store.removeData(key)
-      store.setData(SIZING_INDEX_KEY, readSizingIndex(store).filter((k) => k !== puzzle))
-      return
-    }
-    writeSizing(store, puzzle, sizing)
-  }
+  const saveSizing = (store, puzzle, sizing) => (isDefaultSizing(sizing) ? forgetIndexed(store, SIZING_KIND, puzzle) : writeSizing(store, puzzle, sizing))
 
   // `part` is saved as the fit applied it, so a press the floor or cap cancelled, or a drag past the board, is not kept; a fit that bailed
   // (null) leaves the saved sizing as it was. `save` false fits without writing, for a change saved later (#1229).
@@ -806,14 +813,13 @@
   function renderDialogTitle ({ prefix, name, version }) {
     return `<style>${dialogTitleCss(prefix)}</style>` +
       `<div class="${prefix}title-row"><span><b>${name}</b> <small class="${prefix}version">v${version} by ${AUTHOR}</small></span>` +
-      `<span ${STATUS_ATTRIBUTE}></span>` +
+      `<span ${STATUS_ATTRIBUTE} role="status"></span>` +
       `<span class="${prefix}tools">${titleIconButton('copy-settings', 'Copy settings', COPY_PASTE_PICTURES.copy)}${titleIconButton('paste-settings', 'Paste settings', COPY_PASTE_PICTURES.paste)}</span></div>`
   }
 
   // SudokuPad styles a dialog's buttons by tag, so a button that is to look like bare text or a bare icon has each of these forced.
   const BARE_BUTTON = 'background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;'
   const ERROR_LOG_ATTRIBUTE = 'data-role="error-log"'
-  const ERROR_LOG_SELECTOR = `[${ERROR_LOG_ATTRIBUTE}]`
 
   function errorLogCss (prefix) {
     return [
@@ -958,9 +964,28 @@
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
   }
 
+  // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
+  // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
+  function watchDialogClosed (body, onClosed, feature, { doc, win }) {
+    const observer = new win.MutationObserver(() => {
+      if (body.isConnected) return
+      observer.disconnect()
+      if (!feature.off) return feature.run(onClosed)
+      try {
+        onClosed()
+      } catch (error) {
+        // Best effort: the feature is off already, and what the preview left stays until the page reloads.
+        console.warn('could not undo what the settings dialog previewed:', error)
+      }
+    })
+    observer.observe(doc.body, { childList: true, subtree: true })
+  }
+
+  // Which store a dialog uses (#1109): `save` and the Copy button's `copyPaste.copied` go through the store of the feature that reads the saved data at startup, so a feature turned off by a failed read
+  // also drops the dialog's write, and the data that failed to read is never saved over. `snapshot` holds that same store's keys.
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
   // Returns the body container for the script to fill and wire, or null when SudokuPad showed no dialog (it ignores showDialog while another dialog is open).
-  function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [] }, { doc = document, win = window } = {}) {
+  function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== 'function') throw new Error(`${name}: a settings dialog needs a snapshot`)
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
     writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId), doc)
@@ -984,8 +1009,8 @@
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
       { content: CANCEL_LABEL, role: 'cancel', handler: close },
       // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
-      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => { clearError(); restore() } }] : []),
-      ...extraButtons
+      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => feature.run(() => { clearError(); restore() }) }] : []),
+      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
     ]
     framework.showDialog({
       centerOverBoard,
@@ -1007,6 +1032,7 @@
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
     for (const type of ['input', 'click']) body.addEventListener(type, clearOnEdit)
     wireActs(dialog, { ...copyPaste, snapshot, feature }, win)
+    if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win })
     // No selector tells the buttons apart but their text, so the shell marks each with its role for the script's stylesheet.
     const row = dialog?.querySelector('.dialog-options')
     if (row) row.querySelectorAll('button').forEach((button, index) => { button.dataset.role = buttons[index].role })
@@ -1040,7 +1066,7 @@
   // <lib:sudokupad>
   // Generated from lib/sudokupad.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global Framework */
+  /* global Framework */ // eslint-disable-line no-redeclare
   const NOTICE_HOST_ID = 'sudokupad-scripts-notices'
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
@@ -1434,32 +1460,6 @@
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
   }
-
-  // Which Undo SudokuPad gives to a Restart. Its Undo on an empty undo stack loads the board kept from before the last Restart,
-  // `app.preRestartSavedProgress`, which it keeps only when something was entered (docs/research/sudokupad-custom-tool.md § Saving the notes).
-  // A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run, and an Undo that finds
-  // no more than that on it is the Restart's. A reset or a load starts the count again. `wrap` is the caller's guard for the listeners.
-  function trackRestartUndo (app, wrap) {
-    let restartLength = 0
-    const atRestart = () => app.puzzle.undoStack.length <= restartLength
-    // SudokuPad triggers `act` after the action, so what the stack was before an Undo is read off the event before it.
-    let wasAtRestart = false
-    const read = () => { wasAtRestart = atRestart() }
-    const callbacks = []
-    app.on('restarted', wrap(() => queueMicrotask(() => { restartLength = app.puzzle.undoStack.length; read() })))
-    const forgetRestart = wrap(() => { restartLength = 0; read() })
-    for (const event of ['reset', 'progressloaded']) app.puzzle.on(event, forgetRestart)
-    app.puzzle.on('act', wrap((_, action) => {
-      const was = wasAtRestart
-      read()
-      if (action?.type === 'undo' && was) callbacks.forEach((fn) => fn())
-    }))
-    return {
-      loadsBoard: () => atRestart() && app.preRestartSavedProgress !== undefined,
-      // `fn` runs after the Undo that found the stack where the Restart left it, whether or not that Undo loaded a board.
-      onRestartUndo: (fn) => { callbacks.push(fn) }
-    }
-  }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
   const FEATURES = {
@@ -1485,6 +1485,9 @@
         'Framework.getData': 'function',
         'Framework.setData': 'function',
         'Framework.removeData': 'function'
+      },
+      onSkip () {
+        Framework.closeDialog()
       }
     }
   }
@@ -1588,7 +1591,6 @@
   const getStyle = (el) => window.getComputedStyle(el)
   const rulesPane = () => document.querySelector('.puzzle-rules')
   const controlsColumn = () => document.getElementById('controls')
-  const currentPuzzle = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
   // The sizing store reads null and drops a write once its feature is off, so a failing store leaves the fit running on the default.
   const sizingStore = guard.storeFor(savedSizing)
 
@@ -1597,7 +1599,7 @@
   let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing() }
   let adopted = false
   function currentSizing () {
-    const puzzle = currentPuzzle()
+    const puzzle = currentPuzzleKey()
     if (sizing.puzzle !== puzzle) {
       if (!adopted) {
         adopted = true

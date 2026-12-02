@@ -8,7 +8,7 @@ const { join } = require('node:path')
 
 const textAnywhere = require(join(__dirname, '..', 'text-anywhere.user.js'))
 const { loadLib } = require('./load-lib.js')
-const { storedColorSet, editedColorSet } = loadLib(['color-math', 'plain', 'palette', 'color-set'], ['storedColorSet', 'editedColorSet'])
+const { storedColorSet, editedColorSet } = loadLib(['color-math', 'oklab', 'plain', 'pen-presets', 'color-set'], ['storedColorSet', 'editedColorSet'])
 
 test('one rule builds the notes a closing note leaves: empty text removes it, a new note is appended, any other replaces the saved one', () => {
   const { notesAfterClose } = textAnywhere
