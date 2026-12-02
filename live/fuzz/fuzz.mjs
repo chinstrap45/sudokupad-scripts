@@ -20,9 +20,7 @@ import { choiceIn, DIGIT_KEYS, DIGITS, KINDS, MARK_BOXES, PROFILE_NAMES, ROW_KEY
 import { readPageState } from './page-state.mjs'
 import { tagSource, trackClosing } from './coverage.mjs'
 import { plantPatch } from './plants.mjs'
-import { actWhereItIs, MOVE_TRIES } from './act-where-it-is.mjs'
-import { noteDrop } from './note-drop.mjs'
-import { visiblePoint } from './visible-point.mjs'
+import { reachFor } from './reach.mjs'
 import { replayCommand } from './replay-command.mjs'
 import { FUZZ_PUZZLES, insideGrid, rulesTextFor } from './puzzle-set.mjs'
 import { newestErrorRecords } from './signals.mjs'
@@ -56,8 +54,6 @@ for (const name of SLIDERS) if (!SLIDER_SELECTORS[name]) throw new Error(`action
 const TRACK_MARGIN_PX = 6
 
 const BOX_TIMEOUT_MS = 2000
-// How long a dialog is given to show after its button was pressed where the button was.
-const DIALOG_OPENS_MS = 30000
 // Longer than the button's hold, so a hold that drifted off had time to open a menu and did not.
 const COLOR_HOLD_DRIFT_WAIT_MS = 800
 const COLOR_HOLD_DRIFT_PX = 40
@@ -79,30 +75,6 @@ const isSettingsObject = (text) => {
     return false
   }
 }
-// The point nearest the pane's middle where the pane is the topmost element, as `{ x, y }`; null when the page shows no rules, or every point tried of the pane is covered by something, a note most likely (#1187).
-// The pane shows its corners and font bar only while it is hovered, and a pointer over a note that spreads across the pane's middle is not over the pane.
-async function rulesPoint (p) {
-  if (!await p.locator(RULES_PANE).isVisible()) return null
-  return p.locator(RULES_PANE).evaluate((pane) => {
-    const box = pane.getBoundingClientRect()
-    const fractions = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92]
-    const points = fractions.flatMap((fx) => fractions.map((fy) => ({ fx, fy })))
-      .sort((a, b) => Math.hypot(a.fx - 0.5, a.fy - 0.5) - Math.hypot(b.fx - 0.5, b.fy - 0.5))
-      .map(({ fx, fy }) => ({ x: box.x + box.width * fx, y: box.y + box.height * fy }))
-    return points.find(({ x, y }) => pane.contains(document.elementFromPoint(x, y))) || null
-  })
-}
-// The pointer's way onto the rules pane, so the corners and the bar show; false when the page shows no rules or a note covers them.
-async function hoverRules (p) {
-  const point = await rulesPoint(p)
-  if (!point) return false
-  await p.mouse.move(point.x, point.y)
-  return true
-}
-// The same, until `target` (a corner, a font button) shows; false when the page shows no rules or a note covers them.
-const hoverRulesFor = (p, target) => actWhereItIs(target, () => rulesPoint(p), ({ x, y }) => p.mouse.move(x, y), { finalMs: BOX_TIMEOUT_MS })
-// How long a press of the font bar waits before the pointer goes back over the pane.
-const PRESS_LOOK_MS = 500
 const LINE_MODE_BUTTON = '[data-control="penlinemode-step"]'
 export const COLOR_PICKERS = '.pen-tool-extras-picker'
 const COLOR_CHOICE = `${EXTRAS_EDITOR} select[data-role="color-choice"]`
@@ -116,48 +88,10 @@ async function pickPreset (p, selector, pick) {
   await p.locator(selector).selectOption(values[pick % values.length])
 }
 
-// A real click on the middle of the element `selector` matches, which waits for nothing about its state: a button that cannot be pressed now (Undo
-// with nothing to undo) is pressed like a user presses it, and nothing happens. An element that is not there is a crash: a script lost its control.
-async function clickIn (p, selector) {
-  const box = await p.locator(selector).first().boundingBox({ timeout: BOX_TIMEOUT_MS })
-  if (!box) throw new Error(`no ${selector} on the page to click`)
-  await p.mouse.click(...middleOf(box))
-}
-
-// What a player does when a Text Anywhere note (or its handle) covers a button: drags the note off, onto the board's middle or, for a note that would still cover the button there, to the nearest place that clears every button (`note-drop.mjs`).
-const CLEAR_TRIES = 4
-const LAYER = '#text-anywhere-layer'
-// Fractions of a button's box: its centre, and where `buttonPoint` presses (the Color by Digit hold, clear of the arrow).
-const PRESS_POINTS = [[0.5, 0.5], [0.3, 0.6]]
-const COVERED_BUTTON_NOTE = ([layer, notes, pressPoints]) => {
-  // The points an action presses on each button: its centre, and the Color by Digit hold's (`buttonPoint`), which a note over it only takes (#1015).
-  const buttons = [...document.querySelectorAll('button, [id^="control-"]')].flatMap((button) => {
-    const box = button.getBoundingClientRect()
-    return box.width === 0 || box.height === 0 ? [] : [{ button, points: pressPoints.map(([fx, fy]) => [box.x + box.width * fx, box.y + box.height * fy]) }]
-  })
-  // Every button's points, so a drop clears the next button a wide note would cover and not only this one (#1060).
-  const avoid = buttons.flatMap(({ points }) => points)
-  for (const { button, points } of buttons) {
-    const [x, y, top] = points
-      .map(([px, py]) => [px, py, document.elementFromPoint(px, py)])
-      .find(([, , hit]) => hit && hit !== button && !button.contains(hit) && hit.closest(layer)) ?? []
-    if (!top) continue
-    // A handle sits on its note's corner, so the note is the one whose box, grown by the handle's own size, holds the point.
-    const reach = top.closest(notes) ? 0 : top.getBoundingClientRect().width
-    // A note's own element is that note: the grown box below would match any note within its width of the button, a wide one's included.
-    const note = top.closest(notes) ?? [...document.querySelectorAll(notes)].find((n) => {
-      const b = n.getBoundingClientRect()
-      return x >= b.left - reach && x <= b.right + reach && y >= b.top - reach && y <= b.bottom + reach
-    })
-    if (!note) return { button: button.id || button.className, point: null }
-    const b = note.getBoundingClientRect()
-    return { button: button.id || button.className, point: [b.x + b.width / 2, b.y + b.height / 2], size: [b.width, b.height], reach, at: [x, y], avoid }
-  }
-  return null
-}
+const reachOn = (p) => reachFor(p, { layer: '#text-anywhere-layer', notes: TEXTS })
 
 async function openPadMenu (p) {
-  await clickIn(p, ARROW)
+  await reachOn(p).press(ARROW)
   await p.locator(PROFILE_MENU).waitFor({ state: 'visible' })
 }
 
@@ -261,11 +195,11 @@ const pressOverlayAway = async (p, dialog) => {
 }
 
 function envFor (p, puzzle, { beforeReload, reads }) {
+  const reach = reachOn(p)
   const openPen = async () => {
     if (!await openPenTool(p)) throw new Error('the pen tool could not be opened')
   }
-  const pickPenColor = (color) => clickIn(p, `.tool-pen button[data-key="${color}"]`)
-  const windowSize = () => p.evaluate(() => [window.innerWidth, window.innerHeight])
+  const pickPenColor = (color) => reach.press(`.tool-pen button[data-key="${color}"]`)
   // SudokuPad's solved dialog sits over the whole page until a press on its overlay, which a player makes before the next move. The press goes to the page's corner, clear of the dialog and the board.
   // Only that dialog is pressed away: a script's dialog left open stays what blocks the next click, and the run fails on it.
   const dismissSolvedDialog = async () => {
@@ -273,20 +207,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     if (await dialog.count() === 0) return
     await pressOverlayAway(p, dialog)
   }
-  const clearControls = async () => {
-    for (let i = 0; i <= CLEAR_TRIES; i++) {
-      const covered = await p.evaluate(COVERED_BUTTON_NOTE, [LAYER, TEXTS, PRESS_POINTS])
-      if (!covered) return i > 0
-      if (!covered.point) throw new Error(`${covered.button} is covered by a Text Anywhere element that belongs to no note`)
-      if (i === CLEAR_TRIES) throw new Error(`${covered.button} is still covered by a note after ${CLEAR_TRIES} drags off it`)
-      const middle = (await cellCentre(p, Math.floor(puzzle.rows / 2), Math.floor(puzzle.cols / 2))).slice(0, 2)
-      const to = noteDrop(middle, covered, await windowSize())
-      await p.mouse.move(...covered.point)
-      await p.mouse.down()
-      await p.mouse.move(...to, { steps: 6 })
-      await p.mouse.up()
-    }
-  }
+  const clearControls = () => reach.clearButtons(async () => (await cellCentre(p, Math.floor(puzzle.rows / 2), Math.floor(puzzle.cols / 2))).slice(0, 2))
   // Holds the left button on a color button until the nine color pickers show, then lets go; a hold that shows none is a failure: the player's hold opens them.
   const holdColor = (button, pickers) => holdUntil(p, button, pickers, { timeout: HOLD_WAIT_MS, boxTimeout: BOX_TIMEOUT_MS })
   const pickNotes = async () => {
@@ -332,12 +253,12 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     useNotes: pickNotes,
     async turnPenPage () {
       await openPen()
-      await clickIn(p, PAGE_BUTTON)
+      await reach.press(PAGE_BUTTON)
     },
-    undo: () => clickIn(p, '#control-undo'),
-    redo: () => clickIn(p, '#control-redo'),
+    undo: () => reach.press('#control-undo'),
+    redo: () => reach.press('#control-redo'),
     undoAll: () => undoAll(p),
-    clickColorMode: () => clickIn(p, COLOR_BUTTON),
+    clickColorMode: () => reach.press(COLOR_BUTTON),
     holdColorMode: async (drift) => {
       const { x, y } = await buttonPoint(p)
       await p.mouse.move(x, y)
@@ -389,7 +310,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     },
     async stepLineMode () {
       await openPen()
-      await clickIn(p, LINE_MODE_BUTTON)
+      await reach.press(LINE_MODE_BUTTON)
     },
     async tickMarks (names) {
       await openExtrasEditor(p)
@@ -437,10 +358,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       const handles = p.locator(HANDLES)
       return await handles.count() === 0 ? null : middleOf(await handles.nth(corner).boundingBox({ timeout: BOX_TIMEOUT_MS }))
     },
-    async visibleHandlePoint (corner) {
-      const handles = p.locator(HANDLES)
-      return await handles.count() === 0 ? null : visiblePoint(await handles.nth(corner).boundingBox({ timeout: BOX_TIMEOUT_MS }), await windowSize())
-    },
+    visibleHandlePoint: (corner) => reach.visiblePoint(`${HANDLES} >> nth=${corner}`),
     async checkBoxPoint () {
       const boxes = p.locator(CHECK_BOXES)
       return await boxes.count() === 0 ? null : middleOf(await boxes.first().boundingBox({ timeout: BOX_TIMEOUT_MS }))
@@ -451,7 +369,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       // Picking the tool again ends the selection, which a clear after a click on a note needs kept.
       if (await noteTool(p) !== 'textanywhere') await pickNotes()
       const asks = await p.locator(SELECTED).count() === 0 && await p.locator(TEXTS).count() > 0
-      await clickIn(p, CLEAR_BUTTON)
+      await reach.press(CLEAR_BUTTON)
       if (asks) await closeDialogWith(p, ok ? 'Delete(?: all)?' : 'Cancel', DIALOG)
     },
     // A key held down is time passing, not a verdict waited on a clock.
@@ -459,11 +377,11 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     finishNote: () => finishNote(p),
     async pressNotePanel (what) {
       await keepNotes()
-      await clickIn(p, typeof what === 'number' ? `${KEYPAD} button[data-key="${what}"]` : what === 'hide all' ? HIDE_BUTTON : BACKGROUND_BUTTON)
+      await reach.press(typeof what === 'number' ? `${KEYPAD} button[data-key="${what}"]` : what === 'hide all' ? HIDE_BUTTON : BACKGROUND_BUTTON)
     },
     async setNoteBackground (on) {
       await pickNotes()
-      if (await p.locator(BACKGROUND_BUTTON).getAttribute('aria-pressed') !== String(on)) await clickIn(p, BACKGROUND_BUTTON)
+      if (await p.locator(BACKGROUND_BUTTON).getAttribute('aria-pressed') !== String(on)) await reach.press(BACKGROUND_BUTTON)
     },
     resize: (size) => p.setViewportSize(size),
     blurFocus: () => p.evaluate(() => {
@@ -483,32 +401,13 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       await resumeAfterHistory(p)
       await showRules(p, puzzle)
     },
-    async dragRules (corner, dx, dy) {
-      if (!await hoverRulesFor(p, p.locator(CORNER(corner)))) return
-      // A note over the corner (it sits outside the pane, at the board's right edge) takes the press, as it would a player's: nothing to drag.
-      if (!await p.locator(CORNER(corner)).evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el })) return
-      const box = await p.locator(CORNER(corner)).boundingBox()
-      const x = box.x + box.width / 2
-      const y = box.y + box.height / 2
-      await p.mouse.move(x, y)
-      await p.mouse.down()
-      await p.mouse.move(x + dx, y + dy, { steps: 6 })
-      await p.mouse.up()
-    },
+    dragRules: (corner, dx, dy) => reach.dragOver(RULES_PANE, CORNER(corner), [dx, dy]),
     async rulesFont (step, times) {
-      for (let i = 0; i < times; i++) {
-        // Each press refits the pane and moves the bar, so the pointer goes back over the pane first: the bar shows only while it is there.
-        const button = p.locator(`${FONT_BAR} button`).filter({ hasText: step > 0 ? 'f+' : 'f-' })
-        // The script's own refit can move the pane a moment after the pointer reached it (after a restart, #1188): the bar then hides under a pointer that is off the pane, so a press that waits is made again after a new hover.
-        for (let tries = 1; ; tries++) {
-          if (!await hoverRulesFor(p, button)) return
-          const last = tries === MOVE_TRIES
-          if (await button.click({ timeout: last ? BOX_TIMEOUT_MS : PRESS_LOOK_MS }).then(() => true, (error) => { if (last || error.name !== 'TimeoutError') throw error })) break
-        }
-      }
+      // Each press refits the pane and moves the bar, so each goes over the pane first.
+      for (let i = 0; i < times; i++) if (!await reach.pressOver(RULES_PANE, `${FONT_BAR} button:has-text("${step > 0 ? 'f+' : 'f-'}")`)) return
     },
     async scrollRules (dy) {
-      if (!await hoverRules(p)) return
+      if (!await reach.hover(RULES_PANE)) return
       await p.mouse.wheel(0, dy)
     },
     // A limit typed is a limit saved only on Save; Restore defaults empties both boxes in the draft, so a Cancel after it undoes it.
@@ -579,9 +478,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     },
     async penDialogFromSettingsButton (save) {
       await openPen()
-      const button = p.locator(PEN_SETTINGS_BUTTON).first()
-      const opened = await actWhereItIs(p.locator(EXTRAS_EDITOR), () => button.boundingBox({ timeout: BOX_TIMEOUT_MS }), (box) => p.mouse.click(...middleOf(box)), { finalMs: DIALOG_OPENS_MS })
-      if (!opened) throw new Error(`no ${PEN_SETTINGS_BUTTON} on the page to click`)
+      await reach.press(PEN_SETTINGS_BUTTON, { shows: EXTRAS_EDITOR })
       await animationsDone(p.locator(EXTRAS_EDITOR))
       await closeExtrasEditorWith(p, save ? 'Save' : 'Cancel')
     },

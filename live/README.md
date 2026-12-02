@@ -301,11 +301,16 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
 - **A failure** is shrunk (for 10 minutes at most) and printed with the seed, the shortest list that still fails as numbered steps, the one command that
   replays it (`npm run test:fuzz -- --seed <n> --path <path>`, which runs that one list and does not shrink) and the newest records of the shared error log
   (kept in the page's `localStorage` by the scripts' guard), or a line saying the log could not be read. The exit is 1.
-- **A hover or a press that lands where its target no longer is** (#1067, #1068) is made again where the target is now, once its box has changed since the read, for the rules box's corners and f+ and f- and the pen panel's settings button (`act-where-it-is.mjs`). A target that did not move and showed nothing still fails after the full wait. `docs/research/tooling/fuzz-timeouts-1067-1068.md` has the evidence.
+- **Reaching a target** (`reach.mjs`, #1378): a button an action presses with a plain click, the pen panel's settings button, the rules box's corners, f+ and f-, and the note handle a double-click resets are all reached through one module, so a fix for one covers the others.
+  It points at the part of the target that lies in the window and that nothing covers, nearest its middle (#1002, #1187), and points again when the target moved as the pointer came.
+  When the press or hover is to show something and nothing shows, it is made again where the target is now, only if that place changed (#1067, #1068, #1188). A target that did not move and showed nothing still fails after the full wait.
+  Before every action a note that covers a button is dragged off it (#880, #944, #1054, #1060; `note-drop.mjs` picks the place). The color button holds, the sliders and the drags of a note do not go through it.
+  `docs/research/tooling/fuzz-timeouts-1067-1068.md` has the evidence for the moved targets.
 - **A page is never reused between lists**: Restart empties the board but leaves the earlier digits behind Undo
   (`docs/research/tooling/ui-fuzz-tools.md`).
 - **The tests**: `actions.test.mjs`, `signals.test.mjs`, `rules.test.mjs` (hand-built snapshots) and `engine.test.mjs` are unit tests on a fake page (`fake-target.mjs`) and run in `npm test`: a
   seed gives the same actions, every kind is generated and runs, and a planted page error is caught, shrunk to one step and replayed.
+  `reach.test.mjs` runs `reach.mjs` on a fake page of boxes, with the cases past fixes patched and a target moved and covered at once.
   `puzzle-set.test.mjs` tests the puzzle set, and `actions.test.mjs` and `engine.test.mjs` that every puzzle is generated and a list's puzzle replays from its path.
   `npm run test:fuzz:smoke` (`fuzz.smoke.mjs`, about 3 minutes on a quiet box, up to 18 for the planted-bug test alone on a loaded one) is the live test: every puzzle opens once and takes a click, a digit key and an undo, short fixed-seed runs pass, and a page error planted on Escape during a drag (`--plant-escape-error` plants the same one by hand) is caught, shrunk to the one
   interrupted step and replayed from the command it prints; a bug planted in a script (`tab-turns-pad-to-letters`) is injected, caught, shrunk to the Tab and printed with its `--plant`.
