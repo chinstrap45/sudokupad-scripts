@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { launchPersistent } from '../session.mjs'
 
 const SOURCE = readFileSync(new URL('../../logic-masters-puzzle-preview.user.js', import.meta.url), 'utf8')
@@ -62,7 +63,7 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     hits.log.push(entry)
     hits.inFlight++
     hits.maxInFlight = Math.max(hits.maxInFlight, hits.inFlight)
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+    if (delay) await sleep(delay)
     hits.inFlight--
     entry.end = Date.now()
     if (entry.kind === 'page') {
@@ -119,7 +120,7 @@ const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySe
   .map((box) => new URL(box.parentElement.querySelector('a').href).searchParams.get('id')), text)
 
 // A pause that proves a negative: nothing more was fetched in this time.
-const quiet = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const quiet = sleep
 
 describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   let dir

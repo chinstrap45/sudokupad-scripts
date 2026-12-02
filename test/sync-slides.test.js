@@ -4,7 +4,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { renderShow, syncText, syncDir } = require('../sync-slides.js')
+const { renderShow, syncText } = require('../sync-slides.js')
+const { rewritePages } = require('../site-pages.js')
 
 const show = { name: 'The X show', dir: 'docs/research/x/', width: 10, height: 5, slides: [{ picture: 'a.png', alt: 'A "one" & <more>', caption: 'First' }, { picture: 'b.png', alt: 'Two', caption: 'Second' }] }
 const hashOf = file => file === 'docs/research/x/a.png' ? 'aaaaaaa' : 'bbbbbbb'
@@ -73,12 +74,12 @@ test('a page with Windows line endings is a problem, not a page already in sync'
   assert.equal(syncText(crlf, { x: show }, hashOf).text, crlf)
 })
 
-test('syncDir rewrites each page and names the page of every problem', () => {
+test('syncText over a directory rewrites each page and names the page of every problem', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-slides-'))
   try {
     fs.writeFileSync(path.join(dir, 'a.html'), page('old'))
     fs.writeFileSync(path.join(dir, 'b.html'), '<!-- slideshow:y -->\nbody')
-    assert.deepEqual(syncDir(dir, { x: show }, hashOf).map(p => p.slice(0, 7)), ['b.html:'])
+    assert.deepEqual(rewritePages(dir, html => syncText(html, { x: show }, hashOf)).map(p => p.slice(0, 7)), ['b.html:'])
     assert.equal(fs.readFileSync(path.join(dir, 'a.html'), 'utf8'), page(renderShow(show, 2, hashOf)))
   } finally { fs.rmSync(dir, { recursive: true }) }
 })

@@ -4,6 +4,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { setTimeout: sleep } = require('node:timers/promises')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
 const { startScript } = require('./unit-start.js')
@@ -2250,7 +2251,7 @@ test('whenReady stops polling after it rejects', async () => {
   await assert.rejects(whenReady(() => { calls++; return null }, { timeoutMs: 30, what: 'x', pollMs: 5 }))
   const seen = calls
   // A quiet window longer than the poll: a timer left running would call check() again in it.
-  await new Promise((resolve) => setTimeout(resolve, 40))
+  await sleep(40)
   assert.equal(calls, seen)
 })
 

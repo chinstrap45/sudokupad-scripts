@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { launchPersistent } from '../session.mjs'
 
 const SOURCE = readFileSync(new URL('../../logic-masters-list-tools.user.js', import.meta.url), 'utf8')
@@ -49,7 +50,7 @@ async function session (profile, { overviews = {}, answers = {}, random = null, 
     if (url.pathname === `${PORTAL}Einstellungen/listen.php`) {
       hits.actions.push(url.search)
       hits.times.push(Date.now())
-      if (actionDelay) await new Promise((resolve) => setTimeout(resolve, actionDelay))
+      if (actionDelay) await sleep(actionDelay)
       return route.fulfill({ status: answers[url.search] || 200, contentType: 'text/html; charset=utf-8', body: 'ok' })
     }
     if (url.pathname === `${PORTAL}Raetsel/zeigen.php`) return html(puzzleHtml(url.searchParams.get('id')))

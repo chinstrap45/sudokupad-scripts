@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { checkVersion, cleanHar, ensureRecording, hasFabric, writeRecording, harPath, LOCK_STALE_MS, MAX_AGE_MS, misses, modeFor, pageVersion, puzzleUrl, routeSudokuPad } from './cache.mjs'
 
 const HOUR = 60 * 60 * 1000
@@ -263,7 +264,7 @@ describe('ensureRecording', () => {
   let home, calls, checks, warnings
   const recorder = (wait = 0) => async (file) => {
     calls.push(file)
-    await new Promise((resolve) => setTimeout(resolve, wait))
+    await sleep(wait)
     mkdirSync(join(file, '..'), { recursive: true })
     writeFileSync(file, JSON.stringify(harWith(FABRIC_URL)))
   }
