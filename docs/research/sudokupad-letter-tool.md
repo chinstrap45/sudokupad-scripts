@@ -63,7 +63,7 @@ replaced by one that only calls `preventDefault`.
 ## Releasing a held Alt saves `undefined`, and every later page opens in letters (read 2026-12-02 from v0.616.0; not run)
 
 Read from `tool-letter.js`, `framework.js` and `script.js` of v0.616.0. The saved value was read from the stream profile's
-`Local Storage` (a copy of its leveldb, Chrome left running), and it matches. The sequence itself was not run on a page.
+`Local Storage` (a copy of its leveldb, Chrome left running), and a stored `undefined` was there. The sequence itself was not run on a page.
 
 - `handleKeydown` sets `this.tempSwitch = true` and then calls `setLetterMode(true, true)`. `setLetterMode` records
   `prevMode` only when `tempSwitch && !this.tempSwitch`, which is now false, so `prevMode` is never assigned and stays
@@ -79,8 +79,9 @@ Read from `tool-letter.js`, `framework.js` and `script.js` of v0.616.0. The save
 - Any Alt press on the page does it under `altletter`, the default, Alt+Tab included (the Alt keydown reaches the page
   before Windows takes the switch). `althotkey`, `shifthotkey` and `nohotkey` never temp-switch, so they never save it;
   `shiftletter` does the same with Shift.
-- The stream profile, 2026-12-02: `toolletter: true`, `toolletter_mode: "altletter"`, `svencodes_ToolLetter_letterMode` =
-  `undefined`.
+- The stream profile, 2026-12-02: `toolletter: true`, `toolletter_mode: "altletter"`. Its LevelDB log held an
+  `svencodes_ToolLetter_letterMode` = `undefined` record, but the live value read through `localStorage` the same day was
+  `false`: an earlier release saved `undefined` and a later toggle saved `false`. The profile was then set to `nohotkey`.
 - Not the mouse: the iCUE profile's side keys send only `Keypad0`-`Keypad9`, PageUp, PageDown and Mouse5, and no Alt, Tab or
   `/`. `App.updateKeys` rebuilds `altPressed` from every key event's `altKey` and `handleBlur` clears the keys, so a stale
   Alt from leaving the window is not it either.
