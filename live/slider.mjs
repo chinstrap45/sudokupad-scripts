@@ -6,9 +6,9 @@ import { savedState, savedValue } from './settings.mjs'
 import { stable } from './settle.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from './all-scripts.mjs'
 
-// The slider thumb's width in rem, read from lib/panel.js, which draws it, through the lib tests' loader (the module is pasted text, not a module).
+// The slider thumb's width in rem, read from lib/slider-row.js, which draws it, through the lib tests' loader (the module is pasted text, not a module).
 const { loadLib } = createRequire(import.meta.url)('../test/load-lib.js')
-const { SLIDER_THUMB_REM } = loadLib(['plain', 'sudokupad', 'panel'], ['SLIDER_THUMB_REM'])
+const { SLIDER_THUMB_REM } = loadLib(['plain', 'sudokupad', 'slider-row'], ['SLIDER_THUMB_REM'])
 
 // Presses on `slider`'s track where `value` lies and releases, with real mouse input. The thumb's centre runs from half a thumb in from each end of the track.
 // A press on the thumb drags it by the offset it was pressed at and does not jump, so when the thumb is under the target the track is first pressed at its other end.
