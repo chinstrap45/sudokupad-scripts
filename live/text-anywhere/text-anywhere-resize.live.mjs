@@ -251,7 +251,7 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
   })
 
   it('a right click on the handle erases nothing and leaves the note open', async () => {
-    const before = (await saved()).map((item) => item.text)
+    const before = (await saved()).map((note) => note.text)
     await p.mouse.click(...await gridPoint(p, EMPTY_AT))
     await p.keyboard.type('second')
     await finishNote(p)
@@ -260,7 +260,7 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     await p.mouse.click(...await handleMiddle(), { button: 'right' })
     assert.equal(await p.locator(TEXT_BOX).count(), 1, 'the note is still open')
     await finishNote(p)
-    assert.deepEqual((await saved()).map((item) => item.text), [...before, 'second'])
+    assert.deepEqual((await saved()).map((note) => note.text), [...before, 'second'])
   })
 
   it('a note narrower than three characters widened by a handle shrinks back to its own size and no further', async () => {

@@ -5,7 +5,7 @@ import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 
 const { FRAME_KEY, HANDLES, pickTextAnywhere, SELECTION, TEXTS } = textAnywhere
-const ITEMS = [
+const NOTES = [
   { kind: 'text', color: 1, size: 20, opacity: 40, bg: true, text: 'boxed', at: [96, 96] },
   { kind: 'text', color: 4, size: 20, opacity: 40, text: 'bare', at: [288, 96] },
   { kind: 'text', color: 1, size: 20, opacity: 100, bg: true, text: 'solid', at: [96, 288] }
@@ -32,7 +32,7 @@ describe('Text Anywhere\'s Opacity fades the whole note', { concurrency: false }
     ;({ context, p } = await textAnywhere.open(browser(), { contextOptions: { viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' } }))
     await textAnywhere.forgetNotes(p)
     await p.evaluate((key) => Framework.setData(key, true), FRAME_KEY)
-    await textAnywhere.plantNotes(p, ITEMS)
+    await textAnywhere.plantNotes(p, NOTES)
     await textAnywhere.reload(p)
     await pickTextAnywhere(p)
   })

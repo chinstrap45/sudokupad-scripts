@@ -27,7 +27,7 @@ describe('Text Anywhere\'s polish', { concurrency: false }, () => {
     await p.mouse.click(...await gridPoint(p, at))
     await p.keyboard.type(keys)
   }
-  const savedTexts = async () => (await textAnywhere.saved(p)).map((item) => item.text)
+  const savedTexts = async () => (await textAnywhere.saved(p)).map((note) => note.text)
   const opacityOf = () => p.locator(TEXTS).evaluate((e) => Number(window.getComputedStyle(e).opacity))
 
   before(async () => {

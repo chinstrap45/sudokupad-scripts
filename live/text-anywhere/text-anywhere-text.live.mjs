@@ -82,7 +82,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     await clickAt(p, EMPTY_AT)
     assert.deepEqual(await texts(), ['15', 'Zx CZ', '7'])
     assert.equal(await boxOpen(p), false)
-    assert.deepEqual((await saved()).map((item) => item.text), ['15', 'Zx CZ', '7'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['15', 'Zx CZ', '7'])
   })
 
   it('a box finished empty leaves no text', async () => {
@@ -103,7 +103,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     await p.keyboard.type('23')
     await finishNote(p)
     assert.deepEqual(await texts(), ['23', 'Zx CZ', '7'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['23', 'Zx CZ', '7'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['23', 'Zx CZ', '7'])
   })
 
   it('clearing a reopened text removes it', async () => {
@@ -111,7 +111,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     await p.keyboard.press('Backspace')
     await finishNote(p)
     assert.deepEqual(await texts(), ['23', 'Zx CZ'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['23', 'Zx CZ'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['23', 'Zx CZ'])
   })
 
   it('in the box, arrow keys move the caret and Delete deletes, as in any input, and reach no cell', async () => {
@@ -149,7 +149,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     await p.keyboard.type('4')
     await finishNote(p)
     assert.deepEqual(await texts(), ['23', 'xy CZ', '84'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['23', 'xy CZ', '84'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['23', 'xy CZ', '84'])
   })
 
   it('with a box open, opening SudokuPad\'s settings finishes it, and a key typed in the dialog reaches no note', async () => {
@@ -205,7 +205,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     assert.equal(await boxOpen(p), true, 'Enter did not finish the box')
     assert.equal(await boxText(), 'top\nlow')
     await finishNote(p)
-    assert.deepEqual((await saved()).map((item) => item.text).slice(-1), ['top\nlow'], 'saved with a line break')
+    assert.deepEqual((await saved()).map((note) => note.text).slice(-1), ['top\nlow'], 'saved with a line break')
     assert.deepEqual((await texts()).slice(-1), ['top\nlow'])
     await reload()
     assert.deepEqual((await readUntil(texts, (t) => t.includes('top\nlow'))).slice(-1), ['top\nlow'], 'back after a reload')
@@ -217,7 +217,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     await p.keyboard.type('**a** *b* ~~c~~')
     assert.equal(await boxText(), '**a** *b* ~~c~~', 'the markers show while typing')
     await finishNote(p)
-    assert.deepEqual((await saved()).map((item) => item.text).slice(-1), ['**a** *b* ~~c~~'], 'the raw markdown is stored')
+    assert.deepEqual((await saved()).map((note) => note.text).slice(-1), ['**a** *b* ~~c~~'], 'the raw markdown is stored')
     // A struck run is drawn by a line across each of its pieces: the piece's ::after has a height and the run's color.
     const spans = await read(([selector, piece]) => [...document.querySelectorAll(`${selector} span:not(${piece})`)].map((e) => {
       const style = window.getComputedStyle(e)
@@ -235,7 +235,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     await finishNote(p)
   })
 
-  it('a note has a halo in the page color: a ring of shadows at one radius with no blur', async () => {
+  it('a note has a halo in the page background: a ring of shadows at one radius with no blur', async () => {
     const halo = await read((selector) => {
       const style = window.getComputedStyle(document.querySelector(selector))
       const probe = document.createElement('div')

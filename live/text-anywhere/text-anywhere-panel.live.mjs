@@ -197,8 +197,8 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
   })
 
   it('a note made with another size picked is saved with its size and the default opacity', async () => {
-    const items = await textAnywhere.saved(p)
-    const last = items[items.length - 1]
+    const notes = await textAnywhere.saved(p)
+    const last = notes[notes.length - 1]
     assert.deepEqual([last.size, last.opacity], [26, 100])
   })
 

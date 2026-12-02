@@ -7,7 +7,7 @@ const textAnywhere = require('../text-anywhere.user.js')
 // Blind to real SudokuPad: the Text button, the mouse and keys, a later click finding its note (the browser's own hit test), the notes on the board,
 // the text box, the dialogs, Restart and the reload are `npm run test:live`'s.
 test('Text Anywhere keeps its notes per puzzle, drops the oldest past 50 puzzles, keeps a stored stroke, and reads bad saved choices as defaults', () => {
-  const { TOOL_NAME, textItem, isClick } = textAnywhere
+  const { TOOL_NAME, textNote, isClick } = textAnywhere
 
   // No tool key lands on the tool.
   const names = ['normal', 'corner', 'centre', 'colour', TOOL_NAME]
@@ -16,7 +16,7 @@ test('Text Anywhere keeps its notes per puzzle, drops the oldest past 50 puzzles
   // A text: a click that does not move opens it.
   assert.equal(isClick([[300, 300], [301, 300]]), true)
   assert.equal(isClick([[300, 300], [340, 300]]), false, 'a drag is no click')
-  const sum = textItem([300, 300], '15', 1, textAnywhere.textSizeFor(textAnywhere.DEFAULT_WIDTH))
+  const sum = textNote([300, 300], '15', 1, textAnywhere.textSizeFor(textAnywhere.DEFAULT_WIDTH))
   // A stroke saved by an earlier version stays in the saved list, kept apart from the notes.
   const oldStroke = { kind: 'stroke', color: 1, width: 6, points: [[0, 0], [64, 64]] }
 
@@ -26,7 +26,7 @@ test('Text Anywhere keeps its notes per puzzle, drops the oldest past 50 puzzles
   const saved = store.data
   textAnywhere.saveNotesTo(store, 'other', [sum])
   textAnywhere.saveNotesTo(store, key, [sum], [oldStroke])
-  assert.deepEqual(textAnywhere.readNotes(JSON.parse(JSON.stringify(saved[textAnywhere.NOTES_PREFIX + key].data))), { items: [sum], kept: [oldStroke] })
+  assert.deepEqual(textAnywhere.readNotes(JSON.parse(JSON.stringify(saved[textAnywhere.NOTES_PREFIX + key].data))), { notes: [sum], kept: [oldStroke] })
   assert.deepEqual(saved[textAnywhere.NOTES_PREFIX + 'other'], { v: 0, data: [sum] })
   assert.deepEqual(textAnywhere.readIndex(saved[textAnywhere.INDEX_KEY]), ['other', key])
 

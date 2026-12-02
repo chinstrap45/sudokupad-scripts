@@ -28,7 +28,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
   let context, p, errors, boxText, noteBox, selectedCount
 
   const saved = () => textAnywhere.saved(p)
-  const savedTexts = async () => ((await saved()) ?? []).map((item) => item.text)
+  const savedTexts = async () => ((await saved()) ?? []).map((note) => note.text)
   const shown = () => textAnywhere.texts(p)
   const reload = () => textAnywhere.reloadOnTextAnywhere(p)
   const undoButton = () => p.click('#control-undo')
@@ -100,7 +100,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
       Framework.removeData(dataKey)
       new Function(run)() // eslint-disable-line no-new-func
       return Framework.getData(dataKey)
-    }, [key, fire])) ?? []).map((item) => item.text)
+    }, [key, fire])) ?? []).map((note) => note.text)
   }
   const PAGEHIDE = 'window.dispatchEvent(new Event("pagehide"))'
   const HIDDEN = 'Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); delete document.visibilityState'
@@ -342,10 +342,10 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     await slideTo(p, OPACITY_SLIDER, 40)
     const changed = await saved()
     assert.equal(changed.length, 3, 'all three notes took the change')
-    for (const [i, item] of changed.entries()) {
-      assert.equal(item.color, RED, 'recolored')
-      assert.ok(item.size > before[i].size, 'bigger')
-      assert.equal(item.opacity, 40, 'faded')
+    for (const [i, note] of changed.entries()) {
+      assert.equal(note.color, RED, 'recolored')
+      assert.ok(note.size > before[i].size, 'bigger')
+      assert.equal(note.opacity, 40, 'faded')
     }
     for (let i = 0; i < 3; i++) await undoButton()
     await p.keyboard.press('Control+z')

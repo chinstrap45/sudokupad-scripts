@@ -213,7 +213,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     await p.click(CLEAR_BUTTON)
     assert.equal(await p.locator(DIALOG).count(), 0, 'no question asked')
     assert.deepEqual(await texts(), ['E'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['E'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['E'])
   })
 
   it('Clear all with nothing selected asks to clear every note', async () => {

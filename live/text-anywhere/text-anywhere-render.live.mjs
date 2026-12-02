@@ -138,7 +138,7 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
     }, TEXTS)
     assert.deepEqual(recreated, [], 'every note left still is the element it was before the drag')
     assert.deepEqual(recreatedByRelease, [], 'the redraw on release keeps every note\'s element, the moved ones too')
-    const moved = (await textAnywhere.saved(p)).slice(0, 2).map((item) => item.at)
+    const moved = (await textAnywhere.saved(p)).slice(0, 2).map((note) => note.at)
     assert.deepEqual(moved.map((at, i) => at.map((v, k) => Math.round((v - PLANTED[i].at[k]) / CELL * 10) / 10)), [[0.5, 0.5], [0.5, 0.5]], 'both notes moved by the drag')
     // A frame's work is a wall-clock time a loaded box can stretch without the script being at fault, so its budget is widened to FRAME_BUDGET_MS, and the typical
     // frame (the median) is held to it: a few slow frames pass, while work added to every pointer move moves them all. The writes are counted besides, which time does not move.

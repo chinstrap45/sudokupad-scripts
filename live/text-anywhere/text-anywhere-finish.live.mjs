@@ -144,7 +144,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.keyboard.type('  ')
     await p.keyboard.press('Escape')
     assert.deepEqual(await texts(), ['Az', 'X', 'S'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['Az', 'X', 'S'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['Az', 'X', 'S'])
   })
 
   it('trailing spaces are trimmed from every line when a note closes', async () => {
@@ -153,9 +153,9 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.keyboard.press('Enter')
     await p.keyboard.type('cd  ')
     await p.keyboard.press('Escape')
-    assert.deepEqual((await saved()).map((item) => item.text), ['Az', 'X', 'S', 'ab\ncd'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['Az', 'X', 'S', 'ab\ncd'])
     await p.keyboard.press('Delete')
-    assert.deepEqual((await saved()).map((item) => item.text), ['Az', 'X', 'S'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['Az', 'X', 'S'])
   })
 
   it('Escape during a drag puts the notes back and ends the drag, and the release does nothing', async () => {
@@ -236,9 +236,9 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.keyboard.press('Control+Enter')
     assert.equal(await boxOpen(p), false, 'Ctrl+Enter closed the note')
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['one\ntwo'])
-    assert.deepEqual((await saved()).map((item) => item.text), ['Az', 'X', 'S', 'one\ntwo'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['Az', 'X', 'S', 'one\ntwo'])
     await p.keyboard.press('Delete')
-    assert.deepEqual((await saved()).map((item) => item.text), ['Az', 'X', 'S'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['Az', 'X', 'S'])
   })
 
   it('Ctrl+Enter and Cmd+Enter keydowns in the open note are default-prevented, and Shift+Enter and Enter are not', async () => {
@@ -261,7 +261,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     assert.equal(await prevented({ ctrlKey: true }), true)
     assert.equal(await boxOpen(p), false, 'Ctrl+Enter closed the note')
     await p.keyboard.press('Delete')
-    assert.deepEqual((await saved()).map((item) => item.text), ['Az', 'X', 'S'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['Az', 'X', 'S'])
   })
 
   it('Meta+Enter closes the open note the same way', async () => {
@@ -291,7 +291,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.keyboard.press('Shift+Tab')
     assert.equal(await boxOpen(p), true)
     await p.keyboard.press('Escape')
-    assert.deepEqual((await saved()).map((item) => item.text), ['Az' + 'k', 'X', 'S'])
+    assert.deepEqual((await saved()).map((note) => note.text), ['Az' + 'k', 'X', 'S'])
     assert.equal(await cellProps(p), cells)
     assert.equal(await textAnywhere.tool(p), 'textanywhere')
   })
