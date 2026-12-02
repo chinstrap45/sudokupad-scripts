@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { RAW, PICTURES, TAG_LENGTH, TAGGED_PATH, pictureTags, pictureAddress, pictureFile, tagOf } = require('../tag-pictures.js')
-const { scriptFiles, publishedScriptFiles, DEV_SCRIPTS } = require('../sync-lib.js')
+const { scriptFiles, publishedScriptFiles, DEV_SCRIPTS } = require('../script-registry.js')
 const { headerField } = require('../userscript-header.js')
 const SCRIPT_SUFFIX = '.user.js'
 // penpa-edit's Redirect script lives in chinstrap45/penpa-edit, not here (#1174): its entry links out and no file of this repo backs it.

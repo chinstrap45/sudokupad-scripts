@@ -33,6 +33,7 @@ on:
       - live/settings.mjs
       - live/settle.mjs
       - live/text-anywhere/text-anywhere-fixtures.mjs
+      - script-registry.js
       - sync-lib.js
       - test/load-lib.js
       - userscript-header.js
@@ -73,10 +74,11 @@ jobs:
           set -o pipefail
           # An assignment, so a git error fails the step (`bash -e`) instead of reading as "nothing changed".
           changed=$(git diff --name-only "origin/$BASE_REF...HEAD" -- '*.user.js')
+          # Only a script the registry lists for SudokuPad is on a fuzz page: no handover, no script of another site, no deleted one.
+          fuzzed=$(node -p "require('./script-registry.js').scriptFiles().join('\\n')")
           focus=()
           for file in $changed; do
-            # draw-tool.user.js is a frozen handover and the Logic Masters scripts run on another site: no fuzz page installs any of them.
-            case "$file" in draw-tool.user.js|logic-masters-puzzle-preview.user.js|logic-masters-list-tools.user.js) ;; *) focus+=(--focus "${file%.user.js}") ;; esac
+            if grep -qxF "$file" <<< "$fuzzed"; then focus+=(--focus "${file%.user.js}"); fi
           done
           echo "focus: ${focus[*]:-none (a change to lib/ or the fuzz only)}"
           npm run test:fuzz -- --minutes 5 --shrink-minutes 3 "${focus[@]}" 2>&1 | tee "$RUNNER_TEMP/fuzz.out"

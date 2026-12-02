@@ -7,7 +7,8 @@ import { actionList, MORE_TEXT, NOTE_SLIDERS, SIZE_KEYS, AUTO_RULES_RESIZER_TEXT
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 import { FUZZ_PUZZLES, puzzleByName } from './puzzle-set.mjs'
-import { libBlockNames, scriptFiles } from '../../sync-lib.js'
+import { scriptFiles } from '../../script-registry.js'
+import { libBlockNames } from '../../sync-lib.js'
 import { readFileSync } from 'node:fs'
 
 // What each real kind declares, by name.

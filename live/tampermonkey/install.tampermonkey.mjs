@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { headerField, headerVersion } from '../../userscript-header.js'
 import { RAW } from '../../tag-pictures.js'
-import { CANEFF_RAW } from '../../sync-lib.js'
+import { CANEFF_RAW } from '../../script-registry.js'
 import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
 import { SCRIPTS } from '../scripts.mjs'
 import { PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from '../session.mjs'
@@ -13,7 +13,7 @@ import { settle } from '../settle.mjs'
 import { checkForUpdate, installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
 const readFile = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
-// Text Anywhere's old address, kept as a frozen handover (sync-lib.js's HANDOVERS), and its new one.
+// Text Anywhere's old address, kept as a frozen handover (script-registry.js's HANDOVERS), and its new one.
 const OLD_FILE = 'draw-tool.user.js'
 const NEW_FILE = 'text-anywhere.user.js'
 // The last copy main served from the old address, before the move (#711).
