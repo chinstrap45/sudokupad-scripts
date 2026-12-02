@@ -43,5 +43,5 @@ logged out): no. The preview is `/Dateien/bild.php?data=<a>-<b>-<c>`:
 | `000W3K` | `af26a3e1-54813-30303057334b2d31` |
 
 `<c>` is the hex of the puzzle id and the image number (`000MLS-1`). `<b>` looks like the file size in bytes (40 to 50 KB is the
-usual picture), not checked. `<a>` is 8 hex digits that differ per puzzle and do not follow from the id (as a Unix time,
-`5e5770f6` is February 2020, too early for `000MLS`). So the puzzle page fetch stays: each uncached puzzle costs two requests.
+usual picture), not checked. `<a>` is 8 hex digits that differ per puzzle and do not follow from the id (not a Unix time:
+`af26a3e1` would be the year 2063). So the puzzle page fetch stays: each uncached puzzle costs two requests.
