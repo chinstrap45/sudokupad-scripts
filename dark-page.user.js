@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.62
+// @version      0.7.68
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.62'
+  const VERSION = '0.7.68'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -155,9 +155,6 @@
   /* eslint-disable no-unused-vars */
   const clamp255 = (x) => Math.max(0, Math.min(255, x))
 
-  // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
-  const LIGHTNESS_FACTOR = 0.75
-  const GAMUT_EDGE = 1e-6
   const LIGHT_TEXT = '#dddddd'
   const DARK_TEXT = '#222222'
 
@@ -205,53 +202,6 @@
   }
 
   const toHex = (rgb) => '#' + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, '0')).join('')
-
-  const toLinear = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }
-  const fromLinear = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
-
-  // Ottosson's published matrices. The way back returns the unclamped linear channels, so a caller can tell an out-of-gamut color.
-  function toOklab ([r, g, b]) {
-    const [lr, lg, lb] = [r, g, b].map(toLinear)
-    const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
-    const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
-    const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
-    return [
-      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
-    ]
-  }
-
-  function fromOklabLinear ([L, a, b]) {
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-    return [
-      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
-    ]
-  }
-
-  const inGamut = (linear) => linear.every((x) => x >= -GAMUT_EDGE && x <= 1 + GAMUT_EDGE)
-
-  // Lowering lightness at fixed chroma can leave sRGB, so chroma is reduced just far enough to fit (a bisection), which keeps the hue.
-  function darkenColor (rgb) {
-    const [L, a, b] = toOklab(rgb.map(clamp255))
-    const target = L * LIGHTNESS_FACTOR
-    let low = 1
-    if (!inGamut(fromOklabLinear([target, a, b]))) {
-      low = 0
-      let high = 1
-      for (let i = 0; i < 30; i++) {
-        const mid = (low + high) / 2
-        if (inGamut(fromOklabLinear([target, a * mid, b * mid]))) low = mid
-        else high = mid
-      }
-    }
-    const out = fromOklabLinear([target, a * low, b * low])
-    return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))))
-  }
 
   function wcagLuminance (rgb) {
     const [r, g, b] = rgb.map((c) => {
@@ -479,14 +429,13 @@
   function renderDialogTitle ({ prefix, name, version }) {
     return `<style>${dialogTitleCss(prefix)}</style>` +
       `<div class="${prefix}title-row"><span><b>${name}</b> <small class="${prefix}version">v${version} by ${AUTHOR}</small></span>` +
-      `<span ${STATUS_ATTRIBUTE}></span>` +
+      `<span ${STATUS_ATTRIBUTE} role="status"></span>` +
       `<span class="${prefix}tools">${titleIconButton('copy-settings', 'Copy settings', COPY_PASTE_PICTURES.copy)}${titleIconButton('paste-settings', 'Paste settings', COPY_PASTE_PICTURES.paste)}</span></div>`
   }
 
   // SudokuPad styles a dialog's buttons by tag, so a button that is to look like bare text or a bare icon has each of these forced.
   const BARE_BUTTON = 'background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;'
   const ERROR_LOG_ATTRIBUTE = 'data-role="error-log"'
-  const ERROR_LOG_SELECTOR = `[${ERROR_LOG_ATTRIBUTE}]`
 
   function errorLogCss (prefix) {
     return [
@@ -631,9 +580,28 @@
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
   }
 
+  // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
+  // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
+  function watchDialogClosed (body, onClosed, feature, { doc, win }) {
+    const observer = new win.MutationObserver(() => {
+      if (body.isConnected) return
+      observer.disconnect()
+      if (!feature.off) return feature.run(onClosed)
+      try {
+        onClosed()
+      } catch (error) {
+        // Best effort: the feature is off already, and what the preview left stays until the page reloads.
+        console.warn('could not undo what the settings dialog previewed:', error)
+      }
+    })
+    observer.observe(doc.body, { childList: true, subtree: true })
+  }
+
+  // Which store a dialog uses (#1109): `save` and the Copy button's `copyPaste.copied` go through the store of the feature that reads the saved data at startup, so a feature turned off by a failed read
+  // also drops the dialog's write, and the data that failed to read is never saved over. `snapshot` holds that same store's keys.
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
   // Returns the body container for the script to fill and wire, or null when SudokuPad showed no dialog (it ignores showDialog while another dialog is open).
-  function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [] }, { doc = document, win = window } = {}) {
+  function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== 'function') throw new Error(`${name}: a settings dialog needs a snapshot`)
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
     writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId), doc)
@@ -657,8 +625,8 @@
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
       { content: CANCEL_LABEL, role: 'cancel', handler: close },
       // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
-      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => { clearError(); restore() } }] : []),
-      ...extraButtons
+      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => feature.run(() => { clearError(); restore() }) }] : []),
+      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
     ]
     framework.showDialog({
       centerOverBoard,
@@ -680,6 +648,7 @@
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
     for (const type of ['input', 'click']) body.addEventListener(type, clearOnEdit)
     wireActs(dialog, { ...copyPaste, snapshot, feature }, win)
+    if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win })
     // No selector tells the buttons apart but their text, so the shell marks each with its role for the script's stylesheet.
     const row = dialog?.querySelector('.dialog-options')
     if (row) row.querySelectorAll('button').forEach((button, index) => { button.dataset.role = buttons[index].role })
@@ -690,7 +659,7 @@
   // <lib:sudokupad>
   // Generated from lib/sudokupad.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global Framework */
+  /* global Framework */ // eslint-disable-line no-redeclare
   const NOTICE_HOST_ID = 'sudokupad-scripts-notices'
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
@@ -1084,32 +1053,6 @@
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
   }
-
-  // Which Undo SudokuPad gives to a Restart. Its Undo on an empty undo stack loads the board kept from before the last Restart,
-  // `app.preRestartSavedProgress`, which it keeps only when something was entered (docs/research/sudokupad-custom-tool.md § Saving the notes).
-  // A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run, and an Undo that finds
-  // no more than that on it is the Restart's. A reset or a load starts the count again. `wrap` is the caller's guard for the listeners.
-  function trackRestartUndo (app, wrap) {
-    let restartLength = 0
-    const atRestart = () => app.puzzle.undoStack.length <= restartLength
-    // SudokuPad triggers `act` after the action, so what the stack was before an Undo is read off the event before it.
-    let wasAtRestart = false
-    const read = () => { wasAtRestart = atRestart() }
-    const callbacks = []
-    app.on('restarted', wrap(() => queueMicrotask(() => { restartLength = app.puzzle.undoStack.length; read() })))
-    const forgetRestart = wrap(() => { restartLength = 0; read() })
-    for (const event of ['reset', 'progressloaded']) app.puzzle.on(event, forgetRestart)
-    app.puzzle.on('act', wrap((_, action) => {
-      const was = wasAtRestart
-      read()
-      if (action?.type === 'undo' && was) callbacks.forEach((fn) => fn())
-    }))
-    return {
-      loadsBoard: () => atRestart() && app.preRestartSavedProgress !== undefined,
-      // `fn` runs after the Undo that found the stack where the Restart left it, whether or not that Undo loaded a board.
-      onRestartUndo: (fn) => { callbacks.push(fn) }
-    }
-  }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
   const FEATURES = {
@@ -1120,6 +1063,9 @@
         ...SETTINGS_DIALOG_NEEDS,
         'Framework.setData': 'function',
         'Framework.removeData': 'function'
+      },
+      onSkip () {
+        Framework.closeDialog()
       }
     }
   }
@@ -1188,6 +1134,8 @@
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
       changed: () => picked !== pageColor,
+      // However the dialog closes (Save, Cancel, Escape), the page goes back to the saved color; a Save has already made it the saved one.
+      onClosed: () => { style.textContent = buildCss(pageColor) },
       snapshot: snapshotSave,
       feature: settingsEntry,
       save: () => saveColor(picked),
@@ -1216,15 +1164,8 @@
       input.value = color
       preview()
     }
-    // However the dialog closes (Save, Cancel, Escape), the page goes back to the saved color; a Save has already made it the saved one.
-    const closed = new window.MutationObserver(() => {
-      if (body.isConnected) return
-      closed.disconnect()
-      style.textContent = buildCss(pageColor)
-    })
-    closed.observe(document.body, { childList: true, subtree: true })
     // `input` fires while the picker moves.
-    input.addEventListener('input', () => { picked = input.value.toLowerCase(); preview() })
+    input.addEventListener('input', settingsEntry.bind(() => { picked = input.value.toLowerCase(); preview() }))
   }
 
   // At DOMContentLoaded Framework exists (before the app is ready). What it reads is the saved color, and the early

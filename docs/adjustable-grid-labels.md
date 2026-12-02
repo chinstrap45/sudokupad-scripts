@@ -128,7 +128,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 - A **click on its body** turns the labels on and off: the saved Show labels. The button is lit (`adjustable-grid-labels-on`,
   `aria-pressed`) while they show. SudokuPad runs a bottom-row button's handler on press, so a press on the body never reaches it: the
   release of a short press acts (a hold that opened the menu does not).
-- Its **corner arrow** (`lib/bottom-row.js`'s `arrowBoxHtml`, the same box Color by Digit's has) opens the menu above the button; the arrow
+- Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Color by Digit's has) opens the menu above the button; the arrow
   toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are `lib/arrow-menu.js`,
   shared with Color by Digit, so both open and close alike. A press outside the menu, Escape, a resize of the window or a lost
   focus closes it. The board's refit that the menu's own Sides chip or Size slider asks for only places the menu again, once a press
@@ -138,7 +138,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   on the other saves the choice
   and draws at once, and the board refits, with no Save. The menu stays open. No path shows a single side, three sides, or the
   bottom or right alone.
-- The menu's **Look** section, between Sides and Row 1, column 1, is one row with no word in it: a **color swatch** at the left, then the **size slider** (the pen panel's slider, `lib/panel.js`: the wedge track and the white
+- The menu's **Look** section, between Sides and Row 1, column 1, is one row with no word in it: a **color swatch** at the left, then the **size slider** (the pen panel's slider, `lib/slider-row.js`: the wedge track and the white
   ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 20 to 120% by 5) taking the rest
   of the width, then its percent readout. They sit on one line and none wraps. Each control is named for a screen reader and as
   a tooltip (`aria-label` and `title`, "Size" and "Color"); the swatch's tooltip adds that the default color is set in More

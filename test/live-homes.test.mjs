@@ -78,7 +78,7 @@ test('page.mjs is the only home of the console-warning capture', () => {
   assert.deepEqual(liveFiles.filter((file) => /\.type\(\) === 'warning'/.test(read(file))), ['live/page.mjs'])
 })
 
-test('the slider helper reads the thumb\'s size from lib/panel.js, not a copy', () => {
+test('the slider helper reads the thumb\'s size from lib/slider-row.js, not a copy', () => {
   assert.doesNotMatch(read('live/slider.mjs'), /SLIDER_THUMB_REM\s*=\s*[\d.]/)
 })
 

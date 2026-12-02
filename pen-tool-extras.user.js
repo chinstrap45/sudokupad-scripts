@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.79
+// @version      1.32.86
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.79'
+  const VERSION = '1.32.86'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -212,7 +212,7 @@
   // <lib:sudokupad>
   // Generated from lib/sudokupad.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global Framework */
+  /* global Framework */ // eslint-disable-line no-redeclare
   const NOTICE_HOST_ID = 'sudokupad-scripts-notices'
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
@@ -606,32 +606,6 @@
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
   }
-
-  // Which Undo SudokuPad gives to a Restart. Its Undo on an empty undo stack loads the board kept from before the last Restart,
-  // `app.preRestartSavedProgress`, which it keeps only when something was entered (docs/research/sudokupad-custom-tool.md § Saving the notes).
-  // A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run, and an Undo that finds
-  // no more than that on it is the Restart's. A reset or a load starts the count again. `wrap` is the caller's guard for the listeners.
-  function trackRestartUndo (app, wrap) {
-    let restartLength = 0
-    const atRestart = () => app.puzzle.undoStack.length <= restartLength
-    // SudokuPad triggers `act` after the action, so what the stack was before an Undo is read off the event before it.
-    let wasAtRestart = false
-    const read = () => { wasAtRestart = atRestart() }
-    const callbacks = []
-    app.on('restarted', wrap(() => queueMicrotask(() => { restartLength = app.puzzle.undoStack.length; read() })))
-    const forgetRestart = wrap(() => { restartLength = 0; read() })
-    for (const event of ['reset', 'progressloaded']) app.puzzle.on(event, forgetRestart)
-    app.puzzle.on('act', wrap((_, action) => {
-      const was = wasAtRestart
-      read()
-      if (action?.type === 'undo' && was) callbacks.forEach((fn) => fn())
-    }))
-    return {
-      loadsBoard: () => atRestart() && app.preRestartSavedProgress !== undefined,
-      // `fn` runs after the Undo that found the stack where the Restart left it, whether or not that Undo loaded a board.
-      onRestartUndo: (fn) => { callbacks.push(fn) }
-    }
-  }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
   // <lib:press-end>
@@ -784,14 +758,13 @@
   function renderDialogTitle ({ prefix, name, version }) {
     return `<style>${dialogTitleCss(prefix)}</style>` +
       `<div class="${prefix}title-row"><span><b>${name}</b> <small class="${prefix}version">v${version} by ${AUTHOR}</small></span>` +
-      `<span ${STATUS_ATTRIBUTE}></span>` +
+      `<span ${STATUS_ATTRIBUTE} role="status"></span>` +
       `<span class="${prefix}tools">${titleIconButton('copy-settings', 'Copy settings', COPY_PASTE_PICTURES.copy)}${titleIconButton('paste-settings', 'Paste settings', COPY_PASTE_PICTURES.paste)}</span></div>`
   }
 
   // SudokuPad styles a dialog's buttons by tag, so a button that is to look like bare text or a bare icon has each of these forced.
   const BARE_BUTTON = 'background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;'
   const ERROR_LOG_ATTRIBUTE = 'data-role="error-log"'
-  const ERROR_LOG_SELECTOR = `[${ERROR_LOG_ATTRIBUTE}]`
 
   function errorLogCss (prefix) {
     return [
@@ -936,9 +909,28 @@
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
   }
 
+  // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
+  // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
+  function watchDialogClosed (body, onClosed, feature, { doc, win }) {
+    const observer = new win.MutationObserver(() => {
+      if (body.isConnected) return
+      observer.disconnect()
+      if (!feature.off) return feature.run(onClosed)
+      try {
+        onClosed()
+      } catch (error) {
+        // Best effort: the feature is off already, and what the preview left stays until the page reloads.
+        console.warn('could not undo what the settings dialog previewed:', error)
+      }
+    })
+    observer.observe(doc.body, { childList: true, subtree: true })
+  }
+
+  // Which store a dialog uses (#1109): `save` and the Copy button's `copyPaste.copied` go through the store of the feature that reads the saved data at startup, so a feature turned off by a failed read
+  // also drops the dialog's write, and the data that failed to read is never saved over. `snapshot` holds that same store's keys.
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
   // Returns the body container for the script to fill and wire, or null when SudokuPad showed no dialog (it ignores showDialog while another dialog is open).
-  function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [] }, { doc = document, win = window } = {}) {
+  function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== 'function') throw new Error(`${name}: a settings dialog needs a snapshot`)
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
     writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId), doc)
@@ -962,8 +954,8 @@
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
       { content: CANCEL_LABEL, role: 'cancel', handler: close },
       // Restore defaults edits the draft, so it clears an error first. An extra button edits no field (Reset puzzle size) and leaves it.
-      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => { clearError(); restore() } }] : []),
-      ...extraButtons
+      ...(restore ? [{ content: RESTORE_LABEL, role: 'restore', handler: () => feature.run(() => { clearError(); restore() }) }] : []),
+      ...extraButtons.map((button) => ({ ...button, handler: () => feature.run(button.handler) }))
     ]
     framework.showDialog({
       centerOverBoard,
@@ -985,6 +977,7 @@
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
     for (const type of ['input', 'click']) body.addEventListener(type, clearOnEdit)
     wireActs(dialog, { ...copyPaste, snapshot, feature }, win)
+    if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win })
     // No selector tells the buttons apart but their text, so the shell marks each with its role for the script's stylesheet.
     const row = dialog?.querySelector('.dialog-options')
     if (row) row.querySelectorAll('button').forEach((button, index) => { button.dataset.role = buttons[index].role })
@@ -1100,7 +1093,14 @@
   const FEATURES = {
     saved: { label: 'saved settings', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
     // The panel's settings button goes with the step, so one already showing is taken out now rather than at the next change to the page.
-    settings: { label: 'settings', needs: SETTINGS_DIALOG_NEEDS, onSkip: () => syncPenPanel() },
+    settings: {
+      label: 'settings',
+      needs: SETTINGS_DIALOG_NEEDS,
+      onSkip () {
+        syncPenPanel()
+        Framework.closeDialog()
+      }
+    },
     colors: { label: 'colors', needs: { ...APP, 'Framework.app.tools.colour': 'object' } },
     // The install save runs once the app is ready and waits for the color tool to hold a palette; one that is not ready in time turns only this off, and the pen keeps SudokuPad's own colors.
     colorSave: { label: 'color save', needs: { ...APP, 'Framework.setData': 'function' } },
@@ -1214,6 +1214,58 @@
   // <lib:palette>
   // Generated from lib/palette.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  const colorTool = () => Framework.app?.tools?.colour
+
+  const BAD_PALETTE = 'SudokuPad\'s color palette has no pages of color keys'
+
+  // The one reader of the palette's pages: none while SudokuPad has no palette, and a throw for a palette of a shape the script does not know.
+  function palettePages () {
+    const palette = colorTool()?.palette
+    if (!palette) return []
+    if (!Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) throw new Error(BAD_PALETTE)
+    return palette.pages
+  }
+
+  // `init` assigns the page and sets the `--cell-color-<key>` variables in one synchronous step, so a palette on the tool means the variables are set too (the stylesheet's own
+  // values for them exist earlier and say nothing about a custom palette).
+  const readyColorTool = () => palettePages().length > 0 ? colorTool() : null
+
+  // A bad palette is a warning under the script's id and no pages, so a dialog still opens; `note` is the warning's text, for the dialog to show.
+  function readPalettePages (scriptId) {
+    try {
+      return { pages: palettePages(), note: '' }
+    } catch (error) {
+      console.warn(`${scriptId}: ${error.message}`)
+      return { pages: [], note: error.message }
+    }
+  }
+
+  // A dialog's line for a bad palette: readPalettePages' `note`, then `outcome`, what the script does without the palette's pages. '' with no note.
+  const paletteNoteHtml = (note, outcome, className = '') => note ? `<div${className ? ` class="${className}"` : ''} data-role="palette-note">${note}, so ${outcome}.</div>` : ''
+
+  // A custom palette can hold any CSS color (`#f00`, `red`, `hsl()`) and the variable reads back as written, so the browser turns it into `rgb()` text on a probe.
+  // '' for a value it rejects or a variable with none.
+  function readRootColor (name) {
+    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+    const probe = document.createElement('span')
+    probe.style.color = value
+    if (!probe.style.color) return ''
+    document.body.appendChild(probe)
+    try {
+      return window.getComputedStyle(probe).color
+    } finally {
+      probe.remove()
+    }
+  }
+
+  const readPenColor = (n) => readRootColor(`--puzzle-pencolor-${n}`)
+  // The raw `--cell-color-<key>` value, not the 60% opacity it shows with on the grid. SudokuPad sets the variable of every key in the palette, so any page reads.
+  const readCellColor = (key) => readRootColor(`--cell-color-${key}`)
+  /* eslint-enable no-unused-vars */
+  // </lib:palette>
+  // <lib:pen-presets>
+  // Generated from lib/pen-presets.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
   /* global parseColor, darkenColor, toOklab */
   // SudokuPad's own pen colors (tool-pen.css). Color 9 is rgb(-36, -36, -36) there, which clamps to black.
   const SUDOKUPAD_PEN_COLORS = Object.freeze({
@@ -1289,57 +1341,10 @@
     return { ...darkerPageColors(pages[page], readCell), preset }
   }
 
-  const colorTool = () => Framework.app?.tools?.colour
-
-  const BAD_PALETTE = 'SudokuPad\'s color palette has no pages of color keys'
-
-  // The one reader of the palette's pages: none while SudokuPad has no palette, and a throw for a palette of a shape the script does not know.
-  function palettePages () {
-    const palette = colorTool()?.palette
-    if (!palette) return []
-    if (!Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) throw new Error(BAD_PALETTE)
-    return palette.pages
-  }
-
-  // `init` assigns the page and sets the `--cell-color-<key>` variables in one synchronous step, so a palette on the tool means the variables are set too (the stylesheet's own
-  // values for them exist earlier and say nothing about a custom palette).
-  const readyColorTool = () => palettePages().length > 0 ? colorTool() : null
-
-  // A bad palette is a warning under the script's id and no pages, so a dialog still opens; `note` is the warning's text, for the dialog to show.
-  function readPalettePages (scriptId) {
-    try {
-      return { pages: palettePages(), note: '' }
-    } catch (error) {
-      console.warn(`${scriptId}: ${error.message}`)
-      return { pages: [], note: error.message }
-    }
-  }
-
   // What a script with the Darker page presets loses to a bad palette, for paletteNoteHtml.
   const PRESETS_LEFT_OUT = 'the Darker page presets are left out'
-  // A dialog's line for a bad palette: readPalettePages' `note`, then `outcome`, what the script does without the palette's pages. '' with no note.
-  const paletteNoteHtml = (note, outcome, className = '') => note ? `<div${className ? ` class="${className}"` : ''} data-role="palette-note">${note}, so ${outcome}.</div>` : ''
-
-  // A custom palette can hold any CSS color (`#f00`, `red`, `hsl()`) and the variable reads back as written, so the browser turns it into `rgb()` text on a probe.
-  // '' for a value it rejects or a variable with none.
-  function readRootColor (name) {
-    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-    const probe = document.createElement('span')
-    probe.style.color = value
-    if (!probe.style.color) return ''
-    document.body.appendChild(probe)
-    try {
-      return window.getComputedStyle(probe).color
-    } finally {
-      probe.remove()
-    }
-  }
-
-  const readPenColor = (n) => readRootColor(`--puzzle-pencolor-${n}`)
-  // The raw `--cell-color-<key>` value, not the 60% opacity it shows with on the grid. SudokuPad sets the variable of every key in the palette, so any page reads.
-  const readCellColor = (key) => readRootColor(`--cell-color-${key}`)
   /* eslint-enable no-unused-vars */
-  // </lib:palette>
+  // </lib:pen-presets>
 
   const COLOR_TOOL_TIMEOUT_MS = 10000
   async function whenReady (check, { timeoutMs, what, pollMs = 100 }) {
@@ -1380,9 +1385,6 @@
   /* eslint-disable no-unused-vars */
   const clamp255 = (x) => Math.max(0, Math.min(255, x))
 
-  // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
-  const LIGHTNESS_FACTOR = 0.75
-  const GAMUT_EDGE = 1e-6
   const LIGHT_TEXT = '#dddddd'
   const DARK_TEXT = '#222222'
 
@@ -1431,6 +1433,36 @@
 
   const toHex = (rgb) => '#' + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, '0')).join('')
 
+  function wcagLuminance (rgb) {
+    const [r, g, b] = rgb.map((c) => {
+      const x = c / 255
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+
+  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
+  function contrastRatio (one, other) {
+    const a = wcagLuminance(one) + 0.05
+    const b = wcagLuminance(other) + 0.05
+    return Math.max(a, b) / Math.min(a, b)
+  }
+
+  function textColorFor (background, light = LIGHT_TEXT, dark = DARK_TEXT) {
+    const rgb = parseColor(background)
+    if (!rgb) throw new RangeError(`color-math: ${background} is not a color`)
+    return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:color-math>
+  // <lib:oklab>
+  // Generated from lib/oklab.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global clamp255, toHex */
+  // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
+  const LIGHTNESS_FACTOR = 0.75
+  const GAMUT_EDGE = 1e-6
+
   const toLinear = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }
   const fromLinear = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
 
@@ -1477,29 +1509,8 @@
     const out = fromOklabLinear([target, a * low, b * low])
     return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))))
   }
-
-  function wcagLuminance (rgb) {
-    const [r, g, b] = rgb.map((c) => {
-      const x = c / 255
-      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
-    })
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-  }
-
-  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
-  function contrastRatio (one, other) {
-    const a = wcagLuminance(one) + 0.05
-    const b = wcagLuminance(other) + 0.05
-    return Math.max(a, b) / Math.min(a, b)
-  }
-
-  function textColorFor (background, light = LIGHT_TEXT, dark = DARK_TEXT) {
-    const rgb = parseColor(background)
-    if (!rgb) throw new RangeError(`color-math: ${background} is not a color`)
-    return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark
-  }
   /* eslint-enable no-unused-vars */
-  // </lib:color-math>
+  // </lib:oklab>
   // <lib:press-claim>
   // Generated from lib/press-claim.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1567,23 +1578,15 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:pen-marks>
-  // <lib:color-picker>
-  // Generated from lib/color-picker.js; edit that file and run node sync-lib.js.
+  // <lib:color-block>
+  // Generated from lib/color-block.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // A script that copies in settings-dialog as well has a second `global` naming DIALOG_PURPLE, which the linter calls a redeclaration.
-  /* global PEN_COLOR_NUMBERS, escapeHtml, DIALOG_PURPLE, PRIMARY_BUTTON, claimPress, dropUntilPressEnds */ // eslint-disable-line no-redeclare
-  // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
-  const HOLD_TO_EDIT_MS = 1000
-  // A press that slides more than this many px off where it began is no longer a hold.
-  const HOLD_TO_EDIT_SLOP_PX = 10
+  /* global escapeHtml, DIALOG_PURPLE */ // eslint-disable-line no-redeclare
   const SWATCH_PX = 34
   const SWATCH_GAP_PX = 4
-  // The pickers over the panel's buttons, in the size SudokuPad's color tool uses for the same job.
-  const PICKER_INPUT_REM = 2.4
+  // The grid's three columns; the hold-to-edit pickers (lib/hold-to-edit.js) sit over the panel's buttons in the same three.
   const PICKER_COLUMNS = 3
-  // The pickers are rare enough to fade in; ending edit mode takes them away at once, with no fade out.
-  const PICKER_ENTRY_SCALE = 0.95
-  const PICKER_ENTRY_MS = 150
   // Percent-encoded; its inner quotes are single, so the url("...") wrapper's double quotes hold it.
   const CHOICE_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`
 
@@ -1636,6 +1639,21 @@
       `${at('swatch')}::-moz-color-swatch { border: none; border-radius: 5px; }`
     ].join('\n')
   }
+  /* eslint-enable no-unused-vars */
+  // </lib:color-block>
+  // <lib:hold-to-edit>
+  // Generated from lib/hold-to-edit.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global PEN_COLOR_NUMBERS, PICKER_COLUMNS, escapeHtml, PRIMARY_BUTTON, claimPress, dropUntilPressEnds */ // eslint-disable-line no-redeclare
+  // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
+  const HOLD_TO_EDIT_MS = 1000
+  // A press that slides more than this many px off where it began is no longer a hold.
+  const HOLD_TO_EDIT_SLOP_PX = 10
+  // The pickers over the panel's buttons, in the size SudokuPad's color tool uses for the same job.
+  const PICKER_INPUT_REM = 2.4
+  // The pickers are rare enough to fade in; ending edit mode takes them away at once, with no fade out.
+  const PICKER_ENTRY_SCALE = 0.95
+  const PICKER_ENTRY_MS = 150
 
   // A picker is out of the flow, so it takes no cell from the buttons the panel places itself.
   function pickerCss (prefix, tool) {
@@ -1660,7 +1678,7 @@
     document.querySelectorAll(`.${prefix}picker input`).forEach((input) => { input.value = colorOf(input.dataset.key) })
   }
 
-  function installHoldToEdit ({ prefix, tool, colorOf, save, guard = (toggle) => toggle() }) {
+  function installHoldToEdit ({ prefix, tool, label, colorOf, save, guard = (toggle) => toggle() }) {
     const toolClass = `tool-${tool}`
     const editing = `${prefix}editing`
     const pickerClass = `${prefix}picker`
@@ -1687,7 +1705,7 @@
       // Every button is found before anything changes, so a missing one leaves no half edit mode.
       const buttons = PEN_COLOR_NUMBERS.map((n) => {
         const button = panel.querySelector(`.controls-input button[data-key="${n}"]`)
-        if (!button) throw new Error(`${prefix}color-picker: the ${tool} tool has no button for color ${n}`)
+        if (!button) throw new Error(`${prefix}hold-to-edit: the ${tool} tool has no button for color ${n}`)
         return button
       })
       panel.classList.add(editing)
@@ -1695,7 +1713,7 @@
       releasePress = claimPress()
       buttons.forEach((button, i) => {
         const n = PEN_COLOR_NUMBERS[i]
-        button.insertAdjacentHTML('beforebegin', `<div class="${pickerClass}" data-key="${n}"><input type="color" data-key="${n}" value="${escapeHtml(colorOf(String(n)))}"></div>`)
+        button.insertAdjacentHTML('beforebegin', `<div class="${pickerClass}" data-key="${n}"><input type="color" data-key="${n}" value="${escapeHtml(colorOf(String(n)))}" aria-label="${escapeHtml(label)} ${n}"></div>`)
       })
       leaveWatch = new window.MutationObserver(() => {
         if (!panel.classList.contains(toolClass)) exit()
@@ -1752,7 +1770,7 @@
     return { endEditMode }
   }
   /* eslint-enable no-unused-vars */
-  // </lib:color-picker>
+  // </lib:hold-to-edit>
   // <lib:color-set>
   // Generated from lib/color-set.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1866,7 +1884,7 @@
   // A page change before the pickers are installed has no edit mode to end.
   let endPenEditMode = () => {}
   function installPenPickers () {
-    endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: 'pen', colorOf: (n) => active.colors[n], save: savePenColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode
+    endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: 'pen', label: 'Pen color', colorOf: (n) => active.colors[n], save: savePenColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode
   }
 
   // 3. Pen pages: the pages, line styles and the page button
@@ -2235,7 +2253,7 @@
     return out
   }
 
-  const pointText = ([x, y]) => `${Math.round(x * 100) / 100} ${Math.round(y * 100) / 100}`
+  const pointText = ([x, y]) => `${rem(x)} ${rem(y)}`
 
   const arrowHeadScaleOf = (thickness) => 0.8 * THICKNESS.fallback * (thickness / THICKNESS.fallback) ** 0.8
   const arrowGapOf = (thickness, spacing) => spacing * 8 * (thickness / THICKNESS.fallback) ** 0.2
@@ -2990,35 +3008,10 @@
     return LINE_MODES.some(([value]) => value === data) ? data : LINE_MODES[0][0]
   }
 
-  // <lib:panel>
-  // Generated from lib/panel.js; edit that file and run node sync-lib.js.
+  // <lib:slider-row>
+  // Generated from lib/slider-row.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  // A script that copies in settings-dialog as well has a second `global` naming SUDOKUPAD_PURPLE, which the linter calls a redeclaration.
   /* global rem, SUDOKUPAD_PURPLE */ // eslint-disable-line no-redeclare
-  // A tool's purple panel: SudokuPad's outer keypad size (four rows of a 4rem button between 0.15rem margins) as a grid of the nine
-  // color buttons shortened to 2.5rem, a gap, a row of three controls at the full 4rem, and the sliders across the rest. A tray sits behind the last two rows; it is placed in
-  // their area but takes no cell, so the buttons fill the row.
-  const TRAY_COLOR = '#efeaf4'
-  const PANEL_BUTTON_REM = 4
-  const COLOR_BUTTON_REM = 2.5
-  const PANEL_BUTTON_MARGIN_REM = 0.15
-  const PANEL_CELL_REM = rem(PANEL_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM)
-  const COLOR_CELL_REM = rem(COLOR_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM)
-  const PANEL_HEIGHT_REM = 4 * PANEL_CELL_REM
-  const PANEL_COLUMNS = 3
-  const COLOR_ROWS = 3
-  const CONTROLS_ROW = COLOR_ROWS + 1
-  const SLIDERS_ROW = CONTROLS_ROW + 1
-  const CONTROLS_GAP_REM = 0.75
-  const TRAY_RADIUS_PX = 14
-  const SELECTED_RING_PX = 3
-  const PICKER_INSET_PX = 4
-  // A pressed button shrinks to this scale over this long, so a click shows before it lets go; SudokuPad's own buttons have no pressed look.
-  const PRESS_SCALE = 0.97
-  const PRESS_MS = 120
-  const TRAY_REACH_REM = 0.25
-  const TRAY_PADDING_REM = 0.4
-  const TRAY_TOP_REM = rem(CONTROLS_GAP_REM + PANEL_BUTTON_MARGIN_REM - TRAY_PADDING_REM)
   const SLIDER_TRACK_REM = 0.8
   const SLIDER_THUMB_REM = 1.1
   const SLIDER_THUMB_RING_REM = 0.2
@@ -3053,6 +3046,49 @@
     ]
   }
 
+  // SudokuPad cancels (`preventDefault`) every mouse move on the page, and a cancelled move stops the browser dragging a slider's thumb. A move over the sliders is kept from
+  // SudokuPad's handlers, so the thumb drags and the drag reaches nothing else on the page. A drag leaves the focus on the slider, where the arrow keys would not
+  // reach the puzzle, so the focus goes back to the page when the pointer is released. `sliders` is the selector of the block that holds the slider inputs.
+  function installSliderGuards (sliders, doc = document, win = window) {
+    doc.addEventListener('mousemove', (event) => {
+      if (event.target.closest(sliders)) event.stopPropagation()
+    }, true)
+    win.addEventListener('pointerup', () => {
+      const focused = doc.activeElement
+      if (focused && focused.matches(`${sliders} input`)) focused.blur()
+    }, true)
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:slider-row>
+  // <lib:panel>
+  // Generated from lib/panel.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // A script that copies in settings-dialog as well has a second `global` naming SUDOKUPAD_PURPLE, which the linter calls a redeclaration.
+  /* global rem, SUDOKUPAD_PURPLE, sliderCss */ // eslint-disable-line no-redeclare
+  // A tool's purple panel: SudokuPad's outer keypad size (four rows of a 4rem button between 0.15rem margins) as a grid of the nine
+  // color buttons shortened to 2.5rem, a gap, a row of three controls at the full 4rem, and the sliders across the rest. A tray sits behind the last two rows; it is placed in
+  // their area but takes no cell, so the buttons fill the row.
+  const TRAY_COLOR = '#efeaf4'
+  const PANEL_BUTTON_REM = 4
+  const COLOR_BUTTON_REM = 2.5
+  const PANEL_BUTTON_MARGIN_REM = 0.15
+  const PANEL_CELL_REM = rem(PANEL_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM)
+  const COLOR_CELL_REM = rem(COLOR_BUTTON_REM + 2 * PANEL_BUTTON_MARGIN_REM)
+  const PANEL_HEIGHT_REM = 4 * PANEL_CELL_REM
+  const PANEL_COLUMNS = 3
+  const COLOR_ROWS = 3
+  const CONTROLS_ROW = COLOR_ROWS + 1
+  const SLIDERS_ROW = CONTROLS_ROW + 1
+  const CONTROLS_GAP_REM = 0.75
+  const TRAY_RADIUS_PX = 14
+  const SELECTED_RING_PX = 3
+  const PICKER_INSET_PX = 4
+  // A pressed button shrinks to this scale over this long, so a click shows before it lets go; SudokuPad's own buttons have no pressed look.
+  const PRESS_SCALE = 0.97
+  const PRESS_MS = 120
+  const TRAY_REACH_REM = 0.25
+  const TRAY_PADDING_REM = 0.4
+  const TRAY_TOP_REM = rem(CONTROLS_GAP_REM + PANEL_BUTTON_MARGIN_REM - TRAY_PADDING_REM)
   // `panel`, `colorButton`, `controlButtons` and `pressButtons` are selectors; `tray`, `sliders`, `sliderRow` and `picker` (the hold-to-edit picker's) are bare class names and `wedgeSlider` and `fadeSlider` bare ids.
   function panelCss ({ panel, colorButton, controlButtons, pressButtons, tray, sliders, sliderRow, picker, wedgeSlider, fadeSlider }) {
     const rows = [[1, 2, 3, COLOR_ROWS], [7, 8, 9, 1]]
@@ -3081,19 +3117,6 @@
       `.${sliders} { padding: 0 0.8rem; display: flex; flex-direction: column; justify-content: space-evenly; color: ${SUDOKUPAD_PURPLE}; }`,
       ...sliderCss({ sliderRow, wedgeSlider, fadeSlider })
     ]
-  }
-
-  // SudokuPad cancels (`preventDefault`) every mouse move on the page, and a cancelled move stops the browser dragging a slider's thumb. A move over the sliders is kept from
-  // SudokuPad's handlers, so the thumb drags and the drag reaches nothing else on the page. A drag leaves the focus on the slider, where the arrow keys would not
-  // reach the puzzle, so the focus goes back to the page when the pointer is released. `sliders` is the selector of the block that holds the slider inputs.
-  function installSliderGuards (sliders, doc = document, win = window) {
-    doc.addEventListener('mousemove', (event) => {
-      if (event.target.closest(sliders)) event.stopPropagation()
-    }, true)
-    win.addEventListener('pointerup', () => {
-      const focused = doc.activeElement
-      if (focused && focused.matches(`${sliders} input`)) focused.blur()
-    }, true)
   }
 
   // A panel's settings gear: its viewBox centres its ink, measured from rendered pixels like the other control icons. The gear is Lucide's `settings` (https://lucide.dev, ISC licence). Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT);
@@ -3489,20 +3512,20 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
           draw()
         }
       },
-      restore: restoreDefaults
+      restore: () => restoreDefaults()
     })
     if (!box) return
     draw()
     // `change` fires when a color picker closes (the swatch the user sees is already the new color), and when a mark box or a slider box is ticked.
-    box.addEventListener('input', (event) => {
+    box.addEventListener('input', steps.settings.bind((event) => {
       const el = event.target.closest('input[type="range"]')
       if (!el) return
       const value = Number(el.value)
       if (!SETTINGS[el.dataset.setting]) throw new Error(`pen-tool-extras: the dialog has no slider named ${el.dataset.setting}`)
       draft[el.dataset.setting] = value
       box.querySelector(`output[data-readout="${el.dataset.setting}"]`).textContent = String(value)
-    })
-    box.addEventListener('change', (event) => {
+    }))
+    box.addEventListener('change', steps.settings.bind((event) => {
       const choice = event.target.closest('select[data-role="color-choice"]')
       if (choice) {
         pickPreset(choice.value)
@@ -3519,7 +3542,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       set = editedColorSet(set, el.dataset.key, el.value)
       colorsChosen = true
       draw()
-    })
+    }))
   }
 
   // SudokuPad builds its controls after Start Puzzle and can rebuild them, and builds the line mode pulldown each time the pen tool is turned on, so the panel syncs on every change to the page.

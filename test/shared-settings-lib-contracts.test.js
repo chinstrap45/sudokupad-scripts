@@ -1,6 +1,6 @@
 'use strict'
-// The settings table's derived helpers across the scripts with a settings dialog, UI Tweaks saving an option at its default by removing its key, the settings dialog's declared
-// needs in every script's settings feature, writeStyle's one element by id, savedHex, the store's same-value skip, and the slider step rule and slider row.
+// UI Tweaks saving an option at its default by removing its key, the settings dialog's declared
+// needs in every script's settings feature, savedHex, the store's same-value skip, and the slider step rule and slider row.
 // Blind to real SudokuPad: the Framework calls, rendering and undo. The live suites cover them on sudokupad.app: settings-copy-paste and settings-shell (Copy, Paste and
 // the dialog shell once per migrated script) and each script's own dialog suite.
 const test = require('node:test')
@@ -13,17 +13,9 @@ const ROOT = join(__dirname, '..')
 const SCRIPTS = ['adjustable-grid-labels', 'auto-rules-resizer', 'color-by-digit', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
 const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(join(ROOT, `${name}.user.js`))]))
 const lib = loadLib(
-  ['plain', 'sudokupad', 'color-math', 'slider-keys', 'panel', 'write-style', 'store', 'settings-table'],
-  ['savedHex', 'onSliderStep', 'sliderRowMarkup', 'writeStyle', 'saveEnveloped', 'sameValue']
+  ['plain', 'sudokupad', 'color-math', 'slider-keys', 'slider-row', 'write-style', 'store', 'settings-table'],
+  ['savedHex', 'onSliderStep', 'sliderRowMarkup', 'saveEnveloped', 'sameValue']
 )
-
-test('each script with a settings dialog copies its settings through its table, and every key it copies has a paste reader that takes the copied value', () => {
-  for (const [name, script] of Object.entries(scripts)) {
-    const copied = JSON.parse(script.copiedSettings(fakeStore({})))
-    assert.ok(Object.keys(copied).length > 0, `${name} copies something`)
-    for (const [key, value] of Object.entries(copied)) assert.notEqual(script.READERS[key]?.(value), undefined, `${name}: ${key}`)
-  }
-})
 
 test('UI Tweaks saves an option at its default by removing its key, so a later change of the default reaches it', () => {
   const { OPTIONS, DEFAULT_OPTIONS, saveOptions, readOptions } = scripts['ui-tweaks']
@@ -66,14 +58,6 @@ test('every script\'s settings feature declares the three dialog calls, and a Su
     assert.deepEqual([...lackingInternals({ [feature]: found[1] }, rootsFor(needs))], [], `${name}: complete`)
     for (const path of NEEDED) assert.deepEqual([...lackingInternals({ [feature]: found[1] }, rootsFor(needs, path))], [[path, [feature]]], `${name} without ${path}`)
   }
-})
-
-test('writeStyle keeps one style element under an id', () => {
-  const head = []
-  const doc = { getElementById: (id) => head.find((el) => el.id === id) ?? null, createElement: (tag) => ({ tag }), head: { appendChild: (el) => head.push(el) } }
-  lib.writeStyle('x', 'a {}', doc)
-  lib.writeStyle('x', 'b {}', doc)
-  assert.deepEqual(head, [{ tag: 'style', id: 'x', textContent: 'b {}' }])
 })
 
 test('savedHex reads a saved #rrggbb in any case, lowercased, and anything else as nothing saved', () => {

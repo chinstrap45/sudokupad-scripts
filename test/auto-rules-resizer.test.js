@@ -692,7 +692,7 @@ test('saveSizing: a sizing already saved as it is, or a default with no key, wri
   saveSizing(store, 'puzzle-b', noSizing())
   assert.deepEqual(store.writes, [['setData', `${SIZING_KEY_PREFIX}puzzle-a`], ['setData', SIZING_INDEX_KEY]])
   saveSizing(store, 'puzzle-a', noSizing())
-  assert.deepEqual(store.writes.slice(-2), [['removeData', `${SIZING_KEY_PREFIX}puzzle-a`], ['setData', SIZING_INDEX_KEY]], 'back to the default removes the key and its index entry')
+  assert.deepEqual(store.writes.slice(-2), [['removeData', `${SIZING_KEY_PREFIX}puzzle-a`], ['removeData', SIZING_INDEX_KEY]], 'back to the default removes the key and its index entry, and the index once it is empty')
 })
 
 test('saveSizing and loadSizing: a font offset stopped at the floor or cap, a fraction of a px, survives a reload', () => {
@@ -944,3 +944,23 @@ test('adoptSizings: more than 50 adopted sizings are trimmed to 50 by the next s
   assert.equal(saved[SIZING_INDEX_KEY].length, 50)
   assert.equal(Object.keys(saved).filter((k) => k.startsWith(SIZING_KEY_PREFIX)).length, 50)
 })
+
+for (const [name, saved, act, after] of [
+  ['a save', false, (store) => saveSizing(store, 'puzzle-a', sized), true],
+  ['openSizing', true, (store) => openSizing(store, 'puzzle-a'), true],
+  ['a reset to the default', true, (store) => saveSizing(store, 'puzzle-a', noSizing()), false]
+]) {
+  test(`${name} with a malformed index keeps it aside and goes on`, () => {
+    for (const bad of ['x', [1, 2], { v: 0, data: 'x' }]) {
+      const data = { [SIZING_INDEX_KEY]: bad }
+      if (saved) saveEnvelopedSizing(data, 'puzzle-a')
+      const store = fakeStore(data)
+      const { warnings } = quietly(() => act(store))
+      assert.deepEqual(loadSizing(store, 'puzzle-a'), after ? sized : noSizing(), JSON.stringify(bad))
+      assert.equal(SIZING_KEY_PREFIX + 'puzzle-a' in data, after, JSON.stringify(bad))
+      if (after) assert.deepEqual(data[SIZING_INDEX_KEY], ['puzzle-a'], JSON.stringify(bad))
+      assert.deepEqual(data[`${SIZING_INDEX_KEY}_unreadable`], bad, JSON.stringify(bad))
+      assert.equal(warnings.length, 1, warnings.join('\n'))
+    }
+  })
+}

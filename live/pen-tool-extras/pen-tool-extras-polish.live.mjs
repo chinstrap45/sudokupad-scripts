@@ -240,9 +240,11 @@ describe('Pen Tool Extras panel polish', { concurrency: false }, () => {
     await extras.reload(p)
   })
 
-  it('the hold-to-edit pickers sit inside their button frames, at least 3.5 px in', async () => {
+  it('the hold-to-edit pickers are named for a screen reader and sit inside their button frames, at least 3.5 px in', async () => {
     await holdUntil(p, '.tool-pen button[data-key="1"]', `${PICKERS} input[data-key="9"]`, { timeout: HOLD_TO_EDIT_MS + 5000 })
     try {
+      const labels = await p.locator(`${PICKERS} input[type="color"]`).evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
+      assert.deepEqual(labels, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Pen color ${n}`))
       for (let n = 1; n <= 9; n++) {
         const button = await rectOf(p, `.tool-pen button[data-key="${n}"]`)
         const picker = await rectOf(p, `${PICKERS} input[data-key="${n}"]`)

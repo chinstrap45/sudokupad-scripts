@@ -108,10 +108,11 @@ test('the same load-time read is fine when its module is copied first, and a rea
   assert.deepEqual(syncText(script(`${wrap('needy', '  const use = 1')}\n${eagerBase}`), (name) => lazy[name], libNames).problems, [])
 })
 
-test('the real panel module, copied before plain or sudokupad, is a problem', () => {
-  const order = ['panel', 'plain', 'sudokupad']
-  const problems = syncText(script(order.map((name) => wrap(name, '  const x = 1')).join('\n')), readLib, libNamesOnDisk()).problems
-  assert.deepEqual(problems.map((p) => p.replace(/^lib:panel reads \w+ /, '')), ['when it loads, from lib:plain, which this script copies after it', 'when it loads, from lib:sudokupad, which this script copies after it'])
+test('the real panel and slider-row modules, copied before what they read when they load, are a problem', () => {
+  const problemsOf = (order, module) => syncText(script(order.map((name) => wrap(name, '  const x = 1')).join('\n')), readLib, libNamesOnDisk()).problems
+    .filter((p) => p.startsWith(`lib:${module} reads `)).map((p) => p.replace(/^lib:[\w-]+ reads \w+ /, ''))
+  assert.deepEqual(problemsOf(['panel', 'plain', 'sudokupad', 'slider-row'], 'panel'), ['when it loads, from lib:plain, which this script copies after it'])
+  assert.deepEqual(problemsOf(['slider-row', 'plain', 'sudokupad'], 'slider-row'), ['when it loads, from lib:plain, which this script copies after it', 'when it loads, from lib:sudokupad, which this script copies after it'])
 })
 
 test('a name no lib module defines (a browser global, or one the script defines) is not a dependency', () => {
@@ -119,10 +120,10 @@ test('a name no lib module defines (a browser global, or one the script defines)
   assert.deepEqual(syncText(script(needyBlock), (name) => unrelated[name], libNames).problems, [])
 })
 
-test('the issue\'s case on the real modules: palette without color-math names it', () => {
-  const problems = syncText(script(wrap('palette', '  const x = 1')), readLib, libNamesOnDisk()).problems
-  assert.notEqual(problems.length, 0, 'palette\'s dependency on color-math is found')
-  for (const problem of problems) assert.match(problem, /^lib:palette reads \w+ from lib:color-math, which this script does not copy in$/)
+test('the issue\'s case on the real modules: pen-presets without color-math names it', () => {
+  const problems = syncText(script(wrap('pen-presets', '  const x = 1')), readLib, libNamesOnDisk()).problems
+  assert.notEqual(problems.length, 0, 'pen-presets\' dependency on color-math is found')
+  for (const problem of problems) assert.match(problem, /^lib:pen-presets reads \w+ from lib:(color-math|oklab), which this script does not copy in$/)
 })
 
 test('every form of the global comment is read, and a name with a regex character is matched', () => {
@@ -193,6 +194,22 @@ test('every script\'s lib blocks match lib/ (run node sync-lib.js to fix)', () =
     assert.deepEqual(problems, [], `${file}: fix the markers, then run node sync-lib.js`)
     assert.deepEqual(changed, [], `${file}: block(s) out of date with lib/; run node sync-lib.js`)
   }
+})
+
+test('every lib module a script copies is named by the script itself or by another module it copies', () => {
+  const topLevelNames = (source) => [...source.matchAll(/^(?:const|let|function) ([A-Za-z_$][\w$]*)/gm)].map((match) => match[1])
+  const mentions = (source, name) => new RegExp(`(?<![\\w$.])${name.replaceAll('$', '\\$')}(?![\\w$])`).test(source)
+  // A module's own comments and `global` lines name what it does not call.
+  const codeOf = (name) => readLib(name).replace(/\/\*[^]*?\*\/|^\s*\/\/.*$/gm, '')
+  const unused = scriptFiles().flatMap((file) => {
+    const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
+    const blocks = libBlockNames(source)
+    return blocks.filter((block) => {
+      const rest = [withoutLibBlocks(source), ...blocks.filter((other) => other !== block).map(codeOf)].join('\n')
+      return !topLevelNames(readLib(block)).some((name) => mentions(rest, name))
+    }).map((block) => `${file}: ${block}`)
+  })
+  assert.deepEqual(unused, [])
 })
 
 test('libBlockNames and withoutLibBlocks read a block whose name has a digit, the same grammar syncText uses', () => {
