@@ -19,6 +19,15 @@ test('one rule builds the notes a closing note leaves: empty text removes it, a 
   assert.deepEqual(notesAfterClose(notes, 1, note, 'd'), { notes: [{ text: 'a' }, { size: 20, text: 'd' }], index: 1 })
 })
 
+test('a delete cancels any live press: one that moves notes, a Shift press and one on empty space; not one already cancelled', () => {
+  const { pressCancelledByDelete } = textAnywhere
+  assert.equal(pressCancelledByDelete({ start: 0, move: [{ index: 0 }] }), true, 'a press that moves the selection')
+  assert.equal(pressCancelledByDelete({ start: 0, move: null, shift: true }), true, 'a Shift press, which has no move')
+  assert.equal(pressCancelledByDelete({ start: -1, move: null }), true, 'a press on empty space, whose rectangle covers notes')
+  assert.equal(pressCancelledByDelete({ start: 0, move: null, cancelled: true }), false, 'a press already cancelled')
+  assert.equal(pressCancelledByDelete(null), false, 'no press')
+})
+
 test('after notes go, the open text box and a resize follow their note, and a selected note\'s resize whose note went is cancelled', () => {
   const { followKept } = textAnywhere
   const keep = [true, false, true]
