@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { runOnBrokenSudokuPad, failEachDialogListener, openSettingsDialog, SudokuPadChanged } = require('./broken-sudokupad.js')
-const { guardId, scriptFiles } = require('../sync-lib.js')
+const { guardId, scriptFiles } = require('../script-registry.js')
 const ROOT = join(__dirname, '..')
 
 const SCRIPTS = scriptFiles()

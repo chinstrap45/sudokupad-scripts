@@ -20,7 +20,7 @@ const RUNNER_CHECK = 'live/startup.live.mjs'
 // The tables of every script, loaded by nearly every suite: a change to one selects the top-level live files, which load every script through it, and no folder of its
 // own (#1276). A row changes in the same diff as its script, whose own change selects the script's folder.
 const SCRIPT_TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
-const NO_LIVE_EFFECT = [/^(docs|test|pictures|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|netlify\.toml|\.gitignore|sync-slides\.js|tag-pictures\.js)$/]
+const NO_LIVE_EFFECT = [/^(docs|test|pictures|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|netlify\.toml|\.gitignore|sync-lib\.js|sync-slides\.js|tag-pictures\.js)$/]
 const sorted = (files) => [...new Set(files)].sort()
 
 // Every relative path written as a string, and every bare `*.user.js` name (a suite that injects another script loads it from the repo root by that name).
@@ -53,7 +53,7 @@ export function reachOf (liveFiles, read = readOrNull) {
       for (const ref of source === null ? [] : referencesOf(source)) {
         const bare = !ref.includes('/')
         // A bare script name counts only where the test itself names a script: in its own file, or in a helper inside its own `live/<script>/` folder (#1356). Shared code
-        // (sync-lib.js, lib/, live/*.mjs, another script's folder) lists every script, so a name there would make every suite reach every script. Its relative imports still count.
+        // (script-registry.js, lib/, live/*.mjs, another script's folder) lists every script, so a name there would make every suite reach every script. Its relative imports still count.
         if (bare && file !== root && !(folder && file.startsWith(folder))) continue
         const target = bare ? ref : posix.normalize(posix.join(posix.dirname(file), ref))
         if (seen.has(target) || target.startsWith('..') || read(target) === null) continue
@@ -83,7 +83,7 @@ const calls = (chunk, name) => new RegExp(`(?<![\\w.])(?<!function )${name}\\s*\
 export function installersOf (liveFiles, reach, read = readOrNull) {
   const files = new Map()
   for (const file of new Set(liveFiles.flatMap((root) => [...reach.get(root)]))) {
-    // Only the harness under live/: sync-lib.js defines `scriptFiles()` and is not a helper that installs.
+    // Only the harness under live/: script-registry.js defines `scriptFiles()` and is not a helper that installs.
     if (!/^live\/.*\.mjs$/.test(file)) continue
     const chunks = chunksOf(read(file) ?? '')
     // The module constants bound to the whole list, closed over each other, never counted as a use: `export const SCRIPT_FILES = scriptFiles()` is the list itself.
@@ -117,7 +117,7 @@ export function installersOf (liveFiles, reach, read = readOrNull) {
   return new Set(liveFiles.filter((root) => [...reach.get(root)].some((file) => files.has(file) && installs(files.get(file)))))
 }
 
-// `scripts`: the root `*.user.js` of the scripts that run on SudokuPad (`scriptFiles()` of `sync-lib.js`).
+// `scripts`: the root `*.user.js` of the scripts that run on SudokuPad (`scriptFiles()` of `script-registry.js`).
 export function selectLiveFiles ({ changed, liveFiles, reach, scripts, installers = new Set() }) {
   const picked = new Set()
   let widenedBy = null
@@ -167,7 +167,7 @@ export function changedPaths (ref, cwd = ROOT) {
 
 export function plan ({ changed }) {
   const liveFiles = liveFilesIn()
-  const { scriptFiles } = createRequire(import.meta.url)('../sync-lib.js')
+  const { scriptFiles } = createRequire(import.meta.url)('../script-registry.js')
   const reach = reachOf(liveFiles)
   return { ...selectLiveFiles({ changed, liveFiles, reach, scripts: scriptFiles(), installers: installersOf(liveFiles, reach) }), total: liveFiles.length }
 }

@@ -1,3 +1,4 @@
+import { reachOf } from './changed.mjs'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
@@ -175,5 +176,11 @@ describe('the picture options', () => {
     await pictureOf(fakePage(calls, 1), { path: 'a.png', keepDialog: true })
     assert.ok(!calls.includes('press Escape'))
     assert.ok(calls.at(-1).startsWith('shot page'))
+  })
+})
+
+describe('page.mjs', () => {
+  it('loads nothing that loads session.mjs, which imports it: no import cycle', () => {
+    assert.ok(!reachOf(['live/page.mjs']).get('live/page.mjs').has('live/session.mjs'))
   })
 })

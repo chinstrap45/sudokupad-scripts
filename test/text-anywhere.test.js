@@ -623,7 +623,7 @@ const newerThan = (a, b) => compareVersions(a, b) > 0
 
 test('draw-tool.user.js is the frozen handover: it sends updates to text-anywhere.user.js under the same @name and @namespace', () => {
   const { RAW } = require('../tag-pictures.js')
-  const { HANDOVERS, CANEFF_RAW } = require('../sync-lib.js')
+  const { HANDOVERS, CANEFF_RAW } = require('../script-registry.js')
   const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
   const handover = read(OLD_ADDRESS)
   const script = read(NEW_ADDRESS)

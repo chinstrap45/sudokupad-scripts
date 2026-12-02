@@ -6,10 +6,10 @@ import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
 import { chromium } from 'playwright'
 import { gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
-import { publishedScriptFiles, scriptFiles } from '../sync-lib.js'
+import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
 const ROOT = new URL('../', import.meta.url)
-// The scripts at the repo root, by file name; a handover (sync-lib.js) is none.
+// The scripts at the repo root, by file name; a handover (script-registry.js) is none.
 export const SCRIPT_FILES = scriptFiles()
 // Every published script, SudokuPad's and other sites' (SCRIPT_FILES is SudokuPad's alone).
 export const PUBLISHED_FILES = publishedScriptFiles()
@@ -21,10 +21,7 @@ export function publishedSource (file) {
   return readRoot(file)
 }
 
-export function scriptSource (file) {
-  assert.ok(SCRIPT_FILES.includes(file), `no script ${file}`)
-  return readRoot(file)
-}
+export { scriptSource }
 
 // Launches one Chromium before the file's tests and closes it after them; call it at the top of a test file. Returns a
 // function that gives the browser, since it exists only once the tests start. `launchOptions` go to Playwright's launch.

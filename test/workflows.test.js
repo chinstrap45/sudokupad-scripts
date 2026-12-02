@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { scriptFiles } = require('../sync-lib.js')
+const { scriptFiles } = require('../script-registry.js')
 
 const ROOT = path.join(__dirname, '..')
 const SCRIPT = path.join(ROOT, '.github', 'actions', 'file-issue-once', 'file-issue-once.sh')
@@ -218,6 +218,23 @@ describe('fuzz-pr.yml (#724)', () => {
     assert.ok(!covered('draw-tool.user.js'), 'the frozen handover is not fuzzed')
   })
 
+  it('runs on a change to the shared-code copier and to the script registry', () => {
+    for (const file of ['sync-lib.js', 'script-registry.js']) assert.ok(covered(file), file)
+  })
+
+  it('puts in focus each changed script the registry lists for SudokuPad, and no other changed *.user.js', () => {
+    const script = /run: \|\n((?: {10}.*\n)+)/.exec(stepWith(yml, 'npm run test:fuzz -- --minutes') + '\n')[1].replace(/^ {10}/gm, '')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fuzz-pr-focus-'))
+    try {
+      fs.writeFileSync(path.join(dir, 'git'), '#!/bin/sh\nprintf "%s\\n" $CHANGED\n', { mode: 0o755 })
+      fs.writeFileSync(path.join(dir, 'npm'), '#!/bin/sh\necho "npm $*"\n', { mode: 0o755 })
+      const changed = ['dark-page.user.js', 'draw-tool.user.js', 'logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'deleted.user.js', 'ui-tweaks.user.js']
+      const r = spawnSync('bash', ['-e', '-c', script], { cwd: ROOT, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHANGED: changed.join(' '), BASE_REF: 'main', RUNNER_TEMP: dir }, encoding: 'utf8' })
+      assert.equal(r.status, 0, r.stderr)
+      assert.match(r.stdout, /^npm run test:fuzz -- --minutes 5 --shrink-minutes 3 --focus dark-page --focus ui-tweaks$/m)
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  })
+
   it('runs on a change to any module the fuzz imports from outside live/fuzz/, found by following its imports', () => {
     const seen = new Set()
     const queue = fs.readdirSync(path.join(ROOT, 'live', 'fuzz')).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => `live/fuzz/${f}`)
@@ -233,7 +250,7 @@ describe('fuzz-pr.yml (#724)', () => {
       }
     }
     const outside = [...seen].filter((f) => !f.startsWith('live/fuzz/'))
-    for (const file of ['live/session.mjs', 'sync-lib.js', 'test/load-lib.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
+    for (const file of ['live/session.mjs', 'script-registry.js', 'test/load-lib.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
     for (const file of outside) assert.ok(covered(file), `${file} is imported by the fuzz and no path of fuzz-pr.yml covers it`)
   })
 

@@ -32,11 +32,11 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 - a root `*.user.js`: `live/<script name>/*.live.mjs`, and for a SudokuPad script every top-level `live/*.live.mjs`, since most of them load every script;
 - `site/`: `live/site-slideshow.live.mjs`;
 - `package.json` or `node-test.js`, which every live run goes through: `live/startup.live.mjs`, so one live file runs through the changed runner;
-- a file a live file names by a relative path in a string (`./x.mjs`, `../sync-lib.js`, `createRequire(...)('../../x.user.js')`,
+- a file a live file names by a relative path in a string (`./x.mjs`, `../script-registry.js`, `createRequire(...)('../../x.user.js')`,
   `new URL('./y.txt', import.meta.url)`): every live file that reaches it, through the files it loads in turn. A change to
-  `live/session.mjs`, `sync-lib.js` or `lib/sudokupad.js` therefore selects nearly everything, and one to `live/board.mjs` most of it.
+  `live/session.mjs`, `script-registry.js` or `lib/sudokupad.js` therefore selects nearly everything, and one to `live/board.mjs` most of it.
   A bare script name (`'dark-page.user.js'`: Pen Tool Extras' panel suite loads Dark Page) counts as reach only where the test itself
-  names it: in the live file, or in a helper inside its own `live/<script>/` folder (#1356). Shared code (`sync-lib.js`, `lib/`,
+  names it: in the live file, or in a helper inside its own `live/<script>/` folder (#1356). Shared code (`script-registry.js`, `lib/`,
   `live/*.mjs` tables such as `scripts.mjs` and `all-scripts.mjs`, another script's folder) never adds reach by naming a script, since
   it names every one: a Logic Masters script's change selects its own folder only.
   A live file that installs every SudokuPad script is also selected by every SudokuPad script's change, and no Logic Masters script's. A helper installs
@@ -48,7 +48,8 @@ npm run test:live:changed -- [--changed <ref>] [--list]
   What it gives up: a table change that breaks one script's folder suites while that script is untouched shows in the nightly
   watch, not at the merge (Chris, 2026-11-28).
 
-Docs, `test/`, `.github/`, `lib/` (the scripts that embed a `lib/` file change in the same diff) and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their own tests run in `npm test`.
+Docs, `test/`, `.github/`, `lib/` and `sync-lib.js` (a script their change reaches changes in the same diff) and a `live/` file no
+live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their own tests run in `npm test`.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.
@@ -388,7 +389,7 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
 ## The pull-request fuzz
 
 `.github/workflows/fuzz-pr.yml` (#724) fuzzes a pull request for 5 minutes (`npm run test:fuzz -- --minutes 5 --shrink-minutes 3`), so a bug a change adds shows on the pull request and not in the nightly the morning after.
-It runs on a `pull_request` whose paths are a SudokuPad script's `*.user.js` (not `draw-tool.user.js`), `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `sync-lib.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
+It runs on a `pull_request` whose paths are a SudokuPad script's `*.user.js` (not `draw-tool.user.js`), `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `script-registry.js`, `sync-lib.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
 A change under `live/fuzz/` also runs `npm run test:fuzz:smoke` after the fuzz (the `harness` step reads the diff against the base), since the harness's own unit tests run on a fake page and the smoke is its test on the real one. A change under `live/fuzz/` alone fuzzes with no `--focus`, as a change to `lib/` does.
 
 - **It is advisory** (#1030). Main has no branch protection, so it is no required check: a red run is read, not waited on, and a merge does not wait for the 5 minutes. Three of the pull requests merged before this ruling were merged red.
@@ -456,7 +457,7 @@ never runs it: it needs a live page and a quiet box.
 ## The Tampermonkey test
 
 `npm run test:tampermonkey` (`live/tampermonkey/install.tampermonkey.mjs`) installs every published script (`publishedScriptFiles()` of
-`sync-lib.js`, so the Logic Masters scripts too) into a real Tampermonkey in Playwright's Chromium,
+`script-registry.js`, so the Logic Masters scripts too) into a real Tampermonkey in Playwright's Chromium,
 the way a user does: open the script's URL, click Install. Each script's copy on main goes in first, from
 `raw.githubusercontent.com`, then the checkout's copy, served from `127.0.0.1`, over it. Tampermonkey must offer the second as an
 update and its dashboard must list each script once, at the checkout's `@version`, which is what a changed `@name` or `@namespace`

@@ -62,7 +62,7 @@ import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 const require = createRequire(import.meta.url)
 const { THICKNESS, DASH, ARROW_SPACING } = require('../../pen-tool-extras.user.js')
 const { BOX_LINES, BOX_PRESETS, CORNERS, HELD_REPEAT_MS, SPEED_WINDOW_MS } = require('../../text-anywhere.user.js')
-const { scriptFiles } = require('../../sync-lib.js')
+const { scriptFiles } = require('../../script-registry.js')
 
 const scriptFile = (name) => `${name}.user.js`
 export const scriptName = (file) => file.replace(/\.user\.js$/, '')
