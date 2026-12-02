@@ -66,8 +66,23 @@ export function reachOf (liveFiles, read = readOrNull) {
   return reach
 }
 
+// Whether a file's own code installs every SudokuPad script (#1356): it calls `installAll` (live/puzzles.mjs), or hands `SCRIPT_FILES` (live/session.mjs) on or iterates it. An import, a
+// comment, `SCRIPT_FILES` only read as a list of names (`.map`, `.includes`, its own definition) and the body of `installAll` itself are not: a file that only imports another export of
+// puzzles.mjs or session.mjs does not install anything.
+export function installsAll (source) {
+  const code = source.split('\n').filter((line) => !/^\s*(\/\/|import\b)/.test(line)).join('\n')
+  if (/(?<!function )\binstallAll\s*\(/.test(code)) return true
+  return !/\bfunction installAll\b/.test(code) && /\bSCRIPT_FILES\b(?!\s*=[^=]|\.map\b|\.includes\b)/.test(code)
+}
+
+// The live files that install every SudokuPad script, in their own file or through any file they reach: a change to any SudokuPad script selects them.
+export function installersOf (liveFiles, reach, read = readOrNull) {
+  const installs = (file) => /\.m?js$/.test(file) && !file.endsWith('.user.js') && installsAll(read(file) ?? '')
+  return new Set(liveFiles.filter((root) => [...reach.get(root)].some(installs)))
+}
+
 // `scripts`: the root `*.user.js` of the scripts that run on SudokuPad (`scriptFiles()` of `sync-lib.js`).
-export function selectLiveFiles ({ changed, liveFiles, reach, scripts }) {
+export function selectLiveFiles ({ changed, liveFiles, reach, scripts, installers = new Set() }) {
   const picked = new Set()
   let widenedBy = null
   for (const path of changed) {
@@ -79,7 +94,7 @@ export function selectLiveFiles ({ changed, liveFiles, reach, scripts }) {
     }
     if (/^[^/]+\.user\.js$/.test(path)) {
       const folder = `live/${path.replace(/\.user\.js$/, '')}/`
-      for (const file of liveFiles) if (file.startsWith(folder) || (scripts.includes(path) && posix.dirname(file) === 'live')) picked.add(file)
+      for (const file of liveFiles) if (file.startsWith(folder) || (scripts.includes(path) && (posix.dirname(file) === 'live' || installers.has(file)))) picked.add(file)
       placed = true
     }
     if (SCRIPT_TABLES.includes(path)) {
@@ -117,7 +132,8 @@ export function changedPaths (ref, cwd = ROOT) {
 export function plan ({ changed }) {
   const liveFiles = liveFilesIn()
   const { scriptFiles } = createRequire(import.meta.url)('../sync-lib.js')
-  return { ...selectLiveFiles({ changed, liveFiles, reach: reachOf(liveFiles), scripts: scriptFiles() }), total: liveFiles.length }
+  const reach = reachOf(liveFiles)
+  return { ...selectLiveFiles({ changed, liveFiles, reach, scripts: scriptFiles(), installers: installersOf(liveFiles, reach) }), total: liveFiles.length }
 }
 
 // Waits for the load (#1332), then runs the files through `npm run test:live:files`; resolves the exit status. `wait` and `run` are the seams a test replaces.

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { changedPaths, isAbsent, liveFilesIn, plan, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
+import { changedPaths, installersOf, installsAll, isAbsent, liveFilesIn, plan, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
 
 // The two tables of every script, which select the top-level live files only (#1276).
 const TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
@@ -82,6 +82,39 @@ describe('reachOf', () => {
   })
 })
 
+describe('installsAll', () => {
+  it('is true for a call to installAll, and for SCRIPT_FILES handed on or iterated', () => {
+    assert.equal(installsAll('seed: (page) => installAll(page)'), true)
+    assert.equal(installsAll('rulesPage(size, SCRIPT_FILES)'), true)
+    assert.equal(installsAll("SCRIPT_FILES.filter((f) => f !== 'x.user.js')"), true)
+    assert.equal(installsAll('[...SCRIPT_FILES].reverse()'), true)
+  })
+
+  it('is false for the definitions, an import, a comment, and SCRIPT_FILES only read as a list of names', () => {
+    assert.equal(installsAll("import { installAll, openPuzzleId } from './puzzles.mjs'"), false)
+    assert.equal(installsAll('export async function installAll (p) {\n  const files = SCRIPT_FILES\n}'), false)
+    assert.equal(installsAll('export const SCRIPT_FILES = scriptFiles()'), false)
+    assert.equal(installsAll('// `installAll` loads every script, SCRIPT_FILES too'), false)
+    assert.equal(installsAll('assert.ok(SCRIPT_FILES.includes(file))'), false)
+    assert.equal(installsAll('SCRIPT_FILES.map((file) => guardId(file))'), false)
+  })
+})
+
+describe('installersOf', () => {
+  it('names the live files that reach a file calling installAll, not those that only import another export of its module', () => {
+    const files = {
+      'live/a.live.mjs': "import { installAll } from './p.mjs'\ninstallAll(page)",
+      'live/b.live.mjs': "import { openPuzzleId } from './p.mjs'",
+      'live/c.live.mjs': "import './h.mjs'",
+      'live/h.mjs': 'installAll(page)',
+      'live/p.mjs': 'export async function installAll (p) { SCRIPT_FILES }'
+    }
+    const read = (path) => files[path] ?? null
+    const roots = ['live/a.live.mjs', 'live/b.live.mjs', 'live/c.live.mjs']
+    assert.deepEqual([...installersOf(roots, reachOf(roots, read), read)].sort(), ['live/a.live.mjs', 'live/c.live.mjs'])
+  })
+})
+
 describe('selectLiveFiles', () => {
   const liveFiles = ['live/startup.live.mjs', 'live/pen-tool-extras/pen.live.mjs', 'live/pen-tool-extras/pen-two.live.mjs', 'live/dark-page/dark.live.mjs', 'live/site-slideshow.live.mjs', 'live/logic-masters-puzzle-preview/lm.live.mjs']
   const reach = new Map(liveFiles.map((f) => [f, new Set(['live/session.mjs'])]))
@@ -97,6 +130,13 @@ describe('selectLiveFiles', () => {
 
   it('selects a changed script\'s own live folder and every top-level live file, which load every script', () => {
     assert.deepEqual(select('pen-tool-extras.user.js').files, ['live/pen-tool-extras/pen-two.live.mjs', 'live/pen-tool-extras/pen.live.mjs', 'live/site-slideshow.live.mjs', 'live/startup.live.mjs'])
+  })
+
+  it('selects the live files that install every SudokuPad script for a change to any SudokuPad script, and for no other script', () => {
+    const installers = new Set(['live/dark-page/dark.live.mjs'])
+    const pick = (...changed) => selectLiveFiles({ changed, liveFiles, reach, scripts, installers }).files
+    assert.ok(pick('pen-tool-extras.user.js').includes('live/dark-page/dark.live.mjs'))
+    assert.deepEqual(pick('logic-masters-puzzle-preview.user.js'), ['live/logic-masters-puzzle-preview/lm.live.mjs'])
   })
 
   it('selects only the folder of a script that is not a SudokuPad one, and nothing for the frozen handover', () => {
@@ -210,6 +250,12 @@ describe('the real tree', () => {
 
   it('selects a suite in another script\'s folder that names the changed script by bare name', () => {
     assert.ok(pick('dark-page.user.js').files.some((f) => f.startsWith('live/pen-tool-extras/')))
+  })
+
+  it('selects the suites that install every SudokuPad script, wherever they are, for a change to a SudokuPad script, and not for a Logic Masters one', () => {
+    const { files } = pick('text-anywhere.user.js')
+    for (const f of ['live/adjustable-grid-labels/adjustable-grid-labels.live.mjs', 'live/ui-tweaks/ui-tweaks-digit-pad.live.mjs', 'live/attacks-replay.live.mjs', 'live/attacks-puzzle-shapes.live.mjs', 'live/attacks-puzzle-changes.live.mjs']) assert.ok(files.includes(f), f)
+    assert.equal(pick('logic-masters-list-tools.user.js').files.length, 1)
   })
 
   it('selects, for a changed sync-lib.js, every live file that imports session.mjs, which requires it', () => {
