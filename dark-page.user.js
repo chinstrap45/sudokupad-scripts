@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.66
+// @version      0.7.67
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.66'
+  const VERSION = '0.7.67'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -1139,7 +1139,7 @@
           show(pageColor)
         }
       },
-      restore: () => show(DEFAULT_COLOR)
+      restore: settingsEntry.bind(() => show(DEFAULT_COLOR))
     })
     if (!body) return
     body.innerHTML = `<label class="${CLASS_PREFIX}color-row">Page color <input type="color" id="${INPUT_ID}" value="${picked}"></label><div id="${SWATCH_ID}" style="background-color: ${picked}"></div>`
@@ -1155,7 +1155,7 @@
       preview()
     }
     // `input` fires while the picker moves.
-    input.addEventListener('input', () => { picked = input.value.toLowerCase(); preview() })
+    input.addEventListener('input', settingsEntry.bind(() => { picked = input.value.toLowerCase(); preview() }))
   }
 
   // At DOMContentLoaded Framework exists (before the app is ready). What it reads is the saved color, and the early

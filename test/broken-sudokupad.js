@@ -18,7 +18,7 @@ const DEPTH = 8
 
 // The page around SudokuPad: every member is there and answers, with what was set on it or another such member; nothing it does throws.
 // `on` names where a listener was added: `window`, `document`, or an element below them.
-function pageStandIn (record) {
+function pageStandIn (record, depthLimit = DEPTH) {
   const make = (on, depth = 0) => {
     const stored = new Map()
     return new Proxy(function () {}, {
@@ -28,8 +28,8 @@ function pageStandIn (record) {
         if (key === Symbol.toPrimitive) return () => ''
         if (key === Symbol.iterator) return function * () {}
         if (key === 'length') return 0
-        if (key === 'addEventListener') return (type, fn) => { if (typeof fn === 'function') record.add({ where: `${on} ${type} listener`, on, fn, listener: true }) }
-        if (depth >= DEPTH) return undefined
+        if (key === 'addEventListener') return (type, fn) => { if (typeof fn === 'function') record.add({ where: `${on} ${type} listener`, on, fn, listener: true, line: record.lineOf?.() }) }
+        if (depth >= depthLimit) return undefined
         const child = make('element', depth + 1)
         stored.set(key, child)
         return child
@@ -115,11 +115,20 @@ function sudokupadStandIn (features, record, broken) {
 // of them with the event given and counts its throw; `warnings`, what the script warned in the console from then on; `startupWarnings`, what
 // it warned before then, where the guard's startup catch reports a throw that would otherwise have left the script; `broken`, whose
 // `now` changes SudokuPad; and `roots`, SudokuPad's roots the script declares (`Framework`, `ToolPen`), on which a test may set a member.
-function startOnStandInPage (file, features) {
+function startOnStandInPage (file, features, depthLimit = DEPTH) {
   const broken = { now: false }
   const added = []
-  const record = { add: (entry) => added.push(entry) }
-  const page = pageStandIn(record)
+  // The line of the script a call came from, read off the stack, so a listener added by a shared block is told from the script's own.
+  const lineOf = () => {
+    const limit = Error.stackTraceLimit
+    Error.stackTraceLimit = 40
+    const { stack } = new Error()
+    Error.stackTraceLimit = limit
+    const hit = stack.split('\n').map((frame) => frame.split(file + ':')[1]).find(Boolean)
+    return hit ? Number(hit.split(':')[0]) : null
+  }
+  const record = { add: (entry) => added.push(entry), lineOf }
+  const page = pageStandIn(record, depthLimit)
   const warnings = []
   const escaped = []
   const roots = sudokupadStandIn(features, record, broken)
@@ -196,4 +205,52 @@ function failEachListener (file, features, on, setUp = () => {}) {
   })
 }
 
-module.exports = { runOnBrokenSudokuPad, failEachListener, SudokuPadChanged }
+// The lines of `file` inside a shared block (`// <lib:name>` to `// </lib:name>`), which `sync-lib.js` wrote and the script's own code did not.
+function sharedLines (file) {
+  const lines = []
+  let inside = false
+  readFileSync(file, 'utf8').split('\n').forEach((text, index) => {
+    if (/^\s*\/\/ <lib:/.test(text)) inside = true
+    if (inside) lines.push(index + 1)
+    if (/^\s*\/\/ <\/lib:/.test(text)) inside = false
+  })
+  return new Set(lines)
+}
+
+// Starts `file`, presses its settings entry and lets the dialog open (SudokuPad keeps working), and returns what the script's own code
+// added to the dialog: `added` for the listeners (each `{ where, fn }`, a shared block's left out), `take`, `warnings` and `roots` as
+// `startOnStandInPage` has them, and `opened`, whether the entry's handler was there to press. `setUp` is handed SudokuPad's roots first.
+// Blind to a dialog the script opens some other way than through its settings entry, and to a button's handler, which the stand-in does not keep.
+// A dialog is built a few more levels down the page than a listener's walk goes, so its elements run out later (`DIALOG_DEPTH`).
+const DIALOG_DEPTH = 24
+
+function openSettingsDialog (file, features, setUp = () => {}) {
+  const page = startOnStandInPage(file, features, DIALOG_DEPTH)
+  setUp(page.roots)
+  const shared = sharedLines(file)
+  const before = page.added.length
+  const entry = page.added.find(({ where }) => where === 'Framework.addSetting().handler')
+  page.escaped.splice(0)
+  if (entry) {
+    page.take(entry)
+    page.added.filter((added) => added.on === 'timer').forEach((timer) => page.take(timer))
+  }
+  const dialog = page.added.slice(before).filter((added) => added.listener && added.on === 'element' && !shared.has(added.line))
+  return { ...page, opened: Boolean(entry), dialog }
+}
+
+// For each listener the script added to its settings dialog, on a fresh start with the dialog open: an event that throws on any read, so
+// it is the listener's own code that fails. Returns, for each one, its `where`, the throws that left the script (`escaped`) and the
+// script's warnings after the dialog opened.
+function failEachDialogListener (file, features, setUp = () => {}) {
+  const count = openSettingsDialog(file, features, setUp).dialog.length
+  return Array.from({ length: count }, (_, index) => {
+    const { escaped, take, warnings, dialog } = openSettingsDialog(file, features, setUp)
+    escaped.splice(0)
+    warnings.splice(0)
+    take(dialog[index], throwingEvent())
+    return { where: dialog[index].where, escaped, warnings }
+  })
+}
+
+module.exports = { runOnBrokenSudokuPad, failEachListener, failEachDialogListener, openSettingsDialog, SudokuPadChanged }
