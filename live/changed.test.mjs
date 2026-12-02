@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { changedPaths, isAbsent, liveFilesIn, plan, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
@@ -79,21 +79,6 @@ describe('reachOf', () => {
 
   it('lets a read error other than not-found out, rather than dropping the reference', () => {
     assert.throws(() => reachOf(['live/q.live.mjs'], () => { throw Object.assign(new Error('denied'), { code: 'EACCES' }) }), /denied/)
-  })
-})
-
-describe('plan, on the real repo', () => {
-  const changed = (path) => plan({ changed: [path] }).files
-  it('selects only a Logic Masters script\'s own folder for a change to it', () => {
-    for (const name of ['logic-masters-puzzle-preview', 'logic-masters-list-tools']) {
-      const files = changed(`${name}.user.js`)
-      assert.ok(files.length > 0, name)
-      assert.ok(files.every((f) => f.startsWith(`live/${name}/`)), `${name}: ${files.length} files`)
-    }
-  })
-  it('still selects the live files that require sync-lib.js, nearly all of them, for a change to it', () => {
-    assert.ok(changed('sync-lib.js').length > liveFilesIn().length / 2)
-    assert.ok(changed('sync-lib.js').includes('live/startup.live.mjs'))
   })
 })
 
@@ -213,6 +198,25 @@ describe('the real tree', () => {
     assert.ok(files.includes('live/startup.live.mjs'))
     assert.ok(files.some((f) => f.startsWith('live/pen-tool-extras/')))
     assert.ok(!files.some((f) => f.startsWith('live/dark-page/')))
+  })
+
+  it('selects only a Logic Masters script\'s own folder for a change to it, on SudokuPad\'s live files', () => {
+    for (const name of ['logic-masters-puzzle-preview', 'logic-masters-list-tools']) {
+      const { files } = pick(`${name}.user.js`)
+      assert.ok(files.length > 0, name)
+      assert.ok(files.every((f) => f.startsWith(`live/${name}/`)), `${name}: ${files.length} files`)
+    }
+  })
+
+  it('selects a suite in another script\'s folder that names the changed script by bare name', () => {
+    assert.ok(pick('dark-page.user.js').files.some((f) => f.startsWith('live/pen-tool-extras/')))
+  })
+
+  it('selects, for a changed sync-lib.js, every live file that imports session.mjs, which requires it', () => {
+    const { files } = pick('sync-lib.js')
+    const naming = liveFilesIn().filter((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('session.mjs'))
+    assert.ok(naming.length > 20)
+    assert.deepEqual(naming.filter((f) => !files.includes(f)), [])
   })
 
   it('maps a shared helper to everything that loads it', () => {
