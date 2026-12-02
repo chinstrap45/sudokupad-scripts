@@ -1835,11 +1835,11 @@ test('indexAfterKeep: deleting a note before the open one moves the open index d
   assert.equal(indexAfterKeep(5, keep), -1, 'an index past the notes has none')
 })
 
-const NONE = { textBoxIndex: null, resizing: null, move: null }
+const NONE = { textBoxIndex: null, resizing: null }
 
 test('followKept: the open note and its resize follow their notes to the places the others\' removal left them', () => {
   const keep = [true, false, true, true]
-  assert.deepEqual(followKept({ ...NONE, textBoxIndex: 2, resizing: { index: 2, cancelled: false } }, keep), { textBoxIndex: 1, resizing: { index: 1, cancelled: false }, move: null, dragCancelled: false })
+  assert.deepEqual(followKept({ ...NONE, textBoxIndex: 2, resizing: { index: 2, cancelled: false } }, keep), { textBoxIndex: 1, resizing: { index: 1, cancelled: false } })
 })
 
 test('followKept: an open note that went is unsaved (-1), and so is its resize, which is not cancelled', () => {
@@ -1858,19 +1858,8 @@ test('followKept: a selected note\'s resize whose note went is cancelled; one wh
   assert.deepEqual(followKept({ ...NONE, resizing: { index: 2, cancelled: false } }, keep).resizing, { index: 1, cancelled: false })
 })
 
-test('followKept: a move leaves the notes that went and follows the rest', () => {
-  const next = followKept({ ...NONE, move: [{ index: 0, at: 'a' }, { index: 1, at: 'b' }, { index: 2, at: 'c' }] }, [true, false, true])
-  assert.deepEqual(next.move, [{ index: 0, at: 'a' }, { index: 1, at: 'c' }])
-  assert.equal(next.dragCancelled, false)
-})
-
-test('followKept: a move left with no note is cancelled', () => {
-  const next = followKept({ ...NONE, move: [{ index: 1 }] }, [true, false])
-  assert.equal(next.dragCancelled, true)
-})
-
-test('followKept: no open note, resize or move stays none, and the state given is not changed', () => {
-  assert.deepEqual(followKept(NONE, [true, false]), { ...NONE, dragCancelled: false })
+test('followKept: no open note or resize stays none, and the state given is not changed', () => {
+  assert.deepEqual(followKept(NONE, [true, false]), NONE)
   const resizing = { index: 1, cancelled: false }
   followKept({ ...NONE, resizing }, [true, false])
   assert.deepEqual(resizing, { index: 1, cancelled: false })

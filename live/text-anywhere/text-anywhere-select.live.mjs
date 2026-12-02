@@ -258,6 +258,41 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     assert.equal(await textAnywhere.texts(p).then((t) => t.length), 1, 'Backspace deleted the selected note')
   })
 
+  // A Shift press on a note has no move to cancel. Delete under it must still end the press: its release would use the index of a note that is gone. The button is let go
+  // with Delete still down, because Delete's own release under Shift switches to Corner (its tempKey), which ends the press before the button's release can act.
+  const deleteUnderShiftPress = async (written) => {
+    await textAnywhere.forgetNotes(p)
+    await reload()
+    for (const [text, at] of written) await typeText(p, at, text)
+    await clickAt(p, EMPTY)
+    const [, at] = written[0]
+    await textAnywhere.clickNote(p, at)
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [written[0][0]])
+    await p.keyboard.down('Shift')
+    try {
+      await p.mouse.move(...await textAnywhere.noteAt(p, at))
+      await p.mouse.down()
+      await p.keyboard.down('Delete')
+      await p.mouse.up()
+      assert.equal(await textAnywhere.tool(p), 'textanywhere', 'the tool is still current')
+      // A tool whose handler threw is switched off for the page: its button goes.
+      assert.equal(await p.locator(textAnywhere.TOOL_BUTTON).count(), 1, 'the tool is still on')
+      assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'the release selected nothing')
+    } finally {
+      await p.keyboard.up('Delete')
+      await p.keyboard.up('Shift')
+    }
+    assert.deepEqual(await textAnywhere.texts(p), written.slice(1).map(([text]) => text))
+  }
+
+  it('Delete while a Shift press is held on the only note removes it and leaves the tool on', async () => {
+    await deleteUnderShiftPress([['H', NOTES.A]])
+  })
+
+  it('Delete while a Shift press is held on the first of two notes leaves the other unselected by the release', async () => {
+    await deleteUnderShiftPress([['I', NOTES.A], ['J', NOTES.D]])
+  })
+
   it('the page shows no error', () => {
     assert.deepEqual(errors, [])
   })
