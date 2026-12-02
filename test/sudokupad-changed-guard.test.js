@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
-const { runOnBrokenSudokuPad, SudokuPadChanged } = require('./broken-sudokupad.js')
+const { runOnBrokenSudokuPad, failEachDialogListener, SudokuPadChanged } = require('./broken-sudokupad.js')
 const { guardId, scriptFiles } = require('../sync-lib.js')
 const ROOT = join(__dirname, '..')
 
@@ -42,6 +42,19 @@ test('no script calls SudokuPad outside a feature\'s guard: when SudokuPad chang
   }
   // The scripts were reached after the change: their listeners, timers and the callbacks they handed SudokuPad.
   assert.ok(taken >= 100, `${taken} ways back in`)
+})
+
+test('every listener a script adds to its settings dialog runs under the guard: a throw in one stays in the script', () => {
+  // Color by Digit reads its saved profiles while it builds the dialog, so it gets a SudokuPad with nothing saved.
+  const nothingSaved = { 'color-by-digit.user.js': (roots) => { roots.Framework.getData = () => null } }
+  const reached = {}
+  for (const file of SCRIPTS) {
+    const runs = failEachDialogListener(join(ROOT, file), require(join(ROOT, file)).FEATURES, nothingSaved[file])
+    for (const { where, escaped } of runs) assert.deepEqual(escaped.map(({ error }) => String(error)), [], `${file}: ${where}`)
+    reached[file] = runs.length
+  }
+  // Auto Rules Resizer's dialog adds no listener of its own.
+  assert.deepEqual(Object.keys(reached).filter((file) => reached[file] === 0), ['auto-rules-resizer.user.js'])
 })
 
 // The notice bar and the settings dialog's off-note both say a part is "off because SudokuPad changed", in the same words; each lib's own test pins its full line.

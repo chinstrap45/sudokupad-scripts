@@ -196,6 +196,22 @@ test('every script\'s lib blocks match lib/ (run node sync-lib.js to fix)', () =
   }
 })
 
+test('every lib module a script copies is named by the script itself or by another module it copies', () => {
+  const topLevelNames = (source) => [...source.matchAll(/^(?:const|let|function) ([A-Za-z_$][\w$]*)/gm)].map((match) => match[1])
+  const mentions = (source, name) => new RegExp(`(?<![\\w$.])${name.replaceAll('$', '\\$')}(?![\\w$])`).test(source)
+  // A module's own comments and `global` lines name what it does not call.
+  const codeOf = (name) => readLib(name).replace(/\/\*[^]*?\*\/|^\s*\/\/.*$/gm, '')
+  const unused = scriptFiles().flatMap((file) => {
+    const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
+    const blocks = libBlockNames(source)
+    return blocks.filter((block) => {
+      const rest = [withoutLibBlocks(source), ...blocks.filter((other) => other !== block).map(codeOf)].join('\n')
+      return !topLevelNames(readLib(block)).some((name) => mentions(rest, name))
+    }).map((block) => `${file}: ${block}`)
+  })
+  assert.deepEqual(unused, [])
+})
+
 test('libBlockNames and withoutLibBlocks read a block whose name has a digit, the same grammar syncText uses', () => {
   const source = '// own\n  // <lib:color-2>\n  body\n  // </lib:color-2>\n// <lib:plain>\nx\n// </lib:plain>\n// tail\n'
   assert.deepEqual(libBlockNames(source), ['color-2', 'plain'])
