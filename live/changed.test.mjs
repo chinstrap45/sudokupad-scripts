@@ -52,6 +52,11 @@ describe('reachOf', () => {
     assert.deepEqual([...reach.get('live/a.live.mjs')].sort(), ['b.user.js', 'c.user.js', 'deep/y.js', 'deep/z.mjs', 'live/a.live.mjs', 'live/data.txt', 'live/lib/x.mjs', 'live/table.mjs'])
   })
 
+  it('does not follow a bare script name read from a file outside a script\'s folder, such as sync-lib.js, which lists every script', () => {
+    const table = { 'live/s.live.mjs': "require('../sync-lib.js')", 'sync-lib.js': "const all = ['c.user.js', 'd.user.js']", 'c.user.js': '', 'd.user.js': '' }
+    assert.deepEqual([...reachOf(['live/s.live.mjs'], (path) => table[path] ?? null).get('live/s.live.mjs')].sort(), ['live/s.live.mjs', 'sync-lib.js'])
+  })
+
   it('reads no further into a script or a data file, though each names a file that exists, and ends on a loop', () => {
     assert.ok(!reach.get('live/a.live.mjs').has('only-from-the-script.mjs'))
     assert.ok(!reach.get('live/a.live.mjs').has('live/only-from-the-data.mjs'))
@@ -64,6 +69,21 @@ describe('reachOf', () => {
 
   it('lets a read error other than not-found out, rather than dropping the reference', () => {
     assert.throws(() => reachOf(['live/q.live.mjs'], () => { throw Object.assign(new Error('denied'), { code: 'EACCES' }) }), /denied/)
+  })
+})
+
+describe('plan, on the real repo', () => {
+  const changed = (path) => plan({ changed: [path] }).files
+  it('selects only a Logic Masters script\'s own folder for a change to it', () => {
+    for (const name of ['logic-masters-puzzle-preview', 'logic-masters-list-tools']) {
+      const files = changed(`${name}.user.js`)
+      assert.ok(files.length > 0, name)
+      assert.ok(files.every((f) => f.startsWith(`live/${name}/`)), `${name}: ${files.length} files`)
+    }
+  })
+  it('still selects the live files that require sync-lib.js, nearly all of them, for a change to it', () => {
+    assert.ok(changed('sync-lib.js').length > liveFilesIn().length / 2)
+    assert.ok(changed('sync-lib.js').includes('live/startup.live.mjs'))
   })
 })
 

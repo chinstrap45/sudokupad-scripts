@@ -51,9 +51,10 @@ export function reachOf (liveFiles, read = readOrNull) {
       const source = /\.m?js$/.test(file) && !file.endsWith('.user.js') ? read(file) : null
       for (const ref of source === null ? [] : referencesOf(source)) {
         const bare = !ref.includes('/')
-        // A bare script name in a file directly under live/ (scripts.mjs, session.mjs, all-scripts.mjs) is a table of every script, reached by nearly every suite: it would select
-        // them all for any script. The top-level suites are already selected by every SudokuPad script's own change, so only a file in a script's folder counts.
-        if (bare && posix.dirname(file) === 'live') continue
+        // A bare script name counts only from a file inside a script's own folder under live/. A file directly under live/ (scripts.mjs, session.mjs, all-scripts.mjs) and
+        // sync-lib.js (or any file outside live/) are tables of every script, reached by nearly every suite: they would select them all for any script, the Logic Masters ones
+        // too (#1356). The top-level suites are already selected by every SudokuPad script's own change.
+        if (bare && !/^live\/[^/]+\//.test(file)) continue
         const target = bare ? ref : posix.normalize(posix.join(posix.dirname(file), ref))
         if (seen.has(target) || target.startsWith('..') || read(target) === null) continue
         seen.add(target)

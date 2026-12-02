@@ -34,7 +34,7 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 - `package.json` or `node-test.js`, which every live run goes through: `live/startup.live.mjs`, so one live file runs through the changed runner;
 - a file a live file names by a relative path in a string (`./x.mjs`, `../sync-lib.js`, `createRequire(...)('../../x.user.js')`, `new URL('./y.txt', import.meta.url)`) or, from a file in a script's own folder, by a bare script name (`'dark-page.user.js'`: Pen Tool Extras' panel suite loads Dark Page):
   every live file that reaches it, through the files it loads in turn. A change to `live/session.mjs` or `lib/sudokupad.js` therefore selects nearly everything, and one to `live/board.mjs` most of it.
-  A bare name in a file directly under `live/` (`scripts.mjs`, `all-scripts.mjs`) is not followed: those tables name every script and nearly every suite loads them.
+  A bare name in a file directly under `live/` (`scripts.mjs`, `all-scripts.mjs`) or outside `live/` (`sync-lib.js`) is not followed: those tables name every script and nearly every suite loads them, so a Logic Masters script's change would select all of them (#1356). A change to `sync-lib.js` itself still selects every suite that requires it.
 - `live/scripts.mjs` or `live/all-scripts.mjs` itself: every top-level `live/*.live.mjs`, which load every script through it,
   and no script's folder (#1276). A script's row changes in the same diff as its script, whose own change selects its folder.
   What it gives up: a table change that breaks one script's folder suites while that script is untouched shows in the nightly
