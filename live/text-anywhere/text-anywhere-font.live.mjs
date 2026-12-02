@@ -5,13 +5,12 @@ import { actButton, closeDialogWith, savedValue, STATUS } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 
-const { FONT_KEY, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR, TEXTS, TEXT_BOX } = textAnywhere
+const { FONT_KEY, HANDLES, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR, TEXT_BOX, TEXTS } = textAnywhere
 const FONT = `${EDITOR} select[data-role="font-choice"]`
 const PRESET = `${EDITOR} select[data-role="color-choice"]`
 const CLIPBOARD = { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }
 // What a browser's text measure and the rounding of a box can differ by.
 const ROUNDING_PX = 2
-const HANDLE = '#text-anywhere-layer .text-anywhere-resize'
 // Typed out, not imported from the script (docs/adr/0001-live-tests-type-storage-keys.md); the browser writes a computed font-family with double quotes.
 const FIXED_STACK = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace'
 const NOTES = [
@@ -66,10 +65,10 @@ describe('Text Anywhere\'s Font setting', { concurrency: false }, () => {
       const note = [...document.querySelectorAll(notes)].find((e) => e.textContent === 'iiiiii WWW')
       const xs = [...document.querySelectorAll(handles)].map((h) => h.getBoundingClientRect().left)
       return { width: note.getBoundingClientRect().width, span: Math.max(...xs) - Math.min(...xs) }
-    }, [TEXTS, HANDLE])
+    }, [TEXTS, HANDLES])
     const [x, y] = await textAnywhere.noteStart(p, 'iiiiii WWW')
     await p.mouse.click(x + 4, y)
-    await p.locator(HANDLE).first().waitFor()
+    await p.locator(HANDLES).first().waitFor()
     const before = await shape()
     await choose('fixed', 'Save')
     assert.equal(await p.evaluate((key) => Framework.getData(key), FONT_KEY), 'fixed')

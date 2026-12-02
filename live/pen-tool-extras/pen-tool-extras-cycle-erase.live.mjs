@@ -3,25 +3,16 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { cellCentre, undoAll } from '../board.mjs'
-import { penDrawnCount, penEntries, penValuesAt } from '../pen.mjs'
+import { penEntries } from '../pen.mjs'
 import { stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 
 // #1065: a click on the last shape of a cycle erases it, in the state and on the board, whichever shapes are ticked. The values are the cycle in order, each with the box that turns it on.
 const TURNS = 2
-const edgeRight = (page) => page.evaluate(() => {
-  const e = Framework.app.puzzle.cells.find((x) => x.row === 3 && x.col === 3).elem.getBoundingClientRect()
-  return [e.x + e.width - 2, e.y + e.height / 2]
-})
-// The grid corner at the top left of cell (3, 3), stored on cell (2, 2).
-const innerCorner = (page) => page.evaluate(() => {
-  const e = Framework.app.puzzle.cells.find((x) => x.row === 3 && x.col === 3).elem.getBoundingClientRect()
-  return [e.x, e.y]
-})
 const TARGETS = {
   'cell centre': { cell: [4, 4], at: (page) => cellCentre(page, 4, 4), cycle: [['cellCircle', '5'], ['cellCross', '6'], ['cellDot', 'z']] },
-  'edge right of (4,4)': { cell: [3, 3], at: edgeRight, cycle: [['x', '3'], ['circle', 'j'], ['directions', 'h'], ['directions', 'i']] },
-  'inner (4,4)': { cell: [2, 2], at: innerCorner, cycle: [['cornerX', 'u'], ['cornerCircle', 'x']] }
+  'edge right of (4,4)': { cell: [3, 3], at: extras.edgeRight, cycle: [['x', '3'], ['circle', 'j'], ['directions', 'h'], ['directions', 'i']] },
+  'inner (4,4)': { cell: [2, 2], at: extras.innerCorner, cycle: [['cornerX', 'u'], ['cornerCircle', 'x']] }
 }
 const BOXES = [...new Set(Object.values(TARGETS).flatMap(({ cycle }) => cycle.map(([box]) => box)))]
 // The boxes each setting unticks, from a cycle's boxes in order.
@@ -42,8 +33,6 @@ describe('a click on the last shape of a cycle erases it', { concurrency: false 
   })
   after(async () => { await context.close() })
 
-  const shown = async (cell) => ({ held: await penValuesAt(p, ...cell), drawn: await penDrawnCount(p) })
-
   for (const [name, { cell, at, cycle }] of Object.entries(TARGETS)) {
     const ran = new Set()
     for (const [setting, unticked] of Object.entries(UNTICKED)) {
@@ -62,10 +51,10 @@ describe('a click on the last shape of a cycle erases it', { concurrency: false 
         for (let click = 1; click <= TURNS * (steps.length + 1); click++) {
           await p.mouse.click(x, y)
           const held = click % (steps.length + 1) === 0 ? [] : [steps[(click - 1) % (steps.length + 1)]]
-          assert.deepEqual(await stable(() => shown(cell)), { held, drawn: held.length }, `click ${click}`)
+          assert.deepEqual(await stable(() => extras.shown(p, cell)), { held, drawn: held.length }, `click ${click}`)
         }
         await p.mouse.move(x + 150, y + 150, { steps: 4 })
-        assert.deepEqual(await stable(() => shown(cell)), { held: [], drawn: 0 }, 'after the mouse moves off the erased mark')
+        assert.deepEqual(await stable(() => extras.shown(p, cell)), { held: [], drawn: 0 }, 'after the mouse moves off the erased mark')
       })
     }
   }

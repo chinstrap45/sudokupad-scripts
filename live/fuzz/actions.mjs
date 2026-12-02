@@ -53,7 +53,7 @@
 //   env.noteColorPreset(pick, save)          opens Text Anywhere's dialog, picks the Text color preset at position `pick` (wrapped to the pulldown's options), and presses Save or Cancel
 //   env.noteDialogFromMenu(save)             opens Text Anywhere's dialog from SudokuPad's settings menu, and presses Save or Cancel
 //   env.penDialogFromSettingsButton(save)    opens Pen Tool Extras' dialog from the pen panel's settings button, and presses Save or Cancel
-//   env.penShowBoxes({ thickness, opacity }, save)   sets the boxes that show or hide the pen panel's two sliders in Pen Tool Extras' dialog, and presses Save or Cancel
+//   env.penSliderBoxes({ thickness, opacity }, save)   sets the boxes that show or hide the pen panel's two sliders in Pen Tool Extras' dialog, and presses Save or Cancel
 //   env.penSwatchEdit(pick, pen, hex, save)  opens Pen Tool Extras' dialog, picks color preset `pick` and sets the swatch of pen `pen` to `hex` in it, and presses Save or Cancel
 import { createRequire } from 'node:module'
 import fc from 'fast-check'
@@ -1221,7 +1221,7 @@ function buildKinds () {
       run: (env, save) => env.penDialogFromSettingsButton(save)
     },
     {
-      kind: 'pen show boxes',
+      kind: 'pen slider boxes',
       group: 'ordinary',
       scripts: [PEN_TOOL_EXTRAS],
       start: true,
@@ -1229,7 +1229,7 @@ function buildKinds () {
       weight: 1,
       arg: () => fc.tuple(fc.boolean(), fc.boolean(), fc.boolean()),
       label: ([thickness, opacity, save]) => `Pen Tool Extras dialog: Thickness slider ${thickness ? 'shown' : 'hidden'} Opacity slider ${opacity ? 'shown' : 'hidden'} ${save ? 'Save' : 'Cancel'}`,
-      run: (env, [thickness, opacity, save]) => env.penShowBoxes({ thickness, opacity }, save)
+      run: (env, [thickness, opacity, save]) => env.penSliderBoxes({ thickness, opacity }, save)
     },
     {
       kind: 'pen swatch edit',

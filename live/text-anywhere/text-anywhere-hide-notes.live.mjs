@@ -70,7 +70,7 @@ describe('Text Anywhere\'s Hide all notes button', { concurrency: false }, () =>
     assert.equal(await painted(), 0)
     assert.equal(await hitNotes(), 0)
     assert.equal(await selectedCount(), 0)
-    assert.equal(await p.locator('#text-anywhere-layer .text-anywhere-resize, #text-anywhere-layer .text-anywhere-selection').evaluateAll((all) => all.filter((e) => e.checkVisibility({ visibilityProperty: true })).length), 0, 'no outline or handle shows')
+    assert.equal(await p.locator(`${textAnywhere.HANDLES}, ${textAnywhere.SELECTION}`).evaluateAll((all) => all.filter((e) => e.checkVisibility({ visibilityProperty: true })).length), 0, 'no outline or handle shows')
   })
 
   it('a hover over where a note was shows no outline, and a drag across it selects nothing', async () => {

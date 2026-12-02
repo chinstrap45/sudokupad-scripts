@@ -3,7 +3,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, allFillsOn, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, SEED, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './color-by-digit-fixtures.mjs'
+import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, allFillsOn, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './color-by-digit-fixtures.mjs'
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton, savedState } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
@@ -19,7 +19,7 @@ const SWATCHES = `${EDITOR} .cbd-swatches > *`
 const SWATCH = `${EDITOR} button[data-role=swatch]`
 const DIGIT = (digit) => `${EDITOR} button[data-act=digit][data-digit="${digit}"]`
 const ROWS = `${EDITOR} [data-role=profile-row]`
-const APART = { profiles: SEED.profiles, active: 1, digitActive: 0 }
+const APART = { profiles: PLANTED_PROFILES.profiles, active: 1, digitActive: 0 }
 
 const browser = useBrowser()
 
@@ -313,8 +313,8 @@ describe('the button with Dark Page installed', { concurrency: false }, () => {
 })
 
 const LONG_NAME = 'Mmmmmmmmmmmmmmmmmmmmmmmm'
-const LONG = { profiles: [{ name: 'Odd/Even', groups: SEED.profiles[0].groups }, { name: LONG_NAME, groups: SEED.profiles[1].groups }], active: 0, digitActive: 0 }
-const SIX_PROFILES = { ...LONG, profiles: Array.from({ length: 6 }, (_, i) => ({ name: `P${i}`, groups: SEED.profiles[i % 2].groups })) }
+const LONG = { profiles: [{ name: 'Odd/Even', groups: PLANTED_PROFILES.profiles[0].groups }, { name: LONG_NAME, groups: PLANTED_PROFILES.profiles[1].groups }], active: 0, digitActive: 0 }
+const SIX_PROFILES = { ...LONG, profiles: Array.from({ length: 6 }, (_, i) => ({ name: `P${i}`, groups: PLANTED_PROFILES.profiles[i % 2].groups })) }
 // The longest name a fresh install shows: the menu's normal width is the one it has with it.
 const SHORT_NAME = 'Low/5/High'
 

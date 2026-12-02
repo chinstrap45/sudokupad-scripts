@@ -650,13 +650,13 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
       assert.deepEqual(await afterSteps(puzzle, [['note color preset', [0, false]]], colors), [null])
     })
 
-    it('Pen Tool Extras\' Show boxes are saved each for its own slider on Save and not on Cancel, and a slider hidden there is skipped by the slider actions', async () => {
+    it('Pen Tool Extras\' slider boxes are saved each for its own slider on Save and not on Cancel, and a slider hidden there is skipped by the slider actions', async () => {
       const sliders = data('PenColor_sliders')
-      assert.deepEqual(await afterSteps(puzzle, [['pen show boxes', [false, true, true]]], sliders), [{ thickness: false, opacity: true }])
-      assert.deepEqual(await afterSteps(puzzle, [['pen show boxes', [true, false, true]]], sliders), [{ thickness: true, opacity: false }])
-      assert.deepEqual(await afterSteps(puzzle, [['pen show boxes', [false, true, false]]], sliders), [null], 'Cancel saved none')
+      assert.deepEqual(await afterSteps(puzzle, [['pen slider boxes', [false, true, true]]], sliders), [{ thickness: false, opacity: true }])
+      assert.deepEqual(await afterSteps(puzzle, [['pen slider boxes', [true, false, true]]], sliders), [{ thickness: true, opacity: false }])
+      assert.deepEqual(await afterSteps(puzzle, [['pen slider boxes', [false, true, false]]], sliders), [null], 'Cancel saved none')
       // The list the correctness review found failing: a hidden slider is no lost control.
-      await fuzzScripted({ browser: browser(), puzzle, steps: [['pen show boxes', [false, true]], ['slider drag', [0, 5, 5]], ['slider drag', [1, 0, 10]], ['slider keys', [0, 1, 2]], ['slider keys', [1, 1, 2]]] })
+      await fuzzScripted({ browser: browser(), puzzle, steps: [['pen slider boxes', [false, true]], ['slider drag', [0, 5, 5]], ['slider drag', [1, 0, 10]], ['slider keys', [0, 1, 2]], ['slider keys', [1, 1, 2]]] })
     })
 
     it('a swatch edit after a preset is saved for its pen on Save, and Cancel drops the preset and the swatch together', async () => {

@@ -79,14 +79,14 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
   }, [points, buttons, MOVES_PER_FRAME])
   // Moves dispatched in one task, with no frame between them: what the page shows straight after, and after the next frame. Playwright passes no
   // function into the page, so `look` goes as its source.
-  const movesInOneTask = (points, buttons, look) => read(async ([all, held, lookSource]) => {
+  const movesInOneTask = (points, buttons, look, arg) => read(async ([all, held, lookSource, lookArg]) => {
     // eslint-disable-next-line no-new-func
-    const lookAt = new Function(`return (${lookSource})()`)
+    const lookAt = new Function('arg', `return (${lookSource})(arg)`)
     for (const point of all) window.__move(point, held)
-    const straightAfter = lookAt()
+    const straightAfter = lookAt(lookArg)
     await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
-    return { straightAfter, afterFrame: lookAt() }
-  }, [points, buttons, look.toString()])
+    return { straightAfter, afterFrame: lookAt(lookArg) }
+  }, [points, buttons, look.toString(), arg])
   const steps = async (from, by, count) => {
     const [x0, y0] = await gridPoint(p, from)
     const [x1, y1] = await gridPoint(p, [from[0] + by[0], from[1] + by[1]])
@@ -172,7 +172,7 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
   it('a redraw that changes only the selection measures no note', async () => {
     await read(() => { window.__noteMeasures = 0 })
     await p.mouse.click(...await gridPoint(p, atCell(9)))
-    const selected = await read(() => [...document.querySelectorAll('#text-anywhere-layer .text-anywhere-selected')].map((note) => note.textContent))
+    const selected = await p.locator(textAnywhere.SELECTED).allTextContents()
     // The pointer leaves the notes and the selection ends, so the board checks below see no hover or selection change of their own.
     await finishNote(p)
     await p.mouse.move(1, 899)
@@ -234,10 +234,10 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
     await p.mouse.move(...from)
     await p.mouse.down()
     const target = await steps([8.5, 8.5], [-0.5, -1], 3)
-    const look = await movesInOneTask(target, 1, () => {
-      const rectangle = document.querySelector('.text-anywhere-selection-rectangle')
+    const look = await movesInOneTask(target, 1, (selector) => {
+      const rectangle = document.querySelector(selector)
       return rectangle && [rectangle.style.left, rectangle.style.top].map(parseFloat)
-    })
+    }, textAnywhere.SELECTION_RECTANGLE)
     await p.mouse.up()
     assert.equal(look.straightAfter, null)
     assert.ok(near(look.afterFrame, target.at(-1)), `the rectangle's corner is at ${look.afterFrame}; the pointer at ${target.at(-1)}`)
@@ -246,15 +246,15 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
   it('a resize shows only after the next frame, to the last pointer move', async () => {
     await p.mouse.click(...await gridPoint(p, [8.5, 6.5]))
     await p.keyboard.type('resize me')
-    const handle = await p.locator('#text-anywhere-layer .text-anywhere-resize').last().boundingBox()
+    const handle = await p.locator(textAnywhere.HANDLES).last().boundingBox()
     const from = middleOf(handle)
     await p.mouse.move(...from)
     await p.mouse.down()
     const target = [1, 2, 3].map((k) => [from[0] + 10 * k, from[1] + 5 * k])
-    const look = await movesInOneTask(target, 1, () => {
-      const { right, bottom } = [...document.querySelectorAll('#text-anywhere-layer .text-anywhere-resize')].at(-1).getBoundingClientRect()
+    const look = await movesInOneTask(target, 1, (selector) => {
+      const { right, bottom } = [...document.querySelectorAll(selector)].at(-1).getBoundingClientRect()
       return [right, bottom]
-    })
+    }, textAnywhere.HANDLES)
     await p.mouse.up()
     await finishNote(p)
     const [right, bottom] = [handle.x + handle.width, handle.y + handle.height]

@@ -1,7 +1,7 @@
 // #596, from #590.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { EDITOR, openSession, paintedKeys, PROFILES_KEY, SEED, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { EDITOR, openSession, paintedKeys, PROFILES_KEY, PLANTED_PROFILES, openEditorOn } from './color-by-digit-fixtures.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { settle } from '../settle.mjs'
@@ -39,7 +39,7 @@ describe('Color by Digit\'s editor paint drag, interrupted', { concurrency: fals
     await p.mouse.move(...points[2], { steps: 5 })
     await p.mouse.up()
     await p.mouse.move(...points[3], { steps: 5 })
-    assert.deepEqual((await savedProfiles()).profiles, SEED.profiles, 'the saved profiles are as they were')
+    assert.deepEqual((await savedProfiles()).profiles, PLANTED_PROFILES.profiles, 'the saved profiles are as they were')
     assert.deepEqual(errors, [], 'the page shows no error')
 
     await openEditorOn(p)
@@ -56,7 +56,7 @@ describe('Color by Digit\'s editor paint drag, interrupted', { concurrency: fals
     await p.mouse.move(...points[0], { steps: 5 })
     assert.deepEqual(await paintedKeys(p), painted, 'a move with no button held paints nothing')
     await closeDialogWith(p, 'Cancel', EDITOR)
-    assert.deepEqual((await savedProfiles()).profiles, SEED.profiles, 'Cancel saves nothing')
+    assert.deepEqual((await savedProfiles()).profiles, PLANTED_PROFILES.profiles, 'Cancel saves nothing')
     assert.deepEqual(errors, [], 'the page shows no error afterward')
   })
 })

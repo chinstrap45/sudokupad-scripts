@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ARROW, BUTTON, EDITOR, MENU, openSession, savedProfiles, SEED, openMenuOn, openEditorOn, wordOn } from './color-by-digit-fixtures.mjs'
+import { ARROW, BUTTON, EDITOR, MENU, openSession, savedProfiles, PLANTED_PROFILES, openMenuOn, openEditorOn, wordOn } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { closeDialogWith } from '../settings.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -8,7 +8,7 @@ import { scriptSource, useBrowser } from '../session.mjs'
 const script = scriptSource('color-by-digit.user.js')
 
 const ROWS = `${EDITOR} [data-role=profile-row]`
-const THREE = { profiles: [...SEED.profiles, { name: 'Third', groups: [{ key: '9', digits: ['1', '2', '3'] }] }], active: 0 }
+const THREE = { profiles: [...PLANTED_PROFILES.profiles, { name: 'Third', groups: [{ key: '9', digits: ['1', '2', '3'] }] }], active: 0 }
 // The picked row's fill while it blinks: the active row's.
 const BLINK_FILL = 'rgb(241, 235, 251)'
 const GONE_WITHIN_MS = 1000

@@ -3,7 +3,7 @@
 /* global document */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ARROW, EDITOR, group, MENU, openSession, paintedKeys, savedProfiles, SEED, SEEDED_OFF, MODE_STORAGE_KEY, SAVED_MODE, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { ARROW, EDITOR, group, MENU, openSession, paintedKeys, savedProfiles, PLANTED_PROFILES, PLANTED_OFF, MODE_STORAGE_KEY, SAVED_MODE, openEditorOn } from './color-by-digit-fixtures.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
@@ -95,7 +95,7 @@ describe(`the paint editor with Each digit's nine groups at ${DESKTOP.width} px`
   let context, p
   const heights = () => p.evaluate(() => ({ dialog: document.querySelector('.dialog').getBoundingClientRect().bottom, window: window.innerHeight }))
   before(async () => {
-    const saved = { ...SEEDED_OFF, ...savedProfiles({ profiles: [{ name: 'Each digit', groups: EACH_DIGIT }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Off }
+    const saved = { ...PLANTED_OFF, ...savedProfiles({ profiles: [{ name: 'Each digit', groups: EACH_DIGIT }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Off }
     ;({ context, p } = await openSession(browser(), script, { saved }))
     await openEditorOn(p)
   })
@@ -125,12 +125,12 @@ describe(`the paint editor with Each digit's nine groups at ${DESKTOP.width} px`
 })
 
 // The second profile has the longest name allowed, in the widest letter, so the menu must fit it.
-const LONG = { ...SEED, profiles: [SEED.profiles[0], { ...SEED.profiles[1], name: 'W'.repeat(24) }] }
+const LONG = { ...PLANTED_PROFILES, profiles: [PLANTED_PROFILES.profiles[0], { ...PLANTED_PROFILES.profiles[1], name: 'W'.repeat(24) }] }
 for (const [sync, state] of [['synced', LONG], ['unsynced', { ...LONG, digitActive: 1 }]]) {
   describe(`the profile menu, ${sync}, at ${DESKTOP.width} px`, { concurrency: false }, () => {
     let context, p
     before(async () => {
-      ;({ context, p } = await openSession(browser(), script, { saved: { ...SEEDED_OFF, ...savedProfiles(state) } }))
+      ;({ context, p } = await openSession(browser(), script, { saved: { ...PLANTED_OFF, ...savedProfiles(state) } }))
       await p.click(ARROW)
       await p.locator(MENU).waitFor({ state: 'visible' })
     })

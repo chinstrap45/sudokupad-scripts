@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, SEED, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, menuTicksOn, tickMenuOn, tools as pageTools } from './color-by-digit-fixtures.mjs'
+import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, menuTicksOn, tickMenuOn, tools as pageTools } from './color-by-digit-fixtures.mjs'
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
@@ -14,7 +14,7 @@ const FOUR = [group('1', ['1', '2']), group('3', ['3', '4']), group('5', ['5', '
 const SIX = ['1', '2', '3', '5', '7', '9'].map((key, i) => group(key, [String(i)]))
 // Four profiles of two to six groups, to show the icon with two, three and more than three groups: Odd/Even active.
 const FOUR_PROFILES = {
-  profiles: [...SEED.profiles, { name: 'Four', groups: FOUR }, { name: 'Six', groups: SIX }],
+  profiles: [...PLANTED_PROFILES.profiles, { name: 'Four', groups: FOUR }, { name: 'Six', groups: SIX }],
   active: 0
 }
 
@@ -399,7 +399,7 @@ describe('the menu\'s Cell and Digit ticks, injected after Start Puzzle', { conc
   const savedMode = () => savedModeOn(p)
 
   before(async () => {
-    ({ context, p, errors } = await openProfiles(savedOff(savedProfiles(SEED))))
+    ({ context, p, errors } = await openProfiles(savedOff(savedProfiles(PLANTED_PROFILES))))
     t = tools(p)
   })
   after(async () => { await context.close() })
@@ -447,7 +447,7 @@ describe('the menu\'s ticks with a separate digit profile, injected after Start 
   let context, p, errors
 
   before(async () => {
-    ({ context, p, errors } = await openProfiles(savedOff(savedProfiles({ ...SEED, digitActive: 1 }))))
+    ({ context, p, errors } = await openProfiles(savedOff(savedProfiles({ ...PLANTED_PROFILES, digitActive: 1 }))))
   })
   after(async () => { await context.close() })
 
@@ -472,7 +472,7 @@ describe('the menu on a touch screen, injected after Start Puzzle', { concurrenc
   let context, p, errors, t, cdp
 
   before(async () => {
-    ({ context, p, errors } = await openProfiles(savedOff(savedProfiles(SEED)), { hasTouch: true }))
+    ({ context, p, errors } = await openProfiles(savedOff(savedProfiles(PLANTED_PROFILES)), { hasTouch: true }))
     t = tools(p)
     cdp = await context.newCDPSession(p)
   })
@@ -483,7 +483,7 @@ describe('the menu on a touch screen, injected after Start Puzzle', { concurrenc
     await t.menu().waitFor({ state: 'visible' })
     await p.locator(`${MENU} [data-act=pick]`).filter({ hasText: 'Low/5/High' }).tap()
     await t.menu().waitFor({ state: 'detached' })
-    assert.equal((await settle(t.getState, { ...SEED, active: 1 })).active, 1)
+    assert.equal((await settle(t.getState, { ...PLANTED_PROFILES, active: 1 })).active, 1)
   })
 
   it('a hold on the button opens the menu and colors nothing', async () => {
@@ -807,7 +807,7 @@ describe('opening the editor and saving with no edit, injected after Start Puzzl
   it('every preload comes back unchanged, in its order, with the active profile kept', async () => {
     await openEditorOn(p)
     await closeDialogWith(p, 'Save', EDITOR)
-    // The raw saved value, not the state read through the envelope: a no-edit Save writes nothing, so the value stays exactly as seeded
+    // The raw saved value, not the state read through the envelope: a no-edit Save writes nothing, so the value stays exactly as planted
     // (bare, with no `{ v, data }` envelope). A Save that rewrote the profiles would wrap them and fail this.
     const raw = () => p.evaluate((key) => Framework.getData(key), PROFILES_KEY)
     assert.deepEqual(await settle(raw, PRELOAD_PROFILES), PRELOAD_PROFILES)

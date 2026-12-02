@@ -1,9 +1,8 @@
-// The snippet runs ahead of the script's own startup check and puts the internal back after it, so SudokuPad's own code still runs.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUTTON, coloredCountOn, EDITOR, GIVEN_COUNT, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, savedProfiles, SEEDED_OFF, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { BUTTON, coloredCountOn, EDITOR, GIVEN_COUNT, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, savedProfiles, PLANTED_OFF, openEditorOn } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
-import { scriptSource, useBrowser } from '../session.mjs'
+import { missingBefore, scriptSource, useBrowser } from '../session.mjs'
 import { collectWarnings } from '../page.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
@@ -14,13 +13,6 @@ const DIGIT_STYLE = 'color-by-digit-digits'
 
 const browser = useBrowser()
 
-const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
-  const owner = ${owner}
-  const original = owner.${name}
-  owner[${JSON.stringify(name)}] = undefined
-  Framework.getApp().then(() => { owner[${JSON.stringify(name)}] = original })
-});\n`
-
 const CASES = [
   {
     internal: 'app.act',
@@ -28,7 +20,7 @@ const CASES = [
     name: 'act',
     off: 'cell coloring',
     // Off with Cell and Digit ticked, so one press turns on both.
-    saved: { ...SEEDED_OFF, [MODE_STORAGE_KEY]: { on: false, cell: true, digit: true } },
+    saved: { ...PLANTED_OFF, [MODE_STORAGE_KEY]: { on: false, cell: true, digit: true } },
     buttonExpected: true,
     // Cell coloring is off, so Both colors no cell; the button still presses, digits take their colors, and the editor opens.
     works: async (p) => {

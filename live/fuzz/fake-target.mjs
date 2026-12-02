@@ -121,7 +121,7 @@ export function fakeTargets ({ plantEscapeError = false, withNote = true, whiten
       noteColorPreset: rec('noteColorPreset'),
       noteDialogFromMenu: rec('noteDialogFromMenu'),
       penDialogFromSettingsButton: rec('penDialogFromSettingsButton'),
-      penShowBoxes: rec('penShowBoxes'),
+      penSliderBoxes: rec('penSliderBoxes'),
       penSwatchEdit: rec('penSwatchEdit')
     }
     const target = {

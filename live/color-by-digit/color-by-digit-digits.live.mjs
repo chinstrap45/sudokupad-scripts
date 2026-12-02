@@ -2,11 +2,12 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { allFillsOn, ARROW, chipLookOn, coloredCountOn, DEFAULT_FILL, GIVENS, givensColoredOn, labelOn, MENU, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, group, openSession, paletteColorOn, modeTo, pressTo, savedProfiles, shadeReaders, styleOn, watch, reloadSession } from './color-by-digit-fixtures.mjs'
-import { selectCell, undoDepth } from '../board.mjs'
+import { enter, markMode, selectCell, undoDepth } from '../board.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { PUZZLE_URL } from '../page.mjs'
 import { settle } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
+import { decode } from '../pixels.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
 const { shadeOf, shadeOn } = shadeReaders(createRequire(import.meta.url)('../../color-by-digit.user.js'))
@@ -18,7 +19,7 @@ const CONFLICT_RED = 'rgb(179, 58, 58)'
 // The active profile: 1 to 5 on palette key 4, 8 and 9 on key 6; 0, 6 and 7 in no group, so they keep SudokuPad's color.
 const SPLIT = [group('4', ['1', '2', '3', '4', '5']), group('6', ['8', '9'])]
 const GROUPED_GIVENS = [...GIVENS].filter((d) => SPLIT.some((g) => g.digits.includes(d))).length
-const SEEDED_DIGIT = { ...savedProfiles({ profiles: [{ name: 'Split', groups: SPLIT }, { name: 'Odd/Even', groups: ODD_EVEN }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Digit }
+const PLANTED_DIGIT = { ...savedProfiles({ profiles: [{ name: 'Split', groups: SPLIT }, { name: 'Odd/Even', groups: ODD_EVEN }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Digit }
 // How far from a mark's box, in screen pixels, a circle may sit and still be that mark's circle. This
 // tells which circle belongs to which mark; INK_TOLERANCE is what judges the centring.
 const NEAR = 6
@@ -94,37 +95,27 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
     const probeStyle = await p.addStyleTag({ content: INK_PROBE_CSS })
     let shown, hidden
     try {
-      shown = (await p.screenshot({ clip })).toString('base64')
+      shown = await p.screenshot({ clip })
       await read(() => document.querySelector('[data-ink-probe]').removeAttribute('data-ink-probe'))
-      hidden = (await p.screenshot({ clip })).toString('base64')
+      hidden = await p.screenshot({ clip })
     } finally {
       await read(() => document.querySelectorAll('[data-ink-probe]').forEach((e) => e.removeAttribute('data-ink-probe')))
       await probeStyle.evaluate((e) => e.remove())
     }
-    const ink = await decoder.evaluate(async ([a, b, fraction]) => {
-      const pixels = async (base64) => {
-        const bitmap = await window.createImageBitmap(await (await fetch('data:image/png;base64,' + base64)).blob())
-        const ctx = new window.OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
-        ctx.drawImage(bitmap, 0, 0)
-        return ctx.getImageData(0, 0, bitmap.width, bitmap.height)
-      }
-      const [one, two] = [await pixels(a), await pixels(b)]
-      const diff = []
-      for (let i = 0; i < one.data.length; i += 4) diff.push(Math.max(...[0, 1, 2].map((k) => Math.abs(one.data[i + k] - two.data[i + k]))))
-      const top = Math.max(...diff)
-      const inked = diff.map((d, i) => [d, i]).filter(([d]) => d >= fraction * top).map(([, i]) => [i % one.width, Math.floor(i / one.width)])
-      const xs = inked.map(([x]) => x)
-      const ys = inked.map(([, y]) => y)
-      return { top, left: Math.min(...xs), right: Math.max(...xs) + 1, up: Math.min(...ys), down: Math.max(...ys) + 1 }
-    }, [shown, hidden, INK_FRACTION])
+    const [one, two] = [await decode(decoder, shown), await decode(decoder, hidden)]
+    const diff = []
+    for (let i = 0; i < one.data.length; i += 4) diff.push(Math.max(...[0, 1, 2].map((k) => Math.abs(one.data[i + k] - two.data[i + k]))))
+    const top = Math.max(...diff)
+    const inked = diff.map((d, i) => [d, i]).filter(([d]) => d >= INK_FRACTION * top).map(([, i]) => [i % one.width, Math.floor(i / one.width)])
+    const xs = inked.map(([x]) => x)
+    const ys = inked.map(([, y]) => y)
+    const ink = { top, left: Math.min(...xs), right: Math.max(...xs) + 1, up: Math.min(...ys), down: Math.max(...ys) + 1 }
     assert.ok(ink.top > 0, `${place} ${digit}: the screenshots with and without the mark are identical`)
     const cx = clip.x + (ink.left + ink.right) / 2
     const cy = clip.y + (ink.up + ink.down) / 2
     return drawn.map((c) => ({ dx: c.cx - cx, dy: c.cy - cy })).sort((m, n) => Math.hypot(m.dx, m.dy) - Math.hypot(n.dx, n.dy))[0]
   }
 
-  const enter = async (r, c, digit) => { await selectCell(p, r, c); await p.keyboard.press(digit) }
-  const markMode = async (id, fn) => { await p.click(id); try { await fn() } finally { await p.click('#control-normal') } }
   const undo = () => p.click('#control-undo')
   const redo = () => p.click('#control-redo')
   const pickProfile = async (index) => {
@@ -134,7 +125,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   }
 
   before(async () => {
-    ;({ context, p, errors } = await openSession(browser(), script, { saved: SEEDED_DIGIT }))
+    ;({ context, p, errors } = await openSession(browser(), script, { saved: PLANTED_DIGIT }))
     // A blank page decodes the screenshots: the board's page may refuse a `data:` fetch.
     decoder = await context.newPage()
     await p.locator(STYLE).waitFor({ state: 'attached' })
@@ -153,13 +144,13 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   })
 
   it('an entered digit of a group shows its group\'s shade, and in Digit no cell is colored', async () => {
-    await enter(0, 2, '4')
+    await enter(p, 0, 2, '4')
     assert.deepEqual(await settle(allFills('entered', '4'), [SHADE[4]]), [SHADE[4]])
     assert.deepEqual(await watch(coloredCount), [0])
   })
 
   it('an entered digit in no group keeps SudokuPad\'s color', async () => {
-    await enter(0, 3, '6')
+    await enter(p, 0, 3, '6')
     assert.deepEqual(await settle(allFills('entered', '6'), [DEFAULT_FILL]), [DEFAULT_FILL])
     await undo()
   })
@@ -170,8 +161,8 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
 
   it('corner marks and centre marks take their group\'s shade; a digit in no group keeps SudokuPad\'s color', async () => {
     // Cells chosen so none of these marks conflicts with a given: (0,5) takes 8 and 6, (1,6) takes 8 and 7.
-    await markMode('#control-corner', async () => { await enter(0, 5, '8'); await enter(0, 5, '6') })
-    await markMode('#control-centre', async () => { await enter(1, 6, '8'); await enter(1, 6, '7') })
+    await markMode(p, '#control-corner', async () => { await enter(p, 0, 5, '8'); await enter(p, 0, 5, '6') })
+    await markMode(p, '#control-centre', async () => { await enter(p, 1, 6, '8'); await enter(p, 1, 6, '7') })
     assert.deepEqual(await settle(allFills('corner', '8'), [SHADE[6]]), [SHADE[6]])
     assert.deepEqual(await settle(allFills('centre', '8'), [SHADE[6]]), [SHADE[6]])
     assert.deepEqual(await settle(allFills('corner', '6'), [DEFAULT_FILL]), [DEFAULT_FILL])
@@ -179,8 +170,8 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   })
 
   it('conflicting marks keep their shade and get a red circle beside them', async () => {
-    await markMode('#control-corner', async () => { await enter(0, 5, '5') })
-    await markMode('#control-centre', async () => { await enter(1, 6, '5') })
+    await markMode(p, '#control-corner', async () => { await enter(p, 0, 5, '5') })
+    await markMode(p, '#control-centre', async () => { await enter(p, 1, 6, '5') })
     // 5 conflicts with the given 5 in row 1, so both marks are in the conflict state.
     for (const place of ['corner', 'centre']) {
       assert.deepEqual(await settle(allFills(place, '5', true), [SHADE[4]]), [SHADE[4]], place)
@@ -208,11 +199,11 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
     let entered = 0
     try {
       // 5 and 3 each conflict with the same digit given in row 1.
-      await markMode('#control-corner', async () => { await enter(0, 7, '5'); entered++ })
+      await markMode(p, '#control-corner', async () => { await enter(p, 0, 7, '5'); entered++ })
       assert.deepEqual(await settle(state, { all: base + 1, untagged: 1 }), { all: base + 1, untagged: 1 })
       await tagDrawn()
       await watchWrites()
-      await markMode('#control-corner', async () => { await enter(0, 8, '3'); entered++ })
+      await markMode(p, '#control-corner', async () => { await enter(p, 0, 8, '3'); entered++ })
       assert.deepEqual(await settle(state, { all: base + 2, untagged: 1 }), { all: base + 2, untagged: 1 })
       assert.equal(await writes(), 0, 'a circle already drawn had an attribute written')
     } finally {
@@ -227,8 +218,8 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
     let entries = 0
     try {
       for (const [digit, [row, cornerColumn, centreColumn]] of Object.entries(CONFLICT_CELLS)) {
-        await markMode('#control-corner', async () => { await enter(row, cornerColumn, digit); entries++ })
-        await markMode('#control-centre', async () => { await enter(row, centreColumn, digit); entries++ })
+        await markMode(p, '#control-corner', async () => { await enter(p, row, cornerColumn, digit); entries++ })
+        await markMode(p, '#control-centre', async () => { await enter(p, row, centreColumn, digit); entries++ })
       }
       // No deselect here: it is an undo step of its own, so the undos below would stop one short.
       for (const place of ['corner', 'centre']) {
@@ -300,7 +291,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   it('a mark that does not conflict has no circle, and a corner mark entering and leaving the conflict state, through undo and redo, gets and loses its circle', async () => {
     assert.deepEqual(await circleState('corner', '8')(), { marks: 0, withCircle: 0, extra: 0 })
     // (0,6) is in row 1 with the given 5.
-    await markMode('#control-corner', async () => { await enter(0, 6, '5') })
+    await markMode(p, '#control-corner', async () => { await enter(p, 0, 6, '5') })
     assert.deepEqual(await settle(circleState('corner', '5'), circled(2)), circled(2))
     await undo()
     assert.deepEqual(await settle(circleState('corner', '5'), circled(1)), circled(1))
@@ -327,9 +318,9 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
 
   // (8,2) takes a 1 mark with no conflict; a 1 entered at (8,0), in the same row, puts it in conflict.
   it('a circle goes when SudokuPad clears a conflict and the mark stays, and returns with it', async () => {
-    await markMode('#control-corner', async () => { await enter(8, 2, '1') })
+    await markMode(p, '#control-corner', async () => { await enter(p, 8, 2, '1') })
     assert.deepEqual(await settle(circleState('corner', '1'), circled(0)), circled(0))
-    await enter(8, 0, '1')
+    await enter(p, 8, 0, '1')
     assert.deepEqual(await settle(circleState('corner', '1'), circled(1)), circled(1))
     await p.keyboard.press('Delete')
     assert.deepEqual(await settle(circleState('corner', '1'), circled(0)), circled(0))
@@ -343,7 +334,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
 
   // (0,5) holds corner 8, 6 and 5; a corner 7 there conflicts with the given 7 in row 1, and 7 is in no group.
   it('a conflicting mark of a digit in no group keeps SudokuPad\'s red fill and still gets the circle', async () => {
-    await markMode('#control-corner', async () => { await enter(0, 5, '7') })
+    await markMode(p, '#control-corner', async () => { await enter(p, 0, 5, '7') })
     assert.deepEqual(await settle(circleState('corner', '7'), circled(1)), circled(1))
     assert.deepEqual(await allFills('corner', '7', true)(), [CONFLICT_RED])
     await undo()
@@ -354,7 +345,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   // redo; this checks that it still encodes the moves. Playback is live/attacks-replay.live.mjs's.
   it('SudokuPad\'s own undo and replay are unaffected: the replay still encodes the moves and tracks undo', async () => {
     const replay = () => read(() => Framework.app.getReplay())
-    await markMode('#control-corner', async () => { await enter(0, 6, '5') })
+    await markMode(p, '#control-corner', async () => { await enter(p, 0, 6, '5') })
     try {
       const recorded = await replay()
       assert.match(recorded, /^\{"type":"clzw"/)
@@ -372,7 +363,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
 
   it('undo, redo and a changed digit keep the shades right', async () => {
     const count = (digit) => async () => (await fills('entered', digit)).length
-    await enter(0, 8, '4')
+    await enter(p, 0, 8, '4')
     assert.deepEqual(await settle(allFills('entered', '4'), [SHADE[4]]), [SHADE[4]])
     assert.equal(await settle(count('4'), 2), 2)
     await undo()
@@ -380,7 +371,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
     await redo()
     assert.equal(await settle(count('4'), 2), 2)
     assert.deepEqual(await settle(allFills('entered', '4'), [SHADE[4]]), [SHADE[4]])
-    await enter(0, 8, '9')
+    await enter(p, 0, 8, '9')
     assert.deepEqual(await settle(allFills('entered', '9'), [SHADE[6]]), [SHADE[6]])
     assert.equal(await settle(count('4'), 1), 1)
   })
@@ -433,10 +424,10 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
       await loadInPlace(p, undefined, { source: PUZZLE_URL.replace(/^https?:\/\/[^/]+\//, '') })
       // The old givens are gone once the new board is drawn.
       await p.waitForFunction(() => document.querySelectorAll('#cell-givens text:not([data-old-board])').length > 0)
-      await enter(0, 3, '4')
+      await enter(p, 0, 3, '4')
       assert.deepEqual(await settle(allFills('entered', '4'), [SHADE[4]]), [SHADE[4]])
       assert.equal(await p.locator(STYLE).count(), 1)
-      await markMode('#control-corner', async () => { await enter(0, 7, '5') })
+      await markMode(p, '#control-corner', async () => { await enter(p, 0, 7, '5') })
       // The corner 5 at (0,5) survived the rebuild, so two conflicting corner 5s each have a circle.
       assert.deepEqual(await settle(circleState('corner', '5'), circled(2)), circled(2))
       assert.equal(await p.locator(CIRCLES).count(), 1)
@@ -505,7 +496,7 @@ describe('digit colors from the palette the page shows, injected after Start Puz
   let context, p, errors
 
   before(async () => {
-    ;({ context, p, errors } = await openSession(browser(), script, { saved: SEEDED_DIGIT }))
+    ;({ context, p, errors } = await openSession(browser(), script, { saved: PLANTED_DIGIT }))
     await p.evaluate((pink) => {
       const palette = JSON.parse(JSON.stringify(Framework.app.tools.colour.palette))
       palette.colors['4'] = pink

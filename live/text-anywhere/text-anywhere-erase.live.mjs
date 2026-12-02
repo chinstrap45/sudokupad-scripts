@@ -4,6 +4,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { CLEAR_BUTTON, DIALOG, DIGIT_BUTTON, NOT_NOTES, TEXT_BOX } from './text-anywhere-fixtures.mjs'
 import { clickUntil, settle, SETTLE_MS, stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
+import { menuPrevented } from '../input.mjs'
 import { gridPoint, mouseDrag, typeText } from '../board.mjs'
 
 // Two notes, in cells from the grid's top left: the upper one reads 15 and the lower one 20.
@@ -35,14 +36,9 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
   }
   const rightDrag = (points) => mouseDrag(p, points, { button: 'right' })
   // A right click at r5c5's middle: whether its contextmenu event ended prevented, and the cells selected after it.
-  // The listener is added last, so it runs after every listener the page and the script added.
-  const rightClick = async () => {
-    await read(() => {
-      window.__menuPrevented = []
-      window.addEventListener('contextmenu', (e) => window.__menuPrevented.push(e.defaultPrevented), { once: true })
-    })
-    await p.mouse.click(...await gridPoint(p, [4.5, 4.5]), { button: 'right' })
-    return { prevented: await read(() => window.__menuPrevented), selected: await read(() => Framework.app.puzzle.selectedCells.length) }
+  const rightClickMiddle = async () => {
+    const prevented = await menuPrevented(p, await gridPoint(p, [4.5, 4.5]))
+    return { prevented, selected: await read(() => Framework.app.puzzle.selectedCells.length) }
   }
   const openClear = async () => {
     await p.click(CLEAR_BUTTON)
@@ -77,7 +73,7 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
     const readStock = async (page) => {
       p = page
       await p.evaluate(() => Framework.app.deselect())
-      stockRightClick = await rightClick()
+      stockRightClick = await rightClickMiddle()
       await watchPrevented(MIDDLE_EVENTS, MIDDLE)
       await middleClick([8.5, 1.5])
       stockMiddleClick = await prevented()
@@ -196,7 +192,7 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
     await p.mouse.click(...await gridPoint(p, LOWER_AT))
     await p.keyboard.press('Escape')
     await p.mouse.click(...await gridPoint(p, LOWER_AT))
-    assert.equal(await read(() => document.querySelectorAll('#text-anywhere-layer .text-anywhere-selected').length), 1, 'the note is selected')
+    assert.equal(await p.locator(textAnywhere.SELECTED).count(), 1, 'the note is selected')
     await p.mouse.move(...await gridPoint(p, LOWER_AT))
     await p.mouse.down({ button: 'right' })
     await p.mouse.move(...await gridPoint(p, [5.5, 4.5]), { steps: 4 })
@@ -236,14 +232,14 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
   it('with Text Anywhere current a right click on the board opens no context menu and selects no cell', async () => {
     await pickTextAnywhere()
     await p.evaluate(() => Framework.app.deselect())
-    assert.deepEqual(await rightClick(), { prevented: [true], selected: 0 })
+    assert.deepEqual(await rightClickMiddle(), { prevented: [true], selected: 0 })
   })
 
   it('with another tool current a right click behaves as it does without the script', async () => {
     await pickDigit()
     await p.evaluate(() => Framework.app.deselect())
     assert.deepEqual(stockRightClick.prevented, [false], 'the page itself leaves the menu alone')
-    assert.deepEqual(await rightClick(), stockRightClick)
+    assert.deepEqual(await rightClickMiddle(), stockRightClick)
   })
 
   const MIDDLE = 1

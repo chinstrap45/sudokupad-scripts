@@ -7,13 +7,11 @@ import { useBrowser } from '../session.mjs'
 import { gridPoint, typeText } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
-const { TEXTS, TEXT_BOX } = textAnywhere
+const { HANDLES, SELECTION, TEXT_BOX, TEXTS } = textAnywhere
 // How long the outline and handles stay hidden after the last nudge: the script's CHROME_BACK_MS, which it does not export, named here once on purpose,
 // so a change to the script's value fails the check instead of moving it along.
 const CHROME_BACK_MS = 300
 const { HIT_MARGIN_PX, WINDOW_PAD_PX } = createRequire(import.meta.url)('../../text-anywhere.user.js')
-const SELECTION = '#text-anywhere-layer .text-anywhere-selection'
-const HANDLES = '#text-anywhere-layer .text-anywhere-resize'
 const WINDOW = { width: 1200, height: 900 }
 const NEAR_PX = 0.6
 // A note's box is checked by hand at these distances from its edge: inside the margin and past it.

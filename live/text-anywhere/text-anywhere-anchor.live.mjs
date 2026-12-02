@@ -43,7 +43,6 @@ describe('Text Anywhere\'s open note', { concurrency: false }, () => {
     probe.remove()
     return value
   }, [color, property])
-  const penColor = (n) => p.evaluate((i) => window.getComputedStyle(document.documentElement).getPropertyValue(`--puzzle-pencolor-${i}`).trim(), n)
   // The caret color the note declares: its computed caret-color is the text color when none is declared, so the declaration is read.
   const caretColor = async () => resolved(await p.locator(TEXT_BOX).evaluate((e) => e.style.caretColor))
   const selectionTint = () => p.locator(TEXT_BOX).evaluate((e) => window.getComputedStyle(e, '::selection').backgroundColor)
@@ -122,19 +121,19 @@ describe('Text Anywhere\'s open note', { concurrency: false }, () => {
     await p.click(key(GREEN))
     await p.mouse.click(...await gridPoint(p, SPOT))
     await p.keyboard.type('ab')
-    assert.equal(await caretColor(), await resolved(await penColor(GREEN)))
+    assert.equal(await caretColor(), await resolved(await textAnywhere.penColor(p, GREEN)))
     await p.click(key(RED))
-    assert.equal(await caretColor(), await resolved(await penColor(RED)))
-    assert.notEqual(await resolved(await penColor(RED)), await resolved(await penColor(GREEN)))
+    assert.equal(await caretColor(), await resolved(await textAnywhere.penColor(p, RED)))
+    assert.notEqual(await resolved(await textAnywhere.penColor(p, RED)), await resolved(await textAnywhere.penColor(p, GREEN)))
     await p.locator(TEXT_BOX).focus()
     await p.keyboard.press('Control+A')
-    assert.equal(await selectionTint(), await tinted(await penColor(RED)), 'a selection made after the recolor is tinted in the new color')
+    assert.equal(await selectionTint(), await tinted(await textAnywhere.penColor(p, RED)), 'a selection made after the recolor is tinted in the new color')
   })
 
   it('selected text is tinted in the note\'s color at low opacity, and the rule takes the halo off it', async () => {
     await p.locator(TEXT_BOX).focus()
     await p.keyboard.press('Control+A')
-    assert.equal(await selectionTint(), await tinted(await penColor(RED)))
+    assert.equal(await selectionTint(), await tinted(await textAnywhere.penColor(p, RED)))
     // A selection's computed text-shadow reads none whatever the rule says, so the rule itself is read.
     const shadows = await p.evaluate(() => [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule.selectorText?.includes('.text-anywhere-textbox::selection')).map((rule) => rule.style.textShadow))
     assert.deepEqual(shadows, ['none'])

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { captureConsoleErrors, restartPuzzle } from '../page.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
 import { settle } from '../settle.mjs'
-import { ARROW, buttonPoint, coloredCountOn, deleteProfileRow, dragProfileRow, EDITOR, group, labelOn, MENU, ODD_EVEN, openSession, paintedKeys, PROFILE_ROWS, PROFILES_KEY, MODE_KEY, pressTo, ROW_CORNER, SEED, typeProfileName, wrongCountOn, reloadSession, openEditorOn } from './color-by-digit-fixtures.mjs'
-import { selectCell, undoDepth } from '../board.mjs'
+import { ARROW, buttonPoint, coloredCountOn, deleteProfileRow, dragProfileRow, EDITOR, group, labelOn, MENU, ODD_EVEN, openSession, paintedKeys, PROFILE_ROWS, PROFILES_KEY, MODE_KEY, pressTo, ROW_CORNER, PLANTED_PROFILES, typeProfileName, wrongCountOn, reloadSession, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { enter, undoDepth } from '../board.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
@@ -33,11 +33,6 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
   const rowNames = () => p.$$eval(PROFILE_ROWS, (rows) => rows.map((r) => r.getAttribute('aria-label')))
   const pulldownNames = () => p.$$eval(`${EDITOR} select[data-role=cell-profile] option`, (es) => es.map((e) => e.textContent))
   const wrongCount = (groups) => wrongCountOn(p, groups)
-  // A given ignores the key.
-  const enter = async (r, c, key) => {
-    await selectCell(p, r, c)
-    await p.keyboard.press(key)
-  }
   // SudokuPad keeps a digit and its color as separate undo steps, so it takes a few.
   const undoUntilGone = async (col) => {
     for (let i = 0; i < 6 && (await valuesInRow())[col] !== ''; i++) {
@@ -61,8 +56,8 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
   })
 
   it('attack 42: press the button on and off, ten clicks with no pause', async () => {
-    await enter(ROW, 0, '3')
-    await enter(ROW, 1, '4')
+    await enter(p, ROW, 0, '3')
+    await enter(p, ROW, 1, '4')
     assert.equal(await label(), 'Cell', 'the presses start at Cell')
     // Every handled press saves the mode once; ten presses land where they started, so the saves are what show a dropped one.
     await read((key) => {
@@ -82,8 +77,8 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
   })
 
   it('attack 43: enter digits, change the mode, then undo across the mode change', async () => {
-    await enter(ROW, 0, '3')
-    await enter(ROW, 1, '4')
+    await enter(p, ROW, 0, '3')
+    await enter(p, ROW, 1, '4')
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0)
     assert.notEqual(await coloredCount(), 0, 'Cell colors the board')
     await pressTo(p, 'Off')
@@ -108,7 +103,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
 
   it('attack 44: enter, delete and overwrite digits across a whole row with no pause', async () => {
     const pass = async (keys) => {
-      for (let c = 0; c < 9; c++) if (keys[c]) await enter(ROW, c, keys[c])
+      for (let c = 0; c < 9; c++) if (keys[c]) await enter(p, ROW, c, keys[c])
     }
     await pass('123456789')
     await pass('987654321')
@@ -123,8 +118,8 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
   })
 
   it('attack 45: open the profiles menu, pick a profile, then undo', async () => {
-    await enter(ROW, 0, '3')
-    await enter(ROW, 1, '4')
+    await enter(p, ROW, 0, '3')
+    await enter(p, ROW, 1, '4')
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0)
     await p.click(ARROW)
     await p.locator(MENU).waitFor({ state: 'visible' })
@@ -136,7 +131,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the undo brings the old profile\'s colors back')
     assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', '4'], 'and takes no digit')
     assert.equal(await activeName(), 'Odd/Even', 'the pick is undone')
-    await enter(ROW, 2, '7')
+    await enter(p, ROW, 2, '7')
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the next digit takes the old profile\'s color')
     await undoUntilGone(1)
     assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', ''], 'undo takes the last digit and not the first')
@@ -209,7 +204,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
   })
 
   it('attack 47: with the editor open, restart the puzzle; with it open, reload', async () => {
-    await enter(ROW, 0, '3')
+    await enter(p, ROW, 0, '3')
     await openEditorOn(p)
     await p.click(NEW_PROFILE)
     await restartPuzzle(p)
@@ -217,21 +212,21 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
     assert.deepEqual((await valuesInRow()).slice(0, 2), ['', ''], 'the restart emptied the board')
     assert.deepEqual(await rowNames(), ['Odd/Even', 'Low/5/High', 'Odd/Even copy'], 'the draft is as it was')
     await closeEditor('Cancel')
-    assert.deepEqual((await getState()).profiles.map((x) => x.name), SEED.profiles.map((x) => x.name), 'Cancel after the restart saves nothing')
+    assert.deepEqual((await getState()).profiles.map((x) => x.name), PLANTED_PROFILES.profiles.map((x) => x.name), 'Cancel after the restart saves nothing')
     await openEditorOn(p)
     await p.click(NEW_PROFILE)
     await reloadSession(p, script)
     assert.equal(await label(), 'Cell')
-    assert.deepEqual((await getState()).profiles.map((x) => x.name), SEED.profiles.map((x) => x.name), 'the draft was never saved')
+    assert.deepEqual((await getState()).profiles.map((x) => x.name), PLANTED_PROFILES.profiles.map((x) => x.name), 'the draft was never saved')
     await openEditorOn(p)
-    assert.deepEqual(await rowNames(), SEED.profiles.map((x) => x.name), 'the saved profiles open as they were')
+    assert.deepEqual(await rowNames(), PLANTED_PROFILES.profiles.map((x) => x.name), 'the saved profiles open as they were')
     await closeEditor('Cancel')
   })
 
   it('attack 48: paint every digit to one color, then to none', async () => {
     const painted = () => paintedKeys(p)
-    await enter(ROW, 0, '3')
-    await enter(ROW, 1, '4')
+    await enter(p, ROW, 0, '3')
+    await enter(p, ROW, 1, '4')
     await openEditorOn(p)
     const swatch = editor().locator('button[data-role=swatch]:not([data-empty])').nth(4)
     const key = await swatch.getAttribute('data-key')

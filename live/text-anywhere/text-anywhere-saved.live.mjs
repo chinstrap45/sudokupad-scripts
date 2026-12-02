@@ -153,7 +153,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await undo()
     assert.deepEqual(await settle(texts, ['15', '20']), ['15', '20'])
     assert.deepEqual(await p.locator(`${textAnywhere.TEXTS}.text-anywhere-selected`).allTextContents(), ['15', '20'])
-    assert.equal(await p.locator('#text-anywhere-layer .text-anywhere-selection').count(), 2, 'an outline for each')
+    assert.equal(await p.locator(textAnywhere.SELECTION).count(), 2, 'an outline for each')
   })
 
   // SudokuPad's first Undo after a Restart loads the history back, ending in the Restart's clears; the second undoes them.

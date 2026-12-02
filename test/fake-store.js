@@ -21,4 +21,7 @@ function quietly (run) {
   }
 }
 
-module.exports = { fakeStore, quietly }
+// What a browser throws when its storage is full.
+const quotaError = () => Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' })
+
+module.exports = { quotaError, fakeStore, quietly }

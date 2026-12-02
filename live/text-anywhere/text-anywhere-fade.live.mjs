@@ -4,9 +4,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 
-const { FRAME_KEY, TEXTS, pickTextAnywhere } = textAnywhere
-const SELECTION = '#text-anywhere-layer .text-anywhere-selection'
-const HANDLE = '#text-anywhere-layer .text-anywhere-resize'
+const { FRAME_KEY, HANDLES, pickTextAnywhere, SELECTION, TEXTS } = textAnywhere
 const ITEMS = [
   { kind: 'text', color: 1, size: 20, opacity: 40, bg: true, text: 'boxed', at: [96, 96] },
   { kind: 'text', color: 4, size: 20, opacity: 40, text: 'bare', at: [288, 96] },
@@ -54,8 +52,8 @@ describe('Text Anywhere\'s Opacity fades the whole note', { concurrency: false }
     await p.mouse.click(...await gridPoint(p, [1.5, 1.5]))
     assert.equal(await p.locator(SELECTION).count(), 1, 'one selection outline')
     assert.equal(await drawnOpacity(SELECTION), 1)
-    assert.equal(await p.locator(HANDLE).count(), 4)
-    assert.equal(await drawnOpacity(HANDLE), 1)
+    assert.equal(await p.locator(HANDLES).count(), 4)
+    assert.equal(await drawnOpacity(HANDLES), 1)
     const { note, outline } = await p.evaluate(([notes, selection]) => {
       const box = (e) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom } }
       return { note: box([...document.querySelectorAll(notes)].find((e) => e.textContent === 'boxed')), outline: box(document.querySelector(selection)) }

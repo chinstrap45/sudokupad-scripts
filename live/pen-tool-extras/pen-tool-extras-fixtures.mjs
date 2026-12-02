@@ -1,11 +1,13 @@
+/* global Framework */
 // Pen Tool Extras' live fixtures: the script, its stylesheet's selector, and the helpers that open SudokuPad with it, reload it and
 // turn on and open the pen tool, and the readers every suite shares: `tools` (the page's pen readers), `effectiveOpacities` (what shows
-// of a mark's opacity) and `drawnWidth` (a stroke's width as drawn, scale included). Not a check itself, so `live/**/*.live.mjs` skips it.
+// of a mark's opacity) and `drawnWidth` (a stroke's width as drawn, scale included), with the cycle suites' press points and reads and the backing
+// rectangle for screenshots. Not a check itself, so `live/**/*.live.mjs` skips it.
 
 import { createRequire } from 'node:module'
 import { scaleOf } from '../page.mjs'
 import { openWith, reloadWith, scriptSource } from '../session.mjs'
-import { openPenTool, PAGE_BUTTON } from '../pen.mjs'
+import { openPenTool, PAGE_BUTTON, penDrawnCount, penValuesAt } from '../pen.mjs'
 import { EXTRAS_EDITOR, PEN_TOOL_EXTRAS_STYLE } from '../scripts.mjs'
 
 export const SCRIPT_FILE = 'pen-tool-extras.user.js'
@@ -60,3 +62,26 @@ export const effectiveOpacities = (page, selector) => page.evaluate((sel) => [..
 
 // The width a stroke shows on screen: its stroke width times its computed `transform`'s scale.
 export const drawnWidth = ({ strokeWidth, transform }) => Math.round(parseFloat(strokeWidth) * scaleOf(transform) * 1e4) / 1e4
+
+// The page points of the edge right of cell (4, 4) and of the grid corner at its top left, both read off cell (3, 3) counted from 0; the corner is stored on cell (2, 2).
+export const edgeRight = (page) => page.evaluate(() => {
+  const e = Framework.app.puzzle.cells.find((x) => x.row === 3 && x.col === 3).elem.getBoundingClientRect()
+  return [e.x + e.width - 2, e.y + e.height / 2]
+})
+export const innerCorner = (page) => page.evaluate(() => {
+  const e = Framework.app.puzzle.cells.find((x) => x.row === 3 && x.col === 3).elem.getBoundingClientRect()
+  return [e.x, e.y]
+})
+
+// The pen values cell `[row, col]` holds, with the number of pen marks drawn on the board.
+export const shown = async (page, cell) => ({ held: await penValuesAt(page, ...cell), drawn: await penDrawnCount(page) })
+
+// Puts a rectangle filled `fill` under the pen layer, until `unback`: the page behind the board is transparent in a screenshot, so a stroke drawn
+// under 1 opacity would read black over it.
+export const back = (page, fill) => page.evaluate((color) => {
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+  rect.id = 'live-backing'
+  for (const [name, value] of [['x', -100], ['y', -100], ['width', 1000], ['height', 1000], ['fill', color]]) rect.setAttribute(name, value)
+  document.querySelector('#cell-pen').before(rect)
+}, fill)
+export const unback = (page) => page.evaluate(() => document.getElementById('live-backing')?.remove())

@@ -6,10 +6,7 @@ import { useBrowser } from '../session.mjs'
 import { clickAt, finishNote, gridPoint, mouseDrag, typeText } from '../board.mjs'
 import { slideTo } from '../slider.mjs'
 
-const { BACKGROUND_BUTTON, CLEAR_BUTTON, COLOR_KEY, DIALOG, DIGIT_BUTTON, KEYPAD, TEXT_BOX, TEXTS, WIDTH_KEY } = textAnywhere
-const SELECTED = '#text-anywhere-layer .text-anywhere-selected'
-const RECTANGLE = '#text-anywhere-layer .text-anywhere-selection-rectangle'
-const OUTLINES = '#text-anywhere-layer .text-anywhere-selection'
+const { BACKGROUND_BUTTON, CLEAR_BUTTON, COLOR_KEY, DIALOG, DIGIT_BUTTON, KEYPAD, SELECTION, SELECTION_RECTANGLE, TEXT_BOX, TEXTS, WIDTH_KEY } = textAnywhere
 // In cells from the grid's top left: three notes the rectangle from CORNER to FAR_CORNER covers, a fourth outside it, and empty space.
 const NOTES = { A: [1.5, 1.5], B: [1.5, 3.5], C: [3.5, 2.5], D: [7.5, 7.5] }
 const CORNER = [0.6, 0.6]
@@ -29,12 +26,8 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
   let context, p, errors, savedNote
 
   const saved = () => textAnywhere.saved(p)
-  const selectedTexts = () => p.evaluate((selector) => [...document.querySelectorAll(selector)].map((e) => e.textContent).sort(), SELECTED)
-  // A press on the note that starts at cell spot `at` lands in its middle, and a drag keeps the offset between that and the spot.
-  const noteAt = async (at) => textAnywhere.middleAt(p, await gridPoint(p, at))
-  const clickNote = async (at) => p.mouse.click(...await noteAt(at))
   const dragNote = async (from, to) => {
-    const [x, y] = await noteAt(from)
+    const [x, y] = await textAnywhere.noteAt(p, from)
     const [startX, startY] = await gridPoint(p, from)
     const [toX, toY] = await gridPoint(p, to)
     await p.mouse.move(x, y)
@@ -52,7 +45,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
   }
   const selectThree = async (moved = false) => {
     await mouseDrag(p, moved ? [shifted(CORNER), shifted(FAR_CORNER)] : [CORNER, [3, 3], FAR_CORNER])
-    assert.deepEqual(await selectedTexts(), ['A', 'B', 'C'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C'])
   }
   const markedColor = () => p.evaluate((keypad) => document.querySelector(`${keypad} button.digit.current`)?.dataset.key ?? null, KEYPAD)
   const backgroundPressed = () => p.locator(BACKGROUND_BUTTON).getAttribute('aria-pressed')
@@ -70,11 +63,11 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
 
   it('a click on a note selects it without opening the text box, and a double-click opens it', async () => {
     await clickAt(p, NOTES.A)
-    assert.deepEqual(await selectedTexts(), ['A'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A'])
     assert.equal(await p.locator(TEXT_BOX).count(), 0, 'no text box opened')
     await textAnywhere.reopen(p, await gridPoint(p, NOTES.B))
     assert.equal(await p.locator(TEXT_BOX).textContent(), 'B', 'the double-click opened the note')
-    assert.deepEqual(await selectedTexts(), [], 'opening the note ended the selection its first click made')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'opening the note ended the selection its first click made')
     await finishNote(p)
     assert.equal(await p.locator(TEXT_BOX).count(), 0)
   })
@@ -82,11 +75,11 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
   it('a click on empty space with a selection only ends it, and starts no note; Escape ends it too', async () => {
     await clickAt(p, NOTES.A)
     await clickAt(p, EMPTY)
-    assert.deepEqual(await selectedTexts(), [])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [])
     assert.equal(await p.locator(TEXT_BOX).count(), 0, 'no text box opened')
     await clickAt(p, NOTES.A)
     await finishNote(p)
-    assert.deepEqual(await selectedTexts(), [])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [])
     assert.deepEqual(await textAnywhere.texts(p), ['A', 'B', 'C', 'D'])
   })
 
@@ -94,36 +87,36 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     await p.mouse.move(...await gridPoint(p, CORNER))
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, FAR_CORNER), { steps: 8 })
-    assert.equal(await p.locator(OUTLINES).count(), 3, 'A, B and C are outlined before the release')
-    assert.deepEqual(await selectedTexts(), [], 'none is selected until the release')
+    assert.equal(await p.locator(SELECTION).count(), 3, 'A, B and C are outlined before the release')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'none is selected until the release')
     await p.mouse.move(...await gridPoint(p, [0.2, 0.2]), { steps: 4 })
-    assert.equal(await p.locator(OUTLINES).count(), 0, 'shrinking the rectangle off the notes drops the outlines')
+    assert.equal(await p.locator(SELECTION).count(), 0, 'shrinking the rectangle off the notes drops the outlines')
     await p.mouse.up()
-    assert.deepEqual(await selectedTexts(), [])
-    assert.equal(await p.locator(OUTLINES).count(), 0)
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [])
+    assert.equal(await p.locator(SELECTION).count(), 0)
   })
 
   it('a rectangle dragged without Shift outlines only what its release selects, not the selection before it; with Shift it outlines both', async () => {
     await clickAt(p, NOTES.D)
-    assert.deepEqual(await selectedTexts(), ['D'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['D'])
     await p.mouse.move(...await gridPoint(p, CORNER))
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, FAR_CORNER), { steps: 8 })
-    assert.equal(await p.locator(OUTLINES).count(), 3, 'A, B and C are outlined, D is not')
+    assert.equal(await p.locator(SELECTION).count(), 3, 'A, B and C are outlined, D is not')
     await p.mouse.up()
-    assert.deepEqual(await selectedTexts(), ['A', 'B', 'C'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C'])
     await clickAt(p, NOTES.D)
     await p.keyboard.down('Shift')
     try {
       await p.mouse.move(...await gridPoint(p, CORNER))
       await p.mouse.down()
       await p.mouse.move(...await gridPoint(p, FAR_CORNER), { steps: 8 })
-      assert.equal(await p.locator(OUTLINES).count(), 4, 'with Shift D stays outlined beside A, B and C')
+      assert.equal(await p.locator(SELECTION).count(), 4, 'with Shift D stays outlined beside A, B and C')
       await p.mouse.up()
     } finally {
       await p.keyboard.up('Shift')
     }
-    assert.deepEqual(await selectedTexts(), ['A', 'B', 'C', 'D'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C', 'D'])
     await p.keyboard.press('Escape')
   })
 
@@ -131,21 +124,21 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     await p.mouse.move(...await gridPoint(p, CORNER))
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, FAR_CORNER), { steps: 8 })
-    assert.equal(await p.locator(RECTANGLE).count(), 1, 'the rectangle shows during the drag')
+    assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 1, 'the rectangle shows during the drag')
     await p.mouse.up()
-    assert.equal(await p.locator(RECTANGLE).count(), 0, 'the rectangle goes on the release')
-    assert.deepEqual(await selectedTexts(), ['A', 'B', 'C'])
+    assert.equal(await p.locator(SELECTION_RECTANGLE).count(), 0, 'the rectangle goes on the release')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C'])
     await shiftClickAt(NOTES.B)
-    assert.deepEqual(await selectedTexts(), ['A', 'C'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'C'])
     await shiftClickAt(NOTES.B)
-    assert.deepEqual(await selectedTexts(), ['A', 'B', 'C'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C'])
     await p.keyboard.down('Shift')
     try {
       await mouseDrag(p, [[6.6, 6.6], [8.4, 8.4]])
     } finally {
       await p.keyboard.up('Shift')
     }
-    assert.deepEqual(await selectedTexts(), ['A', 'B', 'C', 'D'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C', 'D'])
     await finishNote(p)
   })
 
@@ -171,7 +164,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     assert.deepEqual(await Promise.all(['A', 'B', 'C', 'D'].map(async (t) => Boolean((await savedNote(t)).bg))), [true, true, true, false])
     assert.equal(await backgroundPressed(), 'true')
     await shiftClickAt(NOTES.D)
-    assert.deepEqual(await selectedTexts(), ['A', 'B', 'C', 'D'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C', 'D'])
     assert.equal(await backgroundPressed(), 'mixed')
     assert.equal(await p.locator(BACKGROUND_BUTTON).evaluate((b) => window.getComputedStyle(b).outlineStyle), 'dashed', 'the mixed state has a look of its own')
     assert.equal(await markedColor(), null)
@@ -193,7 +186,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
       assert.equal(Math.abs(moved[0] - MOVE_BY[1] * CELL) <= NEAR_UNITS && Math.abs(moved[1] - MOVE_BY[0] * CELL) <= NEAR_UNITS, true, `${t} moved by ${moved}`)
     }
     assert.deepEqual(after.D, before.D, 'the unselected note stayed')
-    assert.deepEqual(await selectedTexts(), ['A', 'B', 'C'], 'the moved notes stay selected')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C'], 'the moved notes stay selected')
     await reload()
     assert.deepEqual(await settle(at, after), after)
   })
@@ -202,7 +195,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     await selectThree(true)
     const before = (await savedNote('D')).at
     await dragNote(NOTES.D, [NOTES.D[0], NOTES.D[1] - 1])
-    assert.deepEqual(await selectedTexts(), ['D'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['D'])
     const after = (await savedNote('D')).at
     assert.equal(Math.abs(after[0] - (before[0] - CELL)) <= NEAR_UNITS, true, `D moved from ${before} to ${after}`)
   })
@@ -210,8 +203,8 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
   it('Delete deletes only the selected notes, and Clear all with a selection deletes only it, with no question', async () => {
     await reload()
     const texts = () => textAnywhere.texts(p)
-    await clickNote([NOTES.D[0], NOTES.D[1] - 1])
-    assert.deepEqual(await selectedTexts(), ['D'])
+    await textAnywhere.clickNote(p, [NOTES.D[0], NOTES.D[1] - 1])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['D'])
     await p.keyboard.press('Delete')
     assert.deepEqual((await texts()).sort(), ['A', 'B', 'C', 'E'])
     assert.equal(await savedNote('D'), undefined)
@@ -242,9 +235,9 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     await clickAt(p, EMPTY)
     await shiftClickAt(F)
     await shiftClickAt(G)
-    assert.deepEqual(await selectedTexts(), ['E', 'F', 'G'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['E', 'F', 'G'])
     await clickAt(p, F, { button: 'right' })
-    assert.deepEqual(await selectedTexts(), ['E', 'G'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['E', 'G'])
     await p.click(`${KEYPAD} button[data-key="2"]`)
     assert.deepEqual(await Promise.all(['E', 'G'].map(async (t) => (await savedNote(t)).color)), [2, 2])
     // G is dragged to the window's left edge; E, five cells to its left, would go off the window.
@@ -255,12 +248,12 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     await p.mouse.up()
     const middles = await p.evaluate((selector) => [...document.querySelectorAll(selector)].map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }), TEXTS)
     for (const [x, my] of middles) assert.equal(x >= 0 && my >= 0 && x <= 1200 && my <= 900, true, `a note's middle is at ${x}, ${my}`)
-    assert.deepEqual(await selectedTexts(), ['E', 'G'])
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['E', 'G'])
     await p.click(DIGIT_BUTTON)
     await textAnywhere.pickTextAnywhere(p)
-    assert.deepEqual(await selectedTexts(), [], 'leaving the tool ended the selection')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [], 'leaving the tool ended the selection')
     await p.mouse.click(...middles[0])
-    assert.equal(await selectedTexts().then((t) => t.length), 1)
+    assert.equal(await textAnywhere.selectedTexts(p).then((t) => t.length), 1)
     await p.keyboard.press('Backspace')
     assert.equal(await textAnywhere.texts(p).then((t) => t.length), 1, 'Backspace deleted the selected note')
   })

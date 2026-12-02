@@ -4,6 +4,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { actButton, closeDialogWith, dialogButton, savedValue, STATUS } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { typeText } from '../board.mjs'
+import { decode } from '../pixels.mjs'
 
 const { OUTLINE_KEY, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR, TEXT_BOX } = textAnywhere
 const PICKS = `${EDITOR} button[data-role="outline-pick"]`
@@ -160,43 +161,34 @@ async function ringCheck (p, shadow, radius) {
       document.body.append(overlay)
       return { x: 0, y: 0, width: 600, height: 250 }
     }, style)
-    return (await p.screenshot({ clip: box })).toString('base64')
+    return p.screenshot({ clip: box })
   }
   const letters = await shot('color: #000;')
   const ring = await shot(`color: transparent; text-shadow: ${shadow.replace(/rgba?\([^)]*\)/g, '#000')};`)
   await p.evaluate(() => document.getElementById('ring-check').remove())
-  return p.evaluate(async ([lettersPng, ringPng, r]) => {
-    const pixels = async (base64) => {
-      const bitmap = await window.createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
-      const canvas = new window.OffscreenCanvas(bitmap.width, bitmap.height)
-      const context = canvas.getContext('2d')
-      context.drawImage(bitmap, 0, 0)
-      return context.getImageData(0, 0, bitmap.width, bitmap.height)
-    }
-    const [lettersData, ringData] = await Promise.all([pixels(lettersPng), pixels(ringPng)])
-    const { width, height } = lettersData
-    const dark = (data, x, y) => data.data[(y * width + x) * 4] < 160
-    const reach = Math.ceil(r) + 3
-    const nearest = (x, y) => {
-      let best = Infinity
-      for (let dy = -reach; dy <= reach; dy++) {
-        for (let dx = -reach; dx <= reach; dx++) {
-          const [nx, ny] = [x + dx, y + dy]
-          if (nx >= 0 && ny >= 0 && nx < width && ny < height && dark(lettersData, nx, ny)) best = Math.min(best, Math.hypot(dx, dy))
-        }
-      }
-      return best
-    }
-    let beyond = 0
-    let reached = 0
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (!dark(ringData, x, y)) continue
-        const distance = nearest(x, y)
-        if (distance > r + 1.5) beyond++
-        if (distance >= r * 0.7) reached++
+  const [lettersData, ringData] = [await decode(p, letters), await decode(p, ring)]
+  const { width, height } = lettersData
+  const dark = (data, x, y) => data.data[(y * width + x) * 4] < 160
+  const reach = Math.ceil(radius) + 3
+  const nearest = (x, y) => {
+    let best = Infinity
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        const [nx, ny] = [x + dx, y + dy]
+        if (nx >= 0 && ny >= 0 && nx < width && ny < height && dark(lettersData, nx, ny)) best = Math.min(best, Math.hypot(dx, dy))
       }
     }
-    return { beyond, reached }
-  }, [letters, ring, radius])
+    return best
+  }
+  let beyond = 0
+  let reached = 0
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!dark(ringData, x, y)) continue
+      const distance = nearest(x, y)
+      if (distance > radius + 1.5) beyond++
+      if (distance >= radius * 0.7) reached++
+    }
+  }
+  return { beyond, reached }
 }

@@ -3,12 +3,10 @@
 // the corner arrow's menu and how it closes, the 2 sides and 4 sides chips, More settings, and a failure in the menu that costs the button only.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectWarnings } from '../page.mjs'
-import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { BUTTON, DIALOG, expectedLabels, GROUP_ID, LABELS, MENU, openMenu, readLabels, SETTING_KEYS as KEYS, sidesOf, SUDOKUPAD_LABELS } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, expectedLabels, FILE, GROUP_ID, MENU, open, openMenu, readLabels, savedKeys, sidesOf, SUDOKUPAD_LABELS, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
-const FILE = 'adjustable-grid-labels.user.js'
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
 const browser = useBrowser()
 
@@ -17,23 +15,12 @@ const sidesSettle = (p, want) => settle(async () => sidesOf(await readLabels(p))
 const TWO_SIDES_VIEW_BOX = [-64, -64, 656, 656]
 const chip = (p, count) => p.locator(`${MENU} [data-sides="${count}"]`)
 const viewBox = (p) => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox').split(' ').map(Number))
-const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), KEYS)
 
 describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
   let context, p, errors
 
-  beforeEach(async () => {
-    ;({ context, p, errors } = await openWith(browser(), [FILE]))
-    await p.locator(LABELS).first().waitFor({ state: 'attached' })
-    await p.locator(BUTTON).waitFor({ state: 'visible' })
-  })
-  afterEach(async () => {
-    try {
-      assert.deepEqual(errors, [], 'no page error or skip line')
-    } finally {
-      await context?.close()
-    }
-  })
+  beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  afterEach(() => closeClean({ context, errors }))
 
   it('is in SudokuPad\'s bottom row and lit while the labels show', async () => {
     assert.equal(await p.locator(`.controls-aux ${BUTTON}`).count(), 1)
@@ -142,12 +129,11 @@ describe('Adjustable Grid Labels with a failing menu', () => {
   it('turns the button off with a skip line, and the labels still draw', async () => {
     const skip = /^adjustable-grid-labels: button skipped because SudokuPad changed:/
     const code = scriptSource(FILE).replace('function drawMenu (menu) {', 'function drawMenu (menu) {\n    throw new Error(\'planted\')')
-    const warned = []
-    const { context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+    const { context, p, errors, oneSkip } = await withPlant(browser(), code, skip)
     try {
       await p.locator(BUTTON).waitFor({ state: 'visible' })
       await p.locator(`${BUTTON} [data-role="menu"]`).click()
-      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      await oneSkip()
       assert.deepEqual(errors, [])
       assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
     } finally {
@@ -158,17 +144,12 @@ describe('Adjustable Grid Labels with a failing menu', () => {
 
 describe('Adjustable Grid Labels with a failing button', () => {
   const skip = /^adjustable-grid-labels: button skipped because SudokuPad changed:/
-  const withPlant = async (find, plant) => {
-    const code = scriptSource(FILE).replace(find, `${find}\n    ${plant}`)
-    const warned = []
-    const opened = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
-    return { ...opened, warned }
-  }
+  const planted = (find, plant) => scriptSource(FILE).replace(find, `${find}\n    ${plant}`)
 
   it('a throw while installing takes the button away with a skip line, and the labels still draw', async () => {
-    const { context, p, errors, warned } = await withPlant('function installButton () {', 'throw new Error(\'planted\')')
+    const { context, p, errors, oneSkip } = await withPlant(browser(), planted('function installButton () {', 'throw new Error(\'planted\')'), skip)
     try {
-      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      await oneSkip()
       assert.equal(await p.locator(BUTTON).count(), 0)
       assert.deepEqual(errors, [])
       assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
@@ -178,9 +159,9 @@ describe('Adjustable Grid Labels with a failing button', () => {
   })
 
   it('a throw while the button shows the labels\' state takes the button away, and the labels still draw', async () => {
-    const { context, p, errors, warned } = await withPlant('const showButtonState = () => {', 'throw new Error(\'planted\')')
+    const { context, p, errors, oneSkip } = await withPlant(browser(), planted('const showButtonState = () => {', 'throw new Error(\'planted\')'), skip)
     try {
-      assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
+      await oneSkip()
       assert.deepEqual(errors, [])
       assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
     } finally {

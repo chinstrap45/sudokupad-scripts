@@ -1,12 +1,12 @@
 // #389.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUTTON, MODE_STORAGE_KEY, savedModeOf, SEED, openSession, savedProfiles } from './color-by-digit-fixtures.mjs'
+import { BUTTON, MODE_STORAGE_KEY, savedModeOf, PLANTED_PROFILES, openSession, savedProfiles } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
-const APART = { profiles: SEED.profiles, active: 1, digitActive: 0 }
+const APART = { profiles: PLANTED_PROFILES.profiles, active: 1, digitActive: 0 }
 
 const browser = useBrowser()
 

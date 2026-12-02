@@ -61,6 +61,16 @@ const inject = async (p, scripts = [SCRIPT_FILE]) => {
 }
 
 // The rules pane as it lays out now, in visual px, with its computed font in px.
+// What text is under the rules pane's top-left content corner: its offset in its node, whether that node is the pane itself (a break between
+// blank lines) and whether it is inside the pane at all.
+const topOffset = (p) => p.evaluate(() => {
+  const rules = document.querySelector('.puzzle-rules')
+  const r = rules.getBoundingClientRect()
+  const style = window.getComputedStyle(rules)
+  const at = document.caretPositionFromPoint(r.left + parseFloat(style.paddingLeft) + 2, r.top + rules.clientTop + parseFloat(style.paddingTop) + 2)
+  return { offset: at.offset, onPane: at.offsetNode === rules, inPane: rules.contains(at.offsetNode) }
+})
+
 const pane = (p) => p.evaluate(() => {
   const rules = document.querySelector('.puzzle-rules')
   const r = rules.getBoundingClientRect()
@@ -917,25 +927,24 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
 
   it('keep the line at the top at the top after a resize', async () => {
     // The text offset of the line under the pane's top-left content corner; the width holds across both windows, so the lines break alike and the offset holds to a character or two. A pixel offset kept instead drifts a whole line (about 90).
-    const topOffset = () => p.evaluate(() => {
-      const rules = document.querySelector('.puzzle-rules')
-      const r = rules.getBoundingClientRect()
-      const style = window.getComputedStyle(rules)
-      const at = document.caretPositionFromPoint(r.left + parseFloat(style.paddingLeft) + 2, r.top + rules.clientTop + parseFloat(style.paddingTop) + 2)
-      return at.offset
-    })
     // A line and a half down: the probe lands in the middle of a line, not on the border of two.
     const { lineHeight } = await lineStats(p)
     await p.evaluate((lh) => {
       const rules = document.querySelector('.puzzle-rules')
       rules.scrollTop = Math.round((rules.scrollHeight - rules.clientHeight) * 0.4 / lh) * lh + lh / 2
     }, lineHeight)
-    const heldAt = await topOffset()
+    // The offset alone, once the probe's text node is shown to be the pane's.
+    const offsetNow = async () => {
+      const at = await topOffset(p)
+      assert.equal(at.inPane, true, 'the top of the pane is on the pane\'s own text')
+      return at.offset
+    }
+    const heldAt = await offsetNow()
     assert.equal(heldAt > 500, true, `scrolled to text offset ${heldAt}`)
     // Read once the offset has held through the window's trailing refit.
     const refitTo = async (viewport) => {
       await p.setViewportSize(viewport)
-      return stable(topOffset)
+      return stable(offsetNow)
     }
     const smaller = await refitTo(SMALLER)
     assert.equal(Math.abs(smaller - heldAt) <= 10, true, `smaller window: text offset ${smaller}, the top line was at ${heldAt}`)
@@ -959,13 +968,10 @@ describe('rules with blank lines (SudokuPad sets each newline as a break)', { co
   after(async () => { await context.close() })
 
   it('keep the blank line at the top at the top after resizes', async () => {
-    const topIndex = () => p.evaluate(() => {
-      const rules = document.querySelector('.puzzle-rules')
-      const r = rules.getBoundingClientRect()
-      const style = window.getComputedStyle(rules)
-      const at = document.caretPositionFromPoint(r.left + parseFloat(style.paddingLeft) + 2, r.top + rules.clientTop + parseFloat(style.paddingTop) + 2)
-      return { inRules: at.offsetNode === rules, offset: at.offset }
-    })
+    const topIndex = async () => {
+      const { onPane, offset } = await topOffset(p)
+      return { inRules: onPane, offset }
+    }
     assert.equal((await pane(p)).scrolls, true, 'the blank lines scroll')
     await p.evaluate(() => {
       const rules = document.querySelector('.puzzle-rules')
@@ -1240,7 +1246,7 @@ describe('the pane takes the page\'s spare height without SudokuPad shrinking th
 describe('sizing kept per puzzle', { concurrency: false }, () => {
   const sizingKey = (p) => p.evaluate(() => 'AutoRulesResizer_sizing_' + String(Framework.app.puzzle.puzzleId || window.location.href))
   const savedSizing = async (p) => p.evaluate((key) => Framework.getData(key), await sizingKey(p))
-  const seedSizing = (value) => async (p) => {
+  const plantSizing = (value) => async (p) => {
     const key = await sizingKey(p)
     await p.evaluate(([key, value]) => Framework.setData(key, value), [key, value])
   }
@@ -1277,7 +1283,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.equal(await settle(() => fontPx(plain.p), plain.font + 1), plain.font + 1, 'f+')
       const saved = await savedSizing(plain.p)
       assert.equal(saved.data.nudgePx, 1, 'the font offset is saved')
-      const again = await startedFont(seedSizing(saved))
+      const again = await startedFont(plantSizing(saved))
       try {
         assert.equal(again.font, plain.font + 1, 'the reloaded puzzle keeps its font offset')
         assert.deepEqual(again.errors, [])
@@ -1299,7 +1305,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       const moved = await controlsMoved(plain.p)
       const saved = await savedSizing(plain.p)
       assert.equal(saved.data.box.w > 0 && saved.data.box.h > 0, true, `a drag up and left is saved: ${JSON.stringify(saved)}`)
-      const again = await startedFont(seedSizing(saved))
+      const again = await startedFont(plantSizing(saved))
       try {
         assert.deepEqual(geometry(await stable(() => pane(again.p))), geometry(dragged))
         assert.equal(await controlsMoved(again.p), moved)
@@ -1319,7 +1325,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   // own click handler still runs. Before #980 the step saved the last fit's smaller sizing over the saved one.
   it('an f+ while the fit bails saves nothing over the saved sizing', async () => {
     const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
-    const opened = await startedFont(seedSizing(saved), RULES)
+    const opened = await startedFont(plantSizing(saved), RULES)
     try {
       await stable(() => pane(opened.p))
       await hoverPane(opened.p)
@@ -1338,7 +1344,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
 
   it('a fit that applies less of a saved sizing than was saved leaves the saved sizing as it was', async () => {
     const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
-    const opened = await startedFont(seedSizing(saved), RULES)
+    const opened = await startedFont(plantSizing(saved), RULES)
     try {
       const now = await stable(() => pane(opened.p))
       assert.equal(now.left >= Math.floor(await boardRight(opened.p)), true, `the drag stopped at the board: pane left ${now.left}`)
@@ -1373,7 +1379,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   it('an unreadable saved sizing is kept aside and the puzzle starts at the default', async () => {
     const plain = await startedFont(null)
     const bad = { v: 0, data: { nudgePx: 'big' } }
-    const opened = await startedFont(seedSizing(bad))
+    const opened = await startedFont(plantSizing(bad))
     try {
       assert.equal(opened.font, plain.font)
       const key = await sizingKey(opened.p)

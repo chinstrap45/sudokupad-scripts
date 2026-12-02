@@ -19,12 +19,12 @@ export const GIVEN_COUNT = [...GIVENS].filter((d) => d !== '0').length
 // The group builder, the Odd/Even groups and the button's label readers are the shared record's (`live/scripts.mjs`); the suites take them from here.
 export { group, labelOn, modeLabel, ODD_EVEN }
 
-// Low/5/High as installs before #953 saved it (keys 1, 5, 9): the seeded and legacy profiles.
+// Low/5/High as installs before #953 saved it (keys 1, 5, 9): the planted and legacy profiles.
 export const LOW_FIVE_HIGH = [group('1', ['0', '1', '2', '3', '4']), group('5', ['5']), group('9', ['6', '7', '8', '9'])]
 // Low/5/High as a fresh install preloads it since #953 (keys 6, 5, q).
 export const PRELOADED_LOW_FIVE_HIGH = [group('6', ['0', '1', '2', '3', '4']), group('5', ['5']), group('q', ['6', '7', '8', '9'])]
 
-export const SEED = { profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }, { name: 'Low/5/High', groups: LOW_FIVE_HIGH }], active: 0 }
+export const PLANTED_PROFILES = { profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }, { name: 'Low/5/High', groups: LOW_FIVE_HIGH }], active: 0 }
 
 // The keys the script saves under, and the ones Framework.setData stores them at (the site's own prefix in front).
 const storedAt = (key) => `svencodes_${key}`
@@ -33,7 +33,7 @@ export const PROFILES_STORAGE_KEY = storedAt(PROFILES_KEY)
 export const LEGACY_STORAGE_KEY = storedAt('ColorByDigit_groups')
 export const ADDED_PRELOADS_STORAGE_KEY = storedAt('ColorByDigit_addedPreloads')
 const ADDED_EACH_DIGIT_STORAGE_KEY = storedAt('ColorByDigit_addedEachDigit')
-// Saved profiles with the one-time adds (Entropic and Modular, then Each digit) already done, so a test sees exactly the profiles it seeded.
+// Saved profiles with the one-time adds (Entropic and Modular, then Each digit) already done, so a test sees exactly the profiles it planted.
 export const savedProfiles = (state) => ({ [PROFILES_STORAGE_KEY]: state, [ADDED_PRELOADS_STORAGE_KEY]: true, [ADDED_EACH_DIGIT_STORAGE_KEY]: true })
 // The mode: coloring on or off, and the Cell and Digit ticks.
 export const MODE_KEY = 'ColorByDigit_ticks'
@@ -52,8 +52,8 @@ export const MODE_WORD_KEY = 'ColorByDigit_mode'
 export const MODE_WORD_STORAGE_KEY = storedAt(MODE_WORD_KEY)
 export const AUTO_KEY = 'ColorByDigit_auto'
 export const AUTO_STORAGE_KEY = storedAt(AUTO_KEY)
-// The mode's value on an untouched board: SEED's profiles with the mode saved Off, so nothing is colored until a test says so.
-export const SEEDED_OFF = { ...savedProfiles(SEED), [MODE_STORAGE_KEY]: SAVED_MODE.Off }
+// The mode's value on an untouched board: PLANTED_PROFILES's profiles with the mode saved Off, so nothing is colored until a test says so.
+export const PLANTED_OFF = { ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Off }
 
 export const BUTTON = COLOR_BY_DIGIT_BUTTON
 export const EDITOR = COLOR_BY_DIGIT_DIALOG.editor
@@ -100,9 +100,9 @@ export async function watch (read) {
 
 // A page with `script` injected at `mode` (live/session.mjs decides when). `saved` maps a localStorage key to a JSON value, written before
 // the page's own scripts run and only while the key is absent, so a reload keeps what was saved. `force` is written every load.
-// `also` is the text of other scripts, injected after it. With neither, the page starts with SEED saved as the profiles and the mode saved Off. Returns once the script's button shows;
+// `also` is the text of other scripts, injected after it. With neither, the page starts with PLANTED_PROFILES saved as the profiles and the mode saved Off. Returns once the script's button shows;
 // a script without the button (`buttonExpected` false: SudokuPad lacks what adds it) waits for nothing of its own.
-export async function openSession (browser, script, { saved = SEEDED_OFF, force = {}, contextOptions = {}, mode = 'after-start', buttonExpected = true, seed = async () => {}, expectedSkips, also = [] } = {}) {
+export async function openSession (browser, script, { saved = PLANTED_OFF, force = {}, contextOptions = {}, mode = 'after-start', buttonExpected = true, seed = async () => {}, expectedSkips, also = [] } = {}) {
   const entries = (object) => Object.entries(object).map(([key, value]) => [key, JSON.stringify(value)])
   const opened = await openWith(browser, [script, ...also].map((code) => ({ code })), {
     contextOptions,
@@ -291,7 +291,7 @@ export async function typeProfileName (p, text) {
 }
 
 // Saves the Odd/Even profile in Cell mode before the page loads, so odd digits take one color and even digits another.
-export const seedOddEvenCells = (p) => {
-  const entries = Object.entries({ ...savedProfiles(SEED), [MODE_STORAGE_KEY]: SAVED_MODE.Cell }).map(([k, v]) => [k, JSON.stringify(v)])
+export const plantOddEvenCells = (p) => {
+  const entries = Object.entries({ ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Cell }).map(([k, v]) => [k, JSON.stringify(v)])
   return p.addInitScript((list) => list.forEach(([k, v]) => window.localStorage.setItem(k, v)), entries)
 }

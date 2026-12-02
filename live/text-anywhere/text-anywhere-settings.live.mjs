@@ -18,7 +18,7 @@ const browser = useBrowser()
 
 const open = () => textAnywhere.open(browser(), { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })
 const read = (p, fn, arg) => p.evaluate(fn, arg)
-const savedKeys = (p, keys) => read(p, (names) => Object.fromEntries(names.map((key) => [key, Framework.getData(key)])), keys)
+const savedValues = (p, keys) => read(p, (names) => Object.fromEntries(names.map((key) => [key, Framework.getData(key)])), keys)
 const saved = (p) => savedValue(p, COLORS_KEY)
 const savedColors = async (p) => { const { preset, ...colors } = await saved(p); return colors }
 const savedPreset = async (p) => (await saved(p)).preset ?? null
@@ -274,7 +274,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     await textAnywhere.reload(p)
     await pickTextAnywhere(p)
     const keys = [COLORS_KEY, ...Object.keys(changed)]
-    const before = await savedKeys(p, keys)
+    const before = await savedValues(p, keys)
     await p.click(SETTINGS_BUTTON)
     await p.locator(PRESET).selectOption('pen')
     const penColors = await dialogColors(p)
@@ -285,9 +285,9 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     assert.deepEqual(await presetShown(p), { value: 'pen', label: 'Pen colors', disabled: [] })
     for (const [role, value] of [['outline-pick', 'medium'], ['box-pick', 'page'], ['frame-pick', 'off']]) assert.equal(await p.locator(`${EDITOR} button[data-role="${role}"][data-value="${value}"]`).getAttribute('aria-pressed'), 'true', role)
     assert.equal(await p.locator(`${EDITOR} [data-role="font-choice"]`).inputValue(), 'proportional')
-    assert.deepEqual(await savedKeys(p, keys), before, 'Restore defaults saves nothing by itself')
+    assert.deepEqual(await savedValues(p, keys), before, 'Restore defaults saves nothing by itself')
     await closeDialogWith(p, 'Cancel', EDITOR)
-    assert.deepEqual(await savedKeys(p, keys), before, 'Cancel keeps the saved settings')
+    assert.deepEqual(await savedValues(p, keys), before, 'Cancel keeps the saved settings')
     assert.deepEqual([await valueOf(p, SIZE_SLIDER), await valueOf(p, OPACITY_SLIDER)], [10, 40], 'and the sliders')
     await p.click(SETTINGS_BUTTON)
     await dialogButton(p, 'Restore defaults').click()
@@ -296,7 +296,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     assert.equal(await savedPreset(p), 'pen')
     assert.deepEqual(await savedColors(p), penColors, 'the saved colors are the pen colors')
     // Each look saved at its fallback keeps no key, so a later change of default reaches it.
-    assert.deepEqual(await savedKeys(p, Object.keys(changed)), { [OUTLINE_KEY]: null, [BOX_KEY]: null, [FRAME_KEY]: null, [FONT_KEY]: null, [WIDTH_KEY]: null, [OPACITY_KEY]: null })
+    assert.deepEqual(await savedValues(p, Object.keys(changed)), { [OUTLINE_KEY]: null, [BOX_KEY]: null, [FRAME_KEY]: null, [FONT_KEY]: null, [WIDTH_KEY]: null, [OPACITY_KEY]: null })
   })
 
   describe('Size and Opacity rows', { concurrency: false }, () => {
@@ -319,7 +319,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       await slider('opacity').fill('45')
       await closeDialogWith(p, 'Save', EDITOR)
       assert.deepEqual([await valueOf(p, SIZE_SLIDER), await valueOf(p, OPACITY_SLIDER)], [9, 45])
-      assert.deepEqual(await savedKeys(p, [WIDTH_KEY, OPACITY_KEY]), { [WIDTH_KEY]: 9, [OPACITY_KEY]: 45 })
+      assert.deepEqual(await savedValues(p, [WIDTH_KEY, OPACITY_KEY]), { [WIDTH_KEY]: 9, [OPACITY_KEY]: 45 })
     })
 
     it('unticking a box and saving takes that slider out of the panel, keeps the other where it was, and keeps the choice across a reload; Cancel keeps it', async () => {
@@ -333,7 +333,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       await closeDialogWith(p, 'Save', EDITOR)
       assert.deepEqual(await panelSliders(), [0, 1])
       assert.equal(await p.locator('.text-anywhere-slider').count(), 2, 'the hidden slider leaves an empty row')
-      assert.deepEqual(await savedKeys(p, [SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY]), { [SIZE_SHOWN_KEY]: false, [OPACITY_SHOWN_KEY]: null })
+      assert.deepEqual(await savedValues(p, [SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY]), { [SIZE_SHOWN_KEY]: false, [OPACITY_SHOWN_KEY]: null })
       await textAnywhere.reload(p)
       await pickTextAnywhere(p)
       assert.deepEqual(await panelSliders(), [0, 1], 'after a reload')
@@ -362,7 +362,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       await dialogButton(p, 'Restore defaults').click()
       await closeDialogWith(p, 'Save', EDITOR)
       assert.deepEqual(await panelSliders(), [1, 1], 'Save with the restored boxes shows both')
-      assert.deepEqual(await savedKeys(p, [SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY]), { [SIZE_SHOWN_KEY]: null, [OPACITY_SHOWN_KEY]: null })
+      assert.deepEqual(await savedValues(p, [SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY]), { [SIZE_SHOWN_KEY]: null, [OPACITY_SHOWN_KEY]: null })
     })
   })
 
@@ -377,7 +377,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     assert.equal(await p.locator(`${EDITOR} button[data-role="outline-pick"][data-value="none"]`).getAttribute('aria-pressed'), 'true', 'the unsaved halo edit is still in the draft')
     assert.equal((await dialogColors(p))[3], '#102030', 'the unsaved color edit is still in the draft')
     await closeDialogWith(p, 'Save', EDITOR)
-    assert.equal((await savedKeys(p, [OUTLINE_KEY]))[OUTLINE_KEY], 'none')
+    assert.equal((await savedValues(p, [OUTLINE_KEY]))[OUTLINE_KEY], 'none')
     assert.equal((await savedColors(p))[3], '#102030')
   })
 

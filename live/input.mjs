@@ -1,4 +1,4 @@
-// Shared by the live checks: input a user gives the page that is not a mouse gesture on the board (a value set on an input, a key pressed, a hold on a button) and the middle of a box. Not a check itself, so `live/**/*.live.mjs` skips it.
+// Shared by the live checks: input a user gives the page that is not a mouse gesture on the board (a value set on an input, a key pressed, a right click's menu, a hold on a button) and the middle of a box. Not a check itself, so `live/**/*.live.mjs` skips it.
 
 // Sets the input `locator` finds to `value`, with the same `input` event a user's change fires.
 export const setInputValue = (locator, value) => locator.evaluate((el, v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })) }, value)
@@ -11,6 +11,17 @@ export async function keydownDefaults (page, key) {
   })
   await page.keyboard.press(key)
   return page.evaluate(() => window.__keydowns)
+}
+
+// Right-clicks the page point `point` and returns whether the page's next `contextmenu` was default-prevented, as an array of one.
+// The listener is added last, so it runs after every listener the page and the scripts added.
+export async function menuPrevented (page, point) {
+  await page.evaluate(() => {
+    window.__menuPrevented = []
+    window.addEventListener('contextmenu', (e) => window.__menuPrevented.push(e.defaultPrevented), { once: true })
+  })
+  await page.mouse.click(...point, { button: 'right' })
+  return page.evaluate(() => window.__menuPrevented)
 }
 
 // The middle of a box Playwright reads (`boundingBox()`), as [x, y] page pixels.
