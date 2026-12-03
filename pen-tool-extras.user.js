@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.92
+// @version      1.32.93
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.92'
+  const VERSION = '1.32.93'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -704,7 +704,10 @@
   }
 
   // SudokuPad runs a dialog button's handler on the press and removes the dialog at once, so the release lands on the grid and the pen tool takes it for a click on the cell under the button.
-  function closeDialogKeepingGrid (framework, win = window) {
+  // Its closeDialog also puts the board's `mousedown` listener back on the window while `event`, the press, is still on its way there. The board would take it for a press of its own and, with the
+  // release dropped, for a long one, which selects every cell with the digit under the pointer. SudokuPad's own buttons stop their press the same way.
+  function closeDialogKeepingGrid (framework, event, win = window) {
+    event.stopPropagation()
     framework.closeDialog()
     dropUntilPressEnds(RELEASE_EVENTS, win)
   }
@@ -729,8 +732,8 @@
       name,
       group: SETTINGS_GROUP,
       content,
-      handler: () => {
-        closeDialogKeepingGrid(framework)
+      handler: (event) => {
+        closeDialogKeepingGrid(framework, event)
         setTimeout(() => feature.run(open), 0)
       }
     }))
@@ -925,10 +928,10 @@
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
     writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId), doc)
     if (css) writeStyle(styleId, css, doc)
-    const close = () => closeDialogKeepingGrid(framework, win)
+    const close = (event) => closeDialogKeepingGrid(framework, event, win)
     // After a failed save the script's `changed()` may already read false, so a retry saves again whatever it says.
     let failed = false
-    const saveAndClose = () => {
+    const saveAndClose = (event) => {
       try {
         if (failed || changed()) feature.runInDialog(() => writeOrRestore(snapshot, save))
       } catch (error) {
@@ -937,7 +940,7 @@
         setDialogStatus(doc.getElementById(bodyId).closest('.dialog'), `Not saved: ${errorText(error)}`, { error: true })
         return
       }
-      close()
+      close(event)
     }
     const clearError = () => clearDialogError(doc.getElementById(bodyId).closest('.dialog'))
     const buttons = [

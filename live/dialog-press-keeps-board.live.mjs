@@ -1,0 +1,147 @@
+/* global Framework */
+// #1474: a press that opens or closes a script's dialog lands on the dialog, yet SudokuPad puts its own board listeners back while that press is still on.
+// Every cell but one holds the same entered digit, so a press that leaks selects them all (SudokuPad's long press and double click) or the one under the pointer.
+import { after, before, beforeEach, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { boardState, pickTool, selectCell } from './board.mjs'
+import { cellOutsideDialog, OFF_DIALOG } from './dialog-point.mjs'
+import { middleOf } from './input.mjs'
+import { penEntries } from './pen.mjs'
+import { loadInPlace, puzzleData, puzzleIdFor } from './puzzles.mjs'
+import { settingsScript, SETTINGS_SCRIPTS } from './scripts.mjs'
+import { openWith, useBrowser } from './session.mjs'
+import { animationsDone, dialogButton, openSettings } from './settings.mjs'
+import { settle } from './settle.mjs'
+
+const EMPTY = [8, 0]
+const DIGIT = '4'
+const TYPED = '7'
+// SudokuPad's long press fires 500 ms after the press it saw; nothing shows that it will not, so a check that the board stayed put waits past that.
+const LONG_PRESS_PAST_MS = 900
+
+const PRESSES = {
+  'an instant click': async (p) => { await p.mouse.down(); await p.mouse.up() },
+  'a 90 ms press': async (p) => { await p.mouse.down(); await sleep(90); await p.mouse.up() },
+  'a 700 ms press': async (p) => { await p.mouse.down(); await sleep(700); await p.mouse.up() },
+  'a double click': async (p) => {
+    for (const clickCount of [1, 2]) {
+      await p.mouse.down({ clickCount })
+      await sleep(40)
+      await p.mouse.up({ clickCount })
+      await sleep(80)
+    }
+  }
+}
+
+const browser = useBrowser()
+
+const selection = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => `r${c.row + 1}c${c.col + 1}`).join(' '))
+const digits = (p) => p.evaluate(() => Framework.app.puzzle.cells.map((c) => c.propGet('normal') || '.').join(''))
+const digitAt = (p, point) => p.evaluate(([x, y]) => {
+  const { r, c } = Framework.app.xyToRC(x, y)
+  return Framework.app.grid.getCell(r, c)?.propGet('normal')
+}, point)
+const board = async (p) => ({ selection: await selection(p), cells: await boardState(p), pen: await penEntries(p) })
+
+async function openFilled (file) {
+  const opened = await openWith(browser(), [file], {
+    afterStart: async (p) => { await loadInPlace(p, undefined, { source: await puzzleIdFor(p, puzzleData({ id: 'live-dialog-press' })) }) }
+  })
+  const { p } = opened
+  await p.locator('#control-normal').waitFor({ state: 'visible' })
+  return opened
+}
+
+async function fill (p) {
+  await p.evaluate(([digit, [row, col]]) => {
+    const { app } = Framework
+    Framework.closeDialog()
+    app.select(app.puzzle.cells)
+    app.act({ type: 'clear', arg: 'normal' })
+    app.deselect(app.grid.getCell(row, col))
+    app.act({ type: 'value', arg: digit })
+  }, [DIGIT, EMPTY])
+  await selectCell(p, ...EMPTY)
+  const want = Array.from({ length: 81 }, (_, i) => i === EMPTY[0] * 9 + EMPTY[1] ? '.' : DIGIT).join('')
+  assert.equal(await settle(() => digits(p), want), want, 'the board is filled')
+}
+
+async function pressLeavesBoard (p, point, press) {
+  const was = await board(p)
+  assert.equal(was.selection, 'r9c1')
+  await p.mouse.move(...point)
+  await press(p)
+  await settle(async () => JSON.stringify(await board(p)) !== JSON.stringify(was), true, LONG_PRESS_PAST_MS)
+  assert.deepEqual(await board(p), was)
+}
+
+const onDigit = async (p, point) => assert.equal(await digitAt(p, point), DIGIT, 'the press is over an entered digit')
+
+async function typeLandsInTheEmptyCell (p) {
+  const was = await digits(p)
+  await p.keyboard.press(TYPED)
+  const want = was.replace('.', TYPED)
+  assert.equal(await settle(() => digits(p), want), want, 'only the selected cell takes the digit')
+}
+
+async function closeWithEscape (p, editor) {
+  await p.keyboard.press('Escape')
+  await p.locator(editor).waitFor({ state: 'detached' })
+}
+
+async function entryPoint (p, entry) {
+  const group = await openSettings(p)
+  const button = group.locator('button').filter({ hasText: entry }).first()
+  await button.scrollIntoViewIfNeeded()
+  await animationsDone(button)
+  return middleOf(await button.boundingBox())
+}
+
+for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
+  describe(`${entry}: a press that opens or closes its dialog over an entered digit`, { concurrency: false }, () => {
+    let context, p, errors
+    before(async () => { ({ context, p, errors } = await openFilled(file)) })
+    after(async () => { await context?.close() })
+    beforeEach(async () => { await fill(p) })
+
+    for (const [name, press] of Object.entries(PRESSES)) {
+      it(`${name} on the settings entry opens the dialog and leaves the board and the selection`, async () => {
+        const point = await entryPoint(p, entry)
+        await onDigit(p, point)
+        await pressLeavesBoard(p, point, press)
+        assert.equal(await p.locator(editor).isVisible(), true, 'the dialog is open')
+        await closeWithEscape(p, editor)
+        await typeLandsInTheEmptyCell(p)
+      })
+
+      for (const label of ['Save', 'Cancel']) {
+        it(`${name} on ${label} closes the dialog and leaves the board and the selection`, async () => {
+          await open(p)
+          const point = middleOf(await dialogButton(p, label).boundingBox())
+          await onDigit(p, point)
+          await pressLeavesBoard(p, point, press)
+          assert.equal(await p.locator('.dialog').count(), 0, 'the dialog is closed')
+          await typeLandsInTheEmptyCell(p)
+        })
+      }
+
+      it(`${name} on the overlay, over a digit and off the board, closes the dialog and leaves the board and the selection`, async () => {
+        await open(p)
+        const point = await cellOutsideDialog(p, [[0, 0], [0, 8], [8, 8], [4, 0], [4, 8]])
+        await onDigit(p, point.slice(0, 2))
+        for (const at of [point.slice(0, 2), OFF_DIALOG]) {
+          if (await p.locator('.dialog').count() === 0) await open(p)
+          await pressLeavesBoard(p, at, press)
+          assert.equal(await p.locator('.dialog').count(), 0, 'the dialog is closed')
+        }
+        await typeLandsInTheEmptyCell(p)
+      })
+    }
+
+    it('no uncaught page errors', () => {
+      assert.deepEqual(errors, [])
+    })
+  })
+}
+void pickTool; void settingsScript

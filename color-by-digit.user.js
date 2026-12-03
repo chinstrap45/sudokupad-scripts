@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.37
+// @version      0.27.38
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.37'
+  const VERSION = '0.27.38'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -2004,7 +2004,10 @@
   }
 
   // SudokuPad runs a dialog button's handler on the press and removes the dialog at once, so the release lands on the grid and the pen tool takes it for a click on the cell under the button.
-  function closeDialogKeepingGrid (framework, win = window) {
+  // Its closeDialog also puts the board's `mousedown` listener back on the window while `event`, the press, is still on its way there. The board would take it for a press of its own and, with the
+  // release dropped, for a long one, which selects every cell with the digit under the pointer. SudokuPad's own buttons stop their press the same way.
+  function closeDialogKeepingGrid (framework, event, win = window) {
+    event.stopPropagation()
     framework.closeDialog()
     dropUntilPressEnds(RELEASE_EVENTS, win)
   }
@@ -2029,8 +2032,8 @@
       name,
       group: SETTINGS_GROUP,
       content,
-      handler: () => {
-        closeDialogKeepingGrid(framework)
+      handler: (event) => {
+        closeDialogKeepingGrid(framework, event)
         setTimeout(() => feature.run(open), 0)
       }
     }))
@@ -2225,10 +2228,10 @@
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
     writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId), doc)
     if (css) writeStyle(styleId, css, doc)
-    const close = () => closeDialogKeepingGrid(framework, win)
+    const close = (event) => closeDialogKeepingGrid(framework, event, win)
     // After a failed save the script's `changed()` may already read false, so a retry saves again whatever it says.
     let failed = false
-    const saveAndClose = () => {
+    const saveAndClose = (event) => {
       try {
         if (failed || changed()) feature.runInDialog(() => writeOrRestore(snapshot, save))
       } catch (error) {
@@ -2237,7 +2240,7 @@
         setDialogStatus(doc.getElementById(bodyId).closest('.dialog'), `Not saved: ${errorText(error)}`, { error: true })
         return
       }
-      close()
+      close(event)
     }
     const clearError = () => clearDialogError(doc.getElementById(bodyId).closest('.dialog'))
     const buttons = [
