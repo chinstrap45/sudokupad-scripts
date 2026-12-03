@@ -5,7 +5,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
+const { fakeClaimDocument } = require('./fake-press.js')
 const { loadLib } = require('./load-lib.js')
+const { SETTINGS_DIALOG_MODULES } = require('./settings-dialog-modules.js')
 const { fakeStore } = require('./fake-store.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 
@@ -16,7 +18,7 @@ const textAnywhere = script('text-anywhere.user.js')
 const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.user.js', 'color-by-digit.user.js', 'dark-page.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', 'ui-tweaks.user.js']
 
 const Framework = {}
-const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(['plain', 'sudokupad', 'write-style', 'press-end', 'settings-dialog'], ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework })
+const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(SETTINGS_DIALOG_MODULES, ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework, document: fakeClaimDocument() })
 const { editedColorSet } = loadLib(['color-math', 'oklab', 'plain', 'pen-presets', 'color-set'], ['editedColorSet'])
 const { escapeHtml } = loadLib(['plain'], ['escapeHtml'])
 

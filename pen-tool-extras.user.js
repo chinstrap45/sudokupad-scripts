@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.92
+// @version      1.32.96
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.92'
+  const VERSION = '1.32.96'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -635,7 +635,7 @@
   // Generated from lib/settings-dialog.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // A script that copies in panel as well has a second `global` naming SUDOKUPAD_PURPLE, which the linter calls a redeclaration.
-  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, RELEASE_EVENTS, dropUntilPressEnds */ // eslint-disable-line no-redeclare
+  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, RELEASE_EVENTS, dropUntilPressEnds, claimPress */ // eslint-disable-line no-redeclare
   const SETTINGS_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
@@ -703,18 +703,58 @@
     }
   }
 
-  // SudokuPad runs a dialog button's handler on the press and removes the dialog at once, so the release lands on the grid and the pen tool takes it for a click on the cell under the button.
-  function closeDialogKeepingGrid (framework, win = window) {
-    framework.closeDialog()
-    dropUntilPressEnds(RELEASE_EVENTS, win)
+  // SudokuPad's own double click, `App.DoubleInputTimeout` and `App.DoubleInputDistance`. Written out, since reading them would make the dialog need them, and a drop that is a little off harms less than no dialog.
+  const DOUBLE_PRESS_MS = 500
+  const DOUBLE_PRESS_PX = 6
+
+  // The first press of a double click takes the dialog away, so the second would land on the board, or on the dialog that opened in its place. It is dropped, its click included.
+  // Scripts whose window listeners run before this one stand down for the claim, which ends once the pointer moves away: the next press is then no double click.
+  // A panel's settings button and a menu row open the dialog on their click and close none, so nothing is dropped there: the second press lands on the new dialog's overlay and closes it, as it does on a
+  // dialog of SudokuPad's own.
+  function dropSecondPress (first, win) {
+    const releaseClaim = claimPress()
+    const near = (event) => Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) < DOUBLE_PRESS_PX
+    const stop = () => {
+      clearTimeout(timer)
+      releaseClaim()
+      win.removeEventListener('pointermove', onMove, true)
+      win.removeEventListener('pointerdown', onPress, true)
+    }
+    const onMove = (event) => { if (!near(event)) stop() }
+    const onPress = (event) => {
+      stop()
+      if (!near(event)) return
+      // A prevented `pointerdown` stops the press's `mousedown` and `mouseup`, but not its `click`.
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      dropUntilPressEnds([...RELEASE_EVENTS, 'click', 'dblclick'], win)
+    }
+    const timer = setTimeout(stop, DOUBLE_PRESS_MS)
+    win.addEventListener('pointermove', onMove, true)
+    win.addEventListener('pointerdown', onPress, true)
   }
 
-  // SudokuPad also closes a dialog on a press on its overlay, which covers the page. The grid never saw that press, so the release would mark the cell of the pointer's last position on the grid.
+  function dropReleaseAndSecondPress (press, win) {
+    dropUntilPressEnds(RELEASE_EVENTS, win)
+    dropSecondPress(press, win)
+  }
+
+  // SudokuPad runs a dialog button's handler on the press and removes the dialog at once, so the release lands on the grid and the pen tool takes it for a click on the cell under the button.
+  // Its closeDialog also puts the board's `mousedown` listener back on the window while `press` is still on its way there. The board would take it for a press of its own and, with the
+  // release dropped, for a long one, which selects every cell with the digit under the pointer. SudokuPad's own buttons stop their press the same way.
+  // There is no `press` when a `?opensetting=` link runs a settings entry (`Timer.runOpensetting`): nothing is stopped or dropped then.
+  function closeDialogKeepingGrid (framework, press, win = window) {
+    press?.stopPropagation()
+    framework.closeDialog()
+    if (press) dropReleaseAndSecondPress(press, win)
+  }
+
+  // SudokuPad also closes a dialog on a press on its overlay, which covers the page. The grid never saw that press, so the release would mark the cell of the pointer's last position on the grid, and a double click's second press would be the grid's own.
   // The listener sits on this dialog's own overlay, so it goes with the dialog and a press on any other dialog's overlay is left alone.
   // SudokuPad's `.dialog-overlay` class is the one hook: if SudokuPad renames it the catch quietly does nothing, and the live test (live/dialog-overlay-press.live.mjs) is what shows it.
-  function dropOverlayPressRelease (dialog, win = window) {
+  function keepOverlayPressOffGrid (dialog, win = window) {
     const overlay = dialog.closest?.('.dialog-overlay')
-    if (overlay) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) dropUntilPressEnds(RELEASE_EVENTS, win) })
+    if (overlay) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) dropReleaseAndSecondPress(event, win) })
   }
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
@@ -729,8 +769,8 @@
       name,
       group: SETTINGS_GROUP,
       content,
-      handler: () => {
-        closeDialogKeepingGrid(framework)
+      handler: (press) => {
+        closeDialogKeepingGrid(framework, press)
         setTimeout(() => feature.run(open), 0)
       }
     }))
@@ -925,10 +965,10 @@
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
     writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId), doc)
     if (css) writeStyle(styleId, css, doc)
-    const close = () => closeDialogKeepingGrid(framework, win)
+    const close = (press) => closeDialogKeepingGrid(framework, press, win)
     // After a failed save the script's `changed()` may already read false, so a retry saves again whatever it says.
     let failed = false
-    const saveAndClose = () => {
+    const saveAndClose = (press) => {
       try {
         if (failed || changed()) feature.runInDialog(() => writeOrRestore(snapshot, save))
       } catch (error) {
@@ -937,7 +977,7 @@
         setDialogStatus(doc.getElementById(bodyId).closest('.dialog'), `Not saved: ${errorText(error)}`, { error: true })
         return
       }
-      close()
+      close(press)
     }
     const clearError = () => clearDialogError(doc.getElementById(bodyId).closest('.dialog'))
     const buttons = [
@@ -962,7 +1002,7 @@
     if (!body) return null
     const dialog = body.closest('.dialog')
     setOffNote(dialog, off)
-    dropOverlayPressRelease(dialog, win)
+    keepOverlayPressOffGrid(dialog, win)
     // A press on a button as well as a field's input, since some scripts' controls are buttons (a swatch, a digit key).
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
     for (const type of ['input', 'click']) body.addEventListener(type, clearOnEdit)
@@ -1500,7 +1540,7 @@
   // <lib:press-claim>
   // Generated from lib/press-claim.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  // A layer that takes the next press off the grid (a menu a press only closes, edit mode) holds this marker on `<html>` while it is open.
+  // A layer that takes the next press off the grid (a menu a press only closes, edit mode) holds this marker on `<html>` while it is open, and a dialog a press has just closed holds it for a double click's second press.
   // The value counts the holders, so two open layers do not clear each other's marker, and it lives on the page so every script's copy of this module shares it.
   // A listener that would act on that press stands down while the marker is present, whatever its value.
   const PRESS_CLAIM_ATTRIBUTE = 'data-sudokupad-scripts-press-claimed'

@@ -19,6 +19,8 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
   key moves the palette page. Read from tool-color.js.
 - `docs/research/sudokupad-custom-tool.md` — A custom tool in SudokuPad (2026-11-06, #269). How `Framework.addTool` registers a
   tool and what a tool receives. Run on the page; Text Anywhere's findings.
+- `docs/research/sudokupad-dialog-press.md` — A press that closes a SudokuPad dialog reaches the board (2026-12-03, #1474). Why it selects every cell with
+  the digit under the button 500 ms later, and where a double click's second press lands.
 - `docs/research/sudokupad-dialog-slide-in.md` — SudokuPad's dialogs slide in (2026-11-07, #441). A dialog is mid-slide for 0.2 s,
   so a point read then is stale. Verdict: wait out the slide before reading.
 - `docs/research/sudokupad-killer-calculator.md` — SudokuPad's Killer Calculator (2026-11-03). How a script hooks into it. Read
