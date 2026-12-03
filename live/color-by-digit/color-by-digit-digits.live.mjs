@@ -61,10 +61,9 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   }), CIRCLES)
   const shownCircles = async () => (await circles()).filter((c) => c.shown).length
   const extraCircles = () => read(([circles, conflicting]) => document.querySelectorAll(circles + ' circle').length - document.querySelectorAll(conflicting).length, [CIRCLES, Object.values(CONFLICTING).join(',')])
-  // The middle of each conflicting mark of `digit` in `place` and the middle of every circle, both
-  // in screen pixels so the board's own transforms are the page's to apply. A mark's middle here is
-  // the middle of the box the browser reports for it: close enough to tell which circle is whose,
-  // not to judge the centring, which `inkCentring` does from pixels.
+  // The middle of each conflicting mark of `digit` in `place`, in screen pixels so the board's own
+  // transforms are the page's to apply. It is the middle of the box the browser reports: close enough
+  // to tell which circle is whose, not to judge the centring, which `inkCentring` does from pixels.
   const middles = (place, digit) => read(([sel, digit]) => {
     return [...document.querySelectorAll(sel)].filter((e) => e.dataset.val === digit).map((e) => {
       const box = e.getBoundingClientRect()
@@ -172,7 +171,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   it('conflicting marks keep their shade and get a red circle beside them', async () => {
     await markMode(p, '#control-corner', async () => { await enter(p, 0, 5, '5') })
     await markMode(p, '#control-centre', async () => { await enter(p, 1, 6, '5') })
-    // 5 conflicts with the given 5 in row 1, so both marks are in the conflict state.
+    // Both marks see the given 5 at (1,5), so both are in the conflict state.
     for (const place of ['corner', 'centre']) {
       assert.deepEqual(await settle(allFills(place, '5', true), [SHADE[4]]), [SHADE[4]], place)
       assert.deepEqual(await settle(circleState(place, '5'), circled(1)), circled(1), place)

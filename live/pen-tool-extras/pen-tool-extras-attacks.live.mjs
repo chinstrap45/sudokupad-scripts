@@ -112,7 +112,7 @@ describe('attacks on Pen Tool Extras', { concurrency: false }, () => {
   it('attack 38: change the line mode through all three mid-solve, with a line drawn after each', async () => {
     await goToPenPage(p, PAGE_ONE)
     await p.locator('.tool-pen button[data-key="1"]').click()
-    // Center lines run from cell middle to cell middle; edge lines run along the middles of cell sides.
+    // Center lines run from cell middle to cell middle; `edgeonly` snaps a drag's ends to the cell corners.
     const lines = {
       both: [[0.5, 0.5], [0.5, 2.5]],
       centeronly: [[2.5, 0.5], [2.5, 2.5]],

@@ -39,8 +39,8 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await context.close()
   })
 
-  // A line on each pen page: a row of three segments (dragged right then back left at the end of page 3, so both direction
-  // characters are stored), a branch down from the row's second point, and a line of another pen crossing it. The right
+  // A line on each pen page: a row of four segments (two dragged right, two dragged left, so page 3 stores both direction
+  // characters), a branch down from the row's second point, and a line of another pen crossing it. The right
   // click on the row removes the row and its branch and leaves the other pen's line, in one undo step.
   for (const page of [1, 2, 3]) {
     it(`page ${page}: a right click erases the whole line with its branch, leaves a crossing from another pen, and one undo brings it all back`, async () => {
@@ -52,7 +52,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       assert.equal(otherPen.length, 4)
       await selectPenOnPage(p, page, 3)
       await drag(p, [[2.5, 2.5], [2.5, 4.5]])
-      // the second half goes the other way on page 3: drawn from its right end to the left
+      // the second half is drawn from its right end to the left, which page 3 stores in the reverse character
       await drag(p, [[2.5, 6.5], [2.5, 4.5]])
       await drag(p, [[2.5, 3.5], [3.5, 3.5], [3.5, 2.5]])
       const drawn = await penEntries(p)
@@ -373,7 +373,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await openPenTool(p)
   })
 
-  // A pen drag cut short by the Corner tool's key leaves the tool's path behind; the erase that follows is not that drag, and must not be split along it.
+  // A pen drag cut short by the Centre tool's key leaves the tool's path behind; the erase that follows is not that drag, and must not be split along it.
   it('a right click erases a page 3 line after a drag was cut short by a key, with no step turned off', async () => {
     await restartPuzzle(p)
     await selectPenOnPage(p, 3, 3)

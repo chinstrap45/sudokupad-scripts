@@ -2,7 +2,7 @@
 // seed and reads what it prints; `NIGHTLY_HUNTS` of them run at once (#925), each with its own seeds. A failure files one `bug` and `needs-info` issue titled by the failing rule or error signature (the seed, the shrunk steps and the replay
 // command in the body); a failure whose title an open issue already has comments on that issue instead, and two hunts failing on one title file or comment once. After a failure that hunt starts again on a new seed
 // with the time left, so one failure cannot use the whole night; a failure's title is filed or commented on at most once a night. A run that could not start or print a verdict
-// files one "did not run" issue (one, whatever the number of hunts) and ends the night: runs already going finish, and no hunt starts another. Filing is `fileIssue` of live/watch.mjs, not a second copy.
+// files one "did not run" issue (one, whatever the number of hunts) and ends the night: runs already going finish, and no hunt starts another. Filing is `fileIssue` of live/issues.mjs.
 // At the end it prints one never-run list merged over the hunts.
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'

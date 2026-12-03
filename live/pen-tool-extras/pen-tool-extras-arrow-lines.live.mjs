@@ -62,7 +62,6 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   const reload = () => extras.reload(p)
 
   before(async () => {
-    // the script reports a drag it could not read the ways of with console.error and sends it unsplit, which no check would see
     ;({ context, p, errors } = await extras.open(browser(), { seed: captureConsoleErrors }))
     ;({ read, editor } = extras.tools(p))
     await read((keys) => keys.forEach((k) => Framework.removeData(k)), [PEN_KEY, COLORS_KEY, THICKNESS_KEY, OPACITY_KEY, ARROW_SPACING_KEY, 'ToolPen_color'])
@@ -142,7 +141,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   })
 
   it('center diagonals and edge lines (straight and diagonal) store their way too: down-right is forward, up-left is the reverse character', async () => {
-    // center diagonal e, dragged down and right, then up and left on another row
+    // center diagonal e, dragged down and right, then up and left in other columns
     await drag(p, [[0.5, 5.5], [1.5, 6.5]])
     await drag(p, [[1.5, 8.5], [0.5, 7.5]])
     assert.deepEqual(await penOf(['0,5', '0,7']), ['0,5:en', '0,7:eo'])

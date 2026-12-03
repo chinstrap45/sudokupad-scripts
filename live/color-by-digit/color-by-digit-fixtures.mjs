@@ -52,7 +52,7 @@ export const MODE_WORD_KEY = 'ColorByDigit_mode'
 export const MODE_WORD_STORAGE_KEY = storedAt(MODE_WORD_KEY)
 export const AUTO_KEY = 'ColorByDigit_auto'
 export const AUTO_STORAGE_KEY = storedAt(AUTO_KEY)
-// The mode's value on an untouched board: PLANTED_PROFILES's profiles with the mode saved Off, so nothing is colored until a test says so.
+// PLANTED_PROFILES's profiles with the mode saved Off, so nothing is colored until a test says so.
 export const PLANTED_OFF = { ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Off }
 
 export const BUTTON = COLOR_BY_DIGIT_BUTTON

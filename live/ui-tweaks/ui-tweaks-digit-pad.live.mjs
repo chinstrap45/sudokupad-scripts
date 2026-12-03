@@ -19,7 +19,6 @@ const OVERLAP_PX = 2
 
 const browser = useBrowser()
 
-// A page in `viewport` with the puzzle started and RULES shown, then `scripts` added.
 const showRules = (p) => p.evaluate((rules) => {
   Framework.app.showMetaInfoUI({ title: 'Arrows and dots', author: 'Tester', rules })
   Framework.app.resize()
@@ -32,7 +31,6 @@ async function rulesPage (viewport, scripts) {
   return opened
 }
 
-// The digit buttons' width and height, the column's scale, and the boxes of the board, the controls column and the rules pane.
 const measure = (p) => p.evaluate(() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom } }
   const digit = document.querySelector('.controls-input button.digit').getBoundingClientRect()

@@ -21,7 +21,6 @@ describe('Text Anywhere: a double click on a note opens it from any mode', { con
     await textAnywhere.forgetNotes(p)
     await textAnywhere.reloadOnTextAnywhere(p)
     await pickTool(p, 'normal')
-    // The same digit in three cells of one row, one under the note and one with no note.
     for (const at of [...SAME_DIGIT_CELLS, BARE_CELL]) {
       await clickAt(p, at)
       await p.keyboard.press('5')

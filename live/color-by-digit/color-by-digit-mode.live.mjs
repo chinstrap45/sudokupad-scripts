@@ -38,9 +38,9 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
   const getGroups = async () => { const d = savedState(await read((key) => Framework.getData(key), PROFILES_KEY)); return d.profiles[d.active].groups }
   const chooseProfile = (index) => p.selectOption(`${EDITOR} select[data-role=cell-profile]`, String(index))
   const label = () => labelOn(p)
-  // The button's chips, Odd/Even's two cells, as the mode should draw them: the cell fill and the digit color, per the ticket's table.
   const WHITE = 'rgb(255, 255, 255)'
   const BLACK = 'rgb(0, 0, 0)'
+  // Odd/Even's two chips as `mode` should draw them, each [cell fill, digit color].
   const lookOf = async (mode) => {
     const keys = ['1', '2']
     const color = await Promise.all(keys.map((key) => paletteColorOn(p, key)))

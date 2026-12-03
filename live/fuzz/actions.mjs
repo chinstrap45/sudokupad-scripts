@@ -277,7 +277,6 @@ function buildKinds () {
     }
   })
 
-  // A drag of the note whose middle is `centre`, with the left button still down.
   async function pressNote (env, centre) {
     await env.useNotes()
     await env.page.mouse.move(...centre)

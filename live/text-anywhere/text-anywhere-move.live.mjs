@@ -6,7 +6,7 @@ import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint, mouseDrag, typeText } from '../board.mjs'
 
 const { BACKGROUND_BUTTON, NOT_NOTES, TEXT_BGS, TEXT_BOX, TEXTS } = textAnywhere
-// SudokuPad's board draws a cell 64 units wide from (0, 0); a real mouse lands on whole page pixels, so positions are checked to within a unit.
+// SudokuPad's board draws a cell 64 units wide from (0, 0); a real mouse lands on whole page pixels, so positions are checked to within NEAR_UNITS.
 const CELL = 64
 const NEAR_UNITS = 1.5
 // In cells from the grid's top left: a note at r8c6, a second at r3c3 made with Background on, and a press clear of both.

@@ -1,4 +1,4 @@
-// `node live/time.mjs`: times six user-visible steps on the recorded SudokuPad and prints `{ "<metric>": <seconds> }` as JSON on stdout (#1156).
+// `node live/time.mjs`: times five user-visible steps as six metrics on the recorded SudokuPad and prints `{ "<metric>": <seconds> }` as JSON on stdout (#1156).
 // A measurement tool, not a check: `live/**/*.live.mjs` skips it, and `npm test` runs only the pure parts of it (live/time.test.mjs).
 // live/README.md § The timing script has the metrics, the baseline and who runs it.
 import { pathToFileURL } from 'node:url'

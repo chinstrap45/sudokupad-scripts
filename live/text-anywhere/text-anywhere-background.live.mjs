@@ -9,7 +9,7 @@ import { savedValue } from '../settings.mjs'
 const { BACKGROUND_BUTTON, BACKGROUND_KEY, HANDLES, TEXT_BGS, TEXT_BOX } = textAnywhere
 // Pixels a measured edge may differ from its note's: the browser rounds both to device pixels.
 const ROUNDING_PX = 1.5
-// Five spots, in cells from the grid's top left, one row apart.
+// In cells from the grid's top left.
 const SPOTS = [[0.5, 4.5], [2.5, 4.5], [4.5, 4.5], [6.5, 4.5], [8.5, 4.5]]
 
 const browser = useBrowser()

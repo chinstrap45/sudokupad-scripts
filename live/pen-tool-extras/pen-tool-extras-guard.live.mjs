@@ -72,7 +72,7 @@ const CASES = [
     breaks: `const renderPart = Framework.app.svgRenderer.renderPart
       Framework.app.svgRenderer.renderPart = function (opts) { if (opts && opts.type === 'g') throw new TypeError('renderPart has no group'); return renderPart.apply(this, arguments) }`
   },
-  // The same call, failing only while the right press is handled: the erase is skipped, and the press, the click and the menu are SudokuPad's own.
+  // `xyToRCExact` failing only while the right press is handled: the erase is skipped, and the press, the click and the menu are SudokuPad's own.
   {
     name: 'right click',
     off: 'pen erase',

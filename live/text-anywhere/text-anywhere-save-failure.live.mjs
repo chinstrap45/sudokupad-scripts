@@ -1,4 +1,4 @@
-// The throw is in the first step because every later step (outline, box color, frame, font) runs under a guard that swallows a throw.
+// The throw is in the first step because the redraw that an outline, box color, frame or font change makes runs under a guard that swallows a throw.
 /* global Node */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -29,7 +29,7 @@ describe('Text Anywhere\'s Save is all-or-nothing', { concurrency: false }, () =
     await closeDialogWith(p, 'Save', EDITOR)
     const colorsBefore = await stored(COLORS_KEY)
 
-    // Showing the new colors is the step after their write, and the only step of a Save that is not guarded; its first write throws, once.
+    // Showing the new colors is the step after their write; its first write throws, once.
     await p.evaluate((id) => {
       const style = document.getElementById(id)
       const own = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')

@@ -395,7 +395,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       const r = document.querySelector(sel)?.getBoundingClientRect()
       return r ? { w: r.width, h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
     }, selector)
-    // [kind of click, clicks to reach it, the mark it draws]: SudokuPad's own edge X, the circle, an arrow, the other arrow, a corner X and a corner circle.
+    // [kind of click, clicks to reach it, the mark it draws]
     const marks = [
       ['edge', 1, '#cell-pen .cell-pen.pen-3'], ['edge', 2, '#cell-pen .cell-pen.pen-j'], ['edge', 3, '#cell-pen .cell-pen.pen-h'], ['edge', 4, '#cell-pen .cell-pen.pen-i'],
       ['corner', 1, '#cell-pen .cell-pen.pen-u'], ['corner', 2, '#cell-pen .cell-pen.pen-x'], ['cell', 3, '#cell-pen .cell-pen.pen-z']
@@ -425,7 +425,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   })
 
   it('every edge mark, grid-corner mark and cell circle, cross and dot is drawn above every line, whichever cell holds it, and stays above through undo, redo, a full redraw in cell order, a reload and a thickness change', async () => {
-    // Marks in an earlier cell than a line, in a later one, and on the line's own cell; the pen value goes through an act like a click's.
+    // Marks in an earlier cell than a line and in a later one; the pen value goes through an act like a click's.
     const put = (row, col, values) => read(([r, c, vals]) => {
       const cell = Framework.app.puzzle.cells.find((x) => x.row === r && x.col === c)
       Framework.app.act({ type: 'select', arg: [cell] })
@@ -644,7 +644,6 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await p.mouse.up()
     assert.equal(await settle(async () => (await penDrawnCount(p)) > before, true), true)
     const values = await read(() => Framework.app.puzzle.cells.flatMap((c) => c.pen.map((v) => v[0])))
-    // A drag leaves a line, and a cell circle where it ends; never a mark on an edge.
     assert.deepEqual(values.filter((v) => '34bchijklmnopqrstuvwxy'.includes(v)), [], 'a drag draws no edge mark')
     await p.click('#control-undo')
     assert.equal(await settle(() => penDrawnCount(p), before), before)
@@ -1110,7 +1109,6 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
 
 describe('without the script', { concurrency: false }, () => {
   it('a replay holding these values loads with no page error, and the values draw nothing', async () => {
-    // First page: the script, to record a replay with every kind of added mark.
     const { context, p: withScript } = await openWith(browser(), [extras.SCRIPT_FILE], { mode: 'before-start' })
     try {
       const replay = await withScript.evaluate(() => {
@@ -1144,9 +1142,9 @@ describe('without the script', { concurrency: false }, () => {
 })
 
 describe('with a SudokuPad internal missing', { concurrency: false }, () => {
-  // Each is read by the corner click or its hit test; with one gone the click wrap would throw on every pen click, so the script skips the marks step and warns once.
   const TURNED_OFF = /^pen-tool-extras: .*marks.* skipped because SudokuPad /
   const watchSkips = (warnings) => (page) => collectWarnings(page, warnings, TURNED_OFF)
+  // Each is read by the corner click or its hit test; with one gone the click wrap would throw on every pen click, so the script skips the marks step and warns once.
   const REMOVALS = {
     'ToolPen.tool.actStart': () => { ToolPen.tool.actStart = undefined },
     'ToolPen.tool.getInputRc': () => { ToolPen.tool.getInputRc = undefined },

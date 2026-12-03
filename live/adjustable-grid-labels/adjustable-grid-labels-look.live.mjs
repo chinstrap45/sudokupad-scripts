@@ -19,7 +19,6 @@ const THUMB_REM = 1.1
 const PANEL_PURPLE = 'rgb(106, 27, 154)'
 const COLOR = `${MENU} [data-setting="color"]`
 const fill = (p) => p.locator(LABELS).first().evaluate((text) => window.getComputedStyle(text).fill)
-// Each wrote value of the saved store, counted from here.
 const countWrites = (p) => p.evaluate(() => {
   window.__writes = []
   const original = Framework.setData

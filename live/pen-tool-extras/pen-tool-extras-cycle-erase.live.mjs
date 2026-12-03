@@ -7,7 +7,7 @@ import { penEntries } from '../pen.mjs'
 import { stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 
-// #1065: a click on the last shape of a cycle erases it, in the state and on the board, whichever shapes are ticked. The values are the cycle in order, each with the box that turns it on.
+// #1065: a click on the last shape of a cycle erases it, in the state and on the board, whichever shapes are ticked.
 const TURNS = 2
 const TARGETS = {
   'cell centre': { cell: [4, 4], at: (page) => cellCentre(page, 4, 4), cycle: [['cellCircle', '5'], ['cellCross', '6'], ['cellDot', 'z']] },
