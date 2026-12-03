@@ -1590,9 +1590,9 @@
     })
   }
 
-  // The band of each side that is on, as a rectangle in board units: `band` thick, from the drawing's reach past the grid's edge outward. `reach` is how far the
-  // puzzle's drawing goes past the grid's edge on each side (`drawnReach` reads it), so a side's band and labels sit clear of the drawing; a drawing inside the
-  // grid, or no `reach`, moves nothing.
+  // The band of each side that is on, as a rectangle in board units: `band` thick, from `reach` past the grid's edge outward. `reach` is how far each side stands
+  // out from the grid (`pairedReach` reads it off the puzzle's drawing), so a band and its labels sit clear of the drawing; a reach of 0 or less, or no `reach`,
+  // moves nothing.
   // A band runs on past the grid's end into the corner it shares with a neighbouring side that is on, out to that side's outer edge, so the two join as one piece;
   // a corner beside a side that is off is left alone.
   function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}) {
@@ -1637,8 +1637,8 @@
     ))
   }
 
-  // Dark Page's frame is the board's box in Dark Page's page color, with a rect of the box's own light color where the board stays light: the grid and the art
-  // drawn past it, on every side whether or not it is on. SudokuPad fits the board to everything the SVG draws, so the frame is the box's background and not a shape
+  // Dark Page's frame is the board's box in Dark Page's page color, with a rect of the box's own light color where the board stays light: the grid out to
+  // `reach`, on every side whether or not it is on. SudokuPad fits the board to everything the SVG draws, so the frame is the box's background and not a shape
   // reaching past the board; the rect is the hole in it, in board units.
   const BOARD_SELECTOR = '#svgrenderer'
   const FRAME_ID = `${GROUP_ID}-frame`
@@ -1714,15 +1714,14 @@
     return touching(r, rows).flatMap((row) => touching(c, cols).map((col) => ({ row, col })))
   }
 
-  function drawnReach (boxes, { rows, cols }, cellSize) {
+  // Opposite sides take the larger of their two reaches, so a drawing past three sides does not look lopsided (Chris, 2026-12-03).
+  function pairedReach (boxes, { rows, cols }, cellSize) {
     const drawn = boxes.filter((box) => box.width > 0 || box.height > 0)
     if (drawn.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 }
-    return {
-      top: -Math.min(...drawn.map((box) => box.y)),
-      bottom: Math.max(...drawn.map((box) => box.y + box.height)) - rows * cellSize,
-      left: -Math.min(...drawn.map((box) => box.x)),
-      right: Math.max(...drawn.map((box) => box.x + box.width)) - cols * cellSize
-    }
+    const past = (at, size, length) => Math.max(-Math.min(...drawn.map((box) => box[at])), Math.max(...drawn.map((box) => box[at] + box[size])) - length)
+    const upDown = past('y', 'height', rows * cellSize)
+    const across = past('x', 'width', cols * cellSize)
+    return { top: upDown, bottom: upDown, left: across, right: across }
   }
 
   // Each setting is global and kept in the store's envelope under its own key, which is also its name in Copy settings.
@@ -2012,7 +2011,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -2117,7 +2116,7 @@
     drawnLabels = sideLabels({ rows, cols }, r1c1, labelling)
     const svg = renderer.getElem()
     const group = labelGroup(svg)
-    const reach = drawnReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
+    const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
     // A label in the group takes the group's font rule, which is what the ink is measured in.
     const probe = document.createElementNS(SVG_NS, 'text')
     group.replaceChildren(probe)

@@ -239,7 +239,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
   counted from the **r1c1 cell**, in the square where the top and left bands meet. Off by default; the dialog's checkbox is **Name selected
   cells in the top-left corner**, key `AdjustableGridLabels_nameSelected`.
 - **frame** — with Dark Page on and the **frame setting** at Dark (the default), the board's box (`#svgrenderer`) in Dark Page's page color round a light hole
-  (`#adjustable-grid-labels-frame`) that is the grid and the art drawn past it, so the dark area is one piece to the box's edge. With the frame setting at Light there is no frame: the page looks as a normal page does.
+  (`#adjustable-grid-labels-frame`) that is the grid out to where the bands start, the same distance out on opposite sides, holding the art drawn past it, so the dark area is one piece to the box's edge. With the frame setting at Light there is no frame: the page looks as a normal page does.
 - **frame setting** — the dialog's Frame under Dark Page choice, `Dark` (default) or `Light`, key `AdjustableGridLabels_frame`.
 - **highlight color** — the dialog's setting for the fill of the **selection highlight**: unset keeps its soft tint, a chosen color fills it opaque, key `AdjustableGridLabels_highlightColor`.
 - **highlight on hover** — see **selection highlight**.

@@ -85,7 +85,8 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   into one frame, or, while Dark Page is
   on, white numbers on one frame in Dark Page's own page color that runs round the grid out to the edge of the board's box. The
   numbers are bold, in Penpa's size, and take the board's text color unless you choose one. When a puzzle draws past the grid,
-  each side's band and numbers sit just outside that drawing.
+  the bands and numbers sit outside that drawing, the left and right ones the same distance from the grid, and so the top and
+  bottom ones.
 - Row and column 1 are where SudokuPad's own labels would put them, read from SudokuPad each time the labels are drawn. On a puzzle
   with a ring of clue cells round the sudoku that is the sudoku's first row and column, unless a cage or a solution digit reaches
   the ring. The rows and columns before 1 read 0, -1 and so on, and those past the sudoku count on, so every cell has a name.
