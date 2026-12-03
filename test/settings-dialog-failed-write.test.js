@@ -1,8 +1,9 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { loadSettingsDialog } = require('./load-settings-dialog.js')
-const { fakePress } = require('./fake-press.js')
+const { loadLib } = require('./load-lib.js')
+const { SETTINGS_DIALOG_MODULES } = require('./settings-dialog-modules.js')
+const { fakeClaimDocument, fakePress } = require('./fake-press.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 
 // SudokuPad's saved data, as the guard's store reads it by name, holding `saved`; `failOn` is a key whose write throws. A key with nothing
@@ -16,7 +17,7 @@ const framework = (saved, failOn) => ({
   removeData: (key) => { delete saved[key] }
 })
 const Framework = {}
-const lib = loadSettingsDialog(['createGuard', 'snapshotStore', 'showSettingsDialog', 'SUDOKUPAD_PURPLE'], { Framework })
+const lib = loadLib(SETTINGS_DIALOG_MODULES, ['createGuard', 'snapshotStore', 'showSettingsDialog', 'SUDOKUPAD_PURPLE'], { Framework, document: fakeClaimDocument() })
 
 // SudokuPad's dialog as the settings dialog sees it: `showDialog` keeps the buttons, and the dialog holds the status line and the
 // title row's click listener. `save()` presses Save, and `paste()` presses Paste settings.

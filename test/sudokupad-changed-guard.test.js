@@ -6,7 +6,9 @@ const { join } = require('node:path')
 const { runOnBrokenSudokuPad, failEachDialogListener, openSettingsDialog, SudokuPadChanged } = require('./broken-sudokupad.js')
 const { guardId, scriptFiles } = require('../script-registry.js')
 const { startScript } = require('./unit-start.js')
-const { loadSettingsDialog } = require('./load-settings-dialog.js')
+const { fakeClaimDocument } = require('./fake-press.js')
+const { loadLib } = require('./load-lib.js')
+const { SETTINGS_DIALOG_MODULES } = require('./settings-dialog-modules.js')
 const ROOT = join(__dirname, '..')
 
 const SCRIPTS = scriptFiles()
@@ -84,7 +86,7 @@ test('the notice bar and the dialog off-note use one wording for off because Sud
   const document = { createElement: element, head: { appendChild () {} }, body: { append () {} }, documentElement: { outerHTML: '' }, getElementById: () => null }
   startScript('../dark-page.user.js', { document, window: {}, Framework: { getData () { throw new Error('gone') } } })
   const bar = texts.map((text) => / (?:is|are) (off because .*)\.$/.exec(text)).find(Boolean)
-  const { setOffNote } = loadSettingsDialog(['setOffNote'])
+  const { setOffNote } = loadLib(SETTINGS_DIALOG_MODULES, ['setOffNote'], { Framework: {}, document: fakeClaimDocument() })
   const note = {}
   setOffNote({ querySelector: () => note }, ['marks'])
   assert.ok(bar, 'the bar is shown')
