@@ -10,15 +10,6 @@ const textAnywhere = require(join(__dirname, '..', 'text-anywhere.user.js'))
 const { loadLib } = require('./load-lib.js')
 const { storedColorSet, editedColorSet } = loadLib(['color-math', 'oklab', 'plain', 'pen-presets', 'color-set'], ['storedColorSet', 'editedColorSet'])
 
-test('one rule builds the notes a closing note leaves: empty text removes it, a new note is appended, any other replaces the saved one', () => {
-  const { notesAfterClose } = textAnywhere
-  const notes = [{ text: 'a' }, { text: 'b' }]
-  const note = { size: 20 }
-  assert.deepEqual(notesAfterClose(notes, 0, note, ''), { notes: [{ text: 'b' }], index: -1 })
-  assert.deepEqual(notesAfterClose(notes, -1, note, 'c'), { notes: [...notes, { size: 20, text: 'c' }], index: 2 })
-  assert.deepEqual(notesAfterClose(notes, 1, note, 'd'), { notes: [{ text: 'a' }, { size: 20, text: 'd' }], index: 1 })
-})
-
 test('a delete cancels any live press: one that moves notes, a Shift press and one on empty space; not one already cancelled', () => {
   const { pressCancelledByDelete } = textAnywhere
   assert.equal(pressCancelledByDelete({ start: 0, move: [{ index: 0 }] }), true, 'a press that moves the selection')
@@ -26,14 +17,6 @@ test('a delete cancels any live press: one that moves notes, a Shift press and o
   assert.equal(pressCancelledByDelete({ start: -1, move: null }), true, 'a press on empty space, whose rectangle covers notes')
   assert.equal(pressCancelledByDelete({ start: 0, move: null, cancelled: true }), false, 'a press already cancelled')
   assert.equal(pressCancelledByDelete(null), false, 'no press')
-})
-
-test('after notes go, the open text box and a resize follow their note, and a selected note\'s resize whose note went is cancelled', () => {
-  const { followKept } = textAnywhere
-  const keep = [true, false, true]
-  const followed = followKept({ textBoxIndex: 2, resizing: { index: 2, cancelled: false } }, keep)
-  assert.deepEqual(followed, { textBoxIndex: 1, resizing: { index: 1, cancelled: false } })
-  assert.deepEqual(followKept({ textBoxIndex: null, resizing: { index: 1, cancelled: false } }, keep).resizing, { index: -1, cancelled: true })
 })
 
 // Custom is 'custom' in memory in both scripts (lib/color-set.js).

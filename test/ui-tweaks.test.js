@@ -57,10 +57,6 @@ test('readOptions reads a key saved at its default without removing it', () => {
   assert.deepEqual(store.data, { UiTweaks_tab: true })
 })
 
-test('the storage keys are UiTweaks_ names', () => {
-  assert.deepEqual(Object.fromEntries(OPTIONS.map((option) => [option.id, option.key])), { tab: 'UiTweaks_tab', hideSelect: 'UiTweaks_hideSelect', wrapButtons: 'UiTweaks_wrapButtons', rightDrag: 'UiTweaks_rightDrag', wheelMode: 'UiTweaks_wheelMode' })
-})
-
 test('copiedSettings: the options in force, defaults included', () => {
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100 })
 })

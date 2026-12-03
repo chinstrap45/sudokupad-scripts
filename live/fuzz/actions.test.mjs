@@ -690,6 +690,7 @@ describe('focusing the actions on a script (#724)', () => {
 
   it('every real kind declares its facts: its scripts (real ones), whether it draws a stroke and whether a list may start with it', () => {
     const files = new Set(scriptFiles())
+    assert.ok(KINDS.length > 0)
     for (const k of KINDS) {
       assert.ok(Array.isArray(k.scripts), `${k.kind}: scripts is no array`)
       for (const f of k.scripts) assert.ok(files.has(f), `${k.kind}: ${f} is no script`)
@@ -1468,16 +1469,5 @@ describe('a reload drawn after the settings actions (#936)', () => {
     assert.ok(reloaded > 0.3 && reloaded < 0.7, `rate ${reloaded}`)
     const others = drawn.filter((l) => !l.start.some((s) => SETTINGS_KINDS.includes(s.kind)))
     assert.ok(others.filter((l) => [...l.commands][0].cmd.kind === 'reload').length / others.length < 0.15)
-  })
-})
-
-describe('every real kind', () => {
-  it('declares its scripts, whether it draws a stroke and whether it may start a list', () => {
-    assert.ok(KINDS.length > 0)
-    for (const k of KINDS) {
-      assert.ok(Array.isArray(k.scripts), `${k.kind}: scripts`)
-      assert.equal(typeof k.stroke, 'boolean', `${k.kind}: stroke`)
-      assert.equal(typeof k.start, 'boolean', `${k.kind}: start`)
-    }
   })
 })
