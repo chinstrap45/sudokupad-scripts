@@ -139,11 +139,12 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
     await p.evaluate((cell) => {
       const art = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
       art.setAttribute('id', 'planted-art')
-      for (const [name, value] of Object.entries({ x: -cell, y: 0, width: 10 * cell, height: 10 * cell })) art.setAttribute(name, value)
+      for (const [name, value] of Object.entries({ x: -2 * cell, y: 0, width: 11 * cell, height: 11 * cell })) art.setAttribute(name, value)
       document.getElementById('overlay').appendChild(art)
       Framework.app.puzzle.trigger('progressloaded')
     }, size)
-    const wanted = [-size, -size, 11 * size, 11 * size]
+    // Two cells out: further than the box fitted for 4 sides reaches, so only a fit made after the art can hold the hole.
+    const wanted = [-2 * size, -2 * size, 13 * size, 13 * size]
     assert.deepEqual(await settle(() => holeBox(p), wanted), wanted)
     const held = () => p.evaluate(() => {
       const view = Framework.app.svgRenderer.getElem().viewBox.baseVal
