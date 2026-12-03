@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.75
+// @version      0.1.76
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.75'
+  const VERSION = '0.1.76'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -31,7 +31,8 @@
   const STYLE_ID = `${CLASS_PREFIX}style`
   // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
   const OPTIONS = [
-    { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The letter button and the / key still switch.', default: true },
+    { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The button and / still switch. Alt, Shift and Alt+Tab leave the pad as it was.', default: true },
+    { id: 'buttonOnly', key: 'UiTweaks_buttonOnly', label: 'Only the letter button switches to letters', hint: 'No key turns letters on, / still turns them off, and puzzles open on digits.', default: false },
     { id: 'hideSelect', key: 'UiTweaks_hideSelect', label: 'Hide the Select button', hint: 'The other buttons in the row close up.', default: false },
     { id: 'wrapButtons', key: 'UiTweaks_wrapButtons', label: 'Wrap buttons', hint: 'The bottom row of tool buttons wraps onto a second line after five. It has no effect with Color by Digit installed, which already wraps it.', default: false },
     { id: 'rightDrag', key: 'UiTweaks_rightDrag', label: 'Right-drag pans only when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.', default: true },
@@ -161,6 +162,8 @@
   // </lib:wrap-index>
   const TOGGLE_KEY = '/'
   const TAB_KEY = 'Tab'
+  // SudokuPad's own key for the saved letter mode.
+  const LETTER_MODE_KEY = 'ToolLetter_letterMode'
 
   // SudokuPad's toggle handler also stops Tab's default, so focus stays on the puzzle; keep that.
   function ignoreKey (event) {
@@ -175,6 +178,43 @@
     if (!handlers.some(isTabToggle)) return null
     return handlers.map((entry) => (isTabToggle(entry) ? { ...entry, handler: inert } : entry))
   }
+
+  // Every key still bound to the toggle then only turns letters off. SudokuPad hands the key to its tools from a page field too, where it is left to be typed.
+  function withOffOnlyToggle (handlers) {
+    const { handler: toggle } = handlers.find((entry) => entry.key === TOGGLE_KEY)
+    function turnOff (event) {
+      if (typedIntoField(event)) return
+      if (this.letterMode) return toggle.call(this, event)
+      event.preventDefault()
+    }
+    return handlers.map((entry) => (entry.handler === toggle ? { ...entry, handler: turnOff } : entry))
+  }
+
+  function letterKeyHandlers (handlers, { tab, buttonOnly }) {
+    const inert = withInertTab(handlers, ignoreKey)
+    if (!inert) return null
+    const chosen = tab ? inert : handlers
+    return buttonOnly ? withOffOnlyToggle(chosen) : chosen
+  }
+
+  // SudokuPad's held Alt or Shift sets `tempSwitch` before it calls setLetterMode, which then records no `prevMode`, so the release
+  // restores and saves `undefined` (docs/research/sudokupad-letter-tool.md). A switch that is saved ends the temporary one.
+  function setLetterModeUnder (options, tool, stock, letterMode, tempSwitch) {
+    if (!options.tab && !options.buttonOnly) return stock(letterMode, tempSwitch)
+    if (tempSwitch) {
+      if (options.buttonOnly) {
+        tool.tempSwitch = false
+        return
+      }
+      tool.prevMode = tool.letterMode
+    } else if (letterMode !== undefined) {
+      tool.tempSwitch = false
+    }
+    return stock(letterMode, tempSwitch)
+  }
+
+  // SudokuPad reads a saved "undefined" back as that string, which is truthy, so it opens on letters.
+  const opensOnDigits = (mode, { tab, buttonOnly }) => (buttonOnly && Boolean(mode)) || (tab && mode === 'undefined')
 
   // SudokuPad's keydown handler returns early on an auto-repeat, so the swapped Tab entry never sees a held Tab. A repeated Tab is stopped
   // here instead, so a dialog keeps its normal Tab.
@@ -1106,7 +1146,7 @@
 
   const FEATURES = {
     saved: { label: 'saved options', needs: { 'Framework.getData': 'function' } },
-    tab: { label: 'Tab key', needs: { 'Framework.getApp': 'function', 'ToolLetter.tool.keyHandlers': 'array', 'Framework.app.tools': 'object' } },
+    letterKeys: { label: 'letter key handling', needs: { 'Framework.getApp': 'function', 'ToolLetter.tool.keyHandlers': 'array', 'ToolLetter.tool.setLetterMode': 'function', 'Framework.app.tools': 'object' } },
     rightDrag: {
       label: 'right drag limit',
       late: true,
@@ -1130,10 +1170,10 @@
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved, tab, rightDrag, wheel, settings: settingsEntry } = guard.features
+  const { saved, letterKeys, rightDrag, wheel, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex }
+    module.exports = { VERSION, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex }
   }
   if (typeof document === 'undefined') return
 
@@ -1143,19 +1183,43 @@
   let options = DEFAULT_OPTIONS
   let swapped = null
 
-  function applyTab (on) {
-    tab.run(() => {
-      if (!on) {
-        if (swapped) swapped.tool.keyHandlers = swapped.original
-        swapped = null
-        return
-      }
-      if (swapped) return
+  function applyLetterKeys (chosen) {
+    letterKeys.run(() => {
+      if (swapped) swapped.tool.keyHandlers = swapped.original
+      swapped = null
+      if (!chosen.tab && !chosen.buttonOnly) return
       const tool = ToolLetter.tool
-      const changed = withInertTab(tool.keyHandlers, ignoreKey)
+      const changed = letterKeyHandlers(tool.keyHandlers, chosen)
       if (!changed) throw new Error('the letter tool has no Tab binding to the toggle')
       swapped = { tool, original: tool.keyHandlers }
       tool.keyHandlers = changed
+    })
+  }
+
+  // Wrapped once, reading the options at each call.
+  function wrapSetLetterMode () {
+    letterKeys.run(() => letterKeys.wrap(ToolLetter.tool, 'setLetterMode', function (stock, letterMode, tempSwitch) {
+      return setLetterModeUnder(options, this, stock, letterMode, tempSwitch)
+    }))
+  }
+
+  // SudokuPad's letter tool has no blur handler, so a temporary switch whose key is released in another window stays on.
+  function listenForBlur () {
+    window.addEventListener('blur', () => letterKeys.run(() => {
+      if (options.tab && ToolLetter.tool.tempSwitch) ToolLetter.tool.setLetterMode()
+    }))
+  }
+
+  // Runs once, at startup, whether or not SudokuPad's letter tool has read the saved mode yet.
+  function openOnDigits (store) {
+    letterKeys.run(() => {
+      if (!opensOnDigits(store.getData(LETTER_MODE_KEY), options)) return
+      store.setData(LETTER_MODE_KEY, false)
+      const tool = ToolLetter.tool
+      if (!tool.letterMode) return
+      // Only an enabled tool has a number pad to redraw.
+      if (tool.isEnabled) tool.setLetterMode(false)
+      else tool.letterMode = false
     })
   }
 
@@ -1168,7 +1232,7 @@
     options = next
     if (rightDragTurnedOn) recentreBoard()
     writeStyle(STYLE_ID, buildCss(next))
-    applyTab(next.tab)
+    applyLetterKeys(next)
     // SudokuPad fits #controls to its box only on a resize, so a size change is not seen until one.
     if (padChanged) window.dispatchEvent(new Event('resize'))
   }
@@ -1248,8 +1312,8 @@
 
   function listenForHeldTab () {
     document.addEventListener('keydown', (event) => {
-      tab.run(() => {
-        if (!swapped) return
+      letterKeys.run(() => {
+        if (!swapped || !options.tab) return
         const toolOn = Object.values(Framework.app.tools).includes(swapped.tool)
         if (isHeldTabToStop(event, { toolOn, dialogOpen: document.querySelector('.dialog') !== null })) event.preventDefault()
       })
@@ -1318,9 +1382,12 @@
 
   const start = () => {
     listenForWheel()
+    wrapSetLetterMode()
     applyOptions(saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS))
+    openOnDigits(savedOptionsStore)
     rightDrag.whenPresent(() => { recentreBoard = limitRightDrag(Framework.features.largepuzzle, () => options.rightDrag) })
     listenForHeldTab()
+    listenForBlur()
     addSettingsEntry(dialogs, settingsEntry, { name: 'uitweaks', content: SCRIPT_NAME, open: openDialog })
   }
   guard.start(start, { roots: () => ({ ToolLetter: typeof ToolLetter === 'undefined' ? undefined : ToolLetter }) })
