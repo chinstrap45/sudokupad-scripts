@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.0.0
+// @version      1.0.1
 // @description  A random unsolved puzzle from any saved Logic Masters search, and one click to take every solved puzzle off your observation list
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -210,13 +210,21 @@
     corner.style.cssText = 'position: fixed; right: 12px; bottom: 12px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;'
     const menu = document.createElement('div')
     menu.id = 'lm-list-tools-menu'
-    menu.hidden = true
-    menu.style.cssText = 'display: flex; flex-direction: column; gap: 4px;'
+    menu.style.cssText = 'flex-direction: column; gap: 4px;'
+    // The inline display overrides the hidden attribute, so both are set.
+    const show = (open) => {
+      menu.hidden = !open
+      menu.style.display = open ? 'flex' : 'none'
+    }
+    show(false)
     const button = makeButton('Random', 'lm-list-tools-button')
     button.addEventListener('click', () => {
       if (menu.hidden && running === 0) fillMenu(menu)
-      menu.hidden = !menu.hidden
+      show(menu.hidden)
     })
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) })
+    // On the way down, so a page handler that stops the click does not keep the menu open.
+    document.addEventListener('click', (event) => { if (!corner.contains(event.target)) show(false) }, true)
     corner.append(menu, button)
     document.body.append(corner)
     return corner
