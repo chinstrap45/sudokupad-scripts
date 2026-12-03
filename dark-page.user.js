@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.71
+// @version      0.7.72
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.71'
+  const VERSION = '0.7.72'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -315,7 +315,8 @@
   /* eslint-disable no-unused-vars */
   // A script that copies in panel as well has a second `global` naming SUDOKUPAD_PURPLE, which the linter calls a redeclaration.
   /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, RELEASE_EVENTS, dropUntilPressEnds */ // eslint-disable-line no-redeclare
-  const SETTINGS_GROUP = 'experimental'
+  const SETTINGS_SECTION = { name: 'chinstrapsscripts', label: "ChinStrap's Scripts" }
+  const FALLBACK_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
   const DIALOG_RULE = '#e3dff0'
@@ -400,13 +401,33 @@
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
+  // The group of SudokuPad's settings the entry goes in: the scripts' own section, which the first script to start adds.
+  // SudokuPad finds a pressed group by its position on the page, and opening its settings appends groups it never draws (`hidden`, one with no name).
+  // So the section goes before those, or its collapsed state is saved under one of their names.
+  function settingsGroup (framework) {
+    const isSection = ({ name }) => name === SETTINGS_SECTION.name
+    try {
+      const groups = framework.settingGroups
+      if (groups.some(isSection)) return SETTINGS_SECTION.name
+      framework.addGroup({ ...SETTINGS_SECTION })
+      const added = groups.findIndex(isSection)
+      if (added === -1) return FALLBACK_GROUP
+      const undrawn = groups.findIndex(({ name }) => name === undefined || name === 'hidden')
+      if (undrawn !== -1 && undrawn < added) groups.splice(undrawn, 0, ...groups.splice(added, 1))
+      return SETTINGS_SECTION.name
+    } catch {
+      // Not the feature's failure: the entry works from Experimental too, so nothing turns off or is logged.
+      return FALLBACK_GROUP
+    }
+  }
+
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
   // The entry is added, and `open` runs, under `feature` (a guard feature), so a throw from either turns that feature off.
   function addSettingsEntry (framework, feature, { name, content, open }) {
     feature.run(() => framework.addSetting({
       tag: 'button',
       name,
-      group: SETTINGS_GROUP,
+      group: settingsGroup(framework),
       content,
       handler: () => {
         closeDialogKeepingGrid(framework)
@@ -1041,6 +1062,8 @@
     }
 
     const dialogsFor = (feature) => ({
+      get settingGroups () { return Framework.settingGroups },
+      addGroup: (group) => Framework.addGroup(group),
       addSetting: (setting) => Framework.addSetting(setting),
       showDialog: (options) => Framework.showDialog(options),
       closeDialog: () => feature.run(() => Framework.closeDialog())

@@ -831,7 +831,7 @@ test("Pen Tool Extras' README Details link goes to its site page", () => {
   assert.match(README, /^\| Pen Tool Extras \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/pen-tool-extras\.html\)/m)
 })
 
-const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the Experimental group, and every dialog has Restore defaults."
+const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Scripts at the bottom, and every dialog has Restore defaults."
 test(`${HOME} says once where every SudokuPad script's settings are and that every dialog has Restore defaults, and no card repeats Restore defaults`, () => {
   const home = plain(read(HOME))
   assert.equal(home.split(SETTINGS_SENTENCE).length - 1, 1)

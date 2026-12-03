@@ -7,8 +7,10 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
 
 ## The settings dialog
 
-- **The settings entry**: each script adds a row to SudokuPad's own settings dialog, in the Experimental settings group, that
-  opens the script's dialog (`addSettingsEntry` of `lib/settings-dialog.js`). The entry and the dialog run under one feature of
+- **The settings entry**: each script adds a row to SudokuPad's own settings dialog, in the **scripts' section**, that
+  opens the script's dialog (`addSettingsEntry` of `lib/settings-dialog.js`). The first script to start adds the section, labelled
+  "ChinStrap's Scripts", below Experimental and open; SudokuPad keeps it as the solver leaves it. When SudokuPad will not take the
+  section, the entry goes in Experimental and nothing turns off. The entry and the dialog run under one feature of
   the guard, so a SudokuPad without what they need leaves the entry out.
 - **Drafts**: while a dialog is open, an edit changes the draft only. Save writes every draft, and Cancel drops them. A Restore
   defaults press and a Paste settings also fill the draft. A slider in a pen panel is no draft: it saves at once. Two dialogs

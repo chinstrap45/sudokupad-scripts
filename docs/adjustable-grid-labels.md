@@ -161,7 +161,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 ## Settings
 
-The entry **Adjustable Grid Labels** in the Experimental group of SudokuPad's settings opens the script's dialog, the shared
+The entry **Adjustable Grid Labels** in the ChinStrap's Scripts section of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
 **Font size**, **Color**, **Bold**, **Frame under Dark Page**, **Band color**, **Highlight selected rows and columns**, **Highlight color**, **Name selected cells in the top-left corner** and **Letters for the labels before 1**. The size and the color are also in the menu's Look section, and both places read and write the
 same saved keys. The saved settings are:
