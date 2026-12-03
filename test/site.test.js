@@ -740,7 +740,7 @@ test(`${DRAW} good to know says the notes stay in this browser, and what clears 
 test('the README has a Text Anywhere row with a Details link, and the Settings sentence is kept', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
   assert.match(readme, /^\| Text Anywhere \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/text-anywhere\.html\).*\[Install\]\(https:\/\/raw\.githubusercontent\.com\/chinstrap45\/sudokupad-scripts\/main\/text-anywhere\.user\.js\)/m)
-  assert.match(readme, /Each script adds an entry to SudokuPad's settings/)
+  assert.match(readme, /Each SudokuPad script adds an entry to SudokuPad's settings/)
 })
 
 shared({
@@ -831,7 +831,7 @@ test("Pen Tool Extras' README Details link goes to its site page", () => {
   assert.match(README, /^\| Pen Tool Extras \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/pen-tool-extras\.html\)/m)
 })
 
-const SETTINGS_SENTENCE = "Each script's settings are in SudokuPad's settings, in the Experimental group, and every dialog has Restore defaults."
+const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the Experimental group, and every dialog has Restore defaults."
 test(`${HOME} says once where every script's settings are and that every dialog has Restore defaults, and no card repeats Restore defaults`, () => {
   const home = plain(read(HOME))
   assert.equal(home.split(SETTINGS_SENTENCE).length - 1, 1)
@@ -863,9 +863,16 @@ test('every details page ends with the homepage\'s contact line, and the README 
   assert.match(README, /github\.com\/chinstrap45\/sudokupad-scripts\/issues/)
 })
 
-test("Color by Digit's long notes are a reference page of their own, linked from a More detail line on its details page", () => {
-  assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'color-by-digit.md')))
-  assert.match(read(CBD), /<p>More detail: <a href="https:\/\/github\.com\/chinstrap45\/sudokupad-scripts\/blob\/main\/docs\/color-by-digit\.md">the full reference<\/a>\.<\/p>/)
+test('every details page links its script\'s reference page from a More detail line', () => {
+  for (const { file } of DETAIL_CONTENT) {
+    const doc = `docs/${file.replace(/\.html$/, '.md')}`
+    assert.ok(fs.existsSync(path.join(ROOT, doc)), `${doc} is missing`)
+    const line = `<p>More detail: <a href="https://github.com/chinstrap45/sudokupad-scripts/blob/main/${doc}">the full reference</a>.</p>`
+    assert.ok(read(file).includes(line), `site/${file} has no More detail line linking ${doc}`)
+  }
+})
+
+test("Color by Digit's long notes are on its reference page, not in the README", () => {
   const notes = README.match(/### Color by Digit\n([\s\S]*?)\n### /)[1]
   assert.ok(notes.length < 1500, `the README's Color by Digit notes are ${notes.length} characters`)
   assert.match(notes, /docs\/color-by-digit\.md/)
