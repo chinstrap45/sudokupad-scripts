@@ -182,7 +182,7 @@ describe('Pen Tool Extras: the hit floor on a grid with small cells', { concurre
   })
 })
 
-// #955: the selected pen, the gear's column and the pickers' inset. The line mode icon's grid stays as it was: docs/research/pen-tool-extras/line-icon-grid-scaling.md.
+// #955: the selected pen and the pickers' inset. The line mode icon's grid stays as it was: docs/research/pen-tool-extras/line-icon-grid-scaling.md.
 const PURPLE = 'rgb(106, 27, 154)'
 const RING_PX = 3
 const PICKER_INSET_PX = 3.5

@@ -1,13 +1,12 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { UI_TWEAKS_BAR, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
 const DIALOG = UI_TWEAKS_DIALOG
-const BAR = '#sudokupad-scripts-notices [data-script="ui-tweaks"]'
 const OPTION = `${DIALOG} input[data-option="rightDrag"]`
 // SudokuPad draws the recorded puzzle at 1.10 of its own size in the first window, so it fits and cannot be zoomed, and at 0.64 in the second, so it is scaled down to fit.
 const FITS = { width: 1200, height: 900 }
@@ -146,8 +145,8 @@ describe('on a SudokuPad with no Large Puzzle UI', { concurrency: false }, () =>
   after(async () => { await context.close() })
 
   it('only the right-drag limit is off: the settings entry still opens the dialog', async () => {
-    await p.locator(BAR).waitFor()
-    assert.match(await p.locator(BAR).textContent(), /^UI Tweaks: right drag limit is off/)
+    await p.locator(UI_TWEAKS_BAR).waitFor()
+    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: right drag limit is off/)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(OPTION).isChecked(), true)
     await closeDialogWith(p, 'Cancel', DIALOG)

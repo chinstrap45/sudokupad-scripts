@@ -1128,7 +1128,9 @@ test('the editor is a two by two grid: Pen colors | Line settings and Line style
 })
 
 test('the missing-color note is in the Pen colors cell', () => {
-  assert.match(renderEditor(editorState({ missing: [4], fromPreset: 'page-1' })), /<div class="pen-tool-extras-cell"><div class="pen-tool-extras-section-title">Pen colors<\/div>[\s\S]*no usable color[\s\S]*<\/div><div class="pen-tool-extras-cell">/)
+  const cells = renderEditor(editorState({ missing: [4], fromPreset: 'page-1' })).split('<div class="pen-tool-extras-cell">')
+  const titles = cells.filter((cell) => cell.includes('no usable color')).map((cell) => /section-title">([^<]*)</.exec(cell)?.[1])
+  assert.deepEqual(titles, ['Pen colors'])
 })
 
 test('the divider is a top line, and it and the right-hand cells\' left line are the mockup\'s #ddd', () => {

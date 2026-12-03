@@ -1971,7 +1971,7 @@ test('shownChips: Both takes the lowest sorted set when the tied sets share equa
 
 test('shownChips caps at three chips', () => {
   assert.deepEqual(digitsOf(shownChips('cell', EACH_DIGIT, EACH_DIGIT)), ['1', '2', '3'])
-  assert.deepEqual(digitsOf(shownChips('both', EACH_DIGIT, EACH_DIGIT)), ['1', '2', '3'])
+  assert.deepEqual(digitsOf(shownChips('both', EACH_DIGIT, ODD)), ['1', '2', '3'])
 })
 
 test('iconHtml with separate profiles shows each mode\'s own digits: Cell and Off the cell profile, Digit the digit profile, Both the most variety', () => {

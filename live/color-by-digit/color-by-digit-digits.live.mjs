@@ -325,7 +325,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
       }
       return calls
     }, [CONFLICTING.corner, toggles])
-    // The page's clock may cause a redraw or two of its own.
+    // The page's clock may cause up to three redraws of its own.
     assert.equal(redraws >= toggles && redraws <= toggles + 3, true, `${redraws} redraws for ${toggles} toggles`)
   })
 
