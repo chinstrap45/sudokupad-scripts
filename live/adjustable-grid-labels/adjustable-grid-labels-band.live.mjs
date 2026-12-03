@@ -109,7 +109,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
     })
   }
 
-  it('with art drawn outside the grid the hole holds it, so it stays on white', async () => {
+  it('with art drawn outside the grid the hole holds it, as far out on the opposite side, so it stays on white', async () => {
     const opened = await openWith(browser(), FILES, { mode: 'after-start' })
     context = opened.context
     const { p } = opened
@@ -123,7 +123,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
       Framework.app.puzzle.trigger('progressloaded')
     })
     const size = await p.evaluate(() => Framework.app.svgRenderer.constructor.CellSize)
-    assert.deepEqual(await settle(() => holeBox(p), [-3, -32, 9 * size + 3 + 20, 9 * size + 32]), [-3, -32, 9 * size + 23, 9 * size + 32])
+    assert.deepEqual(await settle(() => holeBox(p), [-20, -32, 9 * size + 40, 9 * size + 64]), [-20, -32, 9 * size + 40, 9 * size + 64])
     assert.equal(await whiteOutsideHole(p), 0)
   })
 
@@ -140,7 +140,8 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
       document.getElementById('overlay').appendChild(art)
       Framework.app.puzzle.trigger('progressloaded')
     })
-    assert.deepEqual(await settle(() => holeBox(p), [-40, -40, 700, 700]), [-40, -40, 700, 700])
+    // 700 units from -40 reach 84 past the 576-unit grid, which both sides of each pair take.
+    assert.deepEqual(await settle(() => holeBox(p), [-84, -84, 744, 744]), [-84, -84, 744, 744])
     await p.evaluate(() => {
       document.getElementById('planted-art').remove()
       Framework.app.puzzle.trigger('progressloaded')
