@@ -17,6 +17,9 @@ const ROOT = path.join(__dirname, '..')
 const SITE_DIR = path.join(ROOT, 'site')
 // Where the site is served from. A link into the site is relative, never by this full address.
 const SITE_ADDRESS = /^https?:\/\/chinstrap45\.github\.io\/sudokupad-scripts/i
+test('SITE_ADDRESS matches a link to the site by its full address', () => {
+  assert.match('https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html', SITE_ADDRESS)
+})
 const HOME = 'index.html'
 // The unlisted page of the scripts in development (#1348): no page of the site links to it, and the homepage leaves its scripts off.
 const DEV = 'dev.html'
