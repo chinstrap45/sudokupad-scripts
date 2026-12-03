@@ -67,7 +67,7 @@ describe('collectSkipLines', () => {
     collectSkipLines(page, errors)
     const scripts = ['auto-rules-resizer', 'color-by-digit', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
     const skips = scripts.map((s) => `${s}: marks skipped because SudokuPad has no grid.rows`)
-    skips.push('pen-tool-extras: marks, line erase skipped because SudokuPad changed: TypeError: boom')
+    skips.push('pen-tool-extras: marks, pen erase skipped because SudokuPad changed: TypeError: boom')
     for (const line of skips) page.say('warning', line)
     for (const line of ['deprecated API in use', 'pen-tool-extras: pasted 3 settings, skipped 1', 'text-anywhere: could not undo marks',
       'other-script: marks skipped because SudokuPad has no grid.rows', 'pen-tool-extras: marks skipped: SudokuPad has no grid.rows']) page.say('warning', line)
@@ -87,8 +87,8 @@ describe('collectSkipLines', () => {
     const errors = []
     collectSkipLines(page, errors, [/^pen-tool-extras: marks skipped because/])
     page.say('warning', 'pen-tool-extras: marks skipped because SudokuPad has no grid.rows')
-    page.say('warning', 'pen-tool-extras: line erase skipped because SudokuPad has no grid.rows')
-    assert.deepEqual(errors, ['console.warn: pen-tool-extras: line erase skipped because SudokuPad has no grid.rows'])
+    page.say('warning', 'pen-tool-extras: pen erase skipped because SudokuPad has no grid.rows')
+    assert.deepEqual(errors, ['console.warn: pen-tool-extras: pen erase skipped because SudokuPad has no grid.rows'])
   })
 })
 

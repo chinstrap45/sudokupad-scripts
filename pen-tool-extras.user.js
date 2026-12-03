@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.87
+// @version      1.32.88
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.87'
+  const VERSION = '1.32.88'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1143,8 +1143,8 @@
         syncPenPanel()
       }
     },
-    lineErase: {
-      label: 'line erase',
+    penErase: {
+      label: 'pen erase',
       needs: { ...APP, ...PEN_ACTIONS, 'ToolPen.tool.getInputRc': 'function', 'Framework.app.xyToRCExact': 'function', ...GRID_SIZE, ...CELLS }
     }
   }
@@ -2638,7 +2638,7 @@
     }, () => { press = null }), true)
   }
 
-  // Wrapped after the line erase and the arrow lines, so a mark's click and its rendering come first and the marks layer stays on top of an arrow line.
+  // Wrapped after the pen erase and the arrow lines, so a mark's click and its rendering come first and the marks layer stays on top of an arrow line.
   function installMarks (app, tool, sudokupadClick) {
     wrapRenderPenMarks(app.svgRenderer)
     wrapClickCell(tool, sudokupadClick)
@@ -2778,16 +2778,16 @@
   // follows.
   // The press's own coordinates are hit-tested, not SudokuPad's cached pointer position, which a dialog stops updating.
   // The browser's menu stays shut: Linux raises it on the press, over the grid, and Windows on the release, wherever the drag ended, so a right press owes it one refusal.
-  function installLineErase (app, tool, sudokupadClick) {
+  function installPenErase (app, tool, sudokupadClick) {
     const marksAt = (point) => heldMarksAt(tool, sudokupadClick, point)
     let erase = null
     let menuOwed = false
     // A press that was not over the grid (just off its edge) still reaches `clickCell` on the release: it makes no mark.
-    steps.lineErase.wrap(tool, 'clickCell', (stock, ...args) => isEraseButton(lastButton) ? undefined : stock(...args))
+    steps.penErase.wrap(tool, 'clickCell', (stock, ...args) => isEraseButton(lastButton) ? undefined : stock(...args))
     // A press an open menu or edit mode takes off the grid (lib/press-claim.js) erases nothing.
     const erasePress = (event) => isEraseButton(event.button) && !pressIsClaimed() && overGridInPenTool(app, event)
     const resetErase = () => { erase = null; menuOwed = false }
-    window.addEventListener('pointerdown', steps.lineErase.bind((event) => {
+    window.addEventListener('pointerdown', steps.penErase.bind((event) => {
       resetErase()
       if (!erasePress(event)) return
       // The point is read before the default is prevented, so a failure leaves the press to SudokuPad.
@@ -2799,12 +2799,12 @@
       crossPoint(marksAt, started, point, cellPixels())
       // A `pointerup` comes only once the last button is up, whichever it is, so a drag with a second button pressed ends at that release.
       trackPointer(window, {
-        move: steps.lineErase.bind((moveEvent) => {
+        move: steps.penErase.bind((moveEvent) => {
           if (erase === started && (moveEvent.buttons & SECONDARY_HELD)) {
             crossTo(marksAt, started, pointerRc(moveEvent), cellPixels())
           }
         }, resetErase),
-        end: steps.lineErase.bind((endEvent) => {
+        end: steps.penErase.bind((endEvent) => {
           if (erase !== started) return
           erase = null
           if (endEvent.type === 'pointercancel') return
@@ -2815,18 +2815,18 @@
     }, resetErase), true)
     // Escape, a lost window or the pen tool exiting (a tool key) each drop the erase: the release then finds none and sends nothing, and the menu is still owed its refusal.
     const dropErase = () => { erase = null }
-    window.addEventListener('keydown', steps.lineErase.bind((event) => {
+    window.addEventListener('keydown', steps.penErase.bind((event) => {
       if (event.key === 'Escape') dropErase()
     }, resetErase), true)
-    window.addEventListener('blur', steps.lineErase.bind(dropErase, resetErase))
+    window.addEventListener('blur', steps.penErase.bind(dropErase, resetErase))
     // Not one of the step's needs: without `handleToolExit` only this cancel is missing, and the erase still works.
     if (typeof tool.handleToolExit === 'function') {
-      steps.lineErase.wrap(tool, 'handleToolExit', (stock, ...args) => {
+      steps.penErase.wrap(tool, 'handleToolExit', (stock, ...args) => {
         dropErase()
         return stock(...args)
       })
     }
-    document.addEventListener('contextmenu', steps.lineErase.bind((event) => {
+    document.addEventListener('contextmenu', steps.penErase.bind((event) => {
       const overGrid = inForce.eraseClicks && overGridInPenTool(app, event)
       if (overGrid || menuOwed) event.preventDefault()
       menuOwed = false
@@ -3552,7 +3552,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     trackButton()
     // SudokuPad's own clickCell, read once before either wrap, so both wraps call SudokuPad's and not each other's whatever their order.
     const sudokupadClick = typeof ToolPen !== 'undefined' && ToolPen.tool ? ToolPen.tool.clickCell : undefined
-    steps.lineErase.run(() => installLineErase(app, ToolPen.tool, sudokupadClick))
+    steps.penErase.run(() => installPenErase(app, ToolPen.tool, sudokupadClick))
     steps.arrowLines.run(() => installArrowLines(app, ToolPen.tool))
     steps.marks.run(() => installMarks(app, ToolPen.tool, sudokupadClick))
     steps.pages.run(() => installPenPages(ToolPen.tool))

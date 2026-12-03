@@ -221,7 +221,7 @@ open puzzle, and are no part of the settings dialog's draft.
 - **Pick mode shows**: `crosshair` over the board (`html.adjustable-grid-labels-picking #svgrenderer`) and a line of text,
   `#adjustable-grid-labels-pick-line`, at the top of the page. Both are gone when pick mode ends.
 - **The pick press only picks**: a capture-phase `pointerdown` on the window, stopped and default-prevented, which also stops its
-  `mousedown` and `mouseup`, so no digit, selection, pen mark or line erase results. The `click` that follows that press is dropped
+  `mousedown` and `mouseup`, so no digit, selection, pen mark or pen erase results. The `click` that follows that press is dropped
   too (Pen Tool Extras' panel buttons act on a click), and only that one: the drop ends once the press's release has been handled, so a
   click a key makes later is left alone. No right-button drag is involved.
 - **Pen Tool Extras**: while pick mode is on the script holds the shared press marker (`lib/press-claim.js`,
