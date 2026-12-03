@@ -267,6 +267,18 @@
   // The notes' two groups in the layer: the notes on the board, in board units under the board's own transform, and the fixed notes, in screen pixels,
   // drawn above them.
   const BOARD_NOTES_CLASS = `${CLASS_PREFIX}board`
+
+  /**
+   * A text note, pinned to the board (`at`) or fixed on the screen (`fixed`).
+   * @typedef {{ kind?: string, text: string, color: number, size: number, opacity?: number, bg?: boolean, box?: number[], at?: number[], fixed?: number[], [key: symbol]: any }} TextNote
+   */
+  /** @typedef {{ left: number, right: number, top: number, bottom: number }} Rect */
+  /** @typedef {(point: number[]) => number[]} PointMap */
+  /**
+   * One run of a parsed line (parseLine, parseBlock).
+   * @typedef {{ text: string, bold?: boolean, italic?: boolean, strike?: boolean, underline?: boolean, code?: boolean, bullet?: boolean, level?: number, numbered?: boolean, checked?: boolean, header?: number, subtext?: boolean, fence?: boolean }} Run
+   */
+
   const SCREEN_NOTES_CLASS = `${CLASS_PREFIX}screen`
   // One screen pixel in the units of a note's group, so a note's frame is as thin on the board as off it.
   const PIXEL_VAR = '--text-anywhere-px'
@@ -298,6 +310,7 @@
   const OPACITY_LABEL = 'Opacity'
   const COLORS_STYLE_ID = `${CLASS_PREFIX}colors`
   const PANEL_STYLE_ID = `${CLASS_PREFIX}style`
+  /** @param {number} count */
   const clearAsk = (count) => count === 0
     ? null
     : count === 1
@@ -326,9 +339,14 @@
   const OUTLINES = Object.keys(OUTLINE_EM)
   const DEFAULT_OUTLINE = 'medium'
   const OUTLINE_LABELS = { none: 'None', thin: 'Thin', medium: 'Thick' }
+  /** @param {any} saved */
   const readOutline = (saved) => OUTLINES.includes(saved) ? saved : DEFAULT_OUTLINE
   // text-shadow joins with round corners, which -webkit-text-stroke does not: its miters grow spikes on A, V, W, M and 4. The ring of shadows is in em, so it follows the font size.
   const HALO_SHADOWS = 16
+  /**
+   * @param {string} outline
+   * @param {string} color
+   */
   function haloShadow (outline, color) {
     const reach = OUTLINE_EM[outline]
     if (reach === 0) return 'none'
@@ -459,6 +477,10 @@
     return (typing && open !== -1 && index > open) || spans.some(([start, end]) => index > start && index < end)
   }
 
+  /**
+   * @param {string} text
+   * @param {number} index
+   */
   function toggledCheck (text, index) {
     return text.split('\n').map((line, i) => i === index ? line.replace(CHECK_MARK, (mark, indent, dash = '', state) => `${indent}${dash}[${isTicked(state) ? ' ' : 'x'}]${mark.endsWith(' ') ? ' ' : ''}`) : line).join('\n')
   }
@@ -467,11 +489,17 @@
   const SYMBOLS = { '->': '→', '<-': '←', '!=': '≠', '<=': '≤', '>=': '≥', sum: 'Σ' }
   const SYMBOL_PATTERN = /->|<-|!=|<=|>=|\bsum\b/g
   // A note that ends in the word `sum` has no character typed after it to complete it, so closing the note does.
+  /** @param {string} text */
   const closedSymbols = (text) => inCode(text, text.length - 1, false) ? text : text.replace(/\bsum$/, SYMBOLS.sum)
 
+  /** @param {string} typed */
   const closedText = (typed) => typed.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').replace(/^\n+|\n+$/g, '')
 
   // The symbol the character just typed before `caret` completed, or null. A pair is complete at the caret; `sum` only once a character that is not part of a word follows it.
+  /**
+   * @param {string} text
+   * @param {number} caret
+   */
   function symbolJustTyped (text, caret) {
     for (const found of text.slice(0, caret).matchAll(SYMBOL_PATTERN)) {
       const end = found.index + found[0].length
@@ -493,6 +521,10 @@
   const isSizedLine = (runs) => Boolean(runs[0]?.header || runs[0]?.subtext)
   const lineScale = (runs) => runs[0]?.header ? HEADER_SCALES[runs[0].header - 1] : runs[0]?.subtext ? SUBTEXT_SCALE : 1
 
+  /**
+   * @param {string} text
+   * @returns {Run[][]}
+   */
   function parseMarkdown (text) {
     const lines = text.split('\n')
     const kinds = lineKinds(lines)
@@ -525,6 +557,7 @@
     return [Math.min(BOX_WIDTH_EM, Math.max(...widths)) * note.size, Math.min(BOX_LINES, rows) * LINE_HEIGHT * note.size]
   }
 
+  /** @param {TextNote} note */
   function textRect (note) {
     const [width, height] = noteSize(note)
     const [x, y] = note.at
@@ -537,19 +570,42 @@
     return note.bg ? backgroundPadding(note) : Array(2).fill(OUTLINE_EM[outline] * note.size)
   }
 
+  /**
+   * @param {TextNote} note
+   * @param {string} outline
+   */
   function noteBox (note, outline) {
     const box = textRect(note)
     const [padX, padY] = notePadding(note, outline)
     return { left: box.left - padX, right: box.right + padX, top: box.top - padY, bottom: box.bottom + padY }
   }
 
+  /**
+   * @param {number[]} point
+   * @param {Rect} box
+   */
   const inBox = ([x, y], box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
 
+  /**
+   * @param {Rect} box
+   * @param {number} margin
+   */
   const grownBox = (box, margin) => ({ left: box.left - margin, right: box.right + margin, top: box.top - margin, bottom: box.bottom + margin })
 
   // The last box is the topmost.
+  /**
+   * @param {Rect[]} boxes
+   * @param {number[]} point
+   * @param {number} margin
+   */
   const noteAtPoint = (boxes, point, margin) => boxes.findLastIndex((box) => inBox(point, grownBox(box, margin)))
 
+  /**
+   * @param {TextNote[]} notes
+   * @param {number[]} from
+   * @param {number[]} to
+   * @param {string} outline
+   */
   function notesTouched (notes, [ax, ay], [bx, by], outline) {
     const [left, right, top, bottom] = [Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by), Math.max(ay, by)]
     return notes.flatMap((note, i) => {
@@ -558,6 +614,11 @@
     })
   }
 
+  /**
+   * @param {Rect} box
+   * @param {number[]} from
+   * @param {number[]} to
+   */
   function touchesBox (box, from, to) {
     if (inBox(from, box) || inBox(to, box)) return true
     const corners = [[box.left, box.top], [box.right, box.top], [box.right, box.bottom], [box.left, box.bottom]]
@@ -571,6 +632,12 @@
   // A note put down at screen point `point` is pinned to the grid in board units when the point is over the board, and is
   // fixed on the screen, under its own `fixed` field, when it is not: an older version reads every note's `at` as board units.
   // `board` is the board's screen box and the map from a screen point to board units.
+  /**
+   * @param {TextNote} note
+   * @param {number[]} point
+   * @param {{ box: Rect, toBoard: PointMap }} board
+   * @returns {TextNote}
+   */
   function placedNote (note, point, board) {
     const { at, fixed, ...rest } = note
     return inBox(point, board.box) ? { ...rest, at: roundPoint(board.toBoard(point)) } : { ...rest, fixed: roundPoint(point) }
@@ -583,10 +650,23 @@
   const drawnPoint = (note) => note[SHOWN_AT]?.from === note.fixed ? note[SHOWN_AT].point : note.fixed
 
   // The note in board units, wherever it is stored, so a selection rectangle and an erase test notes on and off the board alike.
+  /**
+   * @param {TextNote} note
+   * @param {PointMap} toBoard
+   */
   const boardView = (note, toBoard) => note.fixed ? { ...note, at: toBoard(drawnPoint(note)) } : note
 
+  /**
+   * @param {TextNote} note
+   * @param {PointMap} toScreen
+   */
   const screenPoint = (note, toScreen) => note.fixed ? drawnPoint(note) : toScreen(note.at)
 
+  /**
+   * @param {TextNote} note
+   * @param {{ toBoard: PointMap, toScreen: PointMap }} map
+   * @param {string} outline
+   */
   function noteScreenBox (note, map, outline) {
     const box = noteBox(boardView(note, map.toBoard), outline)
     const [left, top] = map.toScreen([box.left, box.top])
@@ -594,6 +674,10 @@
     return { left, right, top, bottom }
   }
 
+  /**
+   * @param {number[]} middle
+   * @param {Rect} board
+   */
   const noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKGROUND : MARGIN_COLOR
 
   function noteMiddle (note, map, outline) {
@@ -623,6 +707,15 @@
   // The note with the box corner `corner` of CORNERS dragged to screen point `point`, the opposite corner kept at screen point `anchor`. The box is in board
   // units on the board and off it, since a note off the board is drawn at the board's scale too; the note's point moves to the box's new top left, pinned or fixed as it was.
   // A short note can shrink back to its `autoSize` in board units, which is why the floor is not MIN_BOX_EM alone.
+  /**
+   * @param {TextNote} note
+   * @param {number[]} anchor
+   * @param {number[]} point
+   * @param {{ scale: number, toBoard: PointMap }} board
+   * @param {number[]} corner
+   * @param {number[]} autoSize
+   * @returns {TextNote}
+   */
   function resizedNote (note, anchor, point, board, corner, autoSize) {
     const box = [0, 1].map((i) => roundToTenth(Math.max(GRABBABLE_EM * note.size, Math.min(MIN_BOX_EM[i] * note.size, autoSize[i]), corner[i] * (point[i] - anchor[i]) / board.scale)))
     const topLeft = [0, 1].map((i) => corner[i] < 0 ? anchor[i] - box[i] * board.scale : anchor[i])
@@ -630,24 +723,30 @@
     return note.fixed ? { ...rest, box, fixed: roundPoint(topLeft) } : { ...rest, box, at: roundPoint(board.toBoard(topLeft)) }
   }
 
+  /** @param {TextNote} note */
   function autoSized (note) {
     const { box, ...rest } = note
     return rest
   }
 
+  /** @param {number[][]} points */
   const isClick = (points) => points.every(([x, y]) => Math.hypot(x - points[0][0], y - points[0][1]) <= CLICK_SLOP)
 
+  /** @param {number[][]} points */
   const isSmallRectangle = (points) => {
     const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]]
     return Math.abs(bx - ax) < RECTANGLE_CLICK_PX && Math.abs(by - ay) < RECTANGLE_CLICK_PX
   }
 
   // A keypad button's data-value is text, and Framework.getData parses a saved number back as a number.
+  /** @param {any} value */
   function savedColorNumber (value) {
     const n = typeof value === 'string' && /^[0-9]$/.test(value) ? Number(value) : value
     return Number.isInteger(n) && n >= 1 && n <= NOTE_COLOR_COUNT ? n : undefined
   }
+  /** @param {any} saved */
   const readColor = (saved) => savedColorNumber(saved) ?? DEFAULT_COLOR
+  /** @param {any} saved */
   const readWidth = (saved) => savedSliderValue(WIDTH_RANGE, saved) ?? DEFAULT_WIDTH
   const readFlag = (saved) => saved === true
   const readBackground = readFlag
@@ -658,7 +757,9 @@
   const DEFAULT_BOX_COLOR = 'page'
   const BOX_YELLOW = '#fff4b0'
   const BOX_TINT_PERCENT = 15
+  /** @param {any} saved */
   const readBoxColor = (saved) => Object.hasOwn(BOX_PRESETS, saved) ? saved : savedHex(saved) ?? DEFAULT_BOX_COLOR
+  /** @param {string} setting */
   const boxChoice = (setting) => Object.hasOwn(BOX_PRESETS, setting) ? setting : BOX_CUSTOM
   const BOX_FILLS = {
     page: (noteColor, backdrop) => backdrop,
@@ -667,24 +768,37 @@
     tint: (noteColor) => `color-mix(in srgb, ${noteColor} ${BOX_TINT_PERCENT}%, ${PAGE_BACKGROUND})`
   }
   // `backdrop` is the color behind the note (noteBackdrop). Tint ignores it: 15% of a color on Dark Page's black would be near black.
+  /**
+   * @param {string} setting
+   * @param {string} noteColor
+   * @param {string} [backdrop]
+   */
   const boxFill = (setting, noteColor, backdrop = PAGE_BACKGROUND) => BOX_FILLS[setting]?.(noteColor, backdrop) ?? setting
   // The frame is one screen pixel: PIXEL_VAR is that in the units of a note's group, and a fixed note's group, in screen pixels, sets none.
   const FRAME_COLOR = '#c4c4c4'
   const readFrame = readFlag
+  /** @param {boolean} on */
   const frameShadow = (on) => on ? `0 0 0 var(${PIXEL_VAR}, 1px) ${FRAME_COLOR}` : 'none'
   const FONT_PROPORTIONAL = 'proportional'
   const FONT_FIXED = 'fixed'
   const FONTS = { [FONT_PROPORTIONAL]: 'Proportional', [FONT_FIXED]: 'Fixed width' }
   const DEFAULT_FONT = FONT_PROPORTIONAL
   const FIXED_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
+  /** @param {any} saved */
   const readFont = (saved) => Object.hasOwn(FONTS, saved) ? saved : DEFAULT_FONT
+  /**
+   * @param {string} font
+   * @param {string} boardFont
+   */
   const noteFontFamily = (font, boardFont) => font === FONT_FIXED ? FIXED_FONT_STACK : boardFont
   // Classed as the color pulldown, whose look the dialog's stylesheet already gives (colorBlockCss); a copy of that rule would drift from it.
+  /** @param {string} font */
   const renderFontChoice = (font) =>
     `<div class="${CLASS_PREFIX}color-block"><select class="${CLASS_PREFIX}color-choice" data-role="font-choice" aria-label="Font">${Object.entries(FONTS).map(([value, label]) => `<option value="${value}"${value === font ? ' selected' : ''}>${label}</option>`).join('')}</select></div>`
   const HALO_CELL_COLOR = '#8fb8e8'
   const SAMPLE_BOX_STYLE = `display:inline-block;${BOX_SHAPE_CSS}`
   const FRAME_CHOICES = [['off', 'None'], ['on', 'Thin gray']]
+  /** @param {{ outline: string, box: string, custom: string, frame: boolean, textColor: string }} looks */
   function renderSamplePicks ({ outline, box, custom, frame, textColor }) {
     const pickButton = (role, value, label, pressed, sample) =>
       `<button type="button" class="${CLASS_PREFIX}pick" data-role="${role}" data-value="${value}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}">${sample}<span class="${CLASS_PREFIX}pick-label">${escapeHtml(label)}</span></button>`
@@ -703,7 +817,12 @@
   // Board units, as a text's height.
   const TEXT_SIZE_PER_WIDTH = 2
   const TEXT_SIZE_BASE = 8
+  /** @param {number} width */
   const textSizeFor = (width) => TEXT_SIZE_PER_WIDTH * width + TEXT_SIZE_BASE
+  /**
+   * @param {number} width
+   * @param {number} direction
+   */
   const sizeStep = (width, direction) => steppedSlider(WIDTH_RANGE, width, direction)
   // The 9x9's width is the slider's own; a bigger grid has smaller cells on screen, so a new note's width grows with the grid to keep its line about as tall on screen.
   const REFERENCE_GRID = 9
@@ -712,36 +831,70 @@
     return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, stepped))
   }
   const gridRatio = (gridSize) => (gridSize > 0 ? gridSize : REFERENCE_GRID) / REFERENCE_GRID
+  /**
+   * @param {number} width
+   * @param {number} gridSize
+   */
   const newNoteWidth = (width, gridSize) => gridScaledWidth(width, gridRatio(gridSize))
   // The saved next-note size stays in 9x9 units, so a size taken from a note on this grid is scaled back.
+  /**
+   * @param {number} noteWidth
+   * @param {number} gridSize
+   */
   const nextNoteWidth = (noteWidth, gridSize) => gridScaledWidth(noteWidth, 1 / gridRatio(gridSize))
   // A note steps from its own size, not from the width the panel shows for the first selected note.
+  /**
+   * @param {TextNote} note
+   * @param {number} direction
+   */
   const steppedNote = (note, direction) => ({ ...note, size: textSizeFor(sizeStep(widthFor(note.size), direction)) })
   const widthFor = (size) => (size - TEXT_SIZE_BASE) / TEXT_SIZE_PER_WIDTH
+  /** @param {TextNote} note */
   const noteOpacityPercent = (note) => note.opacity ?? DEFAULT_OPACITY
   const noteOpacity = (note) => noteOpacityPercent(note) / 100
+  /** @param {any} saved */
   const readOpacity = (saved) => savedSliderValue(OPACITY_RANGE, saved) ?? DEFAULT_OPACITY
 
   // A color or background the notes do not share is null; a slider must show one value, so it shows the first note's (the oldest).
+  /** @param {TextNote[]} notes */
   function panelLooks (notes) {
     const shared = (values) => values.every((v) => v === values[0]) ? values[0] : null
     return { color: shared(notes.map((note) => note.color)), width: widthFor(notes[0].size), opacity: noteOpacityPercent(notes[0]), bg: shared(notes.map((note) => Boolean(note.bg))) }
   }
 
+  /**
+   * @param {TextNote} note
+   * @param {string} text
+   * @param {TextNote | null} before
+   */
   const noteChanged = (note, text, before) => text !== (before?.text ?? '') ||
     (before !== null && (note.color !== before.color || note.size !== before.size || noteOpacityPercent(note) !== noteOpacityPercent(before) || Boolean(note.bg) !== Boolean(before.bg) || String(note.box) !== String(before.box)))
 
   // `index` is -1 for a note never saved. The index returned is -1 when the closing note left nothing.
+  /**
+   * @param {TextNote[]} notes
+   * @param {number} index
+   * @param {TextNote} note
+   * @param {string} text
+   */
   const notesAfterClose = (notes, index, note, text) => {
     if (text === '') return { notes: notes.filter((_, i) => i !== index), index: -1 }
     if (index === -1) return { notes: [...notes, { ...note, text }], index: notes.length }
     return { notes: notes.map((other, i) => i === index ? { ...note, text } : other), index }
   }
 
+  /**
+   * @param {number} index
+   * @param {boolean[]} keep
+   */
   const indexAfterKeep = (index, keep) => index < 0 || !keep[index] ? -1 : keep.slice(0, index).filter(Boolean).length
 
   // The open note's index and a resize after the notes `marks` marks false went. An open note that went is unsaved (-1, so closing it adds it back with what was typed),
   // and so is its resize. A selected note's resize whose note went is cancelled, so its release saves nothing. `textBoxIndex` and `resizing` are null when there is none.
+  /**
+   * @param {{ textBoxIndex: number | null, resizing: ({ index: number, cancelled?: boolean } & Record<string, any>) | null }} open
+   * @param {boolean[]} marks
+   */
   function followKept ({ textBoxIndex, resizing }, marks) {
     const index = resizing && indexAfterKeep(resizing.index, marks)
     return {
@@ -752,8 +905,13 @@
 
   // Whether deleting the selected notes first cancels the press `drag` (null when there is none). Any press holds note indexes: the one it began on (a Shift press too),
   // the ones it moves, or the ones its selection rectangle covers.
+  /** @param {{ cancelled?: boolean } | null} drag */
   const pressCancelledByDelete = (drag) => drag !== null && !drag.cancelled
 
+  /**
+   * @param {unknown} textBox
+   * @param {number[]} selected
+   */
   const lookTarget = (textBox, selected) => textBox ? 'open' : selected.length ? 'selected' : 'next'
 
   const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
@@ -1720,17 +1878,28 @@
 
   const NOTE_PRESETS = [PEN_PRESET, ...PAGE_PRESETS, SUDOKUPAD_PRESET]
 
+  /** @param {(pen: number) => string} readPenColor */
   const copiedPenColors = (readPenColor) => Object.fromEntries(COLOR_NUMBERS.map((n) => [n, hexColor(readPenColor(n)) ?? SUDOKUPAD_PEN_COLORS[n]]))
 
   // The dialog names a set's missing pens until the page reloads: a saved set has none.
+  /** @param {(pen: number) => string} readPen */
   const penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null })
   // null when nothing usable is saved, which means the first-use copy of the pen colors is still owed.
+  /** @param {any} saved */
   const readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS)
 
   // A palette of a shape the script does not know is the dialog's own note, and does not turn the presets off.
+  /** @param {boolean} presetsOff */
   const dialogPalette = (presetsOff) => presetsOff ? { pages: [], note: '' } : readPalettePages(SCRIPT_ID)
+  /** @param {number} pageCount */
   const presetOptions = (pageCount) => [PEN_PRESET, ...paletteOptions(pageCount)]
 
+  /**
+   * @param {string} preset
+   * @param {unknown[][]} pages
+   * @param {(key: any) => string} readCell
+   * @param {(pen: number) => string} readPen
+   */
   const noteColorSet = (preset, pages, readCell, readPen) => preset === PEN_PRESET ? { ...penColorSet(readPen), fromPreset: PEN_PRESET } : presetColorSet(preset, pages, readCell)
 
   // Each look setting is one row: its stored `key`, `read` (the one reader, saved or pasted; undefined refuses the value, and the row's fallback stands for a saved one).
@@ -1750,18 +1919,39 @@
   ]
   const lookRow = (name) => LOOKS.find((row) => row.name === name)
   // A look at its fallback removes its key, except while its pre-0.45 twin holds a value: copyOldKeys would copy that back at the next start, so the fallback is saved instead.
+  /**
+   * @param {Store} store
+   * @param {SettingsRow} row
+   * @param {unknown} value
+   */
   function saveLook (store, row, value) {
     if (sameValue(value, row.fallback) && store.getData(oldKey(row.key)) !== null) store.setData(row.key, value)
     else saveRow(store, row, value)
   }
+  /**
+   * @param {Store} store
+   * @param {SettingsRow[]} [looks]
+   */
   const readLooks = (store, looks = LOOKS) => readTable(looks, store)
   const dialogDefaults = () => tableDefaults(LOOKS)
 
   // Copy and Paste leave out the notes, the color picked and the background button.
   const READERS = { [COLORS_KEY]: (data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) }
 
+  /**
+   * @param {Store} store
+   * @param {SettingsRow[]} [looks]
+   */
   const copiedSettings = (store, looks = LOOKS) => copiedSettingsWithColors(looks, store, COLORS_KEY, NOTE_PRESETS)
 
+  /**
+   * @param {number[]} point
+   * @param {string} text
+   * @param {number} color
+   * @param {number} size
+   * @param {boolean} background
+   * @param {number} [opacity]
+   */
   const textNote = ([x, y], text, color, size, background, opacity = DEFAULT_OPACITY) => ({ kind: TEXT_KIND, color, size, opacity, ...(background ? { bg: true } : {}), text, at: [roundToTenth(x), roundToTenth(y)] })
 
   // A saved note is checked against the stored format only, not the panel's slider ranges, so a later change to a slider cannot make a note saved before it unreadable.
@@ -1776,6 +1966,7 @@
 
   // A puzzle with nothing saved has no notes; saved data that is not a list throws rather than read as none. The list is read note by note:
   // an entry that is not a note, an earlier version's stroke or shape included, is kept, never drawn, and saved back as it is, so `notes` holds notes only.
+  /** @param {any} saved */
   function readNotes (saved) {
     if (saved === null || saved === undefined) return { notes: [], kept: [] }
     if (!Array.isArray(saved)) throw new Error(`the saved notes are not a list: ${JSON.stringify(saved).slice(0, 200)}`)
@@ -1785,6 +1976,10 @@
   }
 
   // `unreadable` is the reason when the whole saved value could not be read, and is then copied aside by `loadEnveloped`.
+  /**
+   * @param {Store} store
+   * @param {string} key
+   */
   function loadNotes (store, key) {
     const { value, unreadable } = loadEnveloped(store, { key: notesKey(key), read: readNotes })
     return { ...(value ?? { notes: [], kept: [] }), unreadable }
@@ -1801,6 +1996,12 @@
   const NOTES_INDEX = { prefix: NOTES_PREFIX, indexKey: INDEX_KEY, forget: forgetPuzzle }
 
   // A puzzle is in the index while it has notes, saved or kept by its Restart.
+  /**
+   * @param {Store} store
+   * @param {string} key
+   * @param {TextNote[]} notes
+   * @param {any[]} [kept]
+   */
   function saveNotesTo (store, key, notes, kept = []) {
     const entries = notes.concat(kept)
     if (entries.length > 0) {
@@ -1811,6 +2012,11 @@
     if (store.getData(restartedKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key))
   }
 
+  /**
+   * @param {Store} store
+   * @param {string} key
+   * @param {TextNote[]} notes
+   */
   function keepRestartedTo (store, key, notes) {
     if (notes.length > 0) writeAt(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key, restartedKey(key), notes, (k, v) => store.setData(k, v))
     else store.removeData(restartedKey(key))
@@ -1821,6 +2027,7 @@
   // One puzzle's notes in the saved data. `store` is the script's guarded store (`guard.storeFor`), so a read or write that throws follows the guard's one
   // failure policy; a throw that still reaches here is told through `report(message, id)` and never skips the next step. Saved notes the script cannot read
   // are the browser's and not SudokuPad's, so they are left as they are and never turn the saved data off.
+  /** @param {{ store: Store, report: (message: string, id?: string) => void }} deps */
   function noteSession ({ store, report }) {
     // The puzzle the notes were loaded for, so a save lands there even when the page's puzzle has changed since; null before the first load.
     let key = null
@@ -1922,6 +2129,7 @@
   // The puzzles' notes are copied only while the new index is unsaved, and the index last, once every puzzle's copy is saved: a puzzle cleared
   // since the copy is not brought back from its old notes, and a copy the browser refused is tried again at the next start. An old index that
   // cannot be read lists no puzzles: their notes stay under the old keys only.
+  /** @param {Store} store */
   function copyOldKeys (store) {
     for (const key of [COLOR_KEY, BACKGROUND_KEY, COLORS_KEY, NOTICE_KEY, ...tableKeys(LOOKS)]) copyOldKey(store, key)
     if (store.getData(INDEX_KEY) !== null) return
@@ -1937,12 +2145,17 @@
 
   const newKey = (key) => key.startsWith(OLD_KEY_PREFIX) ? KEY_PREFIX + key.slice(OLD_KEY_PREFIX.length) : key
   // Settings copied before 0.45.0 name the old keys; a new key beside its old twin wins.
+  /** @param {Record<string, any>} data */
   const withNewKeys = (data) => Object.fromEntries(Object.entries(data)
     .filter(([key]) => newKey(key) === key || !Object.hasOwn(data, newKey(key)))
     .map(([key, value]) => [newKey(key), value]))
 
   // SudokuPad gives the tools the keys Z X C V B N M by their place in getToolNames(). Leaving Text Anywhere out of the
   // list while a keydown is dispatched gives it no key, and keeps every other tool's key where it is without it.
+  /**
+   * @param {string[]} names
+   * @param {any} event
+   */
   const toolNamesFor = (names, event) => event && event.type === 'keydown' && event.eventPhase !== 0
     ? names.filter((name) => name !== TOOL_NAME)
     : names
@@ -1952,6 +2165,10 @@
   const TEXT_KEY = 't'
 
   // T makes Text Anywhere current, except where T is typed. An open note needs no test: only Text Anywhere opens one.
+  /**
+   * @param {KeyboardEvent} event
+   * @param {{ tool: string, letterMode: boolean, dialogOpen: boolean, inField: boolean }} state
+   */
   const wantsTextTool = (event, { tool, letterMode, dialogOpen, inField }) =>
     typeof event.key === 'string' && event.key.toLowerCase() === TEXT_KEY && !hasChord(event) && !event.isComposing &&
     tool !== TOOL_NAME && !letterMode && !dialogOpen && !inField
@@ -2875,9 +3092,18 @@
   const SNAP_PX = 4
   const CELL_UNITS = 64
   // The grid's lines on one axis, from one cell before the first to one cell after the last: the implied ring of cells round the board, drawn nowhere, that notes snap to too.
+  /**
+   * @param {number} cells
+   * @param {(index: number) => number} lineAt
+   */
   function gridLines (cells, lineAt) {
     return Array.from({ length: cells + 3 }, (_, i) => lineAt(i - 1))
   }
+  /**
+   * @param {number} lo
+   * @param {number} hi
+   * @param {{ lines: number[], others?: { lo: number, hi: number }[], reach?: number }} targets
+   */
   function snapAxis (lo, hi, { lines, others = [], reach = 0 }) {
     const middle = (lo + hi) / 2
     let best = null
@@ -2905,6 +3131,10 @@
   const SPEED_WINDOW_MS = 100
   // The wait past SPEED_WINDOW_MS before a still pointer's move is drawn again, so the window has surely emptied.
   const SETTLE_SLACK_MS = 20
+  /**
+   * @param {number[][]} samples
+   * @param {number} now
+   */
   function pointerSpeed (samples, now) {
     const recent = samples.filter(([, , time]) => time >= now - SPEED_WINDOW_MS)
     if (recent.length < 2) return 0
@@ -2912,25 +3142,48 @@
     const [lastX, lastY] = recent[recent.length - 1]
     return Math.hypot(lastX - x, lastY - y) / Math.max(now - time, 1)
   }
+  /**
+   * @param {number[][]} samples
+   * @param {number} now
+   */
   const isPlacing = (samples, now) => pointerSpeed(samples, now) < SNAP_MAX_SPEED
 
   // The axis, 0 for x and 1 for y, a move `[dx, dy]` is locked off: the one of lesser movement; a tie keeps x.
   /** @param {number[]} delta */
   const lockedAxis = ([dx, dy]) => Math.abs(dx) >= Math.abs(dy) ? 1 : 0
+  /**
+   * @param {number[]} delta
+   * @param {boolean} locked
+   */
   const axisLocked = (delta, locked) => locked ? delta.map((v, axis) => axis === lockedAxis(delta) ? 0 : v) : delta
 
   const WINDOW_PAD_PX = 20
+  /**
+   * @param {Rect} box
+   * @param {Rect} win
+   */
   function viewShift (box, win) {
     const room = { left: win.left + WINDOW_PAD_PX - REACH_MARGIN_PX, top: win.top + WINDOW_PAD_PX - REACH_MARGIN_PX, right: win.right - WINDOW_PAD_PX + REACH_MARGIN_PX, bottom: win.bottom - WINDOW_PAD_PX + REACH_MARGIN_PX }
     const middle = [(box.left + box.right) / 2, (box.top + box.bottom) / 2]
     const [x, y] = reachablePoint(middle, [box.right - box.left, box.bottom - box.top], room)
     return [x - middle[0], y - middle[1]]
   }
+  /**
+   * @param {number} heldMs
+   * @param {boolean} shift
+   */
   const nudgeStep = (heldMs, shift) => shift ? heldRamp(heldMs, NUDGE_SHIFT_PX, NUDGE_SHIFT_MAX_PX) : heldRamp(heldMs, NUDGE_PX, NUDGE_MAX_PX)
   // Until Text Anywhere is first made current its colors are not copied yet, so a note drawn by an older version shows in the pen color.
   const noteColorCss = (n) => `var(${colorVar(n)}, var(--puzzle-pencolor-${n}))`
 
   // `scale` is pixels of the note's box per board unit. A note with no background is padded by its halo's reach, since its box clips what overflows it.
+  /**
+   * @param {TextNote} note
+   * @param {number[]} point
+   * @param {number} scale
+   * @param {string} backdrop
+   * @param {Record<string, any>} look
+   */
   function noteStyle (note, [x, y], scale, backdrop, look) {
     const px = (units) => `${roundToTenth(units * scale)}px`
     const [width, height] = note.box ? note.box.map(px) : ['', '']
@@ -2958,10 +3211,12 @@
     }
   }
 
+  /** @param {Run} run */
   const flagStyle = (run) => ({ ...(run.bold && { fontWeight: 'bold' }), ...(run.italic && { fontStyle: 'italic' }), ...(run.underline && { textDecoration: 'underline' }) })
 
   const isFence = (runs) => Boolean(runs[0]?.fence)
 
+  /** @param {Run[][]} lines */
   function pieceKinds (lines) {
     const pieces = []
     for (let i = 0; i < lines.length; i++) {
@@ -3366,7 +3621,7 @@
   const CLEAR_ICON = '<path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/>'
   let color = DEFAULT_COLOR
   // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
-  const look = readLooks({ getData: () => null })
+  const look = readLooks(/** @type {any} */ ({ getData: () => null }))
   let background = false
   // Text Anywhere's color set, or null until its colors are first copied from the pen colors.
   let colorSet = null
@@ -4294,6 +4549,11 @@
 
   // The offset in `raw` of the character that `shown` has at `index`: the shown text is the raw text with its markers left out and a bullet put in, so
   // each shown character is matched to the next like one in the raw text, and a shown character with no like one after the last match has none. An index past the end is the end.
+  /**
+   * @param {string} raw
+   * @param {string} shown
+   * @param {number} index
+   */
   function rawOffset (raw, shown, index) {
     let cursor = 0
     for (let i = 0; i < Math.min(index, shown.length); i++) {
@@ -4755,6 +5015,11 @@
     } else if (d.start === -1) showRectangle(d)
   }
 
+  /**
+   * @param {any[]} moves
+   * @param {number[]} offset
+   * @param {any} map
+   */
   const movedBy = (moves, [dx, dy], map) => moves.map(({ index, note }) => {
     const [x, y] = screenPoint(note, map.toScreen)
     const [middleX, middleY] = noteMiddle(note, map, look.outline)

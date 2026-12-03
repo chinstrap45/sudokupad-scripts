@@ -1181,14 +1181,33 @@
   const OLD_MARK_NAMES = { circle: 'dot', cornerCircle: 'cornerDot' }
 
   // `effect` runs once `inForce` holds the new value; the style is written after the effects, so an effect need not.
+  /** @typedef {{ label?: string, section?: string, box?: string, under?: string, title?: string, labels?: Record<string, string> }} DialogRow A settings row's place in the dialog. */
+  /**
+   * @param {string} key
+   * @param {SliderRange & { fallback: number }} range
+   * @param {() => void} effect
+   * @param {DialogRow} dialog
+   */
   function slider (key, range, effect, dialog) {
     return { key, fallback: range.fallback, read: (data) => savedSliderValue(range, data), effect, range, dialog }
   }
 
+  /**
+   * @param {string} key
+   * @param {() => void} effect
+   * @param {DialogRow} dialog
+   */
   function flag (key, effect, dialog) {
     return { key, fallback: true, read: savedBoolean, effect, dialog }
   }
 
+  /**
+   * @param {string} key
+   * @param {string[]} names
+   * @param {() => void} effect
+   * @param {DialogRow} dialog
+   * @param {{ normalize?: (data: any) => Record<string, boolean>, legacyNames?: string[] }} [options]
+   */
   function flags (key, names, effect, dialog, { normalize = (data) => decodeFlags(names, data), legacyNames = [] } = {}) {
     const accepts = (data) => isPlainObject(data) && Object.keys(data).length > 0 && Object.entries(data).every(([name, value]) => (names.includes(name) || legacyNames.includes(name)) && typeof value === 'boolean')
     return { key, fallback: decodeFlags(names), read: (data) => accepts(data) ? normalize(data) : undefined, effect, dialog }
@@ -1214,6 +1233,11 @@
   const SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { name, ...SETTING_TABLE[name] }]))
   const SETTING_ROWS = Object.values(SETTINGS)
 
+  /**
+   * @param {Record<string, any>} draft
+   * @param {string} path
+   * @param {boolean} checked
+   */
   function draftWithBox (draft, path, checked) {
     const [name, flagName, ...rest] = path.split('.')
     const fallback = Object.hasOwn(SETTINGS, name) ? SETTINGS[name].fallback : undefined
@@ -1223,10 +1247,20 @@
   }
 
   const settingDefaults = () => tableDefaults(SETTING_ROWS)
+  /** @param {Store} store */
   const readSettings = (store) => readTable(SETTING_ROWS, store)
+  /**
+   * @param {Record<string, unknown>} draft
+   * @param {Record<string, unknown>} current
+   */
   const changedSettings = (draft, current) => changedRows(SETTING_ROWS, draft, current).map((row) => row.name)
 
   // A write that throws leaves `current` as it was, so a retry finds the same settings changed and their effects still run.
+  /**
+   * @param {Store} store
+   * @param {Record<string, unknown>} draft
+   * @param {Record<string, unknown>} current
+   */
   function saveChangedSettings (store, draft, current) {
     const changed = changedSettings(draft, current)
     saveTable(store, changed.map((name) => SETTINGS[name]), draft)
@@ -1234,6 +1268,7 @@
     return changed
   }
 
+  /** @param {string[]} names */
   function effectsOf (names) {
     return [...new Set(names.map((name) => SETTINGS[name].effect))]
   }
@@ -1256,6 +1291,11 @@
     g: [[0, 0], [1, 1]]
   }
 
+  /**
+   * @param {string} value
+   * @param {number} row
+   * @param {number} col
+   */
   function linePoints (value, row, col) {
     return LINE_PATHS[value].map(([r, c]) => [row + r, col + c])
   }
@@ -1557,6 +1597,11 @@
   // </lib:pen-presets>
 
   const COLOR_TOOL_TIMEOUT_MS = 10000
+  /**
+   * @template T
+   * @param {() => T} check
+   * @param {{ timeoutMs: number, what: string, pollMs?: number }} options
+   */
   async function whenReady (check, { timeoutMs, what, pollMs = 100 }) {
     const deadline = Date.now() + timeoutMs
     for (let value = check(); ; value = check()) {
@@ -1575,15 +1620,21 @@
   const UNSAVED = 'unsaved'
 
   // null means the install save is still owed.
+  /** @param {any} data */
   const readPenColors = (data) => savedColorSet(data, SAVED_PRESETS)
 
   const READERS = {
     ...pasteReaders(SETTING_ROWS),
     [COLORS_KEY]: (data) => pastedColorSet(data, SAVED_PRESETS)
   }
+  /** @param {Store} store */
   const copiedSettings = (store) => copiedSettingsWithColors(SETTING_ROWS, store, COLORS_KEY, SAVED_PRESETS)
 
   // Only the install save (`wait`, then page 1 darkened, or `save` with no color tool at all) changes the colors without the user.
+  /**
+   * @param {any} data
+   * @param {boolean} hasColorTool
+   */
   function startupPenColors (data, hasColorTool) {
     const saved = readPenColors(data)
     if (saved) return { load: saved }
@@ -2217,22 +2268,32 @@
     return entry && entry.pen === pen ? entry : undefined
   }
 
+  /** @param {string} pen */
   function penPageOf (pen) {
     const entry = penOf(pen)
     return entry ? entry.page : -1
   }
 
+  /** @param {string} pen */
   function penNumber (pen) {
     const entry = penOf(pen)
     return entry && entry.number
   }
 
+  /**
+   * @param {number} page
+   * @param {string} number
+   */
   function penCharOn (page, number) {
     return PEN_PAGES[page].chars[PEN_COLOR_KEYS.indexOf(number)]
   }
 
   const hasModifier = (event) => hasChord(event) || event.shiftKey
 
+  /**
+   * @param {KeyboardEvent} event
+   * @param {number} page
+   */
   function digitKeyPen (event, page) {
     if (hasModifier(event) || typedIntoField(event)) return null
     return PEN_COLOR_KEYS.includes(event.key) ? penCharOn(page, event.key) : null
@@ -2245,24 +2306,40 @@
     return !direction || event.repeat || hasChord(event) || typedIntoField(event) ? null : direction
   }
 
+  /**
+   * @param {KeyboardEvent} event
+   * @param {number} thickness
+   */
   function thicknessKeyStep (event, thickness) {
     const direction = thicknessKeyDirection(event)
     return direction === null ? null : steppedSlider(THICKNESS, thickness, direction)
   }
 
+  /**
+   * @param {number} direction
+   * @param {number} heldMs
+   * @param {number} thickness
+   */
   const heldThicknessStep = (direction, heldMs, thickness) => steppedSlider(THICKNESS, thickness, direction * heldSliderSteps(heldMs))
 
   // SudokuPad's `getData` parses what it reads, so a saved '3' comes back as the number 3.
+  /** @param {any} data */
   function normalizePen (data) {
     const pen = typeof data === 'number' ? String(data) : data
     return typeof pen === 'string' && penPageOf(pen) !== -1 ? pen : null
   }
 
+  /** @param {Record<string, boolean>} styles */
   function enabledPages (styles) {
     return PEN_PAGES.map((_, index) => index).filter((index) => index === 0 || (PEN_PAGES[index].arrowLines ? styles.arrows : styles.dashed))
   }
 
   // `page` may itself be a page that is not enabled.
+  /**
+   * @param {number} page
+   * @param {number} delta
+   * @param {Record<string, boolean>} styles
+   */
   function stepEnabledPage (page, delta, styles) {
     const enabled = enabledPages(styles)
     let next = page
@@ -2271,6 +2348,10 @@
     return next
   }
 
+  /**
+   * @param {string} pen
+   * @param {Record<string, boolean>} styles
+   */
   function pageAfterSave (pen, styles) {
     const page = penPageOf(pen)
     return page === -1 || enabledPages(styles).includes(page) ? pen : penNumber(pen)
@@ -2284,6 +2365,10 @@
   }
   // A dash of 0 is a zero-length dash with the round cap `.cell-pen` already has.
   // `:root:root` outranks SudokuPad's own rules whichever stylesheet loads last.
+  /**
+   * @param {number} thickness
+   * @param {number} dash
+   */
   function buildPagesCss (thickness, dash) {
     const rules = PEN_PAGES.flatMap((page, index) => PEN_COLOR_KEYS.map((n) => swatchRule(n, index + 1, pageSwatch(page, dash, 0))))
     COLOR_CHARS.forEach(({ page: index, number }, c) => {
@@ -2306,6 +2391,11 @@
   const PAGE_BUTTON_ANGLE = 35
   // The viewBox of the icon that shows each page's style (the page the button turns to), drawn 34 px on its longest side and centred on its ink: see LINE_MODE_ICON_VIEWBOX.
   const PAGE_ICON_VIEWBOX = ['0.09 -2.31 24.352 24.352', '0 -2.5 24.6 24.6', '0.12 -2.18 24.352 24.352']
+  /**
+   * @param {number} current
+   * @param {number} dash
+   * @param {Record<string, boolean>} styles
+   */
   function renderPageIcon (current, dash, styles) {
     const next = stepEnabledPage(current, 1, styles)
     const pages = enabledPages(styles)
@@ -2496,6 +2586,12 @@
     const line = `<path d='M${SWATCH_LINE.from} ${SWATCH_LINE.middle}H${SWATCH_LINE.to}' stroke-width='${SWATCH_LINE.width}'${dashes}/>${page.arrowLines ? `<path d='${swatchArrows()}' fill='currentColor' stroke='none'/>` : ''}`
     return `<g transform='rotate(${-angle} ${SWATCH_LINE.middle} ${SWATCH_LINE.middle})'>${line}</g>`
   }
+  /** @typedef {{ chars: string[], reverse?: string[], dashed: boolean, arrowLines?: boolean }} PenPage */
+  /**
+   * @param {PenPage} page
+   * @param {number} dash
+   * @param {number} angle
+   */
   const pageSwatch = (page, dash, angle) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' ${SWATCH_PAINT}>${swatchPicture(page, dash, angle)}</svg>`
 
   // 5. Arrow lines
@@ -2503,16 +2599,27 @@
   // `arrowHeadScaleOf`.
   const ARROW_LINE = { halfLength: 1.4375, halfWidth: 2.125, line: 1 }
 
+  /** @param {string} char */
   function arrowLineWayOf (char) {
     const entry = COLOR_CHARS.get(char)
     return entry ? entry.forward : null
   }
 
+  /**
+   * @param {string} pen
+   * @param {boolean | null} forward
+   */
   function directionCharOf (pen, forward) {
     const entry = penOf(pen)
     return forward || !entry || !entry.reverse ? pen : entry.reverse
   }
 
+  /** @typedef {{ r: number, c: number }} Rc A point in cell units. */
+  /** @typedef {{ type: string, arg?: any }} Act One of SudokuPad's queued actions. */
+  /**
+   * @param {Rc} from
+   * @param {Rc} to
+   */
   function lineSegment (from, to) {
     for (const value of LINE_VALUES) {
       const [start, end] = LINE_PATHS[value]
@@ -2528,6 +2635,11 @@
 
   // The tool queues one select and one pen action per value over all the cells that hold it, whichever way each was dragged; here the cells of the two ways are split into two
   // actions of the same group, so one undo still takes the whole drag back.
+  /**
+   * @param {Act[]} acts
+   * @param {Rc[]} path
+   * @param {string} pen
+   */
   function splitLineActs (acts, path, pen) {
     const ways = new Map()
     for (let i = 1; i < path.length; i++) {
@@ -2560,6 +2672,12 @@
   const arrowHeadScaleOf = (thickness) => 0.8 * THICKNESS.fallback * (thickness / THICKNESS.fallback) ** 0.8
   const arrowGapOf = (thickness, spacing) => spacing * 8 * (thickness / THICKNESS.fallback) ** 0.2
 
+  /**
+   * @param {number[]} from
+   * @param {number[]} to
+   * @param {number} headScale
+   * @param {number} count
+   */
   function arrowHeads (from, to, headScale, count) {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1])
     const [ux, uy] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length]
@@ -2581,6 +2699,14 @@
     return arrowHeads(from, to, arrowHeadScaleOf(thickness), count)
   }
 
+  /**
+   * @param {string} value
+   * @param {boolean} forward
+   * @param {number} row
+   * @param {number} col
+   * @param {number} thickness
+   * @param {number} spacing
+   */
   function arrowLine (value, forward, row, col, thickness, spacing) {
     const points = linePoints(value, row, col)
     const [from, to] = (forward ? points : points.reverse()).map(([r, c]) => [c * CELL_UNITS, r * CELL_UNITS])
@@ -2592,6 +2718,7 @@
   }
 
   // An arrow line's class holds a page 3 color character, as in `cell-pen pen-1 pencolor-j`.
+  /** @param {any} opts */
   function arrowLineOf (opts) {
     const match = /(?:^|\s)pencolor-(\S+)$/.exec(opts.className || '')
     return match && LINE_VALUES.includes(opts.value) ? arrowLineWayOf(match[1]) : null
@@ -2691,12 +2818,19 @@
 
   // Data saved before the corner boxes or the cell boxes existed has no entry for them, so they read as ticked. A circle box saved under its old name reads as the new one, which wins when both are
   // there; the result holds only the new names, so the next save writes those.
+  /** @param {any} data */
   function normalizeMarkSettings (data) {
     const saved = isPlainObject(data) ? data : {}
     const underOldNames = Object.fromEntries(Object.entries(OLD_MARK_NAMES).map(([name, old]) => [name, saved[old]]))
     return decodeFlags(Object.keys(SETTINGS.marks.fallback), { ...underOldNames, ...saved })
   }
 
+  /** @typedef {{ types: string[], setting: Record<string, string> }} Cycle The mark types a click steps through, and the setting that ticks each. */
+  /**
+   * @param {string} current
+   * @param {Record<string, boolean>} settings
+   * @param {Cycle} cycle
+   */
   function stepType (current, settings, cycle) {
     const order = [...cycle.types, 'empty']
     const from = order.indexOf(current)
@@ -2719,6 +2853,11 @@
     return { cell, values: Object.values(valueOf), plan: (present, settings) => planCycleClick(cycle, valueOf, present, settings) }
   }
 
+  /**
+   * @param {number} base
+   * @param {number} cap
+   * @param {number} cellPx
+   */
   function hitRadiusAt (base, cap, cellPx) {
     return Math.min(cap, Math.max(base, HIT_FLOOR_PX / cellPx))
   }
@@ -2734,6 +2873,13 @@
   const cornerRadiusNow = () => hitRadiusAt(CORNER_RADIUS, CORNER_RADIUS_MAX, cellPixels())
 
   // A point just outside the grid is measured too, so the outer corners can be clicked.
+  /**
+   * @param {number} r
+   * @param {number} c
+   * @param {number} rows
+   * @param {number} cols
+   * @param {number} [radius]
+   */
   function cornerAt (r, c, rows, cols, radius = CORNER_RADIUS) {
     const row = Math.max(0, Math.min(rows, Math.round(r)))
     const col = Math.max(0, Math.min(cols, Math.round(c)))
@@ -2741,6 +2887,12 @@
   }
 
   // `penCornerPoint` (lib/pen-marks.js) is the inverse.
+  /**
+   * @param {number} row
+   * @param {number} col
+   * @param {number} rows
+   * @param {number} cols
+   */
   function cornerStorage (row, col, rows, cols) {
     if (row >= 1 && col >= 1) return { kind: 'br', row: row - 1, col: col - 1 }
     if (row < rows && col < cols) return { kind: 'tl', row, col }
@@ -2748,6 +2900,10 @@
   }
 
   // Relative to the point the mark is centred on, `s` being the half-size in SudokuPad's units; 'x' is SudokuPad's own edge X.
+  /**
+   * @param {string} shape
+   * @param {number} s
+   */
   function shapePath (shape, s) {
     const r = CIRCLE_RADIUS_PER_HALF_SIZE * s
     switch (shape) {
@@ -2765,6 +2921,12 @@
     }
   }
 
+  /**
+   * @param {string} value
+   * @param {number} row
+   * @param {number} col
+   * @param {number} cols
+   */
   function addedMark (value, row, col, cols) {
     const shape = ADDED_MARKS.get(value)
     if (!shape) return null
@@ -2772,6 +2934,7 @@
     return { point, shape }
   }
 
+  /** @param {Act[] | null} acts */
   function isEdgeActs (acts) {
     return acts !== null && acts.length === 2 && acts[0].type === 'select' && acts[1].type === 'pen' && EDGE_X.includes(acts[1].arg)
   }
@@ -2782,6 +2945,7 @@
   }
 
   // What SudokuPad's own click hit, from the actions it queued: the marks of an edge or of a cell's middle, or null when it hit neither.
+  /** @param {Act[] | null} acts */
   function clickedMarks (acts) {
     if (isEdgeActs(acts)) {
       const edge = acts[1].arg
@@ -2792,15 +2956,22 @@
     return null
   }
 
+  /**
+   * @param {string} kind
+   * @param {any} cell
+   */
   function cornerMarks (kind, cell) {
     const [x, circle] = CORNER_VALUES[kind]
     return marksOf(cell, CORNER_CYCLE, { x, circle })
   }
 
+  /** @param {any} cell */
   function penValuesOf (cell) {
     return (cell.pen || []).map((valueColor) => valueColor[0])
   }
 
+  /** @typedef {{ cell: any, values: string[] }} HeldMarks A cell and the mark values meant on it. */
+  /** @param {HeldMarks} marks */
   function holdsMark (marks) {
     return marks.values.some((value) => penValuesOf(marks.cell).includes(value))
   }
@@ -2808,6 +2979,10 @@
   // The marks a click at `point` reaches, for the click and the erase alike: `marks` is marksOf's `{ cell, values, plan }`, or null.
   // A grid corner within `radius` is checked first, and taken when `takesCorner(marks)` says so: `corner` is then true, and SudokuPad's own click does not run.
   // Otherwise `corner` is false and `queued` is what `stockActs(point)`, SudokuPad's own click there, queued, null when it queued nothing.
+  /**
+   * @param {Rc} point
+   * @param {{ grid: any, radius: number, takesCorner: (marks: HeldMarks) => boolean, stockActs: (point: Rc) => Act[] | null }} options
+   */
   function marksAtPoint (point, { grid, radius, takesCorner, stockActs }) {
     const corner = cornerAt(point.r, point.c, grid.rows, grid.cols, radius)
     if (corner !== null) {
@@ -2819,6 +2994,10 @@
     return { marks: clickedMarks(queued), corner: false, queued }
   }
 
+  /**
+   * @param {any} cell
+   * @param {{ remove: string[], add: string | null }} plan
+   */
   function planActs (cell, plan) {
     return [
       { type: 'select', arg: [cell] },
@@ -2959,6 +3138,7 @@
   const ERASE_SAMPLE_STEP = 0.1
 
   // An arrow pen's two direction characters are one pen.
+  /** @param {string} color */
   function lineIdentityOf (color) {
     const entry = COLOR_CHARS.get(color)
     return entry ? entry.pen : color
@@ -2970,6 +3150,12 @@
     return Math.hypot(point[0] - (a[0] + t * dr), point[1] - (a[1] + t * dc))
   }
 
+  /** @typedef {{ value: string, row: number, col: number, color?: string }} Segment One line value on a cell. */
+  /**
+   * @param {number[]} point
+   * @param {Segment[]} segments
+   * @param {number} radius
+   */
   function segmentNear (point, segments, radius) {
     let best = null
     let bestDistance = radius
@@ -2983,6 +3169,10 @@
     return best
   }
 
+  /**
+   * @param {Segment[]} segments
+   * @param {Segment} start
+   */
   function connectedLine (segments, start) {
     const pen = lineIdentityOf(start.color)
     const key = (point) => point.join(',')
@@ -3010,6 +3200,11 @@
   }
 
   // The bare value toggles a stroke or a mark off whichever color character it was stored with. One group sends the actions, so one undo restores everything erased.
+  /**
+   * @param {Segment[]} segments
+   * @param {HeldMarks[]} marks
+   * @param {(row: number, col: number) => any} cellAt
+   */
   function eraseActs (segments, marks, cellAt) {
     const cellsOf = Map.groupBy(segments, ({ value }) => value)
     const groups = [
@@ -3019,6 +3214,7 @@
     return groups.flatMap((group, i) => i === 0 ? group : [{ type: 'deselect' }, ...group])
   }
 
+  /** @param {any[]} cells */
   function lineSegmentsOf (cells) {
     return cells.flatMap((cell) => (cell.pen || [])
       .filter((valueColor) => LINE_VALUES.includes(valueColor[0]))
@@ -3044,6 +3240,13 @@
     return { segments: lineSegmentsOf(Framework.app.puzzle.cells), lines: new Set(), marks: new Map(), at: firstPoint }
   }
 
+  /** @typedef {{ segments: Segment[], lines: Set<Segment>, marks: Map<any, Set<string>>, at: Rc }} Erase What a right drag has crossed so far. */
+  /**
+   * @param {(point: Rc) => HeldMarks | null} marksAt
+   * @param {Erase} erase
+   * @param {Rc} point
+   * @param {number} cellPx
+   */
   function crossPoint (marksAt, erase, point, cellPx) {
     const hit = segmentNear([point.r, point.c], erase.segments, hitRadiusAt(LINE_HIT_RADIUS, LINE_HIT_RADIUS_MAX, cellPx))
     if (hit !== null) {
@@ -3057,6 +3260,12 @@
     erase.marks.set(found.cell, values)
   }
 
+  /**
+   * @param {(point: Rc) => HeldMarks | null} marksAt
+   * @param {Erase} erase
+   * @param {Rc} to
+   * @param {number} cellPx
+   */
   function crossTo (marksAt, erase, to, cellPx) {
     const length = Math.hypot(to.r - erase.at.r, to.c - erase.at.c)
     const samples = Math.max(1, Math.ceil(length / ERASE_SAMPLE_STEP))
@@ -3156,6 +3365,7 @@
   // horizontal line no height to hold an outline in.
   const OUTLINE_REGION = { min: -100000, size: 200000 }
 
+  /** @param {number} thickness */
   function markGrowthScale (thickness) {
     if (thickness <= THICKNESS.fallback) return 1
     const grown = 1 + MARK_GROWTH * (thickness - THICKNESS.fallback) / (THICKNESS.max - THICKNESS.fallback)
@@ -3165,6 +3375,7 @@
   // The marks are scaled by markGrowthScale about their middle (`fill-box` is the path's own box, which is centred on the edge midpoint or corner), and their stroke width is
   // divided by that scale so the stroke stays as thick and only the mark's length grows. Lines are never scaled. `:root:root` outranks SudokuPad's `.cell-pen` and `.pen-3`
   // width rules whichever stylesheet loads last, and the two lists share no value, so no value has two width rules.
+  /** @param {number} thickness */
   function buildThicknessCss (thickness) {
     const selector = (values) => values.map((v) => `:root:root .cell-pen.pen-${v}`).join(', ')
     const scale = markGrowthScale(thickness)
@@ -3177,6 +3388,7 @@
   // SudokuPad's own rule gives each stroke path `opacity: 0.8`, and each segment of a line is its own path, so strokes that overlap darken where they do. Here the paths are
   // solid and the group they are drawn in carries the opacity, so the layer fades as one picture and an overlap shows the same as the rest of its stroke (where two colors
   // cross, the later one covers the earlier). `:root:root` outranks SudokuPad's rule whichever stylesheet loads last.
+  /** @param {number} opacity */
   function buildOpacityCss (opacity) {
     return `:root:root .cell-pen { opacity: 1; }\n:root:root ${PEN_LAYER} { opacity: ${opacity / 100}; }`
   }
@@ -3187,6 +3399,7 @@
   const HINT_ERASE_OPACITY = 0.5
   const HINT_ARROWS_CLASS = `${CLASS_PREFIX}hint-arrows`
 
+  /** @param {number} dash */
   function buildFeedbackCss (dash) {
     const colorsOf = (pages) => pages.flatMap((page) => page.chars.map((char, i) => [char, PEN_COLOR_KEYS[i]]))
     const dashed = PEN_PAGES.filter((page) => page.dashed).flatMap((page) => page.chars)
@@ -3202,12 +3415,14 @@
   }
 
   // A filter runs on the layer's picture before its opacity does, so the outline fades with the marks. The highlight (`.penhint`) is in its own group beside the layer, so it is not outlined.
+  /** @param {boolean} outline */
   function buildOutlineCss (outline) {
     return outline ? `:root:root ${PEN_LAYER} { filter: url(#${OUTLINE_FILTER_ID}); }` : ''
   }
 
   // The layer's alpha is grown in the two steps described at OUTLINE_SQUARE_SHARE, as one shape, so the outline does not cut across where lines join or cross. The filter works
   // in sRGB so the layer's own colors pass through unchanged.
+  /** @param {number} width */
   function renderOutlineFilter (width) {
     const { min, size } = OUTLINE_REGION
     const square = Math.round(width * OUTLINE_SQUARE_SHARE * 1000) / 1000
@@ -3289,6 +3504,7 @@
   const LINE_MODES = [['both', 'Center and edge'], ['centeronly', 'Center only'], ['edgeonly', 'Edge only']]
 
   // 'both' is SudokuPad's own default.
+  /** @param {any} data */
   function normalizeLineMode (data) {
     return LINE_MODES.some(([value]) => value === data) ? data : LINE_MODES[0][0]
   }
@@ -3455,12 +3671,14 @@
   const LINE_MODE_ICON_VIEWBOX = { both: '-0.62 -0.8 25.059 25.059', centeronly: '0.25 -0.57 24 24', edgeonly: '-0.54 -0.7 24.882 24.882' }
   const LINE_MODE_ICON_SHOWS = { both: ['center', 'edge'], centeronly: ['center'], edgeonly: ['edge'] }
 
+  /** @param {any} lineMode */
   function nextLineMode (lineMode) {
     const values = LINE_MODES.map(([value]) => value)
     return values[wrapIndex(values.indexOf(normalizeLineMode(lineMode)), 1, values.length)]
   }
 
   // The hover label is SudokuPad's own label for the current mode.
+  /** @param {any} lineMode */
   function renderLineModeButton (lineMode) {
     const mode = normalizeLineMode(lineMode)
     const label = escapeHtml(LINE_MODES.find(([value]) => value === mode)[1])
@@ -3470,6 +3688,11 @@
   }
 
   // A hidden slider keeps an empty row so the other keeps its place.
+  /**
+   * @param {number} thickness
+   * @param {number} opacity
+   * @param {Record<string, boolean>} show
+   */
   function renderPanelSliders (thickness, opacity, show) {
     if (!show.thickness && !show.opacity) return ''
     return `<div class="${SLIDERS}">` +
@@ -3704,6 +3927,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   const boxAttributes = (path) => `id="${boxId(path)}" data-box="${path}"`
 
   // Its values are drafts that take effect on Save, so the panel's sliders and these agree when the dialog opens.
+  /** @typedef {ColorSet & Record<string, any> & { presets: readonly string[], paletteNote?: string }} EditorState The dialog's draft: the color set and the settings by name. */
+  /** @param {EditorState} state */
   function renderEditor (state) {
     const colorBlock = renderColorBlock({
       prefix: CLASS_PREFIX,

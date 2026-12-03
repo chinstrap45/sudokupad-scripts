@@ -76,6 +76,19 @@
     'Each digit': [['1', 'j'], ['2', 'e'], ['3', 'h'], ['4', 'm'], ['5', '5'], ['6', '6'], ['7', '7'], ['8', '8'], ['9', '9']].map(([d, key]) => ({ key, digits: [d] }))
   }
 
+  /**
+   * @typedef {{ key: string, digits: string[] }} Group
+   * @typedef {{ on: boolean, cell: boolean, digit: boolean }} Mode
+   * @typedef {{ name: string, groups: Group[] }} Profile
+   * @typedef {{ profiles: Profile[], active: number, digitActive?: number }} ProfileState
+   * @typedef {{ fogged?: boolean, given: string, value: string, colours: string[], centre: Array<string | number> }} PlanCell
+   * @typedef {{ action: string, key: string, indices: number[] }} ColorOp
+   * @typedef {{ digit: string, cellKey?: string, digitProfileKey?: string }} Chip
+   * @typedef {{ key: string, value: string }} Slot
+   * @typedef {{ page: number, current: boolean, slots: Array<Slot | null> }} LaidPage
+   * @typedef {{ mode: Mode, pages: LaidPage[], paintKey: string | null | undefined, state: ProfileState, selected: number, keptName: string, brush: string | null, page: number }} Draft
+   */
+
   const cloneGroups = (groups) => groups.map((g) => ({ key: g.key, digits: [...g.digits] }))
 
   function sharedKey (marks, keyOfDigit) {
@@ -99,16 +112,25 @@
   const everyIndex = (cells) => cells.map((_, i) => i)
 
   // A cell with no digit and no centre marks is left alone, so a group color painted on it by hand stays. A fogged given is not left alone: a color put on it before the fog was honored comes off.
+  /** @param {PlanCell[]} cells */
   const enteredIndices = (cells) => cells.flatMap((cell, index) => (!cell.fogged && placedDigit(cell) === '' && cell.centre.length === 0 ? [] : [index]))
 
+  /** @param {Group[]} groups */
   const groupKeys = (groups) => [...new Set(groups.map((g) => g.key))]
 
   const colorsCells = (mode) => mode.on && mode.cell
   const colorsDigits = (mode) => mode.on && mode.digit
+  /** @param {Mode} mode */
   const modeWord = (mode) => (!mode.on ? 'off' : mode.cell && mode.digit ? 'both' : mode.cell ? 'cell' : 'digit')
   const sameMode = (a, b) => a.on === b.on && a.cell === b.cell && a.digit === b.digit
+  /** @param {Mode} mode */
   const pressedMode = (mode) => ({ ...mode, on: !mode.on })
   // Unticking the last ticked box is refused, so an on mode always colors something.
+  /**
+   * @param {Mode} mode
+   * @param {'cell' | 'digit'} box
+   * @param {boolean} ticked
+   */
   function tickedMode (mode, box, ticked) {
     const next = { ...mode, [box]: ticked }
     return next.cell || next.digit ? next : mode
@@ -120,6 +142,12 @@
   const modeFromAuto = (auto) => (typeof auto === 'boolean' ? (auto ? 'cell' : 'off') : undefined)
   // The old mode word, else auto mode's on/off, else nothing saved. Digit colors saved off (the Digit pulldown's None) showed Digit as Off and Both as Cell,
   // so they untick Digit and tick Cell in its place, and the board looks as it did.
+  /**
+   * @param {any} saved
+   * @param {any} savedWord
+   * @param {any} savedAuto
+   * @param {boolean} [usedDigitColors]
+   */
   function startingMode (saved, savedWord, savedAuto, usedDigitColors = true) {
     const mode = savedMode(saved)
     if (mode) return mode
@@ -129,17 +157,29 @@
   }
 
   // SudokuPad's action names: `value` (digit), `candidates` (centre mark), `pencilmarks` (corner mark).
+  /** @param {any} action */
   function isEntryAction (action) {
     if (!action) return false
     if (action.type === 'value' || action.type === 'candidates') return true
     return action.type === 'clear' && action.arg !== 'colour' && action.arg !== 'pen'
   }
 
+  /** @param {PlanCell} cell */
   const entrySignature = (cell) => JSON.stringify([cell.value, [...cell.centre].sort()])
 
+  /**
+   * @param {unknown[]} before
+   * @param {unknown[]} after
+   */
   const changedIndices = (before, after) => before.flatMap((sig, i) => (sig === after[i] ? [] : [i]))
 
   // `managedKeys` is wider than the groups' keys when a Save drops an old group whose color must come off too.
+  /**
+   * @param {PlanCell[]} cells
+   * @param {Group[]} groups
+   * @param {number[]} indices
+   * @param {string[]} [managedKeys]
+   */
   function planCellColors (cells, groups, indices, managedKeys = groupKeys(groups)) {
     const keyOfDigit = keyOfDigitMap(groups)
     const removals = new Map()
@@ -158,12 +198,20 @@
     ]
   }
 
+  /**
+   * @param {PlanCell[]} cells
+   * @param {string[]} keys
+   */
   const planClear = (cells, keys) => planCellColors(cells, [], everyIndex(cells), keys)
 
   // The SudokuPad actions that carry out `ops` on `cells`, each run on the cells at `indices`. A color toggle with
   // Multi-color off clears a cell that holds another color first (SudokuPad's Cell.toggleColour), so a cell that loses
   // a color is cleared of every color and has the colors it keeps put back: the same actions leave the same cell under
   // either setting, so undo and redo, which run them again, do too. Removals come first, as the plan has them.
+  /**
+   * @param {Array<Pick<PlanCell, 'colours'>>} cells
+   * @param {ColorOp[]} ops
+   */
   function colorSteps (cells, ops) {
     const removed = new Map()
     ops.filter((op) => op.action === 'remove').forEach(({ key, indices }) => indices.forEach((i) => removed.set(i, [...(removed.get(i) || []), key])))
@@ -178,6 +226,7 @@
   }
 
   // Read as SudokuPad's SolverTool.getCellOptions does: none when the cell hides them, as a given does.
+  /** @param {any} cell */
   function readCentreMarks (cell) {
     return cell.propVisible('centre') ? cell.propGet('centre') : []
   }
@@ -185,6 +234,7 @@
   const isFogged = (cell) => cell.hideclue === true
 
   // A given the fog hides is not a digit the solver can see, so it has none here and takes no color.
+  /** @param {any} cell */
   function toPlanCell (cell) {
     const fogged = isFogged(cell)
     return { fogged, given: fogged ? '' : String(cell.given || ''), value: String(cell.value || ''), colours: cell.colours || [], centre: readCentreMarks(cell) }
@@ -194,6 +244,7 @@
   const digitRank = (digit) => (digit === '0' ? 10 : Number(digit))
   const lowestRank = (group) => Math.min(...group.digits.map(digitRank))
 
+  /** @param {Group[]} groups */
   function canonicalGroups (groups) {
     const digitsOfKey = new Map()
     groups.forEach((g) => digitsOfKey.set(g.key, [...(digitsOfKey.get(g.key) || []), ...g.digits]))
@@ -203,16 +254,36 @@
       .sort((a, b) => lowestRank(a) - lowestRank(b))
   }
 
+  /**
+   * @param {Group[]} groups
+   * @param {string} digit
+   * @param {string | null} key
+   */
   function setDigitGroup (groups, digit, key) {
     const rest = groups.map((g) => ({ key: g.key, digits: g.digits.filter((d) => d !== digit) }))
     if (key === null) return canonicalGroups(rest)
     return canonicalGroups(rest.some((g) => g.key === key) ? rest.map((g) => (g.key === key ? { key, digits: [...g.digits, digit] } : g)) : [...rest, { key, digits: [digit] }])
   }
 
+  /**
+   * @param {Group[]} groups
+   * @param {string} digit
+   * @param {string} brush
+   */
   const strokeKey = (groups, digit, brush) => (keyOfDigitMap(groups)[digit] === brush ? null : brush)
 
+  /**
+   * @param {Group[]} groups
+   * @param {string} digit
+   * @param {string} brush
+   */
   const paintDigit = (groups, digit, brush) => setDigitGroup(groups, digit, strokeKey(groups, digit, brush))
 
+  /**
+   * @param {string} key
+   * @param {number} index
+   * @param {number} count
+   */
   function rowAfterKey (key, index, count) {
     if (ACTIVATE_KEYS.includes(key)) return index
     if (ARROW_STEP[key]) return wrapIndex(index, ARROW_STEP[key], count)
@@ -220,6 +291,12 @@
   }
 
   const GRID_STEP = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }
+  /**
+   * @param {string} key
+   * @param {number} index
+   * @param {ArrayLike<unknown>} usable
+   * @param {number} columns
+   */
   function gridTarget (key, index, usable, columns) {
     const step = GRID_STEP[key]
     if (!step) return null
@@ -235,6 +312,7 @@
     return null
   }
 
+  /** @param {any} data */
   function normalizeGroups (data) {
     if (!Array.isArray(data)) return null
     const out = []
@@ -394,6 +472,10 @@
   // </lib:store>
 
   // Slots fill in order, so the first empty one ends the list.
+  /**
+   * @param {Pick<Store, 'getData'>} store
+   * @param {string} key
+   */
   function unreadableSlots (store, key) {
     const slots = []
     while (store.getData(slotName(key, slots.length + 1)) !== null) slots.push(slotName(key, slots.length + 1))
@@ -502,6 +584,10 @@
   // Settings copied before the ticks carry the mode word, or before that auto mode's on/off, in their place. A word that is no mode is kept for the reader to refuse.
   // Digit colors copied off (the Digit pulldown's None) take the digit profile back to Same as cell, as the upgrade of saved settings does, and
   // without a mode word they upgrade `current`, the mode in force.
+  /**
+   * @param {any} data
+   * @param {Mode} [current]
+   */
   function withUpgradedMode (data, current = DEFAULT_MODE) {
     const used = usedDigitColors(data[PROFILES_KEY])
     const hasWord = Object.hasOwn(data, MODE_WORD_KEY) || Object.hasOwn(data, AUTO_KEY)
@@ -516,10 +602,12 @@
     return isEnvelope(raw) ? raw.data : raw
   }
   const savesOldMode = (store) => store.getData(MODE_WORD_KEY) != null || store.getData(AUTO_KEY) != null || !usedDigitColors(storedProfilesData(store))
+  /** @param {Pick<Store, 'getData'>} store */
   const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), usedDigitColors(storedProfilesData(store)))
   const withLegacyMode = (store) => /** @type {Store} */ ({ getData: (key) => (key === MODE_KEY ? storedMode(store) : store.getData(key)) })
   // An added-preload mark is copied only when set: an unset one copied as false would let a paste remove the target's mark, and addPreloadsOnce would add back preload
   // profiles the user deleted.
+  /** @param {Store} store */
   const copiedSettings = (store) => {
     const copied = copiedTable(SETTING_ROWS, withLegacyMode(store))
     for (const { key } of PRELOAD_ROWS) if (copied[key] !== true) delete copied[key]
@@ -530,6 +618,12 @@
 
   const cloneProfile = (profile) => ({ name: profile.name, groups: cloneGroups(profile.groups) })
 
+  /**
+   * @param {Profile[]} profiles
+   * @param {number} active
+   * @param {number | undefined} digitActive
+   * @returns {ProfileState}
+   */
   function makeState (profiles, active, digitActive) {
     const state = { profiles, active }
     if (digitActive !== undefined) state.digitActive = digitActive
@@ -543,6 +637,7 @@
     { key: '9', digits: ['6', '7', '8', '9'] }
   ]
 
+  /** @param {ProfileState} state */
   const isSynced = (state) => state.digitActive === undefined
   // `changes` names the fields that change (profiles, active, digitActive); the rest carry over, profiles as copies when `changes` has none.
   // A `digitActive` of undefined is a change: it syncs the digit pick to the cell profile.
@@ -555,6 +650,7 @@
   const preloadProfiles = () => Object.keys(PRELOADS).map((name) => ({ name, groups: cloneGroups(PRELOADS[name]) }))
   const preloadedState = () => makeState(preloadProfiles(), 0, undefined)
 
+  /** @param {Store} store */
   const stateFromStored = (store) => loadEnveloped(store, { key: PROFILES_KEY, read: savedProfiles }).value ?? stateFromLegacy(store.getData(LEGACY_GROUPS_KEY))
 
   function stateFromLegacy (legacyGroups) {
@@ -566,6 +662,10 @@
     return { profiles: [{ name: CUSTOM_NAME, groups: legacy }, ...preloads], active: 0 }
   }
 
+  /**
+   * @param {ProfileState} state
+   * @param {string[]} names
+   */
   function withAddedPreloads (state, names) {
     const profiles = state.profiles.map(cloneProfile)
     for (const name of names) {
@@ -575,11 +675,17 @@
     return editState(state, { profiles })
   }
 
+  /** @param {ProfileState} state */
   const activeGroups = (state) => state.profiles[state.active].groups
+  /** @param {ProfileState} state */
   const digitGroups = (state) => state.profiles[isSynced(state) ? state.active : state.digitActive].groups
 
   const NEW_PROFILE_SUFFIX = ' copy'
 
+  /**
+   * @param {ProfileState} state
+   * @param {number} index
+   */
   function copyProfile (state, index) {
     const source = state.profiles[index]
     if (!source || state.profiles.length >= MAX_PROFILES) return state
@@ -587,14 +693,29 @@
     return editState(state, { profiles: [...state.profiles.map(cloneProfile), copy] })
   }
 
+  /**
+   * @param {ProfileState} state
+   * @param {number} index
+   * @param {string} name
+   */
   function renameProfile (state, index, name) {
     const trimmed = cleanName(name)
     if (!state.profiles[index] || trimmed === '') return state
     return editState(state, { profiles: state.profiles.map((p, i) => (i === index ? { name: trimmed, groups: cloneGroups(p.groups) } : cloneProfile(p))) })
   }
 
+  /**
+   * @param {number} index
+   * @param {number} deleted
+   * @param {number} count
+   */
   const indexAfterDelete = (index, deleted, count) => (deleted < index ? index - 1 : Math.min(index, count - 2))
 
+  /**
+   * @param {number} index
+   * @param {number} from
+   * @param {number} to
+   */
   function indexAfterMove (index, from, to) {
     if (index === from) return to
     if (from < index && index <= to) return index - 1
@@ -602,6 +723,10 @@
     return index
   }
 
+  /**
+   * @param {ProfileState} state
+   * @param {number} index
+   */
   function deleteProfile (state, index) {
     if (state.profiles.length <= 1 || !state.profiles[index]) return state
     const profiles = state.profiles.filter((_, i) => i !== index).map(cloneProfile)
@@ -610,6 +735,11 @@
     return editState(state, { profiles, active, digitActive })
   }
 
+  /**
+   * @param {ProfileState} state
+   * @param {number} from
+   * @param {number} to
+   */
   function moveProfile (state, from, to) {
     if (from === to) return state
     const order = state.profiles.map((_, i) => i)
@@ -617,20 +747,39 @@
     return editState(state, { profiles: order.map((i) => cloneProfile(state.profiles[i])), active: order.indexOf(state.active), digitActive: isSynced(state) ? undefined : order.indexOf(state.digitActive) })
   }
 
+  /**
+   * @param {ProfileState} state
+   * @param {number} index
+   */
   function setActive (state, index) {
     return state.profiles[index] ? editState(state, { active: index }) : state
   }
 
+  /**
+   * @param {ProfileState} state
+   * @param {number} index
+   */
   function setDigitActive (state, index) {
     return state.profiles[index] ? editState(state, { digitActive: index }) : state
   }
 
+  /** @param {ProfileState} state */
   const syncToCell = (state) => editState(state, { digitActive: undefined })
 
+  /** @param {ProfileState} state */
   const digitChoice = (state) => (isSynced(state) ? 'same' : String(state.digitActive))
 
+  /**
+   * @param {ProfileState} state
+   * @param {string} choice
+   */
   const chooseDigit = (state, choice) => (choice === 'same' ? syncToCell(state) : setDigitActive(state, Number(choice)))
 
+  /**
+   * @param {ProfileState} state
+   * @param {number} index
+   * @param {Group[]} groups
+   */
   function setProfileGroups (state, index, groups) {
     return editState(state, { profiles: state.profiles.map((p, i) => (i === index ? { name: p.name, groups: cloneGroups(groups) } : cloneProfile(p))) })
   }
@@ -639,6 +788,10 @@
   const cellProfile = (state, withGroups) => ({ name: state.profiles[state.active].name, ...(withGroups && { groups: activeGroups(state) }) })
 
   // The profile a step names makes the active one, and takes its groups back when the step holds them. One no profile bears the name of leaves the state as it is, since a Save may have deleted or renamed it.
+  /**
+   * @param {ProfileState} state
+   * @param {{ name: string, groups?: Group[] }} step
+   */
   function withCellProfile (state, { name, groups }) {
     const named = state.profiles.map((p, i) => i).filter((i) => state.profiles[i].name === name)
     if (named.length === 0) return state
@@ -647,8 +800,19 @@
     return groups ? setProfileGroups(active, index, groups) : active
   }
 
+  /**
+   * @param {number[]} mids
+   * @param {number} from
+   * @param {number} y
+   */
   const dropIndex = (mids, from, y) => mids.filter((mid, i) => i !== from && mid < y).length
   // How far row `i` moves aside while row `from` is dragged to place `to`: the rows between them shift one `step` toward the gap the dragged row leaves.
+  /**
+   * @param {number} from
+   * @param {number} to
+   * @param {number} step
+   * @param {number} i
+   */
   const asideOf = (from, to, step, i) => (from < to && i > from && i <= to ? -step : from > to && i < from && i >= to ? step : 0)
 
   // The chips stop at three groups, the most any preload but Each digit has.
@@ -667,6 +831,11 @@
 
   // The chips a profile pair draws in `mode`: each a digit with the cell group and the digit group it falls in (undefined when a profile does not cover it).
   // Both takes the set of digits that reaches the most groups of the two profiles; see docs/color-by-digit.md, The Cell and Digit pulldowns.
+  /**
+   * @param {string} mode
+   * @param {Group[]} cellGroups
+   * @param {Group[]} digitGroups
+   */
   function shownChips (mode, cellGroups, digitGroups) {
     const cellKeyOf = keyOfDigitMap(cellGroups)
     const digitProfileKeyOf = keyOfDigitMap(digitGroups)
@@ -1512,6 +1681,7 @@
   // Corner marks are `text`; centre marks are `tspan` inside one `text`.
   const MARK_SELECTORS = ['#cell-pencilmarks .cell-pencilmark', '#cell-candidates tspan']
 
+  /** @param {unknown} text */
   function digitOfText (text) {
     const t = String(text ?? '').trim()
     return DIGITS.includes(t) ? t : null
@@ -1519,6 +1689,10 @@
 
   // The `#svgrenderer` prefix outranks SudokuPad's red rule for a conflicting mark. Marks carry their digit in
   // `data-val`; givens sit in `#cell-givens`, which no rule names.
+  /**
+   * @param {Group[]} groups
+   * @param {(key: string) => string} colorOf
+   */
   function buildDigitCss (groups, colorOf) {
     const keyOfDigit = keyOfDigitMap(groups)
     return DIGITS.flatMap((digit) => {
@@ -1544,12 +1718,17 @@
     `#${CIRCLES_ID} circle { fill: ${CIRCLE_FILL}; fill-opacity: ${CIRCLE_OPACITY} }`
   ].join('\n')
 
+  /** @param {{ x: number, y: number, width: number }} mark */
   function circleFor (mark) {
     return { cx: mark.x, cy: mark.y, r: mark.width * CIRCLE_RADIUS_PER_WIDTH }
   }
 
   // The canvas reports `left` positive going left; the character's origin is on the baseline at
   // `extent.x`, its em box starts at `extent.y`.
+  /**
+   * @param {{ x: number, y: number }} extent
+   * @param {{ left: number, right: number, ascent: number, descent: number, fontAscent?: number }} measure
+   */
   function inkMiddle (extent, measure) {
     // inkReader gives the four ink measures whole; the font's own ascent is this script's alone.
     if (!Number.isFinite(measure.fontAscent)) throw new Error("color-by-digit: the browser gave no fontAscent measure for a mark's digit")
@@ -1560,10 +1739,16 @@
     }
   }
 
+  /**
+   * @param {PlanCell[]} cells
+   * @param {Group[]} oldGroups
+   * @param {Group[]} newGroups
+   */
   function planSwitch (cells, oldGroups, newGroups) {
     return planCellColors(cells, newGroups, everyIndex(cells), [...new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])])
   }
 
+  /** @param {unknown} value */
   function isVisibleColor (value) {
     const text = String(value)
     return text.trim() !== '' && !isTransparent(text)
@@ -1593,10 +1778,16 @@
   }
 
   // SudokuPad's own app buttons put their icon in <div class="icon">.
+  /**
+   * @param {string} mode
+   * @param {Chip[]} chips
+   * @param {(key: string) => string} colorOf
+   */
   const iconHtml = (mode, chips, colorOf) =>
     '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
     iconRun(mode, chips, colorOf) + '</svg>' + modeWordHtml(mode) + arrowBoxHtml('Color by Digit profiles', 'Profiles') + '</div>'
 
+  /** @param {string} mode */
   const buttonLabel = (mode) => `Color by Digit: ${MODE_NAMES[mode]}`
 
   // <lib:bottom-row>
@@ -1901,6 +2092,13 @@
   // </lib:arrow-menu>
   const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
 
+  /**
+   * @param {any} framework
+   * @param {any} app
+   * @param {string} mode
+   * @param {Chip[]} chips
+   * @param {(key: string) => string} colorOf
+   */
   const installButton = (framework, app, mode, chips, colorOf) =>
     installBottomRowButton(framework, app, { name: 'colorbydigit', title: buttonLabel(mode), content: iconHtml(mode, chips, colorOf) })
 
@@ -1909,6 +2107,11 @@
   const PAGE_BUTTONS = 10
 
   // A null slot keeps the empty space, so every other color stays on its index.
+  /**
+   * @param {any[][]} pages
+   * @param {number} currentPage
+   * @param {(key: string) => string} paletteKeyColor
+   */
   function layoutPages (pages, currentPage, paletteKeyColor) {
     return pages.map((keys, page) => {
       const slots = Array.from({ length: PAGE_BUTTONS }, (_, index) => {
@@ -1922,16 +2125,19 @@
   }
 
   // The dialog shows the note, as Text Anywhere's and Pen Tool Extras' dialogs do.
+  /** @param {(key: string) => string} paletteKeyColor */
   function readPalette (paletteKeyColor) {
     const { pages, note } = readPalettePages(SCRIPT_ID)
     return { pages: layoutPages(pages, colorTool()?.currentPage, paletteKeyColor), note }
   }
 
+  /** @param {LaidPage[]} pages */
   function layoutColors (pages) {
     return pages.flatMap((p) => p.slots).filter(Boolean)
   }
 
   // The order the dialog draws a page in: indices 1 to 9, then 0 only when it holds a color.
+  /** @param {any[]} slots */
   const zeroLast = ([zero, ...rest]) => (zero ? [...rest, zero] : rest)
 
   // A digit key is a swatch's size, so each row of the pad lines up with a row of swatches.
@@ -1942,12 +2148,20 @@
 
   const pageLabel = (page) => `Page ${page.page + 1}${page.current ? ' (current)' : ''}`
 
+  /**
+   * @param {LaidPage[]} pages
+   * @param {string | null} key
+   */
   function initialPage (pages, key) {
     const holds = (p) => p.slots.some((slot) => slot && slot.key === key)
     const found = pages.find((p) => p.current && holds(p)) || pages.find(holds) || pages.find((p) => p.current)
     return found ? found.page : 0
   }
 
+  /**
+   * @param {Group[]} groups
+   * @param {LaidPage[]} pages
+   */
   function startingBrush (groups, pages) {
     if (groups.length > 0 && layoutColors(pages).some((c) => c.key === groups[0].key)) return groups[0].key
     const page = pages.find((p) => p.current) || pages[0]
@@ -1963,9 +2177,18 @@
   // The settings dialog's draft: the profiles (`state`) and mode Save would apply, the selected profile, its name when it was selected
   // (an emptied name field keeps it), the brush, the color page shown, and the current stroke's paint key (undefined before its first
   // digit, null for a stroke that clears).
+  /**
+   * @param {ProfileState} state
+   * @param {Mode} mode
+   * @param {LaidPage[]} pages
+   */
   const openingDraft = (state, mode, pages) => showingProfile({ mode, pages, paintKey: undefined }, state, state.active)
 
   // An edit that changes nothing may still return a new object, so edit()'s changed answer is exact only for the events whose callers read it.
+  /**
+   * @param {Draft} draft
+   * @param {{ type: string, [field: string]: any }} event
+   */
   function reduceDraft (draft, event) {
     const { state, selected, brush } = draft
     const groups = state.profiles[selected].groups
@@ -2558,6 +2781,11 @@
   const HOVER_FILL = '#f6f3f9'
   const NAME_PAD = 6
   const FULL_NOTE = `${MAX_PROFILES} profiles is the most. Delete one to add another.`
+  /**
+   * @param {ProfileState} state
+   * @param {(key: string) => string} colorOf
+   * @param {number} selected
+   */
   function renderProfiles (state, colorOf, selected) {
     const only = state.profiles.length <= 1
     const rows = state.profiles.map((profile, i) => {
@@ -2606,6 +2834,11 @@
       `<span>${MODE_BOXES[box]}</span></label>`
   }
 
+  /**
+   * @param {ProfileState} state
+   * @param {(key: string) => string} colorOf
+   * @param {Mode} mode
+   */
   function renderMenu (state, colorOf, mode) {
     const split = !isSynced(state)
     const head = split
@@ -2629,6 +2862,10 @@
   const optionHtml = (value, label, selected, index) =>
     `<option value="${value}"${index === undefined ? '' : ` data-index="${index}"`}${selected ? ' selected' : ''}>${escapeHtml(label)}</option>`
 
+  /**
+   * @param {ProfileState} state
+   * @param {Mode} mode
+   */
   function renderPulldowns (state, mode) {
     const digit = digitChoice(state)
     const named = (picked) => state.profiles.map((p, i) => optionHtml(i, p.name, picked === String(i), i)).join('')
@@ -2647,8 +2884,13 @@
     `<button type="button" class="${CLASS_PREFIX}button" data-act="restore-go">Restore defaults</button></div></div>`
 
   // Matched as text, not by a selector, since a custom palette's key may hold a quote.
-  const swatchWithKey = (root, key) => [...root.querySelectorAll('button[data-role="swatch"]')].find((swatch) => swatch.dataset.key === key)
+  /**
+   * @param {ParentNode} root
+   * @param {string | null} key
+   */
+  const swatchWithKey = (root, key) => /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('button[data-role="swatch"]')]).find((swatch) => swatch.dataset.key === key)
 
+  /** @param {{ groups: Group[], pages: LaidPage[], page: number, brush: string | null, paletteNote?: string, pulldownsHtml?: string, profilesHtml?: string, unreadableSlots?: string[], confirmHtml?: string }} view */
   function renderEditor ({ groups, pages, page, brush, paletteNote = '', pulldownsHtml = '', profilesHtml = '', unreadableSlots = [], confirmHtml = '' }) {
     const colors = layoutColors(pages)
     const shown = pages[page] || pages[0]
