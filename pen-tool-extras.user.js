@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.91
+// @version      1.32.92
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,11 +24,10 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.91'
+  const VERSION = '1.32.92'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
-  // Every class and id the script makes starts with this.
   const CLASS_PREFIX = 'pen-tool-extras-'
   const STYLE_ID = `${CLASS_PREFIX}style`
   const GRID_SELECTOR = '#svgrenderer'
@@ -66,7 +65,6 @@
   // Ctrl, Alt and Cmd start the browser's and SudokuPad's own chords; Shift alone is a key's own case.
   const hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey)
 
-  // Text into HTML markup or an attribute value: the four characters that would end one or open another.
   const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
   // A mouse event's `button` numbers the button that changed; its `buttons` has one bit per button held.
@@ -112,7 +110,6 @@
 
   const changedRows = (rows, draft, now) => rows.filter((row) => !sameValue(draft[row.name], now[row.name]))
 
-  // A paste puts the pasted rows' values (`values`, by stored key, as the readers gave them) into the draft and leaves every other row as drafted.
   const withPasted = (rows, draft, values) => ({ ...draft, ...Object.fromEntries(rows.filter((row) => row.key in values).map((row) => [row.name, values[row.key]])) })
 
   // A value at its fallback removes its key, so a fallback that changes later reaches everyone who never chose another.
@@ -139,7 +136,6 @@
   const HELD_RAMP_MS = 1500
   const HELD_TICK_MS = 50
   const HELD_SLIDER_MAX_STEPS = 4
-  // A held key does nothing more until the pause, then `from` a tick, ramping to `to`.
   function heldRamp (heldMs, from, to) {
     if (heldMs < HELD_REPEAT_MS) return 0
     return Math.round(from + (to - from) * Math.min(1, (heldMs - HELD_REPEAT_MS) / HELD_RAMP_MS))
@@ -470,7 +466,6 @@
             return fallback()
           }
         },
-        // The handler as a function that runs under `run`, for an event listener or a callback.
         bind (handler, fallback) {
           return (...args) => feature.run(() => handler(...args), fallback)
         },
@@ -519,7 +514,6 @@
       return feature
     }
 
-    // What a `late` feature reads its internals from: the roots of the last `start`.
     let currentRoots = () => ({ Framework })
     const guarded = Object.fromEntries(Object.entries(features).map(([featureName, declared]) => [featureName, createFeature(featureName, declared)]))
 
@@ -539,7 +533,6 @@
     // A failure outside every feature turns off this one, named for the script, instead of an unhandled rejection naming nothing.
     const startup = createFeature('startup', { label: 'startup' })
     const startupFailed = (error) => startup.skip(error)
-    // `fn` as a function whose throw, or the rejection of the promise it returns, is reported as the startup's. A throw is reported at once.
     const catchStartup = (fn) => (...args) => {
       try {
         return Promise.resolve(fn(...args)).catch(startupFailed)
@@ -646,7 +639,6 @@
   const SETTINGS_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
-  // The options row's rule, the buttons' face, ink and border, the Save button's border, and the title tools' hover.
   const DIALOG_RULE = '#e3dff0'
   const DIALOG_BUTTON_FACE = '#f1eff5'
   const DIALOG_BUTTON_INK = '#333'
@@ -992,7 +984,6 @@
 
   const doNothing = () => {}
 
-  // The mark boxes saved under their old names.
   const OLD_MARK_NAMES = { circle: 'dot', cornerCircle: 'cornerDot' }
 
   // `effect` runs once `inForce` holds the new value; the style is written after the effects, so an effect need not.
@@ -1004,7 +995,6 @@
     return { key, fallback: true, read: savedBoolean, effect, dialog }
   }
 
-  // `normalize` reads an accepted value: a name saved under an old name, as `legacyNames` lists, is accepted too.
   function flags (key, names, effect, dialog, { normalize = (data) => decodeFlags(names, data), legacyNames = [] } = {}) {
     const accepts = (data) => isPlainObject(data) && Object.keys(data).length > 0 && Object.entries(data).every(([name, value]) => (names.includes(name) || legacyNames.includes(name)) && typeof value === 'boolean')
     return { key, fallback: decodeFlags(names), read: (data) => accepts(data) ? normalize(data) : undefined, effect, dialog }
@@ -1030,7 +1020,6 @@
   const SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { name, ...SETTING_TABLE[name] }]))
   const SETTING_ROWS = Object.values(SETTINGS)
 
-  // A dialog box and a row `under` one name a setting by its path: `<setting>` for a flag, `<setting>.<flag>` for one of a set of flags.
   function draftWithBox (draft, path, checked) {
     const [name, flagName, ...rest] = path.split('.')
     const fallback = Object.hasOwn(SETTINGS, name) ? SETTINGS[name].fallback : undefined
@@ -1339,7 +1328,7 @@
     return { ...darkerPageColors(pages[page], readCell), preset }
   }
 
-  // What a script with the Darker page presets loses to a bad palette, for paletteNoteHtml.
+  // An `outcome` for paletteNoteHtml.
   const PRESETS_LEFT_OUT = 'the Darker page presets are left out'
   /* eslint-enable no-unused-vars */
   // </lib:pen-presets>
@@ -1439,7 +1428,6 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
 
-  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
   function contrastRatio (one, other) {
     const a = wcagLuminance(one) + 0.05
     const b = wcagLuminance(other) + 0.05
@@ -1554,7 +1542,6 @@
   // bottom row's first, the two grid corners the other kinds cannot reach. Each kind lists the X, then the circle.
   const PEN_CORNER_VALUES = { tl: ['t', 'w'], br: ['u', 'x'], far: ['v', 'y'] }
 
-  // The corner a mark of `kind` on (row, col) is on, as [row, col] in cell units from the grid's top left; `cols` tells the `far` kind's two cells apart.
   function penCornerPoint (kind, row, col, cols) {
     switch (kind) {
       case 'br': return [row + 1, col + 1]
@@ -1645,7 +1632,6 @@
   /* global PEN_COLOR_NUMBERS, PICKER_COLUMNS, escapeHtml, PRIMARY_BUTTON, claimPress, dropUntilPressEnds */ // eslint-disable-line no-redeclare
   // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
   const HOLD_TO_EDIT_MS = 1000
-  // A press that slides more than this many px off where it began is no longer a hold.
   const HOLD_TO_EDIT_SLOP_PX = 10
   // The pickers over the panel's buttons, in the size SudokuPad's color tool uses for the same job.
   const PICKER_INPUT_REM = 2.4
@@ -1809,13 +1795,11 @@
     return set && PEN_COLOR_NUMBERS.every((n) => !(n in data) || savedHex(data[n])) ? storedColorSet(set) : undefined
   }
 
-  // The colors once saved; undefined while none are.
   function copiedColorSet (data, presets) {
     const set = savedColorSet(data, presets)
     return set ? storedColorSet(set) : undefined
   }
 
-  // The set a preset gives, `fromPreset` naming it, with its own copy of the colors.
   function presetColorSet (preset, pages, readCell) {
     const { colors, missing } = paletteColors(preset, pages, readCell)
     return { colors: { ...colors }, preset, missing, fromPreset: preset }
@@ -1901,8 +1885,6 @@
   const PAGE_BUTTON = `${CLASS_PREFIX}page`
   const PAGE_ATTRIBUTE = 'data-pen-page'
 
-  // Each color character of the pen pages: its pen (the character on its button), its page, its color number, and `forward`, the way an arrow page's character was dragged
-  // (null off an arrow page). An arrow page's pen also gives its `reverse` character.
   const COLOR_CHARS = new Map(PEN_PAGES.flatMap((page, index) => page.chars.flatMap((pen, i) => {
     const entry = (forward) => ({ pen, page: index, number: PEN_COLOR_KEYS[i], forward, reverse: page.arrowLines ? page.reverse[i] : undefined })
     return page.arrowLines ? [[pen, entry(true)], [page.reverse[i], entry(false)]] : [[pen, entry(null)]]
@@ -2364,7 +2346,6 @@
     setting: { circle: 'cellCircle', cross: 'cellCross', dot: 'cellDot' },
     values: { circle: '5', cross: '6', dot: 'z' }
   }
-  // The two SudokuPad's own cell click toggles.
   const STOCK_CELL_VALUES = [CELL_CYCLE.values.circle, CELL_CYCLE.values.cross]
   const CIRCLE = 'o'
   const CIRCLE_RADIUS_PER_HALF_SIZE = 0.83
@@ -2566,7 +2547,6 @@
     return queued
   }
 
-  // Any corner is taken while a corner mark is ticked, and none while both are unticked.
   const cornerTicked = () => inForce.marks.cornerX || inForce.marks.cornerCircle
   const pointerRc = (event) => Framework.app.xyToRCExact(event.clientX, event.clientY)
 
@@ -2706,7 +2686,6 @@
   }
 
   // The bare value toggles a stroke or a mark off whichever color character it was stored with. One group sends the actions, so one undo restores everything erased.
-  // `marks` is `{ cell, values }` per cell.
   function eraseActs (segments, marks, cellAt) {
     const cellsOf = Map.groupBy(segments, ({ value }) => value)
     const groups = [
@@ -2981,7 +2960,6 @@
   const OPACITY_SLIDER = `${CLASS_PREFIX}opacity`
   const SLIDERS = `${CLASS_PREFIX}sliders`
   const SLIDER_ROW = `${CLASS_PREFIX}slider`
-  // SudokuPad's line mode pulldown (hidden here, stepped by the panel's line mode button), the key it saves the mode under, and its three values with SudokuPad's labels.
   const LINE_MODE_PULLDOWN = '.tool-pen .penlinemode'
   const LINE_MODE_KEY = 'ToolPen_linemode'
   const LINE_MODES = [['both', 'Center and edge'], ['centeronly', 'Center only'], ['edgeonly', 'Edge only']]
@@ -3085,7 +3063,6 @@
       `${panel} ${colorButton} { position: relative; width: ${PANEL_BUTTON_REM}rem !important; height: ${COLOR_BUTTON_REM}rem !important; min-width: 0 !important; margin: ${PANEL_BUTTON_MARGIN_REM}rem !important; }`,
       // The selected color keeps a white face and takes a ring, since a dark color vanishes on SudokuPad's purple fill. An inset shadow takes no room, so no button moves.
       `${panel} ${colorButton}.current { background-color: #fff; box-shadow: inset 0 0 0 ${SELECTED_RING_PX}px ${SUDOKUPAD_PURPLE}; }`,
-      // A picker sits inside its color button's frame, not over it.
       `${panel} .${picker} input { width: calc(${PANEL_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); height: calc(${COLOR_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); }`,
       `${controlButtons} { grid-row: ${CONTROLS_ROW}; align-self: end; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: ${PANEL_BUTTON_REM}rem; height: ${PANEL_BUTTON_REM}rem; min-height: 0; margin: ${PANEL_BUTTON_MARGIN_REM}rem; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
       `.${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW + 1}; grid-column: 1 / ${PANEL_COLUMNS + 1}; position: absolute; inset: 0; z-index: 0; margin: ${TRAY_TOP_REM}rem -${TRAY_REACH_REM}rem 0; background: ${TRAY_COLOR}; border-radius: ${TRAY_RADIUS_PX}px; }`,
@@ -3170,8 +3147,8 @@
       `${SETTINGS_ICON_SVG}</button>`
   }
 
-  // The saved mode: SudokuPad's pen tool holds its default until it first opens and reads the saved mode then, and with the pulldown hidden only the panel's button changes it.
-  // It does not depend on the page support in `installPenPages`.
+  // The saved mode: SudokuPad's pen tool holds its default until it first opens and reads the saved mode then, and with the pulldown hidden only the panel's button
+  // changes it.
   function currentLineMode () {
     return normalizeLineMode(savedData.getData(LINE_MODE_KEY))
   }

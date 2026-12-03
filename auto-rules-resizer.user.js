@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.72
+// @version      0.7.73
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.72'
+  const VERSION = '0.7.73'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -35,12 +35,12 @@
   const CLASS_PREFIX = 'rules-resizer-'
   const ID = 'auto-rules-resizer'
   const FONT_BAR_ID = `${ID}-font`
-  const EDGE_PX = 8 // the gap the pane keeps to the window's right edge
-  const MIN_FONT_RATIO = 0.7 // the smallest font, as a share of SudokuPad's own
-  const MAX_FONT_RATIO = 1.5 // the largest font, as a share of SudokuPad's own
+  const EDGE_PX = 8
+  const MIN_FONT_RATIO = 0.7
+  const MAX_FONT_RATIO = 1.5
   const READABLE_CHARS = 90
   const REM_PX = 16
-  const RULES_MIN = { width: 15 * REM_PX, height: 7 * REM_PX } // the pane's floor under a drag, css px
+  const RULES_MIN = { width: 15 * REM_PX, height: 7 * REM_PX }
   const RESIZE_MS = 100
   const RULES_CORNERS = ['ur', 'dl']
 
@@ -85,7 +85,6 @@
   // Ctrl, Alt and Cmd start the browser's and SudokuPad's own chords; Shift alone is a key's own case.
   const hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey)
 
-  // Text into HTML markup or an attribute value: the four characters that would end one or open another.
   const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
   // A mouse event's `button` numbers the button that changed; its `buttons` has one bit per button held.
@@ -167,7 +166,6 @@
   /* global readSaved, loadEnveloped, saveEnveloped */
   const KEPT_PUZZLES = 50
 
-  // The index lists puzzle keys least recently used first: the one a script last wrote or opened is at the end.
   function readIndex (saved) {
     if (saved === null || saved === undefined) return []
     if (!Array.isArray(saved) || !saved.every((key) => typeof key === 'string')) throw new Error(`the saved index is not a list of puzzle keys: ${JSON.stringify(saved).slice(0, 200)}`)
@@ -262,7 +260,6 @@
 
   const changedRows = (rows, draft, now) => rows.filter((row) => !sameValue(draft[row.name], now[row.name]))
 
-  // A paste puts the pasted rows' values (`values`, by stored key, as the readers gave them) into the draft and leaves every other row as drafted.
   const withPasted = (rows, draft, values) => ({ ...draft, ...Object.fromEntries(rows.filter((row) => row.key in values).map((row) => [row.name, values[row.key]])) })
 
   // A value at its fallback removes its key, so a fallback that changes later reaches everyone who never chose another.
@@ -433,7 +430,6 @@
 
   const loadSizing = (store, puzzle) => loadIndexed(store, SIZING_KIND, puzzle) ?? noSizing()
 
-  // Loads the sizing and, when the puzzle has one, makes it the newest in the index. A puzzle never resized writes nothing.
   function openSizing (store, puzzle) {
     const sizing = loadSizing(store, puzzle)
     if (!isDefaultSizing(sizing)) writeSizing(store, puzzle, sizing)
@@ -704,7 +700,6 @@
   const SETTINGS_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
-  // The options row's rule, the buttons' face, ink and border, the Save button's border, and the title tools' hover.
   const DIALOG_RULE = '#e3dff0'
   const DIALOG_BUTTON_FACE = '#f1eff5'
   const DIALOG_BUTTON_INK = '#333'
@@ -1325,7 +1320,6 @@
             return fallback()
           }
         },
-        // The handler as a function that runs under `run`, for an event listener or a callback.
         bind (handler, fallback) {
           return (...args) => feature.run(() => handler(...args), fallback)
         },
@@ -1374,7 +1368,6 @@
       return feature
     }
 
-    // What a `late` feature reads its internals from: the roots of the last `start`.
     let currentRoots = () => ({ Framework })
     const guarded = Object.fromEntries(Object.entries(features).map(([featureName, declared]) => [featureName, createFeature(featureName, declared)]))
 
@@ -1394,7 +1387,6 @@
     // A failure outside every feature turns off this one, named for the script, instead of an unhandled rejection naming nothing.
     const startup = createFeature('startup', { label: 'startup' })
     const startupFailed = (error) => startup.skip(error)
-    // `fn` as a function whose throw, or the rejection of the promise it returns, is reported as the startup's. A throw is reported at once.
     const catchStartup = (fn) => (...args) => {
       try {
         return Promise.resolve(fn(...args)).catch(startupFailed)
@@ -1616,7 +1608,6 @@
     stepSizing(sizingStore, now, part, change, fitPage, save)
   }
 
-  // `restore` takes the wanted sizing and gives what it becomes: all of it by default, or only the box.
   function restoreSizing (restore = noSizing) {
     const now = currentSizing()
     now.wanted = restore(now.wanted)

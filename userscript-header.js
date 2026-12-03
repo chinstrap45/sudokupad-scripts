@@ -11,7 +11,6 @@ function headerField (source, field) {
 // own VERSION, which a settings entry or options dialog shows.
 const headerVersion = (source) => headerField(source, 'version')
 
-// The `@version` line when its value is X.Y.Z: the text before the number, the three numbers, and the trailing space.
 const VERSION_LINE = /^(\/\/ @version\s+)(\d+)\.(\d+)\.(\d+)(\s*)$/m
 
 // A version's three numbers. Throws on any other shape, so an unreadable version fails a check instead of passing it.
@@ -20,7 +19,6 @@ function parseVersion (version) {
   return version.split('.').map(Number)
 }
 
-// Positive when `a` is a higher version than `b`, negative when lower, 0 when equal.
 function compareVersions (a, b) {
   const [pa, pb] = [parseVersion(a), parseVersion(b)]
   for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i]
