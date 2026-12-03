@@ -16,21 +16,22 @@ const {
   readPenColors, presetColorSet, startupPenColors, PRESET_LABELS,
   buildThicknessCss, buildOpacityCss, renderPanelSliders, renderLineModeButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, markGrowthScale, MARK_VALUES, DASH, OPACITY, THICKNESS, FULL_WIDTH_VALUES, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH,
   copiedSettings, pastedSettings, READERS, SETTINGS, draftWithBox, slider, flags, isPlainObject, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf,
-  stepType, EDGE_CYCLE, planClick, normalizeMarkSettings, shapePath,
-  CORNER_VALUES, cornerAt, cornerStorage, cornerPoint, cornerMarks,
+  stepType, EDGE_CYCLE, normalizeMarkSettings, shapePath,
+  CORNER_VALUES, cornerAt, cornerStorage, cornerMarks,
   clickedMarks, marksAtPoint, holdsMark, DOT_FILL_CSS,
   PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, buildPagesCss, pageSwatch, renderSettingsButton, PAGE_BUTTON_ANGLE, renderPageIcon, normalizeLineMode, LINE_MODES,
   LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, arrowLine,
   ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave,
   linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX,
   lackingInternals, FEATURES, arrowHeads,
-  edgeMidpoint, addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo
+  addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo
 } = require('../pen-tool-extras.user.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 // What the settings table reads from a store holding `data` under the row's key: the row's reader, then its fallback for a refusal.
 const savedAs = (name, data) => readSettings(fakeStore({ [SETTINGS[name].key]: data }))[name]
 
 const nextType = (current, settings) => stepType(current, settings, EDGE_CYCLE)
+const planEdgeClick = (edge, present, settings) => clickedMarks([{ type: 'select', arg: [{}] }, { type: 'pen', arg: edge }]).plan(present, settings)
 const planCornerClick = (kind, present, settings) => cornerMarks(kind, {}).plan(present, settings)
 const planCellClick = (present, settings) => clickedMarks([{ type: 'select', arg: [{}] }, { type: 'pen', arg: '5' }]).plan(present, settings)
 
@@ -236,8 +237,8 @@ test('a new name wins over an old name saved beside it', () => {
 test('the pen values saved inside puzzles stay: each edge cycles X, circle, direction, other direction, and each corner X, circle', () => {
   const edgeCycles = { 3: ['3', 'j', 'h', 'i'], 4: ['4', 'm', 'k', 'l'], b: ['b', 'p', 'n', 'o'], c: ['c', 's', 'q', 'r'] }
   for (const [edge, cycle] of Object.entries(edgeCycles)) {
-    assert.deepEqual(planClick(edge, [], ALL), { remove: [], add: cycle[0] }, edge)
-    for (let i = 1; i < cycle.length; i++) assert.deepEqual(planClick(edge, [cycle[i - 1]], ALL), { remove: [cycle[i - 1]], add: cycle[i] }, cycle[i])
+    assert.deepEqual(planEdgeClick(edge, [], ALL), { remove: [], add: cycle[0] }, edge)
+    for (let i = 1; i < cycle.length; i++) assert.deepEqual(planEdgeClick(edge, [cycle[i - 1]], ALL), { remove: [cycle[i - 1]], add: cycle[i] }, cycle[i])
   }
   const cornerCycles = { tl: ['t', 'w'], br: ['u', 'x'], far: ['v', 'y'] }
   for (const [kind, [x, circle]] of Object.entries(cornerCycles)) {
@@ -280,10 +281,10 @@ test('a mark whose type is unticked moves to the next ticked mark, or to empty',
 })
 
 test('the cycle on a right edge uses 3, j (circle), h, i then clears', () => {
-  assert.deepEqual(planClick('3', ['3'], ALL), { remove: ['3'], add: 'j' })
-  assert.deepEqual(planClick('3', ['j'], ALL), { remove: ['j'], add: 'h' })
-  assert.deepEqual(planClick('3', ['h'], ALL), { remove: ['h'], add: 'i' })
-  assert.deepEqual(planClick('3', ['i'], ALL), { remove: ['i'], add: null })
+  assert.deepEqual(planEdgeClick('3', ['3'], ALL), { remove: ['3'], add: 'j' })
+  assert.deepEqual(planEdgeClick('3', ['j'], ALL), { remove: ['j'], add: 'h' })
+  assert.deepEqual(planEdgeClick('3', ['h'], ALL), { remove: ['h'], add: 'i' })
+  assert.deepEqual(planEdgeClick('3', ['i'], ALL), { remove: ['i'], add: null })
 })
 
 test('each edge has its own characters, none shared with another edge or with SudokuPad\'s lines', () => {
@@ -291,7 +292,7 @@ test('each edge has its own characters, none shared with another edge or with Su
   for (const edge of ['3', '4', 'b', 'c']) {
     let present = []
     for (let i = 0; i < 4; i++) {
-      const plan = planClick(edge, present, ALL)
+      const plan = planEdgeClick(edge, present, ALL)
       assert.notEqual(plan.add, null)
       assert.equal(used.has(plan.add), false, plan.add)
       used.add(plan.add)
@@ -303,21 +304,21 @@ test('each edge has its own characters, none shared with another edge or with Su
 
 test('a mark on another edge of the same cell is left alone', () => {
   // the cell has the right-edge X and the bottom-edge circle; a click on the right edge sees only its own
-  assert.deepEqual(planClick('3', ['3', 'm', '5'], ALL), { remove: ['3'], add: 'j' })
+  assert.deepEqual(planEdgeClick('3', ['3', 'm', '5'], ALL), { remove: ['3'], add: 'j' })
 })
 
 test('with nothing ticked the click does nothing, and an existing mark stays', () => {
-  assert.equal(planClick('3', [], NONE), null)
-  assert.equal(planClick('3', ['3'], NONE), null)
-  assert.equal(planClick('4', ['k'], NONE), null)
+  assert.equal(planEdgeClick('3', [], NONE), null)
+  assert.equal(planEdgeClick('3', ['3'], NONE), null)
+  assert.equal(planEdgeClick('4', ['k'], NONE), null)
 })
 
 test('an unticked mark already on the grid moves to the next ticked mark', () => {
-  assert.deepEqual(planClick('3', ['3'], { ...NONE, circle: true }), { remove: ['3'], add: 'j' })
+  assert.deepEqual(planEdgeClick('3', ['3'], { ...NONE, circle: true }), { remove: ['3'], add: 'j' })
 })
 
 test('two marks on one edge, as a replay can hold, both go on the next click', () => {
-  assert.deepEqual(planClick('3', ['3', 'i'], ALL), { remove: ['3', 'i'], add: 'j' })
+  assert.deepEqual(planEdgeClick('3', ['3', 'i'], ALL), { remove: ['3', 'i'], add: 'j' })
 })
 
 test('addedMark draws the arrow each edge character names, per edge, and nothing for a value it does not add', () => {
@@ -403,11 +404,27 @@ test('a cell click sees only the cell\'s cell marks: an edge or corner mark on t
 
 test('the edge and corner boxes do not drive the cell cycle, nor the cell boxes the edge cycle', () => {
   assert.deepEqual(planCellClick([], { ...NONE, cellDot: true }), { remove: [], add: 'z' })
-  assert.equal(planClick('3', [], { ...NONE, cellCircle: true, cellCross: true, cellDot: true }), null)
+  assert.equal(planEdgeClick('3', [], { ...NONE, cellCircle: true, cellCross: true, cellDot: true }), null)
 })
 
 test('addedMark places the dot at the cell\'s middle, in the dot shape', () => {
   assert.deepEqual(addedMark('z', 3, 4, 9), { point: [3.5, 4.5], shape: '.' })
+})
+
+test('addedMark places every value it adds on its edge\'s middle, its corner or the cell\'s middle, on every cell of grids 1 to 6 columns wide', () => {
+  // [row, col] from the cell's top left corner. `v` and `y` sit on a top right corner in the top row's last cell and on a bottom left corner anywhere else.
+  const offsets = [['hij', [0.5, 1]], ['klm', [1, 0.5]], ['nop', [0.5, 0]], ['qrs', [0, 0.5]], ['tw', [0, 0]], ['ux', [1, 1]], ['vy', [1, 0]], ['z', [0.5, 0.5]]]
+    .flatMap(([values, offset]) => [...values].map((value) => [value, offset]))
+  for (let cols = 1; cols <= 6; cols++) {
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < cols; col++) {
+        for (const [value, offset] of offsets) {
+          const [dr, dc] = 'vy'.includes(value) && row === 0 && col === cols - 1 ? [0, 1] : offset
+          assert.deepEqual(addedMark(value, row, col, cols).point, [row + dr, col + dc], JSON.stringify({ value, row, col, cols }))
+        }
+      }
+    }
+  }
 })
 
 test('the dot is a closed disc about a fifth of a 64 unit cell across at the default thickness', () => {
@@ -430,7 +447,7 @@ test('clickedMarks reads SudokuPad\'s queued click as the cell, the values of th
   const cell = { row: 2, col: 3 }
   const edge = clickedMarks([{ type: 'select', arg: [cell] }, { type: 'pen', arg: '3' }])
   assert.deepEqual([edge.cell, edge.values], [cell, ['3', 'h', 'i', 'j']])
-  assert.deepEqual(edge.plan(['3'], ALL), planClick('3', ['3'], ALL))
+  assert.deepEqual(edge.plan(['3'], ALL), { remove: ['3'], add: 'j' })
   // SudokuPad's cell click queues the toggles from circle to cross, cross to nothing, or nothing to circle.
   for (const toggles of [['5', '6'], ['6'], ['5']]) {
     const middle = clickedMarks([{ type: 'select', arg: [cell] }, ...toggles.map((arg) => ({ type: 'pen', arg }))])
@@ -548,11 +565,11 @@ test('every grid corner is stored on one cell inside the grid, and no two corner
   }
 })
 
-test('the stored cell and kind give the corner back: cornerPoint undoes cornerStorage on every grid', () => {
+test('the stored cell and kind give the corner back: both of a kind\'s marks are drawn at the corner cornerStorage stored, on every grid', () => {
   for (const [rows, cols] of [[9, 9], [4, 6], [6, 4], [2, 2], [1, 5], [5, 1]]) {
     for (const corner of allCorners(rows, cols)) {
       const { kind, row, col } = cornerStorage(corner.row, corner.col, rows, cols)
-      assert.deepEqual(cornerPoint(kind, row, col, cols), [corner.row, corner.col], JSON.stringify({ corner, kind, rows, cols }))
+      for (const value of CORNER_VALUES[kind]) assert.deepEqual(addedMark(value, row, col, cols).point, [corner.row, corner.col], JSON.stringify({ corner, value, rows, cols }))
     }
   }
 })
@@ -578,7 +595,6 @@ test('the corner characters are lowercase letters SudokuPad does not use and the
     assert.equal(CORNER_VALUES[kind].length, 2)
     for (const value of CORNER_VALUES[kind]) {
       assert.match(value, /^[h-z]$/)
-      assert.deepEqual(addedMark(value, 3, 4, 9).point, cornerPoint(kind, 3, 4, 9), `${value} is drawn at its corner, not an edge`)
       assert.equal(used.has(value), false, value)
       used.add(value)
     }
@@ -587,9 +603,9 @@ test('the corner characters are lowercase letters SudokuPad does not use and the
 })
 
 test('addedMark draws a corner character at its kind\'s corner, the X as x and the circle as o', () => {
-  assert.deepEqual(addedMark(CORNER_VALUES.br[0], 3, 4, 9), { point: cornerPoint('br', 3, 4, 9), shape: 'x' })
-  assert.deepEqual(addedMark(CORNER_VALUES.br[1], 3, 4, 9), { point: cornerPoint('br', 3, 4, 9), shape: 'o' })
-  assert.deepEqual(addedMark(CORNER_VALUES.far[1], 0, 8, 9), { point: cornerPoint('far', 0, 8, 9), shape: 'o' })
+  assert.deepEqual(addedMark(CORNER_VALUES.br[0], 3, 4, 9), { point: [4, 5], shape: 'x' })
+  assert.deepEqual(addedMark(CORNER_VALUES.br[1], 3, 4, 9), { point: [4, 5], shape: 'o' })
+  assert.deepEqual(addedMark(CORNER_VALUES.far[1], 0, 8, 9), { point: [0, 9], shape: 'o' })
 })
 
 test('the corner cycle is X, circle, empty, and a click on an empty corner adds the X', () => {
@@ -613,7 +629,7 @@ test('a corner click sees only its own kind: another kind, an edge mark or a cel
 })
 
 test('the edge cycle ignores the corner boxes, and the corner cycle ignores the edge boxes', () => {
-  assert.deepEqual(planClick('3', [], { ...NONE, cornerX: true }), null)
+  assert.deepEqual(planEdgeClick('3', [], { ...NONE, cornerX: true }), null)
   assert.equal(planCornerClick('br', [], { ...NONE, x: true, directions: true, circle: true }), null)
 })
 
@@ -1953,13 +1969,6 @@ test('saveRow removes the key of a value at its default and sets any other', () 
   ])
 })
 
-test('edgeMidpoint puts each edge value on the right side of the cell', () => {
-  assert.deepEqual(edgeMidpoint('3', 2, 4), [2.5, 5])
-  assert.deepEqual(edgeMidpoint('4', 2, 4), [3, 4.5])
-  assert.deepEqual(edgeMidpoint('b', 2, 4), [2.5, 4])
-  assert.deepEqual(edgeMidpoint('c', 2, 4), [2, 4.5])
-})
-
 test('isEdgeActs accepts a select then an edge pen action, and nothing else', () => {
   const select = { type: 'select', arg: [] }
   const pen = (arg) => ({ type: 'pen', arg })
@@ -1984,9 +1993,9 @@ test('arrowLineOf reads the way of an arrow line, and is null for anything else'
 
 test('addedMark draws an edge mark at its edge, a corner x as x and the other corner type as the circle, and a stock value as null', () => {
   assert.equal(addedMark('1', 0, 0, 9), null)
-  assert.deepEqual(addedMark('h', 3, 4, 9), { point: edgeMidpoint('3', 3, 4), shape: '>' })
-  assert.deepEqual(addedMark('t', 3, 4, 9), { point: cornerPoint('tl', 3, 4, 9), shape: 'x' })
-  assert.deepEqual(addedMark('w', 3, 4, 9), { point: cornerPoint('tl', 3, 4, 9), shape: 'o' })
+  assert.deepEqual(addedMark('h', 3, 4, 9), { point: [3.5, 5], shape: '>' })
+  assert.deepEqual(addedMark('t', 3, 4, 9), { point: [3, 4], shape: 'x' })
+  assert.deepEqual(addedMark('w', 3, 4, 9), { point: [3, 4], shape: 'o' })
   // The far corner's two cells sit on different corners, told apart by the grid's width.
   assert.deepEqual(addedMark('v', 0, 8, 9), { point: [0, 9], shape: 'x' })
   assert.deepEqual(addedMark('v', 0, 8, 12), { point: [1, 8], shape: 'x' })
