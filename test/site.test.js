@@ -15,8 +15,8 @@ const PENPA_REDIRECT_NAME = 'Penpa+ Redirect'
 const PENPA_REDIRECT_SOURCE = 'https://github.com/chinstrap45/penpa-edit/blob/master/userscript/penpa-redirect.user.js'
 const ROOT = path.join(__dirname, '..')
 const SITE_DIR = path.join(ROOT, 'site')
-// The two places the site is served from; a link to either by its full address breaks on the other.
-const SITE_ADDRESS = /^https?:\/\/(chinstrap45\.github\.io\/sudokupad-scripts|[^/]*netlify)/i
+// Where the site is served from. A link into the site is relative, never by this full address.
+const SITE_ADDRESS = /^https?:\/\/chinstrap45\.github\.io\/sudokupad-scripts/i
 const HOME = 'index.html'
 // The unlisted page of the scripts in development (#1348): no page of the site links to it, and the homepage leaves its scripts off.
 const DEV = 'dev.html'
@@ -38,7 +38,7 @@ const targets = page => [...page.matchAll(/\b(?:href|src|srcset)="([^"]*)"/g)].m
 const scriptLinks = page => targets(page).filter(t => t.endsWith(SCRIPT_SUFFIX) && t !== PENPA_REDIRECT_RAW && t !== PENPA_REDIRECT_SOURCE)
 const screenshots = page => targets(page).filter(t => t.startsWith(RAW) && !t.endsWith(SCRIPT_SUFFIX)).map(pictureFile)
 // A link into the site itself: not a URL with a scheme and not a fragment. The site is served from a
-// subpath on GitHub Pages and from the root on Netlify, so these must be relative.
+// subpath on GitHub Pages, so these must be relative.
 const siteLinks = page => targets(page).filter(t => !/^([a-z][a-z0-9+.-]*:|#)/i.test(t))
 
 test('every picture of a repo file on every page is addressed under a tag folder matching its file, and pictures/ holds that copy', () => {
@@ -526,11 +526,6 @@ for (const { file, sections, features, leadIns: expectedLeadIns } of DETAIL_CONT
 
 test(`${DETAILS} never mentions the middle button`, () => {
   assert.doesNotMatch(read(DETAILS), /middle/i, `site/${DETAILS} mentions the middle button`)
-})
-
-test('netlify.toml publishes only site/', () => {
-  const toml = fs.readFileSync(path.join(ROOT, 'netlify.toml'), 'utf8')
-  assert.match(toml, /^\s*publish\s*=\s*"site"\s*$/m)
 })
 
 const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'pages.yml'), 'utf8')

@@ -284,9 +284,8 @@ so a relay checking `Origin` sees that instead of `https://sudokupad.app`; keys 
 | Supabase, Ably, Pusher, Firebase, Liveblocks | same | static hosting |
 | Trystero on public relays | same, no `@require` needed | static hosting |
 
-Static hosting alone on this repo's Netlify draws on the same 300 credits a month as `site/` (see
-`docs/research/tooling/netlify-credits.md`). A hosted page still needs the grid: framing sudokupad.app gives only the
-`postMessage` actions above; anything else means drawing the grid itself.
+A hosted page still needs the grid: framing sudokupad.app gives only the `postMessage` actions above; anything else means
+drawing the grid itself.
 
 ## Not verified
 

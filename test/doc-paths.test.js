@@ -37,7 +37,7 @@ describe('deadPaths', () => {
     assert.deepEqual(namedPaths('`./x.mjs` `../sync-lib.js`'), [])
   })
   it('reads a bare root file with a .toml extension', () => {
-    assert.deepEqual(namedPaths('`netlify.toml`'), ['netlify.toml'])
+    assert.deepEqual(namedPaths('`wrangler.toml`'), ['wrangler.toml'])
   })
 })
 
