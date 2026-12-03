@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.3.7
+// @version      1.3.8
 // @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -26,12 +26,12 @@
   // Images are stored by address and not rechecked: if the site replaces a picture at the same address, the
   // old picture stays until the cache drops it. The page mapping is checked again after PAGE_TTL.
   const DB_NAME = 'lm-puzzle-preview'
-  const PAGE_TTL = 7 * 24 * 3600 * 1000 // a puzzle page is looked at again after a week
-  const MISS_TTL = 24 * 3600 * 1000 // a page with no image is looked at again after a day
+  const PAGE_TTL = 7 * 24 * 3600 * 1000
+  const MISS_TTL = 24 * 3600 * 1000
   const MAX_IMAGES = 600 // about 25 MB at the usual 40-50 KB a picture; the oldest go first
-  const NEAR_SCREEN_PX = 400 // links this near the viewport are looked up before the rest
+  const NEAR_SCREEN_PX = 400
   const PRUNE_DELAY_MS = 5000 // the image cache is trimmed once the page has settled
-  const REQUEST_GAP_MS = 200 // from the end of one network request to the start of the next
+  const REQUEST_GAP_MS = 200
   const LINKS = 'a[href*="zeigen.php"]' // candidates: the portal's menu has more links that match, and isPuzzleLink sorts them out
   const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would hold the queue and leave its box at Loading...
 
@@ -42,7 +42,6 @@
   const MAX_BUSY_IN_A_ROW = 3
   class BusyError extends Error {}
 
-  // The lookup with the lowest rank goes next; a lower rank is nearer the screen, then earlier in the page.
   function takeNext (waiting) {
     let best = 0
     waiting.forEach((entry, i) => { if (entry.rank < waiting[best].rank) best = i })
@@ -82,7 +81,7 @@
       await save({ src, checked: Date.now() })
       return src
     } catch (error) {
-      // Offline, busy or an error: use what was saved. With nothing saved the error stands and nothing is saved, so a later visit tries again.
+      // Nothing is saved on an error, so a later visit tries again.
       if (saved) return saved.src
       throw error
     }
@@ -137,7 +136,6 @@
     })
   }
 
-  // Drop the least recently used images once there are more than MAX_IMAGES.
   async function pruneImages () {
     const db = await dbReady
     if (!db) return
@@ -166,7 +164,6 @@
     })
   }
 
-  // The first bild.php image on a puzzle page, read from the page text without building a document.
   async function fetchImageAddress (pageUrl, rank) {
     const response = await politely(() => fetch(pageUrl, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }), rank)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -190,7 +187,6 @@
     ))
   }
 
-  // An object URL for the image, from the cache when it is there.
   function imageUrlFor (src, rank) {
     return once('image:' + src, async () => {
       const saved = await dbGet('images', src)
@@ -235,7 +231,6 @@
     return { box, img, label }
   }
 
-  // `rank` orders the lookups in the queue, and an image's lookup keeps its link's rank.
   async function showPreview (link, preview, rank) {
     try {
       const src = await imageAddressFor(link.href, rank)
@@ -251,7 +246,7 @@
   }
 
   // ---- every link is looked up, those on or near the screen first, then the rest in page order ----
-  const FAR_RANK = 1e9 // added to the rank of a link away from the screen
+  const FAR_RANK = 1e9
   const seen = new WeakSet()
   let linksSeen = 0
 

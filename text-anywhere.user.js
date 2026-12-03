@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.104
+// @version      0.46.105
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,12 +20,11 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.104'
+  const VERSION = '0.46.105'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
   const TOOL_NAME = 'textanywhere'
-  // Every class and id the script makes starts with this.
   const CLASS_PREFIX = 'text-anywhere-'
   const LAYER_ID = `${CLASS_PREFIX}layer`
   const DIALOG_BLUR_PX = 8
@@ -33,7 +32,6 @@
   const MAX_WIDTH = 16
   const WIDTH_STEP = 0.5
   const DEFAULT_WIDTH = 6
-  // Percent.
   const MIN_OPACITY = 20
   const MAX_OPACITY = 100
   const OPACITY_STEP = 5
@@ -184,7 +182,7 @@
     return { ...darkerPageColors(pages[page], readCell), preset }
   }
 
-  // What a script with the Darker page presets loses to a bad palette, for paletteNoteHtml.
+  // An `outcome` for paletteNoteHtml.
   const PRESETS_LEFT_OUT = 'the Darker page presets are left out'
   /* eslint-enable no-unused-vars */
   // </lib:pen-presets>
@@ -194,7 +192,6 @@
   const DARK_PAGE_COLOR_VAR = '--dark-page-color'
   const MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`
   const PEN_PRESET = 'pen'
-  // The next note's size is saved as a width; a text size is 2 x the width + 8.
   const WIDTH_KEY = KEY_PREFIX + 'width'
   const OUTLINE_KEY = KEY_PREFIX + 'outline'
   const OPACITY_KEY = KEY_PREFIX + 'opacity'
@@ -278,7 +275,6 @@
   const OPACITY_LABEL = 'Opacity'
   const COLORS_STYLE_ID = `${CLASS_PREFIX}colors`
   const PANEL_STYLE_ID = `${CLASS_PREFIX}style`
-  // Clear all with no notes asks nothing; with one it speaks of the one.
   const clearAsk = (count) => count === 0
     ? null
     : count === 1
@@ -295,13 +291,11 @@
   // Kinds an earlier version saved; they are kept with the entries no note check passes, stay in storage and are never drawn.
   const OLD_KINDS = ['stroke', 'shape']
   const TEXT_GLYPH = '<path d="M8 16.5l4-8 4 8M9.5 14h5"/>'
-  // The tool button is a sticky note; the Background button shows the letter.
   const STICKY_NOTE = '<path d="M4 4h16v11l-5 5H4z"/><path d="M15 20v-5h5"/><path d="M8 9h8M8 13h5"/>'
   const BUTTON_ICON = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${STICKY_NOTE}</svg>`
   const BACKGROUND_PAD_X = 0.35
   const BACKGROUND_PAD_Y = 0.15
   const BACKGROUND_RADIUS = 0.3
-  // The padding and corners of a note's background box, in ems of its text, for CSS drawn at the text's size.
   const BOX_SHAPE_CSS = `padding: ${BACKGROUND_PAD_Y}em ${BACKGROUND_PAD_X}em; border-radius: ${BACKGROUND_RADIUS}em;`
   // An outline is the halo round a note's letters: how far it reaches past them, as a share of the text size. The settings dialog sets one for every note; a
   // note's own saved `outline` field is never read.
@@ -420,7 +414,6 @@
 
   const FENCE_OPEN = /^```[^\s`]*[ \t]*$/
   const FENCE_CLOSE = /^```[ \t]*$/
-  // What each line is: 'fence' (an opening or closing line), 'code' (between them; an unclosed block runs to the end of the note) or 'text'.
   function lineKinds (lines) {
     let fenced = false
     return lines.map((line) => {
@@ -468,7 +461,6 @@
 
   const isBullet = (runs) => Boolean(runs[0]?.bullet)
   const BULLET_INDENT_EM = 1.2
-  // A number wider than "1." (two characters) pushes its text right by this much for each character more.
   const NUMBER_DIGIT_EM = 0.5
   const HEADER_SCALES = [1.5, 1.25, 1.1]
   const SUBTEXT_SCALE = 0.8
@@ -478,7 +470,6 @@
   const isSizedLine = (runs) => Boolean(runs[0]?.header || runs[0]?.subtext)
   const lineScale = (runs) => runs[0]?.header ? HEADER_SCALES[runs[0].header - 1] : runs[0]?.subtext ? SUBTEXT_SCALE : 1
 
-  // A note's text as one list of runs per line; a marker does not reach across a line break. A fence line is `[{ text: '', fence: true }]`; a line between fences is one run of its text as typed.
   function parseMarkdown (text) {
     const lines = text.split('\n')
     const kinds = lineKinds(lines)
@@ -523,7 +514,6 @@
     return note.bg ? backgroundPadding(note) : Array(2).fill(OUTLINE_EM[outline] * note.size)
   }
 
-  // The box a note is drawn in, in board units: its text, padded by its background box or by its halo's reach.
   function noteBox (note, outline) {
     const box = textRect(note)
     const [padX, padY] = notePadding(note, outline)
@@ -719,7 +709,6 @@
     return { notes: notes.map((other, i) => i === index ? { ...note, text } : other), index }
   }
 
-  // Where the note at index `index` sits after the notes `keep` marks false went, or -1 when it went (or was never saved, as a new note's -1).
   const indexAfterKeep = (index, keep) => index < 0 || !keep[index] ? -1 : keep.slice(0, index).filter(Boolean).length
 
   // The open note's index and a resize after the notes `marks` marks false went. An open note that went is unsaved (-1, so closing it adds it back with what was typed),
@@ -751,7 +740,6 @@
   // Ctrl, Alt and Cmd start the browser's and SudokuPad's own chords; Shift alone is a key's own case.
   const hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey)
 
-  // Text into HTML markup or an attribute value: the four characters that would end one or open another.
   const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
   // A mouse event's `button` numbers the button that changed; its `buttons` has one bit per button held.
@@ -778,7 +766,6 @@
   const HELD_RAMP_MS = 1500
   const HELD_TICK_MS = 50
   const HELD_SLIDER_MAX_STEPS = 4
-  // A held key does nothing more until the pause, then `from` a tick, ramping to `to`.
   function heldRamp (heldMs, from, to) {
     if (heldMs < HELD_REPEAT_MS) return 0
     return Math.round(from + (to - from) * Math.min(1, (heldMs - HELD_REPEAT_MS) / HELD_RAMP_MS))
@@ -887,7 +874,6 @@
   /* global readSaved, loadEnveloped, saveEnveloped */
   const KEPT_PUZZLES = 50
 
-  // The index lists puzzle keys least recently used first: the one a script last wrote or opened is at the end.
   function readIndex (saved) {
     if (saved === null || saved === undefined) return []
     if (!Array.isArray(saved) || !saved.every((key) => typeof key === 'string')) throw new Error(`the saved index is not a list of puzzle keys: ${JSON.stringify(saved).slice(0, 200)}`)
@@ -982,7 +968,6 @@
 
   const changedRows = (rows, draft, now) => rows.filter((row) => !sameValue(draft[row.name], now[row.name]))
 
-  // A paste puts the pasted rows' values (`values`, by stored key, as the readers gave them) into the draft and leaves every other row as drafted.
   const withPasted = (rows, draft, values) => ({ ...draft, ...Object.fromEntries(rows.filter((row) => row.key in values).map((row) => [row.name, values[row.key]])) })
 
   // A value at its fallback removes its key, so a fallback that changes later reaches everyone who never chose another.
@@ -1057,7 +1042,6 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
 
-  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
   function contrastRatio (one, other) {
     const a = wcagLuminance(one) + 0.05
     const b = wcagLuminance(other) + 0.05
@@ -1251,7 +1235,6 @@
   /* global PEN_COLOR_NUMBERS, PICKER_COLUMNS, escapeHtml, PRIMARY_BUTTON, claimPress, dropUntilPressEnds */ // eslint-disable-line no-redeclare
   // SudokuPad's color tool holds its cell color buttons for the same 1000 ms (HoldToEditDelayMs).
   const HOLD_TO_EDIT_MS = 1000
-  // A press that slides more than this many px off where it began is no longer a hold.
   const HOLD_TO_EDIT_SLOP_PX = 10
   // The pickers over the panel's buttons, in the size SudokuPad's color tool uses for the same job.
   const PICKER_INPUT_REM = 2.4
@@ -1415,13 +1398,11 @@
     return set && PEN_COLOR_NUMBERS.every((n) => !(n in data) || savedHex(data[n])) ? storedColorSet(set) : undefined
   }
 
-  // The colors once saved; undefined while none are.
   function copiedColorSet (data, presets) {
     const set = savedColorSet(data, presets)
     return set ? storedColorSet(set) : undefined
   }
 
-  // The set a preset gives, `fromPreset` naming it, with its own copy of the colors.
   function presetColorSet (preset, pages, readCell) {
     const { colors, missing } = paletteColors(preset, pages, readCell)
     return { colors: { ...colors }, preset, missing, fromPreset: preset }
@@ -1446,7 +1427,6 @@
     ...PALETTE_PRESET_LABELS
   }
 
-  // The presets saved beside the colors; a set with none of them is Custom.
   const NOTE_PRESETS = [PEN_PRESET, ...PAGE_PRESETS, SUDOKUPAD_PRESET]
 
   const copiedPenColors = (readPenColor) => Object.fromEntries(COLOR_NUMBERS.map((n) => [n, hexColor(readPenColor(n)) ?? SUDOKUPAD_PEN_COLORS[n]]))
@@ -1460,7 +1440,6 @@
   const dialogPalette = (presetsOff) => presetsOff ? { pages: [], note: '' } : readPalettePages(SCRIPT_ID)
   const presetOptions = (pageCount) => [PEN_PRESET, ...paletteOptions(pageCount)]
 
-  // `pages` is the palette's pages of color keys; `readCell` reads a key's color and `readPen` a pen color, each as CSS text.
   const noteColorSet = (preset, pages, readCell, readPen) => preset === PEN_PRESET ? { ...penColorSet(readPen), fromPreset: PEN_PRESET } : presetColorSet(preset, pages, readCell)
 
   // Each look setting is one row: its stored `key`, `read` (the one reader, saved or pasted; undefined refuses the value, and the row's fallback stands for a saved one).
@@ -1487,7 +1466,7 @@
   const readLooks = (store, looks = LOOKS) => readTable(looks, store)
   const dialogDefaults = () => tableDefaults(LOOKS)
 
-  // Copy and Paste carry the colors, size, opacity, their slider boxes, outline, box color, frame and font, and not the notes, the color picked or the background button.
+  // Copy and Paste leave out the notes, the color picked and the background button.
   const READERS = { [COLORS_KEY]: (data) => pastedColorSet(data, NOTE_PRESETS), ...pasteReaders(LOOKS) }
 
   const copiedSettings = (store, looks = LOOKS) => copiedSettingsWithColors(looks, store, COLORS_KEY, NOTE_PRESETS)
@@ -1694,7 +1673,6 @@
   const SETTINGS_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
-  // The options row's rule, the buttons' face, ink and border, the Save button's border, and the title tools' hover.
   const DIALOG_RULE = '#e3dff0'
   const DIALOG_BUTTON_FACE = '#f1eff5'
   const DIALOG_BUTTON_INK = '#333'
@@ -2292,7 +2270,6 @@
             return fallback()
           }
         },
-        // The handler as a function that runs under `run`, for an event listener or a callback.
         bind (handler, fallback) {
           return (...args) => feature.run(() => handler(...args), fallback)
         },
@@ -2341,7 +2318,6 @@
       return feature
     }
 
-    // What a `late` feature reads its internals from: the roots of the last `start`.
     let currentRoots = () => ({ Framework })
     const guarded = Object.fromEntries(Object.entries(features).map(([featureName, declared]) => [featureName, createFeature(featureName, declared)]))
 
@@ -2361,7 +2337,6 @@
     // A failure outside every feature turns off this one, named for the script, instead of an unhandled rejection naming nothing.
     const startup = createFeature('startup', { label: 'startup' })
     const startupFailed = (error) => startup.skip(error)
-    // `fn` as a function whose throw, or the rejection of the promise it returns, is reported as the startup's. A throw is reported at once.
     const catchStartup = (fn) => (...args) => {
       try {
         return Promise.resolve(fn(...args)).catch(startupFailed)
@@ -2493,7 +2468,6 @@
     },
     // Undo straight after a Restart brings back the notes it cleared (docs/research/sudokupad-custom-tool.md § Saving the notes).
     undoRestart: { label: 'undo after Restart', needs: { 'Framework.app.puzzle': 'object', 'Framework.app.puzzle.undoStack': 'array', 'app.puzzle.on': 'function' } },
-    // The Darker page presets of the settings dialog read SudokuPad's color palette.
     presets: { label: 'color presets', needs: { 'Framework.app.tools.colour': 'object' } }
   }
   const NUDGE_PX = 1
@@ -2550,7 +2524,6 @@
   const axisLocked = (delta, locked) => locked ? delta.map((v, axis) => axis === lockedAxis(delta) ? 0 : v) : delta
 
   const WINDOW_PAD_PX = 20
-  // How far the open note's screen box must move to lie WINDOW_PAD_PX inside `win`, by the same rule a dropped note is kept reachable by.
   function viewShift (box, win) {
     const room = { left: win.left + WINDOW_PAD_PX - REACH_MARGIN_PX, top: win.top + WINDOW_PAD_PX - REACH_MARGIN_PX, right: win.right - WINDOW_PAD_PX + REACH_MARGIN_PX, bottom: win.bottom - WINDOW_PAD_PX + REACH_MARGIN_PX }
     const middle = [(box.left + box.right) / 2, (box.top + box.bottom) / 2]
@@ -2589,12 +2562,10 @@
     }
   }
 
-  // The inline style a run's flags give its span; strike and code are drawn by classes.
   const flagStyle = (run) => ({ ...(run.bold && { fontWeight: 'bold' }), ...(run.italic && { fontStyle: 'italic' }), ...(run.underline && { textDecoration: 'underline' }) })
 
   const isFence = (runs) => Boolean(runs[0]?.fence)
 
-  // Groups a note's parsed lines into pieces, with no element made. A block ends its own line; `empty` marks an empty plain line.
   function pieceKinds (lines) {
     const pieces = []
     for (let i = 0; i < lines.length; i++) {
@@ -2719,7 +2690,6 @@
     return box
   }
 
-  // A list line is a block whose first line hangs out over the indent: the marker sits in the indent, wrapped lines start at its right, and each level moves the whole line right.
   function bulletElement ([mark, ...runs], lineIndex) {
     const line = document.createElement('div')
     const indent = markerIndentEm(mark)
@@ -2750,7 +2720,6 @@
     return block
   }
 
-  // Each builder makes a piece's elements.
   const PIECE_BUILDERS = {
     code: (piece) => [codeBlockElement(piece.lines)],
     bullet: (piece) => [bulletElement(piece.runs, piece.index)],
@@ -2870,7 +2839,6 @@
       `${panel} ${colorButton} { position: relative; width: ${PANEL_BUTTON_REM}rem !important; height: ${COLOR_BUTTON_REM}rem !important; min-width: 0 !important; margin: ${PANEL_BUTTON_MARGIN_REM}rem !important; }`,
       // The selected color keeps a white face and takes a ring, since a dark color vanishes on SudokuPad's purple fill. An inset shadow takes no room, so no button moves.
       `${panel} ${colorButton}.current { background-color: #fff; box-shadow: inset 0 0 0 ${SELECTED_RING_PX}px ${SUDOKUPAD_PURPLE}; }`,
-      // A picker sits inside its color button's frame, not over it.
       `${panel} .${picker} input { width: calc(${PANEL_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); height: calc(${COLOR_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); }`,
       `${controlButtons} { grid-row: ${CONTROLS_ROW}; align-self: end; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: ${PANEL_BUTTON_REM}rem; height: ${PANEL_BUTTON_REM}rem; min-height: 0; margin: ${PANEL_BUTTON_MARGIN_REM}rem; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
       `.${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW + 1}; grid-column: 1 / ${PANEL_COLUMNS + 1}; position: absolute; inset: 0; z-index: 0; margin: ${TRAY_TOP_REM}rem -${TRAY_REACH_REM}rem 0; background: ${TRAY_COLOR}; border-radius: ${TRAY_RADIUS_PX}px; }`,
@@ -3030,7 +2998,6 @@
     writeStyle(COLORS_STYLE_ID, colorSet ? colorSetCss(colorSet.colors, colorVar) : '')
   }
 
-  // The colors and every look as stored and as shown, as a function that puts them all back after a Save or Paste that failed half-way.
   const snapshotSave = () => snapshotStore(savedData, [COLORS_KEY, ...tableKeys(LOOKS)], () => {
     const wasColorSet = colorSet
     const wasLooks = { ...look }
@@ -3336,7 +3303,6 @@
     panelParts = []
   }
 
-  // A hold on a color button toggles a color picker over each, and a picker recolors its color number at once: every note in it reads the variable.
   function installColorPickers () {
     installHoldToEdit({ prefix: CLASS_PREFIX, tool: TOOL_NAME, label: 'Text color', colorOf: (n) => colorSet.colors[n], save: (n, value) => saveColors(editedColorSet(colorSet, Number(n), value)), guard: (toggle) => textTool.run(toggle) })
   }
@@ -3626,7 +3592,6 @@
     return { left: left + pad('Left'), top: top + pad('Top'), right: right - pad('Right'), bottom: bottom - pad('Bottom') }
   }
 
-  // The note being typed in, else the note at `index`: one rule for where the open note lives.
   const readNote = (index) => textBox ? textBox.note : puzzleNotes[index]
 
   function writeNote (index, note) {
@@ -3783,7 +3748,6 @@
     return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null
   }
 
-  // The index of the note drawn as `element`, or -1 for none (or null).
   const indexOfNote = (element) => element ? puzzleNotes.findIndex((note) => note[NOTE_ELEMENT] === element) : -1
 
   const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX)
@@ -3997,7 +3961,6 @@
     return { node: selection.anchorNode, offset: selection.anchorOffset }
   }
 
-  // Whether the caret is still where the swap left it.
   function caretIsAt (spot) {
     const { isCollapsed, anchorNode, anchorOffset } = window.getSelection()
     return Boolean(spot) && isCollapsed && anchorNode === spot.node && anchorOffset === spot.offset
@@ -4647,8 +4610,6 @@
         return true
       }
       if (event.button !== PRIMARY_BUTTON) return false
-      // A press on a note moves the selection once it drags, after selecting just that note when it was not selected; with Shift it only adds or removes the note on its release.
-      // A press on empty space draws a selection rectangle once it drags.
       const element = edgeNote ?? pressedNote(event)
       edgeNote = null
       const box = event.target.closest(`.${CHECK_CLASS}`)

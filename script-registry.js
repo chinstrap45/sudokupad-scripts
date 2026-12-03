@@ -26,7 +26,6 @@ function scriptSource (file) {
   return fs.readFileSync(path.join(__dirname, file), 'utf8')
 }
 
-// A script names its id once, as `const SCRIPT_ID = '<id>'`, and passes it to createGuard; a script that writes the id into the call itself is read there.
 function guardId (source) {
   const found = /^ *const SCRIPT_ID = '([a-z-]+)'$/m.exec(source) ?? /createGuard\(\{ script: '([a-z-]+)'/.exec(source)
   if (found === null) throw new Error("no const SCRIPT_ID = '<id>' line and no createGuard({ script: '<id>' ... }) call in the script")

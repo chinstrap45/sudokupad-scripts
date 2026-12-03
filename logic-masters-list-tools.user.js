@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.0.1
+// @version      1.0.2
 // @description  A random unsolved puzzle from any saved Logic Masters search, and one click to take every solved puzzle off your observation list
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -20,9 +20,9 @@
 
   const PORTAL = '/Raetselportal/'
   const ORIGIN = 'https://logic-masters.de'
-  const RANDOMS_KEY = 'lm-list-tools:randoms' // localStorage: [{ name, url }], the searches the person saved
-  const OPENED_KEY = 'lm-list-tools:opened' // sessionStorage: { url, id }, the random and the puzzle this tab was last sent to
-  const OFFERED_KEY = 'lm-list-tools:offered:' // sessionStorage, plus the random's url: the puzzle ids this tab was offered from it
+  const RANDOMS_KEY = 'lm-list-tools:randoms'
+  const OPENED_KEY = 'lm-list-tools:opened'
+  const OFFERED_KEY = 'lm-list-tools:offered:'
   const UNOBSERVE_GAP_MS = 2000 // from one "Stop observing" request to the next: the site answers 503 to a burst
   const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would leave its button waiting for good
   const OBSERVATION_LIST = { name: 'Observation list', url: PORTAL + 'Suche/erweitert.php?suchliste=beobachtung' }
@@ -60,7 +60,6 @@
 
   const idsOfKinds = (links, ...kinds) => links.filter((link) => kinds.includes(link.kind)).map((link) => link.id)
 
-  // A puzzle not offered yet in this tab. Once every candidate has been offered the round starts over, and the puzzle just left is not first in it.
   function pickPuzzle (candidates, offered, current, random = Math.random) {
     if (candidates.length === 0) return null
     let pool = candidates.filter((id) => !offered.includes(id))
@@ -80,7 +79,6 @@
     return raw === null ? [] : JSON.parse(raw)
   }
 
-  // A name already saved takes the new search; a blank name saves nothing.
   function addRandom (storage, name, url) {
     const clean = String(name).trim()
     if (!clean) return false
@@ -115,7 +113,6 @@
   }
 
   // ---- the random ----
-  // `skip` is a puzzle just put on the Ignore list.
   async function pickFor (searchUrl, current, skip) {
     const candidates = idsOfKinds(await overviewOf(overviewUrl(searchUrl)), 'notsolved').filter((id) => id !== skip)
     const picked = pickPuzzle(candidates, offeredIn(sessionStorage, searchUrl), current)
@@ -162,7 +159,6 @@
     return button
   }
 
-  // While `work` runs the button is off and says so. What `work` returns, or the failure's message, shows in place of the label.
   let running = 0 // actions in progress: the menu is not rebuilt under them, which would lose their status and let a second run start beside the first
 
   async function withStatus (button, label, work) {
@@ -233,7 +229,6 @@
     return corner
   }
 
-  // On a puzzle this script opened: Next and Ignore for the random it came from.
   function addPuzzleButtons (corner, opened, id) {
     const bar = document.createElement('div')
     bar.id = 'lm-list-tools-puzzle'
@@ -260,7 +255,6 @@
     return id && opened && opened.id === id ? { opened, id } : null
   }
 
-  // Beside the site's "permanent link to this search" on a search result page.
   function addSaveLink () {
     const permalink = document.querySelector('.rp_permalink a[href*="erweitert.php"]')
     if (!permalink) return

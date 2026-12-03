@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.13
+// @version      0.8.14
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,11 +21,10 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.13'
+  const VERSION = '0.8.14'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
-  // Every class and id the script makes starts with this.
   const CLASS_PREFIX = 'adjustable-grid-labels-'
   const STYLE_ID = `${CLASS_PREFIX}style`
   // The label group and its two r1c1 attributes are read by the stream rig (caneff/twitch-rules-scroller#1563): fixed in
@@ -51,7 +50,6 @@
   // Ctrl, Alt and Cmd start the browser's and SudokuPad's own chords; Shift alone is a key's own case.
   const hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey)
 
-  // Text into HTML markup or an attribute value: the four characters that would end one or open another.
   const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
   // A mouse event's `button` numbers the button that changed; its `buttons` has one bit per button held.
@@ -139,7 +137,6 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
 
-  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
   function contrastRatio (one, other) {
     const a = wcagLuminance(one) + 0.05
     const b = wcagLuminance(other) + 0.05
@@ -222,7 +219,6 @@
   /* global readSaved, loadEnveloped, saveEnveloped */
   const KEPT_PUZZLES = 50
 
-  // The index lists puzzle keys least recently used first: the one a script last wrote or opened is at the end.
   function readIndex (saved) {
     if (saved === null || saved === undefined) return []
     if (!Array.isArray(saved) || !saved.every((key) => typeof key === 'string')) throw new Error(`the saved index is not a list of puzzle keys: ${JSON.stringify(saved).slice(0, 200)}`)
@@ -317,7 +313,6 @@
 
   const changedRows = (rows, draft, now) => rows.filter((row) => !sameValue(draft[row.name], now[row.name]))
 
-  // A paste puts the pasted rows' values (`values`, by stored key, as the readers gave them) into the draft and leaves every other row as drafted.
   const withPasted = (rows, draft, values) => ({ ...draft, ...Object.fromEntries(rows.filter((row) => row.key in values).map((row) => [row.name, values[row.key]])) })
 
   // A value at its fallback removes its key, so a fallback that changes later reaches everyone who never chose another.
@@ -389,7 +384,6 @@
   // bottom row's first, the two grid corners the other kinds cannot reach. Each kind lists the X, then the circle.
   const PEN_CORNER_VALUES = { tl: ['t', 'w'], br: ['u', 'x'], far: ['v', 'y'] }
 
-  // The corner a mark of `kind` on (row, col) is on, as [row, col] in cell units from the grid's top left; `cols` tells the `far` kind's two cells apart.
   function penCornerPoint (kind, row, col, cols) {
     switch (kind) {
       case 'br': return [row + 1, col + 1]
@@ -479,7 +473,7 @@
       `border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
   }
 
-  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner. SudokuPad's `button:focus { outline: none }` hides the browser's ring,
+  // SudokuPad's `button:focus { outline: none }` hides the browser's ring,
   // so the arrow and the menu's items draw one; the arrow's has a white edge, to show on Dark Page's dark button.
   const arrowMenuCss = (arrow, menu) => [
     `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`,
@@ -496,7 +490,6 @@
   const MENU_HOLD_SLOP_PX = 10
   const MENU_EDGE_PX = 4
   const MENU_GAP_PX = 12
-  // The menu's right edge reaches this far past the button's.
   const MENU_OVERHANG_PX = 8
   // What a user does inside the menu: a resize that comes in the task of one of these events is the menu's own refit, not the window's.
   const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
@@ -725,7 +718,6 @@
   const SETTINGS_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
-  // The options row's rule, the buttons' face, ink and border, the Save button's border, and the title tools' hover.
   const DIALOG_RULE = '#e3dff0'
   const DIALOG_BUTTON_FACE = '#f1eff5'
   const DIALOG_BUTTON_INK = '#333'
@@ -1323,7 +1315,6 @@
             return fallback()
           }
         },
-        // The handler as a function that runs under `run`, for an event listener or a callback.
         bind (handler, fallback) {
           return (...args) => feature.run(() => handler(...args), fallback)
         },
@@ -1372,7 +1363,6 @@
       return feature
     }
 
-    // What a `late` feature reads its internals from: the roots of the last `start`.
     let currentRoots = () => ({ Framework })
     const guarded = Object.fromEntries(Object.entries(features).map(([featureName, declared]) => [featureName, createFeature(featureName, declared)]))
 
@@ -1392,7 +1382,6 @@
     // A failure outside every feature turns off this one, named for the script, instead of an unhandled rejection naming nothing.
     const startup = createFeature('startup', { label: 'startup' })
     const startupFailed = (error) => startup.skip(error)
-    // `fn` as a function whose throw, or the rejection of the promise it returns, is reported as the startup's. A throw is reported at once.
     const catchStartup = (fn) => (...args) => {
       try {
         return Promise.resolve(fn(...args)).catch(startupFailed)
@@ -1525,7 +1514,6 @@
     return { row, col }
   }
 
-  // The letters name the labels before 1, the lowest being A: 26 give Z, and a longer ring goes on as a spreadsheet's columns do (AA).
   function letterName (number) {
     let rest = number
     let name = ''
@@ -1639,9 +1627,6 @@
   // Whether row or column `index` has a label in `labels` (`sideLabels`' output): one cut off by the labelled range is '', and one not drawn yet is missing.
   const hasLabel = (labels, side, index) => Boolean(labels[side][index])
 
-  // The band behind the labels of each row and each column that holds one of `cells` (SudokuPad's selection), each once, as `{ side, x, y, width, height }`
-  // in board units, on each side of `bands` (`bandRects`' output, so only the sides that are on): the whole cell along the side and the label band's whole
-  // depth across it, with square corners. A row or column with no label in `labels` (`sideLabels`' output) gets no band.
   function selectionBands (cells, cellSize, bands, labels) {
     const labelled = (side) => (index) => hasLabel(labels, side, index)
     const rows = [...new Set(cells.map((cell) => cell.row))].filter(labelled('rows'))
@@ -1671,11 +1656,8 @@
     return top && left ? { x: left.x, y: top.y, width: left.width, height: top.height } : null
   }
 
-  // How big the corner name is of the label's size, and how much of the corner's width and height its ink may take.
   const CORNER_NAME_PER_LABEL = 0.62
   const CORNER_NAME_FILL = 0.9
-  // Where and how big to draw `text` centred on its ink in `box`, from its start (`x`) on its baseline (`y`), so a long name is small. `inkOf(text)` is the ink at
-  // `fontSize` (the labels'), which the ink at any size scales from. Null for no text.
   function cornerName (text, box, fontSize, inkOf) {
     if (text === '') return null
     const ink = inkOf(text)
@@ -1691,7 +1673,6 @@
     }
   }
 
-  // A spot in cell units from the grid's top left: a cell's middle is at .5, its edges and corners at whole numbers.
   const cellMiddle = ({ row, col }) => ({ r: row + 0.5, c: col + 0.5 })
   // Where a pen click that marked `cell` with `value` was put, on a grid `cols` wide: an edge mark's edge or a corner mark's corner, SudokuPad's own or Pen Tool
   // Extras' (lib/pen-marks.js). Null for any other mark, whose cell is the one pressed.
@@ -1710,8 +1691,6 @@
     return touching(r, rows).flatMap((row) => touching(c, cols).map((col) => ({ row, col })))
   }
 
-  // How far the boxes the puzzle draws (`{ x, y, width, height }` in board units) go past the grid's edge on each side, the grid being at 0,0 and `rows` by
-  // `cols` cells of `cellSize`. Negative when they stop short of it; 0 for no boxes at all. An empty box has no place and counts for nothing.
   function drawnReach (boxes, { rows, cols }, cellSize) {
     const drawn = boxes.filter((box) => box.width > 0 || box.height > 0)
     if (drawn.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 }
@@ -1746,13 +1725,10 @@
   const saveLabelledRange = (store, puzzle, range) => saveIndexed(store, LABELLED_KIND, puzzle, range)
   const forgetLabelledRange = (store, puzzle) => forgetIndexed(store, LABELLED_KIND, puzzle)
 
-  // Label 1 is on the pick when the grid has that cell, else where SudokuPad's own rule puts it.
   const r1c1For = (range, pick, { rows, cols }) => (pick && pick.row < rows && pick.col < cols ? { row: pick.row, col: pick.col } : r1c1OfRange(range))
 
-  // The labelled range when the grid has both its corners, else none: every row and column is labelled.
   const labelledRangeIn = (range, { rows, cols }) => (range && range.row2 < rows && range.col2 < cols ? range : null)
 
-  // The cell a point in board units is in, or null off the grid: the board's whole grid, a cell being `cellSize` across.
   function cellAtPoint ({ x, y }, { rows, cols }, cellSize) {
     const row = Math.floor(y / cellSize)
     const col = Math.floor(x / cellSize)
@@ -1773,12 +1749,10 @@
   // An unset color is the page's text color, which Dark Page changes: it is saved as no key, and pasted as an empty string.
   const savedColor = (data) => (data === '' ? '' : savedHex(data))
   const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
-  // The sides are one choice: 2 is the top and the left, 4 is all four.
   const SIDE_CHOICES = [2, 4]
   const savedSides = (data) => (SIDE_CHOICES.includes(data) ? data : undefined)
   const sidesOn = (count) => ({ top: true, left: true, bottom: count === 4, right: count === 4 })
   const SIDES_KEY = `${KEY_PREFIX}sides`
-  // Under Dark Page the frame is the dark one (the page's own color) or the light one (a normal page's look).
   const FRAME_CHOICES = ['dark', 'light']
   const savedFrame = (data) => (FRAME_CHOICES.includes(data) ? data : undefined)
   // Penpa's gutter, the band's default on every light band.
@@ -1795,10 +1769,8 @@
     { name: 'letters', key: `${KEY_PREFIX}letters`, read: savedBoolean, fallback: false },
     { name: 'frame', key: `${KEY_PREFIX}frame`, read: savedFrame, fallback: 'dark' },
     { name: 'band', key: `${KEY_PREFIX}bandColor`, read: savedHex, fallback: BAND_LIGHT },
-    // An unset highlight color is the tint of its band, which Dark Page changes: saved as no key, pasted as an empty string.
     { name: 'highlightColor', key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: '' }
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
-  // The dialog's checkboxes, by setting.
   const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner', letters: 'Letters for the labels before 1' }
   const DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS)
   const readSettings = (store) => readTable(SETTING_ROWS, store)
@@ -1842,14 +1814,12 @@
   const darkFrame = ({ frame }, darkPageOn) => darkPageOn && frame === 'dark'
   // Dark Page's body text is light, so a Light frame under it needs a dark color of its own, Dark Page's own.
   const NUMBERS_ON_LIGHT_FRAME = '#222222'
-  // The numbers' color where it is not the page's own (`currentColor`).
   const fixedNumbers = (settings, darkPageOn) => (darkFrame(settings, darkPageOn) ? NUMBERS_ON_DARK : darkPageOn ? NUMBERS_ON_LIGHT_FRAME : null)
   // The highlight's tint on a light band and on the dark frame, and the colors the tints are made of, which the dialog's swatch shows while none is chosen.
   const SELECTION_INK = '#111827'
   const SELECTION_INK_DARK_PAGE = '#ffffff'
   const SELECTION_FILL = 'rgba(17, 24, 39, 0.08)'
   const SELECTION_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.15)'
-  // A chosen color is opaque; unset is the tint.
   const highlightFill = (settings, darkPageOn) => settings.highlightColor || (darkFrame(settings, darkPageOn) ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL)
   // The numbers take no stroke, whatever SudokuPad's own rule gives board text: its Outlines on digits setting strokes every `#svgrenderer text` white (`--text-stroke-width: 2px`), docs/research/sudokupad-text-stroke.md.
   const buildCss = (settings, darkPageOn = false) => {
@@ -1890,15 +1860,13 @@
   const MENU_SLIDER_ROW = `${CLASS_PREFIX}menu-slider`
   const menuLookRow = (more) => `<div class="${ROW_CLASS}"><input type="color" id="${MENU_COLOR_ID}" data-setting="color" aria-label="Color" title="Color${more ? '. The default color is set in More settings.' : ''}">` +
     `${sliderRowMarkup(MENU_SLIDER_ROW, true, { id: MENU_SIZE_ID, label: 'Size', range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
-  // Each color row's button is `data-act="default-<name>"`.
   const colorRow = (id, name, label, button) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${label}</label>` +
     `<input type="color" id="${id}" data-setting="${name}"><output data-readout="${name}"></output><button type="button" data-act="default-${name}">${button}</button></div>`
   const FRAME_NAMES = { dark: 'Dark', light: 'Light' }
   const frameRow = (id) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">Frame under Dark Page</label>` +
     `<select id="${id}" data-setting="frame">${FRAME_CHOICES.map((choice) => `<option value="${choice}">${FRAME_NAMES[choice]}</option>`).join('')}</select></div>`
 
-  // The menu's sections: the two choices of sides as chips (the filled one is the choice), Size and Color, the pick, the labelled range, and the way to the settings dialog. Pick, Pick range and the Resets move the
-  // labels, so they are off while the labels are, or the pick is. `more` is false when the settings dialog is off.
+  // Pick, Pick range and the Resets move the labels, so they are off while the labels are, or the pick is.
   function renderMenu ({ show, sides }, { pickOff = false, more = true } = {}) {
     const chip = (count) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="sides" data-sides="${count}" aria-pressed="${sides === count}">${count} sides</button>`
     const off = show && !pickOff ? '' : ' disabled'
@@ -2016,7 +1984,6 @@
     `#${DIALOG_ID} .${ROW_CLASS} select { flex: none; margin: 0 !important; }`,
     `#${DIALOG_ID} .${ROW_CLASS} input[type=color] { flex: none; width: 44px !important; height: 30px !important; margin: 0 !important; padding: 0 !important; cursor: pointer; }`,
     ...ROW_BUTTON_RULES,
-    // A little smaller than the footer's.
     `${ROW_BUTTON} { padding: 0 18px !important; height: 34px !important; line-height: 32px !important; }`,
     `${ROW_BUTTON}:disabled { opacity: .45; cursor: default; background: ${DIALOG_BUTTON_FACE} !important; box-shadow: none !important; }`
   ].join('\n')
@@ -2081,8 +2048,8 @@
   /* eslint-enable no-unused-vars */
   // </lib:ink>
 
-  // The boxes of what the puzzle draws in the board SVG, in board units: SudokuPad's layers for it, not the solver's marks, the script's group or
-  // SudokuPad's own (hidden) row and column labels. A board with no screen matrix (not rendered) reads as nothing drawn, which is today's placement.
+  // What the puzzle draws in the board SVG, as boxes in board units: not the solver's marks, the script's group or SudokuPad's own (hidden) row and column labels. A
+  // board with no screen matrix (not rendered) reads as nothing drawn.
   function drawnBoxes (svg) {
     const toBoard = svg.getScreenCTM()?.inverse()
     if (!toBoard) return []
@@ -2107,7 +2074,6 @@
     return style
   }
 
-  // The hole in Dark Page's frame, under everything the puzzle draws: the first child of the board SVG. A normal page has none.
   function drawFrame (svg, hole) {
     document.getElementById(FRAME_ID)?.remove()
     if (!darkFrame(settings, darkPage())) return
@@ -2190,9 +2156,7 @@
   const SELECTION_ACTS = ['select', 'deselect', 'undo', 'redo']
   // The only tool here that marks with no selection; its marks select and deselect inside their own group.
   const PEN_TOOL = 'pen'
-  // Whether the listeners are on, which is also whether there is a highlight or a corner name to paint.
   let following = false
-  // The last press, as a spot in cell units (`penSpot`), or null.
   let pressed = null
 
   function highlightedCells () {
@@ -2272,7 +2236,6 @@
     pressTool = ownTool()
     paintSelection()
   }
-  // A new puzzle starts with no press.
   function forgetPress () {
     pressed = null
     paintSelection()
@@ -2309,7 +2272,6 @@
     paintSelection()
   }
 
-  // The label group's extent at the last change, as { x, y, width, height }.
   let drawnExtent
   // A fit triggers no redraw, and a draw that changes nothing asks for none.
   function fitIfReaching (svg, group) {
@@ -2360,7 +2322,6 @@
   const PICK_LINE_ID = `${CLASS_PREFIX}pick-line`
   const PICK_STYLE_ID = `${CLASS_PREFIX}pick-style`
   const CANCEL_NOTE = 'Esc or a click elsewhere cancels.'
-  // By the menu's `data-act`: what each pick asks of the solver a press at a time, and what it saves from the cells pressed. The labelled range's two cells may come in either order.
   const PICKS = {
     pick: { asks: [`Click the cell that is row 1, column 1. ${CANCEL_NOTE}`], save: ([cell]) => savePick(pickStore, currentPuzzleKey(), cell) },
     'pick-range': {
@@ -2372,14 +2333,12 @@
     `html.${PICK_CLASS} ${BOARD_SELECTOR}, html.${PICK_CLASS} ${BOARD_SELECTOR} * { cursor: crosshair !important; }`,
     `#${PICK_LINE_ID} { ${NOTICE_BAR_CSS} position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10000; pointer-events: none; padding: 6px 14px; }`
   ].join('\n')
-  // The cell under a pointer event, whatever element is on top of it, or null off the grid (off the board, its labels, the margin).
   function cellUnder (event) {
     const svg = Framework.app.svgRenderer.getElem()
     const at = new window.DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse())
     return cellAtPoint(at, app.puzzle, Framework.app.svgRenderer.constructor.CellSize)
   }
 
-  // Ends pick mode while it is on.
   let endPick = null
 
   function startPick (act) {
@@ -2469,7 +2428,6 @@
       styleId: DIALOG_STYLE_ID,
       css: DIALOG_CSS,
       changed: () => changedRows(SETTING_ROWS, draft, savedSettings).length > 0,
-      // The draft shows on the board as it changes. Cancel, Escape and a close that is not a Save go back to what is saved.
       onClosed: () => { if (settings !== savedSettings) previewSettings(savedSettings) },
       snapshot: snapshotSave,
       feature: settingsEntry,
@@ -2554,7 +2512,6 @@
       if (unset) unset.disabled = shown.unset
     }
   }
-  // The value an edit of a control gives: the slider's number, a color's or the frame's text, a checkbox's state.
   const controlValue = (target) => (target.dataset.setting === 'size' ? Number(target.value) : target.type === 'checkbox' ? target.checked : target.value)
 
   // The color input shows the numbers' color while none is chosen: what the labels compute to.
@@ -2613,7 +2570,6 @@
     if (focused) menu.querySelector(`[data-setting="${focused}"]`)?.focus()
   }
 
-  // Each change saves and draws at once, and the board refits as the dialog's Save does.
   const changeSettings = (changes) => saveAndApply({ ...savedSettings, ...changes })
 
   function menuAct (item) {

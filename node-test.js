@@ -25,8 +25,7 @@ if (require.main === module) {
     process.exit(2)
   }
   const child = spawn(process.execPath, args, { stdio: 'inherit' })
-  // Not spawnSync: a signal sent to this wrapper (a timeout, a Ctrl-C to the group aside) must reach `node --test`, which stops its test processes, as it did
-  // when `sh` ran it directly.
+  // Not spawnSync: a signal sent to this wrapper (a timeout, a Ctrl-C to the group aside) must reach `node --test`, which stops its test processes.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal))
   child.on('error', (e) => {
     console.error(`node-test.js: ${e.message}`)

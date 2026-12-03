@@ -67,8 +67,7 @@ const loadTimeText = (module) => module
 
 const readsAtLoad = (module, name) => new RegExp(`(?<![\\w$.])${name.replace(ESCAPE, '\\$&')}(?![\\w$])`).test(loadTimeText(module))
 
-// One problem per name a copied module reads from a lib module the script does not copy, and one per name it reads at load time from a
-// module the script copies after it. A name no other lib module defines is a browser global or the script's own, and is allowed.
+// A name no other lib module defines is a browser global or the script's own, and is allowed.
 function dependencyProblems (copied, readModule, libNames) {
   const problems = []
   copied.forEach((name, at) => {
