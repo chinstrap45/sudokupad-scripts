@@ -7,7 +7,7 @@ import { clickCell, emptyCell, finishNote, pickTool, TEXTS, texts } from './boar
 import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
 import { penDrawnCount } from './pen.mjs'
-import { COLOR_BY_DIGIT_BUTTON, colorByDigitOn, SCRIPTS } from './scripts.mjs'
+import { COLOR_BY_DIGIT_BUTTON, seedColorByDigitCellMode, SCRIPTS } from './scripts.mjs'
 import { installAtIdle, scriptSource } from './session.mjs'
 
 export const METRICS = [
@@ -63,7 +63,7 @@ async function runOnce (browser) {
   const context = await browser.newContext(PICTURE_CONTEXT)
   try {
     const { p, errors } = await newPage(context)
-    await colorByDigitOn(p)
+    await seedColorByDigitCellMode(p)
     await installAtIdle(p, scripts.map((script) => script.file))
     await gotoPuzzle(p)
     const times = {}

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { pickTool } from './board.mjs'
 import { captureConsoleErrors } from './page.mjs'
-import { colorByDigitOn, scriptRecord, SCRIPTS } from './scripts.mjs'
+import { seedColorByDigitCellMode, scriptRecord, SCRIPTS } from './scripts.mjs'
 import { addScripts, openWith, reloadWith } from './session.mjs'
 
 export const NOTICE_BAR = '#sudokupad-scripts-notices [data-script]'
@@ -30,7 +30,7 @@ export async function loadScripts (p) {
 export async function openWithAllScripts (browser, { seed, ...options } = {}) {
   const opened = await openWith(browser, FILES, {
     ...options,
-    seed: async (p, errors) => { captureConsoleErrors(p, errors); await colorByDigitOn(p); if (seed) await seed(p, errors) }
+    seed: async (p, errors) => { captureConsoleErrors(p, errors); await seedColorByDigitCellMode(p); if (seed) await seed(p, errors) }
   })
   await allReady(opened.p)
   return opened
