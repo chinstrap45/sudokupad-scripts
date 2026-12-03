@@ -9,6 +9,8 @@ Read before you propose, add or change a keyboard shortcut in any script.
   (Ctrl+A included) is off the table.
 - **One exception, a hold**: while a Text Anywhere move or erase press is held, Ctrl+Z and Ctrl+Y (and the Cmd twins) reach nothing, since notes are off Undo and
   Redo and an Undo then would take a digit off SudokuPad's stack (Chris's ticket #1308). It is no shortcut: the keys do what SudokuPad does the moment the press ends.
+- **One exception, a chord**: with Text Anywhere notes selected and no text box open, Shift+arrow nudges them by the larger step
+  (`docs/text-anywhere.md`, Nudge) (Chris, 2026-12-02).
 - **A key the pen tool ignores is free while a script's tool is current:** the digit keys, `+` and `-`. Pen Tool Extras picks a pen with a digit
   key and steps Thickness with `+` and `-`; Text Anywhere steps Size with them.
 - **A key typed into a script's own text field is free.** Ctrl+Enter closes a Text Anywhere note, and stays.
