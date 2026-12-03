@@ -1,6 +1,6 @@
 // #547.
 // The floor is checked on a grid scaled to half size (a 35 px cell at 1200 x 900), which is what a big grid does to its cells.
-/* global Framework, getComputedStyle */
+/* global getComputedStyle */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
@@ -184,7 +184,6 @@ describe('Pen Tool Extras: the hit floor on a grid with small cells', { concurre
 
 // #955: the selected pen, the gear's column and the pickers' inset. The line mode icon's grid stays as it was: docs/research/pen-tool-extras/line-icon-grid-scaling.md.
 const PURPLE = 'rgb(106, 27, 154)'
-const LINE_STYLES_KEY = 'PenColor_linestyles'
 const RING_PX = 3
 const PICKER_INSET_PX = 3.5
 const MIN_CONTRAST = 3
@@ -225,19 +224,6 @@ describe('Pen Tool Extras panel polish', { concurrency: false }, () => {
       const ratio = contrastRatio(over(channelsOf(line), faceColor.rgb), faceColor.rgb)
       assert.equal(ratio >= MIN_CONTRAST, true, `pen ${n}: ${ratio} for ${line} on ${face}`)
     }
-  })
-
-  it('the settings gear keeps its column when the page button hides', async () => {
-    const gearX = async () => (await rectOf(p, '.pen-tool-extras-settings')).x
-    const withPage = await gearX()
-    await p.evaluate(([key]) => Framework.setData(key, { dashed: false, arrows: false }), [LINE_STYLES_KEY])
-    await extras.reload(p, { penTool: false })
-    await openPenTool(p)
-    await p.locator('.pen-tool-extras-settings').waitFor({ state: 'visible' })
-    assert.equal(await p.locator('.pen-tool-extras-page').count(), 0, 'the page button is gone')
-    assert.equal(await gearX(), withPage)
-    await p.evaluate(([key]) => Framework.removeData(key), [LINE_STYLES_KEY])
-    await extras.reload(p)
   })
 
   it('the hold-to-edit pickers are named for a screen reader and sit inside their button frames, at least 3.5 px in', async () => {

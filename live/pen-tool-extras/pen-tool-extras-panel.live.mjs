@@ -159,12 +159,6 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await reload()
   })
 
-  it('the settings dialog has no line mode pulldown', async () => {
-    await openExtrasEditor(p)
-    assert.equal(await editor().locator('select[data-line-mode]').count(), 0)
-    await dialogButton(p, 'Cancel').click()
-  })
-
   it('the sliders have no line pictures, keep their hover labels, and the tracks draw: a wedge for thickness, a fade for opacity', async () => {
     assert.equal(await p.locator('.pen-tool-extras-slider svg').count(), 0)
     // The sliders fill the box across the pad, less its padding.

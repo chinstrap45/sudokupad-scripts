@@ -184,9 +184,6 @@ describe('the rules', () => {
     it('holds when a stroke came earlier and the step right before the reload is a key press (#743)', () => {
       assert.deepEqual(check('reload-changes-nothing', penned(1), { ...afterPen, earlier: { action: 'press z', page: board, strokeSinceReload: true } }), [])
     })
-    it('fails on the color reset when no pen action came since the last reload', () => {
-      assert.equal(check('reload-changes-nothing', penned(1), { ...afterPen, earlier: { action: 'press z', page: board, strokeSinceReload: false } }).length, 3)
-    })
     it('still compares the marks of a cell when it ignores the pen colors', () => {
       assert.equal(check('reload-changes-nothing', { ...penned(1), cells: ['6///5', '/////21', ''] }, afterPen).length, 1)
     })

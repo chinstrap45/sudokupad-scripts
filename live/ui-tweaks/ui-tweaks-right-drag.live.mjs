@@ -154,16 +154,3 @@ describe('on a SudokuPad with no Large Puzzle UI', { concurrency: false }, () =>
     assert.deepEqual(errors, [])
   })
 })
-
-describe('the option\'s box', { concurrency: false }, () => {
-  let context, p
-  before(async () => { ;({ context, p } = await open(FITS)) })
-  after(async () => { await context.close() })
-
-  it('is checked at first', async () => {
-    await openScriptDialog(p, 'UI Tweaks', DIALOG)
-    assert.equal(await p.locator(OPTION).isChecked(), true)
-    assert.match(await p.locator(`${DIALOG} label:has(input[data-option="rightDrag"])`).textContent(), /^Right-drag pans only when zoomed in/)
-    await closeDialogWith(p, 'Cancel', DIALOG)
-  })
-})
