@@ -260,8 +260,6 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   The rule added after the missed mutants; the folder holds the measure script and runs.
 - `docs/research/tooling/fuzz-timeouts-1067-1068.md` — Two nightly fuzz timeouts no replay repeats (2026-11-23, #1067, #1068). What
   was run, the cause not found, and the harness change that presses again where a moved target is.
-- `docs/research/tooling/netlify-credits.md` — Netlify credits (2026-11-03). What Netlify charges on the Free plan and what this
-  repo spends. See `docs/agents/site.md`.
 
 ## The site
 
@@ -273,7 +271,7 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 
 ## Published pictures: do not move
 
-The site and the README link these by raw GitHub address on `main`, and Netlify's copy lags, so a moved picture breaks a page.
+The site and the README link these by raw GitHub address on `main`, so a moved picture breaks a page.
 Every path:
 
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
