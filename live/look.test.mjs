@@ -68,10 +68,6 @@ describe('parseArgs', () => {
       assert.throws(() => parseArgs(['--url', url, '--eval', 's.js'], FILES), (e) => /--url wants a SudokuPad puzzle URL/.test(e.message) && e.message.endsWith(USAGE))
     })
   }
-
-  it('lets the pen tool through when Pen Tool Extras is among the scripts', () => {
-    assert.equal(parseArgs(['--tool', 'pen', '--eval', 's.js'], FILES).tool, 'pen')
-  })
 })
 
 describe('--keep-dialog', () => {

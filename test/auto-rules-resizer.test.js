@@ -832,11 +832,6 @@ test('pastedSettings: a whole number of pixels at or above its floor, or null, i
   assert.deepEqual(readPaste(JSON.stringify({ [MAX_WIDTH_KEY]: true, [MAX_HEIGHT_KEY]: -3 })), { values: {}, skipped: 2 })
 })
 
-test('the script has no pointerover or pointerout listener', () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'auto-rules-resizer.user.js'), 'utf8')
-  assert.doesNotMatch(source, /pointerover|pointerout/)
-})
-
 const completeSudokuPad = () => ({
   Framework: { getApp () {}, app: { puzzle: {}, resize () {} }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} }
 })

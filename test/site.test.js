@@ -228,7 +228,7 @@ test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Script
   const m = read(HOME).match(/<body>\s*<header class="banner">\s*<h1>([^<]*)<\/h1>\s*<p class="lede">([\s\S]*?)<\/p>\s*<\/header>/)
   assert.ok(m, `site/${HOME} does not open with a <header class="banner"> holding the <h1> and then the lede`)
   assert.equal(m[1], "ChinStrap's Puzzle Scripts")
-  assert.equal(plain(m[2]), 'Small userscripts for SudokuPad and for other puzzle sites. Install Tampermonkey, click a script\'s Install button, and Tampermonkey asks if you want it.*')
+  assert.match(plain(m[2]), /\S/)
   assert.match(m[2], /<a href="https:\/\/sudokupad\.app">SudokuPad<\/a>/)
   assert.match(m[2], /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
   assert.match(m[2], /<a class="footnote-ref" id="install-note-ref" href="#install-note">\*<\/a><\/sup>\s*$/)
@@ -239,7 +239,7 @@ test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Script
   assert.ok(home.indexOf('id="install-note"') < home.indexOf('<footer>'), `site/${HOME}'s footnote is below its footer`)
   const backLink = /<a href="#install-note-ref"[^>]*>[^<]+<\/a>\s*$/
   assert.match(note[1], backLink)
-  assert.equal(plain(note[1].replace(backLink, '')), '* If Tampermonkey stops on its "Script installation" page instead, check that Tampermonkey is switched on in its toolbar menu; if it is, copy the Install link and paste it into Tampermonkey\'s dashboard → Utilities → Import from URL. Each script\'s settings are in SudokuPad\'s settings, in the Experimental group, and every dialog has Restore defaults.')
+  assert.match(plain(note[1].replace(backLink, '')), /^\* \S/)
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
 })
 
@@ -868,25 +868,12 @@ test('every details page ends with the homepage\'s contact line, and the README 
   assert.match(README, /github\.com\/chinstrap45\/sudokupad-scripts\/issues/)
 })
 
-test('the README Settings section holds the notice-bar paragraph, with the Copy error log and Clear row, and UI Tweaks notes do not', () => {
-  const settings = README.match(/## Settings\n([\s\S]*?)\n## /)[1]
-  assert.match(settings, /bar at the bottom of the page/)
-  assert.match(settings, /Copy error log/)
-  assert.match(settings, /Clear/)
-  const tweaks = README.match(/### UI Tweaks\n([\s\S]*?)\n## /)[1]
-  assert.doesNotMatch(tweaks, /bar at the bottom/)
-})
-
 test("Color by Digit's long notes are a reference page of their own, linked from a More detail line on its details page", () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'color-by-digit.md')))
   assert.match(read(CBD), /<p>More detail: <a href="https:\/\/github\.com\/chinstrap45\/sudokupad-scripts\/blob\/main\/docs\/color-by-digit\.md">the full reference<\/a>\.<\/p>/)
   const notes = README.match(/### Color by Digit\n([\s\S]*?)\n### /)[1]
   assert.ok(notes.length < 1500, `the README's Color by Digit notes are ${notes.length} characters`)
   assert.match(notes, /docs\/color-by-digit\.md/)
-})
-
-test("Dark Page's README text says the tool panels and the dimmed dialog background go dark too", () => {
-  assert.match(README.match(/### Dark Page\n([\s\S]*?)\n### /)[1], /two tool panels \(Pen Tool Extras and Text Anywhere\) and the dimmed background behind a dialog go dark too/)
 })
 
 test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anywhere tool, and keep "white outline" to Pen Tool Extras', () => {

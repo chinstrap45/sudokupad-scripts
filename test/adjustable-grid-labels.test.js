@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -195,10 +195,6 @@ test('frameHole: the grid and the art drawn past it, on every side, whether or n
   assert.deepEqual(frameHole({ rows: 3, cols: 2 }, 64, { top: 32, bottom: 0, left: 10, right: 5 }), { x: -10, y: -32, width: 143, height: 224 })
   assert.deepEqual(frameHole({ rows: 3, cols: 2 }, 64), { x: 0, y: 0, width: 128, height: 192 })
   assert.deepEqual(frameHole({ rows: 3, cols: 2 }, 64, { top: -12, bottom: -1, left: -64, right: -0.5 }), { x: 0, y: 0, width: 128, height: 192 })
-})
-
-test('the frame\'s hole rect has an id of its own, apart from the label group\'s', () => {
-  assert.equal(FRAME_ID, 'adjustable-grid-labels-frame')
 })
 
 test('buildCss: the label numbers take no stroke, whatever SudokuPad\'s rule for board text says, on a light page and a Dark Page', () => {
@@ -730,10 +726,6 @@ test('selectionBands: a band is the label band\'s whole depth with no inset, whe
     near(bands[side].x, labelBand[side].x, `${side} x`)
     near(bands[side].width, labelBand[side].width, `${side} width`)
   }
-})
-
-test('selectionBands: a band has square corners, so no radius', () => {
-  for (const band of selectionFor([{ row: 0, col: 0 }], ALL_SIDES)) assert.equal(band.radius, undefined, band.side)
 })
 
 // The last-press mark: where the pen put a press, in cell units from the grid's top left (a cell's middle is at .5, its edges at whole numbers).

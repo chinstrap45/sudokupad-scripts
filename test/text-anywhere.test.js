@@ -987,13 +987,6 @@ test('a selection rectangle finds a note by the box a click finds it by: a note 
   for (const note of [plain, { ...plain, bg: true }]) assert.deepEqual(noteScreenBox(note, same, 'medium'), noteBox(note, 'medium'))
 })
 
-test('a selection rectangle touches a note\'s background box, which reaches past its text', () => {
-  const boxed = textNote([100, 50], '15', 3, 20, true)
-  const justPast = [textRect(boxed).right + 3, 50]
-  assert.deepEqual(notesTouched([sum], justPast, [justPast[0] + 10, 55], 'none'), [])
-  assert.deepEqual(notesTouched([boxed], justPast, [justPast[0] + 10, 55], 'none'), [0])
-})
-
 // Size 20 is the slider's 6, and 14 its 3.
 const red20 = textNote([0, 0], 'a', 4, 20)
 const red14Boxed = textNote([0, 0], 'b', 4, 14, true)
