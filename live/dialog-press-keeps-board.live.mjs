@@ -14,6 +14,8 @@ import { openWith, useBrowser } from './session.mjs'
 import { animationsDone, dialogButton, openSettings } from './settings.mjs'
 import { settle } from './settle.mjs'
 
+// The entry is the settings dialog's last, near the window's bottom: in a window this low that is over the board, also where a script makes the board smaller.
+const VIEWPORT = { width: 1200, height: 800 }
 const EMPTY = [8, 0]
 const DIGIT = '4'
 const TYPED = '7'
@@ -57,6 +59,7 @@ const board = async (p) => ({ selection: await selection(p), cells: await boardS
 
 async function openFilled (file) {
   const opened = await openWith(browser(), [file], {
+    contextOptions: { viewport: VIEWPORT },
     afterStart: async (p) => { await loadInPlace(p, undefined, { source: await puzzleIdFor(p, puzzleData({ id: 'live-dialog-press' })) }) }
   })
   const { p } = opened
@@ -105,8 +108,7 @@ async function closeWithEscape (p, editor) {
 async function entryPoint (p, entry) {
   const group = await openSettings(p)
   const button = group.locator('button').filter({ hasText: entry }).first()
-  // In the middle of the settings dialog the entry is over the board, also where a script makes the board smaller.
-  await button.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await button.scrollIntoViewIfNeeded()
   await animationsDone(button)
   return middleOf(await button.boundingBox())
 }
