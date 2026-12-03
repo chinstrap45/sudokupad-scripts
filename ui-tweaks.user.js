@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.71
+// @version      0.1.72
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.71'
+  const VERSION = '0.1.72'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -54,15 +54,23 @@
   // <lib:plain>
   // Generated from lib/plain.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  /**
+   * @param {unknown} value
+   * @returns {value is Record<string, any>}
+   */
   const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+  /** @param {number} value */
   const rem = (value) => Math.round(value * 100) / 100
 
   // SudokuPad hands every tool the keys typed into a page field too, so a key typed into a field is left to it.
+  /** @param {any} event */
   const typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest('input, textarea, select, [contenteditable]'))
 
   // Ctrl, Alt and Cmd start the browser's and SudokuPad's own chords; Shift alone is a key's own case.
+  /** @param {{ ctrlKey?: boolean, altKey?: boolean, metaKey?: boolean }} event */
   const hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey)
 
+  /** @param {unknown} text */
   const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
   // A mouse event's `button` numbers the button that changed; its `buttons` has one bit per button held.
@@ -85,38 +93,84 @@
   // (the store module's `{ load: loadEnveloped, save: saveEnveloped }`, for a value kept as `{ v, data }`; `read` is then the strict reader of `loadEnveloped`).
   // A row that takes any value as a setting, a bad paste included, has a `read` that never refuses.
   // A strict reader's name starts `saved`: it gives the value it takes and undefined for one it refuses.
+  /** @param {unknown} data */
   const savedBoolean = (data) => (typeof data === 'boolean' ? data : undefined)
 
+  /**
+   * @param {unknown} a
+   * @param {unknown} b
+   */
   function sameValue (a, b) {
     return a === b || (isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]))
   }
 
+  /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
+  /** @param {SettingsRow[]} rows */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
+  /**
+   * @param {SettingsRow} row
+   * @param {Store} store
+   */
   const readRow = (row, store) => (row.envelope ? row.envelope.load(store, row).value : row.read(store.getData(row.key))) ?? row.fallback
 
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Store} store
+   * @param {'name' | 'key'} by
+   * @returns {Record<string, any>}
+   */
   const readByField = (rows, store, by) => Object.fromEntries(rows.map((row) => [row[by], readRow(row, store)]))
 
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Store} store
+   */
   const readTable = (rows, store) => readByField(rows, store, 'name')
 
   // The same values by stored key, defaults included, so a paste can put a setting back to its default.
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Store} store
+   */
   const copiedTable = (rows, store) => readByField(rows, store, 'key')
 
+  /** @param {SettingsRow[]} rows */
   const pasteReaders = (rows) => Object.fromEntries(rows.map(({ key, read }) => [key, read]))
 
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Record<string, unknown>} draft
+   * @param {Record<string, unknown>} now
+   */
   const changedRows = (rows, draft, now) => rows.filter((row) => !sameValue(draft[row.name], now[row.name]))
 
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Record<string, unknown>} draft
+   * @param {Record<string, unknown>} values
+   */
   const withPasted = (rows, draft, values) => ({ ...draft, ...Object.fromEntries(rows.filter((row) => row.key in values).map((row) => [row.name, values[row.key]])) })
 
   // A value at its fallback removes its key, so a fallback that changes later reaches everyone who never chose another.
+  /**
+   * @param {Store} store
+   * @param {SettingsRow} row
+   * @param {unknown} value
+   */
   function saveRow (store, row, value) {
     if (sameValue(value, row.fallback)) store.removeData(row.key)
     else if (row.envelope) row.envelope.save(store, row.key, value)
     else store.setData(row.key, value)
   }
 
+  /**
+   * @param {Store} store
+   * @param {SettingsRow[]} rows
+   * @param {Record<string, unknown>} values
+   */
   const saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]))
   /* eslint-enable no-unused-vars */
   // </lib:settings-table>
@@ -147,6 +201,11 @@
   const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
 
   // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: the script's own listeners (lib/arrow-menu.js) take the press before SudokuPad sees it.
+  /**
+   * @param {any} framework
+   * @param {any} app
+   * @param {{ name: string, title: string, content: string }} button
+   */
   function installBottomRowButton (framework, app, { name, title, content }) {
     framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick () {} })
     app.refreshControls()
@@ -156,6 +215,11 @@
   // <lib:wrap-index>
   // Generated from lib/wrap-index.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  /**
+   * @param {number} index
+   * @param {number} delta
+   * @param {number} count
+   */
   const wrapIndex = (index, delta, count) => (((index + delta) % count) + count) % count
   /* eslint-enable no-unused-vars */
   // </lib:wrap-index>
@@ -230,6 +294,11 @@
   // <lib:write-style>
   // Generated from lib/write-style.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  /**
+   * @param {string} id
+   * @param {string} css
+   * @param {Document} [doc]
+   */
   function writeStyle (id, css, doc = document) {
     let style = doc.getElementById(id)
     if (!style) {
@@ -252,6 +321,10 @@
   // Drops the `types` events on `target` for the press that is on now, so a layer that took the press leaves its release and click to nobody.
   // It ends once that press's `pointerup` or `pointercancel` has been handled, so a later click, one a key makes included, is left alone.
   // The next press ends it too, for a layer closed by the keyboard that no release follows.
+  /**
+   * @param {readonly string[]} types
+   * @param {EventTarget} [target]
+   */
   function dropUntilPressEnds (types, target = window) {
     const drop = (event) => {
       event.preventDefault()
@@ -294,8 +367,13 @@
   const STATUS_ATTRIBUTE = 'data-role="settings-status"'
   const STATUS_SELECTOR = `[${STATUS_ATTRIBUTE}]`
 
+  /**
+   * @param {Element} dialog
+   * @param {string} message
+   * @param {{ error?: boolean }} [options]
+   */
   function setDialogStatus (dialog, message, { error = false } = {}) {
-    const status = dialog.querySelector(STATUS_SELECTOR)
+    const status = /** @type {HTMLElement} */ (dialog.querySelector(STATUS_SELECTOR))
     status.textContent = message
     if (error) status.dataset.tone = 'error'
     else delete status.dataset.tone
@@ -304,11 +382,17 @@
   // The next edit takes an error down, so it never stands beside choices made after it; a plain message stays.
   // An edit is a field's `input` (not `change`, which a field fires as it loses focus to Save), a press on one of the script's own buttons in the body (a swatch, a digit key), or Restore defaults.
   // A click elsewhere in the body, and an extra button that edits no field (Reset puzzle size), leave it up.
+  /** @param {Element} dialog */
   function clearDialogError (dialog) {
-    if (dialog.querySelector(STATUS_SELECTOR).dataset.tone === 'error') setDialogStatus(dialog, '')
+    if (/** @type {HTMLElement} */ (dialog.querySelector(STATUS_SELECTOR)).dataset.tone === 'error') setDialogStatus(dialog, '')
   }
   // Every key is written back even when one throws, and only the first throw goes on; the rest are dropped. The stored values are
   // held by reference, so a script's save must replace a value and never edit one in place.
+  /**
+   * @param {Store} store
+   * @param {readonly string[]} keys
+   * @param {() => () => void} [holdMirror]
+   */
   function snapshotStore (store, keys, holdMirror = () => () => {}) {
     const before = keys.map((key) => [key, store.getData(key)])
     const putMirrorBack = holdMirror()
@@ -327,8 +411,16 @@
     }
   }
 
+  /**
+   * @param {any} error
+   * @returns {string}
+   */
   const errorText = (error) => error?.message ?? String(error)
 
+  /**
+   * @param {() => () => void} snapshot
+   * @param {() => void} write
+   */
   function writeOrRestore (snapshot, write) {
     const restore = snapshot()
     try {
@@ -344,6 +436,10 @@
   }
 
   // SudokuPad runs a dialog button's handler on the press and removes the dialog at once, so the release lands on the grid and the pen tool takes it for a click on the cell under the button.
+  /**
+   * @param {any} framework
+   * @param {PageWindow} [win]
+   */
   function closeDialogKeepingGrid (framework, win = window) {
     framework.closeDialog()
     dropUntilPressEnds(RELEASE_EVENTS, win)
@@ -352,6 +448,10 @@
   // SudokuPad also closes a dialog on a press on its overlay, which covers the page. The grid never saw that press, so the release would mark the cell of the pointer's last position on the grid.
   // The listener sits on this dialog's own overlay, so it goes with the dialog and a press on any other dialog's overlay is left alone.
   // SudokuPad's `.dialog-overlay` class is the one hook: if SudokuPad renames it the catch quietly does nothing, and the live test (live/dialog-overlay-press.live.mjs) is what shows it.
+  /**
+   * @param {Element} dialog
+   * @param {PageWindow} [win]
+   */
   function dropOverlayPressRelease (dialog, win = window) {
     const overlay = dialog.closest?.('.dialog-overlay')
     if (overlay) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) dropUntilPressEnds(RELEASE_EVENTS, win) })
@@ -363,6 +463,11 @@
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
   // The entry is added, and `open` runs, under `feature` (a guard feature), so a throw from either turns that feature off.
+  /**
+   * @param {any} framework
+   * @param {Feature} feature
+   * @param {{ name: string, content: string, open: () => void }} entry
+   */
   function addSettingsEntry (framework, feature, { name, content, open }) {
     feature.run(() => framework.addSetting({
       tag: 'button',
@@ -380,6 +485,11 @@
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     paste: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h4"/>'
   }
+  /**
+   * @param {string} act
+   * @param {string} label
+   * @param {string} picture
+   */
   const titleIconButton = (act, label, picture) =>
     `<button type="button" data-act="${act}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg></button>`
 
@@ -387,6 +497,7 @@
   const AUTHOR = 'ChinStrap'
 
   // The title rules travel with the row, so they are in the page exactly while the dialog is.
+  /** @param {{ prefix: string, name: string, version: string }} title */
   function renderDialogTitle ({ prefix, name, version }) {
     return `<style>${dialogTitleCss(prefix)}</style>` +
       `<div class="${prefix}title-row"><span><b>${name}</b> <small class="${prefix}version">v${version} by ${AUTHOR}</small></span>` +
@@ -398,6 +509,7 @@
   const BARE_BUTTON = 'background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;'
   const ERROR_LOG_ATTRIBUTE = 'data-role="error-log"'
 
+  /** @param {string} prefix */
   function errorLogCss (prefix) {
     return [
       `.${prefix}error-log { display: flex; gap: 12px; margin-top: 10px; }`,
@@ -406,11 +518,17 @@
     ].join('\n')
   }
 
+  /** @param {string} prefix */
   function renderErrorLogRow (prefix) {
     return `<style>${errorLogCss(prefix)}</style><div class="${prefix}error-log" ${ERROR_LOG_ATTRIBUTE}><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear</button></div>`
   }
 
   // A reader returns the value to save, or undefined to refuse it. `upgrade` rewrites the parsed object first, for text copied by an older version.
+  /**
+   * @param {string} text
+   * @param {Record<string, Reader>} readers
+   * @param {(data: any) => any} [upgrade]
+   */
   function pastedSettings (text, readers, upgrade = (data) => data) {
     let data
     try {
@@ -431,11 +549,20 @@
     return { values, skipped }
   }
 
+  /**
+   * @param {number} applied
+   * @param {number} skipped
+   */
   function pasteReport (applied, skipped) {
     if (applied === 0 && skipped === 0) return 'Nothing to paste: the text holds none of this script\'s settings.'
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }
 
+  /**
+   * @param {Element} root
+   * @param {{ copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void, snapshot: () => () => void, feature: Feature }} acts
+   * @param {PageWindow} win
+   */
   function wireActs (root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options)
     const acts = {
@@ -478,7 +605,7 @@
       }
     }
     root.addEventListener('click', async (event) => {
-      const act = event.target.closest('button[data-act]')?.dataset.act
+      const act = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest('button[data-act]'))?.dataset.act
       if (!Object.hasOwn(acts, act)) return
       event.preventDefault()
       event.stopPropagation()
@@ -490,6 +617,7 @@
     })
   }
 
+  /** @param {string} prefix */
   function dialogTitleCss (prefix) {
     const tools = `.${prefix}tools`
     return [
@@ -511,6 +639,7 @@
   }
 
   // Scoped by the body's id, so SudokuPad's other dialogs are left alone. SudokuPad styles a dialog's buttons by tag, so each of those is forced.
+  /** @param {string} bodyId */
   function dialogShellCss (bodyId) {
     const dialog = `.dialog:has(#${bodyId})`
     const row = `${dialog} .dialog-options`
@@ -535,12 +664,22 @@
   const OFF_NOTE_ATTRIBUTE = 'data-role="off-note"'
 
   // A script whose dialog can turn a feature off while it is open calls this again after the change.
+  /**
+   * @param {Element} dialog
+   * @param {readonly string[]} off
+   */
   function setOffNote (dialog, off) {
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
   }
 
   // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
   // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
+  /**
+   * @param {Node} body
+   * @param {() => void} onClosed
+   * @param {Feature} feature
+   * @param {{ doc: Document, win: PageWindow }} page
+   */
   function watchDialogClosed (body, onClosed, feature, { doc, win }) {
     const observer = new win.MutationObserver(() => {
       if (body.isConnected) return
@@ -560,6 +699,12 @@
   // also drops the dialog's write, and the data that failed to read is never saved over. `snapshot` holds that same store's keys.
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
   // Returns the body container for the script to fill and wire, or null when SudokuPad showed no dialog (it ignores showDialog while another dialog is open).
+  /**
+   * @param {any} framework
+   * @param {{ prefix: string, name: string, version: string, bodyId: string, styleId?: string, css?: string, centerOverBoard?: boolean, off: readonly string[], changed: () => boolean, save: () => void, snapshot: () => () => void, feature: Feature, copyPaste: { copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void }, restore?: () => void, extraButtons?: { content: string, role?: string, handler: () => void }[], onClosed?: () => void }} dialog
+   * @param {{ doc?: Document, win?: PageWindow }} [page]
+   * @returns {HTMLElement | null}
+   */
   function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== 'function') throw new Error(`${name}: a settings dialog needs a snapshot`)
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
@@ -634,11 +779,20 @@
   }
 
   // A path's first part names a root (`Framework`, `ToolPen`): SudokuPad declares them with `const`, so they are not on `window`.
+  /**
+   * @param {Record<string, any>} roots
+   * @param {string} path
+   */
   function readInternal (roots, path) {
     const [root, ...keys] = path.split('.')
     return keys.reduce((owner, key) => (owner === undefined || owner === null ? undefined : owner[key]), roots[root])
   }
 
+  /**
+   * @param {Record<string, Pick<FeatureDeclaration, 'needs'>>} features
+   * @param {Record<string, any>} roots
+   * @returns {Map<string, string[]>}
+   */
   function lackingInternals (features, roots) {
     const lacking = new Map()
     Object.entries(features).forEach(([name, { needs }]) => {
@@ -648,6 +802,7 @@
     return lacking
   }
 
+  /** @param {Document} doc */
   function sudokupadVersion (doc) {
     const found = PAGE_VERSION.exec(doc.documentElement.outerHTML)
     return found ? found[1] : null
@@ -657,12 +812,17 @@
   const ERROR_LOG_KEY = 'sudokupad-scripts-error-log'
   const ERROR_LOG_LIMIT = 50
   // A write the browser refuses (a full localStorage) is the browser's doing, not a SudokuPad change.
+  /** @param {any} error */
   const isRefusedWrite = (error) => Boolean(error) && error.name === 'QuotaExceededError'
 
   // A report is a URL, and GitHub refuses a long one.
   const REPORT_STACK_LIMIT = 1200
 
   // Oldest first. Throws when the storage is blocked or the saved text is not a list, so a caller never mistakes either for an empty log.
+  /**
+   * @param {Storage} storage
+   * @returns {any[]}
+   */
   function readErrorLog (storage) {
     const saved = storage.getItem(ERROR_LOG_KEY)
     if (saved === null) return []
@@ -672,13 +832,19 @@
   }
 
   // Throws when the storage is blocked, so a caller never reports a clear that did not happen.
+  /** @param {Storage} storage */
   function clearErrorLog (storage) {
     storage.removeItem(ERROR_LOG_KEY)
   }
 
   // V8's stack opens with the error's own line (`TypeError: message`); Firefox's holds only frames.
+  /**
+   * @param {string} headline
+   * @param {unknown} stack
+   */
   const withStack = (headline, stack) => (typeof stack !== 'string' || stack === '' ? headline : stack.startsWith(headline) ? stack : `${headline}\n${stack}`)
 
+  /** @param {any[]} log */
   function formatErrorLog (log) {
     if (log.length === 0) return 'The error log is empty.'
     return [...log].reverse().map((record) => [
@@ -690,6 +856,7 @@
     ].join('\n')).join('\n\n')
   }
 
+  /** @param {{ name: string, version: string, sudokupad: string | null, off: OffReason[] }} report */
   function reportUrl ({ name, version, sudokupad, off }) {
     const shownVersion = sudokupad || 'unknown'
     const labels = off.map((feature) => feature.label).join(', ')
@@ -707,6 +874,7 @@
   const NOTICE_LINK_CSS = 'color: #fff; font-weight: bold; text-decoration: underline;'
   const NOTICE_DISMISS_CSS = 'background: none; border: none; color: #fff; font-size: 18px; line-height: 1; padding: 0 4px; cursor: pointer;'
 
+  /** @param {Document} doc */
   function noticeHost (doc) {
     let host = doc.getElementById(NOTICE_HOST_ID)
     if (!host) {
@@ -718,6 +886,7 @@
     return host
   }
 
+  /** @param {Document} doc */
   function dismissButton (doc) {
     const dismiss = doc.createElement('button')
     dismiss.type = 'button'
@@ -736,6 +905,7 @@
   // path to its kind (a key of INTERNAL_KINDS), `onSkip` undoes what the feature left on the page, and a `late` feature's internals are
   // probed by its `whenPresent` instead of by `probe`. `probe`'s `store`, SudokuPad's Framework unless given, holds a dismissal under
   // `<script>-notice`.
+  /** @param {{ script: string, name: string, version: string, features: Record<string, FeatureDeclaration> }} guard */
   function createGuard ({ script, name, version, features }) {
     const reasons = []
     let page = null

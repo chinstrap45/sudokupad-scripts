@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.14
+// @version      0.8.15
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.14'
+  const VERSION = '0.8.15'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -41,15 +41,23 @@
   // <lib:plain>
   // Generated from lib/plain.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  /**
+   * @param {unknown} value
+   * @returns {value is Record<string, any>}
+   */
   const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+  /** @param {number} value */
   const rem = (value) => Math.round(value * 100) / 100
 
   // SudokuPad hands every tool the keys typed into a page field too, so a key typed into a field is left to it.
+  /** @param {any} event */
   const typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest('input, textarea, select, [contenteditable]'))
 
   // Ctrl, Alt and Cmd start the browser's and SudokuPad's own chords; Shift alone is a key's own case.
+  /** @param {{ ctrlKey?: boolean, altKey?: boolean, metaKey?: boolean }} event */
   const hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey)
 
+  /** @param {unknown} text */
   const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
   // A mouse event's `button` numbers the button that changed; its `buttons` has one bit per button held.
@@ -70,6 +78,11 @@
   const BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`
 
   // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: the script's own listeners (lib/arrow-menu.js) take the press before SudokuPad sees it.
+  /**
+   * @param {any} framework
+   * @param {any} app
+   * @param {{ name: string, title: string, content: string }} button
+   */
   function installBottomRowButton (framework, app, { name, title, content }) {
     framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick () {} })
     app.refreshControls()
@@ -79,6 +92,7 @@
   // <lib:color-math>
   // Generated from lib/color-math.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  /** @param {number} x */
   const clamp255 = (x) => Math.max(0, Math.min(255, x))
 
   const LIGHT_TEXT = '#dddddd'
@@ -90,10 +104,13 @@
 
   const SAVED_HEX = /^#[0-9a-f]{6}$/i
 
+  /** @param {unknown} value */
   const savedHex = (value) => typeof value === 'string' && SAVED_HEX.test(value) ? value.toLowerCase() : undefined
 
+  /** @param {string} text */
   const alphaOf = (text) => text.endsWith('%') ? Number(text.slice(0, -1)) / 100 : Number(text)
 
+  /** @param {string} value */
   function colorFunction (value) {
     const fn = COLOR_FUNCTION.exec(value)
     if (!fn) return null
@@ -102,6 +119,7 @@
   }
 
   // A page lists `transparent`, or a color with alpha 0, to leave a slot empty (key 0 of each default page).
+  /** @param {unknown} text */
   function isTransparent (text) {
     if (typeof text !== 'string') return false
     const value = text.trim().toLowerCase()
@@ -113,6 +131,10 @@
   }
 
   // SudokuPad's own cell color 3 is `rgb(-36, -36, -36)`, which clamps to black.
+  /**
+   * @param {unknown} text
+   * @returns {Rgb | null}
+   */
   function parseColor (text) {
     if (typeof text !== 'string' || isTransparent(text)) return null
     const value = text.trim().toLowerCase()
@@ -127,8 +149,10 @@
     return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)))
   }
 
+  /** @param {Rgb} rgb */
   const toHex = (rgb) => '#' + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, '0')).join('')
 
+  /** @param {Rgb} rgb */
   function wcagLuminance (rgb) {
     const [r, g, b] = rgb.map((c) => {
       const x = c / 255
@@ -137,12 +161,21 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
 
+  /**
+   * @param {Rgb} one
+   * @param {Rgb} other
+   */
   function contrastRatio (one, other) {
     const a = wcagLuminance(one) + 0.05
     const b = wcagLuminance(other) + 0.05
     return Math.max(a, b) / Math.min(a, b)
   }
 
+  /**
+   * @param {string} background
+   * @param {string} [light]
+   * @param {string} [dark]
+   */
   function textColorFor (background, light = LIGHT_TEXT, dark = DARK_TEXT) {
     const rgb = parseColor(background)
     if (!rgb) throw new RangeError(`color-math: ${background} is not a color`)
@@ -159,11 +192,24 @@
   const STORE_VERSION = 0
   const UNREADABLE_SUFFIX = '_unreadable'
 
+  /**
+   * @param {any} raw
+   * @returns {boolean}
+   */
   const isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, 'data') && Object.keys(raw).length === 2
 
+  /**
+   * @param {string} key
+   * @param {number} n
+   */
   const slotName = (key, n) => key + UNREADABLE_SUFFIX + (n === 1 ? '' : n)
 
   // The first free slot, `<key>_unreadable`, then `<key>_unreadable2` and on, or the one already holding `raw`: no kept copy is ever replaced.
+  /**
+   * @param {Pick<Store, 'getData'>} store
+   * @param {string} key
+   * @param {unknown} raw
+   */
   function keptSlot (store, key, raw) {
     const same = JSON.stringify(raw)
     for (let n = 1; ; n++) {
@@ -173,6 +219,10 @@
     }
   }
 
+  /**
+   * @param {any} raw
+   * @param {Reader} read
+   */
   function readSaved (raw, read) {
     if (isEnvelope(raw) && raw.v > STORE_VERSION) throw new Error(`it was saved by a later version (version ${raw.v})`)
     const value = read(isEnvelope(raw) ? raw.data : raw)
@@ -182,6 +232,11 @@
 
   // `read` returns the value, or undefined for one it refuses, as a paste reader does. A value that cannot be read is copied aside before
   // anything can save over it, through the store's `keep` when it has one: a copy the browser refuses must stop saving, not be forgotten.
+  /**
+   * @param {Pick<Store, 'getData' | 'setData' | 'keep'>} store
+   * @param {{ key: string, read: Reader }} saved
+   * @returns {{ value: any, unreadable?: string, slot?: string }}
+   */
   function loadEnveloped (store, { key, read }) {
     const raw = store.getData(key)
     if (raw === null) return { value: undefined }
@@ -202,10 +257,19 @@
   }
 
   // A puzzle's saved data is keyed by its id; one with none of its own (a replay or a pack) is told apart by its page URL.
+  /**
+   * @param {unknown} puzzleId
+   * @param {string} href
+   */
   const puzzleKey = (puzzleId, href) => String(puzzleId || href)
   const currentPuzzleKey = () => puzzleKey(Framework.app.puzzle.puzzleId, window.location.href)
 
   // A value already saved as it is writes nothing: a write is a storage round trip.
+  /**
+   * @param {Pick<Store, 'getData' | 'setData'>} store
+   * @param {string} key
+   * @param {unknown} data
+   */
   function saveEnveloped (store, key, data) {
     const envelope = { v: STORE_VERSION, data }
     if (JSON.stringify(store.getData(key)) === JSON.stringify(envelope)) return
@@ -219,18 +283,31 @@
   /* global readSaved, loadEnveloped, saveEnveloped */
   const KEPT_PUZZLES = 50
 
+  /**
+   * @param {unknown} saved
+   * @returns {string[]}
+   */
   function readIndex (saved) {
     if (saved === null || saved === undefined) return []
     if (!Array.isArray(saved) || !saved.every((key) => typeof key === 'string')) throw new Error(`the saved index is not a list of puzzle keys: ${JSON.stringify(saved).slice(0, 200)}`)
     return saved
   }
 
+  /**
+   * @param {string[]} index
+   * @param {string} key
+   */
   function touchIndex (index, key) {
     const next = index.filter((k) => k !== key).concat(key)
     return { index: next.slice(-KEPT_PUZZLES), dropped: next.slice(0, Math.max(0, next.length - KEPT_PUZZLES)) }
   }
 
   // Whether `key` holds `value`, saved in an envelope or not: the guarded store drops a write the browser refuses (a full localStorage) instead of throwing.
+  /**
+   * @param {Store} store
+   * @param {string} key
+   * @param {unknown} value
+   */
   const landed = (store, key, value) => {
     const saved = store.getData(key)
     return saved !== null && JSON.stringify(readSaved(saved, (data) => data)) === JSON.stringify(value)
@@ -239,15 +316,35 @@
   // A record kind is `{ prefix, indexKey, read }`: puzzle `p`'s value is saved under `prefix + p`, `read` is its reader (`loadEnveloped`'s), and `indexKey` holds the list of puzzles
   // kept. A kind may give its own `forget(store, puzzleKey)` for data under more than one key. `loadIndexed`, `saveIndexed` and `forgetIndexed` set a malformed index aside (ADR 0008).
   // `moveIndexed` and `writeAt` take the index already read, as `readKeptIndex` gives it; of the kind they need only `indexKey` and `forget`, or `prefix`.
+  /**
+   * @param {RecordKind} kind
+   * @param {string} puzzle
+   */
   const dataKeyOf = (kind, puzzle) => kind.prefix + puzzle
 
   // A malformed index reads as none and is kept aside with a warning: it costs the older puzzles their place in it, never the value being saved.
+  /**
+   * @param {Store} store
+   * @param {RecordKind} kind
+   * @returns {string[]}
+   */
   const readKeptIndex = (store, kind) => loadEnveloped(store, { key: kind.indexKey, read: readIndex }).value ?? []
 
+  /**
+   * @param {Store} store
+   * @param {RecordKind} kind
+   * @param {string} puzzle
+   */
   const forgetData = (store, kind, puzzle) => (kind.forget ? kind.forget(store, puzzle) : store.removeData(dataKeyOf(kind, puzzle)))
 
   // `store` has Framework's getData, setData and removeData. Makes puzzle `key` the newest in `index` and
   // removes the dropped puzzles' data last, each step only once the one before it landed.
+  /**
+   * @param {Store} store
+   * @param {RecordKind} kind
+   * @param {string[]} index
+   * @param {string} key
+   */
   function moveIndexed (store, kind, index, key) {
     const touched = touchIndex(index, key)
     // An index already in this order writes nothing: a write is a storage round trip.
@@ -258,18 +355,43 @@
 
   // Writes `value` under `dataKey` through `write`, then moves puzzle `key` as `moveIndexed` does. The value is written before the index, so a write that throws or is
   // dropped loses nothing already saved.
+  /**
+   * @param {Store} store
+   * @param {RecordKind} kind
+   * @param {string[]} index
+   * @param {string} key
+   * @param {string} dataKey
+   * @param {unknown} value
+   * @param {(key: string, value: unknown) => void} write
+   */
   function writeAt (store, kind, index, key, dataKey, value, write) {
     write(dataKey, value)
     if (!landed(store, dataKey, value)) return
     moveIndexed(store, kind, index, key)
   }
 
+  /**
+   * @param {Store} store
+   * @param {RecordKind} kind
+   * @param {string} puzzle
+   */
   const loadIndexed = (store, kind, puzzle) => loadEnveloped(store, { key: dataKeyOf(kind, puzzle), read: kind.read }).value
   // A value already saved as it is writes nothing, so this then only moves the puzzle to the newest end.
+  /**
+   * @param {Store} store
+   * @param {RecordKind} kind
+   * @param {string} puzzle
+   * @param {unknown} value
+   */
   const saveIndexed = (store, kind, puzzle, value) =>
     writeAt(store, kind, readKeptIndex(store, kind), puzzle, dataKeyOf(kind, puzzle), value, (key, data) => saveEnveloped(store, key, data))
 
   // The puzzle's value and its place in the index both go, so a forgotten value does not take one of the 50 places, even when the value was gone already.
+  /**
+   * @param {Store} store
+   * @param {RecordKind} kind
+   * @param {string} puzzle
+   */
   function forgetIndexed (store, kind, puzzle) {
     if (store.getData(dataKeyOf(kind, puzzle)) !== null) forgetData(store, kind, puzzle)
     const index = readKeptIndex(store, kind)
@@ -290,44 +412,95 @@
   // (the store module's `{ load: loadEnveloped, save: saveEnveloped }`, for a value kept as `{ v, data }`; `read` is then the strict reader of `loadEnveloped`).
   // A row that takes any value as a setting, a bad paste included, has a `read` that never refuses.
   // A strict reader's name starts `saved`: it gives the value it takes and undefined for one it refuses.
+  /** @param {unknown} data */
   const savedBoolean = (data) => (typeof data === 'boolean' ? data : undefined)
 
+  /**
+   * @param {unknown} a
+   * @param {unknown} b
+   */
   function sameValue (a, b) {
     return a === b || (isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]))
   }
 
+  /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
+  /** @param {SettingsRow[]} rows */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
+  /**
+   * @param {SettingsRow} row
+   * @param {Store} store
+   */
   const readRow = (row, store) => (row.envelope ? row.envelope.load(store, row).value : row.read(store.getData(row.key))) ?? row.fallback
 
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Store} store
+   * @param {'name' | 'key'} by
+   * @returns {Record<string, any>}
+   */
   const readByField = (rows, store, by) => Object.fromEntries(rows.map((row) => [row[by], readRow(row, store)]))
 
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Store} store
+   */
   const readTable = (rows, store) => readByField(rows, store, 'name')
 
   // The same values by stored key, defaults included, so a paste can put a setting back to its default.
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Store} store
+   */
   const copiedTable = (rows, store) => readByField(rows, store, 'key')
 
+  /** @param {SettingsRow[]} rows */
   const pasteReaders = (rows) => Object.fromEntries(rows.map(({ key, read }) => [key, read]))
 
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Record<string, unknown>} draft
+   * @param {Record<string, unknown>} now
+   */
   const changedRows = (rows, draft, now) => rows.filter((row) => !sameValue(draft[row.name], now[row.name]))
 
+  /**
+   * @param {SettingsRow[]} rows
+   * @param {Record<string, unknown>} draft
+   * @param {Record<string, unknown>} values
+   */
   const withPasted = (rows, draft, values) => ({ ...draft, ...Object.fromEntries(rows.filter((row) => row.key in values).map((row) => [row.name, values[row.key]])) })
 
   // A value at its fallback removes its key, so a fallback that changes later reaches everyone who never chose another.
+  /**
+   * @param {Store} store
+   * @param {SettingsRow} row
+   * @param {unknown} value
+   */
   function saveRow (store, row, value) {
     if (sameValue(value, row.fallback)) store.removeData(row.key)
     else if (row.envelope) row.envelope.save(store, row.key, value)
     else store.setData(row.key, value)
   }
 
+  /**
+   * @param {Store} store
+   * @param {SettingsRow[]} rows
+   * @param {Record<string, unknown>} values
+   */
   const saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]))
   /* eslint-enable no-unused-vars */
   // </lib:settings-table>
   // <lib:write-style>
   // Generated from lib/write-style.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  /**
+   * @param {string} id
+   * @param {string} css
+   * @param {Document} [doc]
+   */
   function writeStyle (id, css, doc = document) {
     let style = doc.getElementById(id)
     if (!style) {
@@ -352,13 +525,13 @@
   const pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null
 
   function claimPress () {
-    document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, pressClaimCount() + 1)
+    document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(pressClaimCount() + 1))
     let held = true
     return () => {
       if (!held) return
       held = false
       const left = pressClaimCount() - 1
-      if (left > 0) document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, left)
+      if (left > 0) document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(left))
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE)
     }
   }
@@ -384,6 +557,12 @@
   // bottom row's first, the two grid corners the other kinds cannot reach. Each kind lists the X, then the circle.
   const PEN_CORNER_VALUES = { tl: ['t', 'w'], br: ['u', 'x'], far: ['v', 'y'] }
 
+  /**
+   * @param {string} kind
+   * @param {number} row
+   * @param {number} col
+   * @param {number} cols
+   */
   function penCornerPoint (kind, row, col, cols) {
     switch (kind) {
       case 'br': return [row + 1, col + 1]
@@ -394,6 +573,12 @@
 
   // Where a mark of `value` stored on (row, col) sits, as [row, col] in cell units: an edge mark its edge's middle, a corner mark its corner. Null for any other value (a
   // cell mark, a line, a value neither script knows).
+  /**
+   * @param {string} value
+   * @param {number} row
+   * @param {number} col
+   * @param {number} cols
+   */
   function penMarkPoint (value, row, col, cols) {
     for (const [edge, { midpoint: [dr, dc], added }] of Object.entries(PEN_EDGE_MARKS)) {
       if (value === edge || added.includes(value)) return [row + dr, col + dc]
@@ -416,6 +601,10 @@
   // Drops the `types` events on `target` for the press that is on now, so a layer that took the press leaves its release and click to nobody.
   // It ends once that press's `pointerup` or `pointercancel` has been handled, so a later click, one a key makes included, is left alone.
   // The next press ends it too, for a layer closed by the keyboard that no release follows.
+  /**
+   * @param {readonly string[]} types
+   * @param {EventTarget} [target]
+   */
   function dropUntilPressEnds (types, target = window) {
     const drop = (event) => {
       event.preventDefault()
@@ -443,6 +632,10 @@
   // The object form: Node's EventTarget, which the tests use, keeps a listener removed with a bare `true`.
   const CAPTURE = { capture: true }
 
+  /**
+   * @param {EventTarget} target
+   * @param {{ move: (event: any) => void, end?: (event: any) => void }} handlers
+   */
   function trackPointer (target, { move, end = () => {} }) {
     const finish = (event) => {
       stop()
@@ -467,6 +660,10 @@
   const ARROW_BOX_PX = 14
 
   // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`, in SudokuPad's purple.
+  /**
+   * @param {string} label
+   * @param {string} title
+   */
   function arrowBoxHtml (label, title) {
     return '<span data-role="menu" role="button" tabindex="0" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
       'style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + 'px;height:' + ARROW_BOX_PX + 'px;' +
@@ -475,6 +672,10 @@
 
   // SudokuPad's `button:focus { outline: none }` hides the browser's ring,
   // so the arrow and the menu's items draw one; the arrow's has a white edge, to show on Dark Page's dark button.
+  /**
+   * @param {string} arrow
+   * @param {string} menu
+   */
   const arrowMenuCss = (arrow, menu) => [
     `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`,
     `${arrow}:focus-visible, ${menu} [data-act]:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 1px; }`,
@@ -501,6 +702,7 @@
   // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id selector (`#name`).
   // `press` is what a short press on the button proper does; `draw(element)` fills the menu and `act(item)` follows a click on one of its `[data-act]` items;
   // `beforeOpen` runs before each open. Each `[data-act]` item is focusable, a `<button>` or an element with `tabindex="0"`.
+  /** @param {{ feature: Feature, button: string, arrow: string, menu: string, pressedClass: string, press: () => void, draw: (menu: HTMLElement) => void, act: (item: any) => void, beforeOpen?: () => void }} options */
   function arrowMenu ({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {} }) {
     let menu = null
     // The open menu claims the press that would only close it (lib/press-claim.js).
@@ -527,7 +729,7 @@
       releaseClaim = null
       menu = null
       held = false
-      if (fromKeyboard) document.querySelector(button)?.focus()
+      if (fromKeyboard) /** @type {HTMLElement | null} */ (document.querySelector(button))?.focus()
       return leaving
     }
 
@@ -682,7 +884,7 @@
       // The window loses focus to a color input's own picker, which is not leaving the menu.
       window.addEventListener('blur', feature.bind(() => {
         if (!menu) return
-        const focused = document.activeElement
+        const focused = /** @type {HTMLInputElement | null} */ (document.activeElement)
         if (focused?.type !== 'color' || !menu.contains(focused)) close()
       }))
     }
@@ -707,6 +909,11 @@
   // <lib:wrap-index>
   // Generated from lib/wrap-index.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
+  /**
+   * @param {number} index
+   * @param {number} delta
+   * @param {number} count
+   */
   const wrapIndex = (index, delta, count) => (((index + delta) % count) + count) % count
   /* eslint-enable no-unused-vars */
   // </lib:wrap-index>
@@ -733,8 +940,13 @@
   const STATUS_ATTRIBUTE = 'data-role="settings-status"'
   const STATUS_SELECTOR = `[${STATUS_ATTRIBUTE}]`
 
+  /**
+   * @param {Element} dialog
+   * @param {string} message
+   * @param {{ error?: boolean }} [options]
+   */
   function setDialogStatus (dialog, message, { error = false } = {}) {
-    const status = dialog.querySelector(STATUS_SELECTOR)
+    const status = /** @type {HTMLElement} */ (dialog.querySelector(STATUS_SELECTOR))
     status.textContent = message
     if (error) status.dataset.tone = 'error'
     else delete status.dataset.tone
@@ -743,11 +955,17 @@
   // The next edit takes an error down, so it never stands beside choices made after it; a plain message stays.
   // An edit is a field's `input` (not `change`, which a field fires as it loses focus to Save), a press on one of the script's own buttons in the body (a swatch, a digit key), or Restore defaults.
   // A click elsewhere in the body, and an extra button that edits no field (Reset puzzle size), leave it up.
+  /** @param {Element} dialog */
   function clearDialogError (dialog) {
-    if (dialog.querySelector(STATUS_SELECTOR).dataset.tone === 'error') setDialogStatus(dialog, '')
+    if (/** @type {HTMLElement} */ (dialog.querySelector(STATUS_SELECTOR)).dataset.tone === 'error') setDialogStatus(dialog, '')
   }
   // Every key is written back even when one throws, and only the first throw goes on; the rest are dropped. The stored values are
   // held by reference, so a script's save must replace a value and never edit one in place.
+  /**
+   * @param {Store} store
+   * @param {readonly string[]} keys
+   * @param {() => () => void} [holdMirror]
+   */
   function snapshotStore (store, keys, holdMirror = () => () => {}) {
     const before = keys.map((key) => [key, store.getData(key)])
     const putMirrorBack = holdMirror()
@@ -766,8 +984,16 @@
     }
   }
 
+  /**
+   * @param {any} error
+   * @returns {string}
+   */
   const errorText = (error) => error?.message ?? String(error)
 
+  /**
+   * @param {() => () => void} snapshot
+   * @param {() => void} write
+   */
   function writeOrRestore (snapshot, write) {
     const restore = snapshot()
     try {
@@ -783,6 +1009,10 @@
   }
 
   // SudokuPad runs a dialog button's handler on the press and removes the dialog at once, so the release lands on the grid and the pen tool takes it for a click on the cell under the button.
+  /**
+   * @param {any} framework
+   * @param {PageWindow} [win]
+   */
   function closeDialogKeepingGrid (framework, win = window) {
     framework.closeDialog()
     dropUntilPressEnds(RELEASE_EVENTS, win)
@@ -791,6 +1021,10 @@
   // SudokuPad also closes a dialog on a press on its overlay, which covers the page. The grid never saw that press, so the release would mark the cell of the pointer's last position on the grid.
   // The listener sits on this dialog's own overlay, so it goes with the dialog and a press on any other dialog's overlay is left alone.
   // SudokuPad's `.dialog-overlay` class is the one hook: if SudokuPad renames it the catch quietly does nothing, and the live test (live/dialog-overlay-press.live.mjs) is what shows it.
+  /**
+   * @param {Element} dialog
+   * @param {PageWindow} [win]
+   */
   function dropOverlayPressRelease (dialog, win = window) {
     const overlay = dialog.closest?.('.dialog-overlay')
     if (overlay) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) dropUntilPressEnds(RELEASE_EVENTS, win) })
@@ -802,6 +1036,11 @@
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
   // The entry is added, and `open` runs, under `feature` (a guard feature), so a throw from either turns that feature off.
+  /**
+   * @param {any} framework
+   * @param {Feature} feature
+   * @param {{ name: string, content: string, open: () => void }} entry
+   */
   function addSettingsEntry (framework, feature, { name, content, open }) {
     feature.run(() => framework.addSetting({
       tag: 'button',
@@ -819,6 +1058,11 @@
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     paste: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 9h6M9 13h6M9 17h4"/>'
   }
+  /**
+   * @param {string} act
+   * @param {string} label
+   * @param {string} picture
+   */
   const titleIconButton = (act, label, picture) =>
     `<button type="button" data-act="${act}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg></button>`
 
@@ -826,6 +1070,7 @@
   const AUTHOR = 'ChinStrap'
 
   // The title rules travel with the row, so they are in the page exactly while the dialog is.
+  /** @param {{ prefix: string, name: string, version: string }} title */
   function renderDialogTitle ({ prefix, name, version }) {
     return `<style>${dialogTitleCss(prefix)}</style>` +
       `<div class="${prefix}title-row"><span><b>${name}</b> <small class="${prefix}version">v${version} by ${AUTHOR}</small></span>` +
@@ -837,6 +1082,7 @@
   const BARE_BUTTON = 'background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;'
   const ERROR_LOG_ATTRIBUTE = 'data-role="error-log"'
 
+  /** @param {string} prefix */
   function errorLogCss (prefix) {
     return [
       `.${prefix}error-log { display: flex; gap: 12px; margin-top: 10px; }`,
@@ -845,11 +1091,17 @@
     ].join('\n')
   }
 
+  /** @param {string} prefix */
   function renderErrorLogRow (prefix) {
     return `<style>${errorLogCss(prefix)}</style><div class="${prefix}error-log" ${ERROR_LOG_ATTRIBUTE}><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear</button></div>`
   }
 
   // A reader returns the value to save, or undefined to refuse it. `upgrade` rewrites the parsed object first, for text copied by an older version.
+  /**
+   * @param {string} text
+   * @param {Record<string, Reader>} readers
+   * @param {(data: any) => any} [upgrade]
+   */
   function pastedSettings (text, readers, upgrade = (data) => data) {
     let data
     try {
@@ -870,11 +1122,20 @@
     return { values, skipped }
   }
 
+  /**
+   * @param {number} applied
+   * @param {number} skipped
+   */
   function pasteReport (applied, skipped) {
     if (applied === 0 && skipped === 0) return 'Nothing to paste: the text holds none of this script\'s settings.'
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }
 
+  /**
+   * @param {Element} root
+   * @param {{ copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void, snapshot: () => () => void, feature: Feature }} acts
+   * @param {PageWindow} win
+   */
   function wireActs (root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options)
     const acts = {
@@ -917,7 +1178,7 @@
       }
     }
     root.addEventListener('click', async (event) => {
-      const act = event.target.closest('button[data-act]')?.dataset.act
+      const act = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest('button[data-act]'))?.dataset.act
       if (!Object.hasOwn(acts, act)) return
       event.preventDefault()
       event.stopPropagation()
@@ -929,6 +1190,7 @@
     })
   }
 
+  /** @param {string} prefix */
   function dialogTitleCss (prefix) {
     const tools = `.${prefix}tools`
     return [
@@ -950,6 +1212,7 @@
   }
 
   // Scoped by the body's id, so SudokuPad's other dialogs are left alone. SudokuPad styles a dialog's buttons by tag, so each of those is forced.
+  /** @param {string} bodyId */
   function dialogShellCss (bodyId) {
     const dialog = `.dialog:has(#${bodyId})`
     const row = `${dialog} .dialog-options`
@@ -974,12 +1237,22 @@
   const OFF_NOTE_ATTRIBUTE = 'data-role="off-note"'
 
   // A script whose dialog can turn a feature off while it is open calls this again after the change.
+  /**
+   * @param {Element} dialog
+   * @param {readonly string[]} off
+   */
   function setOffNote (dialog, off) {
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
   }
 
   // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
   // It undoes a preview, so it runs with the feature off too: the throw that turned the feature off may have come after the preview.
+  /**
+   * @param {Node} body
+   * @param {() => void} onClosed
+   * @param {Feature} feature
+   * @param {{ doc: Document, win: PageWindow }} page
+   */
   function watchDialogClosed (body, onClosed, feature, { doc, win }) {
     const observer = new win.MutationObserver(() => {
       if (body.isConnected) return
@@ -999,6 +1272,12 @@
   // also drops the dialog's write, and the data that failed to read is never saved over. `snapshot` holds that same store's keys.
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
   // Returns the body container for the script to fill and wire, or null when SudokuPad showed no dialog (it ignores showDialog while another dialog is open).
+  /**
+   * @param {any} framework
+   * @param {{ prefix: string, name: string, version: string, bodyId: string, styleId?: string, css?: string, centerOverBoard?: boolean, off: readonly string[], changed: () => boolean, save: () => void, snapshot: () => () => void, feature: Feature, copyPaste: { copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void }, restore?: () => void, extraButtons?: { content: string, role?: string, handler: () => void }[], onClosed?: () => void }} dialog
+   * @param {{ doc?: Document, win?: PageWindow }} [page]
+   * @returns {HTMLElement | null}
+   */
   function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== 'function') throw new Error(`${name}: a settings dialog needs a snapshot`)
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
@@ -1073,11 +1352,20 @@
   }
 
   // A path's first part names a root (`Framework`, `ToolPen`): SudokuPad declares them with `const`, so they are not on `window`.
+  /**
+   * @param {Record<string, any>} roots
+   * @param {string} path
+   */
   function readInternal (roots, path) {
     const [root, ...keys] = path.split('.')
     return keys.reduce((owner, key) => (owner === undefined || owner === null ? undefined : owner[key]), roots[root])
   }
 
+  /**
+   * @param {Record<string, Pick<FeatureDeclaration, 'needs'>>} features
+   * @param {Record<string, any>} roots
+   * @returns {Map<string, string[]>}
+   */
   function lackingInternals (features, roots) {
     const lacking = new Map()
     Object.entries(features).forEach(([name, { needs }]) => {
@@ -1087,6 +1375,7 @@
     return lacking
   }
 
+  /** @param {Document} doc */
   function sudokupadVersion (doc) {
     const found = PAGE_VERSION.exec(doc.documentElement.outerHTML)
     return found ? found[1] : null
@@ -1096,12 +1385,17 @@
   const ERROR_LOG_KEY = 'sudokupad-scripts-error-log'
   const ERROR_LOG_LIMIT = 50
   // A write the browser refuses (a full localStorage) is the browser's doing, not a SudokuPad change.
+  /** @param {any} error */
   const isRefusedWrite = (error) => Boolean(error) && error.name === 'QuotaExceededError'
 
   // A report is a URL, and GitHub refuses a long one.
   const REPORT_STACK_LIMIT = 1200
 
   // Oldest first. Throws when the storage is blocked or the saved text is not a list, so a caller never mistakes either for an empty log.
+  /**
+   * @param {Storage} storage
+   * @returns {any[]}
+   */
   function readErrorLog (storage) {
     const saved = storage.getItem(ERROR_LOG_KEY)
     if (saved === null) return []
@@ -1111,13 +1405,19 @@
   }
 
   // Throws when the storage is blocked, so a caller never reports a clear that did not happen.
+  /** @param {Storage} storage */
   function clearErrorLog (storage) {
     storage.removeItem(ERROR_LOG_KEY)
   }
 
   // V8's stack opens with the error's own line (`TypeError: message`); Firefox's holds only frames.
+  /**
+   * @param {string} headline
+   * @param {unknown} stack
+   */
   const withStack = (headline, stack) => (typeof stack !== 'string' || stack === '' ? headline : stack.startsWith(headline) ? stack : `${headline}\n${stack}`)
 
+  /** @param {any[]} log */
   function formatErrorLog (log) {
     if (log.length === 0) return 'The error log is empty.'
     return [...log].reverse().map((record) => [
@@ -1129,6 +1429,7 @@
     ].join('\n')).join('\n\n')
   }
 
+  /** @param {{ name: string, version: string, sudokupad: string | null, off: OffReason[] }} report */
   function reportUrl ({ name, version, sudokupad, off }) {
     const shownVersion = sudokupad || 'unknown'
     const labels = off.map((feature) => feature.label).join(', ')
@@ -1146,6 +1447,7 @@
   const NOTICE_LINK_CSS = 'color: #fff; font-weight: bold; text-decoration: underline;'
   const NOTICE_DISMISS_CSS = 'background: none; border: none; color: #fff; font-size: 18px; line-height: 1; padding: 0 4px; cursor: pointer;'
 
+  /** @param {Document} doc */
   function noticeHost (doc) {
     let host = doc.getElementById(NOTICE_HOST_ID)
     if (!host) {
@@ -1157,6 +1459,7 @@
     return host
   }
 
+  /** @param {Document} doc */
   function dismissButton (doc) {
     const dismiss = doc.createElement('button')
     dismiss.type = 'button'
@@ -1175,6 +1478,7 @@
   // path to its kind (a key of INTERNAL_KINDS), `onSkip` undoes what the feature left on the page, and a `late` feature's internals are
   // probed by its `whenPresent` instead of by `probe`. `probe`'s `store`, SudokuPad's Framework unless given, holds a dismissal under
   // `<script>-notice`.
+  /** @param {{ script: string, name: string, version: string, features: Record<string, FeatureDeclaration> }} guard */
   function createGuard ({ script, name, version, features }) {
     const reasons = []
     let page = null
@@ -1467,6 +1771,11 @@
   const THUMB_SHAPE = `box-sizing: border-box; width: ${SLIDER_THUMB_REM}rem; height: ${SLIDER_THUMB_REM}rem; border-radius: 50%; background: #fff; border: ${SLIDER_THUMB_RING_REM}rem solid ${SUDOKUPAD_PURPLE};`
 
   // The slider is kept out of the tab order (`tabindex="-1"`): a drag hands the focus back to the page.
+  /**
+   * @param {string} sliderRow
+   * @param {boolean} shown
+   * @param {{ id: string, label: string, range: SliderRange, value: number }} slider
+   */
   function sliderRowMarkup (sliderRow, shown, { id, label, range, value }) {
     return shown
       ? `<div class="${sliderRow}" title="${label}"><input type="range" id="${id}" aria-label="${label}" tabindex="-1" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}"></div>`
@@ -1474,6 +1783,7 @@
   }
 
   // The slider rules alone, so a slider outside a tool panel (a menu) is the panel's slider: the track, the thumb and, on the ids named, the wedge and the fade. `fadeSlider` may be left out.
+  /** @param {{ sliderRow: string, wedgeSlider: string, fadeSlider?: string }} names */
   function sliderCss ({ sliderRow, wedgeSlider, fadeSlider }) {
     return [
       `.${sliderRow} { display: flex; align-items: center; gap: 0.4rem; height: ${SLIDER_ROW_HEIGHT_REM}rem; }`,
@@ -1491,12 +1801,17 @@
   // SudokuPad cancels (`preventDefault`) every mouse move on the page, and a cancelled move stops the browser dragging a slider's thumb. A move over the sliders is kept from
   // SudokuPad's handlers, so the thumb drags and the drag reaches nothing else on the page. A drag leaves the focus on the slider, where the arrow keys would not
   // reach the puzzle, so the focus goes back to the page when the pointer is released. `sliders` is the selector of the block that holds the slider inputs.
+  /**
+   * @param {string} sliders
+   * @param {Document} [doc]
+   * @param {PageWindow} [win]
+   */
   function installSliderGuards (sliders, doc = document, win = window) {
     doc.addEventListener('mousemove', (event) => {
-      if (event.target.closest(sliders)) event.stopPropagation()
+      if (/** @type {Element} */ (event.target).closest(sliders)) event.stopPropagation()
     }, true)
     win.addEventListener('pointerup', () => {
-      const focused = doc.activeElement
+      const focused = /** @type {HTMLElement | null} */ (doc.activeElement)
       if (focused && focused.matches(`${sliders} input`)) focused.blur()
     }, true)
   }
@@ -2032,6 +2347,10 @@
   // Reads the ink of any text in `element`'s computed font (SudokuPad sizes its fonts in the board's units, which a canvas takes as pixels). `weight` replaces the element's own.
   // A browser that lacks one of INK_KEYS gives `undefined`, which would draw nothing and say nothing, so it throws instead. `fontAscent`, the font's own, is not checked: a caller that
   // reads it checks it, so a browser without it loses only that caller.
+  /**
+   * @param {Element} element
+   * @param {string | number} [weight]
+   */
   function inkReader (element, weight) {
     const style = window.getComputedStyle(element)
     const context = document.createElement('canvas').getContext('2d')
