@@ -35,7 +35,6 @@ const config = values.config ?? DEFAULT_CONFIG
 configOptions(config)
 const files = values.file ? focusFiles(values.file, '--file') : SCRIPT_FILES
 
-// Whether the mutated code ran in a hunt that caught nothing, by mutant and seed.
 const reached = new Map()
 const runKey = (mutantId, seed) => `${mutantId}@${seed}`
 const browser = await chromium.launch()

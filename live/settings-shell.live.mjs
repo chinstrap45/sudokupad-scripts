@@ -12,7 +12,6 @@ const SUDOKUPAD_PURPLE = 'rgb(106, 27, 154)'
 const LAPTOP = { width: 1366, height: 768 }
 const DARK_PAGE = settingsScript('dark-page.user.js')
 
-// One real edit of the editor's first control, of whatever kind it is.
 async function editFirstControl (p, editor) {
   const control = p.locator(`${editor} input:not([type=hidden]), ${editor} select`).first()
   const { tag, type } = await control.evaluate((el) => ({ tag: el.tagName, type: el.type }))

@@ -1,8 +1,4 @@
 /* global Framework, ToolPen */
-// Live check of Adjustable Grid Labels' pick on an outer-ring grid: Pick in the menu and a press on a cell, the pick surviving a reload and a visit to
-// another puzzle, Reset, the cancels (Escape, a press off a cell, a press with another button), the visible pick mode, the pick press's lack of side
-// effects with Pen Tool Extras loaded in either install order and on the other scripts' buttons, a malformed saved pick, a failing pick that leaves the
-// labels drawn, and Pick and Reset off while Show labels is. Pick and Reset are the button's menu's.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectWarnings, openPage } from '../page.mjs'

@@ -13,13 +13,11 @@ const NOT_REPO = /^(\.scratch\/|node_modules\/|origin\/|\.claude\/|\.git\/|\.\.?
 // Named in the docs and not in this repo: the GitHub repo's own name and a skill's file in the agent-skills repo.
 const OTHER_REPOS = ['chinstrap45/sudokupad-scripts', 'implement/SKILL.md']
 
-// The repo paths a Markdown text names in code spans, with a trailing `:line` or ` § section` dropped.
 function namedPaths (text) {
   const spans = [...text.matchAll(/`([^`\n]+)`/g)].map((match) => match[1].trim().replace(/ § .*$/, '').replace(/(:\d+(-\d+)?)$/, ''))
   return spans.filter((span) => IS_PATH.test(span) && !NOT_REPO.test(span) && !OTHER_REPOS.includes(span) && (span.includes('/') || KNOWN_EXTENSIONS.test(span)))
 }
 
-// The named paths no `exists` call finds.
 const deadPaths = (text, exists) => [...new Set(namedPaths(text))].filter((name) => !exists(name))
 
 describe('deadPaths', () => {

@@ -17,7 +17,6 @@ describe('Text Anywhere\'s notes while SudokuPad is paused', { concurrency: fals
   let context, p, errors, selectedCount
 
   const read = (fn, arg) => p.evaluate(fn, arg)
-  // The notes' layer is blurred as much as SudokuPad blurs the board's own layers.
   const layerBlurred = () => read((s) => {
     const filterOf = (selector) => window.getComputedStyle(document.querySelector(selector)).filter
     return filterOf(s) !== 'none' && filterOf(s) === filterOf('.boardsvg > *')

@@ -91,7 +91,6 @@ describe('the settings button with the settings dialog off', { concurrency: fals
   })
 })
 
-// A settings step that turns off after the panel is built takes the button already showing with it.
 describe('the settings button when the settings dialog turns off later', { concurrency: false }, () => {
   let context, p
 

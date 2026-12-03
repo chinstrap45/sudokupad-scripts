@@ -229,8 +229,6 @@ function buildKinds () {
   )
   const note = (puzzle) => fc.tuple(fc.nat(NOTE_TEXTS.length - 1), cell(puzzle))
 
-  // A pen drag from cell `a` to cell `b` with the left button still down.
-  // `pick` names the env method that opens the pen and picks its color: `usePen` for the page the pen is on, `useArrowPen` for page 3.
   async function penDragStart (env, [a, b, c], pick = 'usePen') {
     const [from, to] = [await env.cellPoint(a), await env.cellPoint(b)]
     await env[pick](c)
@@ -289,7 +287,6 @@ function buildKinds () {
   async function firstNote (env, text, a) {
     return await env.noteCentre() ?? (await env.placeNote(text, a), await env.noteCentre())
   }
-  // Presses the resize handle at `handle` and drags it by `dx` x `dy`, the button still down.
   async function handleDragStart (env, handle, dx, dy) {
     await env.page.mouse.move(...handle)
     await env.page.mouse.down()
@@ -306,7 +303,6 @@ function buildKinds () {
     await env.page.mouse.click(...centre)
     return centre
   }
-  // Opens the first note for typing with a double-click, and gives its middle; null when there is no note.
   async function openFirstNote (env, text, a) {
     const centre = await firstNote(env, text, a)
     if (!centre) return null

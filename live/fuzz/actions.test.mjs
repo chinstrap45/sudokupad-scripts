@@ -12,7 +12,6 @@ import { scriptFiles } from '../../script-registry.js'
 import { libBlockNames } from '../../sync-lib.js'
 import { readFileSync } from 'node:fs'
 
-// What each real kind declares, by name.
 const KIND_SCRIPTS = Object.fromEntries(KINDS.map((k) => [k.kind, k.scripts]))
 const START_KINDS = KINDS.filter((k) => k.start).map((k) => k.kind)
 
@@ -1406,7 +1405,6 @@ describe('Color by Digit: a held button and a conflicting mark (#931)', () => {
 
 describe('a reload drawn after the settings actions (#936)', () => {
   const lists = (options, count = 300) => fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, maxCommands: 20, ...options }), { seed: 936, numRuns: count })
-  // Every action but the last of each list, with whether a reload is the very next action.
   const pairs = (drawn) => drawn.flatMap((l) => {
     const kinds = [...l.commands].map((w) => w.cmd.kind)
     return kinds.slice(0, -1).map((kind, i) => [kind, kinds[i + 1] === 'reload'])

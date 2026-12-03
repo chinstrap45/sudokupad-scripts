@@ -33,7 +33,6 @@ const PAGES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html') && f !== 
 // Comments are dropped first: a link inside one is not a link on the page.
 const read = name => fs.readFileSync(path.join(SITE_DIR, name), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
 
-// A page's <head> and one of its <meta name|property> contents.
 const headOf = name => read(name).split('</head>')[0]
 const metaOf = (head, key) => (head.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]+)"`)) || [])[1]
 const plain = html => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
@@ -172,7 +171,6 @@ test(`${REDIRECT} is the one redirect page: a meta refresh and a plain link to $
   for (const t of targets(page)) assert.doesNotMatch(t, SITE_ADDRESS, `site/${REDIRECT} links ${t} by its absolute address`)
 })
 
-// Each details page: its script's install file and the homepage heading whose entry links to it.
 const DETAIL_PAGES = [
   { page: DETAILS, script: 'pen-tool-extras', name: 'Pen Tool Extras' },
   { page: DRAW, script: 'text-anywhere', name: 'Text Anywhere' },
@@ -299,7 +297,6 @@ test(`${DETAILS} good to know names every mark others need the script to see`, (
 const ROWS = [
   ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Color by Digit', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Logic Masters Puzzle Preview', undefined], [PENPA_REDIRECT_NAME, undefined]
 ]
-// A dev script's file and the name its entry shows (the file's words, capitalised).
 const DEV_NAMES = Object.fromEntries(DEV_SCRIPTS.map(s => [s, s.slice(0, -SCRIPT_SUFFIX.length).split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')]))
 const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
 
@@ -448,7 +445,6 @@ const assertSectionsInOrder = (file, markers) => {
   assert.deepEqual(order, [...order].sort((a, b) => a - b))
 }
 
-// One row per details page: the order of its sections, the items "What it adds" lists, and the lead-in of each, checked by the loop below.
 const DETAIL_CONTENT = [
   {
     file: DETAILS,

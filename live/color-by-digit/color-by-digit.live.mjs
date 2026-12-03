@@ -15,7 +15,6 @@ const GIVEN_COUNT = [...GIVENS].filter((d) => d !== '0').length
 const ENTERED = { '0,2': '4', '0,3': '7' }
 const DIGIT_CELLS = GIVEN_COUNT + Object.keys(ENTERED).length
 
-// How far a bottom edge may overlap the footer's top.
 const FIT_SLACK_PX = 1
 // How many stand-in buttons another script's row gets in the wrap test; enough to fill a second row.
 const OTHER_BUTTONS = 8

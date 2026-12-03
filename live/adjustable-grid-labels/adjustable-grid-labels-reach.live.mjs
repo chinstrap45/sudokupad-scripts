@@ -1,6 +1,5 @@
 /* global Framework */
-// Live check that Adjustable Grid Labels sits a side's labels outside whatever the puzzle draws past the grid (#1285): a rect planted in SudokuPad's
-// overlay layer on the recorded 9x9, a redraw by `progressloaded`, a puzzle load that clears it, and no label clipped at 20%, 100% and 120%.
+// #1285.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
@@ -16,7 +15,6 @@ const browser = useBrowser()
 const placed = (p) => p.locator(LABELS).evaluateAll((texts) => texts.map((t) => [t.textContent, Math.round(Number(t.getAttribute('x')) * 1e6) / 1e6, Math.round(Number(t.getAttribute('y')) * 1e6) / 1e6]))
 // Each band's x and y, in the order the script drew them: top, bottom, left, right.
 const bands = (p) => p.locator('#adjustable-grid-labels rect').evaluateAll((rects) => rects.map((r) => [Number(r.getAttribute('x')), Number(r.getAttribute('y'))]))
-// How many labels have any of their box outside the board's own box, which clips them.
 const clipped = (p) => p.evaluate((selector) => {
   const box = Framework.app.svgRenderer.getElem().getBoundingClientRect()
   return [...document.querySelectorAll(selector)].filter((t) => { const r = t.getBoundingClientRect(); return !(r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom) }).length

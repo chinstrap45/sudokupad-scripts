@@ -1,6 +1,4 @@
 'use strict'
-// One color set for Pen Tool Extras and Text Anywhere, a store read that throws in a dialog action going on to Copy in every script with a settings dialog, the title-row click
-// handler with Clear through clearErrorLog, the row-read contract, and escapeHtml, at the `npm test` seam.
 // Blind to real SudokuPad: the Framework calls (each script's Copy wired through `runInDialog` and a blocked storage on the page),
 // rendering (the dialogs, the missing-color note) and hold-to-edit. `npm run test:live` covers them on
 // sudokupad.app: attack 79 in live/attacks-storage.live.mjs, and the settings and profiles suites of each script.

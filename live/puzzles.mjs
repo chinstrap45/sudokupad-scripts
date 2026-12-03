@@ -9,7 +9,6 @@ import { SCRIPTS } from './scripts.mjs'
 
 const SUDOKUPAD = 'https://sudokupad.app/'
 
-// A 1x1 transparent PNG.
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
 // Registers every script to run at DOMContentLoaded on every load of `p`, as Tampermonkey runs them at document-idle.

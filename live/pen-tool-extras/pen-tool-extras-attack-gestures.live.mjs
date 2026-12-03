@@ -233,7 +233,6 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
       await p.mouse.move(...middleOf(await p.locator(COLOR_BUTTON).boundingBox()))
       await p.mouse.down()
     }
-    // A full hold: the pickers show before the wait ends.
     const holdForPickers = () => holdUntil(p, COLOR_BUTTON, PICKERS, { timeout: HOLD_WAIT_MS })
 
     it('released at half the hold opens no pickers, and a full hold afterward still does', async () => {

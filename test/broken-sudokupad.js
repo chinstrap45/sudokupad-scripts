@@ -161,7 +161,6 @@ function startOnStandInPage (file, features, depthLimit = DEPTH) {
     }
   }
   vm.runInNewContext(readFileSync(file, 'utf8'), sandbox, { filename: file })
-  // The script's getApp callback, then the timers it set.
   const takeAll = (on) => {
     const now = added.filter((entry) => entry.on === on)
     added.splice(0, added.length, ...added.filter((entry) => entry.on !== on))

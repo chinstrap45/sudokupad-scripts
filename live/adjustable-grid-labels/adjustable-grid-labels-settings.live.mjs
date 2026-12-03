@@ -1,6 +1,4 @@
 /* global Framework */
-// Live check of Adjustable Grid Labels' settings dialog on the recorded 9x9: its entry, the font size, the color and Bold, Cancel, Restore defaults,
-// a malformed saved setting, and a SudokuPad with no showDialog.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'

@@ -42,12 +42,10 @@ export function runsFrom (env) {
   return runs
 }
 
-// Expressions the page evaluates, each written once: the pen marks on the board, and a note's left edge (undefined when the note is not drawn).
 const PEN_TOTAL = 'Framework.app.puzzle.cells.reduce((n, c) => n + c.pen.length, 0)'
 const noteLeft = (text) => `[...document.querySelectorAll(${JSON.stringify(TEXTS)})].find((t) => t.textContent === ${JSON.stringify(text)})?.getBoundingClientRect().left`
 const cellColored = (row, col) => `(Framework.app.puzzle.cells.find((c) => c.row === ${row} && c.col === ${col}).colours || []).length > 0`
 
-// Runs `act`, then waits for the page expression `done` to hold, read every animation frame; the time is the action's to the result's.
 async function timed (p, act, done) {
   const started = performance.now()
   await act()
@@ -57,11 +55,9 @@ async function timed (p, act, done) {
 
 const penCount = (p) => p.evaluate(PEN_TOTAL)
 const waitForPen = (p, test) => p.waitForFunction(`${PEN_TOTAL} ${test}`, null, { polling: 'raf', timeout: RESULT_WAIT_MS })
-// A step's own result: the line is in the cells (the count grew), or Undo took it out (the count is back).
 const grewPast = (n) => `> ${n}`
 const backTo = (n) => `=== ${n}`
 
-// One run on a page of its own: each step's time in ms by metric name.
 async function runOnce (browser) {
   const scripts = idleScripts()
   const context = await browser.newContext(PICTURE_CONTEXT)
@@ -120,7 +116,6 @@ async function runOnce (browser) {
   }
 }
 
-// The median seconds of each metric over `runs` runs; `log` is told each run's times.
 async function measure (browser, runs, log) {
   const all = []
   for (let i = 0; i < runs; i++) {

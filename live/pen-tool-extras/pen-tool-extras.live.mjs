@@ -180,7 +180,6 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     }
     assert.equal(rows[0][0].y < rows[1][0].y && rows[1][0].y < rows[2][0].y, true, 'top to bottom')
     for (const col of [0, 1, 2]) assert.equal(Math.abs(rows[0][col].x - rows[2][col].x) < 2, true, `column ${col} lines up`)
-    // The pen tool's own buttons are in the same arrangement.
     await closeExtrasEditorWith(p, 'Cancel')
     await openPenTool(p)
     const buttons = await p.locator('.tool-pen button[data-key]').evaluateAll((els) => els.filter((el) => el.dataset.key !== '0').map((el) => { const r = el.getBoundingClientRect(); return [el.dataset.key, Math.round(r.x), Math.round(r.y)] }))

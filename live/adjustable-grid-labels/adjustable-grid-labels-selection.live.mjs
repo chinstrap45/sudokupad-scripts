@@ -1,8 +1,4 @@
 /* global Framework */
-// Live check of Adjustable Grid Labels' selection highlight on the recorded 9x9: a band behind the labels of every row and column that holds a selected cell, on
-// every side that is on, following the selection however it changes, none with nothing selected or with the mouse alone, the normal and the Dark Page fill, the
-// highlight kept through a redraw of the labels, and the dialog's option that turns it off. Under the pen, which selects nothing, the last press instead: the
-// cell, or every cell touching the edge or corner the pen snapped the press to.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
@@ -17,7 +13,6 @@ const BAND_CLASS = 'adjustable-grid-labels-band'
 const BANDS = `#${GROUP_ID} rect.${BAND_CLASS}`
 const browser = useBrowser()
 
-// Each band's box in board units, with the side it is on read off where it sits against the grid, sorted by side.
 const bands = (p) => p.evaluate((selector) => {
   const size = Framework.app.svgRenderer.constructor.CellSize
   const { rows } = Framework.app.puzzle
@@ -30,7 +25,6 @@ const bands = (p) => p.evaluate((selector) => {
 const cellSize = (p) => p.evaluate(() => Framework.app.svgRenderer.constructor.CellSize)
 const bandsAre = (p, count) => readUntil(() => bands(p), (found) => found.length === count)
 const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
-// The columns banded on the top and bottom and the rows banded on the left and right, as cell indices, sorted; and the same read off the selection.
 const SIDES = ['bottom', 'left', 'right', 'top']
 const banded = async (p) => {
   const size = await cellSize(p)
@@ -44,7 +38,6 @@ const fromSelection = async (p, sides = SIDES) => {
   const rows = [...new Set(cells.map(([row]) => row))].sort((a, b) => a - b)
   return Object.fromEntries(SIDES.map((side) => [side, !sides.includes(side) ? [] : side === 'top' || side === 'bottom' ? cols : rows]))
 }
-// Waits until the bands are those of the selection, and returns them.
 const bandsFollowSelection = async (p, sides) => {
   let expected
   const found = await readUntil(async () => { expected = await fromSelection(p, sides); return banded(p) }, (got) => JSON.stringify(got) === JSON.stringify(expected))
@@ -192,7 +185,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await p.evaluate(() => Framework.setSetting('toolpen', true))
       await pickTool(p, 'pen')
     })
-    // The bands as `{ top, left }`, sorted, with the bottom equal to the top and the right to the left.
     const marked = async (top, left) => {
       const want = { bottom: top, left, right: left, top }
       const found = await readUntil(() => banded(p), (got) => JSON.stringify(got) === JSON.stringify(want))

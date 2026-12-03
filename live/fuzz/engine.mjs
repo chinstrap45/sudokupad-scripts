@@ -52,7 +52,6 @@ async function runList (openTarget, actions, landMs, settleMs, settledStep = -1)
     let before = await target.snapshot()
     // The step before the current one, for a rule that reads two steps (undo, then redo).
     let earlier = null
-    // The snapshot after an action, read again after a short settle when the first read finds fault and the action did not wait for the page.
     const read = async (action, now, waited) => {
       if (waited >= ACTION_SETTLE_MS || (crashSignals(now).length === 0 && ruleViolations({ now, before, action: action.cmd.kind, earlier }).length === 0)) return now
       await target.wait(ACTION_SETTLE_MS)

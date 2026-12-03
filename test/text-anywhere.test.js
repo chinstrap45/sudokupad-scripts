@@ -156,7 +156,6 @@ test('an index with no saved data is empty, and one that is not a list of keys t
   for (const saved of ['oops', { a: 1 }, [1, 2]]) assert.throws(() => readIndex(saved), /saved index/, JSON.stringify(saved))
 })
 
-// The note session over a store, with every report it makes as [message, id].
 function sessionOver (saved = {}, overrides = {}) {
   const store = { ...fakeStore(saved), ...overrides }
   const reports = []
@@ -172,7 +171,6 @@ test('note session: notes loaded for a puzzle are saved back under that puzzle',
   assert.deepEqual(reports, [])
 })
 
-// The keys a session's writes and removes touch while `run` runs, over a store holding `saved`.
 function writesDuring (saved, run) {
   const writes = []
   const store = fakeStore(saved)

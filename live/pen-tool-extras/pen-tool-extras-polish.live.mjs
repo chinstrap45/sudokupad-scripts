@@ -142,7 +142,6 @@ describe('Pen Tool Extras: the hit floor on a grid with small cells', { concurre
   let cellPx
   const SCALE = 0.5
 
-  // A point `dr` cells below, `dc` cells right of the grid corner at [row, col].
   const nearCorner = async (row, col, dr, dc) => {
     const [x, y, size] = await cellCentre(p, 0, 0)
     return [x + (col - 0.5 + dc) * size, y + (row - 0.5 + dr) * size]
