@@ -413,20 +413,12 @@ test('addedMark places the dot at the cell\'s middle, in the dot shape', () => {
 
 test('addedMark places every value it adds on its edge\'s middle, its corner or the cell\'s middle, on every cell of grids 1 to 6 columns wide', () => {
   // [row, col] from the cell's top left corner. `v` and `y` sit on a top right corner in the top row's last cell and on a bottom left corner anywhere else.
-  const offsets = {
-    h: [0.5, 1], i: [0.5, 1], j: [0.5, 1],
-    k: [1, 0.5], l: [1, 0.5], m: [1, 0.5],
-    n: [0.5, 0], o: [0.5, 0], p: [0.5, 0],
-    q: [0, 0.5], r: [0, 0.5], s: [0, 0.5],
-    t: [0, 0], w: [0, 0],
-    u: [1, 1], x: [1, 1],
-    v: [1, 0], y: [1, 0],
-    z: [0.5, 0.5]
-  }
+  const offsets = [['hij', [0.5, 1]], ['klm', [1, 0.5]], ['nop', [0.5, 0]], ['qrs', [0, 0.5]], ['tw', [0, 0]], ['ux', [1, 1]], ['vy', [1, 0]], ['z', [0.5, 0.5]]]
+    .flatMap(([values, offset]) => [...values].map((value) => [value, offset]))
   for (let cols = 1; cols <= 6; cols++) {
     for (let row = 0; row < 6; row++) {
       for (let col = 0; col < cols; col++) {
-        for (const [value, offset] of Object.entries(offsets)) {
+        for (const [value, offset] of offsets) {
           const [dr, dc] = 'vy'.includes(value) && row === 0 && col === cols - 1 ? [0, 1] : offset
           assert.deepEqual(addedMark(value, row, col, cols).point, [row + dr, col + dc], JSON.stringify({ value, row, col, cols }))
         }
