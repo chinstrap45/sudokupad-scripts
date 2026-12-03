@@ -52,6 +52,12 @@ export const ODD_EVEN = [group('1', ['1', '3', '5', '7', '9']), group('2', ['0',
 // `saved` is a value the script saves under `key`, inside a `{ v, data }` envelope where `enveloped` is set; `badKey` and `bad` are a value the script's reader refuses.
 // Per script: its file, its element ids (`button`, its tool button; `style`, the style element it adds), what shows it has started (`ready`), its control (`control`) and one representative action (`act`).
 // `ready` runs after Start Puzzle and the injection, `act` and then `control` after `ready`.
+// Color by Digit starts off on a fresh install (#1465), so a run that is about every script at work saves Cell mode before the page loads, and only
+// while no mode is saved, so a reload keeps the run's own.
+export const colorByDigitOn = (p) => p.addInitScript(() => {
+  if (window.localStorage.getItem('svencodes_ColorByDigit_ticks') === null) window.localStorage.setItem('svencodes_ColorByDigit_ticks', '{"on":true,"cell":true,"digit":false}')
+})
+
 export const SCRIPTS = [
   {
     name: 'Color by Digit',

@@ -443,7 +443,7 @@ trip from the browser to the script, and a change in it is a change in kind only
 | `pen-line-full-board` | the same drag on attack 78's board: 200 notes and a line along every row and column | the line is in the cells |
 | `undo-full-board` | a click on Undo on that board | the line is gone |
 | `note-move-200-notes` | a drag of one note by a cell, among the 200 | the note is drawn somewhere else |
-| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Color by Digit's Cell mode, pressed on first) |
+| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Color by Digit's Cell mode, saved before the page loads) |
 
 Attack 78's board and its drags are `live/crowded-board.mjs`'s, which that attack uses too, so the two measure one board. The
 drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. It leaves out the
