@@ -32,14 +32,14 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
 - **A change to what a script shows** (its panel, buttons, dialog or what it draws) updates that script's text in `site/`, in its
   reference page where it has one (`docs/<script name>.md`, as `docs/pen-tool-extras.md`) and in the README's script notes, and
   retakes its pictures, in the same PR (Chris, 2026-11-06). The picture and slideshow commands are in `docs/agents/site.md`.
-- **Shared code**: never edit inside a marked block; `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `node sync-lib.js`, as `node tag-pictures.js` is run after a picture: it rewrites each
-  marked block in the `*.user.js` and raises the version of every script it changed. `test/sync-lib.test.js` fails until you do.
-- **No feature relies on a right-button drag** (Chris, 2026-11-07): SudokuPad's Test Large Puzzle UI setting pans the board on it and no
-  script sees the moves (`docs/research/large-puzzle-ui-right-drag.md`). A right click is fine; a right-drag may only be an extra on top of
-  one, and the site teaches the right click.
+- **Shared code**: never edit inside a marked block; `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run
+  `node sync-lib.js`: it rewrites each marked block in the `*.user.js` and raises the version of every script it changed.
+  `test/sync-lib.test.js` fails until you do.
+- **No feature relies on a right-button drag** (Chris, 2026-11-07): a right click is fine, a right-drag may only be an extra on top of
+  one, and the site teaches the right click (`docs/adr/0009-no-feature-relies-on-a-right-button-drag.md`).
 - **Phones and tablets are not supported**, in any script, and never will be (Chris, 2026-11-07): `.out-of-scope/phones-and-tablets.md`.
-- **Text Anywhere's notes stay off Undo and Redo** (Chris, 2026-11-10): putting them on SudokuPad's undo stack would put them in the
-  replay, and a history interleaved with SudokuPad's must catch every Undo first, which risks digit Undo for a small gain. No ticket proposes either.
+- **Text Anywhere's notes stay off Undo and Redo** (Chris, 2026-11-10): no ticket proposes otherwise
+  (`docs/adr/0004-text-anywhere-notes-stay-off-the-undo-stack.md`).
 - **SudokuPad's own dark mode** is not supported, in any script (Chris, 2026-11-06): `.out-of-scope/sudokupad-dark-mode.md`. A
   dark page means Dark Page.
 - **A SudokuPad page is opened through the harness** (`npm run look`, or the `live/` helpers), never a hand-rolled Playwright page, because the harness is what turns the peeking mascot off (Chris, 2026-11-28; `live/README.md` § Peeking Sven). The scripts under `docs/research/` are left as they are.
@@ -75,7 +75,8 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Seam**: `npm test` (`node --test`), against each script's pure functions (`test/`), each shared module's (`lib/*.test.js`), the live harness's helper tests
   (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script has an install link on the homepage, or on `site/dev.html` when `DEV_SCRIPTS` in `script-registry.js` lists it)
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
-  covers them on sudokupad.app in headless Chromium, with the script injected after Start Puzzle by default.
+  covers them in headless Chromium on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
+  after Start Puzzle by default.
 - Before you write or debug a live test: read `live/README.md`.
 - **Concurrency**: `npm test` and `npm run test:live:files` (so `npm run test:live` too) run at most 4 test files at once (`node-test.js`, #1090), not one per core.
   `TESTS_JOBS=<k>` sets the width instead; a worker sets it only after recording the parallel job (`implement/SKILL.md` § Control). A value that is not a whole number of 1 or more stops the run with exit 2.

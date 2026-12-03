@@ -9,7 +9,7 @@ as one read-only Opus subagent with the prompt below, then puts the findings to 
 
 ## The prompt
 
-> Find user-facing behavior inconsistencies in the six SudokuPad userscripts in /home/caneff/src/sudokupad-scripts
+> Find user-facing behavior inconsistencies in the seven SudokuPad userscripts in /home/caneff/src/sudokupad-scripts
 > (read-only; change nothing, file nothing, commit nothing). Work on `main` as it is now (`git log -1` to note the sha).
 >
 > What counts: two places where a solver would expect the same rule but gets different behavior. For example:
@@ -18,7 +18,7 @@ as one read-only Opus subagent with the prompt below, then puts the findings to 
 >   what does not, what is saved and what is not, what Escape does in each state);
 > - across scripts: Text Anywhere vs Pen Tool Extras especially (both have a panel with colors and sliders, a right-click
 >   erase, an edit mode by holding a color button, a settings dialog with Copy/Paste/Restore defaults); also Color by
->   Digit, Dark Page, UI Tweaks, Auto Rules Resizer's dialogs and buttons;
+>   Digit, Dark Page, UI Tweaks, Auto Rules Resizer's and Adjustable Grid Labels' dialogs and buttons;
 > - a setting that persists per puzzle in one script and globally in another for no stated reason;
 > - a feature with a preview, fade, cursor or confirm in one script but not its twin.
 >
@@ -30,8 +30,8 @@ as one read-only Opus subagent with the prompt below, then puts the findings to 
 > Sources, in this order: the reference pages docs/*.md (they state behavior precisely: docs/shared.md for what every script
 > shares, one page per script, and the README's script notes for UI Tweaks), GLOSSARY.md for the words, site/*.html (what users are told),
 > then the scripts themselves (text-anywhere.user.js is Text Anywhere, pen-tool-extras.user.js, color-by-digit.user.js,
-> dark-page.user.js, ui-tweaks.user.js, auto-rules-resizer.user.js) to confirm each finding in code. Every finding must
-> be confirmed in code with file:line, not only from a reference page. Do not run live tests or the fuzz.
+> dark-page.user.js, ui-tweaks.user.js, auto-rules-resizer.user.js, adjustable-grid-labels.user.js) to confirm each finding in
+> code. Every finding must be confirmed in code with file:line, not only from a reference page. Do not run live tests or the fuzz.
 >
 > Report, as your final message only (no file): a numbered list of every confirmed inconsistency, best first, with no cap. Each item: one line saying
 > the inconsistency in plain words as a solver would meet it; the two behaviors with file:line for each; and a one-line

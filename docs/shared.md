@@ -11,9 +11,11 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   opens the script's dialog (`addSettingsEntry` of `lib/settings-dialog.js`). The entry and the dialog run under one feature of
   the guard, so a SudokuPad without what they need leaves the entry out.
 - **Drafts**: while a dialog is open, an edit changes the draft only. Save writes every draft, and Cancel drops them. A Restore
-  defaults press and a Paste settings also fill the draft. A slider in a pen panel is no draft: it saves at once. Dark Page alone
-  shows its draft on the page while the dialog is open, because a page color can only be judged on the page; Cancel or Escape
-  puts the saved color back. Every other dialog changes nothing on the page until Save.
+  defaults press and a Paste settings also fill the draft. A slider in a pen panel is no draft: it saves at once. Two dialogs
+  show their draft on the page while open: Dark Page, because a page color can only be judged on the page, and Adjustable Grid
+  Labels, on its labels and selection highlight, because the labels follow the Size slider as it is dragged (Chris, 2026-11-28)
+  and the dialog's other settings follow the same rule. Cancel or Escape draws the saved look again. Every other dialog changes
+  nothing on the page until Save.
 - **Restore defaults**, in the dialog's button row, sets the draft of every setting back to its default and saves nothing: Save or
   Cancel decides. What it leaves is each script's own: Auto Rules Resizer's
   saved sizings, its dialog only emptying the two limit boxes. An extra button of a dialog, such as Reset puzzle
@@ -72,8 +74,9 @@ The guard is `lib/sudokupad.js`.
 
 ## Saved values
 
-- **Versioned values**: Color by Digit's profiles, Auto Rules Resizer's two limits and sizings, and Text Anywhere's notes are
-  saved as `{ v, data }`. A value saved before that is version 0, and a version above the script's own is unreadable.
+- **Versioned values**: Color by Digit's profiles, Auto Rules Resizer's two limits and sizings, Text Anywhere's notes, and
+  Adjustable Grid Labels' settings, picked r1c1 cells and labelled ranges are saved as `{ v, data }`. A value saved before that
+  is version 0, and a version above the script's own is unreadable.
 - **An unreadable value** is one its script's reader refuses (`lib/store.js`), as a later version's shape would be after a
   downgrade. The script goes on with its defaults, and the value as it was is copied under the same key with `_unreadable` added
   (`_unreadable2` and on for a second, different one) before any save can write over it. A kept copy is never replaced.
