@@ -87,3 +87,7 @@ Read from `tool-letter.js`, `framework.js` and `script.js` of v0.616.0. The save
   Alt from leaving the window is not it either.
 - A temp switch still on when the window loses focus stays on: the letter tool has no blur handler, so the pad shows letters
   after an Alt+Tab until the next keyup unswitches it.
+
+`ui-tweaks.user.js` (#1419) records `prevMode` itself, undoes a temporary switch on a window blur, and reads a saved
+`"undefined"` as off at startup, all under its "Tab never switches to letters" option; `live/ui-tweaks/ui-tweaks-letters.live.mjs`
+runs each on the recording.

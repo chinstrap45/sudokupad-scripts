@@ -130,7 +130,7 @@ describe('the Tab binding is not found', () => {
       assert.deepEqual(handlers, ['/', 'fn'])
       assert.equal(warnings.filter((w) => WARNING.test(w)).length, 1, JSON.stringify(warnings))
       await p.locator(UI_TWEAKS_BAR).waitFor({ state: 'attached' })
-      assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: Tab key is off because SudokuPad changed\.Report/)
+      assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: letter keys is off because SudokuPad changed\.Report/)
     } finally {
       await context.close()
     }
@@ -159,12 +159,12 @@ describe('SudokuPad has no ToolLetter.tool.keyHandlers', { concurrency: false },
 
   it('one console warning names the feature', async () => {
     assert.equal(await settle(async () => warned.length, 1), 1, warned.join('\n'))
-    assert.equal(warned[0], 'ui-tweaks: Tab key skipped because SudokuPad has no ToolLetter.tool.keyHandlers')
+    assert.equal(warned[0], 'ui-tweaks: letter keys skipped because SudokuPad has no ToolLetter.tool.keyHandlers')
   })
 
   it('the bar names the feature with a Report link, and goes when dismissed', async () => {
     const bar = p.locator(UI_TWEAKS_BAR)
-    assert.match(await bar.textContent(), /^UI Tweaks: Tab key is off because SudokuPad changed\.Report/)
+    assert.match(await bar.textContent(), /^UI Tweaks: letter keys is off because SudokuPad changed\.Report/)
     assert.match(await bar.locator('a').getAttribute('href'), /^https:\/\/github\.com\/chinstrap45\/sudokupad-scripts\/issues\/new\?title=/)
     await bar.locator('button[aria-label="Dismiss"]').click()
     assert.equal(await bar.count(), 0)
@@ -231,11 +231,11 @@ describe('SudokuPad loses Framework.app.tools after startup', { concurrency: fal
   after(async () => { await context.close() })
 
   // SudokuPad's own keydown handler throws on the missing tools too, so page errors say nothing here; the bar is the script's guard catching its own.
-  it('a held Tab turns the Tab option off and the bar says so', async () => {
+  it('a held Tab turns the letter keys off and the bar says so', async () => {
     await p.keyboard.down('Tab')
     await p.keyboard.down('Tab')
     await p.keyboard.up('Tab')
     await p.locator(UI_TWEAKS_BAR).waitFor({ state: 'attached' })
-    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: Tab key is off because SudokuPad changed\.Report/)
+    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: letter keys is off because SudokuPad changed\.Report/)
   })
 })
