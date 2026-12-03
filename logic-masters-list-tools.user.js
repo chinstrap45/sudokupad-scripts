@@ -222,9 +222,12 @@
       if (menu.hidden && running === 0) fillMenu(menu)
       show(menu.hidden)
     })
-    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) })
-    // On the way down, so a page handler that stops the click does not keep the menu open.
-    document.addEventListener('click', (event) => { if (!corner.contains(event.target)) show(false) }, true)
+    // Both on the way down, so a page handler that stops the event does not keep the menu open.
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) }, true)
+    document.addEventListener('click', (event) => {
+      // The corner is as wide as the open menu, so the empty strip beside its button is the corner itself.
+      if (event.target === corner || !corner.contains(event.target)) show(false)
+    }, true)
     corner.append(menu, button)
     document.body.append(corner)
     return corner

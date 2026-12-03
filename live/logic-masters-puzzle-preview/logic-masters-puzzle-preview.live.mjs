@@ -148,12 +148,42 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
       Array.from({ length: LINK_COUNT }, (_, i) => `Preview of Puzzle ${i + 1}`))
   })
 
+  it('stored pictures over 600 are trimmed after a page load, the least recently used first', async () => {
+    // No puzzle page answers, so the script stores no picture of its own.
+    const { page } = await session(join(dir, 'prune-profile'), { hangPages: Array.from({ length: LINK_COUNT }, (_, i) => String(i + 1)) })
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const open = window.indexedDB.open('lm-puzzle-preview', 1)
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const tx = open.result.transaction('images', 'readwrite')
+        for (let i = 0; i < 603; i++) tx.objectStore('images').put({ blob: new Blob(), used: 1000 - i }, `image${i}`) // image602 is the oldest
+        tx.oncomplete = () => { open.result.close(); resolve() }
+        tx.onerror = () => reject(tx.error)
+      }
+    }))
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    const stored = () => page.evaluate(() => new Promise((resolve, reject) => {
+      const open = window.indexedDB.open('lm-puzzle-preview', 1)
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const keys = open.result.transaction('images').objectStore('images').getAllKeys()
+        keys.onsuccess = () => { open.result.close(); resolve(keys.result) }
+        keys.onerror = () => reject(keys.error)
+      }
+    }))
+    const deadline = Date.now() + 20000 // the script trims 5 s after the load
+    let keys = await stored()
+    while (keys.length === 603 && Date.now() < deadline) { await sleep(100); keys = await stored() }
+    assert.deepEqual(keys.sort(), Array.from({ length: 600 }, (_, i) => `image${i}`).sort())
+  })
+
   it('a puzzle page that never answers ends as No preview, and the queue goes on', async () => {
     const { page } = await session(join(dir, 'hang-profile'), { hangPages: ['5'] })
     await waitForShown(page, LINK_COUNT - 1, 120000)
     await waitForLabels(page, 'No preview', 1, 5000)
     const color = await page.$$eval('.puzzle-preview div', (labels) => window.getComputedStyle(labels.find((d) => d.textContent === 'No preview')).color)
     assert.equal(color, 'rgb(102, 102, 102)') // #666
+    assert.deepEqual(await page.$$eval('.puzzle-preview', (boxes) => boxes.filter((b) => b.textContent === 'No preview').map((b) => b.querySelector('img').getAttribute('alt'))), [''])
     assert.equal(await page.$$eval('.puzzle-preview div', (labels) => labels.filter((d) => d.textContent === 'Loading...').length), 0)
   })
 

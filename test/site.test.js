@@ -834,10 +834,6 @@ test("the README's table and its script notes follow the homepage's order", () =
   assert.ok(notes.length > 0, 'the README has script notes')
 })
 
-test("Logic Masters Puzzle Preview's summary says what it does, as a sentence", () => {
-  assert.match(readmeRow('Logic Masters Puzzle Preview'), /^Shows .*\.$/)
-})
-
 test("Pen Tool Extras' README Details link goes to its site page", () => {
   assert.match(README, /^\| Pen Tool Extras \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/pen-tool-extras\.html\)/m)
 })

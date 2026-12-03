@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { headerField } = require('../userscript-header.js')
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'logic-masters-puzzle-preview.user.js'), 'utf8')
 const header = SOURCE.slice(0, SOURCE.indexOf('// ==/UserScript=='))
@@ -27,7 +28,7 @@ test('the preview does not run on a puzzle page', () => {
 })
 
 test('the header links the home page and the issues as support, and claims no license', () => {
-  assert.deepEqual(patterns('homepageURL'), ['https://chinstrap45.github.io/sudokupad-scripts/'])
-  assert.deepEqual(patterns('supportURL'), ['https://github.com/chinstrap45/sudokupad-scripts/issues'])
-  assert.deepEqual(patterns('license'), []) // juggler, who wrote the first version, gave none
+  assert.equal(headerField(header, 'homepageURL'), 'https://chinstrap45.github.io/sudokupad-scripts/')
+  assert.equal(headerField(header, 'supportURL'), 'https://github.com/chinstrap45/sudokupad-scripts/issues')
+  assert.throws(() => headerField(header, 'license'), /has no @license header/) // juggler, who wrote the first version, gave none
 })

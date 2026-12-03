@@ -2,38 +2,44 @@
 // Puzzle Preview's pure functions. Nothing here makes a request: every job, lookup and pause is the test's own.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { runQueue, currentAddress, pruneImages, MAX_IMAGES } = require('../logic-masters-puzzle-preview.user.js')
+const { setImmediate: nextTurn } = require('node:timers/promises')
+const { runQueue, currentAddress, imagesToDrop } = require('../logic-masters-puzzle-preview.user.js')
 
-// Runs a queue holding one job per `[name, rank, status]` until it is empty, with a sleep that only records its length.
+// Runs a queue holding one job per `[name, rank, status]` until it is empty. `log` holds each request, its answer a turn later, and each
+// pause's length, in the order they happened; no pause is waited out.
 async function drain (jobs) {
   const asked = []
-  const pauses = []
+  const log = []
   const outcomes = {}
   const queue = { waiting: [], running: false, busyInARow: 0, stopped: false }
   for (const [name, rank, status] of jobs) {
     queue.waiting.push({
       rank,
-      job: async () => { asked.push(name); return { status } },
+      job: async () => {
+        asked.push(name)
+        log.push(`ask ${name}`)
+        await nextTurn()
+        log.push(`answer ${name}`)
+        return { status }
+      },
       resolve: (response) => { outcomes[name] = response.status },
       reject: (error) => { outcomes[name] = error.message }
     })
   }
-  await runQueue(queue, async (ms) => { pauses.push(ms) })
-  return { asked, pauses, outcomes, queue }
+  await runQueue(queue, async (ms) => { log.push(ms) })
+  return { asked, log, outcomes, queue }
 }
 
 test('the queue asks one at a time, lowest rank first, with a 200 ms gap before each and after the last', async () => {
-  const { asked, pauses, queue } = await drain([['c', 20, 200], ['a', 0, 200], ['b', 10, 200]])
-  assert.deepEqual(asked, ['a', 'b', 'c'])
-  assert.deepEqual(pauses, [200, 200, 200, 200])
+  const { log, queue } = await drain([['c', 20, 200], ['a', 0, 200], ['b', 10, 200]])
+  assert.deepEqual(log, [200, 'ask a', 'answer a', 200, 'ask b', 'answer b', 200, 'ask c', 'answer c', 200])
   assert.equal(queue.running, false)
 })
 
 test('a 429 fails its own lookup and pauses 30 s, and the next lookup is still made', async () => {
-  const { asked, pauses, outcomes } = await drain([['a', 0, 429], ['b', 1, 200]])
-  assert.deepEqual(asked, ['a', 'b'])
+  const { log, outcomes } = await drain([['a', 0, 429], ['b', 1, 200]])
   assert.deepEqual(outcomes, { a: 'server busy', b: 200 })
-  assert.deepEqual(pauses, [200, 30000, 200])
+  assert.deepEqual(log, [200, 'ask a', 'answer a', 30000, 'ask b', 'answer b', 200])
 })
 
 test('an answer that is not busy starts the busy count again', async () => {
@@ -95,15 +101,11 @@ test('a lookup that throws with nothing saved passes the error on', async () => 
 // `count` cache entries as [key, used], in an order that is not their age: image0 is the oldest.
 const entries = (count) => Array.from({ length: count }, (_, i) => [`image${i}`, 1000 + i]).reverse()
 
-test('the image cache holds 600', () => {
-  assert.equal(MAX_IMAGES, 600)
+test('under the limit, or at it, no image is to drop', () => {
+  assert.deepEqual(imagesToDrop(entries(599), 600), [])
+  assert.deepEqual(imagesToDrop(entries(600), 600), [])
 })
 
-test('a cache under 600 images, or at 600, drops none', () => {
-  assert.deepEqual(pruneImages(entries(599), 600), [])
-  assert.deepEqual(pruneImages(entries(600), 600), [])
-})
-
-test('a cache over 600 images drops the least recently used down to 600', () => {
-  assert.deepEqual(pruneImages(entries(603), 600), ['image0', 'image1', 'image2'])
+test('over the limit, the least recently used images are to drop', () => {
+  assert.deepEqual(imagesToDrop(entries(603), 600), ['image0', 'image1', 'image2'])
 })

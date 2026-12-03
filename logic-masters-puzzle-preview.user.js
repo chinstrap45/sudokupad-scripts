@@ -74,7 +74,6 @@
   }
 
   // ---- freshness ----
-  // The saved image address of a puzzle page while it is fresh, else the one `lookUp` finds, which `save` keeps.
   async function currentAddress (saved, lookUp, save) {
     const ttl = saved && saved.src ? PAGE_TTL : MISS_TTL
     if (saved && Date.now() - saved.checked < ttl) return saved.src
@@ -90,14 +89,14 @@
   }
 
   // ---- pruning ----
-  // The keys to drop from `entries`, [key, used] pairs, so that no more than `limit` stay: the least recently used.
-  function pruneImages (entries, limit) {
+  // `entries` are [image address, time last used] pairs.
+  function imagesToDrop (entries, limit) {
     const oldestFirst = [...entries].sort((a, b) => a[1] - b[1])
     return oldestFirst.slice(0, Math.max(0, entries.length - limit)).map(([key]) => key)
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { runQueue, currentAddress, pruneImages, MAX_IMAGES }
+    module.exports = { runQueue, currentAddress, imagesToDrop }
   }
   if (typeof document === 'undefined') return
 
@@ -139,7 +138,7 @@
   }
 
   // Drop the least recently used images once there are more than MAX_IMAGES.
-  async function trimImageCache () {
+  async function pruneImages () {
     const db = await dbReady
     if (!db) return
     const store = db.transaction('images', 'readwrite').objectStore('images')
@@ -151,7 +150,7 @@
         cursor.continue()
         return
       }
-      for (const key of pruneImages(entries, MAX_IMAGES)) store.delete(key)
+      for (const key of imagesToDrop(entries, MAX_IMAGES)) store.delete(key)
     }
   }
 
@@ -208,10 +207,6 @@
   }
 
   // ---- the preview box ----
-  function showFailure (label, text) {
-    label.textContent = text
-  }
-
   function insertPreview (link) {
     const parent = link.parentElement
     if (!parent || parent.querySelector('.puzzle-preview')) return null
@@ -226,12 +221,13 @@
 
     const img = document.createElement('img')
     img.decoding = 'async'
+    img.alt = '' // until it loads, the label says what there is to say
     img.style.cssText = 'max-width: 100px; height: auto; display: block; border-radius: 2px;'
     img.onload = () => {
       img.alt = `Preview of ${link.textContent.trim()}` // only once loaded: Chromium draws the alt text of a picture that has not
       label.remove()
     }
-    img.onerror = () => showFailure(label, 'No preview')
+    img.onerror = () => { label.textContent = 'No preview' }
 
     box.append(label, img)
     parent.insertBefore(box, parent.firstChild)
@@ -250,7 +246,7 @@
       preview.img.src = await imageUrlFor(src, rank)
     } catch (error) {
       // No direct load of the address: it would skip the queue, the gap and the pause after a 503, and ask the busy server again.
-      showFailure(preview.label, error instanceof BusyError ? 'Busy, try later' : 'No preview')
+      preview.label.textContent = error instanceof BusyError ? 'Busy, try later' : 'No preview'
     }
   }
 
@@ -290,7 +286,7 @@
         }
       }
     }).observe(document.body, { childList: true, subtree: true })
-    setTimeout(trimImageCache, PRUNE_DELAY_MS)
+    setTimeout(pruneImages, PRUNE_DELAY_MS)
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init)
