@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { startScript } = require('./unit-start.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
-const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readSaved, earlyColor, LOCAL_DATA_KEY, DATA_KEY, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, PAGE_COLOR_VAR } = require('../dark-page.user.js')
+const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, PAGE_COLOR_VAR } = require('../dark-page.user.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 
@@ -30,11 +30,11 @@ test('the page background is the color given', () => {
   assert.match(given, /^body:has\(#svgrenderer\) \{ background-color: #336699 !important;/)
 })
 
-test('readSaved reads the saved color through the Framework, and lets a Framework it cannot read throw', () => {
-  assert.equal(readSaved({ getData: (key) => (key === DATA_KEY ? '#ABCDEF' : null) }), '#abcdef')
-  assert.equal(readSaved({ getData: () => null }), DEFAULT_COLOR)
-  assert.throws(() => readSaved({}), TypeError)
-  assert.throws(() => readSaved({ getData: () => { throw new Error('storage blocked') } }), /storage blocked/)
+test('readPageColor reads the saved color through the Framework, and lets a Framework it cannot read throw', () => {
+  assert.equal(readPageColor({ getData: (key) => (key === DATA_KEY ? '#ABCDEF' : null) }), '#abcdef')
+  assert.equal(readPageColor({ getData: () => null }), DEFAULT_COLOR)
+  assert.throws(() => readPageColor({}), TypeError)
+  assert.throws(() => readPageColor({ getData: () => { throw new Error('storage blocked') } }), /storage blocked/)
 })
 
 test('earlyColor reads the saved color straight from localStorage, where Framework has put it, and lets blocked storage throw', () => {
@@ -137,13 +137,13 @@ test('the buttons go dark on #747474 and darker, and stay light from #757575 up 
 })
 
 test('the page color row reads a saved #rrggbb string as lowercase and refuses anything else, for the saved reader and the paste reader alike', () => {
-  const readSavedAs = (data) => readSaved({ getData: () => data })
+  const readPageColorAs = (data) => readPageColor({ getData: () => data })
   const earlyAs = (data) => earlyColor({ getItem: () => data })
-  assert.equal(readSavedAs('#ABCDEF'), '#abcdef')
+  assert.equal(readPageColorAs('#ABCDEF'), '#abcdef')
   assert.equal(READERS[DATA_KEY]('#ABCDEF'), '#abcdef')
   for (const bad of [null, undefined, '', 'red', '#fff', '#12345g', 5, {}, ['#000000']]) {
     assert.equal(READERS[DATA_KEY](bad), undefined, `paste ${String(bad)}`)
-    assert.equal(readSavedAs(bad), DEFAULT_COLOR, `saved ${String(bad)}`)
+    assert.equal(readPageColorAs(bad), DEFAULT_COLOR, `saved ${String(bad)}`)
     assert.equal(earlyAs(bad), null, `early ${String(bad)}`)
   }
 })
