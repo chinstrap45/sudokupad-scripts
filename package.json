@@ -14,7 +14,8 @@
     "look": "node live/look.mjs",
     "watch:live": "node live/watch.mjs",
     "test:tampermonkey": "node --test --test-timeout=1200000 --test-concurrency=1 \"live/**/*.tampermonkey.mjs\"",
-    "lint": "standard"
+    "lint": "standard && npm run typecheck",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "engines": {
     "node": ">=24"
@@ -23,7 +24,8 @@
     "acorn": "^8.19.0",
     "fast-check": "^4.10.2",
     "playwright": "^1.64.1",
-    "standard": "^17.1.2"
+    "standard": "^17.1.2",
+    "typescript": "7.0.2"
   },
   "standard": {
     "//": "Framework is the global SudokuPad gives a userscript, and ToolLetter the one its letter tool declares. docs/research/ holds frozen scratch scripts from closed investigations; the gate never reads them.",

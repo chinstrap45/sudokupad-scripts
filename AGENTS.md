@@ -34,7 +34,8 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
   retakes its pictures, in the same PR (Chris, 2026-11-06). The picture and slideshow commands are in `docs/agents/site.md`.
 - **Shared code**: never edit inside a marked block; `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run
   `node sync-lib.js`: it rewrites each marked block in the `*.user.js` and raises the version of every script it changed.
-  `test/sync-lib.test.js` fails until you do.
+  `test/sync-lib.test.js` fails until you do. A `lib/` function's parameters carry JSDoc types; the types modules share are in
+  `types/lib.d.ts`.
 - **No feature relies on a right-button drag** (Chris, 2026-11-07): a right click is fine, a right-drag may only be an extra on top of
   one, and the site teaches the right click (`docs/adr/0009-no-feature-relies-on-a-right-button-drag.md`).
 - **Phones and tablets are not supported**, in any script, and never will be (Chris, 2026-11-07): `.out-of-scope/phones-and-tablets.md`.
@@ -99,5 +100,6 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - A PR names as owed only what `live/README.md` § The Tampermonkey test says the test does not cover. `crackingthecryptic.com` only redirects to
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 
-`npm run lint` (StandardJS, excluding `docs/research/`) runs after the tests in `land.testcmd` and in CI: run it before you hand
-off a change.
+`npm run lint` (StandardJS, excluding `docs/research/`, then `npm run typecheck`, #1408: `tsc` with `checkJs` over `lib/` and
+`types/`, from the pinned `typescript` that `npm ci` installs) runs after the tests in `land.testcmd` and in CI: run it before you
+hand off a change.
