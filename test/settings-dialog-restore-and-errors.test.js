@@ -64,7 +64,7 @@ test('Restore defaults changes only the draft, so Cancel undoes it and Save appl
 })
 
 test('a refused Save keeps the dialog open with an error in the status line, which the next edit clears and Reset puzzle size does not', () => {
-  const save = () => rulesResizer.limitFromBox('50', 'maxHeight')
+  const save = () => rulesResizer.limitFromBox('50', rulesResizer.LIMITS.find(({ name }) => name === 'maxHeight'))
   const dialog = fakeDialog({ save, restore () {} })
   dialog.press('Save')
   assert.equal(dialog.closed(), 0)
