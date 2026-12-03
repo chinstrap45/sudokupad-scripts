@@ -141,10 +141,19 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.deepEqual(hits.requested.filter((path) => /zeigen\.php/.test(path) && !/^\/Raetselportal\/Raetsel\/zeigen\.php\?id=\d+$/.test(path)), [])
   })
 
+  it("each preview picture's alt text names its link's puzzle", async () => {
+    const { page } = await session(join(dir, 'alt-profile'))
+    await waitForShown(page, LINK_COUNT, 120000)
+    assert.deepEqual(await page.$$eval('.puzzle-preview img', (imgs) => imgs.map((img) => img.alt)),
+      Array.from({ length: LINK_COUNT }, (_, i) => `Preview of Puzzle ${i + 1}`))
+  })
+
   it('a puzzle page that never answers ends as No preview, and the queue goes on', async () => {
     const { page } = await session(join(dir, 'hang-profile'), { hangPages: ['5'] })
     await waitForShown(page, LINK_COUNT - 1, 120000)
     await waitForLabels(page, 'No preview', 1, 5000)
+    const color = await page.$$eval('.puzzle-preview div', (labels) => window.getComputedStyle(labels.find((d) => d.textContent === 'No preview')).color)
+    assert.equal(color, 'rgb(102, 102, 102)') // #666
     assert.equal(await page.$$eval('.puzzle-preview div', (labels) => labels.filter((d) => d.textContent === 'Loading...').length), 0)
   })
 
