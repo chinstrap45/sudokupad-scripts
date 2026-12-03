@@ -19,7 +19,7 @@ const LOADING_DELAY_MS = 100 // each answer is held this long, so the Loading...
 const ANSWER_MS = 300 // long enough that two requests in flight would overlap
 const QUIET_MS = 2000 // "nothing more is fetched" window
 const REQUEST_GAP_MS = 200 // the script's REQUEST_GAP_MS: from the end of one request to the start of the next
-const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause so a run takes seconds; the script's own value is asserted below
+const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause so a run takes seconds; the module-level assert on PAUSE_LINE pins the script's own value
 const CLOCK_SLACK_MS = 30 // a response takes a few ms to reach the page, which the gap is measured from on the script's side
 const HOLD_WRITE_MS = 3000 // how long a held cache write stays uncommitted
 const BUSY_TEXT = 'Busy, try later'
@@ -127,11 +127,6 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   before(() => { dir = mkdtempSync(join(tmpdir(), 'lm-preview-')) })
   afterEach(async () => { await Promise.all(open.splice(0).map((context) => context.close())) })
   after(() => { rmSync(dir, { recursive: true, force: true }) })
-
-  it('the script names a 30 s pause after a busy answer and a 200 ms gap between requests', () => {
-    assert.ok(SOURCE.includes(PAUSE_LINE), `${PAUSE_LINE} is not in the script`)
-    assert.ok(SOURCE.includes(`const REQUEST_GAP_MS = ${REQUEST_GAP_MS}`), 'REQUEST_GAP_MS is not 200 in the script')
-  })
 
   it("the portal menu's zeigen.php links get no box and are not fetched", async () => {
     const { page, hits } = await session(join(dir, 'menu-profile'))

@@ -173,7 +173,7 @@ returns with the dialog at rest) test the harness itself, not a script, and are 
 ## The predefined attacks
 
 Every top-level attack suite is `live/attacks-*.live.mjs`, and each attack number belongs to one of them (`test/live-homes.test.mjs` checks both).
-`live/attacks-sudokupad.live.mjs` (attacks 49-56, things a player does to SudokuPad) and `live/attacks-script-clash.live.mjs`
+`live/attacks-sudokupad.live.mjs` (attacks 49-54 and 56, things a player does to SudokuPad) and `live/attacks-script-clash.live.mjs`
 (attacks 57-61, scripts set against each other) are the fixed "try to break it" tests of #590, `live/attacks-replay.live.mjs` is attack 65 (SudokuPad's replay tool),
 and the rest of `live/attacks-*.live.mjs` are #628's: every SudokuPad script on one page
 (`live/all-scripts.mjs`), each test named for its attack number, checking the crash signals (a skip line, a page error, a console

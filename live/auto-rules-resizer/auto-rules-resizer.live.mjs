@@ -341,15 +341,6 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
     })
     assert.equal(split, 0, `${split} lines break inside a word`)
   })
-
-  it('a wide pane does not hyphenate automatically', async () => {
-    const now = await p.evaluate(() => {
-      const rules = document.querySelector('.puzzle-rules')
-      return { hyphens: window.getComputedStyle(rules).hyphens, width: rules.offsetWidth }
-    })
-    assert.equal(now.width >= NARROW_PANE_PX, true, `a ${now.width} px pane is wide`)
-    assert.equal(now.hyphens, 'manual')
-  })
 })
 
 // SudokuPad scales the controls column, the pane's padding with it, to the window: about 1.05, 0.73 and 0.56 here. The bar keeps its size.

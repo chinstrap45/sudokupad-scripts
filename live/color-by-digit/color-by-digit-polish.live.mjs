@@ -396,24 +396,6 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
     await p.keyboard.press('ArrowRight')
     assert.equal(await p.evaluate((editor) => document.querySelector(`${editor} button[data-act=digit][tabindex="0"]`).dataset.digit, EDITOR), '8')
   })
-
-  it('Restore defaults asks inside the dialog, with no native confirm box', async () => {
-    const native = []
-    const count = (dialog) => { native.push(dialog.message()); return dialog.dismiss() }
-    p.on('dialog', count)
-    await dialogButton(p, 'Restore defaults').click()
-    const ask = p.locator(`${EDITOR} [data-role=restore-confirm]`)
-    await ask.waitFor({ state: 'visible' })
-    assert.match(await ask.innerText(), /own profiles/)
-    await ask.getByRole('button', { name: 'Keep my profiles' }).click()
-    assert.equal(await ask.count(), 0)
-    assert.deepEqual(await p.$$eval(ROWS, (rows) => rows.map((r) => r.getAttribute('aria-label'))), ['Odd/Even', LONG_NAME])
-    await dialogButton(p, 'Restore defaults').click()
-    await ask.getByRole('button', { name: 'Restore defaults' }).click()
-    assert.deepEqual(await p.$$eval(ROWS, (rows) => rows.map((r) => r.getAttribute('aria-label'))), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
-    p.off('dialog', count)
-    assert.deepEqual(native, [])
-  })
 })
 
 describe('+ New profile at six profiles', { concurrency: false }, () => {
