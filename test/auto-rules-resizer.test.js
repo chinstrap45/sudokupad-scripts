@@ -100,7 +100,8 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
   const font = () => parseFloat(style.fontSize) || 17.6
   const width = () => parseFloat(style.width) || 480
   const top = () => parseFloat(style.paddingTop) || parseFloat(style.borderTop) || 16
-  const scrollHeight = () => Math.ceil((chars * font() * 0.5) / (width() - 32)) * font() * 1.2 + top() + 16
+  const bottom = () => parseFloat(style.paddingBottom) || parseFloat(style.borderBottom) || 16
+  const scrollHeight = () => Math.ceil((chars * font() * 0.5) / (width() - 32)) * font() * 1.2 + top() + bottom()
   const height = () => Math.min(parseFloat(style.maxHeight) || 224, scrollHeight())
   const rules = {
     style,
@@ -122,7 +123,7 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
     getBoundingClientRect: () => ({ top: 240 + moved(), right: 1000 + movedX() + Math.max(width() * scale, buttonsPx), bottom: VIEWPORT.height - pageSpare + (height() - ownHeight) * scale + moved() })
   }
   const fit = (opts = {}) => fitRulesPane({
-    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, fontOffsetPx: 0, box: noRulesDrag(), ...opts
+    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), ...opts
   })
   return { rules, container, controls, fit, height }
 }
@@ -421,6 +422,19 @@ test('fitRulesPane: in a column SudokuPad scaled down the top padding grows unti
   fit({ topClear: 17 })
   assert.equal(rules.scrollHeight <= rules.clientHeight, true, `${rules.scrollHeight} px of rules in a pane of ${rules.clientHeight} px`)
   assert.equal(rules.style.overflowY, 'auto')
+})
+
+test('fitRulesPane: in a column SudokuPad scaled down the bottom padding grows until the last line ends above bottomClear, and the text is fitted with it', () => {
+  const borderBottom = (scale) => {
+    const { rules, fit } = fakePane(140, scale)
+    fit({ bottomClear: 16 })
+    return rules.style.borderBottom
+  }
+  assert.equal(borderBottom(0.5), '32px solid transparent', '32 css px are 16 px on the page')
+  assert.equal(borderBottom(1.25), '16px solid transparent', 'SudokuPad\'s own 16 css px are 20 px on the page already')
+  const { rules, fit } = fakePane(700, 0.5)
+  fit({ bottomClear: 16 })
+  assert.equal(rules.scrollHeight <= rules.clientHeight, true, `${rules.scrollHeight} px of rules in a pane of ${rules.clientHeight} px`)
 })
 
 test('fitRulesPane: a pane SudokuPad does not show (a puzzle with no rules) gets the fit and the drag taken off', () => {

@@ -496,9 +496,9 @@
   // and returns the font offset and the drag it applied. The spare height is what the controls column, as SudokuPad laid it out, has above it
   // down to `pageTop` and below it to the window's bottom: a taller pane lifts the column by what would run off the window.
   // Without `useSpare` (the refit is off, so SudokuPad would measure the taller pane) the pane keeps its room. `limits` cap the automatic fit, never a drag.
-  // The rules' first line starts at least `topClear` visual px below the pane's top. Returns null when the pane is not shown, with the fit taken off, or has no
-  // room yet, with the last fit put back.
-  function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, topClear, fontOffsetPx, box, limits = noLimits(), readable }) {
+  // The rules' first line starts at least `topClear` visual px below the pane's top, and the last ends at least `bottomClear` above its bottom. Returns null when the
+  // pane is not shown, with the fit taken off, or has no room yet, with the last fit put back.
+  function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, topClear, bottomClear, fontOffsetPx, box, limits = noLimits(), readable }) {
     const before = FIT_STYLES.map((k) => rules.style[k])
     const movedBefore = controls.style.translate
     // Measure the pane as SudokuPad laid it out: the container wraps the pane, so a room read under the last
@@ -514,8 +514,9 @@
     const column = controls.getBoundingClientRect()
     const scale = home.width / natural
     const ownPx = parseFloat(getStyle(rules).fontSize)
-    // SudokuPad scales its padding with the column, and the font bar that sits in it is not scaled.
-    const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), topClear / scale), Bottom: parseFloat(getStyle(rules).paddingBottom) }
+    // SudokuPad scales its padding with the column, and the font bar and the corners that sit in it are not scaled.
+    // Whole css px: the padding becomes a border, whose width the browser rounds down.
+    const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) }
     const visualRoom = rulesRoom({
       rulesTop: home.top,
       containerBottom: container.getBoundingClientRect().bottom,
@@ -534,7 +535,9 @@
     // SudokuPad caps the pane at 14rem: the fit may use the whole room, never less than SudokuPad gives, and a
     // max auto height holds the pane itself.
     const paneMax = Math.max(room, parseFloat(getStyle(rules).maxHeight) || 0)
-    rules.style.paddingTop = `${padding.Top}px` // before the search, which measures the text with it
+    // Before the search, which measures the text with them.
+    rules.style.paddingTop = `${padding.Top}px`
+    rules.style.paddingBottom = `${padding.Bottom}px`
     rules.style.maxHeight = `${limits.maxHeight === null ? paneMax : Math.min(paneMax, limits.maxHeight)}px`
     const fitsAt = (width, font) => {
       setPaneWidth(rules, width, natural)
@@ -1542,7 +1545,7 @@
   const CORNER_CLASS = `${CLASS_PREFIX}corner`
   const SHOWN_CLASS = `${CLASS_PREFIX}shown`
   const DRAG_CLASS = `${CLASS_PREFIX}dragging`
-  // SudokuPad's rules pane pads its text by 16px, scaled with the controls column: a corner this size sits in the padding of a column at full scale, and so does the font bar's height.
+  // SudokuPad's rules pane pads its text by 16px, scaled with the controls column: the fit keeps the top and bottom at least this wide, so a corner this size and the font bar sit in them.
   const PANE_PADDING_PX = 16
   const FONT_BAR_GAP_PX = 1 // between the font bar and the rules' first line
   const CORNER_PX = PANE_PADDING_PX
@@ -1780,6 +1783,7 @@
         useSpare: !rulesRefit.off,
         boardRight: board ? board.getBoundingClientRect().right : 0,
         topClear: PANE_PADDING_PX + FONT_BAR_GAP_PX,
+        bottomClear: CORNER_PX,
         fontOffsetPx: now.wanted.fontOffsetPx,
         box: now.wanted.box,
         limits,

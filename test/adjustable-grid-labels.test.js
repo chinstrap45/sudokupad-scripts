@@ -115,7 +115,7 @@ test('fitDecision: the first draw is a change, and fits the board only when it r
 })
 
 test('fitDecision: labels reaching past any one side of the view fit the board', () => {
-  const past = { left: { ...INSIDE, x: -2 }, top: { ...INSIDE, y: -2 }, right: { ...INSIDE, width: 92 }, bottom: { ...INSIDE, height: 92 } }
+  const past = { left: { ...INSIDE, x: -2, width: 92 }, top: { ...INSIDE, y: -2, height: 92 }, right: { ...INSIDE, width: 92 }, bottom: { ...INSIDE, height: 92 } }
   for (const [side, extent] of Object.entries(past)) assert.deepEqual(fitDecision(INSIDE, extent, VIEW), { changed: true, refit: true }, side)
 })
 

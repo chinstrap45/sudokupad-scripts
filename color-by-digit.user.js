@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.33
+// @version      0.27.34
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.33'
+  const VERSION = '0.27.34'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -217,7 +217,7 @@
   const paintDigit = (groups, digit, brush) => setDigitGroup(groups, digit, strokeKey(groups, digit, brush))
 
   function rowAfterKey (key, index, count) {
-    if (key === 'Enter' || key === ' ') return index
+    if (ACTIVATE_KEYS.includes(key)) return index
     if (ARROW_STEP[key]) return wrapIndex(index, ARROW_STEP[key], count)
     return null
   }
@@ -1479,7 +1479,7 @@
   // <lib:arrow-menu>
   // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON, wrapIndex */ // eslint-disable-line no-redeclare
+  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON, SECONDARY_BUTTON, wrapIndex */ // eslint-disable-line no-redeclare
   // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
   const MIN_TARGET_PX = 24
   const ARROW_BOX_PX = 14
@@ -1535,11 +1535,13 @@
     const items = () => [...menu.querySelectorAll('[data-act]')]
     // Only the keyboard puts the focus on an item: a press on one is prevented.
     const focusedItem = () => (menu ? items().indexOf(document.activeElement) : -1)
+    // A press on a field does take the focus, so `:focus-visible` tells whether the keyboard reached it.
+    const focusedByKeyboard = () => focusedItem() >= 0 || Boolean(menu?.contains(document.activeElement) && document.activeElement.matches(':focus-visible'))
 
     // The menu leaves the open state and is handed back still on the page, for a script that fades it out. The button takes the focus back, not the arrow, which a script's redraw replaces.
     function release () {
       const leaving = menu
-      const fromKeyboard = focusedItem() >= 0
+      const fromKeyboard = focusedByKeyboard()
       releaseClaim?.()
       releaseClaim = null
       menu = null
@@ -1579,7 +1581,7 @@
     // A menu opened from the keyboard takes the focus; one opened with a pointer leaves the keyboard with the puzzle.
     const focusFirst = () => { if (menu) items()[0]?.focus() }
 
-    // The arrow keys move between the items. A native button's Enter and Space are the browser's click.
+    // The arrow keys move between the items. A native button's Enter and Space are the browser's click, but not their repeats: a key held since it opened the menu would click the first item.
     function onItemKey (event) {
       const item = within(event, '[data-act]')
       if (!item) return
@@ -1587,7 +1589,7 @@
         event.preventDefault()
         const usable = items().filter((each) => !each.disabled)
         usable[wrapIndex(usable.indexOf(item), ARROW_STEP[event.key], usable.length)].focus()
-      } else if (ACTIVATE_KEYS.includes(event.key) && !item.matches('button')) {
+      } else if (ACTIVATE_KEYS.includes(event.key) && (event.repeat || !item.matches('button'))) {
         event.preventDefault()
         if (!event.repeat) act(item)
       }
@@ -1623,8 +1625,8 @@
         if (!within(event, button)) return
         event.preventDefault()
         if (menu) return
-        // The Menu key and Shift+F10 come to the focused button as a contextmenu event.
-        const fromKeyboard = document.querySelector(button).contains(document.activeElement)
+        // The Menu key and Shift+F10 come to the focused button as a contextmenu event with no right button.
+        const fromKeyboard = event.button !== SECONDARY_BUTTON && document.querySelector(button).contains(document.activeElement)
         open()
         if (fromKeyboard) focusFirst()
       }), true)
@@ -2318,11 +2320,11 @@
         `<button type="button" class="${CLASS_PREFIX}text-button" data-act="delete" data-index="${i}" aria-label="Delete profile ${escapeHtml(profile.name)}"${only ? ' disabled' : ''}>&#215;</button></div>`
     }).join('')
     const full = state.profiles.length >= MAX_PROFILES
-    const move = (way, atEnd) => `<button type="button" class="${CLASS_PREFIX}text-button" data-act="move-${way}"${atEnd ? ' disabled' : ''}>Move ${way}</button>`
+    const move = (way, step, atEnd) => `<button type="button" class="${CLASS_PREFIX}text-button" data-act="move" data-step="${step}"${atEnd ? ' disabled' : ''}>Move ${way}</button>`
     return heading('Profiles', `<span class="${CLASS_PREFIX}count">${state.profiles.length} of ${MAX_PROFILES}</span>`) +
       `<div role="radiogroup" aria-label="Profile to edit">${rows}</div>` +
       `<div class="${CLASS_PREFIX}list-buttons"><button type="button" class="${CLASS_PREFIX}text-button" data-act="new-profile"${full ? ` disabled title="${FULL_NOTE}"` : ''}>+ New profile</button>` +
-      `<span>${move('up', selected === 0)}${move('down', selected === state.profiles.length - 1)}</span></div>` +
+      `<span>${move('up', -1, selected === 0)}${move('down', 1, selected === state.profiles.length - 1)}</span></div>` +
       (full ? `<div class="${CLASS_PREFIX}note" data-role="full-note">${FULL_NOTE}</div>` : '')
   }
 
@@ -3340,8 +3342,8 @@
       }
       if (act === 'delete') {
         if (!edit({ type: 'delete', index: Number(el.dataset.index) })) return
-      } else if (act === 'move-up' || act === 'move-down') {
-        edit({ type: 'move', from: draft.selected, to: draft.selected + (act === 'move-up' ? -1 : 1) })
+      } else if (act === 'move') {
+        edit({ type: 'move', from: draft.selected, to: draft.selected + Number(el.dataset.step) })
       } else if (act === 'clear') {
         edit({ type: 'clear' })
       } else if (act === 'digit' && event.detail === 0) {
@@ -3353,7 +3355,7 @@
       if (event.detail !== 0) return
       if (act === 'digit') focusDigitKey(el.dataset.digit)
       // A profile moved to the end of the list disables its button, so the other one takes the focus.
-      if (act === 'move-up' || act === 'move-down') (box.querySelector(`[data-act="${act}"]:enabled`) ?? box.querySelector('[data-act^="move-"]:enabled')).focus()
+      if (act === 'move') (box.querySelector(`[data-act="move"][data-step="${el.dataset.step}"]:enabled`) ?? box.querySelector('[data-act="move"]:enabled')).focus()
     }))
   }
 

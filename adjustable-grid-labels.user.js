@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.11
+// @version      0.8.12
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.11'
+  const VERSION = '0.8.12'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -467,7 +467,7 @@
   // <lib:arrow-menu>
   // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON, wrapIndex */ // eslint-disable-line no-redeclare
+  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON, SECONDARY_BUTTON, wrapIndex */ // eslint-disable-line no-redeclare
   // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
   const MIN_TARGET_PX = 24
   const ARROW_BOX_PX = 14
@@ -523,11 +523,13 @@
     const items = () => [...menu.querySelectorAll('[data-act]')]
     // Only the keyboard puts the focus on an item: a press on one is prevented.
     const focusedItem = () => (menu ? items().indexOf(document.activeElement) : -1)
+    // A press on a field does take the focus, so `:focus-visible` tells whether the keyboard reached it.
+    const focusedByKeyboard = () => focusedItem() >= 0 || Boolean(menu?.contains(document.activeElement) && document.activeElement.matches(':focus-visible'))
 
     // The menu leaves the open state and is handed back still on the page, for a script that fades it out. The button takes the focus back, not the arrow, which a script's redraw replaces.
     function release () {
       const leaving = menu
-      const fromKeyboard = focusedItem() >= 0
+      const fromKeyboard = focusedByKeyboard()
       releaseClaim?.()
       releaseClaim = null
       menu = null
@@ -567,7 +569,7 @@
     // A menu opened from the keyboard takes the focus; one opened with a pointer leaves the keyboard with the puzzle.
     const focusFirst = () => { if (menu) items()[0]?.focus() }
 
-    // The arrow keys move between the items. A native button's Enter and Space are the browser's click.
+    // The arrow keys move between the items. A native button's Enter and Space are the browser's click, but not their repeats: a key held since it opened the menu would click the first item.
     function onItemKey (event) {
       const item = within(event, '[data-act]')
       if (!item) return
@@ -575,7 +577,7 @@
         event.preventDefault()
         const usable = items().filter((each) => !each.disabled)
         usable[wrapIndex(usable.indexOf(item), ARROW_STEP[event.key], usable.length)].focus()
-      } else if (ACTIVATE_KEYS.includes(event.key) && !item.matches('button')) {
+      } else if (ACTIVATE_KEYS.includes(event.key) && (event.repeat || !item.matches('button'))) {
         event.preventDefault()
         if (!event.repeat) act(item)
       }
@@ -611,8 +613,8 @@
         if (!within(event, button)) return
         event.preventDefault()
         if (menu) return
-        // The Menu key and Shift+F10 come to the focused button as a contextmenu event.
-        const fromKeyboard = document.querySelector(button).contains(document.activeElement)
+        // The Menu key and Shift+F10 come to the focused button as a contextmenu event with no right button.
+        const fromKeyboard = event.button !== SECONDARY_BUTTON && document.querySelector(button).contains(document.activeElement)
         open()
         if (fromKeyboard) focusFirst()
       }), true)
@@ -1600,6 +1602,17 @@
     return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }))
   }
 
+  // SudokuPad's last fit of the board may predate the labels in their moved-out place, and its box then clips them. `before` is the label group's extent at the
+  // last change (none at the first draw), `extent` its extent now and `view` the board's viewBox, each `{ x, y, width, height }`. A change is fitted when the
+  // labels reach past the view, or when they now take less room than before and the box holds more than they need. A redraw of the same labels measures them a
+  // fraction of a unit differently (a text box is not exact), which is not a change.
+  function fitDecision (before, extent, view) {
+    if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false }
+    const pastEdge = (inner, outer) => inner.x < outer.x || inner.y < outer.y || inner.x + inner.width > outer.x + outer.width || inner.y + inner.height > outer.y + outer.height
+    const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height)
+    return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) }
+  }
+
   // With a side off, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG draws,
   // in steps (docs/research/adjustable-grid-labels/box-and-bands.md), so a rect to the box's edge would be fitted out again each time. A line's stroke is not
   // in what it fits to, nor is what the SVG itself clips: each such band also has a line across its thickness at its far end, stroked wider than the
@@ -2299,17 +2312,6 @@
     }
     pressed = null
     paintSelection()
-  }
-
-  // SudokuPad's last fit of the board may predate the labels in their moved-out place, and its box then clips them. `before` is the label group's extent at the
-  // last change (none at the first draw), `extent` its extent now and `view` the board's viewBox, each `{ x, y, width, height }`. A change is fitted when the
-  // labels reach past the view, or when they now take less room than before and the box holds more than they need. A redraw of the same labels measures them a
-  // fraction of a unit differently (a text box is not exact), which is not a change.
-  function fitDecision (before, extent, view) {
-    if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false }
-    const pastEdge = (inner, outer) => inner.x < outer.x || inner.y < outer.y || inner.x + inner.width > outer.x + outer.width || inner.y + inner.height > outer.y + outer.height
-    const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height)
-    return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) }
   }
 
   // The label group's extent at the last change, as { x, y, width, height }.

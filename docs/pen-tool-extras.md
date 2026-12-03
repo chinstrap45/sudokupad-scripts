@@ -7,7 +7,7 @@ The full reference. For a quick look, see the [details page](https://chinstrap45
 
 Turn the pen tool on in SudokuPad's settings first.
 
-Lines drawn with a page 2 or page 3 pen (dashed and arrow lines) are invisible to anyone without this script. SudokuPad stores them and shares them in the replay, but without the script's CSS it draws them with no color. The edge arrows, edge circles, corner marks and cell dots the script adds draw as nothing without it too, on any page.
+Lines drawn with a page 2 or page 3 pen (dashed and arrow lines) are invisible to anyone without this script. SudokuPad stores them and shares them in the replay, but without the script's CSS it draws them with no color. The edge arrows, edge circles, grid-corner marks and cell dots the script adds draw as nothing without it too, on any page.
 
 A replay played with SudokuPad's own pen tool setting off draws page 1 and page 2 marks in pen color 1, with or without the script: a page 2 dashed line comes out solid, and edge and corner marks lose their colors. Page 3 lines keep their colors and arrows. Turn the pen tool on before playing a replay. See `docs/research/sudokupad-replay-files.md`.
 
@@ -38,7 +38,7 @@ The title row ends with two icon buttons, Copy settings (two overlapping squares
 
 The pen colors never change on their own. Only picking a preset and saving, or editing a color, changes them, with one exception: the install save.
 
-- **Install save:** on the first load with no pen colors saved, the script saves cell color page 1, darkened, as the "Darker page 1" preset. This happens once. It also happens on the first load after updating from a version that saved nothing, even when another cell color page is current. The script waits for the color tool for as long as it takes; until then the pens show SudokuPad's own colors. With no color tool at all, it saves "SudokuPad colors" instead. A save made in the dialog before the install save wins.
+- **Install save:** on the first load with no pen colors saved, the script saves cell color page 1, darkened, as the "Darker page 1" preset. This happens once. It also happens on the first load after updating from a version that saved nothing, even when another cell color page is current. The script waits up to 10 seconds for the color tool, and the pens show SudokuPad's own colors until then; a tool that is not ready by then skips the install save for that load (the color save row in § If SudokuPad changes). With no color tool at all, it saves "SudokuPad colors" instead. A save made in the dialog before the install save wins.
 - **Darker page:** each pen takes the cell color on the same button number, darkened in OKLCH, and button 0 is not used. The
   darkest gray becomes black. A cell color that is transparent or unreadable leaves SudokuPad's own pen color on that button, and
   the dialog says which.
@@ -260,7 +260,7 @@ The settings dialog names the skipped steps in one line under its title (every s
 
 | Step | Not installed when SudokuPad has no | What you see with it skipped |
 | --- | --- | --- |
-| colors | the cell color tool (`tools.colour`); also skipped when reading its page or opening the pickers fails | No darker page preset is offered or saved, and a hold on a pen color button opens no pickers. The dialog's pickers, SudokuPad colors and saved colors still work. With no color tool at all, the install save stores SudokuPad colors. A color tool that is merely slow or empty is waited for, with SudokuPad's own pen colors until it is ready |
+| colors | the cell color tool (`tools.colour`); also skipped when reading its page or opening the pickers fails | No darker page preset is offered or saved, and a hold on a pen color button opens no pickers. The dialog's pickers, SudokuPad colors and saved colors still work. With no color tool at all, the install save stores SudokuPad colors. A color tool that is merely slow or empty is waited for, up to 10 seconds, with SudokuPad's own pen colors until it is ready |
 | color save | Framework's `setData`; also skipped when the color tool holds no palette within 10 seconds | The install save is not made: with no pen colors saved, the pens keep SudokuPad's own colors until a set is saved in the dialog |
 | pen pages | the pen tool's `setSelectedColor`, `handleToolEnter` or `handleToolExit` | Only SudokuPad's nine pens. Tab, the mouse wheel, the digit keys and the page button do nothing, and a pen on page 2 or 3 that was selected is replaced by the same color on page 1. Lines already stored with a page 2 or page 3 pen keep their color |
 | arrow lines | the renderer's `renderPen` or `renderPart`, the pen tool's `clickCell`, `actStart`, `actAdd`, `actSend` or `_actList`, or the app's `puzzle.cells` | Page 3 lines draw as plain lines of the pen's color, and a line dragged with a page 3 pen is stored in the pen's own character, with no direction |

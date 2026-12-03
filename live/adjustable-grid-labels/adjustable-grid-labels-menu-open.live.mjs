@@ -67,6 +67,33 @@ describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s'
     assert.equal(`#${await focused()}`, BUTTON)
   })
 
+  it('Enter or Space held on the arrow only opens the menu: the repeats and the release pick no Sides chip', async () => {
+    const pressed = () => p.locator(`${MENU} [data-act="sides"][aria-pressed="true"]`).getAttribute('data-sides')
+    for (const key of ['Enter', 'Space']) {
+      await p.locator(`${BUTTON} [data-role="menu"]`).focus()
+      await p.keyboard.down(key)
+      await p.locator(MENU).waitFor({ state: 'visible' })
+      const before = await pressed()
+      for (let i = 0; i < 3; i++) await p.keyboard.down(key)
+      await p.keyboard.up(key)
+      assert.equal(await pressed(), before, key)
+      assert.equal(before, '4')
+      await p.keyboard.press('Escape')
+      await p.locator(MENU).waitFor({ state: 'detached' })
+    }
+  })
+
+  it('Escape on the color swatch gives the button the focus when the keyboard reached the swatch', async () => {
+    const onSwatch = () => p.evaluate(() => document.activeElement.matches('input[type=color]'))
+    await p.locator(`${BUTTON} [data-role="menu"]`).focus()
+    await p.keyboard.press('Enter')
+    for (let i = 0; i < 4 && !(await onSwatch()); i++) await p.keyboard.press('Tab')
+    assert.equal(await onSwatch(), true)
+    await p.keyboard.press('Escape')
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    assert.equal(await p.evaluate(() => `#${document.activeElement.id}`), BUTTON)
+  })
+
   it('a drag of the Size slider that refits the board leaves the menu open, placed against the button once the press ends', async () => {
     await openMenu(p)
     await p.evaluate(() => {

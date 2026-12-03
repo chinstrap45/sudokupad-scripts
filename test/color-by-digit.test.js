@@ -1982,7 +1982,7 @@ test('the profile list shows a row\'s drag handle and delete button only on hove
 })
 
 test('under the list, Move up is disabled for the first profile and Move down for the last', () => {
-  const disabled = (selected, state = synced) => ['up', 'down'].map((way) => / disabled/.test(new RegExp(`<button[^>]*data-act="move-${way}"[^>]*>`).exec(renderProfiles(state, colorFor, selected))[0]))
+  const disabled = (selected, state = synced) => [-1, 1].map((step) => / disabled/.test(new RegExp(`<button[^>]*data-act="move" data-step="${step}"[^>]*>`).exec(renderProfiles(state, colorFor, selected))[0]))
   assert.deepEqual([0, 1, 2].map((i) => disabled(i)), [[true, false], [false, false], [false, true]])
   assert.deepEqual(disabled(0, { profiles: synced.profiles.slice(0, 1), active: 0 }), [true, true])
 })

@@ -132,8 +132,8 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are `lib/arrow-menu.js`,
   shared with Color by Digit, so both open and close alike. A press outside the menu, Escape, a resize of the window or a lost
   focus closes it. From the keyboard, Enter or Space on the arrow, or the Menu key on the focused button, opens it on its first chip; the
-  arrow keys move between its buttons, and the button has the focus again once it closes. The board's refit that the menu's own Sides chip or Size slider asks for only places the menu again, once a press
-  on the slider ends. The menu holds the shared press marker while open, so a press that only
+  arrow keys move between its buttons, and the button has the focus again once it closes. The board's refit that the menu's own
+  Sides chip or Size slider asks for only places the menu again, once a press on the slider ends. The menu holds the shared press marker while open, so a press that only
   closes it reaches no other script, and the click that press ends with is dropped.
 - The menu's **Sides** are two chips, **2 sides** (the top and the left) and **4 sides** (all four), exactly one filled. A click
   on the other saves the choice

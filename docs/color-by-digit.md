@@ -40,7 +40,8 @@ choose what it colors. You set the groups in the settings dialog.
   group's center marks) gets its new color, as one undo step, which Undo and Redo also take the active profile back and forward
   with; in Digit and Both the digits take their new shades. Edit profiles… opens the settings dialog, where you reorder profiles
   by dragging the handle or, for the selected one, with **Move up** and **Move down** under the list, delete one with ×,
-  and click a row to select it (a row's handle and × show while the pointer is over it, and always on the selected row): the selected row's name is a field you can rename it in (an empty box keeps the old name), and
+  and click a row to select it (a row's handle and × show while the pointer is over it, and always on the selected row): the
+  selected row's name is a field you can rename it in (an empty box keeps the old name), and
   the right column edits its groups by painting. A page pulldown sits above one grid: the palette's swatches on the left and a pad
   of ten digit keys (1 to 9, 0 under 7) on the right, each digit key filled with its digit's color and blank when the digit is in
   no group. Click a swatch to make that color the brush (it starts as the color of the selected profile's lowest group, else the

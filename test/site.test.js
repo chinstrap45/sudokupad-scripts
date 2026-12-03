@@ -293,7 +293,7 @@ test(`${DETAILS} has no picture inside its feature grid, and no figure but the p
 })
 
 test(`${DETAILS} good to know names every mark others need the script to see`, () => {
-  assert.deepEqual(section(DETAILS, 'Good to know'), ['Others see your dashed and arrow lines, edge arrows, edge circles, corner marks and cell dots only if they have the script too.'])
+  assert.deepEqual(section(DETAILS, 'Good to know'), ['Others see your dashed and arrow lines, edge arrows, edge circles, grid-corner marks and cell dots only if they have the script too.'])
 })
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
@@ -503,7 +503,7 @@ const DETAIL_CONTENT = [
     sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>Good to know</h2>'],
     features: [
       'The button A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and the right, column numbers along the top and the bottom.',
-      'Sides The small arrow on the button\'s corner opens a menu, and so does a right click on the button or a hold on it. Its 2 sides chip puts the numbers on the top and the left only, and 4 sides on all four, at once.',
+      'Sides The small arrow on the button\'s corner opens a menu, and so does a right click on the button or a hold on it. Its 2 sides chip puts the numbers on the top and the left only, and 4 sides on all four, at once. From the keyboard, press Enter on the arrow and move with the arrow keys.',
       'Pick row 1, column 1 Press Pick in the menu, then click a cell: it becomes row 1, column 1, and the numbers before it read 0, -1 and so on. On a puzzle with a ring of clue cells round the sudoku, the ring reads 0 before 1 and 10 after 9, unless a cage or a solution digit reaches it. Esc or a click elsewhere cancels. Reset puts 1 back where SudokuPad does.',
       'Letters Tick Letters for the labels before 1 in the dialog and a ring deeper than one row reads A, B, C instead of -2, -1, 0, the lowest being A. A ring of just 0 stays 0, and the numbers past the far end stay numbers. The corner name follows, rAc5.',
       'Leave some unlabelled Pick range in the menu takes two clicks, the first labelled cell and the last. Rows and columns outside that rectangle get no number, so a notes area at the side of the grid stays clear. It is saved per puzzle, and its own Reset clears only the range.',
@@ -901,7 +901,7 @@ test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anyw
 
 test("Pen Tool Extras' reference page names in its introduction every mark only the script draws", () => {
   const intro = fs.readFileSync(path.join(ROOT, 'docs', 'pen-tool-extras.md'), 'utf8').split('\n## ')[0]
-  for (const mark of ['dashed', 'arrow lines', 'edge arrows', 'edge circles', 'corner marks', 'cell dots']) {
+  for (const mark of ['dashed', 'arrow lines', 'edge arrows', 'edge circles', 'grid-corner marks', 'cell dots']) {
     assert.ok(intro.includes(mark), `the introduction does not name ${mark}`)
   }
 })

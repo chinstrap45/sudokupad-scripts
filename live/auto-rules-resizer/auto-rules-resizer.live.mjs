@@ -356,7 +356,7 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
 describe('the f+ and f- bar and the first line of the rules, at each scale of the controls column', { concurrency: false }, () => {
   for (const viewport of [LANDSCAPE, { width: 1366, height: 768 }, { width: 1000, height: 600 }]) {
     for (const [kind, rules, scrolls] of [['rules that fit', LONG_RULES, false], ['rules that scroll', VERY_LONG_RULES, true]]) {
-      it(`${viewport.width} x ${viewport.height}, ${kind}: a gap of 1 px or more, and the bar clear of the title ribbon`, async () => {
+      it(`${viewport.width} x ${viewport.height}, ${kind}: a gap of 1 px or more, the bar clear of the title ribbon, and the drag corners clear of every line`, async () => {
         const { context, p, errors } = await rulesPage(viewport, null, rules)
         try {
           await inject(p)
@@ -364,10 +364,11 @@ describe('the f+ and f- bar and the first line of the rules, at each scale of th
           assert.equal((await pane(p)).scrolls, scrolls, 'scrolls')
           await hoverPane(p)
           await p.locator(FONT_BAR).waitFor({ state: 'visible' })
-          const { lines, bar, header } = await controlBoxes(p)
+          const { lines, bar, header, ur, dl } = await controlBoxes(p)
           const gap = Math.min(...lines.map((l) => l.top)) - bar.bottom
           assert.equal(gap >= 0.95, true, `${gap} px between the bar and the first line (a layout position is a 64th of a px)`)
           assert.equal(overlap(bar, header), false, JSON.stringify({ bar, header }))
+          assert.deepEqual(lines.filter((l) => overlap(l, ur) || overlap(l, dl)), [], JSON.stringify({ ur, dl }))
           assert.deepEqual(errors, [])
         } finally {
           await context.close()
