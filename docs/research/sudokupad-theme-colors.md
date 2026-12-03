@@ -76,7 +76,7 @@ Run for Dark Page (`dark-page.user.js`, issue #14); the notes above were read fr
 - With no `#svgrenderer` on the page no rule applies (every selector starts `body:has(#svgrenderer)`), so a page of a
   matched site that is not a puzzle keeps its white.
 - Screenshots at real size: `dark-page/dark-page.png` (the sample puzzle as it opens, retaken with
-  `dark-page/dark-page-screenshot.mjs`) and `dark-page/dark-page-outside-text.png` (a 6x6 with clue text outside the grid).
+  `dark-page/dark-page-screenshot.mjs`) and [dark-page-outside-text.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/dark-page/dark-page-outside-text.png) (a 6x6 with clue text outside the grid).
 - Control buttons on a dark page (Dark Page 0.3.0, checked live on 2026-11-03): SudokuPad's
   own are `#eee` with `#ccc` borders. The script's rules apply only when `textColorFor` gives
   light text, set `#2a2a2a` / `#d2a8f0` / `#4a4a4a` on `.controls-app`, `.controls-tool`

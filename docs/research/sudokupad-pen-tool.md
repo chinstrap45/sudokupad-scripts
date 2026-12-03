@@ -52,7 +52,7 @@ Read 2026-11-03 from SudokuPad 0.611.0's `tool-color.js`. Nothing here was run l
   that started the hold still counts as user activation. Headless Chromium draws no popup, so
   whether the native picker would stay open through the release is not checked, and the script
   keeps SudokuPad's extra click.
-- Screenshot of edit mode: `pen-tool-extras/pen-color-edit-mode.png`.
+- Screenshot of edit mode: [pen-color-edit-mode.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-color-edit-mode.png).
 
 
 ## The panel's line mode box and a slider drag (read 2026-11-04, #60)
@@ -72,7 +72,7 @@ Read 2026-11-03 from SudokuPad 0.611.0's `tool-color.js`. Nothing here was run l
 - A digit key does nothing in the pen tool (no pen color change), and arrow keys are handled by
   SudokuPad, so neither shows whether a slider holds the focus; `document.activeElement` does.
 - Dragging a line over an existing line in the same cells erases it.
-- Pictures of the panel: `pen-tool-extras/pen-tool-extras-panel.png`, `-moved.png`, `-letter.png` (the letter
+- Pictures of the panel: [pen-tool-extras-panel.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-panel.png), [-moved.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-panel-moved.png), [-letter.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-panel-letter.png) (the letter
   tool and Color by Digit on) and `-dialog.png`; `pen-tool-extras/pen-tool-extras-panel-screenshot.mjs` takes them.
 
 ## Pen colors past nine (run on the page 2026-11-04, SudokuPad 0.611.0, headless Chromium, no script loaded)
@@ -138,7 +138,7 @@ Page 2 draws lines as dots: `stroke-dasharray: 0 <gap>` on the line values (`1 2
 `5` or cross `6`) with the round cap `.cell-pen` already has. Each segment is its own `<path>`, so each starts its own
 pattern on a dot. The gap is two line widths snapped so a cell side (64 units) holds a whole number of dots, and the
 diagonal (64 * sqrt(2)) its own; the same is done at each thickness, so the dots stay even across a join. Picture:
-`pen-tool-extras/pen-tool-extras-dots-joins.png` (center, edge and diagonal lines, one drag each with turns, at thickness 1, 5, 12;
+[pen-tool-extras-dots-joins.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-dots-joins.png) (center, edge and diagonal lines, one drag each with turns, at thickness 1, 5, 12;
 `pen-tool-extras/pen-tool-extras-dots-joins-screenshot.mjs`).
 
 - At 5 and 12 the dots are evenly spaced through every turn and at every join between a side and a diagonal.
@@ -152,7 +152,7 @@ diagonal (64 * sqrt(2)) its own; the same is done at each thickness, so the dots
 All pen strokes sit in `g#cell-pen`, and SudokuPad gives each path `opacity: 0.8`, so overlapping segments darken (dark
 dots at joins). Moving the opacity to the group (`:root:root .cell-pen { opacity: 1 }` and
 `:root:root #cell-pen { opacity: <slider> }`) fades the layer as one picture, so overlaps show as the rest of the
-stroke. Where two colors cross the later stroke covers the earlier one. Picture: `pen-tool-extras/pen-tool-extras-pages-layer-opacity.png`
+stroke. Where two colors cross the later stroke covers the earlier one. Picture: [pen-tool-extras-pages-layer-opacity.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-pages-layer-opacity.png)
 (the first two panels are before and after; the last two are the pen panel on pages 1 and 2;
 `pen-tool-extras/pen-tool-extras-pages-layer-opacity-screenshot.mjs`). This replaces the reading in `pen-tool-extras/pen-tool-extras-opacity.md`
 that the slider sets `opacity` on `.cell-pen` and that overlaps darken at every value.
@@ -177,7 +177,7 @@ button was white on white.
 What `pen-tool-extras.user.js` 1.7.0 does and what reading and running SudokuPad found. Live checks:
 `live/pen-tool-extras-chevrons.live.mjs` (both drag directions, a drag with turns, center, edge and diagonal lines, undo and redo,
 replay, reload, erasing either way, thickness, opacity, pen 9 with the characters `z` and `0`, at the three injection times).
-Picture at thickness 1, 5 and 16, and the page 3 pen panel: `pen-tool-extras/pen-tool-extras-chevrons.png`
+Picture at thickness 1, 5 and 16, and the page 3 pen panel: [pen-tool-extras-chevrons.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-chevrons.png)
 (`pen-tool-extras/pen-tool-extras-chevrons-screenshot.mjs`).
 
 - **A pen action can carry its own color.** `Cell.togglePen` splits its argument into value and color (`1j` is value `1`, color

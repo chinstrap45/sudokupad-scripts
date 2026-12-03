@@ -214,7 +214,7 @@ injected into the page. No script exists yet.
 
 Run live on sudokupad.app 0.611.0 in headless Chromium, ticket #10. Not run through
 Tampermonkey or on `crackingthecryptic.com`. Screenshot at real size, 1200x900 viewport, with
-the puzzle in `live/puzzle-url.txt`: `docs/research/color-by-digit/digit-color-conflict-outline.png` (two 5
+the puzzle in `live/puzzle-url.txt`: [digit-color-conflict-outline.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/digit-color-conflict-outline.png) (two 5
 marks in conflict with a given 5, in the corner at row 1 and the centre at row 2).
 
 - The fill needs no `!important`. The corner rule `#cell-pencilmarks .cell-pencilmark[data-val]`
@@ -237,8 +237,8 @@ marks in conflict with a given 5, in the corner at row 1 and the centre at row 2
 
 Run live on sudokupad.app 0.611.0 in headless Chromium, ticket #13, which replaces #10's
 outline. Not run through Tampermonkey or on `crackingthecryptic.com`. Screenshot at real size,
-1200x900 viewport, same puzzle: `docs/research/color-by-digit/digit-color-conflict-circle.png` (conflicting
-corner 5s, 4 and a centre 1 and 5), to be read beside `color-by-digit/digit-color-conflict-outline.png`.
+1200x900 viewport, same puzzle: [digit-color-conflict-circle.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/digit-color-conflict-circle.png) (conflicting
+corner 5s, 4 and a centre 1 and 5), to be read beside [digit-color-conflict-outline.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/digit-color-conflict-outline.png).
 
 - Chris ruled the 2px outline a muddy fringe at real size. SVG text has no background, so the
   script draws `circle` elements in its own `g#digit-color-circles`, inserted just before
@@ -277,7 +277,7 @@ Not run through Tampermonkey or on `crackingthecryptic.com`.
   `ToolColor_page` reads `0` by default.
 - `setPalette` with a palette of fewer pages clamps `currentPage` and saves it to `ToolColor_page`.
 - `Framework.removeData(name)` removes a saved value; `getData` then reads `null`.
-- `docs/research/pen-tool-extras/pen-color-match.png`: pen strokes in the nine derived pen colors (cols 2-4) beside
+- [pen-color-match.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-color-match.png): pen strokes in the nine derived pen colors (cols 2-4) beside
   cells in the matching cell colors (col 7), default first page, 1200x900 viewport. The cells
   show lighter than their raw colors because of `--cell-color-opacity: 0.6`; the pen is darkened
   from the raw value. Made by `docs/research/pen-tool-extras/pen-color-screenshot.mjs`.

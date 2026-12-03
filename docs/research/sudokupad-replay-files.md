@@ -28,7 +28,7 @@ Color and Dark Page have no action of their own: they are on, at their defaults,
 grid-corner marks give them something to paint. The recorded grid (`recorded-grid.json`) holds every cell's stored values, every
 pen element's computed style and box, every `svg text`'s computed fill, and the action list.
 
-![The recorded solve, all scripts on](replay-files/recorded-all-scripts.png)
+[The recorded solve, all scripts on](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/replay-files/recorded-all-scripts.png)
 
 **Playing**, in a fresh browser context per case, the scripts injected at `DOMContentLoaded` (as `@run-at document-idle`):
 
@@ -75,7 +75,7 @@ each case against "none" (the same page with no script):
   without the script (the expected result of the ticket). The five cases without Pen Tool Extras draw identically (one digest), so no other script changes the
   drawing.
 
-  ![The same file played with no scripts: page 2 and 3 lines are missing](replay-files/replay-no-scripts.png)
+  [The same file played with no scripts: page 2 and 3 lines are missing](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/replay-files/replay-no-scripts.png)
 
 - **Digit fills.** The all-scripts case equals the recording. Digit Color alone differs from "none" in fill with the same
   number of texts (39). Dark Page alone and No Tab Letters alone match "none". Color by Digit alone and all-scripts hold 43
@@ -91,7 +91,7 @@ each case against "none" (the same page with no script):
   16 to 51 distinct action counts on the way: normal speed took about 9.2 s for the 8.65 s recording and the Play button
   (speed 10) about 1.8 s, in every case. Every landing of the by-action step held at least the actions up to its time and at
   most one more (an action with a zero gap shares its time). The file load took about 0.6 s in every case.
-  ![All scripts, normal speed, half the actions played](replay-files/replay-mid-play.png)
+  [All scripts, normal speed, half the actions played](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/replay-files/replay-mid-play.png)
 - **A baseline oddity, not filed.** After a normal-speed play ends, SudokuPad's own readout can lag the last actions: with no
   script it read "Time: 00:09 / 00:08, Actions: 229 / 235" while the stored grid and action list were complete. The by-buttons
   step ends on 235 / 235. It is the tool's timer ticking every 50 ms with no final refresh; no script is involved.
@@ -106,7 +106,7 @@ The replay tool's "Time … / Actions …" box is the `::after` of `.controls-in
 the page black and recolors the footer text but not this, so the readout cannot be read in the screenshots of the Dark Page and
 all-scripts cases (the computed color was read on a page with Dark Page only). From left: no scripts, Dark Page alone, all scripts.
 
-![The replay tool's readout without scripts, with Dark Page, with all scripts](replay-files/replay-readout-dark-page.png)
+[The replay tool's readout without scripts, with Dark Page, with all scripts](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/replay-files/replay-readout-dark-page.png)
 
 ### 2. A replay played with the pen tool setting off loses pen colors (#101)
 
@@ -117,7 +117,7 @@ inside the action (`pe:1n`). A page 2 line then draws as a solid page 1 line (th
 drawing that a reader of a shared replay sees from this repo's page 2 pens. Filed as `needs-info` because the fixes
 differ in who owns the setting.
 
-![All scripts, pen tool setting off: the page 2 line is solid](replay-files/replay-pen-tool-off.png)
+[All scripts, pen tool setting off: the page 2 line is solid](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/replay-files/replay-pen-tool-off.png)
 
 ## Not covered
 
