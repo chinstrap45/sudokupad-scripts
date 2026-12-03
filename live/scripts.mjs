@@ -60,14 +60,14 @@ export const SCRIPTS = [
     dialog: { owns: /^ColorByDigit_/, editor: '#color-by-digit-editor', key: 'ColorByDigit_profiles', saved: { profiles: [{ name: 'Mine', groups: ODD_EVEN }], active: 0 }, enveloped: true, badKey: 'ColorByDigit_ticks', bad: 'sideways' },
     ready: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'attached' }),
     control: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' }),
-    // A fresh install starts on with Cell ticked, which colors the board's givens, and a press turns coloring off, which takes them off.
+    // A fresh install starts off with Cell ticked, so the board is as it was, and a press turns coloring on, which colors the board's givens.
     act: async (p) => {
       const colored = () => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).some((c) => (c.colours || []).length > 0))
-      assert.equal(await settle(colored, true), true, 'Cell colored a cell')
-      assert.equal(await labelOn(p), 'Cell')
+      assert.equal(await labelOn(p), 'Off')
+      assert.equal(await colored(), false, 'a fresh install colored nothing')
       await p.click(COLOR_BY_DIGIT_BUTTON)
-      assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-      assert.equal(await settle(colored, false), false, 'Off took the colors off')
+      assert.equal(await settle(() => labelOn(p), 'Cell'), 'Cell')
+      assert.equal(await settle(colored, true), true, 'Cell colored a cell')
     }
   },
   {

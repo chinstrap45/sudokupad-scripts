@@ -1118,7 +1118,7 @@ function mockApp (cellDefs, { single = false } = {}) {
   return app
 }
 
-// `stored` is what Framework.getData answers besides the Odd/Even profile; nothing stored starts the mode at Cell.
+// `stored` is what Framework.getData answers besides the Odd/Even profile; with the profile and no mode stored, the mode starts at Cell.
 // Framework.setData writes to the same store, which the test reads as `app.stored`.
 async function startedWith (app, fn, stored = {}) {
   app.stored = { ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0 }, ...stored }
@@ -1211,7 +1211,7 @@ test('mode: in Off, saved or from auto mode saved off, a digit entry passes stra
   }
 })
 
-test('mode: in Cell, nothing saved or auto mode saved on, loading colors the givens', async () => {
+test('mode: in Cell, profiles with no mode saved or auto mode saved on, loading colors the givens', async () => {
   for (const saved of [{}, { ColorByDigit_auto: true }, { ColorByDigit_mode: 'cell', ColorByDigit_auto: false }]) {
     await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
       assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])

@@ -20,7 +20,7 @@ const FOUR_PROFILES = {
 
 const browser = useBrowser()
 
-// With no mode saved the page starts in Cell; `savedOff` saves the mode Off beside `saved`.
+// With no mode saved the page starts in Cell where `saved` holds profiles or groups, and off where it holds neither; `savedOff` saves the mode Off beside `saved`.
 const openProfiles = (saved, contextOptions = {}) => openSession(browser(), script, { saved, contextOptions })
 const savedOff = (saved) => ({ ...saved, [MODE_STORAGE_KEY]: SAVED_MODE.Off })
 
@@ -62,8 +62,10 @@ describe('profiles on a fresh install, injected after Start Puzzle', { concurren
     await p.keyboard.press('Escape')
   })
 
-  it('a fresh install starts in Cell and colors every given by Low/5/High, as the active profile', async () => {
-    assert.equal(await t.label(), 'Cell')
+  it('a fresh install starts off and colors nothing, and a press colors every given by Low/5/High, as the active profile', async () => {
+    assert.equal(await t.label(), 'Off')
+    assert.deepEqual(await watch(t.coloredCount), [0])
+    await pressTo(p, 'Cell')
     assert.equal(await settle(() => t.wrongCount(PRELOADED_LOW_FIVE_HIGH), 0), 0)
     assert.notEqual(await t.coloredCount(), 0)
   })

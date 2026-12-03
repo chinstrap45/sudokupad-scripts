@@ -7,6 +7,7 @@ import { clickCell, emptyCell, finishNote, pickTool, TEXTS, texts } from './boar
 import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
 import { penDrawnCount } from './pen.mjs'
+import { pressTo } from './color-by-digit/color-by-digit-fixtures.mjs'
 import { COLOR_BY_DIGIT_BUTTON, SCRIPTS } from './scripts.mjs'
 import { installAtIdle, scriptSource } from './session.mjs'
 
@@ -102,7 +103,8 @@ async function runOnce (browser) {
     times['note-move-200-notes'] = await timed(p, move, `(() => { const left = ${noteLeft('n105')}; return left !== undefined && left !== ${left} })()`)
     await finishNote(p)
 
-    // A digit in an empty cell, until the cell shows its color (Color by Digit starts on with Cell ticked).
+    // A digit in an empty cell, until the cell shows its color. A fresh install starts off, so Color by Digit is pressed on first.
+    await pressTo(p, 'Cell')
     await p.click('#control-normal')
     const [row, col] = await emptyCell(p)
     await clickCell(p, row, col)

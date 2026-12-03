@@ -192,13 +192,13 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
 
   it('a reload after Color by Digit, a Restart and a UI Tweaks Cancel changes nothing the player sees (#943)', async () => {
     // Seed 2066036500's shrink: two cells showed a color before the reload and none after it.
-    const steps = [['color mode', null], ['restart', false], ['ui tweaks dialog', [false, true, true, true, false]], ['reload', null]]
+    const steps = [['color mode', null], ['color mode', null], ['restart', false], ['ui tweaks dialog', [false, true, true, true, false]], ['reload', null]]
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
   })
 
   it('a reload after a Restart and Undo back to the start under Color by Digit changes nothing the player sees (#1032)', async () => {
     // Four givens came back colored 6 after the reload, though every cell was empty before it.
-    await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['restart', false], ['undo all', null], ['reload', null]] })
+    await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['color mode', null], ['restart', false], ['undo all', null], ['reload', null]] })
   })
 
   async function snapshotAfter (puzzle, steps) {
@@ -224,7 +224,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
 
   it('Undo back to the start after a Restart ends with an empty undo stack, though the first Undo brings the board from before the Restart back', async () => {
     const puzzle = puzzleByName('4x4')
-    assert.equal(await afterSteps(puzzle, [['restart', false], ['undo all', null]], (p) => p.evaluate(() => Framework.app.puzzle.undoStack.length)), 0)
+    assert.equal(await afterSteps(puzzle, [['color mode', null], ['restart', false], ['undo all', null]], (p) => p.evaluate(() => Framework.app.puzzle.undoStack.length)), 0)
   })
 
   it('the box color rule reads real notes (#713): a note with a box, then Yellow saved, is read as one boxed note filled with the yellow it should have', async () => {
