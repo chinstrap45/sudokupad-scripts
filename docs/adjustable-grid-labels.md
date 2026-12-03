@@ -131,8 +131,9 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 - Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Color by Digit's has) opens the menu above the button; the arrow
   toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are `lib/arrow-menu.js`,
   shared with Color by Digit, so both open and close alike. A press outside the menu, Escape, a resize of the window or a lost
-  focus closes it. The board's refit that the menu's own Sides chip or Size slider asks for only places the menu again, once a press
-  on the slider ends. The menu holds the shared press marker while open, so a press that only
+  focus closes it. From the keyboard, Enter or Space on the arrow, or the Menu key on the focused button, opens it on its first chip; the
+  arrow keys move between its buttons, and the button has the focus again once it closes. The board's refit that the menu's own
+  Sides chip or Size slider asks for only places the menu again, once a press on the slider ends. The menu holds the shared press marker while open, so a press that only
   closes it reaches no other script, and the click that press ends with is dropped.
 - The menu's **Sides** are two chips, **2 sides** (the top and the left) and **4 sides** (all four), exactly one filled. A click
   on the other saves the choice
@@ -221,7 +222,7 @@ open puzzle, and are no part of the settings dialog's draft.
 - **Pick mode shows**: `crosshair` over the board (`html.adjustable-grid-labels-picking #svgrenderer`) and a line of text,
   `#adjustable-grid-labels-pick-line`, at the top of the page. Both are gone when pick mode ends.
 - **The pick press only picks**: a capture-phase `pointerdown` on the window, stopped and default-prevented, which also stops its
-  `mousedown` and `mouseup`, so no digit, selection, pen mark or line erase results. The `click` that follows that press is dropped
+  `mousedown` and `mouseup`, so no digit, selection, pen mark or pen erase results. The `click` that follows that press is dropped
   too (Pen Tool Extras' panel buttons act on a click), and only that one: the drop ends once the press's release has been handled, so a
   click a key makes later is left alone. No right-button drag is involved.
 - **Pen Tool Extras**: while pick mode is on the script holds the shared press marker (`lib/press-claim.js`,

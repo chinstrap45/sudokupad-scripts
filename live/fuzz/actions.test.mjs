@@ -993,9 +993,10 @@ describe('focusing the actions on a script (#724)', () => {
 
     // What the script makes of a typed limit is its own `limitFromBox`: the texts hold a blank, numbers, and text it refuses.
     it('the limit texts hold a blank, plain sizes and numbers that are no size', () => {
+      const maxHeight = AUTO_RULES_RESIZER.LIMITS.find(({ name }) => name === 'maxHeight')
       const parsed = RULES_LIMIT_TEXTS.map((t) => {
         try {
-          return AUTO_RULES_RESIZER.limitFromBox(t, 'maxHeight')
+          return AUTO_RULES_RESIZER.limitFromBox(t, maxHeight)
         } catch (error) {
           return error.message // the refusal is what the test counts
         }

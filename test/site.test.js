@@ -292,8 +292,8 @@ test(`${DETAILS} has no picture inside its feature grid, and no figure but the p
   assert.equal(imgs(page).length, SOURCE['pen-tool-extras'].slides.length + 1, 'the page has the slides and the pen panel picture')
 })
 
-test(`${DETAILS} good to know says others need the script to see dashed and arrow lines`, () => {
-  assert.deepEqual(section(DETAILS, 'Good to know'), ['Others see your dashed and arrow lines only if they have the script too.'])
+test(`${DETAILS} good to know names every mark others need the script to see`, () => {
+  assert.deepEqual(section(DETAILS, 'Good to know'), ['Others see your dashed and arrow lines, edge arrows, edge circles, grid-corner marks and cell dots only if they have the script too.'])
 })
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
@@ -493,7 +493,7 @@ const DETAIL_CONTENT = [
       'Updates as you solve A cell takes its group\'s color when its digit, or every one of its center marks, is in that group. The color goes when that stops being true.',
       'Colored digits In Digit and Both, digits and marks take a darker shade of their group\'s color. A mark that conflicts gets a red circle.',
       'Profiles A profile splits the digits into groups and gives each a color. Five come built in (Low/5/High, Odd/Even, Entropic, Modular and Each digit), and you can keep up to six.',
-      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick applies at once, and the Cell and Digit checkboxes above it apply at once too and keep the list open.',
+      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick applies at once, and the Cell and Digit checkboxes above it apply at once too and keep the list open. From the keyboard, press Enter on the arrow, move with the arrow keys, and tick or pick with Enter or Space.',
       'A separate digit profile Digits can follow the cell profile or use another profile.'
     ],
     leadIns: ['On and off', 'Updates as you solve', 'Colored digits', 'Profiles', 'Quick switching', 'A separate digit profile']
@@ -503,7 +503,7 @@ const DETAIL_CONTENT = [
     sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>Good to know</h2>'],
     features: [
       'The button A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and the right, column numbers along the top and the bottom.',
-      'Sides The small arrow on the button\'s corner opens a menu, and so does a right click on the button or a hold on it. Its 2 sides chip puts the numbers on the top and the left only, and 4 sides on all four, at once.',
+      'Sides The small arrow on the button\'s corner opens a menu, and so does a right click on the button or a hold on it. Its 2 sides chip puts the numbers on the top and the left only, and 4 sides on all four, at once. From the keyboard, press Enter on the arrow and move with the arrow keys.',
       'Pick row 1, column 1 Press Pick in the menu, then click a cell: it becomes row 1, column 1, and the numbers before it read 0, -1 and so on. On a puzzle with a ring of clue cells round the sudoku, the ring reads 0 before 1 and 10 after 9, unless a cage or a solution digit reaches it. Esc or a click elsewhere cancels. Reset puts 1 back where SudokuPad does.',
       'Letters Tick Letters for the labels before 1 in the dialog and a ring deeper than one row reads A, B, C instead of -2, -1, 0, the lowest being A. A ring of just 0 stays 0, and the numbers past the far end stay numbers. The corner name follows, rAc5.',
       'Leave some unlabelled Pick range in the menu takes two clicks, the first labelled cell and the last. Rows and columns outside that rectangle get no number, so a notes area at the side of the grid stays clear. It is saved per puzzle, and its own Reset clears only the range.',
@@ -695,7 +695,7 @@ test(`${CBD} shows the settings dialog as one annotated picture whose alt text n
   for (const label of ['Settings icons', 'Mode and pulldowns', 'Selected profile', 'Profile list', 'Palette and digits', 'Bottom row']) {
     assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)
   }
-  assert.equal(plain(m[1]).trim(), 'Edit profiles, in the profile menu, opens it. A click on a digit already in the chosen color clears it. Restore defaults brings back the five preloaded profiles and the Cell and Digit pulldowns\' starting picks and ticks On and Cell and unticks Digit, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them. From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.')
+  assert.equal(plain(m[1]).trim(), 'Edit profiles, in the profile menu, opens it. A click on a digit already in the chosen color clears it. Drag a profile by its handle to reorder the list, or select it and press Move up or Move down. Restore defaults brings back the five preloaded profiles and the Cell and Digit pulldowns\' starting picks and ticks On and Cell and unticks Digit, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them. From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.')
 })
 
 test(`${CBD} good to know gives the undo behavior, the Multi-color caveat and where the button is`, () => {
@@ -897,4 +897,11 @@ test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anyw
     assert.doesNotMatch(text, /\bText tool\b/, `${file} says the Text tool`)
   }
   assert.doesNotMatch(plain(read(DRAW)), /white outline/i)
+})
+
+test("Pen Tool Extras' reference page names in its introduction every mark only the script draws", () => {
+  const intro = fs.readFileSync(path.join(ROOT, 'docs', 'pen-tool-extras.md'), 'utf8').split('\n## ')[0]
+  for (const mark of ['dashed', 'arrow lines', 'edge arrows', 'edge circles', 'grid-corner marks', 'cell dots']) {
+    assert.ok(intro.includes(mark), `the introduction does not name ${mark}`)
+  }
 })

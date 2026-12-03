@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -44,7 +44,9 @@ test('sideLabels: every row and column of an outer ring is labelled, 0 before la
 const LOPSIDED_INK = { left: -1, right: 5, ascent: 10, descent: 0.5 }
 const ALL_SIDES = { top: true, bottom: true, left: true, right: true }
 const BAND = 48
-const placedFor = (sides, ink = () => LOPSIDED_INK) => labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64, sides, ink, BAND)
+// The labels of a grid with 64-unit cells, placed on the bands `bandRects` gives it.
+const placed64 = (grid, r1c1, sides, ink = () => LOPSIDED_INK, reach, labelling) => labelPlacements(sideLabels(grid, r1c1, labelling), 64, bandRects(grid, 64, sides, BAND, reach), ink)
+const placedFor = (sides, ink) => placed64({ rows: 3, cols: 2 }, { row: 1, col: 0 }, sides, ink)
 
 test('labelPlacements: four sides, the bottom matching the top and the right matching the left', () => {
   const placed = placedFor(ALL_SIDES)
@@ -85,12 +87,55 @@ test('labelPlacements: each label\'s ink is centred on its side\'s band and on i
 
 test('labelPlacements: a wider label stays centred on the band, so its ink is in the band', () => {
   const wide = (text) => (text.length > 1 ? { left: 0, right: 16, ascent: 10, descent: 0 } : { left: 0, right: 8, ascent: 10, descent: 0 })
-  const placed = labelPlacements({ rows: 11, cols: 11 }, { row: 1, col: 1 }, 64, ALL_SIDES, wide, BAND)
+  const placed = placed64({ rows: 11, cols: 11 }, { row: 1, col: 1 }, ALL_SIDES, wide)
   const at = (side, text) => placed.find((p) => p.side === side && p.text === text)
   assert.equal(at('left', '10').x + 8, -BAND / 2, 'the two-digit label\'s ink is centred')
   assert.equal(at('left', '1').x + 4, -BAND / 2, 'the one-digit label\'s ink is centred')
   assert.ok(at('left', '10').x > -BAND && at('left', '10').x + 16 < 0, 'its ink is inside the band')
   assert.ok(at('right', '10').x > 11 * 64 && at('right', '10').x + 16 < 11 * 64 + BAND, 'on the right too')
+})
+
+test('labelPlacements: each side\'s labels sit across the middle of the band it is given, and a side with no band has none', () => {
+  const labels = { rows: ['7'], cols: ['8', ''] }
+  const bands = [{ side: 'top', x: 0, y: -100, width: 20, height: 40 }, { side: 'right', x: 300, y: 0, width: 60, height: 10 }]
+  assert.deepEqual(labelPlacements(labels, 10, bands, () => ({ left: 0, right: 4, ascent: 6, descent: 0 })), [
+    { side: 'top', text: '8', x: 3, y: -77 },
+    { side: 'right', text: '7', x: 328, y: 8 }
+  ])
+})
+
+// A viewBox of 100 by 100 at the origin, and a drawing well inside it.
+const VIEW = { x: 0, y: 0, width: 100, height: 100 }
+const INSIDE = { x: 10, y: 10, width: 80, height: 80 }
+
+test('fitDecision: the first draw is a change, and fits the board only when it reaches past the view', () => {
+  assert.deepEqual(fitDecision(undefined, INSIDE, VIEW), { changed: true, refit: false })
+  assert.deepEqual(fitDecision(undefined, VIEW, VIEW), { changed: true, refit: false }, 'up to the view\'s edge is inside it')
+  assert.deepEqual(fitDecision(undefined, { ...INSIDE, x: -5 }, VIEW), { changed: true, refit: true })
+})
+
+test('fitDecision: labels reaching past any one side of the view fit the board', () => {
+  const past = { left: { ...INSIDE, x: -2, width: 92 }, top: { ...INSIDE, y: -2, height: 92 }, right: { ...INSIDE, width: 92 }, bottom: { ...INSIDE, height: 92 } }
+  for (const [side, extent] of Object.entries(past)) assert.deepEqual(fitDecision(INSIDE, extent, VIEW), { changed: true, refit: true }, side)
+})
+
+test('fitDecision: labels drawn back from any one side of their last extent fit the board', () => {
+  const back = { left: { ...INSIDE, x: 12, width: 78 }, top: { ...INSIDE, y: 12, height: 78 }, right: { ...INSIDE, width: 78 }, bottom: { ...INSIDE, height: 78 } }
+  for (const [side, extent] of Object.entries(back)) assert.deepEqual(fitDecision(INSIDE, extent, VIEW), { changed: true, refit: true }, side)
+})
+
+test('fitDecision: labels that grow inside the view are a change with no fit', () => {
+  assert.deepEqual(fitDecision(INSIDE, { x: 5, y: 5, width: 90, height: 90 }, VIEW), { changed: true, refit: false })
+})
+
+test('fitDecision: a change under one unit on every figure is no change, even past the view; one unit is a change', () => {
+  const reaching = { ...INSIDE, x: -5 }
+  assert.deepEqual(fitDecision(reaching, { x: -4.01, y: 10.99, width: 79.01, height: 80.99 }, VIEW), { changed: false, refit: false })
+  for (const key of ['x', 'y', 'width', 'height']) assert.equal(fitDecision(INSIDE, { ...INSIDE, [key]: INSIDE[key] + 1 }, VIEW).changed, true, key)
+})
+
+test('fitDecision: labels with no width never fit the board', () => {
+  assert.deepEqual(fitDecision(INSIDE, { x: -5, y: -5, width: 0, height: 0 }, VIEW), { changed: true, refit: false })
 })
 
 test('bandRects: a band for each side that is on, the grid\'s edge to `band` outside it, and a corner beside a side that is on is filled by both', () => {
@@ -582,7 +627,7 @@ const inkMiddle = (placed, side, text) => {
   const middle = { x: (ink.left + ink.right) / 2, y: (ink.top + ink.bottom) / 2 }
   return { top: -middle.y, bottom: middle.y - height, left: -middle.x, right: middle.x - width }[side]
 }
-const placedReaching = (reach) => labelPlacements({ rows: 3, cols: 2 }, { row: 1, col: 0 }, 64, ALL_SIDES, () => LOPSIDED_INK, BAND, reach)
+const placedReaching = (reach) => placed64({ rows: 3, cols: 2 }, { row: 1, col: 0 }, ALL_SIDES, undefined, reach)
 
 test('labelPlacements: a side whose drawing reaches past the grid has its band and labels wholly beyond it', () => {
   const reach = { top: 32, bottom: 20, left: 7, right: 50 }
@@ -883,14 +928,14 @@ test('sideLabels with no range labels every row and column', () => {
 
 test('labelPlacements: with a range no label is drawn for a row or column outside it, and the others keep their place (#1346)', () => {
   const range = { row1: 0, col1: 0, row2: 2, col2: 0 }
-  const all = labelPlacements({ rows: 3, cols: 2 }, { row: 0, col: 0 }, 64, ALL_SIDES, () => LOPSIDED_INK, BAND)
-  const cut = labelPlacements({ rows: 3, cols: 2 }, { row: 0, col: 0 }, 64, ALL_SIDES, () => LOPSIDED_INK, BAND, {}, { range })
+  const all = placed64({ rows: 3, cols: 2 }, { row: 0, col: 0 }, ALL_SIDES)
+  const cut = placed64({ rows: 3, cols: 2 }, { row: 0, col: 0 }, ALL_SIDES, undefined, {}, { range })
   assert.deepEqual(cut, all.filter((label) => !(['top', 'bottom'].includes(label.side) && label.text === '2')))
   assert.equal(cut.length, all.length - 2)
 })
 
 test('labelPlacements with letters: a label is a letter where the ring is deeper than 0', () => {
-  const placed = labelPlacements({ rows: 3, cols: 1 }, { row: 2, col: 0 }, 64, { left: true }, () => LOPSIDED_INK, BAND, {}, LETTERS)
+  const placed = placed64({ rows: 3, cols: 1 }, { row: 2, col: 0 }, { left: true }, undefined, {}, LETTERS)
   assert.deepEqual(placed.map(({ text }) => text), ['A', 'B', '1'])
 })
 

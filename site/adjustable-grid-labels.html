@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adjustable Grid Labels: SudokuPad scripts</title>
-<meta name="description" content="Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.">
+<meta name="description" content="Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Adjustable Grid Labels: SudokuPad scripts">
-<meta property="og:description" content="Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.">
+<meta property="og:description" content="Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.">
 <meta property="og:image" content="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/2d328e6/docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png">
 <meta property="og:image:width" content="680">
 <meta property="og:image:height" content="680">
@@ -24,7 +24,7 @@
   <p class="back"><a href="index.html">&larr; All SudokuPad scripts</a></p>
   <h1>Adjustable Grid Labels</h1>
   <p class="warning">This script can break at any time. It relies on SudokuPad's internals, which any update can change, and it isn't made or supported by SudokuPad. When an update breaks one part, only that part turns off, and a bar at the bottom of the page names it with a link to report it.</p>
-  <p class="lede">Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.</p>
+  <p class="lede">Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.</p>
   <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js">Install Adjustable Grid Labels</a></p>
 
   <!-- slideshow:adjustable-grid-labels -->
@@ -51,7 +51,7 @@
   <h2>What it adds</h2>
   <ul class="features">
     <li><strong>The button</strong> <p>A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and the right, column numbers along the top and the bottom.</p></li>
-    <li><strong>Sides</strong> <p>The small arrow on the button's corner opens a menu, and so does a right click on the button or a hold on it. Its 2 sides chip puts the numbers on the top and the left only, and 4 sides on all four, at once.</p></li>
+    <li><strong>Sides</strong> <p>The small arrow on the button's corner opens a menu, and so does a right click on the button or a hold on it. Its 2 sides chip puts the numbers on the top and the left only, and 4 sides on all four, at once. From the keyboard, press Enter on the arrow and move with the arrow keys.</p></li>
     <li><strong>Pick row 1, column 1</strong> <p>Press Pick in the menu, then click a cell: it becomes row 1, column 1, and the numbers before it read 0, -1 and so on. On a puzzle with a ring of clue cells round the sudoku, the ring reads 0 before 1 and 10 after 9, unless a cage or a solution digit reaches it. Esc or a click elsewhere cancels. Reset puts 1 back where SudokuPad does.</p></li>
     <li><strong>Letters</strong> <p>Tick Letters for the labels before 1 in the dialog and a ring deeper than one row reads A, B, C instead of -2, -1, 0, the lowest being A. A ring of just 0 stays 0, and the numbers past the far end stay numbers. The corner name follows, <code>rAc5</code>.</p></li>
     <li><strong>Leave some unlabelled</strong> <p>Pick range in the menu takes two clicks, the first labelled cell and the last. Rows and columns outside that rectangle get no number, so a notes area at the side of the grid stays clear. It is saved per puzzle, and its own Reset clears only the range.</p></li>

@@ -23,8 +23,8 @@ test('painting a digit moves it between groups, a page layout drops a rejected k
   assert.equal(rowAfterKey('ArrowUp', 0, 3), 2)
 
   const page = ['clear', 'a1', 'rejected']
-  const [{ rows }] = layoutPages([page], 0, (key) => (key === 'rejected' ? '' : `#${key}`))
-  assert.deepEqual(rows[0].slice(0, 2).map((slot) => slot && slot.key), ['a1', null])
+  const [{ slots }] = layoutPages([page], 0, (key) => (key === 'rejected' ? '' : `#${key}`))
+  assert.deepEqual(slots.slice(1, 3).map((slot) => slot && slot.key), ['a1', null])
 
   for (const [name, namingGetApp] of [['color-by-digit', 1], ['dark-page', 0]]) {
     const warnings = warningWithoutGetApp(name)

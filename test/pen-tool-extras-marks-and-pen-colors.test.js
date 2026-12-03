@@ -10,7 +10,7 @@ const inlineStyles = (html) => html.match(/\sstyle="[^"]*"/g) || []
 // Typed out from c126948 as the independent source: the pen values shipped installs saved inside puzzles.
 const MARK_VALUES_BEFORE = ['3', '4', 'b', 'c', '5', '6', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'w', 'u', 'x', 'v', 'y']
 
-// Blind to real SudokuPad: `npm run test:live` covers the marks cycles, Restore defaults leaving the mark boxes alone, the dialogs' look and the
+// Blind to real SudokuPad: `npm run test:live` covers the marks cycles, Restore defaults ticking the mark boxes, the dialogs' look and the
 // startup there. It is blind too to marks saved by an older version in a real Tampermonkey install, which `npm run test:tampermonkey` does not set up.
 test('Pen Tool Extras keeps its saved pen values, its one color-character map, its marks settings row and its dialogs free of inline style', () => {
   // The pen values and the marks that grow are as saved before; a mark added since (the cell dot, z) comes after them.

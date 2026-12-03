@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, menuTicksOn, tickMenuOn, tools as pageTools } from './color-by-digit-fixtures.mjs'
+import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, menuTick, menuTicksOn, tickMenuOn, tools as pageTools } from './color-by-digit-fixtures.mjs'
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
@@ -468,6 +468,128 @@ describe('the menu\'s ticks with a separate digit profile, injected after Start 
   })
 })
 
+// What the focused element is: the button, its arrow, or a menu item as `tick cell`, `pick cells 0` or `edit`.
+const focusOn = (p) => p.evaluate(([button, arrow, menu]) => {
+  const el = document.activeElement
+  if (el.matches(button)) return 'button'
+  if (el.matches(arrow)) return 'arrow'
+  if (!el.closest(menu)) return el.tagName
+  return [el.dataset.act, el.dataset.box ?? el.dataset.target, el.dataset.index].filter((part) => part !== undefined).join(' ')
+}, [BUTTON, ARROW, MENU])
+const focusSettles = async (p, want) => assert.equal(await settle(() => focusOn(p), want), want)
+const keys = async (p, ...names) => { for (const name of names) await p.keyboard.press(name) }
+
+describe('the menu from the keyboard, injected after Start Puzzle', { concurrency: false }, () => {
+  let context, p, errors, t
+
+  before(async () => {
+    ({ context, p, errors } = await openProfiles(savedOff(savedProfiles(PLANTED_PROFILES))))
+    t = tools(p)
+  })
+  after(async () => { await context.close() })
+
+  const openFromArrow = async (key) => {
+    await p.locator(BUTTON).focus()
+    await keys(p, 'Tab')
+    await focusSettles(p, 'arrow')
+    await keys(p, key)
+    await t.menu().waitFor({ state: 'visible' })
+    await focusSettles(p, 'tick cell')
+  }
+
+  it('Tab goes from the button to its arrow; Enter or Space there opens the menu on its first item, and Escape closes it and gives the focus back to the button', async () => {
+    for (const key of ['Enter', 'Space']) {
+      await openFromArrow(key)
+      await keys(p, 'Escape')
+      await t.menu().waitFor({ state: 'detached' })
+      await focusSettles(p, 'button')
+    }
+  })
+
+  it('the Menu key on the focused button opens it on its first item too', async () => {
+    await p.locator(BUTTON).focus()
+    await keys(p, 'ContextMenu')
+    await focusSettles(p, 'tick cell')
+    await keys(p, 'Escape')
+    await focusSettles(p, 'button')
+  })
+
+  it('the arrow keys move through the items and wrap, Tab moves on, the focused item has a ring, and no key reaches the grid', async () => {
+    await selectCell(p, 4, 4)
+    const selected = () => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
+    const before = await selected()
+    assert.deepEqual(before, [[4, 4]])
+    await openFromArrow('Enter')
+    for (const [key, want] of [['ArrowDown', 'tick digit'], ['ArrowDown', 'pick cells 0'], ['Tab', 'pick cells 1'], ['ArrowRight', 'edit'], ['ArrowDown', 'tick cell'], ['ArrowUp', 'edit'], ['ArrowLeft', 'pick cells 1']]) {
+      await keys(p, key)
+      assert.equal(await focusOn(p), want, key)
+    }
+    const ring = await p.evaluate(() => { const s = window.getComputedStyle(document.activeElement); return [s.outlineStyle, s.outlineWidth, s.outlineColor] })
+    assert.deepEqual(ring, ['solid', '2px', 'rgb(106, 27, 154)'])
+    assert.deepEqual(await selected(), before)
+    await keys(p, 'Escape')
+  })
+
+  it('Space ticks and unticks a box, keeps the menu open and the focus on the box', async () => {
+    await openFromArrow('Enter')
+    await keys(p, 'ArrowDown', 'Space')
+    assert.deepEqual(await settle(() => menuTicksOn(p), { cell: true, digit: true }), { cell: true, digit: true })
+    await focusSettles(p, 'tick digit')
+    await keys(p, 'Enter')
+    assert.deepEqual(await settle(() => menuTicksOn(p), { cell: true, digit: false }), { cell: true, digit: false })
+    await focusSettles(p, 'tick digit')
+    await keys(p, 'Escape')
+  })
+
+  it('Enter on a profile picks it, closes the menu and gives the focus back to the button', async () => {
+    assert.equal((await t.getState()).active, 0)
+    await openFromArrow('Enter')
+    await keys(p, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter')
+    await t.menu().waitFor({ state: 'detached' })
+    assert.equal((await t.getState()).active, 1)
+    await focusSettles(p, 'button')
+  })
+
+  it('Enter on Edit profiles… opens the dialog', async () => {
+    await openFromArrow('Enter')
+    await keys(p, 'ArrowUp', 'Enter')
+    await p.locator(EDITOR).waitFor({ state: 'visible' })
+    await closeDialogWith(p, 'Cancel', EDITOR)
+  })
+
+  it('a menu opened with the mouse takes no focus', async () => {
+    await p.evaluate(() => document.activeElement.blur())
+    await openMenuOn(p)
+    assert.equal(await focusOn(p), 'BODY')
+    await p.click(menuTick('digit'))
+    assert.equal(await focusOn(p), 'BODY')
+    await keys(p, 'Escape')
+  })
+
+  it('no uncaught page errors', () => {
+    assert.deepEqual(errors, [])
+  })
+})
+
+describe('the menu from the keyboard with a separate digit profile, injected after Start Puzzle', { concurrency: false }, () => {
+  it('the arrow keys reach each row\'s Cell dot and then its Digit dot, and Space on a Digit dot picks it', async () => {
+    const { context, p, errors } = await openProfiles(savedOff(savedProfiles({ ...PLANTED_PROFILES, digitActive: 1 })))
+    try {
+      const t = tools(p)
+      await p.locator(`${ARROW}`).focus()
+      await keys(p, 'Enter', 'ArrowDown', 'ArrowDown')
+      await focusSettles(p, 'pick cells 0')
+      await keys(p, 'ArrowDown')
+      await focusSettles(p, 'pick digits 0')
+      await keys(p, 'Space')
+      await t.menu().waitFor({ state: 'detached' })
+      const { active, digitActive } = await t.getState()
+      assert.deepEqual([active, digitActive], [0, 0])
+      assert.deepEqual(errors, [])
+    } finally { await context.close() }
+  })
+})
+
 describe('the menu on a touch screen, injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, t, cdp
 
@@ -643,6 +765,29 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await closeDialogWith(p, 'Cancel', EDITOR)
     assert.deepEqual(await t.names(), ['Odd/Even', 'Low/5/High', 'Four'])
     assert.equal((await t.getState()).active, 0)
+  })
+
+  it('Move down and Move up move the selected profile one place, from the mouse and the keyboard, and are disabled at the ends; Cancel drops it', async () => {
+    const move = (way) => p.locator(`${EDITOR} button[data-act=move]`, { hasText: `Move ${way}` })
+    const focused = () => p.evaluate(() => document.activeElement.textContent)
+    await openEditorOn(p)
+    assert.deepEqual([await move('up').isDisabled(), await move('down').isDisabled()], [true, false])
+    await move('down').click()
+    assert.deepEqual(await t.rowNames(), ['Low/5/High', 'Odd/Even', 'Four'])
+    assert.equal(await t.selectedRow(), 1)
+    assert.deepEqual([await move('up').isDisabled(), await move('down').isDisabled()], [false, false])
+    await move('up').focus()
+    await p.keyboard.press('Enter')
+    assert.deepEqual(await t.rowNames(), ['Odd/Even', 'Low/5/High', 'Four'])
+    assert.equal(await focused(), 'Move down', 'Move up is disabled at the top, so the focus goes to its neighbour')
+    await p.keyboard.press('Enter')
+    assert.equal(await focused(), 'Move down', 'the button keeps the focus for the next press')
+    await p.keyboard.press('Space')
+    assert.deepEqual(await t.rowNames(), ['Low/5/High', 'Four', 'Odd/Even'])
+    assert.equal(await t.selectedRow(), 2)
+    assert.equal(await focused(), 'Move up')
+    await closeDialogWith(p, 'Cancel', EDITOR)
+    assert.deepEqual(await t.names(), ['Odd/Even', 'Low/5/High', 'Four'])
   })
 
   it('a drag with a finger reorders the draft, and Save keeps the order, the active profile and shows it in the menu', async () => {

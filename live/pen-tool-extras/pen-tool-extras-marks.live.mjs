@@ -805,7 +805,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.equal(await saved(), null, 'every box ticked is the default, so Save removes the key')
   })
 
-  it('Restore defaults leaves the mark boxes as they are: Save after it keeps the saved marks, and they survive a reload', async () => {
+  it('Restore defaults ticks every mark box as a draft: Cancel keeps the saved marks, and Save ticks all eight', async () => {
     const custom = { ...ALL_TICKED, directions: false, cornerCircle: false }
     await openExtrasEditor(p)
     await box('directions').uncheck()
@@ -814,15 +814,19 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.deepEqual(await saved(), custom)
     await openExtrasEditor(p)
     await dialogButton(p, 'Restore defaults').click()
-    assert.equal(await box('directions').isChecked(), false, 'Restore defaults left Directions unticked')
-    assert.equal(await box('cornerCircle').isChecked(), false, 'Restore defaults left the corner Circle unticked')
-    await closeExtrasEditorWith(p, 'Save')
-    assert.deepEqual(await saved(), custom)
-    await reload()
+    for (const mark of MARK_BOXES) assert.equal(await box(mark).isChecked(), true, `Restore defaults ticks ${mark}`)
+    await closeExtrasEditorWith(p, 'Cancel')
     assert.deepEqual(await saved(), custom)
     await openExtrasEditor(p)
-    for (const mark of MARK_BOXES) await box(mark).check()
+    assert.equal(await box('directions').isChecked(), false, 'Cancel left Directions unticked')
+    assert.equal(await box('cornerCircle').isChecked(), false, 'Cancel left the corner Circle unticked')
+    await dialogButton(p, 'Restore defaults').click()
     await closeExtrasEditorWith(p, 'Save')
+    assert.equal(await saved(), null, 'every box ticked is the default, so Save removes the key')
+    await reload()
+    await openExtrasEditor(p)
+    for (const mark of MARK_BOXES) assert.equal(await box(mark).isChecked(), true, `after a reload: ${mark}`)
+    await closeExtrasEditorWith(p, 'Cancel')
   })
 
   describe('opacity', { concurrency: false }, () => {

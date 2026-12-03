@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.9
+// @version      0.8.12
 // @author       ChinStrap
-// @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
+// @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.9'
+  const VERSION = '0.8.12'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -467,20 +467,25 @@
   // <lib:arrow-menu>
   // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
+  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON, SECONDARY_BUTTON, wrapIndex */ // eslint-disable-line no-redeclare
   // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
   const MIN_TARGET_PX = 24
   const ARROW_BOX_PX = 14
 
   // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`, in SudokuPad's purple.
   function arrowBoxHtml (label, title) {
-    return '<span data-role="menu" role="button" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
+    return '<span data-role="menu" role="button" tabindex="0" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
       'style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + 'px;height:' + ARROW_BOX_PX + 'px;' +
       `border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
   }
 
-  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner.
-  const arrowBoxCss = (arrow) => `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`
+  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner. SudokuPad's `button:focus { outline: none }` hides the browser's ring,
+  // so the arrow and the menu's items draw one; the arrow's has a white edge, to show on Dark Page's dark button.
+  const arrowMenuCss = (arrow, menu) => [
+    `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`,
+    `${arrow}:focus-visible, ${menu} [data-act]:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 1px; }`,
+    `${arrow}:focus-visible { box-shadow: 0 0 0 5px #fff; }`
+  ].join('\n')
 
   // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
   // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
@@ -497,10 +502,12 @@
   const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
   // A field a press must reach unprevented (a slider's drag, a color picker). A checkbox is no field: its press is prevented with the rest of the menu's, so it takes no focus.
   const MENU_FIELD = 'input:not([type=checkbox])'
+  const ARROW_STEP = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
+  const ACTIVATE_KEYS = ['Enter', ' ']
 
   // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id selector (`#name`).
   // `press` is what a short press on the button proper does; `draw(element)` fills the menu and `act(item)` follows a click on one of its `[data-act]` items;
-  // `beforeOpen` runs before each open.
+  // `beforeOpen` runs before each open. Each `[data-act]` item is focusable, a `<button>` or an element with `tabindex="0"`.
   function arrowMenu ({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {} }) {
     let menu = null
     // The open menu claims the press that would only close it (lib/press-claim.js).
@@ -513,13 +520,21 @@
     const onArrow = (event) => within(event, arrow)
     const onButtonProper = (event) => within(event, button) && !onArrow(event)
 
-    // The menu leaves the open state and is handed back still on the page, for a script that fades it out.
+    const items = () => [...menu.querySelectorAll('[data-act]')]
+    // Only the keyboard puts the focus on an item: a press on one is prevented.
+    const focusedItem = () => (menu ? items().indexOf(document.activeElement) : -1)
+    // A press on a field does take the focus, so `:focus-visible` tells whether the keyboard reached it.
+    const focusedByKeyboard = () => focusedItem() >= 0 || Boolean(menu?.contains(document.activeElement) && document.activeElement.matches(':focus-visible'))
+
+    // The menu leaves the open state and is handed back still on the page, for a script that fades it out. The button takes the focus back, not the arrow, which a script's redraw replaces.
     function release () {
       const leaving = menu
+      const fromKeyboard = focusedByKeyboard()
       releaseClaim?.()
       releaseClaim = null
       menu = null
       held = false
+      if (fromKeyboard) document.querySelector(button)?.focus()
       return leaving
     }
 
@@ -551,6 +566,23 @@
       place()
     }
 
+    // A menu opened from the keyboard takes the focus; one opened with a pointer leaves the keyboard with the puzzle.
+    const focusFirst = () => { if (menu) items()[0]?.focus() }
+
+    // The arrow keys move between the items. A native button's Enter and Space are the browser's click, but not their repeats: a key held since it opened the menu would click the first item.
+    function onItemKey (event) {
+      const item = within(event, '[data-act]')
+      if (!item) return
+      if (ARROW_STEP[event.key]) {
+        event.preventDefault()
+        const usable = items().filter((each) => !each.disabled)
+        usable[wrapIndex(usable.indexOf(item), ARROW_STEP[event.key], usable.length)].focus()
+      } else if (ACTIVATE_KEYS.includes(event.key) && (event.repeat || !item.matches('button'))) {
+        event.preventDefault()
+        if (!event.repeat) act(item)
+      }
+    }
+
     // SudokuPad reads `event.target.dataset.control` on a control press, which the arrow lacks, and on a touch cancels the touchstart so no click follows: the arrow
     // takes the touch itself. SudokuPad runs a button's handler on press, which would step the button under a right click or a hold, so a press on the button proper
     // never reaches it. A mouse press on the button or arrow must not focus the button, so the keyboard stays with the puzzle.
@@ -580,7 +612,11 @@
       document.addEventListener('contextmenu', feature.bind((event) => {
         if (!within(event, button)) return
         event.preventDefault()
-        if (!menu) open()
+        if (menu) return
+        // The Menu key and Shift+F10 come to the focused button as a contextmenu event with no right button.
+        const fromKeyboard = event.button !== SECONDARY_BUTTON && document.querySelector(button).contains(document.activeElement)
+        open()
+        if (fromKeyboard) focusFirst()
       }), true)
       let hold = null
       const endHold = () => {
@@ -617,9 +653,17 @@
       }), true)
       // SudokuPad takes the arrow keys for the grid and prevents them, which would stop a slider's step: a key in the menu goes no further than the menu.
       window.addEventListener('keydown', feature.bind((event) => {
+        if (ACTIVATE_KEYS.includes(event.key) && onArrow(event)) {
+          if (event.repeat) return
+          toggle(event)
+          focusFirst()
+          return
+        }
         if (!menu) return
         if (event.key !== 'Escape') {
-          if (menu.contains(event.target)) event.stopPropagation()
+          if (!menu.contains(event.target)) return
+          event.stopPropagation()
+          onItemKey(event)
           return
         }
         event.preventDefault()
@@ -655,11 +699,24 @@
       close,
       release,
       isOpen: () => menu !== null,
-      redraw: () => { if (menu) draw(menu) }
+      // The redraw replaces the items, so a focused one hands the focus to its successor.
+      redraw () {
+        if (!menu) return
+        const focused = focusedItem()
+        draw(menu)
+        if (focused >= 0) items()[focused]?.focus()
+      }
     }
   }
   /* eslint-enable no-unused-vars */
   // </lib:arrow-menu>
+
+  // <lib:wrap-index>
+  // Generated from lib/wrap-index.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  const wrapIndex = (index, delta, count) => (((index + delta) % count) + count) % count
+  /* eslint-enable no-unused-vars */
+  // </lib:wrap-index>
   // <lib:settings-dialog>
   // Generated from lib/settings-dialog.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1506,32 +1563,28 @@
   // (penpa-edit docs/ui/desk.css), so a band is that many times the label's font size.
   const BAND_PER_FONT = 30 / 19
 
-  // Every label's text and place in board units, a cell being `cellSize`, on the sides `sides` has on. The bottom repeats the top and the
-  // right the left. `inkOf(text)` is the label's ink from the start of its baseline, as a canvas measures it: `left` and `right` across,
-  // `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`) with its ink centred on its band.
-  // `reach` is how far the puzzle's drawing goes past the grid's edge on each side, in board units (`drawnReach` reads it); a side's band and labels
-  // all sit that much further out, so the line stays whole and clear of the drawing. A drawing inside the grid, or no `reach`, moves nothing.
   // How far a side's drawing goes past the grid, 0 when it stops short.
   const reachOf = (reach, side) => Math.max(0, reach[side] || 0)
 
-  function labelPlacements ({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach = {}, labelling = {}) {
-    const labels = sideLabels({ rows, cols }, r1c1, labelling)
+  // Every label of `labels` (`sideLabels`' output) and its place in board units, a cell being `cellSize`, on each side of `bands` (`bandRects`' output, so only
+  // the sides that are on). The bottom repeats the top and the right the left. `inkOf(text)` is the label's ink from the start of its baseline, as a canvas
+  // measures it: `left` and `right` across, `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`) with its ink
+  // centred across its band and on its row or column.
+  function labelPlacements (labels, cellSize, bands, inkOf) {
     const centre = (index) => (index + 0.5) * cellSize
     const across = (text, middle) => { const ink = inkOf(text); return middle - (ink.right - ink.left) / 2 }
     const down = (text, middle) => { const ink = inkOf(text); return middle + (ink.ascent - ink.descent) / 2 }
-    // From the grid's edge to the middle of a side's band.
-    const offset = (side) => reachOf(reach, side) + band / 2
-    const outside = { top: -offset('top'), bottom: rows * cellSize + offset('bottom'), left: -offset('left'), right: cols * cellSize + offset('right') }
-    const place = {
-      top: () => labels.cols.map((text, col) => ({ text, x: across(text, centre(col)), y: down(text, outside.top) })),
-      bottom: () => labels.cols.map((text, col) => ({ text, x: across(text, centre(col)), y: down(text, outside.bottom) })),
-      left: () => labels.rows.map((text, row) => ({ text, x: across(text, outside.left), y: down(text, centre(row)) })),
-      right: () => labels.rows.map((text, row) => ({ text, x: across(text, outside.right), y: down(text, centre(row)) }))
-    }
-    return SIDES.filter((side) => sides[side]).flatMap((side) => place[side]().filter((label) => label.text !== '').map((label) => ({ side, ...label })))
+    return bands.flatMap(({ side, x, y, width, height }) => {
+      const flat = side === 'top' || side === 'bottom'
+      return (flat ? labels.cols : labels.rows).flatMap((text, index) => (text === ''
+        ? []
+        : [{ side, text, x: across(text, flat ? centre(index) : x + width / 2), y: down(text, flat ? y + height / 2 : centre(index)) }]))
+    })
   }
 
-  // The band of each side that is on, as a rectangle in board units: `band` thick, from the drawing's reach past the grid's edge (see `labelPlacements`) outward.
+  // The band of each side that is on, as a rectangle in board units: `band` thick, from the drawing's reach past the grid's edge outward. `reach` is how far the
+  // puzzle's drawing goes past the grid's edge on each side (`drawnReach` reads it), so a side's band and labels sit clear of the drawing; a drawing inside the
+  // grid, or no `reach`, moves nothing.
   // A band runs on past the grid's end into the corner it shares with a neighbouring side that is on, out to that side's outer edge, so the two join as one piece;
   // a corner beside a side that is off is left alone.
   function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}) {
@@ -1547,6 +1600,17 @@
       right: { x: width + from('right'), y: 0 - top, width: band, height: top + height + bottom }
     }
     return SIDES.filter((side) => sides[side]).map((side) => ({ side, ...rects[side] }))
+  }
+
+  // SudokuPad's last fit of the board may predate the labels in their moved-out place, and its box then clips them. `before` is the label group's extent at the
+  // last change (none at the first draw), `extent` its extent now and `view` the board's viewBox, each `{ x, y, width, height }`. A change is fitted when the
+  // labels reach past the view, or when they now take less room than before and the box holds more than they need. A redraw of the same labels measures them a
+  // fraction of a unit differently (a text box is not exact), which is not a change.
+  function fitDecision (before, extent, view) {
+    if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false }
+    const pastEdge = (inner, outer) => inner.x < outer.x || inner.y < outer.y || inner.x + inner.width > outer.x + outer.width || inner.y + inner.height > outer.y + outer.height
+    const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height)
+    return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) }
   }
 
   // With a side off, the bands run the board's whole box on their length, so no white is left past the grid's end. SudokuPad fits the box to what the SVG draws,
@@ -1962,7 +2026,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -2103,7 +2167,7 @@
     // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
     const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, 'defs')] : []
     defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)))
-    group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach, labelling).map(({ text, x, y }) => {
+    group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
@@ -2250,22 +2314,15 @@
     paintSelection()
   }
 
-  // The label group's extent at the last draw, as { x, y, width, height }.
+  // The label group's extent at the last change, as { x, y, width, height }.
   let drawnExtent
-  // SudokuPad's last fit of the board may predate the labels in their moved-out place, and its box then clips them. After a draw that changed the group's
-  // extent, the board is fitted again when the labels reach past the viewBox, or when they now take less room than before and the box holds more than they need.
   // A fit triggers no redraw, and a draw that changes nothing asks for none.
   function fitIfReaching (svg, group) {
     const box = group.getBBox()
     const extent = { x: rem(box.x), y: rem(box.y), width: rem(box.width), height: rem(box.height) }
-    const before = drawnExtent
-    // A redraw of the same labels measures them a fraction of a unit differently (a text box is not exact), which is not a change.
-    if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return
-    drawnExtent = extent
-    const view = svg.viewBox.baseVal
-    const reaching = extent.x < view.x || extent.y < view.y || extent.x + extent.width > view.x + view.width || extent.y + extent.height > view.y + view.height
-    const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height)
-    if (extent.width > 0 && (reaching || shrunk)) refitBoard()
+    const { changed, refit } = fitDecision(drawnExtent, extent, svg.viewBox.baseVal)
+    if (changed) drawnExtent = extent
+    if (refit) refitBoard()
   }
 
   function paintLabels () {
@@ -2527,7 +2584,7 @@
   const BUTTON_CSS = [
     `${BUTTON}.${ON_CLASS} { background: color-mix(in srgb, ${SUDOKUPAD_PURPLE} 16%, transparent) !important; box-shadow: inset 0 0 0 2px ${SUDOKUPAD_PURPLE}; }`,
     `${BUTTON}.${PRESSED_CLASS} { ${PRESS_LAYER} !important; }`,
-    arrowBoxCss(ARROW),
+    arrowMenuCss(ARROW, MENU),
     `${MENU} .${CLASS_PREFIX}menu-title { margin: 6px 0 4px; font-size: 12px; font-weight: 700; color: #666; }`,
     `${MENU} .${ROW_CLASS} { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 4px 0; }`,
     ...sliderCss({ sliderRow: MENU_SLIDER_ROW, wedgeSlider: MENU_SIZE_ID }),

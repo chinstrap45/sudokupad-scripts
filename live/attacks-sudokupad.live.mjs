@@ -2,12 +2,14 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { assertNoCrash, attack, cellsState, emptyCells, flushSave, loadScripts, noteCount, NOTES, NOTICE_BAR, openWithAllScripts, reloadWithScripts, rowCol, rulesScroll, rulesWidth, setLongRules } from './all-scripts.mjs'
+import { MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT } from './auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { BUTTON as CBD_BUTTON, labelOn } from './color-by-digit/color-by-digit-fixtures.mjs'
 import { captureConsoleErrors } from './page.mjs'
 import { BLACK } from './scripts.mjs'
 import { colorCell, gridPoint, placeNote, restart, selectCell, undoDepth } from './board.mjs'
 import { draw, openPenTool, penEntries } from './pen.mjs'
 import { setInputValue } from './input.mjs'
+import { openScriptDialog } from './settings.mjs'
 import { settle, stable } from './settle.mjs'
 import { TOOL_BUTTON } from './text-anywhere/text-anywhere-fixtures.mjs'
 import { addPage, useBrowser } from './session.mjs'
@@ -198,7 +200,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
   // (including `PenColor_pen` and `PenColor_colors`, which Pen Tool Extras only reads) do not.
   it('56 Blocked storage: every script loads, says what it could not save, and keeps working', async () => {
     const SAVED = [
-      ['color-by-digit', 'saved settings'], ['dark-page', 'saved color'], ['auto-rules-resizer', 'settings'], ['auto-rules-resizer', 'saved sizing'],
+      ['color-by-digit', 'saved settings'], ['dark-page', 'saved color'], ['auto-rules-resizer', 'saved max size'], ['auto-rules-resizer', 'saved sizing'],
       ['pen-tool-extras', 'saved settings'], ['text-anywhere', 'saved notes and settings'], ['ui-tweaks', 'saved options'], ['adjustable-grid-labels', 'saved settings'], ['adjustable-grid-labels', 'pick']
     ]
     const said = []
@@ -231,6 +233,8 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       assert.equal(await noteCount(p), 1, 'a note was placed')
       await p.click(CBD_BUTTON)
       assert.equal(await settle(() => labelOn(p), 'Off'), 'Off', 'Color by Digit turned coloring off')
+      await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      assert.deepEqual(await p.locator(`${MAX_WIDTH_INPUT}, ${MAX_HEIGHT_INPUT}`).evaluateAll((boxes) => boxes.map((box) => box.value)), ['', ''], 'Auto Rules Resizer\'s dialog opens with no limits')
       assert.deepEqual(errors, [])
     } finally {
       await context.close()

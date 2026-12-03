@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.31
+// @version      0.27.34
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.31'
+  const VERSION = '0.27.34'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -99,18 +99,6 @@
     return placed === '' ? sharedKey(cell.centre, keyOfDigit) : keyOfDigit[placed]
   }
 
-  function planColoring (cells, groups) {
-    const keyOfDigit = keyOfDigitMap(groups)
-    const plan = []
-    cells.forEach((cell, index) => {
-      const key = pureKey(cell, keyOfDigit)
-      if (key === undefined) return
-      if (cell.colours.includes(key)) return
-      plan.push({ index, key })
-    })
-    return plan
-  }
-
   const everyIndex = (cells) => cells.map((_, i) => i)
 
   // A cell with no digit and no centre marks is left alone, so a group color painted on it by hand stays. A fogged given is not left alone: a color put on it before the fog was honored comes off.
@@ -165,8 +153,8 @@
       const want = pureKey(cell, keyOfDigit)
       const held = cell.colours
       managedKeys.filter((key) => key !== want && held.includes(key)).forEach((key) => push(removals, key, index))
+      if (want !== undefined && !held.includes(want)) push(additions, want, index)
     })
-    planColoring(indices.map((index) => cells[index]), groups).forEach(({ index, key }) => push(additions, key, indices[index]))
     return [
       ...[...removals].map(([key, list]) => ({ action: 'remove', key, indices: list })),
       ...[...additions].map(([key, list]) => ({ action: 'add', key, indices: list }))
@@ -228,9 +216,8 @@
 
   const paintDigit = (groups, digit, brush) => setDigitGroup(groups, digit, strokeKey(groups, digit, brush))
 
-  const ARROW_STEP = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
   function rowAfterKey (key, index, count) {
-    if (key === 'Enter' || key === ' ') return index
+    if (ACTIVATE_KEYS.includes(key)) return index
     if (ARROW_STEP[key]) return wrapIndex(index, ARROW_STEP[key], count)
     return null
   }
@@ -556,12 +543,11 @@
     return state.profiles[index] ? editState(state, { digitActive: index }) : state
   }
 
-  // Unticking starts the digit pick at the cell profile, so no color changes until another is picked.
-  const setSync = (state, synced) => editState(state, { digitActive: synced ? undefined : (state.digitActive ?? state.active) })
+  const syncToCell = (state) => editState(state, { digitActive: undefined })
 
   const digitChoice = (state) => (isSynced(state) ? 'same' : String(state.digitActive))
 
-  const chooseDigit = (state, choice) => (choice === 'same' ? setSync(state, true) : setDigitActive(state, Number(choice)))
+  const chooseDigit = (state, choice) => (choice === 'same' ? syncToCell(state) : setDigitActive(state, Number(choice)))
 
   function setProfileGroups (state, index, groups) {
     return editState(state, { profiles: state.profiles.map((p, i) => (i === index ? { name: p.name, groups: cloneGroups(groups) } : cloneProfile(p))) })
@@ -1423,7 +1409,7 @@
     return text.trim() !== '' && !isTransparent(text)
   }
 
-  const OFF_WORD_GREY = '#8a8299'
+  const OFF_WORD_GREY = '#625b70'
 
   // A translucent white box behind the word, so it reads on Dark Page's dark button. On the normal page's #eee button it barely shows.
   const WORD_BACKGROUND = 'rgba(255,255,255,.9)'
@@ -1493,20 +1479,25 @@
   // <lib:arrow-menu>
   // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
+  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON, SECONDARY_BUTTON, wrapIndex */ // eslint-disable-line no-redeclare
   // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
   const MIN_TARGET_PX = 24
   const ARROW_BOX_PX = 14
 
   // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`, in SudokuPad's purple.
   function arrowBoxHtml (label, title) {
-    return '<span data-role="menu" role="button" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
+    return '<span data-role="menu" role="button" tabindex="0" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
       'style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + 'px;height:' + ARROW_BOX_PX + 'px;' +
       `border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
   }
 
-  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner.
-  const arrowBoxCss = (arrow) => `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`
+  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner. SudokuPad's `button:focus { outline: none }` hides the browser's ring,
+  // so the arrow and the menu's items draw one; the arrow's has a white edge, to show on Dark Page's dark button.
+  const arrowMenuCss = (arrow, menu) => [
+    `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`,
+    `${arrow}:focus-visible, ${menu} [data-act]:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 1px; }`,
+    `${arrow}:focus-visible { box-shadow: 0 0 0 5px #fff; }`
+  ].join('\n')
 
   // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
   // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
@@ -1523,10 +1514,12 @@
   const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
   // A field a press must reach unprevented (a slider's drag, a color picker). A checkbox is no field: its press is prevented with the rest of the menu's, so it takes no focus.
   const MENU_FIELD = 'input:not([type=checkbox])'
+  const ARROW_STEP = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
+  const ACTIVATE_KEYS = ['Enter', ' ']
 
   // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id selector (`#name`).
   // `press` is what a short press on the button proper does; `draw(element)` fills the menu and `act(item)` follows a click on one of its `[data-act]` items;
-  // `beforeOpen` runs before each open.
+  // `beforeOpen` runs before each open. Each `[data-act]` item is focusable, a `<button>` or an element with `tabindex="0"`.
   function arrowMenu ({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {} }) {
     let menu = null
     // The open menu claims the press that would only close it (lib/press-claim.js).
@@ -1539,13 +1532,21 @@
     const onArrow = (event) => within(event, arrow)
     const onButtonProper = (event) => within(event, button) && !onArrow(event)
 
-    // The menu leaves the open state and is handed back still on the page, for a script that fades it out.
+    const items = () => [...menu.querySelectorAll('[data-act]')]
+    // Only the keyboard puts the focus on an item: a press on one is prevented.
+    const focusedItem = () => (menu ? items().indexOf(document.activeElement) : -1)
+    // A press on a field does take the focus, so `:focus-visible` tells whether the keyboard reached it.
+    const focusedByKeyboard = () => focusedItem() >= 0 || Boolean(menu?.contains(document.activeElement) && document.activeElement.matches(':focus-visible'))
+
+    // The menu leaves the open state and is handed back still on the page, for a script that fades it out. The button takes the focus back, not the arrow, which a script's redraw replaces.
     function release () {
       const leaving = menu
+      const fromKeyboard = focusedByKeyboard()
       releaseClaim?.()
       releaseClaim = null
       menu = null
       held = false
+      if (fromKeyboard) document.querySelector(button)?.focus()
       return leaving
     }
 
@@ -1577,6 +1578,23 @@
       place()
     }
 
+    // A menu opened from the keyboard takes the focus; one opened with a pointer leaves the keyboard with the puzzle.
+    const focusFirst = () => { if (menu) items()[0]?.focus() }
+
+    // The arrow keys move between the items. A native button's Enter and Space are the browser's click, but not their repeats: a key held since it opened the menu would click the first item.
+    function onItemKey (event) {
+      const item = within(event, '[data-act]')
+      if (!item) return
+      if (ARROW_STEP[event.key]) {
+        event.preventDefault()
+        const usable = items().filter((each) => !each.disabled)
+        usable[wrapIndex(usable.indexOf(item), ARROW_STEP[event.key], usable.length)].focus()
+      } else if (ACTIVATE_KEYS.includes(event.key) && (event.repeat || !item.matches('button'))) {
+        event.preventDefault()
+        if (!event.repeat) act(item)
+      }
+    }
+
     // SudokuPad reads `event.target.dataset.control` on a control press, which the arrow lacks, and on a touch cancels the touchstart so no click follows: the arrow
     // takes the touch itself. SudokuPad runs a button's handler on press, which would step the button under a right click or a hold, so a press on the button proper
     // never reaches it. A mouse press on the button or arrow must not focus the button, so the keyboard stays with the puzzle.
@@ -1606,7 +1624,11 @@
       document.addEventListener('contextmenu', feature.bind((event) => {
         if (!within(event, button)) return
         event.preventDefault()
-        if (!menu) open()
+        if (menu) return
+        // The Menu key and Shift+F10 come to the focused button as a contextmenu event with no right button.
+        const fromKeyboard = event.button !== SECONDARY_BUTTON && document.querySelector(button).contains(document.activeElement)
+        open()
+        if (fromKeyboard) focusFirst()
       }), true)
       let hold = null
       const endHold = () => {
@@ -1643,9 +1665,17 @@
       }), true)
       // SudokuPad takes the arrow keys for the grid and prevents them, which would stop a slider's step: a key in the menu goes no further than the menu.
       window.addEventListener('keydown', feature.bind((event) => {
+        if (ACTIVATE_KEYS.includes(event.key) && onArrow(event)) {
+          if (event.repeat) return
+          toggle(event)
+          focusFirst()
+          return
+        }
         if (!menu) return
         if (event.key !== 'Escape') {
-          if (menu.contains(event.target)) event.stopPropagation()
+          if (!menu.contains(event.target)) return
+          event.stopPropagation()
+          onItemKey(event)
           return
         }
         event.preventDefault()
@@ -1681,7 +1711,13 @@
       close,
       release,
       isOpen: () => menu !== null,
-      redraw: () => { if (menu) draw(menu) }
+      // The redraw replaces the items, so a focused one hands the focus to its successor.
+      redraw () {
+        if (!menu) return
+        const focused = focusedItem()
+        draw(menu)
+        if (focused >= 0) items()[focused]?.focus()
+      }
     }
   }
   /* eslint-enable no-unused-vars */
@@ -1695,21 +1731,16 @@
   const PAGE_COLUMNS = PICKER_COLUMNS
   const PAGE_BUTTONS = 10
 
-  // A null entry keeps the empty space, so every other color stays on its index.
+  // A null slot keeps the empty space, so every other color stays on its index.
   function layoutPages (pages, currentPage, paletteKeyColor) {
     return pages.map((keys, page) => {
-      const list = keys.slice(0, PAGE_BUTTONS)
-      const slot = (index) => {
-        if (list[index] === undefined) return null
-        const key = String(list[index])
+      const slots = Array.from({ length: PAGE_BUTTONS }, (_, index) => {
+        if (keys[index] === undefined) return null
+        const key = String(keys[index])
         const value = String(paletteKeyColor(key)).trim()
         return isVisibleColor(value) ? { key, value } : null
-      }
-      const rows = []
-      for (let index = 1; index < PAGE_BUTTONS; index += PAGE_COLUMNS) {
-        rows.push(Array.from({ length: PAGE_COLUMNS }, (_, c) => slot(index + c)))
-      }
-      return { page, current: page === currentPage, rows, zero: slot(0) }
+      })
+      return { page, current: page === currentPage, slots }
     })
   }
 
@@ -1719,11 +1750,12 @@
     return { pages: layoutPages(pages, colorTool()?.currentPage, paletteKeyColor), note }
   }
 
-  const pageSlots = (p) => [p.zero, ...p.rows.flat()]
-
   function layoutColors (pages) {
-    return pages.flatMap(pageSlots).filter(Boolean)
+    return pages.flatMap((p) => p.slots).filter(Boolean)
   }
+
+  // The order the dialog draws a page in: indices 1 to 9, then 0 only when it holds a color.
+  const zeroLast = ([zero, ...rest]) => (zero ? [...rest, zero] : rest)
 
   // A digit key is a swatch's size, so each row of the pad lines up with a row of swatches.
   const KEY_SIZE = `${SWATCH_PX}px`
@@ -1734,7 +1766,7 @@
   const pageLabel = (page) => `Page ${page.page + 1}${page.current ? ' (current)' : ''}`
 
   function initialPage (pages, key) {
-    const holds = (p) => pageSlots(p).some((slot) => slot && slot.key === key)
+    const holds = (p) => p.slots.some((slot) => slot && slot.key === key)
     const found = pages.find((p) => p.current && holds(p)) || pages.find(holds) || pages.find((p) => p.current)
     return found ? found.page : 0
   }
@@ -1742,7 +1774,7 @@
   function startingBrush (groups, pages) {
     if (groups.length > 0 && layoutColors(pages).some((c) => c.key === groups[0].key)) return groups[0].key
     const page = pages.find((p) => p.current) || pages[0]
-    const first = page && [...page.rows.flat(), page.zero].find(Boolean)
+    const first = page && zeroLast(page.slots).find(Boolean)
     return first ? first.key : null
   }
 
@@ -1827,7 +1859,7 @@
       prefix: CLASS_PREFIX,
       label: 'Cell color page',
       options: pages.map((p) => ({ value: String(p.page), label: pageLabel(p), selected: p === shown })),
-      swatches: [...shown.rows.flat(), ...(shown.zero ? [shown.zero] : [])].map((slot) => slot && { ...slot, label: slot.key }),
+      swatches: zeroLast(shown.slots).map((slot) => slot && { ...slot, label: slot.key }),
       picked: brush,
       fillOpacity: CELL_COLOR_OPACITY,
       beside: renderPad(groups, colors)
@@ -1837,11 +1869,12 @@
   // A group color that cannot be read keeps SudokuPad's own digit color, as the board does.
   const shadeOf = (color) => { const rgb = parseColor(color); return rgb ? darkenColor(rgb) : ENTERED_DIGIT_BLUE }
   const DIM_LINE = '#aaa'
+  // `tints`: the chip is filled with its cell group's color. `ink` takes the digit group's color.
   const CHIP_LOOKS = {
-    cell: (color) => ({ fill: color || UNREADABLE_FILL, ink: ENTERED_DIGIT_BLUE, line: '#000' }),
-    digit: (color, digitGroupColor) => ({ fill: '#fff', ink: shadeOf(digitGroupColor), line: '#000' }),
-    both: (color, digitGroupColor) => ({ fill: color || UNREADABLE_FILL, ink: shadeOf(digitGroupColor), line: '#000' }),
-    off: () => ({ fill: '#fff', ink: '#888', line: DIM_LINE })
+    cell: { tints: true, ink: () => ENTERED_DIGIT_BLUE, line: '#000' },
+    digit: { tints: false, ink: shadeOf, line: '#000' },
+    both: { tints: true, ink: shadeOf, line: '#000' },
+    off: { tints: false, ink: () => '#888', line: DIM_LINE }
   }
   const RUN_CELL = 10
   const CHIP_INK_CONTRAST = 3
@@ -1888,15 +1921,14 @@
   // `size` is one cell's width, in pixels or in the units of an enclosing SVG, which `x` and `y` place it in.
   function renderChips (chips, colorOf, { size, style = 'cell', x, y }) {
     if (chips.length === 0) return renderBlankChips(size, x, y)
-    const { line } = CHIP_LOOKS[style]('')
+    const { tints, ink: inkOn, line } = CHIP_LOOKS[style]
     const cells = chips.map(({ digit, cellKey, digitProfileKey }, i) => {
       const key = style === 'digit' ? digitProfileKey : cellKey
-      const look = CHIP_LOOKS[style](cellKey === undefined ? '' : colorOf(cellKey), digitProfileKey === undefined ? '' : colorOf(digitProfileKey))
       // A digit in no cell group is left uncolored on the board, so its chip is white, not the gray of an unreadable color.
-      const fill = cellKey === undefined ? '#fff' : look.fill
-      const tinted = cellKey !== undefined && (style === 'cell' || style === 'both')
+      const tinted = tints && cellKey !== undefined
+      const fill = tinted ? colorOf(cellKey) || UNREADABLE_FILL : '#fff'
       const tint = tinted ? ` fill-opacity="${CELL_COLOR_OPACITY}"` : ''
-      const ink = chipInk(look.ink, fill, tinted ? CELL_COLOR_OPACITY : 1)
+      const ink = chipInk(inkOn(digitProfileKey === undefined ? '' : colorOf(digitProfileKey)), fill, tinted ? CELL_COLOR_OPACITY : 1)
       // A tinted chip sits on white, so its digit reads against the same color on a dark button.
       const base = tint ? `<rect data-role="chip-base" x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="#fff"/>` : ''
       return `<g data-role="chip" data-key="${escapeHtml(key ?? '')}">${base}<rect x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="${escapeHtml(fill)}"${tint}/>` +
@@ -2288,9 +2320,11 @@
         `<button type="button" class="${CLASS_PREFIX}text-button" data-act="delete" data-index="${i}" aria-label="Delete profile ${escapeHtml(profile.name)}"${only ? ' disabled' : ''}>&#215;</button></div>`
     }).join('')
     const full = state.profiles.length >= MAX_PROFILES
+    const move = (way, step, atEnd) => `<button type="button" class="${CLASS_PREFIX}text-button" data-act="move" data-step="${step}"${atEnd ? ' disabled' : ''}>Move ${way}</button>`
     return heading('Profiles', `<span class="${CLASS_PREFIX}count">${state.profiles.length} of ${MAX_PROFILES}</span>`) +
       `<div role="radiogroup" aria-label="Profile to edit">${rows}</div>` +
-      `<button type="button" class="${CLASS_PREFIX}text-button" data-act="new-profile"${full ? ` disabled title="${FULL_NOTE}"` : ''}>+ New profile</button>` +
+      `<div class="${CLASS_PREFIX}list-buttons"><button type="button" class="${CLASS_PREFIX}text-button" data-act="new-profile"${full ? ` disabled title="${FULL_NOTE}"` : ''}>+ New profile</button>` +
+      `<span>${move('up', -1, selected === 0)}${move('down', 1, selected === state.profiles.length - 1)}</span></div>` +
       (full ? `<div class="${CLASS_PREFIX}note" data-role="full-note">${FULL_NOTE}</div>` : '')
   }
 
@@ -2312,7 +2346,7 @@
   function menuDot (target, index, picked, name) {
     const on = index === picked
     // The whole column picks, a target 44 by 26 px; the dot is only what is drawn.
-    const picks = ` data-act="pick" data-target="${target}" data-index="${index}" aria-checked="${on}" role="menuitemradio" aria-label="${MODE_BOXES[TARGET_BOXES[target]]}: ${escapeHtml(name)}"`
+    const picks = ` data-act="pick" data-target="${target}" data-index="${index}" aria-checked="${on}" role="menuitemradio" tabindex="0" aria-label="${MODE_BOXES[TARGET_BOXES[target]]}: ${escapeHtml(name)}"`
     return dotColumn('dot-column', `<span style="box-sizing:border-box;width:16px;height:16px;border-radius:50%;border:2px solid ${on ? SUDOKUPAD_PURPLE : DOT_RING}${on ? `;background:radial-gradient(${SUDOKUPAD_PURPLE} 45%, transparent 50%)` : ''}"></span>`,
       'display:flex;justify-content:center;align-self:stretch;align-items:center;cursor:pointer', picks)
   }
@@ -2320,12 +2354,12 @@
   // The mode's Cell or Digit tick: the click on it is the menu's, which ticks or refuses and draws the menu again, so the box itself never toggles.
   function menuTick (box, mode, stack) {
     const ticked = Boolean(mode[box])
-    return `<label data-act="tick" data-box="${box}" role="menuitemcheckbox" aria-checked="${ticked}" style="display:inline-flex;align-items:center;gap:${stack ? 3 : 6}px;` +
+    return `<label data-act="tick" data-box="${box}" role="menuitemcheckbox" tabindex="0" aria-checked="${ticked}" style="display:inline-flex;align-items:center;gap:${stack ? 3 : 6}px;` +
       `${stack ? 'flex-direction:column;' : ''}cursor:pointer;margin:0"><input type="checkbox" tabindex="-1"${ticked ? ' checked' : ''} style="width:14px;height:14px;margin:0;cursor:pointer;accent-color:${SUDOKUPAD_PURPLE}">` +
       `<span>${MODE_BOXES[box]}</span></label>`
   }
 
-  // Rows are not focusable, so the keyboard stays with the puzzle. Unsynced, each tick heads its own column of dots.
+  // Unsynced, each tick heads its own column of dots.
   function renderMenu (state, colorOf, mode) {
     const split = !isSynced(state)
     const head = split
@@ -2339,11 +2373,11 @@
       if (split) return `<div data-role="menu-row" style="${MENU_ROW}">${cells}${Object.keys(TARGET_BOXES).map((target) => menuDot(target, i, picked[target], profile.name)).join('')}</div>`
       const active = i === state.active
       return `<div data-role="menu-row" data-act="pick" data-target="cells" data-index="${i}" aria-checked="${active}" style="${MENU_ROW};cursor:pointer` +
-        `${active ? `;background:${ACTIVE_FILL};color:${ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio">${cells}</div>`
+        `${active ? `;background:${ACTIVE_FILL};color:${ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio" tabindex="0">${cells}</div>`
     }).join('')
     return `${head}${rows}` +
       '<div style="height:1px;background:#ece8f2;margin:4px"></div>' +
-      '<div role="menuitem" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div>'
+      '<div role="menuitem" tabindex="0" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div>'
   }
 
   const optionHtml = (value, label, selected, index) =>
@@ -2436,7 +2470,7 @@
     [`${EDITOR} .${CLASS_PREFIX}text-button:hover:not(:disabled)`, `background: ${HOVER_FILL}; color: #222`],
     [`${EDITOR} .${CLASS_PREFIX}text-button:disabled`, 'opacity: .4; cursor: default'],
     [`${EDITOR} [data-act="delete"]`, 'flex: none; font-size: 1.1rem; line-height: 1'],
-    [`${EDITOR} [data-act="new-profile"]`, 'margin: 4px 0'],
+    [`${EDITOR} .${CLASS_PREFIX}list-buttons`, 'display: flex; flex-wrap: wrap; justify-content: space-between; margin: 4px 0'],
     [`${EDITOR} [data-role="profile-name"]`, `box-sizing: border-box; flex: 1; width: auto; min-width: 0; padding: 4px ${NAME_PAD}px; margin: 0; font-size: .9rem; font-weight: 600; background: transparent; border: 1px solid transparent; border-radius: 6px; box-shadow: none; color: inherit; user-select: text; -webkit-user-select: text`],
     [`${EDITOR} [data-role="profile-name"]:focus`, `background: #fff; border-color: ${ACTIVE_RING}; outline: none`],
     [`${EDITOR} .${CLASS_PREFIX}profile [data-role="handle"]`, 'flex: none; margin-right: -2px'],
@@ -2548,13 +2582,13 @@
   // The pressed look is a class, set on pointerdown: the button's `mousedown` is cancelled, and an engine may then drop `:active`.
   const BUTTON_CSS = [
     `${BUTTON}.${PRESSED_CLASS} { ${PRESS_LAYER} !important; }`,
-    arrowBoxCss(ARROW)
+    arrowMenuCss(ARROW, MENU)
   ].join('\n')
   const BUTTON_STYLE_ID = 'color-by-digit-button'
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
   const { saved: storage, cells: coloring, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, BOTTOM_ROW_CSS, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planColoring, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, setSync, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, BOTTOM_ROW_CSS, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -3308,6 +3342,8 @@
       }
       if (act === 'delete') {
         if (!edit({ type: 'delete', index: Number(el.dataset.index) })) return
+      } else if (act === 'move') {
+        edit({ type: 'move', from: draft.selected, to: draft.selected + Number(el.dataset.step) })
       } else if (act === 'clear') {
         edit({ type: 'clear' })
       } else if (act === 'digit' && event.detail === 0) {
@@ -3316,7 +3352,10 @@
       }
       draw()
       // The redraw replaced the button; a keyboard user keeps the focus on its successor.
-      if (event.detail === 0 && act === 'digit') focusDigitKey(el.dataset.digit)
+      if (event.detail !== 0) return
+      if (act === 'digit') focusDigitKey(el.dataset.digit)
+      // A profile moved to the end of the list disables its button, so the other one takes the focus.
+      if (act === 'move') (box.querySelector(`[data-act="move"][data-step="${el.dataset.step}"]:enabled`) ?? box.querySelector('[data-act="move"]:enabled')).focus()
     }))
   }
 
@@ -3333,7 +3372,7 @@
     mode = storedMode(savedData)
     if (savedMode(savedData.getData(MODE_KEY)) === undefined && savesOldMode(savedData)) {
       savedData.setData(MODE_KEY, mode)
-      if (!usedDigitColors(storedProfilesData(savedData))) saveState(setSync(loadState(), true))
+      if (!usedDigitColors(storedProfilesData(savedData))) saveState(syncToCell(loadState()))
     }
     addPreloadsOnce()
     const state = loadState()

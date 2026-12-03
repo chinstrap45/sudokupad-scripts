@@ -17,7 +17,7 @@ const count = (html, re) => (html.match(re) || []).length
 // Blind to real SudokuPad: the Framework calls, the dialog's rendering at 1200 px, Save reaching the puzzle and undo are
 // `npm run test:live`'s (live/color-by-digit/*.live.mjs).
 test('the Color by Digit settings dialog edits a selected profile in two columns, by painting digits', () => {
-  const { renderEditor, renderProfiles, renderMenu, setSync, setActive, setDigitActive, copyProfile, renameProfile } = byDigit
+  const { renderEditor, renderProfiles, renderMenu, setActive, setDigitActive, copyProfile, renameProfile } = byDigit
 
   // Top row: the mode's On, Cell and Digit checkboxes, ticked as the mode says.
   const ticked = (html) => [...html.matchAll(/data-role="mode-tick" data-box="(\w+)"( checked)?/g)].filter((m) => m[2]).map((m) => m[1])
@@ -33,7 +33,7 @@ test('the Color by Digit settings dialog edits a selected profile in two columns
   assert.match(list, /data-index="2" role="radio" aria-checked="true"/)
   assert.match(list, /data-index="0" role="radio" aria-checked="false"/)
   assert.doesNotMatch(list, /tag-cells|tag-digits/)
-  const tagged = setDigitActive(setActive(setSync(STATE, false), 1), 2)
+  const tagged = setDigitActive(setActive(STATE, 1), 2)
   assert.deepEqual(byDigit.digitGroups(tagged), EACH)
   assert.deepEqual(byDigit.activeGroups(tagged), LOW_HIGH)
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.68
+// @version      0.7.69
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.68'
+  const VERSION = '0.7.69'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -137,7 +137,7 @@
   const SETTING_ROWS = [{ name: 'color', key: DATA_KEY, fallback: DEFAULT_COLOR, read: (data) => savedHex(data) }]
 
   // Throws when storage cannot be read.
-  const readSaved = (store) => readTable(SETTING_ROWS, store).color
+  const readPageColor = (store) => readTable(SETTING_ROWS, store).color
 
   // Framework keeps its saved data in localStorage under `<Framework.LocalDataPrefix>_<name>` (`makeDataKey`), a color as
   // the plain string: the live checks in the `at document-start` block of `live/dark-page/dark-page.live.mjs` fail if SudokuPad changes either.
@@ -239,16 +239,21 @@
     const trayButtons = (state) => TRAY_PANELS.map((panel) => `${panel} ${TRAY_BUTTON}${state}`)
     // A tray button that is on (`aria-pressed`) keeps the tray's fill under its outline, as it does on a light page.
     const offTrayButton = ':not([aria-pressed="true"])'
-    const scriptButtons = (state) => SCRIPT_BUTTONS.map((button) => `${button}${state}`)
+    // Every button that wears SudokuPad's dark face while it is off: SudokuPad's, the trays' and the other scripts'. `state` is a pseudo-class, none at rest.
+    const offButtons = (state = '') => [
+      ...BUTTON_GROUPS.map((group) => `${group} button:not(.selected):not(.selectedperm)${state}`),
+      ...trayButtons(`${offTrayButton}${state}`),
+      ...SCRIPT_BUTTONS.map((button) => `${button}${state}`)
+    ]
     const darkRules = [
-      pageRule([...BUTTON_GROUPS.map((group) => `${group} button:not(.selected):not(.selectedperm)`), ...trayButtons(offTrayButton), ...scriptButtons('')], `background-color: ${BUTTON_BG}`, `color: ${BUTTON_ACCENT}`, `border-color: ${BUTTON_BORDER}`),
+      pageRule(offButtons(), `background-color: ${BUTTON_BG}`, `color: ${BUTTON_ACCENT}`, `border-color: ${BUTTON_BORDER}`),
       pageRule(BUTTON_GROUPS.flatMap((group) => [`${group} button.selected`, `${group} button.selectedperm`]), `border-color: ${BUTTON_ACCENT}`),
       // SudokuPad's keypad keeps its own fill under the softer border; the two script panels' white color buttons keep their own border.
       pageRule(['.controls-main:not(.tool-pen):not(.tool-textanywhere) .button-row button'], `border-color: ${BUTTON_BORDER}`),
       // SudokuPad's own focus shadow cannot be seen on BUTTON_BG.
       pageRule(BUTTON_GROUPS.map((group) => `${group} button:focus-visible`), `outline: 2px solid ${BUTTON_ACCENT}`, 'outline-offset: 2px'),
-      pageRule([...BUTTON_GROUPS.map((group) => `${group} button:not(.selected):not(.selectedperm):hover`), ...trayButtons(`${offTrayButton}:hover`), ...scriptButtons(':hover')], `background-color: ${BUTTON_HOVER_BG}`),
-      pageRule([...BUTTON_GROUPS.map((group) => `${group} button:not(.selected):not(.selectedperm):active`), ...trayButtons(`${offTrayButton}:active`), ...scriptButtons(':active')], `background-color: ${BUTTON_PRESS_BG}`),
+      pageRule(offButtons(':hover'), `background-color: ${BUTTON_HOVER_BG}`),
+      pageRule(offButtons(':active'), `background-color: ${BUTTON_PRESS_BG}`),
       pageRule(['true', 'mixed'].flatMap((state) => trayButtons(`[aria-pressed="${state}"]`)), `outline-color: ${BUTTON_ACCENT}`),
       pageRule(TRAY_PANELS.map((panel) => `${panel} button[aria-pressed="true"]`), `background-color: ${TRAY_BG}`),
       pageRule(TRAYS, `background-color: ${TRAY_BG}`),
@@ -1073,7 +1078,7 @@
   const { savedPageColor, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, READERS, DATA_KEY, copiedSettings, pastedSettings, DEFAULT_COLOR, readSaved, earlyColor, LOCAL_DATA_KEY, buildCss, PAGE, BOARD_ID, STYLE_ID, PAGE_COLOR_VAR, PEN_TOOL_EXTRAS_TRAY_CLASS, TEXT_ANYWHERE_TRAY_CLASS, RULES_FONT_BAR_ID, lackingInternals, FEATURES }
+    module.exports = { VERSION, READERS, DATA_KEY, copiedSettings, pastedSettings, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, buildCss, PAGE, BOARD_ID, STYLE_ID, PAGE_COLOR_VAR, PEN_TOOL_EXTRAS_TRAY_CLASS, TEXT_ANYWHERE_TRAY_CLASS, RULES_FONT_BAR_ID, lackingInternals, FEATURES }
   }
   if (typeof document === 'undefined') return
 
@@ -1174,7 +1179,7 @@
     // The match also covers other crackingthecryptic.com pages, which have no Framework and keep the default color.
     if (typeof Framework === 'undefined') return
     guard.probe({ roots: { Framework } })
-    const saved = savedPageColor.run(() => readSaved(Framework), () => pageColor)
+    const saved = savedPageColor.run(() => readPageColor(Framework), () => pageColor)
     if (saved !== pageColor) {
       pageColor = saved
       style.textContent = buildCss(pageColor)
