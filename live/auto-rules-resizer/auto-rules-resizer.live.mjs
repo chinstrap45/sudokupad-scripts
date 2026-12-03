@@ -749,20 +749,27 @@ describe('the max auto width and height', { concurrency: false }, () => {
 
     const refusal = (text) => p.locator(STATUS).filter({ hasText: text })
 
-    it('a height under the drag floor, a negative and a non-number are refused: Not saved, the dialog stays open, nothing is saved', async () => {
+    it('a height under the drag floor, a negative, a zero, a fraction and a non-number are refused: Not saved, the dialog stays open, nothing is saved', async () => {
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
-      for (const [box, typed, message] of [
+      const setValue = (box, value) => p.locator(box).evaluate((el, v) => { el.value = v }, value)
+      // Setting a number box's value to a non-number empties it, so the non-number is typed.
+      const type = async (box, text) => {
+        await p.locator(box).fill('')
+        await p.locator(box).pressSequentially(text)
+      }
+      for (const [box, text, message, put = setValue] of [
         [MAX_HEIGHT_INPUT, '10', 'Max auto height must be a whole number of pixels, 112 or more'],
         [MAX_HEIGHT_INPUT, '-5', 'Max auto height must be a whole number of pixels, 112 or more'],
         [MAX_WIDTH_INPUT, '0', 'Max auto width must be a whole number of pixels, 240 or more'],
-        [MAX_HEIGHT_INPUT, '150.5', 'Max auto height must be a whole number of pixels']
+        [MAX_HEIGHT_INPUT, '150.5', 'Max auto height must be a whole number of pixels'],
+        [MAX_HEIGHT_INPUT, '1e', 'Max auto height must be a whole number of pixels, 112 or more', type]
       ]) {
         await p.locator(MAX_WIDTH_INPUT).fill('500')
         await p.locator(MAX_HEIGHT_INPUT).fill('150')
-        await p.locator(box).evaluate((el, value) => { el.value = value }, typed)
+        await put(box, text)
         await dialogButton(p, 'Save').click()
         await refusal(`Not saved: ${message}`).waitFor()
-        assert.equal(await p.locator(MAX_WIDTH_INPUT).count(), 1, `${typed}: the dialog is still open`)
+        assert.equal(await p.locator(MAX_WIDTH_INPUT).count(), 1, `${text}: the dialog is still open`)
         assert.equal(await data(MAX_WIDTH_KEY), 500)
         assert.equal(await data(MAX_HEIGHT_KEY), 150)
       }

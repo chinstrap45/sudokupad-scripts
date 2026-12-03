@@ -14,7 +14,7 @@ import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 
 const script = scriptSource('dark-page.user.js')
-const { PAGE, BOARD_ID, STYLE_ID, LOCAL_DATA_KEY } = createRequire(import.meta.url)('../../dark-page.user.js')
+const { BOARD_ID, STYLE_ID, LOCAL_DATA_KEY } = createRequire(import.meta.url)('../../dark-page.user.js')
 const DATA_KEY = 'DarkPage_color'
 
 const settingsEntry = (group) => group.locator('button, [role=button]').filter({ hasText: /^\s*Dark Page\s*$/ })
@@ -514,12 +514,12 @@ describe('the page color dialog', { concurrency: false }, () => {
   before(async () => {
     ;({ context, p, errors } = await openWith(browser(), [{ code: script }], {
       mode: 'document-idle',
-      // Records the script's CSS the moment its style first exists, before any frame paints with it.
+      // Records the page's color the moment its style first exists, before any frame paints with it.
       seed: (page) => page.addInitScript((styleId) => {
         const watcher = new window.MutationObserver(() => {
           const style = document.getElementById(styleId)
           if (!style) return
-          window.__firstCss = style.textContent
+          window.__firstColor = window.getComputedStyle(document.body).backgroundColor
           watcher.disconnect()
         })
         watcher.observe(document, { childList: true, subtree: true })
@@ -561,11 +561,9 @@ describe('the page color dialog', { concurrency: false }, () => {
     assert.equal(await saved(), '#ffcc00')
   })
 
-  it('the stylesheet the script first writes after a reload already holds the saved color, never black', async () => {
+  it('the stylesheet the script first writes after a reload already paints the page the saved color', async () => {
     await load()
-    const firstCss = await p.evaluate(() => window.__firstCss)
-    assert.ok(firstCss.includes(`${PAGE} { background-color: #ffcc00 !important;`), firstCss)
-    assert.doesNotMatch(firstCss, /background-color: #000000/)
+    assert.equal(await p.evaluate(() => window.__firstColor), 'rgb(255, 204, 0)')
     assert.equal(await bodyColor(), 'rgb(255, 204, 0)')
     await openDialog()
     assert.equal(await p.locator(`.dialog ${PICKER}`).inputValue(), '#ffcc00')

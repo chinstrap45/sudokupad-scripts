@@ -309,6 +309,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await page.click('#lm-list-tools-button')
     assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
     await page.click('#lm-list-tools-button')
+    assert.equal(await page.locator('.lm-list-tools-unobserve').isDisabled(), true, 'the run cannot be started again')
     await entry(page, 'Removed 3 solved puzzles').waitFor()
     assert.equal(hits.actions.length, 3)
   })

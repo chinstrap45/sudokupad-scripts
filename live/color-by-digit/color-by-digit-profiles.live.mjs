@@ -457,6 +457,7 @@ describe('the menu\'s ticks with a separate digit profile, injected after Start 
     const dots = await p.$$eval(`${MENU} [data-role=dot-column]`, (es) => es.map((e) => { const r = e.getBoundingClientRect(); return { key: e.dataset.target, x: r.x + r.width / 2 } }))
     assert.deepEqual(boxes.map((b) => b.key), ['cell', 'digit'])
     assert.deepEqual(await p.$$eval(`${MENU} [data-role=column-head]`, (es) => es.map((e) => e.textContent)), ['Cell', 'Digit'])
+    assert.deepEqual(dots.map((d) => d.key).sort(), ['cells', 'cells', 'digits', 'digits'], 'two profiles, a dot for each target')
     for (const [box, target] of [['cell', 'cells'], ['digit', 'digits']]) {
       const x = boxes.find((b) => b.key === box).x
       for (const dot of dots.filter((d) => d.key === target)) assert.equal(Math.abs(dot.x - x) <= 1, true, `${box} over its dots: ${JSON.stringify([x, dot])}`)

@@ -159,8 +159,13 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
 
   it('with Shift held the locked axis is not pulled: only the free axis snaps', async () => {
     const line = await lineX(COLUMN_LINE)
-    await dragToGap(2)
+    // A drag to 2 px off the line would be pulled onto it, so the note is dropped clear of the line and nudged in.
+    await dragToGap(-60)
+    await dragToGap(CLEAR_PX, false, true)
+    for (let i = 0; i < CLEAR_PX - 2; i++) await p.keyboard.press('ArrowLeft')
     const note = await noteBox('15')
+    const start = note.x - OUTLINE_MIDDLE_PX
+    assert.equal(Math.abs(start - (line + 2)) < NEAR_PX, true, `the note starts 2 px off the line ${line}: ${start}`)
     const [px, py] = [note.x + note.width / 2, note.y + note.height / 2]
     await p.mouse.move(px, py)
     await p.mouse.down()

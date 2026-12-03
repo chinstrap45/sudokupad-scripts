@@ -301,19 +301,32 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
     assert.deepEqual(await settle(circleState('corner', '5'), circled(1)), circled(1))
   })
 
-  // The circles' own redraw must not queue another redraw. Adding them is counted as childList records
-  // on the group over 20 frames; the page clock may cause one honest redraw (two records) in that
-  // window, and a loop would cause one every frame.
-  it('adding the circles does not trigger another redraw', async () => {
-    const records = await read(async ([circles]) => {
-      let count = 0
-      const observer = new window.MutationObserver((list) => { count += list.length })
-      observer.observe(document.querySelector(circles), { childList: true })
-      for (let i = 0; i < 20; i++) await new Promise((resolve) => window.requestAnimationFrame(resolve))
-      observer.disconnect()
-      return count
-    }, [CIRCLES])
-    assert.ok(records <= 6, `${records} childList records on the circles in 20 frames`)
+  // A redraw measures each conflicting mark once, so the measures of one mark count the redraws. Each toggle of another mark's conflict adds or takes a circle
+  // and is one redraw; a circle that queued a redraw of its own would make it two.
+  it('a circle that comes or goes does not trigger another redraw', async () => {
+    const toggles = 10
+    const redraws = await read(async ([conflicting, count]) => {
+      const measured = document.querySelector(conflicting)
+      const toggled = document.querySelector('#cell-pencilmarks text.cell-pencilmark:not(.conflict)')
+      const proto = window.SVGTextContentElement.prototype
+      const original = proto.getExtentOfChar
+      let calls = 0
+      proto.getExtentOfChar = function (...args) {
+        if (this === measured) calls++
+        return original.apply(this, args)
+      }
+      try {
+        for (let i = 0; i < count; i++) {
+          toggled.classList.toggle('conflict')
+          for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => window.requestAnimationFrame(resolve))
+        }
+      } finally {
+        proto.getExtentOfChar = original
+      }
+      return calls
+    }, [CONFLICTING.corner, toggles])
+    // The page's clock may cause a redraw or two of its own.
+    assert.equal(redraws >= toggles && redraws <= toggles + 3, true, `${redraws} redraws for ${toggles} toggles`)
   })
 
   // (8,2) takes a 1 mark with no conflict; a 1 entered at (8,0), in the same row, puts it in conflict.

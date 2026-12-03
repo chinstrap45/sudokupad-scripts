@@ -107,7 +107,7 @@ describe('the pen panel layout', { concurrency: false }, () => {
     near(sliders.right, settings.right, 'sliders right')
     assert.equal(sliders.y >= mode.bottom, true, 'under the controls')
     assert.equal(panel.bottom - sliders.bottom > 5 && panel.bottom - sliders.bottom < 8, true, 'inside the panel')
-    assert.equal(await p.locator('.pen-tool-extras-sliders-box').count(), 0, 'no box behind the sliders')
+    assert.equal(await p.locator('.pen-tool-extras-sliders').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'no box behind the sliders')
   })
 
   // The ink of an icon: the bounding box of the screenshot's pixels that differ from the corner pixel's color, in layout pixels from the clip's top left.

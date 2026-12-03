@@ -81,11 +81,11 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
   })
 
   it('Cancel after picking a preset saves nothing', async () => {
-    const before = await savedColors(p)
+    const before = await saved(p)
     await p.click(SETTINGS_BUTTON)
-    await p.locator(PRESET).selectOption('sudokupad')
+    await p.locator(PRESET).selectOption('page-1')
     await closeDialogWith(p, 'Cancel', EDITOR)
-    assert.deepEqual(await savedColors(p), before)
+    assert.deepEqual(await saved(p), before)
   })
 
   it('the first use saves the pen colors with the Pen colors preset, and the dialog opens on it', async () => {
@@ -98,8 +98,8 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
   it('the presets are Pen colors, a Darker page for each page the palette has, and SudokuPad colors, and Custom is no choice while a preset is in force', async () => {
     await p.click(SETTINGS_BUTTON)
     const labels = await p.locator(`${PRESET} option`).allTextContents()
-    assert.deepEqual(labels.filter((l) => !l.startsWith('Darker page')), ['Pen colors', 'SudokuPad colors'])
-    assert.equal(labels[1], 'Darker page 1')
+    assert.equal(await read(p, () => Framework.app.tools.colour.palette.pages.length), 3)
+    assert.deepEqual(labels, ['Pen colors', 'Darker page 1', 'Darker page 2', 'Darker page 3', 'SudokuPad colors'])
     await closeDialogWith(p, 'Cancel', EDITOR)
   })
 

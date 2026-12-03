@@ -162,6 +162,7 @@ describe('Adjustable Grid Labels with a failing button', () => {
     const { context, p, errors, oneSkip } = await withPlant(browser(), planted('const showButtonState = () => {', 'throw new Error(\'planted\')'), skip)
     try {
       await oneSkip()
+      assert.equal(await p.locator(BUTTON).count(), 0)
       assert.deepEqual(errors, [])
       assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
     } finally {
