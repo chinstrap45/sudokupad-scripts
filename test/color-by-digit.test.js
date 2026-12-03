@@ -2072,6 +2072,7 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
   const listeners = []
   const restarted = []
   const cells = []
+  const acted = []
   const app = {
     puzzle: {
       cells,
@@ -2084,7 +2085,7 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
       removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) listeners.splice(i, 1) },
       on: () => {}
     },
-    act () {},
+    act: (action) => acted.push(action.type),
     deselect: () => {},
     select: () => {},
     on: (type, fn) => { if (type === 'restarted') restarted.push(fn) },
@@ -2106,7 +2107,11 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
     const waiting = () => listeners.filter(({ type }) => type === 'progressloaded').length
     assert.equal(waiting(), 2, 'the redraw and the startup coloring wait for the first load')
     restarted.forEach((fn) => fn())
-    assert.equal(waiting(), 1, 'only the redraw still waits')
+    // The board an Undo then loads: a given with no color yet, which only the startup coloring would color.
+    cells.push({ row: 0, col: 0, given: '1', value: '', colours: [], propVisible: () => false, propGet: () => [] })
+    acted.length = 0
+    listeners.filter(({ type }) => type === 'progressloaded').forEach(({ fn }) => fn())
+    assert.deepEqual(acted, [])
   })
 })
 
