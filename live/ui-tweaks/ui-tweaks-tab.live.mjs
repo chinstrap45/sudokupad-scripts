@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { keydownDefaults } from '../input.mjs'
 import { openSettings } from '../settings.mjs'
-import { LETTER_MODE_KEY as MODE_KEY, numberPadText } from '../scripts.mjs'
+import { LETTER_MODE_KEY as MODE_KEY, numberPadText, UI_TWEAKS_BAR } from '../scripts.mjs'
 import { settle } from '../settle.mjs'
 import { openWith, scriptSource, useBrowser } from '../session.mjs'
 import { collectWarnings } from '../page.mjs'
@@ -15,7 +15,6 @@ const DIGITS = '1234567890'
 const LETTERS = 'ABCDEFGHIO'
 const TOGGLE_BUTTON = 'button[data-control="toggleletter"]'
 const WARNING = /ui-tweaks/
-const BAR = '#sudokupad-scripts-notices [data-script="ui-tweaks"]'
 
 const browser = useBrowser()
 
@@ -130,8 +129,8 @@ describe('the Tab binding is not found', () => {
       const handlers = await p.evaluate(() => ToolLetter.tool.keyHandlers.map((e) => (typeof e.key === 'string' ? e.key : 'fn')))
       assert.deepEqual(handlers, ['/', 'fn'])
       assert.equal(warnings.filter((w) => WARNING.test(w)).length, 1, JSON.stringify(warnings))
-      await p.locator(BAR).waitFor({ state: 'attached' })
-      assert.match(await p.locator(BAR).textContent(), /^UI Tweaks: Tab key is off because SudokuPad changed\.Report/)
+      await p.locator(UI_TWEAKS_BAR).waitFor({ state: 'attached' })
+      assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: Tab key is off because SudokuPad changed\.Report/)
     } finally {
       await context.close()
     }
@@ -164,7 +163,7 @@ describe('SudokuPad has no ToolLetter.tool.keyHandlers', { concurrency: false },
   })
 
   it('the bar names the feature with a Report link, and goes when dismissed', async () => {
-    const bar = p.locator(BAR)
+    const bar = p.locator(UI_TWEAKS_BAR)
     assert.match(await bar.textContent(), /^UI Tweaks: Tab key is off because SudokuPad changed\.Report/)
     assert.match(await bar.locator('a').getAttribute('href'), /^https:\/\/github\.com\/chinstrap45\/sudokupad-scripts\/issues\/new\?title=/)
     await bar.locator('button[aria-label="Dismiss"]').click()
@@ -204,7 +203,7 @@ describe('SudokuPad has no Framework.getData', { concurrency: false }, () => {
   it('one console warning names the saved options, and the bar says they are off', async () => {
     assert.equal(await settle(async () => warned.length, 1), 1, warned.join('\n'))
     assert.equal(warned[0], 'ui-tweaks: saved options skipped because SudokuPad has no Framework.getData')
-    assert.match(await p.locator(BAR).textContent(), /^UI Tweaks: saved options is off because SudokuPad changed\.Report/)
+    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: saved options is off because SudokuPad changed\.Report/)
   })
 
   it('the Tab option still works with its default, and the settings entry is still there', async () => {
@@ -236,7 +235,7 @@ describe('SudokuPad loses Framework.app.tools after startup', { concurrency: fal
     await p.keyboard.down('Tab')
     await p.keyboard.down('Tab')
     await p.keyboard.up('Tab')
-    await p.locator(BAR).waitFor({ state: 'attached' })
-    assert.match(await p.locator(BAR).textContent(), /^UI Tweaks: Tab key is off because SudokuPad changed\.Report/)
+    await p.locator(UI_TWEAKS_BAR).waitFor({ state: 'attached' })
+    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: Tab key is off because SudokuPad changed\.Report/)
   })
 })

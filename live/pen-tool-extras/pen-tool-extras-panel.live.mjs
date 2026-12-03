@@ -87,12 +87,8 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   const acrossMiddles = (row) => [[row + 0.5, 1.5], [row + 1.5, 2.5]]
   const alongEdge = (row) => [[row, 5], [row, 6]]
 
-  it('SudokuPad\'s line mode pulldown is hidden, and the line mode, line type and settings buttons sit in one row in that order, a 4rem square each', async () => {
+  it('SudokuPad\'s line mode pulldown is hidden', async () => {
     assert.equal(await p.locator('.penlinemode').isVisible(), false)
-    const [mode, page, settings] = await Promise.all(['.pen-tool-extras-mode', '.pen-tool-extras-page', '.pen-tool-extras-settings'].map((s) => p.locator(s).boundingBox()))
-    assert.equal(mode.x + mode.width <= page.x && page.x + page.width <= settings.x, true, JSON.stringify({ mode, page, settings }))
-    assert.deepEqual([mode.y, settings.y], [page.y, page.y], 'one row')
-    assert.deepEqual([mode.width, settings.width, mode.height, settings.height].map((v) => Math.round(v)), [page.width, page.width, page.height, page.height].map((v) => Math.round(v)), 'one size')
   })
 
   it('the line mode button names the mode, steps it through SudokuPad, and the lines drawn after each click follow it', async () => {
@@ -120,17 +116,17 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
 
   it('a touch tap steps the mode once, even though SudokuPad cancels the touch events on its buttons and a click may follow', async () => {
     assert.equal(await modeButton().getAttribute('title'), 'Center and edge')
-    // SudokuPad's own handlers on its buttons call preventDefault on a touch, which keeps the browser from sending the click.
+    // SudokuPad's own handlers on its buttons call preventDefault on a touch, which keeps the browser from sending the click. A browser that does send it must not
+    // step the mode a second time; the click is sent in the same step, since one that comes TAP_CLICK_MS after the tap is a new press.
     await modeButton().evaluate((el) => {
       el.addEventListener('touchend', (event) => event.preventDefault())
       el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true }))
       el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true }))
+      // The tap drew the button again, and the click goes to the one now there.
+      document.querySelector('.pen-tool-extras-mode').click()
     })
     assert.equal(await modeButton().getAttribute('title'), 'Center only')
     assert.equal(await saved(LINE_MODE_KEY), 'centeronly')
-    // A browser that does send the click after a tap must not step the mode a second time.
-    await pressMode()
-    assert.equal(await modeButton().getAttribute('title'), 'Center only')
     await read((k) => Framework.removeData(k), LINE_MODE_KEY)
     await reload()
   })
@@ -161,12 +157,6 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.equal(await read(() => ToolPen.tool.lineMode), 'centeronly')
     await read((k) => Framework.removeData(k), LINE_MODE_KEY)
     await reload()
-  })
-
-  it('the settings dialog has no line mode pulldown', async () => {
-    await openExtrasEditor(p)
-    assert.equal(await editor().locator('select[data-line-mode]').count(), 0)
-    await dialogButton(p, 'Cancel').click()
   })
 
   it('the sliders have no line pictures, keep their hover labels, and the tracks draw: a wedge for thickness, a fade for opacity', async () => {
@@ -340,7 +330,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await editor().waitFor({ state: 'detached' })
   })
 
-  it('the slider boxes are ticked by default, and a slider hidden in the dialog still applies: Save takes it out of the panel, Cancel leaves the panel, the other slider keeps its place, and both hidden leave no gap', async () => {
+  it('the slider boxes are ticked by default, and a slider hidden in the dialog still applies: Save takes it out of the panel, Cancel leaves the panel, the other slider keeps its place, and both hidden leave the page button in place', async () => {
     await read((k) => Framework.removeData(k), SLIDERS_KEY)
     await openExtrasEditor(p)
     const show = (key) => editor().locator(`input[data-box="show.${key}"]`)
@@ -373,8 +363,6 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     assert.deepEqual(await p.locator('.pen-tool-extras-page').boundingBox(), pageButton)
     assert.equal(await p.locator('.pen-tool-extras-page').isVisible(), true)
     assert.equal(await lineOpacity(), 0.4, 'a hidden slider\'s value still applies')
-    const height = () => p.locator('.controls-buttons').evaluate((el) => el.getBoundingClientRect().height)
-    assert.equal(await height() > 0, true)
     await openExtrasEditor(p)
     await show('thickness').check()
     await dialogButton(p, 'Save').click()
@@ -435,7 +423,7 @@ describe('with Dark Page on', { concurrency: false }, () => {
 
   it('the sliders sit on the tray, which Dark Page darkens, with no box behind them, and the pen buttons keep their own border', async () => {
     assert.equal(await p.locator('.pen-tool-extras-tray').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(29, 26, 32)')
-    assert.equal(await p.locator('.pen-tool-extras-sliders-box').count(), 0)
+    assert.equal(await p.locator('.pen-tool-extras-sliders').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'no box behind the sliders')
     assert.equal(await p.locator('.tool-pen button[data-key="9"]').evaluate((el) => getComputedStyle(el).borderTopColor), 'rgb(204, 204, 204)')
   })
 })

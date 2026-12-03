@@ -257,8 +257,7 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     const [save, cancel, restore] = await p.evaluate(() => ['save', 'cancel', 'restore'].map((role) => { const { x, y, width, height } = document.querySelector(`.dialog-options button[data-role="${role}"]`).getBoundingClientRect(); return { x, y, width, height } }))
     assert.equal(save.x < cancel.x && cancel.x < restore.x, true)
     assert.equal(Math.abs(restore.y + restore.height / 2 - (save.y + save.height / 2)) <= 3, true, 'one row')
-    const dialog = await p.locator('.dialog').boundingBox()
-    assert.equal(restore.x + restore.width <= dialog.x + dialog.width, true)
+    near(restore.x + restore.width, (await rect('.dialog-options')).right, 'the last button ends at the right end of the row')
     await closeExtrasEditorWith(p, 'Cancel')
   })
 

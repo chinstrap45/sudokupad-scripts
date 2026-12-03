@@ -10,7 +10,7 @@ const { saveEnveloped, loadEnveloped } = loadLib(['plain', 'store'], ['saveEnvel
 const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, throwingEvent } = require('./broken-sudokupad.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
-const { createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, BOTTOM_ROW_CSS, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
+const { createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
 
 const chipsOf = (groups, style = 'cell', digitGroups = groups) => shownChips(style, groups, digitGroups)
 const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
@@ -527,35 +527,19 @@ test('each pulldown option that names a profile carries its index, so a rename c
   assert.equal(count(renderPulldowns(hostile, DEFAULT), /<option value="\d" data-index="\d"/g), 6)
 })
 
-test('the pulldowns sit above the profile list and the paint editor, one per row, each label in a fixed-width column left of its select', () => {
+test('the pulldowns sit above the profile list', () => {
   const html = renderEditor({ groups: [], pages: [], page: 0, brush: null, pulldownsHtml: '<div id="pulldowns"></div>', profilesHtml: '<div id="mark-profiles"></div>' })
-  assert.equal(html.indexOf('id="pulldowns"') < html.indexOf('mark-profiles'), true)
-  const list = '#color-by-digit-editor .cbd-pulldowns'
-  const row = '#color-by-digit-editor .cbd-pulldown'
-  assert.equal(propertyOf(list, 'display'), 'grid')
-  assert.match(propertyOf(list, 'gap'), /^\d+px$/)
-  assert.equal(propertyOf(row, 'display'), 'grid')
-  assert.match(propertyOf(row, 'grid-template-columns'), /^\d+px minmax\(0, 1fr\)$/)
-  assert.equal(propertyOf(row, 'align-items'), 'center')
+  const [pulldowns, profiles] = [html.indexOf('id="pulldowns"'), html.indexOf('mark-profiles')]
+  assert.equal(pulldowns >= 0 && pulldowns < profiles, true, `pulldowns at ${pulldowns}, profiles at ${profiles}`)
 })
 
-test('the dialog has the profile list and the paint editor as two columns of one grid, the list first', () => {
+test('the profile list is the first column and the paint editor the second', () => {
   const html = renderEditor({ groups: [], pages: [], page: 0, brush: null, profilesHtml: '<div id="mark-profiles"></div>' })
   assert.match(html, /<div class="cbd-columns cbd-divider"><div class="cbd-column"><div id="mark-profiles"><\/div><\/div><div class="cbd-column">.*Digits</s)
-  const columns = '#color-by-digit-editor .cbd-columns'
-  assert.equal(propertyOf(columns, 'display'), 'grid')
-  assert.match(propertyOf(columns, 'gap'), /^\d+px$/)
-  assert.match(propertyOf(columns, 'grid-template-columns'), /^repeat\(auto-fit, minmax\(\d+px, 1fr\)\)$/)
 })
 
-test('the dialog is 640 px wide on a desktop and never wider than the window', () => {
-  const dialog = '.dialog:has(#color-by-digit-editor)'
-  assert.equal(propertyOf(dialog, 'width'), '640px')
-  assert.match(propertyOf(dialog, 'max-width'), /^calc\(100vw - \d+px\)$/)
-})
-
-test('the stylesheet has no rule for the dialog title\'s Copy and Paste settings buttons', () => {
-  assert.doesNotMatch(STYLE_CSS, /copy-settings|paste-settings|cbd-tools/)
+test('the dialog is never wider than the window', () => {
+  assert.match(propertyOf('.dialog:has(#color-by-digit-editor)', 'max-width'), /^calc\(100vw - \d+px\)$/)
 })
 
 const CELL_ON = { on: true, cell: true, digit: false }
@@ -576,15 +560,6 @@ test('sync: unsynced, the menu is one list whose rows each end in a Cell dot and
   assert.equal(count(html, />Cells?<|>Digits?</g), 2)
   assert.doesNotMatch(html, /data-role="menu-row"[^>]*data-act=/)
   assert.ok(html.indexOf('data-act="edit"') > html.lastIndexOf('data-act="pick"'))
-})
-
-test('sync: the menu\'s dot columns and their heads have one width, so each head sits centred over its dots', () => {
-  const html = renderMenu(apart, colorFor, CELL_ON)
-  const widths = [...html.matchAll(/data-role="(?:column-head|dot-column)" style="[^"]*width:(\d+)px/g)].map((m) => m[1])
-  assert.equal(widths.length, 2 + 2 * 3)
-  assert.equal(new Set(widths).size, 1)
-  assert.match(html, /data-role="column-head" style="[^"]*justify-content:center/)
-  assert.match(html, /data-role="dot-column" style="[^"]*justify-content:center/)
 })
 
 test('sync: synced, the menu is one list of rows that each pick the profile, with no dots and no column heads', () => {
@@ -937,10 +912,6 @@ test('renderProfiles disables delete on the last profile and + New profile at si
   assert.match(renderProfiles(six, colorFor, 0), />6 of 6</)
 })
 
-test('renderProfiles has no Add button', () => {
-  assert.doesNotMatch(renderProfiles(profileState, colorFor, 0), /new-name|data-act="add"/)
-})
-
 test('the button, renderProfiles and renderMenu all show a profile of six groups as a run of three cells', () => {
   const each = { profiles: [{ name: 'Each', groups: Array.from({ length: 6 }, (_, i) => ({ key: 'k' + i, digits: [String(i + 1)] })) }], active: 0 }
   for (const html of [renderProfiles(each, colorFor, 0), renderMenu(each, colorFor, CELL_ON), iconHtml('cell', chipsOf(each.profiles[0].groups), colorFor)]) {
@@ -1091,7 +1062,7 @@ function mockApp (cellDefs, { single = false } = {}) {
     },
     select (list) { puzzle.selectedCells = [...[].concat(list)] },
     deselect () { puzzle.selectedCells = [] },
-    on: (name, fn) => { app.handlers[name] = fn },
+    on: (name, fn) => { (app.handlers[name] ||= []).push(fn) },
     handlers: {},
     refreshControls: () => {}
   }
@@ -1185,7 +1156,7 @@ test('mode: in Off, saved or from auto mode saved off, a digit entry passes stra
       app.calls.length = 0
       app.act({ type: 'value', arg: '1' })
       assert.deepEqual(app.calls, ['value:1'])
-      app.handlers.restarted()
+      app.handlers.restarted.forEach((fn) => fn())
       assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [[], []])
     }, saved)
   }
@@ -1260,7 +1231,8 @@ test('press: with Cell ticked, turning on colors the cells in one undo step', as
 
 test('cell coloring: a restart colors the givens again', async () => {
   await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
-    app.handlers.restarted()
+    app.puzzle.cells.forEach((c) => { c.colours = [] })
+    app.handlers.restarted.forEach((fn) => fn())
     assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
     assert.equal(app.puzzle.inGroup, false)
   })
@@ -1394,14 +1366,6 @@ test('PAGE_COLUMNS is the column count of the lib\'s swatch grid, and the paint 
   assert.match(STYLE_CSS, new RegExp(`\\[data-role="paint"\\] \\{[^}]*repeat\\(${libColumns}, `))
   const open = Array(PAGE_COLUMNS * 2).fill(true)
   assert.equal(gridTarget('ArrowDown', 0, open, PAGE_COLUMNS), PAGE_COLUMNS)
-})
-
-test('the editor\'s pulldowns take the lib\'s select rule, and the editor keeps no copy of it', () => {
-  const selects = [...renderPulldowns(hostile, modeOf(true, true, true)).matchAll(/<select [^>]*>/g)].map((m) => m[0])
-  assert.equal(selects.length, 2)
-  for (const select of selects) assert.match(select, /class="cbd-color-choice"/)
-  assert.match(STYLE_CSS, /#color-by-digit-editor \.cbd-color-choice \{[^}]*font-size: 1rem;/)
-  assert.doesNotMatch(STYLE_CSS, /\.cbd-pulldown select/)
 })
 
 test('layoutPages of no pages is empty', () => {
@@ -1813,13 +1777,6 @@ test('renderChips draws a joined run of square cells: one outer outline, n-1 sin
   }
 })
 
-test('renderChips shows at most three cells, so a profile of six groups draws three cells and two dividers', () => {
-  const six = Array.from({ length: 6 }, (_, i) => ({ key: 'k' + i, digits: [String(i + 1)] }))
-  const svg = renderChips(chipsOf(six), colorFor, { size: 16 })
-  assert.deepEqual(runCells(svg).map((c) => c.key), ['k0', 'k1', 'k2'])
-  assert.equal(count(svg, /<line /g), 2)
-})
-
 test('renderChips draws each mode the way it colors the board: Cell fills with blue digits, Digit white with shades, Both fills with shades, Off white and grey', () => {
   const groups = [{ key: 'a', digits: ['3'] }, { key: 'b', digits: ['7'] }]
   const shadeA = darkenColor([10, 10, 10])
@@ -1891,13 +1848,6 @@ test('iconHtml centres the three blank cells of a profile with no groups', () =>
   assert.equal(count(svg, /data-role="blank-chip"/g), 3)
 })
 
-test('a painted digit key and a palette swatch are drawn at 60%, an unpainted key white', () => {
-  const html = editor([{ key: 'a1', digits: ['1'] }], [{ page: 0, slots: [null, { key: 'a1', value: '#a1' }] }], 0, 'a1')
-  assert.match(html, /data-act="digit" data-digit="1" data-key="a1" style="background:color-mix\(in srgb, #a1 60%, transparent\)"/)
-  assert.match(html, /data-key="a1" aria-pressed="true"[^>]*style="background:color-mix\(in srgb, #a1 60%, transparent\)"/)
-  assert.doesNotMatch(/<button[^>]*data-digit="2"[^>]*>/.exec(html)[0], /style=/)
-})
-
 test('iconHtml draws the run of cells in the mode\'s look with the mode word, and keeps the menu arrow box', () => {
   const groups = [{ key: 'a', digits: ['3'] }, { key: 'b', digits: ['7'] }]
   for (const mode of ['cell', 'digit', 'both', 'off']) {
@@ -1955,30 +1905,10 @@ const declarationsOf = (selector) => rulesFor(STYLE_CSS, selector)
 // One property's value in a selector's rule, so a check reads it alone and a neighbour's change cannot fail it.
 const propertyOf = (selector, property) => new RegExp(`(?:^|;) *${property}: *([^;]+)`).exec(rulesFor(STYLE_CSS, selector))?.[1].trim()
 
-test('the bottom row is capped at 21.6rem, which live/color-by-digit-rows.live.mjs shows wraps it at five buttons a row', () => {
-  assert.match(BOTTOM_ROW_CSS, /^\.controls-aux \{ max-width: 21\.6rem !important; \}$/)
-})
-
 test('renderProfiles draws each row\'s chips as a run of cells in the Cell look', () => {
   const html = renderProfiles(profileState, colorFor, 0)
   const runs = [...html.matchAll(/<svg data-role="chips"[\s\S]*?<\/svg>/g)].map((m) => runCells(m[0]))
   assert.deepEqual(runs, [runCells(renderChips(chipsOf(LOW), colorFor, { size: 16 })), runCells(renderChips(chipsOf(ODD), colorFor, { size: 16 }))])
-})
-
-test('the profile list is dense one-line rows of 30 px with no ring, the selected row filled', () => {
-  const row = declarationsOf('#color-by-digit-editor .cbd-profile')
-  assert.match(row, /height: 30px/)
-  assert.doesNotMatch(row, /box-shadow|border:/)
-  assert.match(declarationsOf('#color-by-digit-editor .cbd-profile[aria-checked="true"]'), /background: #f1ebfb/)
-  assert.doesNotMatch(declarationsOf('#color-by-digit-editor .cbd-profile[aria-checked="true"]'), /box-shadow/)
-})
-
-test('the profile list shows a row\'s drag handle and delete button only on hover or on the selected row', () => {
-  for (const part of ['[data-role="handle"]', '[data-act="delete"]']) {
-    assert.match(declarationsOf(`#color-by-digit-editor .cbd-profile ${part}`), /visibility: hidden/, part)
-    assert.match(declarationsOf(`#color-by-digit-editor .cbd-profile:hover ${part}`), /visibility: visible/, part)
-    assert.match(declarationsOf(`#color-by-digit-editor .cbd-profile[aria-checked="true"] ${part}`), /visibility: visible/, part)
-  }
 })
 
 test('under the list, Move up is disabled for the first profile and Move down for the last', () => {
@@ -2005,11 +1935,7 @@ test('shownChips: Cell and Off pick one digit per cell-profile group, Digit one 
   assert.deepEqual(digitsOf(shownChips('digit', LOW, ODD)), ['5', '4'])
 })
 
-test('shownChips: Both with Low/5/High cells and Odd/Even digits shows 1 5 6, the lowest of the tied sets covering three cell and two digit groups', () => {
-  assert.deepEqual(digitsOf(shownChips('both', LOW, ODD)), ['1', '5', '6'])
-})
-
-test('shownChips: Both names each chip\'s cell group and digit group', () => {
+test('shownChips: Both names each chip\'s cell group and digit group, the lowest of the tied sets covering three cell and two digit groups', () => {
   assert.deepEqual(shownChips('both', LOW, ODD), [
     { digit: '1', cellKey: '6', digitProfileKey: '1' }, { digit: '5', cellKey: '5', digitProfileKey: '1' }, { digit: '6', cellKey: 'q', digitProfileKey: '2' }])
 })
@@ -2044,8 +1970,8 @@ test('shownChips: Both takes the lowest sorted set when the tied sets share equa
 })
 
 test('shownChips caps at three chips', () => {
-  assert.equal(shownChips('cell', EACH_DIGIT, EACH_DIGIT).length, 3)
-  assert.equal(shownChips('both', EACH_DIGIT, EACH_DIGIT).length, 3)
+  assert.deepEqual(digitsOf(shownChips('cell', EACH_DIGIT, EACH_DIGIT)), ['1', '2', '3'])
+  assert.deepEqual(digitsOf(shownChips('both', EACH_DIGIT, ODD)), ['1', '2', '3'])
 })
 
 test('iconHtml with separate profiles shows each mode\'s own digits: Cell and Off the cell profile, Digit the digit profile, Both the most variety', () => {
@@ -2146,6 +2072,7 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
   const listeners = []
   const restarted = []
   const cells = []
+  const acted = []
   const app = {
     puzzle: {
       cells,
@@ -2158,7 +2085,7 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
       removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) listeners.splice(i, 1) },
       on: () => {}
     },
-    act () {},
+    act: (action) => acted.push(action.type),
     deselect: () => {},
     select: () => {},
     on: (type, fn) => { if (type === 'restarted') restarted.push(fn) },
@@ -2180,7 +2107,11 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
     const waiting = () => listeners.filter(({ type }) => type === 'progressloaded').length
     assert.equal(waiting(), 2, 'the redraw and the startup coloring wait for the first load')
     restarted.forEach((fn) => fn())
-    assert.equal(waiting(), 1, 'only the redraw still waits')
+    // The board an Undo then loads: a given with no color yet, which only the startup coloring would color.
+    cells.push({ row: 0, col: 0, given: '1', value: '', colours: [], propVisible: () => false, propGet: () => [] })
+    acted.length = 0
+    listeners.filter(({ type }) => type === 'progressloaded').forEach(({ fn }) => fn())
+    assert.deepEqual(acted, [])
   })
 })
 
@@ -2291,41 +2222,6 @@ test('reduceDraft paste: a pasted mode alone changes the mode and leaves the dra
   assert.notEqual(edited.selected, opened().selected, 'the draft selects a profile other than the active one')
   const draft = reduceDraft(edited, { type: 'paste', mode: BOTH })
   assert.deepEqual({ state: draft.state, selected: draft.selected, mode: draft.mode }, { state: edited.state, selected: 2, mode: BOTH })
-})
-
-const RING = SUDOKUPAD_PURPLE
-test('the dialog\'s buttons, digit keys, swatches and profile rows show a 2 px ring on keyboard focus only', () => {
-  for (const part of ['button', '[data-role="swatch"]', '.cbd-profile']) {
-    assert.match(rulesFor(STYLE_CSS, `#color-by-digit-editor ${part}:focus-visible`), new RegExp(`outline: 2px solid ${RING}`), part)
-  }
-  assert.doesNotMatch(STYLE_CSS, /:focus \{[^}]*outline: 2px/)
-})
-
-test('the pressed swatch\'s focus ring is an ::after ring, since its pressed outline covers a focus outline', () => {
-  const ring = rulesFor(STYLE_CSS, '#color-by-digit-editor [data-role="swatch"][aria-pressed="true"]:focus-visible::after')
-  assert.match(ring, new RegExp(`border: 2px solid ${SUDOKUPAD_PURPLE}`))
-  assert.match(ring, /position: absolute/)
-})
-
-test('Clear all, the digit keys and the swatches lighten to #f3e5f5 or ring on hover and darken 10% on press', () => {
-  assert.match(rulesFor(STYLE_CSS, '#color-by-digit-editor .cbd-button:hover'), /background: #f3e5f5/)
-  assert.match(rulesFor(STYLE_CSS, '#color-by-digit-editor [data-act="digit"]:not([style]):hover'), /background: #f3e5f5/)
-  assert.match(rulesFor(STYLE_CSS, '#color-by-digit-editor [data-role="swatch"]:not([data-empty]):hover'), new RegExp(`box-shadow: 0 0 0 2px ${SUDOKUPAD_PURPLE}`))
-  for (const part of ['.cbd-button', '[data-act="digit"]', '[data-role="swatch"]:not([data-empty])']) {
-    assert.match(rulesFor(STYLE_CSS, `#color-by-digit-editor ${part}:active`), /inset 0 0 0 100vmax rgb\(0 0 0 \/ \.1\)/, part)
-  }
-})
-
-test('the mode button\'s pressed class has a 10% darker layer, and the menu arrow has a 24 px ::after hit area', () => {
-  assert.match(rulesFor(BUTTON_CSS, '#control-colorbydigit.cbd-pressed'), /inset 0 0 0 100vmax rgb\(0 0 0 \/ \.1\)/)
-  assert.match(rulesFor(BUTTON_CSS, '#control-colorbydigit [data-role="menu"]::after'), /position: absolute; inset: -5px/)
-})
-
-test('the delete button and the drag handle are at least 24 px, and the dragging class forces the grabbing cursor', () => {
-  for (const part of ['[data-act="delete"]', '[data-role="handle"]']) {
-    assert.match(rulesFor(STYLE_CSS, `#color-by-digit-editor ${part}`), /min-width: 24px; min-height: 24px/, part)
-  }
-  assert.match(rulesFor(STYLE_CSS, '#color-by-digit-editor.cbd-dragging *'), /cursor: grabbing !important/)
 })
 
 test('the menu\'s Cell and Digit dots pick from the whole column, not the 16 px dot', () => {

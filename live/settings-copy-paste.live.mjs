@@ -79,7 +79,7 @@ const stored = (p, keys) => p.evaluate((names) => names.map((name) => Framework.
 
 const shown = (p, selectors) => p.evaluate((sels) => sels.map((sel) => {
   const el = document.querySelector(sel)
-  if (!el) return null
+  if (!el) throw new Error(`no ${sel} in the dialog`)
   if (el.type === 'checkbox') return el.checked
   return el.matches('button') ? el.getAttribute('aria-pressed') : el.value
 }), selectors)

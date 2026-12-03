@@ -45,7 +45,12 @@ test('installScript throws a non-timeout error from the install wait', async () 
 })
 
 test('installScript retries a timed-out wait and then says no install page showed', async () => {
-  await assert.rejects(installScript({ context: failingContext(new errors.TimeoutError('t')), id: 'x' }, 'http://x/s.user.js'), /showed no install page/)
+  const context = failingContext(new errors.TimeoutError('t'))
+  const { waitForEvent } = context
+  let waits = 0
+  context.waitForEvent = (...args) => { waits++; return waitForEvent(...args) }
+  await assert.rejects(installScript({ context, id: 'x' }, 'http://x/s.user.js'), /showed no install page/)
+  assert.ok(waits > 1, `${waits} waits`)
 })
 
 // A fake install page. Tampermonkey closes the real one as the click lands, so the click rejects the way Playwright's does

@@ -25,7 +25,8 @@ describe('sweep', () => {
   it('runs every plant on every seed under every configuration, the same seeds for each, with the budget as minutes', async () => {
     const { fuzz, calls } = fakeFuzz({})
     const runs = await sweep({ fuzz, plants: [plantA, plantB], configs: ['current', 'varied-wait'], seeds: [1, 2], budgetSeconds: 30, shrinkMinutes: 1, checkReplay: false })
-    assert.equal(calls.length, 8)
+    assert.deepEqual(calls.map((c) => `${c.plant.id}/${c.config}/${c.seed}`).sort(),
+      ['a/current/1', 'a/current/2', 'a/varied-wait/1', 'a/varied-wait/2', 'b/current/1', 'b/current/2', 'b/varied-wait/1', 'b/varied-wait/2'])
     assert.deepEqual(Object.keys(runs), ['current', 'varied-wait'])
     assert.equal(runs.current.length, 4)
     assert.deepEqual(runs.current.map((r) => [r.plant, r.seed]), runs['varied-wait'].map((r) => [r.plant, r.seed]))

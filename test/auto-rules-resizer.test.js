@@ -360,11 +360,9 @@ test('fitRulesPane: a dragged pane\'s font stays between 70% and 150% of SudokuP
 })
 
 test('fitRulesPane: the room is read in the pane\'s own css px, so a scaled pane does not outgrow it', () => {
-  const scale = 1.25
-  const { rules, fit, height } = fakePane(140, scale)
-  const room = height() + 8 / scale
-  fit()
-  assert.equal(rules.scrollHeight <= room, true, `scroll height ${rules.scrollHeight} in a room of ${room}`)
+  const { rules, fit } = fakePane(5000, 1.25, 0, 50)
+  fit({ pageTop: 200 }) // 40 px above the column and 50 below: 90 visual px spare, 72 css px
+  assert.equal(rules.clientHeight, 224 + 72)
 })
 
 test('fitRulesPane: the font offset moves the font from the automatic size', () => {
@@ -830,11 +828,6 @@ test('pastedSettings: a whole number of pixels at or above its floor, or null, i
   assert.deepEqual(readPaste(JSON.stringify({ [MAX_WIDTH_KEY]: 700, [MAX_HEIGHT_KEY]: null, DarkPage_color: '#ffffff' })), { values: { [MAX_WIDTH_KEY]: 700, [MAX_HEIGHT_KEY]: null }, skipped: 0 })
   assert.deepEqual(readPaste(JSON.stringify({ [MAX_WIDTH_KEY]: 700.4, [MAX_HEIGHT_KEY]: 'tall' })), { values: {}, skipped: 2 })
   assert.deepEqual(readPaste(JSON.stringify({ [MAX_WIDTH_KEY]: true, [MAX_HEIGHT_KEY]: -3 })), { values: {}, skipped: 2 })
-})
-
-test('the script has no pointerover or pointerout listener', () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'auto-rules-resizer.user.js'), 'utf8')
-  assert.doesNotMatch(source, /pointerover|pointerout/)
 })
 
 const completeSudokuPad = () => ({

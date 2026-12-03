@@ -13,6 +13,8 @@ const pick = (page, name) => page.locator(`${PICKS}[aria-label="${name}"]`)
 const pickedLabel = (page) => page.locator(`${PICKS}[aria-pressed="true"]`).getAttribute('aria-label')
 // How far each outline reaches past the letters, as a share of the text size.
 const REACH_EM = { Thin: 0.07, Thick: 0.14 }
+// The size ringCheck draws its letters at: large enough that a square ring's corners pass its 1.5px tolerance.
+const RING_FONT_PX = 60
 const A = [1.5, 1.5]
 const B = [1.5, 3.5]
 
@@ -129,10 +131,10 @@ describe('Text Anywhere\'s Outline setting', { concurrency: false }, () => {
   it('the halo is a round ring: no pixel of "AVWMk4" lies past the ring\'s radius from a letter, at every outline', async () => {
     for (const outline of ['Thin', 'Thick']) {
       await chooseOutline(outline)
-      const shadow = await textShadowOf('A')
-      const fontSize = await fontSizeOf('A')
+      const scale = RING_FONT_PX / await fontSizeOf('A')
+      const shadow = (await textShadowOf('A')).replace(/(-?[\d.]+)px/g, (_, v) => `${Number(v) * scale}px`)
       // The radius is the outline's reach typed out here, as a share of the text size, and not read back from the shadow it checks.
-      const radius = fontSize * REACH_EM[outline]
+      const radius = RING_FONT_PX * REACH_EM[outline]
       const { beyond, reached } = await ringCheck(p, shadow, radius)
       assert.equal(beyond, 0, `${outline}: ${beyond} ring pixels lie more than 1.5px past ${radius}px from a letter`)
       assert.ok(reached > 0, `${outline}: the ring reaches out to its radius`)
@@ -145,22 +147,22 @@ describe('Text Anywhere\'s Outline setting', { concurrency: false }, () => {
   })
 })
 
-// "AVWMk4" is drawn twice on a white overlay at 60px: as black letters, then as the ring alone (transparent letters with the given text-shadow). `beyond` counts the
+// "AVWMk4" is drawn twice on a white overlay at RING_FONT_PX: as black letters, then as the ring alone (transparent letters with the given text-shadow). `beyond` counts the
 // ring's pixels more than 1.5px past `radius` from any letter pixel; `reached` those at least 0.7 of the radius from every letter pixel.
 async function ringCheck (p, shadow, radius) {
   const shot = async (style) => {
-    const box = await p.evaluate((css) => {
+    const box = await p.evaluate(([css, fontPx]) => {
       document.getElementById('ring-check')?.remove()
       const overlay = document.createElement('div')
       overlay.id = 'ring-check'
       overlay.style.cssText = 'position: fixed; left: 0; top: 0; width: 600px; height: 250px; z-index: 99999; background: #fff;'
       const element = document.createElement('div')
       element.textContent = 'AVWMk4'
-      element.style.cssText = `position: absolute; left: 60px; top: 60px; font: 700 60px sans-serif; ${css}`
+      element.style.cssText = `position: absolute; left: 60px; top: 60px; font: 700 ${fontPx}px sans-serif; ${css}`
       overlay.append(element)
       document.body.append(overlay)
       return { x: 0, y: 0, width: 600, height: 250 }
-    }, style)
+    }, [style, RING_FONT_PX])
     return p.screenshot({ clip: box })
   }
   const letters = await shot('color: #000;')

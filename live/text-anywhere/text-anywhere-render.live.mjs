@@ -80,7 +80,7 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
   // Moves dispatched in one task, with no frame between them: what the page shows straight after, and after the next frame. Playwright passes no
   // function into the page, so `look` goes as its source.
   const movesInOneTask = (points, buttons, look, arg) => read(async ([all, held, lookSource, lookArg]) => {
-    // eslint-disable-next-line no-new-func
+    // eslint-disable-next-line no-new-func -- Playwright passes no function into the page, so `look` goes as its source
     const lookAt = new Function('arg', `return (${lookSource})(arg)`)
     for (const point of all) window.__move(point, held)
     const straightAfter = lookAt(lookArg)
@@ -96,7 +96,7 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
     const records = []
     const watch = new window.MutationObserver((list) => records.push(...list))
     watch.observe(document.getElementById('text-anywhere-layer'), { attributes: true, childList: true, subtree: true, characterData: true })
-    // eslint-disable-next-line no-new-func
+    // eslint-disable-next-line no-new-func -- Playwright passes no function into the page, so `act` goes as its source
     new Function(`(${actSource})()`)()
     for (let i = 0; i < 3; i++) await new Promise((resolve) => window.requestAnimationFrame(resolve))
     records.push(...watch.takeRecords())

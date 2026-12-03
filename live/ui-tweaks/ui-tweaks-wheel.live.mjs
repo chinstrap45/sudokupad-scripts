@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { TEXT_ANYWHERE_BUTTON, UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { TEXT_ANYWHERE_BUTTON, UI_TWEAKS_BAR, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { middleOf } from '../input.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
@@ -17,7 +17,6 @@ const browser = useBrowser()
 
 // A button in the tool bar that selects no tool, as another script's replay button is.
 const NON_TOOL = 'control-replaybutton'
-const BAR_TEXT = '#sudokupad-scripts-notices [data-script="ui-tweaks"]'
 // The tool names in the order the buttons are drawn, without the button that is no tool.
 const toolsOnScreen = async (p) => (await buttonIds(p)).filter((id) => id !== NON_TOOL).map((id) => id.replace('control-', ''))
 const tool = (p) => p.evaluate(() => Framework.app.tool)
@@ -169,8 +168,8 @@ describe('a SudokuPad with no current tool name', { concurrency: false }, () => 
   it('the wheel feature turns itself off with a notice, instead of sticking on a button', async () => {
     await p.evaluate(() => { Framework.app.tool = undefined })
     await turn(p, '#board', 1)
-    await p.locator(BAR_TEXT).waitFor({ state: 'visible' })
-    assert.match(await p.locator(BAR_TEXT).textContent(), /mouse wheel/)
+    await p.locator(UI_TWEAKS_BAR).waitFor({ state: 'visible' })
+    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /mouse wheel/)
     assert.equal(errors.some((line) => /mouse wheel/.test(line)), false, 'only the planted skip line was logged, and it is expected')
   })
 })

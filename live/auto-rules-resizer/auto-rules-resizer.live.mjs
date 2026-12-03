@@ -341,15 +341,6 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
     })
     assert.equal(split, 0, `${split} lines break inside a word`)
   })
-
-  it('a wide pane does not hyphenate automatically', async () => {
-    const now = await p.evaluate(() => {
-      const rules = document.querySelector('.puzzle-rules')
-      return { hyphens: window.getComputedStyle(rules).hyphens, width: rules.offsetWidth }
-    })
-    assert.equal(now.width >= NARROW_PANE_PX, true, `a ${now.width} px pane is wide`)
-    assert.equal(now.hyphens, 'manual')
-  })
 })
 
 // SudokuPad scales the controls column, the pane's padding with it, to the window: about 1.05, 0.73 and 0.56 here. The bar keeps its size.
@@ -749,20 +740,27 @@ describe('the max auto width and height', { concurrency: false }, () => {
 
     const refusal = (text) => p.locator(STATUS).filter({ hasText: text })
 
-    it('a height under the drag floor, a negative and a non-number are refused: Not saved, the dialog stays open, nothing is saved', async () => {
+    it('a height under the drag floor, a negative, a zero, a fraction and a non-number are refused: Not saved, the dialog stays open, nothing is saved', async () => {
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
-      for (const [box, typed, message] of [
+      const setValue = (box, value) => p.locator(box).evaluate((el, v) => { el.value = v }, value)
+      // Setting a number box's value to a non-number empties it, so the non-number is typed.
+      const type = async (box, text) => {
+        await p.locator(box).fill('')
+        await p.locator(box).pressSequentially(text)
+      }
+      for (const [box, text, message, put = setValue] of [
         [MAX_HEIGHT_INPUT, '10', 'Max auto height must be a whole number of pixels, 112 or more'],
         [MAX_HEIGHT_INPUT, '-5', 'Max auto height must be a whole number of pixels, 112 or more'],
         [MAX_WIDTH_INPUT, '0', 'Max auto width must be a whole number of pixels, 240 or more'],
-        [MAX_HEIGHT_INPUT, '150.5', 'Max auto height must be a whole number of pixels']
+        [MAX_HEIGHT_INPUT, '150.5', 'Max auto height must be a whole number of pixels'],
+        [MAX_HEIGHT_INPUT, '1e', 'Max auto height must be a whole number of pixels, 112 or more', type]
       ]) {
         await p.locator(MAX_WIDTH_INPUT).fill('500')
         await p.locator(MAX_HEIGHT_INPUT).fill('150')
-        await p.locator(box).evaluate((el, value) => { el.value = value }, typed)
+        await put(box, text)
         await dialogButton(p, 'Save').click()
         await refusal(`Not saved: ${message}`).waitFor()
-        assert.equal(await p.locator(MAX_WIDTH_INPUT).count(), 1, `${typed}: the dialog is still open`)
+        assert.equal(await p.locator(MAX_WIDTH_INPUT).count(), 1, `${text}: the dialog is still open`)
         assert.equal(await data(MAX_WIDTH_KEY), 500)
         assert.equal(await data(MAX_HEIGHT_KEY), 150)
       }

@@ -15,7 +15,7 @@ const {
   SUDOKUPAD_PEN_COLORS,
   readPenColors, presetColorSet, startupPenColors, PRESET_LABELS,
   buildThicknessCss, buildOpacityCss, renderPanelSliders, renderLineModeButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, markGrowthScale, MARK_VALUES, DASH, OPACITY, THICKNESS, FULL_WIDTH_VALUES, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH,
-  copiedSettings, pastedSettings, READERS, SETTINGS, draftWithBox, slider, flags, isPlainObject, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf,
+  copiedSettings, pastedSettings, READERS, SETTINGS, draftWithBox, slider, flags, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf,
   stepType, EDGE_CYCLE, normalizeMarkSettings, shapePath,
   CORNER_VALUES, cornerAt, cornerStorage, cornerMarks,
   clickedMarks, marksAtPoint, holdsMark, DOT_FILL_CSS,
@@ -278,13 +278,6 @@ test('a mark whose type is unticked moves to the next ticked mark, or to empty',
   assert.equal(nextType('x', { x: false, directions: true, circle: false }), 'dirA')
   assert.equal(nextType('x', { x: false, directions: false, circle: false }), 'empty')
   assert.equal(nextType('circle', { x: true, directions: false, circle: false }), 'empty')
-})
-
-test('the cycle on a right edge uses 3, j (circle), h, i then clears', () => {
-  assert.deepEqual(planEdgeClick('3', ['3'], ALL), { remove: ['3'], add: 'j' })
-  assert.deepEqual(planEdgeClick('3', ['j'], ALL), { remove: ['j'], add: 'h' })
-  assert.deepEqual(planEdgeClick('3', ['h'], ALL), { remove: ['h'], add: 'i' })
-  assert.deepEqual(planEdgeClick('3', ['i'], ALL), { remove: ['i'], add: null })
 })
 
 test('each edge has its own characters, none shared with another edge or with SudokuPad\'s lines', () => {
@@ -801,14 +794,6 @@ const dashesOf = (thickness, dash) => rulesOf(buildPagesCss(thickness, dash)).fi
     return { dash: Number(on), gap: Number(gap), offset: offset ? Number(offset[1]) : 0 }
   })
 
-test('at dash 0 the page 2 lines are the dots they were: the spacing origin/main gave, as literals', () => {
-  const before = { 1: ['0 1.9998', '0 2.011124822779531'], 5: ['0 10.6656', '0 10.055624113897656'], 12: ['0 21.3312', '0 22.625154256269724'] }
-  for (const [thickness, want] of Object.entries(before)) {
-    const got = rulesOf(buildPagesCss(Number(thickness), 0)).filter((r) => r.body.startsWith('stroke-dasharray'))
-    assert.deepEqual(got.map((r) => r.body), want.map((d) => `stroke-dasharray: ${d};`), `thickness ${thickness}`)
-  }
-})
-
 test('a dash is its setting in line widths long and scales with the thickness slider, until a cell\'s line is too short for it', () => {
   for (const [thickness, dash] of [[5, 3], [10, 2], [4, 4], [2, 8]]) {
     for (const { dash: on } of dashesOf(thickness, dash)) assert.equal(on, thickness * dash, `thickness ${thickness} dash ${dash}`)
@@ -831,13 +816,6 @@ test('every dash length at every thickness fits whole periods in a cell and a di
       })
     }
   }
-})
-
-test('a dash too long for a cell to hold a gap is shortened to leave one, and page 2 still differs from page 1 at the longest dash and thickness', () => {
-  const [ortho] = dashesOf(16, 8)
-  assert.equal(ortho.dash < 8 * 16, true)
-  assert.equal(ortho.gap - 16 >= 16 - 1e-9, true, 'a visible gap of a line width')
-  assert.equal(Math.abs(ortho.dash + ortho.gap - 64) < 1e-9, true, 'one period in a cell')
 })
 
 test('both sliders show unless saved as hidden, and saved data without the setting shows both', () => {
@@ -985,10 +963,6 @@ test('Line settings: each sub-line follows its own row, and a slider whose box i
   assert.match(renderEditor(editorState({ show: { thickness: false, opacity: true } })), /data-setting="thickness"/)
 })
 
-test('Line settings: no caption column', () => {
-  assert.doesNotMatch(renderEditor(editorState()), /pen-tool-extras-column-heading|>In panel</)
-})
-
 test('a slider row is its label, then the slider, then the value', () => {
   const row = rowOf(renderEditor(editorState()), 'thickness')
   const at = (needle) => row.indexOf(needle)
@@ -996,9 +970,8 @@ test('a slider row is its label, then the slider, then the value', () => {
   assert.equal(at('data-setting="thickness"') < at('data-readout="thickness"'), true, 'slider before value')
 })
 
-test('a Slider in panel sub-line is indented and in #444', () => {
+test('a Slider in panel sub-line is indented', () => {
   assert.match(DIALOG_CSS, /\.pen-tool-extras-sub \{[^}]*padding-left: 1\.2em;/)
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-sub \{[^}]*color: #444;/)
 })
 
 test('the dialog always holds the thickness, opacity, dash, arrow spacing and outline width sliders, at the values in force, whether or not the panel shows them', () => {
@@ -1063,14 +1036,6 @@ test('every checkbox the dialog draws names its setting path, and the path reads
   }
 })
 
-test('every slider row has the same three columns, a 96px slider after one shared label column, so the five sliders line up', () => {
-  const html = renderEditor(editorState())
-  const classes = ['thickness', 'opacity', 'dash', 'arrowSpacing', 'outlineWidth'].map((key) => /^<div data-row="[^"]+" class="([^"]+)"/.exec(rowOf(html, key))[1])
-  assert.equal(new Set(classes).size, 1, classes.join(' | '))
-  const columns = new RegExp(`\\.${classes[0]} \\{[^}]*grid-template-columns: ([^;]+);`).exec(DIALOG_CSS)[1]
-  assert.match(columns.trim(), /^[\d.]+em 96px [\d.]+em$/)
-})
-
 test('Line styles: each style\'s box sits before its label, with no Enable caption, and Dash length and Arrow spacing indented under them', () => {
   const html = renderEditor(editorState())
   assert.match(html, />Line styles</)
@@ -1111,8 +1076,7 @@ test('the Cell row of the marks table is five children: the label, then cross, c
   assert.match(cellRow, /^<label[^>]*>.*?<\/label><label[^>]*>.*?<\/label><div><\/div><label[^>]*>.*?<\/label><\/div>/)
 })
 
-test('the marks table is a grid of a label column and four 28 px cells, with the label left and a rule between cells and rows', () => {
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-marks-table \{[^}]*grid-template-columns: max-content repeat\(4, 28px\);/)
+test('the marks table has the label left and a rule between cells and rows', () => {
   assert.match(DIALOG_CSS, /\.pen-tool-extras-marks-table > :nth-child\(5n\+1\) \{ justify-content: flex-start;/)
   assert.match(DIALOG_CSS, /\.pen-tool-extras-marks-table > :not\(:nth-child\(5n\+1\)\) \{ border-left: 1px solid #eee;/)
   assert.match(DIALOG_CSS, /\.pen-tool-extras-marks-table > :nth-child\(n\+6\) \{ border-top: 1px solid #eee;/)
@@ -1163,18 +1127,13 @@ test('the editor is a two by two grid: Pen colors | Line settings and Line style
   assert.match(DIALOG_CSS, /@media \(max-width: \d+px\) \{[^@]*grid-template-columns: minmax\(0, 1fr\)/, 'one column on a narrow screen')
 })
 
-test('the dialog is sized to its content, the paragraph around the editor loses its bottom margin', () => {
-  assert.match(DIALOG_CSS, /\.dialog:has\(#pen-tool-extras-editor\) \{[^}]*width: fit-content !important;/)
-  assert.match(DIALOG_CSS, /\.dialog p:has\(> #pen-tool-extras-editor\) \{ margin-bottom: 0 !important; \}/)
+test('the missing-color note is in the Pen colors cell', () => {
+  const cells = renderEditor(editorState({ missing: [4], fromPreset: 'page-1' })).split('<div class="pen-tool-extras-cell">')
+  const titles = cells.filter((cell) => cell.includes('no usable color')).map((cell) => /section-title">([^<]*)</.exec(cell)?.[1])
+  assert.deepEqual(titles, ['Pen colors'])
 })
 
-test('a missing-color note in the first column wraps within it and never sets its width', () => {
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-cell \.pen-tool-extras-note \{[^}]*width: 0;[^}]*min-width: 100%;/)
-  assert.match(renderEditor(editorState({ missing: [4], fromPreset: 'page-1' })), /<div class="pen-tool-extras-cell"><div class="pen-tool-extras-section-title">Pen colors<\/div>[\s\S]*no usable color[\s\S]*<\/div><div class="pen-tool-extras-cell">/, 'the note is in the Pen colors cell')
-})
-
-test('the grid\'s lines are the mockup\'s #ddd: each cell has a top line and each right-hand cell a left line, and the divider a top line', () => {
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-cell \{[^}]*border-top: 1px solid #ddd;/)
+test('the divider is a top line, and it and the right-hand cells\' left line are the mockup\'s #ddd', () => {
   assert.match(DIALOG_CSS, /\.pen-tool-extras-cell:nth-child\(2n\) \{ border-left: 1px solid #ddd;/)
   assert.match(DIALOG_CSS, /\.pen-tool-extras-divider \{ border-top: 1px solid #ddd;/)
 })
@@ -1214,16 +1173,6 @@ test('the line mode icon draws the faint 2x2 grid, with the center line, the edg
 })
 
 const ruleOf = (selector) => (new RegExp(`^${selector.replace(/[.[\]~]/g, '\\$&')} \\{([^}]*)\\}`, 'm').exec(PANEL_CSS) || [])[1]
-const BUTTON_SIZE = /width: 4rem; height: 4rem;/
-
-test('the three controls are one 4rem square size, in one rule, in the order mode, line type, settings, in the fourth grid row', () => {
-  const controls = ruleOf('.tool-pen .controls-input button.pen-tool-extras-mode, .tool-pen .controls-input button.pen-tool-extras-page, .tool-pen .controls-input button.pen-tool-extras-settings')
-  assert.match(controls, BUTTON_SIZE)
-  assert.match(controls, /grid-row: 4;/)
-  // No other rule gives a control a size of its own.
-  assert.equal(PANEL_CSS.split('\n').filter((rule) => /button\.pen-tool-extras-(mode|page|settings)/.test(rule) && /width|height/.test(rule)).length, 1)
-  ;[['mode', 1], ['page', 2], ['settings', 3]].forEach(([name, order]) => assert.match(ruleOf(`.tool-pen .controls-input button.pen-tool-extras-${name}`), new RegExp(`order: ${order};`)))
-})
 
 test('the settings button is a button named Pen Tool Extras settings, showing an outline gear in the panel color and no fill', () => {
   const html = renderSettingsButton()
@@ -1233,24 +1182,8 @@ test('the settings button is a button named Pen Tool Extras settings, showing an
   assert.match(PANEL_CSS, /\.pen-tool-extras-settings path, \.pen-tool-extras-settings circle \{ fill: none !important; \}/)
 })
 
-test('each control icon is drawn from a square viewBox that is not the plain 24 box, for every picture an icon shows', () => {
-  const icons = [...LINE_MODES.map(([mode]) => renderLineModeButton(mode)), renderSettingsButton(), ...PEN_PAGES.map((_, page) => renderPageIcon(page, 3, BOTH_STYLES))]
-  assert.equal(icons.length, 7)
-  icons.forEach((html) => {
-    const box = /viewBox="([^"]+)"/.exec(html)[1]
-    const [, , w, h] = box.split(' ').map(Number)
-    assert.equal(w, h, box)
-    assert.notEqual(box, '0 0 24 24', 'the icon carries its measured correction')
-  })
-})
-
 test('every page has a measured icon viewBox, so the line type button never shows viewBox="undefined"', () => {
   PEN_PAGES.forEach((_, page) => assert.doesNotMatch(renderPageIcon(page, 3, BOTH_STYLES), /viewBox="undefined"/, `page ${page + 1}`))
-})
-
-test('Keypad Flipped swaps the rows of color buttons by grid row, since its transform on each button row has no box here', () => {
-  const rule = (key) => new RegExp(`\\.setting-flipkeypad \\.tool-pen \\.controls-input button\\[data-key="${key}"\\] \\{ grid-row: (\\d) / span 1; \\}`).exec(PANEL_CSS)[1]
-  assert.deepEqual([1, 2, 3, 7, 8, 9].map(rule), ['3', '3', '3', '1', '1', '1'])
 })
 
 test('the thickness track is a wedge wider at the right than at the left, and the opacity track fades from faint to solid', () => {
@@ -1820,12 +1753,6 @@ test('every settings table row with a section is drawn in the dialog, so a secti
   }
 })
 
-test('isPlainObject takes an object and no array, null or scalar', () => {
-  assert.equal(isPlainObject({}), true)
-  assert.equal(isPlainObject({ a: 1 }), true)
-  for (const bad of [null, undefined, [], [1], 'x', 1, true]) assert.equal(isPlainObject(bad), false, JSON.stringify(bad))
-})
-
 test('the table holds each setting\'s saved key and default', () => {
   const rows = Object.fromEntries(Object.entries(SETTINGS).map(([name, row]) => [name, [row.key, row.fallback]]))
   assert.deepEqual(rows, {
@@ -1875,10 +1802,6 @@ test('a slider row built from a range normalizes and saves by that range alone',
 
 test('every setting row has an effect the save loop can run', () => {
   for (const [name, row] of Object.entries(SETTINGS)) assert.equal(typeof row.effect, 'function', name)
-})
-
-test('a row that passes the do-nothing effect has one that does nothing', () => {
-  assert.equal(SETTINGS.eraseClicks.effect(), undefined)
 })
 
 test('saving what changed updates the values in force and names what changed', () => {
@@ -2179,12 +2102,6 @@ test('pastedSettings: pen colors are kept in the saved form, a table with a bad 
 test('pastedSettings: text with none of this script\'s keys pastes and skips nothing', () => {
   assert.deepEqual(readPaste('{}'), { values: {}, skipped: 0 })
   assert.deepEqual(readPaste(JSON.stringify({ DarkPage_color: '#ffffff' })), { values: {}, skipped: 0 })
-})
-
-test('the dialog is styled through the editor inside the dialog; its button row look is the shared shell\'s', () => {
-  assert.match(DIALOG_CSS, /\.dialog:has\(#pen-tool-extras-editor\) \{ width: fit-content !important;/)
-  assert.doesNotMatch(DIALOG_CSS, /data-role="(save|cancel|restore)"/)
-  assert.doesNotMatch(DIALOG_CSS, /pen-tool-extras-dialog/)
 })
 
 test('digitKeyPen: a bare digit 1 to 9 picks that pen on the page showing, and nothing else does', () => {

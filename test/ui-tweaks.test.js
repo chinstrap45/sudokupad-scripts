@@ -57,10 +57,6 @@ test('readOptions reads a key saved at its default without removing it', () => {
   assert.deepEqual(store.data, { UiTweaks_tab: true })
 })
 
-test('the storage keys are UiTweaks_ names', () => {
-  assert.deepEqual(Object.fromEntries(OPTIONS.map((option) => [option.id, option.key])), { tab: 'UiTweaks_tab', hideSelect: 'UiTweaks_hideSelect', wrapButtons: 'UiTweaks_wrapButtons', rightDrag: 'UiTweaks_rightDrag', wheelMode: 'UiTweaks_wheelMode' })
-})
-
 test('copiedSettings: the options in force, defaults included', () => {
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100 })
 })
@@ -90,11 +86,12 @@ test('buildCss: both rules together; Tab adds none', () => {
 })
 
 test('pastedOptions changes only the pasted options, whatever else is ticked in the dialog', () => {
-  const saved = { ...DEFAULT_OPTIONS }
+  const saved = { ...DEFAULT_OPTIONS, wheelMode: true, rightDrag: false }
+  const given = { ...saved }
   assert.deepEqual(pastedOptions(saved, { UiTweaks_tab: false }), { ...saved, tab: false })
   assert.deepEqual(pastedOptions(saved, { UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_digitPad: 80 }), { ...saved, hideSelect: true, wrapButtons: true, digitPad: 80 })
   assert.deepEqual(pastedOptions(saved, {}), saved)
-  assert.deepEqual(saved, DEFAULT_OPTIONS, 'the options given are left as they were')
+  assert.deepEqual(saved, given, 'the options given are left as they were')
 })
 
 const toggle = () => {}

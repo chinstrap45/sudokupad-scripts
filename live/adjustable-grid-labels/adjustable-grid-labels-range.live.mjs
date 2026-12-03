@@ -78,7 +78,7 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await topIs(NUMBERS(2, 10))
     const id = await puzzleIdFor(p, WIDE)
     await openPuzzleId(p, await puzzleIdFor(p, RING))
-    await settle(async () => (await readLabels(p)).top.length, 11)
+    await topIs(NUMBERS(0, 10)) // the ring puzzle has no range of its own
     await openPuzzleId(p, id)
     await topIs(NUMBERS(2, 10))
   })

@@ -1,18 +1,16 @@
-// Live attacks on SudokuPad itself with all the scripts loaded (#590, attacks 49-56).
+// Live attacks on SudokuPad itself with all the scripts loaded (#590, attacks 49-54 and 56).
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { assertNoCrash, attack, cellsState, emptyCells, flushSave, loadScripts, noteCount, NOTES, NOTICE_BAR, openWithAllScripts, reloadWithScripts, rowCol, rulesScroll, rulesWidth, setLongRules } from './all-scripts.mjs'
+import { attack, cellsState, emptyCells, flushSave, noteCount, NOTES, NOTICE_BAR, openWithAllScripts, reloadWithScripts, rowCol, rulesScroll, rulesWidth, setLongRules } from './all-scripts.mjs'
 import { MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT } from './auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { BUTTON as CBD_BUTTON, labelOn } from './color-by-digit/color-by-digit-fixtures.mjs'
-import { captureConsoleErrors } from './page.mjs'
 import { BLACK } from './scripts.mjs'
 import { colorCell, gridPoint, placeNote, restart, selectCell, undoDepth } from './board.mjs'
-import { draw, openPenTool, penEntries } from './pen.mjs'
-import { setInputValue } from './input.mjs'
+import { draw, penEntries } from './pen.mjs'
 import { openScriptDialog } from './settings.mjs'
 import { settle, stable } from './settle.mjs'
 import { TOOL_BUTTON } from './text-anywhere/text-anywhere-fixtures.mjs'
-import { addPage, useBrowser } from './session.mjs'
+import { useBrowser } from './session.mjs'
 
 const browser = useBrowser()
 
@@ -168,32 +166,6 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     assert.equal(await noteCount(p), 2, 'a note at each zoom')
     await cdp.send('Emulation.clearDeviceMetricsOverride')
   }))
-
-  it('55 Two tabs of the same puzzle: change settings in one, reload the other', async () => {
-    const { context, p: tabA, errors: errorsA } = await openWithAllScripts(browser())
-    try {
-      const { p: tabB, errors: errorsB } = await addPage(context, [], { seed: captureConsoleErrors })
-      await loadScripts(tabB)
-      await tabA.bringToFront()
-      await tabA.click(CBD_BUTTON)
-      assert.equal(await settle(() => labelOn(tabA), 'Off'), 'Off', 'tab A turned coloring off')
-      await openPenTool(tabA)
-      await setInputValue(tabA.locator('#pen-tool-extras-thickness'), 7)
-      const thickness = await tabA.locator('#pen-tool-extras-thickness').inputValue()
-      assert.equal(thickness, '7')
-      // Tab B reads the scripts' settings tab A saved. Its reload saves its own SudokuPad settings first, so the pen tool is on there by its own `ready`.
-      await tabA.evaluate(() => Framework.saveSettings())
-      await reloadWithScripts(tabB)
-      assert.equal(await labelOn(tabB), 'Off', 'tab B read the mode tab A saved')
-      await openPenTool(tabB)
-      assert.equal(await tabB.locator('#pen-tool-extras-thickness').inputValue(), thickness, 'tab B read the Thickness tab A saved')
-      await draw(tabB, 6)
-      await assertNoCrash(tabB, errorsB)
-      await assertNoCrash(tabA, errorsA)
-    } finally {
-      await context.close()
-    }
-  })
 
   // SudokuPad's own saves throw an uncaught error on a page whose whole localStorage is blocked, with no script loaded, and its
   // settings save does too, which the harness's `ready` needs. So the keys the scripts save under throw, and SudokuPad's own

@@ -1,6 +1,6 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { UI_TWEAKS_BAR, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
@@ -136,30 +136,20 @@ describe('with the option off', { concurrency: false }, () => {
 })
 
 describe('on a SudokuPad with no Large Puzzle UI', { concurrency: false }, () => {
-  let context, p
+  let context, p, errors
   before(async () => {
-    ;({ context, p } = await openWith(browser(), []))
+    ;({ context, p, errors } = await openWith(browser(), [], { expectedSkips: [/^ui-tweaks: right drag limit skipped/] }))
     await p.evaluate(() => { delete Framework.features.largepuzzle })
     await addScripts(p, [SCRIPT_FILE])
   })
   after(async () => { await context.close() })
 
   it('only the right-drag limit is off: the settings entry still opens the dialog', async () => {
+    await p.locator(UI_TWEAKS_BAR).waitFor()
+    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: right drag limit is off/)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(OPTION).isChecked(), true)
     await closeDialogWith(p, 'Cancel', DIALOG)
-  })
-})
-
-describe('the option\'s box', { concurrency: false }, () => {
-  let context, p
-  before(async () => { ;({ context, p } = await open(FITS)) })
-  after(async () => { await context.close() })
-
-  it('is checked at first', async () => {
-    await openScriptDialog(p, 'UI Tweaks', DIALOG)
-    assert.equal(await p.locator(OPTION).isChecked(), true)
-    assert.match(await p.locator(`${DIALOG} label:has(input[data-option="rightDrag"])`).textContent(), /^Right-drag pans only when zoomed in/)
-    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.deepEqual(errors, [])
   })
 })

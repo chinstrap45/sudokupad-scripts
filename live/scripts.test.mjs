@@ -2,7 +2,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { SCRIPTS, SETTINGS_SCRIPTS } from './scripts.mjs'
+import { SETTINGS_SCRIPTS } from './scripts.mjs'
+import { headerField } from '../userscript-header.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 // Text Anywhere's frozen handover (AGENTS.md): it still copies the module in, has no live check of its own, and is never edited.
@@ -30,8 +31,8 @@ describe('the live settings-dialog records', () => {
     }
   })
 
-  it('each record is the script\'s own: its entry is the script\'s name', () => {
-    const names = Object.fromEntries(SCRIPTS.map((script) => [script.file, script.name]))
-    assert.deepEqual(SETTINGS_SCRIPTS.filter((record) => record.entry !== names[record.file]).map((record) => record.file), [])
+  it('each record is the script\'s own: its entry is the script\'s @name less SudokuPad', () => {
+    const named = (file) => headerField(readFileSync(ROOT + file, 'utf8'), 'name').replace(/^SudokuPad /, '')
+    assert.deepEqual(SETTINGS_SCRIPTS.map(({ file, entry }) => [file, entry]), SETTINGS_SCRIPTS.map(({ file }) => [file, named(file)]))
   })
 })

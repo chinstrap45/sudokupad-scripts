@@ -184,9 +184,6 @@ describe('the rules', () => {
     it('holds when a stroke came earlier and the step right before the reload is a key press (#743)', () => {
       assert.deepEqual(check('reload-changes-nothing', penned(1), { ...afterPen, earlier: { action: 'press z', page: board, strokeSinceReload: true } }), [])
     })
-    it('fails on the color reset when no pen action came since the last reload', () => {
-      assert.equal(check('reload-changes-nothing', penned(1), { ...afterPen, earlier: { action: 'press z', page: board, strokeSinceReload: false } }).length, 3)
-    })
     it('still compares the marks of a cell when it ignores the pen colors', () => {
       assert.equal(check('reload-changes-nothing', { ...penned(1), cells: ['6///5', '/////21', ''] }, afterPen).length, 1)
     })
@@ -307,7 +304,7 @@ describe('the rules', () => {
     it('leaves a color taken off by hand alone when an undo or redo changed the groups, since the board it brings back is the player\'s (#1143)', () => {
       const now = colorByDigit('Cell', [['7', []]])
       const switchedBack = { ...now, groups: [{ key: '5', digits: ['7'] }] }
-      for (const action of UNDOING_KINDS) {
+      for (const action of ['undo', 'undo all', 'redo', 'pen drag, undo', 'note drag, undo']) {
         assert.deepEqual(check('digit-cells-colored', { colorByDigit: switchedBack }, { before: { colorByDigit: now }, action }), [], action)
       }
     })

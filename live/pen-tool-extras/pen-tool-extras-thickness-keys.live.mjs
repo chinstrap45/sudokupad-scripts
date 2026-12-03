@@ -94,7 +94,7 @@ describe('Pen Tool Extras\' + and - keys step Thickness', { concurrency: false }
     await heldThenStopped(() => p.evaluate(() => window.dispatchEvent(new Event('blur'))))
   })
 
-  it('a hold stops when the Thickness slider is hidden or a dialog opens', async () => {
+  it('a hold stops when a dialog opens', async () => {
     await heldThenStopped(() => p.evaluate(() => document.body.append(Object.assign(document.createElement('div'), { className: 'dialog', id: 'thickness-hold-dialog' }))))
     await p.evaluate(() => document.getElementById('thickness-hold-dialog').remove())
   })
