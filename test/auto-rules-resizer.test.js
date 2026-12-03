@@ -360,11 +360,9 @@ test('fitRulesPane: a dragged pane\'s font stays between 70% and 150% of SudokuP
 })
 
 test('fitRulesPane: the room is read in the pane\'s own css px, so a scaled pane does not outgrow it', () => {
-  const scale = 1.25
-  const { rules, fit, height } = fakePane(140, scale)
-  const room = height() + 8 / scale
-  fit()
-  assert.equal(rules.scrollHeight <= room, true, `scroll height ${rules.scrollHeight} in a room of ${room}`)
+  const { rules, fit } = fakePane(5000, 1.25, 0, 50)
+  fit({ pageTop: 200 }) // 40 px above the column and 50 below: 90 visual px spare, 72 css px
+  assert.equal(rules.clientHeight, 224 + 72)
 })
 
 test('fitRulesPane: the font offset moves the font from the automatic size', () => {

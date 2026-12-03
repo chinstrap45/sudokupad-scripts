@@ -64,7 +64,7 @@ const digitsChanged = (now, before) => now.cells.flatMap((cell, i) => (cell.digi
 const sorted = (list) => [...list].sort()
 const comparable = (page, openNote) => {
   // The pen and note settings are `reload-changes-nothing`'s: the panel's reading is null while a note is open and an object once an undo or redo has finished it.
-  const { rulesPane, notesDrawn, notesSaved, penTool, penColors, noteLooks, noteColors, ...rest } = page // eslint-disable-line no-unused-vars
+  const { rulesPane, notesDrawn, notesSaved, penTool, penColors, noteLooks, noteColors, ...rest } = page // eslint-disable-line no-unused-vars -- named only to leave them out of `rest`
   const notes = openNote ? {} : { notesDrawn: sorted(notesDrawn), notesSaved: notesSaved && notesSaved.map((note) => JSON.stringify(note)).sort() }
   return { ...rest, ...notes, notesSeen: sorted(page.notesSeen), penState: sorted(page.penState), penDrawn: sorted(page.penDrawn) }
 }

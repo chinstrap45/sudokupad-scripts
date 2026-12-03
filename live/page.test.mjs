@@ -2,7 +2,7 @@ import { reachOf } from './changed.mjs'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
-import { openWith } from './session.mjs'
+import { openWith, SCRIPT_FILES } from './session.mjs'
 
 const fakePage = () => {
   const listeners = {}
@@ -65,7 +65,8 @@ describe('collectSkipLines', () => {
     const page = fakePage()
     const errors = []
     collectSkipLines(page, errors)
-    const scripts = ['auto-rules-resizer', 'color-by-digit', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
+    const scripts = ['adjustable-grid-labels', 'auto-rules-resizer', 'color-by-digit', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
+    assert.deepEqual(scripts.map((s) => `${s}.user.js`), SCRIPT_FILES, 'every SudokuPad script is listed')
     const skips = scripts.map((s) => `${s}: marks skipped because SudokuPad has no grid.rows`)
     skips.push('pen-tool-extras: marks, pen erase skipped because SudokuPad changed: TypeError: boom')
     for (const line of skips) page.say('warning', line)

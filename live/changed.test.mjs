@@ -15,7 +15,7 @@ describe('referencesOf', () => {
       "import { a } from './a.mjs'",
       "const { b } = createRequire(import.meta.url)('../../b.user.js')",
       "readFileSync(new URL('./puzzle-url.txt', import.meta.url), 'utf8')",
-      'const t = `./not-${x}.mjs`', // eslint-disable-line no-template-curly-in-string
+      'const t = `./not-${x}.mjs`', // eslint-disable-line no-template-curly-in-string -- the source under test holds a template literal as text
       "const bare = 'node:fs'",
       "scriptSource('dark-page.user.js')"
     ].join('\n')

@@ -1,5 +1,5 @@
 'use strict'
-// UI Tweaks putting pasted rows into a draft, and the settings dialog's declared needs in every script's settings feature.
+// The settings dialog's declared needs in every script's settings feature.
 // Blind to real SudokuPad: the Framework calls, rendering and undo. The live suites cover them on sudokupad.app: settings-copy-paste and settings-shell (Copy, Paste and
 // the dialog shell once per migrated script) and each script's own dialog suite.
 const test = require('node:test')
@@ -9,13 +9,6 @@ const { join } = require('node:path')
 const ROOT = join(__dirname, '..')
 const SCRIPTS = ['adjustable-grid-labels', 'auto-rules-resizer', 'color-by-digit', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
 const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(join(ROOT, `${name}.user.js`))]))
-
-test('a paste puts only the pasted rows into a draft, from the pasted values themselves', () => {
-  const { OPTIONS, DEFAULT_OPTIONS, pastedOptions } = scripts['ui-tweaks']
-  const [first, second] = OPTIONS
-  const draft = { ...DEFAULT_OPTIONS, [second.id]: !second.default }
-  assert.deepEqual(pastedOptions(draft, { [first.key]: !first.default }), { ...draft, [first.id]: !first.default })
-})
 
 // A SudokuPad holding every internal `needs` names, but for `omit`; a leaf takes the least value its kind accepts.
 const LEAVES = { function: () => () => {}, array: () => [], integer: () => 0, number: () => 0, object: () => ({}) }

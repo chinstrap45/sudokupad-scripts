@@ -60,8 +60,12 @@ describe('node-test.js (#1090): npm test and test:live:files cap how many files 
         fs.writeFileSync(file, `require('node:test')('sleep', async () => { require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); await require('node:timers/promises').setTimeout(60000) })\n`)
         const child = spawn(process.execPath, [WRAPPER, file], { env: { ...process.env, NODE_TEST_CONTEXT: undefined }, stdio: 'ignore' })
         const closed = new Promise((resolve) => child.on('close', (code, signal) => resolve({ code, signal })))
-        for (let i = 0; i < 100 && !fs.existsSync(pidFile); i++) await sleep(100)
-        const testPid = Number(fs.readFileSync(pidFile, 'utf8'))
+        // The file is there, empty, before the pid is in it, and signalling pid 0 would reach this run's own process group.
+        const readPid = () => (fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8')) : 0)
+        for (let i = 0; i < 100 && !readPid(); i++) await sleep(100)
+        const testPid = readPid()
+        if (!testPid) child.kill('SIGKILL')
+        assert.ok(testPid > 0, 'the inner test started')
         child.kill('SIGTERM')
         const { code, signal } = await closed
         assert.ok(code !== 0 || signal !== null, 'the wrapper does not report a killed run as a pass')

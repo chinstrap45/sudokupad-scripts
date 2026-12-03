@@ -5,6 +5,8 @@ const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { runOnBrokenSudokuPad, failEachDialogListener, openSettingsDialog, SudokuPadChanged } = require('./broken-sudokupad.js')
 const { guardId, scriptFiles } = require('../script-registry.js')
+const { startScript } = require('./unit-start.js')
+const { loadLib } = require('./load-lib.js')
 const ROOT = join(__dirname, '..')
 
 const SCRIPTS = scriptFiles()
@@ -77,9 +79,14 @@ test('a throw in any script\'s Restore defaults stays in the script and closes t
 
 // The notice bar and the settings dialog's off-note both say a part is "off because SudokuPad changed", in the same words; each lib's own test pins its full line.
 test('the notice bar and the dialog off-note use one wording for off because SudokuPad changed', () => {
-  const bar = /\$\{shown\.length === 1 \? 'is' : 'are'\} (off because SudokuPad changed)\./.exec(readFileSync(join(ROOT, 'lib', 'sudokupad.js'), 'utf8'))
-  const note = /`(Off because SudokuPad changed): \$\{off\.join/.exec(readFileSync(join(ROOT, 'lib', 'settings-dialog.js'), 'utf8'))
-  assert.ok(bar, 'the bar line is not as expected')
-  assert.ok(note, 'the off-note line is not as expected')
-  assert.equal(bar[1], note[1].replace(/^O/, 'o'))
+  const texts = []
+  const element = () => ({ style: {}, setAttribute () {}, addEventListener () {}, append () {}, remove () {}, get textContent () { return '' }, set textContent (text) { texts.push(text) } })
+  const document = { createElement: element, head: { appendChild () {} }, body: { append () {} }, documentElement: { outerHTML: '' }, getElementById: () => null }
+  startScript('../dark-page.user.js', { document, window: {}, Framework: { getData () { throw new Error('gone') } } })
+  const bar = texts.map((text) => / (?:is|are) (off because .*)\.$/.exec(text)).find(Boolean)
+  const { setOffNote } = loadLib(['plain', 'sudokupad', 'write-style', 'press-end', 'settings-dialog'], ['setOffNote'], { Framework: {} })
+  const note = {}
+  setOffNote({ querySelector: () => note }, ['marks'])
+  assert.ok(bar, 'the bar is shown')
+  assert.equal(note.textContent.toLowerCase(), `${bar[1].toLowerCase()}: marks`)
 })

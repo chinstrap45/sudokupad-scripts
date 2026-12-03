@@ -98,7 +98,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     const key = textAnywhere.NOTES_PREFIX + await textAnywhere.puzzleKey(p)
     return (textAnywhere.notesOf(await p.evaluate(([dataKey, run]) => {
       Framework.removeData(dataKey)
-      new Function(run)() // eslint-disable-line no-new-func
+      new Function(run)() // eslint-disable-line no-new-func -- Playwright passes no function into the page, so the event's code goes as text
       return Framework.getData(dataKey)
     }, [key, fire])) ?? []).map((note) => note.text)
   }

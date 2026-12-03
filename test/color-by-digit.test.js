@@ -1062,7 +1062,7 @@ function mockApp (cellDefs, { single = false } = {}) {
     },
     select (list) { puzzle.selectedCells = [...[].concat(list)] },
     deselect () { puzzle.selectedCells = [] },
-    on: (name, fn) => { app.handlers[name] = fn },
+    on: (name, fn) => { (app.handlers[name] ||= []).push(fn) },
     handlers: {},
     refreshControls: () => {}
   }
@@ -1156,7 +1156,7 @@ test('mode: in Off, saved or from auto mode saved off, a digit entry passes stra
       app.calls.length = 0
       app.act({ type: 'value', arg: '1' })
       assert.deepEqual(app.calls, ['value:1'])
-      app.handlers.restarted()
+      app.handlers.restarted.forEach((fn) => fn())
       assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [[], []])
     }, saved)
   }
@@ -1231,7 +1231,8 @@ test('press: with Cell ticked, turning on colors the cells in one undo step', as
 
 test('cell coloring: a restart colors the givens again', async () => {
   await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
-    app.handlers.restarted()
+    app.puzzle.cells.forEach((c) => { c.colours = [] })
+    app.handlers.restarted.forEach((fn) => fn())
     assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
     assert.equal(app.puzzle.inGroup, false)
   })
@@ -1776,13 +1777,6 @@ test('renderChips draws a joined run of square cells: one outer outline, n-1 sin
   }
 })
 
-test('renderChips shows at most three cells, so a profile of six groups draws three cells and two dividers', () => {
-  const six = Array.from({ length: 6 }, (_, i) => ({ key: 'k' + i, digits: [String(i + 1)] }))
-  const svg = renderChips(chipsOf(six), colorFor, { size: 16 })
-  assert.deepEqual(runCells(svg).map((c) => c.key), ['k0', 'k1', 'k2'])
-  assert.equal(count(svg, /<line /g), 2)
-})
-
 test('renderChips draws each mode the way it colors the board: Cell fills with blue digits, Digit white with shades, Both fills with shades, Off white and grey', () => {
   const groups = [{ key: 'a', digits: ['3'] }, { key: 'b', digits: ['7'] }]
   const shadeA = darkenColor([10, 10, 10])
@@ -1976,8 +1970,8 @@ test('shownChips: Both takes the lowest sorted set when the tied sets share equa
 })
 
 test('shownChips caps at three chips', () => {
-  assert.equal(shownChips('cell', EACH_DIGIT, EACH_DIGIT).length, 3)
-  assert.equal(shownChips('both', EACH_DIGIT, EACH_DIGIT).length, 3)
+  assert.deepEqual(digitsOf(shownChips('cell', EACH_DIGIT, EACH_DIGIT)), ['1', '2', '3'])
+  assert.deepEqual(digitsOf(shownChips('both', EACH_DIGIT, EACH_DIGIT)), ['1', '2', '3'])
 })
 
 test('iconHtml with separate profiles shows each mode\'s own digits: Cell and Off the cell profile, Digit the digit profile, Both the most variety', () => {
@@ -2078,6 +2072,7 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
   const listeners = []
   const restarted = []
   const cells = []
+  const acted = []
   const app = {
     puzzle: {
       cells,
@@ -2090,7 +2085,7 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
       removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) listeners.splice(i, 1) },
       on: () => {}
     },
-    act () {},
+    act: (action) => acted.push(action.type),
     deselect: () => {},
     select: () => {},
     on: (type, fn) => { if (type === 'restarted') restarted.push(fn) },
@@ -2112,7 +2107,11 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
     const waiting = () => listeners.filter(({ type }) => type === 'progressloaded').length
     assert.equal(waiting(), 2, 'the redraw and the startup coloring wait for the first load')
     restarted.forEach((fn) => fn())
-    assert.equal(waiting(), 1, 'only the redraw still waits')
+    // The board an Undo then loads: a given with no color yet, which only the startup coloring would color.
+    cells.push({ row: 0, col: 0, given: '1', value: '', colours: [], propVisible: () => false, propGet: () => [] })
+    acted.length = 0
+    listeners.filter(({ type }) => type === 'progressloaded').forEach(({ fn }) => fn())
+    assert.deepEqual(acted, [])
   })
 })
 

@@ -7,7 +7,7 @@ const path = require('node:path')
 // (a fake `document`, say); they are the function's parameters.
 function loadLib (modules, names, params = {}) {
   const text = modules.map((name) => fs.readFileSync(path.join(__dirname, '..', 'lib', `${name}.js`), 'utf8')).join('\n')
-  return new Function(...Object.keys(params), `${text}\nreturn { ${names.join(', ')} }`)(...Object.values(params)) // eslint-disable-line no-new-func
+  return new Function(...Object.keys(params), `${text}\nreturn { ${names.join(', ')} }`)(...Object.values(params)) // eslint-disable-line no-new-func -- lib/ files are plain statements, not modules, so their text is evaluated
 }
 
 module.exports = { loadLib }
