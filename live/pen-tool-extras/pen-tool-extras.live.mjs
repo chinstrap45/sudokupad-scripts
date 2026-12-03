@@ -794,13 +794,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       }
     })
 
-    // Set PEN_COLOR_SHOT to a path to save the screenshot kept in docs/research/.
-    it('edit mode, screenshot', { skip: !process.env.PEN_COLOR_SHOT }, async () => {
-      await holdToOpen(4)
-      await p.locator('.tool-pen').first().screenshot({ path: process.env.PEN_COLOR_SHOT })
-    })
-
-    // Runs before the checks after this group, whether or not the screenshot ran.
+    // Runs before the checks after this group.
     after(async () => {
       await leaveEditMode()
       // Put back the installed colors for the checks below.

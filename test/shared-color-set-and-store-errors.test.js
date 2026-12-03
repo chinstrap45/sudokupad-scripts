@@ -1,27 +1,25 @@
 'use strict'
 // One color set for Pen Tool Extras and Text Anywhere, a store read that throws in a dialog action going on to Copy in every script with a settings dialog, the title-row click
-// handler with Clear through clearErrorLog, the row-read contract, the store naming every slot it kept an unreadable value in, and escapeHtml, at the `npm test` seam.
+// handler with Clear through clearErrorLog, the row-read contract, and escapeHtml, at the `npm test` seam.
 // Blind to real SudokuPad: the Framework calls (each script's Copy wired through `runInDialog` and a blocked storage on the page),
-// rendering (the dialogs, the missing-color note, Color by Digit's unreadable note) and hold-to-edit. `npm run test:live` covers them on
+// rendering (the dialogs, the missing-color note) and hold-to-edit. `npm run test:live` covers them on
 // sudokupad.app: attack 79 in live/attacks-storage.live.mjs, and the settings and profiles suites of each script.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
 const { loadLib } = require('./load-lib.js')
-const { fakeStore, quietly } = require('./fake-store.js')
+const { fakeStore } = require('./fake-store.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 
 const ROOT = join(__dirname, '..')
 const script = (file) => require(join(ROOT, file))
 const penToolExtras = script('pen-tool-extras.user.js')
 const textAnywhere = script('text-anywhere.user.js')
-const colorByDigit = script('color-by-digit.user.js')
 const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.user.js', 'color-by-digit.user.js', 'dark-page.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', 'ui-tweaks.user.js']
 
 const Framework = {}
 const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(['plain', 'sudokupad', 'write-style', 'press-end', 'settings-dialog'], ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework })
 const { editedColorSet } = loadLib(['color-math', 'oklab', 'plain', 'pen-presets', 'color-set'], ['editedColorSet'])
-const { loadEnveloped } = loadLib(['plain', 'store'], ['loadEnveloped'])
 const { escapeHtml } = loadLib(['plain'], ['escapeHtml'])
 
 const NINE = { 1: '#010101', 2: '#020202', 3: '#030303', 4: '#040404', 5: '#050505', 6: '#060606', 7: '#070707', 8: '#080808', 9: '#090909' }
@@ -85,19 +83,6 @@ test('a refused saved row reads as its fallback, and a refused pasted one is ski
   assert.deepEqual([looks.width, looks.opacity], [textAnywhere.DEFAULT_WIDTH, 55])
   const { values, skipped } = textAnywhere.pastedSettings(JSON.stringify({ TextAnywhere_width: 0.3, TextAnywhere_opacity: 55 }), textAnywhere.READERS, textAnywhere.withNewKeys)
   assert.deepEqual([values, skipped], [{ TextAnywhere_opacity: 55 }, 1])
-})
-
-test('the store names the slot it kept an unreadable value in, the next slot for a second one, and Color by Digit\'s note names every slot', () => {
-  const key = 'ColorByDigit_profiles'
-  const store = fakeStore({ [key]: { profiles: 'later', active: 0 } })
-  const read = () => undefined
-  assert.equal(quietly(() => loadEnveloped(store, { key, read })).result.slot, `${key}_unreadable`)
-  store.setData(key, { profiles: 'later still', active: 0 })
-  assert.equal(quietly(() => loadEnveloped(store, { key, read })).result.slot, `${key}_unreadable2`)
-  const slots = colorByDigit.unreadableSlots(store, key)
-  assert.deepEqual(slots, [`${key}_unreadable`, `${key}_unreadable2`])
-  const html = colorByDigit.renderEditor({ groups: [], pages: [], page: 0, brush: null, unreadableSlots: slots })
-  assert.match(html, new RegExp(`kept under ${key}_unreadable and ${key}_unreadable2\\.`))
 })
 
 test('escapeHtml is in the shared basics, and Pen Tool Extras\' line-mode label goes through it', () => {

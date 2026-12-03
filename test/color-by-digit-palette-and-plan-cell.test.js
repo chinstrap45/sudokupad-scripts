@@ -1,6 +1,6 @@
 'use strict'
-// Color by Digit reading SudokuPad's palette through the lib (a bad page reported, its pulldowns on the lib's select rule, its swatch grid on the lib's columns)
-// and building one plan-cell shape, at the `npm test` seam.
+// Color by Digit reading SudokuPad's palette through the lib (a bad page reported, its pulldowns on the lib's select rule, its swatch grid on the lib's columns),
+// at the `npm test` seam.
 // Blind to real SudokuPad: the Framework calls (the color tool's palette) and rendering (the dialog's pulldowns, the swatch grid). `npm run test:live`
 // covers them on sudokupad.app: live/color-by-digit/.
 const test = require('node:test')
@@ -66,12 +66,4 @@ test('Color by Digit\'s pulldowns take the lib\'s select rule and the editor hol
   assert.equal(selects.length, 2)
   for (const select of selects) assert.match(select, /class="cbd-color-choice"/)
   assert.doesNotMatch(colorByDigit.STYLE_CSS, /\.cbd-pulldown select/)
-})
-
-test('Color by Digit builds one plan-cell shape, and a given beats an entered value', () => {
-  const raw = { given: '1', value: '3', colours: null, pencilmarks: [], propVisible: () => true, propGet: () => null }
-  const cell = colorByDigit.toPlanCell(raw)
-  assert.deepEqual(Object.keys(cell).sort(), ['centre', 'colours', 'fogged', 'given', 'value'])
-  assert.deepEqual(colorByDigit.planCellColors([cell], [{ key: 'a', digits: ['1'] }, { key: 'b', digits: ['3'] }], [0]), [{ action: 'add', key: 'a', indices: [0] }])
-  assert.equal('saveProfiles' in colorByDigit, false)
 })

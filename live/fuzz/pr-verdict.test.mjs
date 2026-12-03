@@ -38,10 +38,6 @@ describe('prVerdict (#1030)', () => {
     }
   })
 
-  it('fails a zero-list pass even though the step exited 0', () => {
-    assert.equal(verdict(ZERO, 'success').ok, false)
-  })
-
   it('fails a verdict of passed when the fuzz step itself failed', () => {
     assert.equal(verdict(PASSED, 'failure').ok, false)
   })

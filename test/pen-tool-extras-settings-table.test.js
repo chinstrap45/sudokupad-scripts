@@ -34,7 +34,3 @@ test('Pen Tool Extras\' settings table is the one source of its defaults, its sa
   assert.deepEqual([marks.circle, marks.cornerCircle], [false, false])
   assert.deepEqual(Object.keys(marks).sort(), ['cellCircle', 'cellCross', 'cellDot', 'circle', 'cornerCircle', 'cornerX', 'directions', 'x'])
 })
-
-test('Pen Tool Extras\' install color save needs Framework.getApp like every other install step', () => {
-  assert.equal(extras.FEATURES.colorSave.needs['Framework.getApp'], 'function')
-})

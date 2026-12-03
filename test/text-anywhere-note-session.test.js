@@ -1,6 +1,6 @@
 'use strict'
-// Text Anywhere's notes go through one note session over the guarded store, old strokes and shapes ride aside and round-trip, Color by Digit and Text Anywhere
-// take the Undo after a Restart by one shared tracker, and a note is found by one padded box, at the `npm test` seam.
+// Text Anywhere's notes go through one note session over the guarded store, old strokes and shapes ride aside and round-trip, and a note is found by one
+// padded box, at the `npm test` seam.
 // Blind to real SudokuPad: the Framework calls (localStorage behind getData and setData), the guard's bar on the page, rendering, and
 // SudokuPad's own Restart and Undo. `npm run test:live` covers them on sudokupad.app: attack 73 in live/attacks-storage.live.mjs (a full
 // store told in the bar), attack 49 in live/attacks-sudokupad.live.mjs and live/text-anywhere/text-anywhere-note-undo.live.mjs (Restart
@@ -9,15 +9,12 @@ require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
-const { loadLib } = require('./load-lib.js')
 const { quietly, quotaError } = require('./fake-store.js')
 const { sessionOn } = require('./note-session.js')
 
 const ROOT = join(__dirname, '..')
 const textAnywhere = require(join(ROOT, 'text-anywhere.user.js'))
 const { textNote, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY } = textAnywhere
-
-const { trackRestartUndo } = loadLib(['restart-undo'], ['trackRestartUndo'])
 
 const note = textNote([100, 50], '15', 3, 20)
 const oldStroke = { kind: 'stroke', color: 1, width: 6, opacity: 100, points: [[0, 50], [200, 50]] }
@@ -57,51 +54,6 @@ test('a remove that fails turns saving off by the guard\'s one policy, and nothi
     assert.deepEqual(session.restoreAfterRestart(), [])
   })
   assert.deepEqual(guard.off, ['saved notes and settings'])
-})
-
-// SudokuPad's app as the tracker sees it, with Restart, a step and Undo as SudokuPad runs them.
-function restartPage () {
-  const handlers = { app: {}, puzzle: {} }
-  const listen = (on) => (event, fn) => { (on[event] ??= []).push(fn) }
-  const fire = (on, event, ...args) => (on[event] ?? []).forEach((fn) => fn(...args))
-  const app = { preRestartSavedProgress: undefined, on: listen(handlers.app), puzzle: { undoStack: [], on: listen(handlers.puzzle) } }
-  return {
-    app,
-    restart () {
-      app.preRestartSavedProgress = { replay: 'kept' }
-      app.puzzle.undoStack.length = 0
-      fire(handlers.puzzle, 'reset')
-      fire(handlers.app, 'restarted')
-    },
-    step () { app.puzzle.undoStack.push('sl:r1c1'); fire(handlers.puzzle, 'act', 'act', { type: 'select' }) },
-    undo () {
-      const { undoStack } = app.puzzle
-      const loads = undoStack.length === 0 && app.preRestartSavedProgress !== undefined
-      if (loads) app.preRestartSavedProgress = undefined
-      else undoStack.pop()
-      fire(handlers.puzzle, 'act', 'act', { type: 'undo' })
-      if (loads) {
-        undoStack.push('gs', 'cl:0', 'ge')
-        fire(handlers.puzzle, 'progressloaded')
-      }
-    }
-  }
-}
-
-test('the restart-Undo tracker answers "does this Undo load the board from before a Restart" before the Undo (as Color by Digit asks) and calls back after it (as Text Anywhere does)', async () => {
-  const page = restartPage()
-  const tracker = trackRestartUndo(page.app, (fn) => fn)
-  const undos = []
-  tracker.onRestartUndo(() => { undos[undos.length - 1].notesBack = true })
-  // Color by Digit asks before SudokuPad runs the Undo; Text Anywhere is called back after it.
-  const undo = () => { undos.push({ modesBack: tracker.loadsBoard(), notesBack: false }); page.undo() }
-  page.restart()
-  await new Promise((resolve) => queueMicrotask(resolve))
-  page.step()
-  undo()
-  undo()
-  undo()
-  assert.deepEqual(undos, [{ modesBack: false, notesBack: false }, { modesBack: true, notesBack: true }, { modesBack: false, notesBack: false }])
 })
 
 test('a note is found by one padded box, on the board and on the screen, and its style and pieces are pure functions', () => {

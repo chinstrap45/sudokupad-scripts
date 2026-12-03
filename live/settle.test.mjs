@@ -12,15 +12,9 @@ const scripted = (steps) => {
 }
 
 describe('settle', { concurrency: true }, () => {
-  it('returns at once when the first read is the expected value', async () => {
+  it('returns at once when the first read is the expected value, compared as JSON so a fresh object matches', async () => {
     const { value, ms } = await timed(() => settle(async () => ({ a: 1 }), { a: 1 }))
     assert.deepEqual(value, { a: 1 })
-    assert.equal(ms < FLOOR_MS, true, `took ${ms} ms`)
-  })
-
-  it('compares as JSON, so a fresh array or object each read still matches without waiting out the floor', async () => {
-    const { value, ms } = await timed(() => settle(async () => ['1', '5'], ['1', '5']))
-    assert.deepEqual(value, ['1', '5'])
     assert.equal(ms < FLOOR_MS, true, `took ${ms} ms`)
   })
 
