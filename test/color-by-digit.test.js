@@ -618,9 +618,13 @@ test('ticks: unsynced, each checkbox is its dot column\'s head, in place of the 
   assert.match(syncedHtml, /data-role="tick-row"[\s\S]*>Cell<[\s\S]*>Digit</)
 })
 
-test('ticks: a menu checkbox takes no keyboard focus, so the keyboard stays with the puzzle', () => {
-  for (const state of [synced, apart]) {
-    const boxes = [...renderMenu(state, colorFor, modeOf(true, true, false)).matchAll(/<input type="checkbox"[^>]*>/g)].map((m) => m[0])
+test('every item of the menu is a Tab stop, and the checkbox inside a tick is not a second one', () => {
+  for (const [state, stops] of [[synced, 2 + 3 + 1], [apart, 2 + 2 * 3 + 1]]) {
+    const html = renderMenu(state, colorFor, modeOf(true, true, false))
+    const items = [...html.matchAll(/<\w+[^>]* data-act="[^>]*>/g)].map((m) => m[0])
+    assert.equal(items.length, stops)
+    for (const item of items) assert.match(item, / tabindex="0"/)
+    const boxes = [...html.matchAll(/<input type="checkbox"[^>]*>/g)].map((m) => m[0])
     assert.equal(boxes.length, 2)
     for (const box of boxes) assert.match(box, /tabindex="-1"/)
   }
@@ -1905,12 +1909,24 @@ test('iconHtml draws the run of cells in the mode\'s look with the mode word, an
     assert.match(word[1], /pointer-events:none/)
     assert.match(word[1], mode === 'off' ? /font:400 10px\// : /font:700 10px\//)
     assert.match(html, /aria-label="Color by Digit profiles"/)
-    assert.match(word[1], mode === 'off' ? /color:#8a8299/ : new RegExp(`color:${SUDOKUPAD_PURPLE}`))
+    if (mode !== 'off') assert.match(word[1], new RegExp(`color:${SUDOKUPAD_PURPLE}`))
     // A translucent white rounded box behind every word, and no text-shadow, so it reads on Dark Page's dark button.
     assert.match(word[1], /background:rgba\(255,255,255,\.9\)/)
     assert.match(word[1], /border-radius:3px/)
     assert.doesNotMatch(word[1], /text-shadow/)
     assert.match(html, /data-role="menu"[^>]*aria-haspopup="menu"[^>]*right:[^;"]*;bottom:/)
+  }
+})
+
+test('the OFF word reads at 4.5:1 or more on its translucent white box, over any button from white to black', () => {
+  const { contrastRatio, hexChannels } = require('./contrast.js')
+  const style = /<span data-role="mode" style="([^"]*)">OFF</.exec(iconHtml('off', [], colorFor))[1]
+  const ink = hexChannels(/(?:^|;)color:(#[0-9a-f]{6})/.exec(style)[1])
+  const alpha = Number(/background:rgba\(255,255,255,([\d.]+)\)/.exec(style)[1])
+  for (const button of [255, 238, 0]) {
+    const box = Array(3).fill(alpha * 255 + (1 - alpha) * button)
+    const ratio = contrastRatio(ink, box)
+    assert.equal(ratio >= 4.5, true, `over ${button}: ${ratio}`)
   }
 })
 
@@ -1963,6 +1979,12 @@ test('the profile list shows a row\'s drag handle and delete button only on hove
     assert.match(declarationsOf(`#color-by-digit-editor .cbd-profile:hover ${part}`), /visibility: visible/, part)
     assert.match(declarationsOf(`#color-by-digit-editor .cbd-profile[aria-checked="true"] ${part}`), /visibility: visible/, part)
   }
+})
+
+test('under the list, Move up is disabled for the first profile and Move down for the last', () => {
+  const disabled = (selected, state = synced) => ['up', 'down'].map((way) => / disabled/.test(new RegExp(`<button[^>]*data-act="move-${way}"[^>]*>`).exec(renderProfiles(state, colorFor, selected))[0]))
+  assert.deepEqual([0, 1, 2].map((i) => disabled(i)), [[true, false], [false, false], [false, true]])
+  assert.deepEqual(disabled(0, { profiles: synced.profiles.slice(0, 1), active: 0 }), [true, true])
 })
 
 test('the profile list\'s delete and + New profile are plain text buttons, not boxed ones', () => {
