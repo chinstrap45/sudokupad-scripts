@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.97
+// @version      1.32.98
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.97'
+  const VERSION = '1.32.98'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -821,17 +821,34 @@
   // SudokuPad styles a dialog's buttons by tag, so a button that is to look like bare text or a bare icon has each of these forced.
   const BARE_BUTTON = 'background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;'
   const ERROR_LOG_ATTRIBUTE = 'data-role="error-log"'
+  const ERROR_LOG_SELECTOR = `[${ERROR_LOG_ATTRIBUTE}]`
+  const HOMEPAGE_URL = 'https://chinstrap45.github.io/sudokupad-scripts/'
 
-  function errorLogCss (prefix) {
+  function bottomRowCss (prefix) {
+    const row = `.${prefix}bottom-row`
+    const look = `font-size: .8rem !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
     return [
-      `.${prefix}error-log { display: flex; gap: 12px; margin-top: 10px; }`,
-      `.${prefix}error-log button { ${BARE_BUTTON} padding: 2px 0 !important; font-size: .8rem !important; color: ${TITLE_MUTED} !important; text-decoration: underline; }`,
-      `.${prefix}error-log button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
+      `${row} { display: flex; align-items: baseline; gap: 12px; margin-top: 10px; }`,
+      `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,
+      `${row} ${ERROR_LOG_SELECTOR}[hidden] { display: none; }`,
+      `${row} a { ${look} }`,
+      `${row} button { ${BARE_BUTTON} padding: 2px 0 !important; ${look} }`,
+      `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join('\n')
   }
 
-  function renderErrorLogRow (prefix) {
-    return `<style>${errorLogCss(prefix)}</style><div class="${prefix}error-log" ${ERROR_LOG_ATTRIBUTE}><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear</button></div>`
+  // The error log links start hidden: `showErrorLogLinks` brings them out once the dialog is up.
+  function renderBottomRow (prefix) {
+    return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">` +
+      `<a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">All scripts and help</a>` +
+      `<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span></div>`
+  }
+
+  // A log that cannot be read counts as having entries, since clearing it is the way out.
+  function showErrorLogLinks (dialog, win) {
+    let empty = false
+    try { empty = readErrorLog(win.localStorage).length === 0 } catch {}
+    dialog.querySelector(ERROR_LOG_SELECTOR).hidden = empty
   }
 
   // A reader returns the value to save, or undefined to refuse it. `upgrade` rewrites the parsed object first, for text copied by an older version.
@@ -883,6 +900,7 @@
         run: async () => {
           const log = readErrorLog(win.localStorage)
           if (log.length === 0) {
+            showErrorLogLinks(root, win)
             say(formatErrorLog(log))
             return
           }
@@ -893,10 +911,13 @@
       'clear-error-log': {
         verb: 'clear the error log',
         run: async () => {
-          // A log that cannot be read is the one Clear is there for, so it is cleared all the same, and said to be.
+          // A log that cannot be read is the one this is there for, so it is cleared all the same, and said to be.
           let wasEmpty = false
           try { wasEmpty = readErrorLog(win.localStorage).length === 0 } catch {}
           clearErrorLog(win.localStorage)
+          showErrorLogLinks(root, win)
+          // The pressed link is gone, and the browser would drop its focus onto the page behind.
+          root.focus({ preventScroll: true })
           say(wasEmpty ? 'The error log was already empty.' : 'Error log cleared.')
         }
       }
@@ -960,8 +981,9 @@
 
   const OFF_NOTE_ATTRIBUTE = 'data-role="off-note"'
 
-  // A script whose dialog can turn a feature off while it is open calls this again after the change.
-  function setOffNote (dialog, off) {
+  // A script whose dialog can turn a feature off while it is open calls this again after the change. A feature that turns off is logged, so the error log links follow.
+  function setOffNote (dialog, off, win = globalThis) {
+    showErrorLogLinks(dialog, win)
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
   }
 
@@ -1058,13 +1080,13 @@
         { tag: 'text', innerHTML: `<div id="${bodyId}"></div>` },
         { tag: 'options', options: buttons.map(({ content, handler }) => ({ tag: 'button', content, handler })) },
         // Below the footer, so the script's own layout still runs down to the footer line.
-        { tag: 'text', innerHTML: renderErrorLogRow(prefix) }
+        { tag: 'text', innerHTML: renderBottomRow(prefix) }
       ]
     })
     const body = doc.getElementById(bodyId)
     if (!body) return null
     const dialog = body.closest('.dialog')
-    setOffNote(dialog, off)
+    setOffNote(dialog, off, win)
     keepOverlayPressOffGrid(dialog, win)
     // A press on a button as well as a field's input, since some scripts' controls are buttons (a swatch, a digit key).
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }

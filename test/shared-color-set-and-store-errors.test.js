@@ -64,7 +64,7 @@ test('in each script with a settings dialog, Copy\'s read of a blocked storage i
 test('the one title-row handler says Copy could not read, and Clear empties the log through clearErrorLog', async () => {
   const status = { textContent: '', dataset: {} }
   let click
-  const root = { querySelector: () => status, addEventListener: (type, fn) => { click = fn } }
+  const root = { querySelector: () => status, addEventListener: (type, fn) => { click = fn }, focus () {} }
   const press = (act) => click({ target: { closest: () => ({ dataset: { act } }) }, preventDefault () {}, stopPropagation () {} })
   const localStorage = memoryStorage()
   localStorage.setItem(ERROR_LOG_KEY, '[]')

@@ -34,7 +34,9 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   its feature on. The dialog stays open and its status line names the failure, after a Save or Paste has put every key back.
 - **The off line**: every dialog names its script's features that are off in one line under its title, "Off because SudokuPad
   changed: …", and shows nothing when all is well.
-- **The error log buttons**: each dialog has a Copy error log button (the whole log, newest first, as text) and a Clear button for it.
+- **The bottom row**: under its buttons, each dialog has one link, All scripts and help, which opens the homepage in a new
+  tab. Beside it, while the error log has entries, are a Copy error log button (the whole log, newest first, as text) and a Clear
+  error log button. An empty log shows neither, and a log that cannot be read counts as having entries, so it can be cleared.
 
 ## The color block and edit mode
 
