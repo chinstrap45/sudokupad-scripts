@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.31
+// @version      0.27.32
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.31'
+  const VERSION = '0.27.32'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -99,18 +99,6 @@
     return placed === '' ? sharedKey(cell.centre, keyOfDigit) : keyOfDigit[placed]
   }
 
-  function planColoring (cells, groups) {
-    const keyOfDigit = keyOfDigitMap(groups)
-    const plan = []
-    cells.forEach((cell, index) => {
-      const key = pureKey(cell, keyOfDigit)
-      if (key === undefined) return
-      if (cell.colours.includes(key)) return
-      plan.push({ index, key })
-    })
-    return plan
-  }
-
   const everyIndex = (cells) => cells.map((_, i) => i)
 
   // A cell with no digit and no centre marks is left alone, so a group color painted on it by hand stays. A fogged given is not left alone: a color put on it before the fog was honored comes off.
@@ -165,8 +153,8 @@
       const want = pureKey(cell, keyOfDigit)
       const held = cell.colours
       managedKeys.filter((key) => key !== want && held.includes(key)).forEach((key) => push(removals, key, index))
+      if (want !== undefined && !held.includes(want)) push(additions, want, index)
     })
-    planColoring(indices.map((index) => cells[index]), groups).forEach(({ index, key }) => push(additions, key, indices[index]))
     return [
       ...[...removals].map(([key, list]) => ({ action: 'remove', key, indices: list })),
       ...[...additions].map(([key, list]) => ({ action: 'add', key, indices: list }))
@@ -556,12 +544,11 @@
     return state.profiles[index] ? editState(state, { digitActive: index }) : state
   }
 
-  // Unticking starts the digit pick at the cell profile, so no color changes until another is picked.
-  const setSync = (state, synced) => editState(state, { digitActive: synced ? undefined : (state.digitActive ?? state.active) })
+  const syncToCell = (state) => editState(state, { digitActive: undefined })
 
   const digitChoice = (state) => (isSynced(state) ? 'same' : String(state.digitActive))
 
-  const chooseDigit = (state, choice) => (choice === 'same' ? setSync(state, true) : setDigitActive(state, Number(choice)))
+  const chooseDigit = (state, choice) => (choice === 'same' ? syncToCell(state) : setDigitActive(state, Number(choice)))
 
   function setProfileGroups (state, index, groups) {
     return editState(state, { profiles: state.profiles.map((p, i) => (i === index ? { name: p.name, groups: cloneGroups(groups) } : cloneProfile(p))) })
@@ -1695,21 +1682,16 @@
   const PAGE_COLUMNS = PICKER_COLUMNS
   const PAGE_BUTTONS = 10
 
-  // A null entry keeps the empty space, so every other color stays on its index.
+  // A null slot keeps the empty space, so every other color stays on its index.
   function layoutPages (pages, currentPage, paletteKeyColor) {
     return pages.map((keys, page) => {
-      const list = keys.slice(0, PAGE_BUTTONS)
-      const slot = (index) => {
-        if (list[index] === undefined) return null
-        const key = String(list[index])
+      const slots = Array.from({ length: PAGE_BUTTONS }, (_, index) => {
+        if (keys[index] === undefined) return null
+        const key = String(keys[index])
         const value = String(paletteKeyColor(key)).trim()
         return isVisibleColor(value) ? { key, value } : null
-      }
-      const rows = []
-      for (let index = 1; index < PAGE_BUTTONS; index += PAGE_COLUMNS) {
-        rows.push(Array.from({ length: PAGE_COLUMNS }, (_, c) => slot(index + c)))
-      }
-      return { page, current: page === currentPage, rows, zero: slot(0) }
+      })
+      return { page, current: page === currentPage, slots }
     })
   }
 
@@ -1719,11 +1701,12 @@
     return { pages: layoutPages(pages, colorTool()?.currentPage, paletteKeyColor), note }
   }
 
-  const pageSlots = (p) => [p.zero, ...p.rows.flat()]
-
   function layoutColors (pages) {
-    return pages.flatMap(pageSlots).filter(Boolean)
+    return pages.flatMap((p) => p.slots).filter(Boolean)
   }
+
+  // The order the dialog draws a page in: indices 1 to 9, then 0 only when it holds a color.
+  const zeroLast = ([zero, ...rest]) => (zero ? [...rest, zero] : rest)
 
   // A digit key is a swatch's size, so each row of the pad lines up with a row of swatches.
   const KEY_SIZE = `${SWATCH_PX}px`
@@ -1734,7 +1717,7 @@
   const pageLabel = (page) => `Page ${page.page + 1}${page.current ? ' (current)' : ''}`
 
   function initialPage (pages, key) {
-    const holds = (p) => pageSlots(p).some((slot) => slot && slot.key === key)
+    const holds = (p) => p.slots.some((slot) => slot && slot.key === key)
     const found = pages.find((p) => p.current && holds(p)) || pages.find(holds) || pages.find((p) => p.current)
     return found ? found.page : 0
   }
@@ -1742,7 +1725,7 @@
   function startingBrush (groups, pages) {
     if (groups.length > 0 && layoutColors(pages).some((c) => c.key === groups[0].key)) return groups[0].key
     const page = pages.find((p) => p.current) || pages[0]
-    const first = page && [...page.rows.flat(), page.zero].find(Boolean)
+    const first = page && zeroLast(page.slots).find(Boolean)
     return first ? first.key : null
   }
 
@@ -1827,7 +1810,7 @@
       prefix: CLASS_PREFIX,
       label: 'Cell color page',
       options: pages.map((p) => ({ value: String(p.page), label: pageLabel(p), selected: p === shown })),
-      swatches: [...shown.rows.flat(), ...(shown.zero ? [shown.zero] : [])].map((slot) => slot && { ...slot, label: slot.key }),
+      swatches: zeroLast(shown.slots).map((slot) => slot && { ...slot, label: slot.key }),
       picked: brush,
       fillOpacity: CELL_COLOR_OPACITY,
       beside: renderPad(groups, colors)
@@ -1837,11 +1820,12 @@
   // A group color that cannot be read keeps SudokuPad's own digit color, as the board does.
   const shadeOf = (color) => { const rgb = parseColor(color); return rgb ? darkenColor(rgb) : ENTERED_DIGIT_BLUE }
   const DIM_LINE = '#aaa'
+  // `tints`: the chip is filled with its cell group's color. `ink` takes the digit group's color.
   const CHIP_LOOKS = {
-    cell: (color) => ({ fill: color || UNREADABLE_FILL, ink: ENTERED_DIGIT_BLUE, line: '#000' }),
-    digit: (color, digitGroupColor) => ({ fill: '#fff', ink: shadeOf(digitGroupColor), line: '#000' }),
-    both: (color, digitGroupColor) => ({ fill: color || UNREADABLE_FILL, ink: shadeOf(digitGroupColor), line: '#000' }),
-    off: () => ({ fill: '#fff', ink: '#888', line: DIM_LINE })
+    cell: { tints: true, ink: () => ENTERED_DIGIT_BLUE, line: '#000' },
+    digit: { tints: false, ink: shadeOf, line: '#000' },
+    both: { tints: true, ink: shadeOf, line: '#000' },
+    off: { tints: false, ink: () => '#888', line: DIM_LINE }
   }
   const RUN_CELL = 10
   const CHIP_INK_CONTRAST = 3
@@ -1888,15 +1872,14 @@
   // `size` is one cell's width, in pixels or in the units of an enclosing SVG, which `x` and `y` place it in.
   function renderChips (chips, colorOf, { size, style = 'cell', x, y }) {
     if (chips.length === 0) return renderBlankChips(size, x, y)
-    const { line } = CHIP_LOOKS[style]('')
+    const { tints, ink: inkOn, line } = CHIP_LOOKS[style]
     const cells = chips.map(({ digit, cellKey, digitProfileKey }, i) => {
       const key = style === 'digit' ? digitProfileKey : cellKey
-      const look = CHIP_LOOKS[style](cellKey === undefined ? '' : colorOf(cellKey), digitProfileKey === undefined ? '' : colorOf(digitProfileKey))
       // A digit in no cell group is left uncolored on the board, so its chip is white, not the gray of an unreadable color.
-      const fill = cellKey === undefined ? '#fff' : look.fill
-      const tinted = cellKey !== undefined && (style === 'cell' || style === 'both')
+      const tinted = tints && cellKey !== undefined
+      const fill = tinted ? colorOf(cellKey) || UNREADABLE_FILL : '#fff'
       const tint = tinted ? ` fill-opacity="${CELL_COLOR_OPACITY}"` : ''
-      const ink = chipInk(look.ink, fill, tinted ? CELL_COLOR_OPACITY : 1)
+      const ink = chipInk(inkOn(digitProfileKey === undefined ? '' : colorOf(digitProfileKey)), fill, tinted ? CELL_COLOR_OPACITY : 1)
       // A tinted chip sits on white, so its digit reads against the same color on a dark button.
       const base = tint ? `<rect data-role="chip-base" x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="#fff"/>` : ''
       return `<g data-role="chip" data-key="${escapeHtml(key ?? '')}">${base}<rect x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="${escapeHtml(fill)}"${tint}/>` +
@@ -2554,7 +2537,7 @@
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
   const { saved: storage, cells: coloring, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, BOTTOM_ROW_CSS, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planColoring, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, setSync, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, BOTTOM_ROW_CSS, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -3333,7 +3316,7 @@
     mode = storedMode(savedData)
     if (savedMode(savedData.getData(MODE_KEY)) === undefined && savesOldMode(savedData)) {
       savedData.setData(MODE_KEY, mode)
-      if (!usedDigitColors(storedProfilesData(savedData))) saveState(setSync(loadState(), true))
+      if (!usedDigitColors(storedProfilesData(savedData))) saveState(syncToCell(loadState()))
     }
     addPreloadsOnce()
     const state = loadState()

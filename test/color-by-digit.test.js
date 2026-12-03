@@ -10,7 +10,7 @@ const { saveEnveloped, loadEnveloped } = loadLib(['plain', 'store'], ['saveEnvel
 const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, throwingEvent } = require('./broken-sudokupad.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
-const { createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, BOTTOM_ROW_CSS, buttonLabel, colorSteps, planColoring, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, setSync, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
+const { createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, BOTTOM_ROW_CSS, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, BUTTON_CSS, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
 
 const chipsOf = (groups, style = 'cell', digitGroups = groups) => shownChips(style, groups, digitGroups)
 const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
@@ -18,7 +18,11 @@ const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
 const groups = [{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['3'] }]
 // The planners take the one plan-cell shape `toPlanCell` builds; a test names only what it sets.
 const planCellOf = (cell = {}) => ({ fogged: false, given: '', value: '', colours: [], centre: [], ...cell })
-const plan = (cells, g = groups) => planColoring(cells.map(planCellOf), g)
+// The colors a plan over every cell puts on, one per cell, in cell order.
+const plan = (cells, g = groups) => planCellColors(cells.map(planCellOf), g, cells.map((_, i) => i))
+  .filter((op) => op.action === 'add')
+  .flatMap((op) => op.indices.map((index) => ({ index, key: op.key })))
+  .sort((a, b) => a.index - b.index)
 
 test('givens and entered digits both get their group key', () => {
   assert.deepEqual(plan([{ given: '1' }, { value: '3' }]), [
@@ -401,7 +405,7 @@ test('setProfileGroups replaces only the chosen profile\'s groups', () => {
 })
 
 const synced = { profiles: [{ name: 'A', groups: LOW }, { name: 'B', groups: ODD }, { name: 'C', groups: ENTROPIC }], active: 1 }
-const apart = setDigitActive(setSync(synced, false), 2)
+const apart = setDigitActive(synced, 2)
 
 test('sync: a state saved before the digit profile is synced, and digits take the cell profile', () => {
   const state = fromStored(synced, null)
@@ -409,14 +413,6 @@ test('sync: a state saved before the digit profile is synced, and digits take th
   assert.equal(isSynced(state), true)
   assert.deepEqual(digitGroups(state), ODD)
   assert.equal(isSynced(fromStored(null, null)), true)
-})
-
-test('sync: unticking starts the digit pick at the cell profile, so the digits keep their groups', () => {
-  const unticked = setSync(synced, false)
-  assert.equal(isSynced(unticked), false)
-  assert.equal(unticked.digitActive, 1)
-  assert.deepEqual(digitGroups(unticked), ODD)
-  assert.deepEqual(activeGroups(unticked), ODD)
 })
 
 test('sync: unsynced, a cell pick moves only the cells and a digit pick moves only the digits', () => {
@@ -432,11 +428,11 @@ test('sync: synced, a cell pick moves the digits with it', () => {
   assert.deepEqual(digitGroups(setActive(synced, 2)), ENTROPIC)
 })
 
-test('sync: ticking again makes the digits take the cell profile', () => {
-  const ticked = setSync(apart, true)
-  assert.equal(isSynced(ticked), true)
-  assert.deepEqual(digitGroups(ticked), ODD)
-  assert.equal('digitActive' in ticked, false)
+test('sync: syncing to the cells makes the digits take the cell profile', () => {
+  const again = syncToCell(apart)
+  assert.equal(isSynced(again), true)
+  assert.deepEqual(digitGroups(again), ODD)
+  assert.equal('digitActive' in again, false)
 })
 
 test('sync: deleting the digit profile makes digits follow the cell profile; deleting another keeps the digit pick on its profile', () => {
@@ -487,7 +483,7 @@ test('renderEditor shows one line, first, saying saved profiles could not be rea
 
 // `synced` with a first name that needs escaping, and the same with the digits on that first profile.
 const hostile = renameProfile(synced, 0, 'Low <b>')
-const hostileApart = setDigitActive(setSync(hostile, false), 0)
+const hostileApart = setDigitActive(hostile, 0)
 const selectOf = (html, role) => html.match(new RegExp(`<select class="cbd-color-choice" data-role="${role}">(.*?)</select>`, 's'))[1]
 const optionsOf = (html, role) => [...selectOf(html, role).matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)<\/option>/g)].map((m) => `${m[1]}|${m[3]}${m[2].includes(' selected') ? '*' : ''}`)
 
@@ -1319,29 +1315,28 @@ const colorOf = (key) => (key === 'clear' ? 'transparent' : `#${key}`)
 const keys = (names) => names.split(' ')
 const slotKeys = (slots) => slots.map((s) => (s ? s.key : null))
 
-test('layoutPages puts indices 1-9 in rows of three, in the order of SudokuPad\'s buttons', () => {
+test('layoutPages puts each color at its index, one slot per SudokuPad color button', () => {
   const [page] = layoutPages([keys('clear a1 a2 a3 a4 a5 a6 a7 a8 a9')], 0, colorOf)
-  assert.deepEqual(page.rows.map(slotKeys), [['a1', 'a2', 'a3'], ['a4', 'a5', 'a6'], ['a7', 'a8', 'a9']])
+  assert.deepEqual(slotKeys(page.slots), [null, 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'])
 })
 
-test('layoutPages keeps a visible color at index 0 on its own, and null when index 0 is transparent', () => {
+test('layoutPages keeps a visible color at index 0, and null there when index 0 is transparent', () => {
   const [lit, dark] = layoutPages([keys('z a1 a2 a3 a4 a5 a6 a7 a8 a9'), keys('clear a1 a2 a3 a4 a5 a6 a7 a8 a9')], 0, colorOf)
-  assert.deepEqual(lit.zero, { key: 'z', value: '#z' })
-  assert.equal(lit.rows[0][0].key, 'a1')
-  assert.equal(dark.zero, null)
+  assert.deepEqual(lit.slots[0], { key: 'z', value: '#z' })
+  assert.equal(lit.slots[1].key, 'a1')
+  assert.equal(dark.slots[0], null)
 })
 
 test('layoutPages leaves a transparent slot empty and every other color where it was', () => {
   const [page] = layoutPages([keys('clear a1 clear a3 a4 a5 a6 a7 a8 a9')], 0, colorOf)
-  assert.deepEqual(slotKeys(page.rows[0]), ['a1', null, 'a3'])
-  assert.deepEqual(slotKeys(page.rows[1]), ['a4', 'a5', 'a6'])
+  assert.deepEqual(slotKeys(page.slots), [null, 'a1', null, 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'])
 })
 
 test('layoutPages leaves a slot empty when the page is short or the key is unreadable', () => {
   const unreadable = (key) => (key === 'bad' ? '' : `#${key}`)
   const [page] = layoutPages([keys('a0 a1 bad')], 0, unreadable)
-  assert.deepEqual(page.rows.map(slotKeys), [['a1', null, null], [null, null, null], [null, null, null]])
-  assert.deepEqual(page.zero, { key: 'a0', value: '#a0' })
+  assert.deepEqual(slotKeys(page.slots), ['a0', 'a1', null, null, null, null, null, null, null, null])
+  assert.deepEqual(page.slots[0], { key: 'a0', value: '#a0' })
 })
 
 test('layoutPages reads any number of pages, numbering them from 0 and marking the current one', () => {
@@ -1349,7 +1344,7 @@ test('layoutPages reads any number of pages, numbering them from 0 and marking t
   const out = layoutPages(pages, 2, colorOf)
   assert.deepEqual(out.map((p) => p.page), [0, 1, 2, 3])
   assert.deepEqual(out.map((p) => p.current), [false, false, true, false])
-  assert.equal(out[3].rows[2][2].key, 'p3i')
+  assert.equal(out[3].slots[9].key, 'p3i')
 })
 
 test('palettePages reports a page that is not a list of color keys, and reads no pages when there is no palette', () => {
@@ -1379,7 +1374,7 @@ test('readPalette reports a bad palette page as a warning and no pages, so the d
     warnings.length = 0
     global.Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b']] }, currentPage: 0 } } } }
     const { pages: [page] } = readPalette(red)
-    assert.deepEqual([page.current, page.zero, page.rows[0][0]], [true, { key: 'a', value: 'rgb(255, 0, 0)' }, { key: 'b', value: 'rgb(255, 0, 0)' }])
+    assert.deepEqual([page.current, page.slots[0], page.slots[1]], [true, { key: 'a', value: 'rgb(255, 0, 0)' }, { key: 'b', value: 'rgb(255, 0, 0)' }])
     global.Framework = { app: { tools: { colour: {} } } }
     assert.deepEqual(readPalette(red), { pages: [], note: '' })
     assert.deepEqual(warnings, [])
@@ -1893,7 +1888,7 @@ test('iconHtml centres the three blank cells of a profile with no groups', () =>
 })
 
 test('a painted digit key and a palette swatch are drawn at 60%, an unpainted key white', () => {
-  const html = editor([{ key: 'a1', digits: ['1'] }], [{ page: 0, rows: [[{ key: 'a1', value: '#a1' }]], zero: null }], 0, 'a1')
+  const html = editor([{ key: 'a1', digits: ['1'] }], [{ page: 0, slots: [null, { key: 'a1', value: '#a1' }] }], 0, 'a1')
   assert.match(html, /data-act="digit" data-digit="1" data-key="a1" style="background:color-mix\(in srgb, #a1 60%, transparent\)"/)
   assert.match(html, /data-key="a1" aria-pressed="true"[^>]*style="background:color-mix\(in srgb, #a1 60%, transparent\)"/)
   assert.doesNotMatch(/<button[^>]*data-digit="2"[^>]*>/.exec(html)[0], /style=/)
