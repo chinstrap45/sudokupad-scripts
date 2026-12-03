@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.10
+// @version      0.8.11
 // @author       ChinStrap
-// @description  Row and column numbers on any side of the grid. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
+// @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.10'
+  const VERSION = '0.8.11'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1561,32 +1561,28 @@
   // (penpa-edit docs/ui/desk.css), so a band is that many times the label's font size.
   const BAND_PER_FONT = 30 / 19
 
-  // Every label's text and place in board units, a cell being `cellSize`, on the sides `sides` has on. The bottom repeats the top and the
-  // right the left. `inkOf(text)` is the label's ink from the start of its baseline, as a canvas measures it: `left` and `right` across,
-  // `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`) with its ink centred on its band.
-  // `reach` is how far the puzzle's drawing goes past the grid's edge on each side, in board units (`drawnReach` reads it); a side's band and labels
-  // all sit that much further out, so the line stays whole and clear of the drawing. A drawing inside the grid, or no `reach`, moves nothing.
   // How far a side's drawing goes past the grid, 0 when it stops short.
   const reachOf = (reach, side) => Math.max(0, reach[side] || 0)
 
-  function labelPlacements ({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach = {}, labelling = {}) {
-    const labels = sideLabels({ rows, cols }, r1c1, labelling)
+  // Every label of `labels` (`sideLabels`' output) and its place in board units, a cell being `cellSize`, on each side of `bands` (`bandRects`' output, so only
+  // the sides that are on). The bottom repeats the top and the right the left. `inkOf(text)` is the label's ink from the start of its baseline, as a canvas
+  // measures it: `left` and `right` across, `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`) with its ink
+  // centred across its band and on its row or column.
+  function labelPlacements (labels, cellSize, bands, inkOf) {
     const centre = (index) => (index + 0.5) * cellSize
     const across = (text, middle) => { const ink = inkOf(text); return middle - (ink.right - ink.left) / 2 }
     const down = (text, middle) => { const ink = inkOf(text); return middle + (ink.ascent - ink.descent) / 2 }
-    // From the grid's edge to the middle of a side's band.
-    const offset = (side) => reachOf(reach, side) + band / 2
-    const outside = { top: -offset('top'), bottom: rows * cellSize + offset('bottom'), left: -offset('left'), right: cols * cellSize + offset('right') }
-    const place = {
-      top: () => labels.cols.map((text, col) => ({ text, x: across(text, centre(col)), y: down(text, outside.top) })),
-      bottom: () => labels.cols.map((text, col) => ({ text, x: across(text, centre(col)), y: down(text, outside.bottom) })),
-      left: () => labels.rows.map((text, row) => ({ text, x: across(text, outside.left), y: down(text, centre(row)) })),
-      right: () => labels.rows.map((text, row) => ({ text, x: across(text, outside.right), y: down(text, centre(row)) }))
-    }
-    return SIDES.filter((side) => sides[side]).flatMap((side) => place[side]().filter((label) => label.text !== '').map((label) => ({ side, ...label })))
+    return bands.flatMap(({ side, x, y, width, height }) => {
+      const flat = side === 'top' || side === 'bottom'
+      return (flat ? labels.cols : labels.rows).flatMap((text, index) => (text === ''
+        ? []
+        : [{ side, text, x: across(text, flat ? centre(index) : x + width / 2), y: down(text, flat ? y + height / 2 : centre(index)) }]))
+    })
   }
 
-  // The band of each side that is on, as a rectangle in board units: `band` thick, from the drawing's reach past the grid's edge (see `labelPlacements`) outward.
+  // The band of each side that is on, as a rectangle in board units: `band` thick, from the drawing's reach past the grid's edge outward. `reach` is how far the
+  // puzzle's drawing goes past the grid's edge on each side (`drawnReach` reads it), so a side's band and labels sit clear of the drawing; a drawing inside the
+  // grid, or no `reach`, moves nothing.
   // A band runs on past the grid's end into the corner it shares with a neighbouring side that is on, out to that side's outer edge, so the two join as one piece;
   // a corner beside a side that is off is left alone.
   function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}) {
@@ -2017,7 +2013,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -2158,7 +2154,7 @@
     // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
     const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, 'defs')] : []
     defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)))
-    group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements({ rows, cols }, r1c1, cellSize, sides, inkOf, band, reach, labelling).map(({ text, x, y }) => {
+    group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', x)
       label.setAttribute('y', y)
@@ -2305,22 +2301,26 @@
     paintSelection()
   }
 
-  // The label group's extent at the last draw, as { x, y, width, height }.
+  // SudokuPad's last fit of the board may predate the labels in their moved-out place, and its box then clips them. `before` is the label group's extent at the
+  // last change (none at the first draw), `extent` its extent now and `view` the board's viewBox, each `{ x, y, width, height }`. A change is fitted when the
+  // labels reach past the view, or when they now take less room than before and the box holds more than they need. A redraw of the same labels measures them a
+  // fraction of a unit differently (a text box is not exact), which is not a change.
+  function fitDecision (before, extent, view) {
+    if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false }
+    const pastEdge = (inner, outer) => inner.x < outer.x || inner.y < outer.y || inner.x + inner.width > outer.x + outer.width || inner.y + inner.height > outer.y + outer.height
+    const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height)
+    return { changed: true, refit: extent.width > 0 && (pastEdge(extent, view) || shrunk) }
+  }
+
+  // The label group's extent at the last change, as { x, y, width, height }.
   let drawnExtent
-  // SudokuPad's last fit of the board may predate the labels in their moved-out place, and its box then clips them. After a draw that changed the group's
-  // extent, the board is fitted again when the labels reach past the viewBox, or when they now take less room than before and the box holds more than they need.
   // A fit triggers no redraw, and a draw that changes nothing asks for none.
   function fitIfReaching (svg, group) {
     const box = group.getBBox()
     const extent = { x: rem(box.x), y: rem(box.y), width: rem(box.width), height: rem(box.height) }
-    const before = drawnExtent
-    // A redraw of the same labels measures them a fraction of a unit differently (a text box is not exact), which is not a change.
-    if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return
-    drawnExtent = extent
-    const view = svg.viewBox.baseVal
-    const reaching = extent.x < view.x || extent.y < view.y || extent.x + extent.width > view.x + view.width || extent.y + extent.height > view.y + view.height
-    const shrunk = Boolean(before) && (extent.x > before.x || extent.y > before.y || extent.x + extent.width < before.x + before.width || extent.y + extent.height < before.y + before.height)
-    if (extent.width > 0 && (reaching || shrunk)) refitBoard()
+    const { changed, refit } = fitDecision(drawnExtent, extent, svg.viewBox.baseVal)
+    if (changed) drawnExtent = extent
+    if (refit) refitBoard()
   }
 
   function paintLabels () {
