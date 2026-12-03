@@ -431,6 +431,7 @@ test('fitRulesPane: in a column SudokuPad scaled down the bottom padding grows u
     return rules.style.borderBottom
   }
   assert.equal(borderBottom(0.5), '32px solid transparent', '32 css px are 16 px on the page')
+  assert.equal(borderBottom(0.6), '27px solid transparent', '26.67 css px, rounded up: the browser rounds a border down')
   assert.equal(borderBottom(1.25), '16px solid transparent', 'SudokuPad\'s own 16 css px are 20 px on the page already')
   const { rules, fit } = fakePane(700, 0.5)
   fit({ bottomClear: 16 })
