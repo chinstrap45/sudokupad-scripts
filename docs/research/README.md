@@ -233,6 +233,12 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   origin, but the code is Sven's and not licensed for reuse. Read from 0.616.0, partly run with
   `docs/research/co-op-room/other-ways-probe.mjs`.
 
+## Designer audit
+
+- `docs/research/designer-audit/designer-audit.md` — What a designer would change before calling the scripts ready (2026-12-03): 29 opinions
+  from one run of `/polish-audit designer`, with pictures in `docs/research/designer-audit/pics/`. Five have a ticket or part of one; the other 24 wait to be
+  reproduced and ruled on.
+
 ## Tooling
 
 - `docs/research/tooling/twitch-chat-from-a-userscript.md` — Reading a Twitch channel's chat from a userscript, without a login
