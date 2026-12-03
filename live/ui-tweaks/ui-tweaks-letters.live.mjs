@@ -59,10 +59,10 @@ describe('a held Alt, with "Tab never switches to letters" on', { concurrency: f
 
   it('an Alt press and release leaves the pad and the saved mode as they were, and a reload opens on digits', async () => {
     const { p, pad, saved, reopen } = page
-    const was = await saved()
+    await reopen(false)
     await p.keyboard.press('Alt')
     assert.equal(await pad(), DIGITS, 'pad')
-    assert.deepEqual(await saved(), was, 'saved')
+    assert.equal(await saved(), false, 'saved')
     await reopen()
     assert.equal(await pad(), DIGITS, 'after the reload')
   })
