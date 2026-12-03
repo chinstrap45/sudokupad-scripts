@@ -20,7 +20,7 @@ const RUNNER_CHECK = 'live/startup.live.mjs'
 // The tables of every script, loaded by nearly every suite: a change to one selects the top-level live files, which load every script through it, and no folder of its
 // own (#1276). A row changes in the same diff as its script, whose own change selects the script's folder.
 const SCRIPT_TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
-const NO_LIVE_EFFECT = [/^(docs|test|pictures|hooks|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|netlify\.toml|\.gitignore|sync-lib\.js|sync-slides\.js|tag-pictures\.js|site-pages\.js|perf-baseline\.json)$/]
+const NO_LIVE_EFFECT = [/^(docs|test|pictures|hooks|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|\.gitignore|sync-lib\.js|sync-slides\.js|tag-pictures\.js|site-pages\.js|perf-baseline\.json)$/]
 const sorted = (files) => [...new Set(files)].sort()
 
 // Every relative path written as a string, and every bare `*.user.js` name (a suite that injects another script loads it from the repo root by that name).

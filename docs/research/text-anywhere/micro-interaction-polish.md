@@ -38,7 +38,7 @@ The ranking weighs how much the feel improves against the cost. "Today" says wha
 ## What #535 found already there (2026-11-08)
 
 - **A steady cursor during a drag or resize (item 5): nothing did it.** `cursor: move` was set on a closed note's own element (#530) and each handle had its own resize cursor, so both reverted as soon as the pointer left the note or handle. Now one class on `<html>` holds the cursor for every element until the release.
-- **Whole-pixel positions (item 9): not covered.** `render-crisp-0.21.2.png` and `render-crisp-0.21.3.png` (`render-timing.md`) compare text sharpness at a fractional board scale after #426. They never place a note at a fractional point. Stored points were also kept to a tenth of a board unit, too coarse to hit a device pixel, so they are now kept to a hundredth.
+- **Whole-pixel positions (item 9): not covered.** [render-crisp-0.21.2.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/text-anywhere/render-crisp-0.21.2.png) and [render-crisp-0.21.3.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/text-anywhere/render-crisp-0.21.3.png) (`render-timing.md`) compare text sharpness at a fractional board scale after #426. They never place a note at a fractional point. Stored points were also kept to a tenth of a board unit, too coarse to hit a device pixel, so they are now kept to a hundredth.
 - **Trash button.** Only "Delete the selected notes" fades. With nothing selected the button asks first and clears every note at once with no fade, because it is a bulk clear and not a single deletion.
 
 ## Already done or filed

@@ -15,7 +15,7 @@ not installed through Tampermonkey.
 - The script's stylesheet stays disabled until a board is on the page, so the page's color is
   applied to the first paint that has a board. `live/dark-page/dark-page.live.mjs` reads the stylesheet's
   text at injection to prove the saved color is in it.
-- Screenshot: `dark-page-color.png`, made by `dark-page-color-screenshot.mjs`.
+- Screenshot: [dark-page-color.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/dark-page/dark-page-color.png), made by `dark-page-color-screenshot.mjs`.
 
 Update 2026-11-08 (#544): the script now runs at `@run-at document-start` and reads the saved color from `localStorage`
 itself, before `Framework` exists; `Framework.getData` corrects it at DOMContentLoaded. The white before the script, noted above,

@@ -10,7 +10,7 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
 
 - `docs/research/sudokupad-already-solved-dialog.md` — What SudokuPad shows on a reload of a solved puzzle (2026-11-26): an
   "already solved" dialog in place of the intro, so no Start Puzzle button (#1212). Picture:
-  `docs/research/sudokupad-already-solved-dialog.png`.
+  [sudokupad-already-solved-dialog.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/sudokupad-already-solved-dialog.png).
 - `docs/research/sudokupad-text-stroke.md` — The white stroke SudokuPad gives text in the board SVG (2026-11-28): `#svgrenderer text`'s `stroke`, `stroke-width` and `paint-order`, and its Outlines on digits setting that gives the width.
 - `docs/research/sudokupad-color-tool.md` — SudokuPad's color tool, for a script that colors cells (2026-11-02). What a cell
   stores and how the color tool paints it, read from 0.611.0's source. Read only; also see
@@ -260,8 +260,6 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   The rule added after the missed mutants; the folder holds the measure script and runs.
 - `docs/research/tooling/fuzz-timeouts-1067-1068.md` — Two nightly fuzz timeouts no replay repeats (2026-11-23, #1067, #1068). What
   was run, the cause not found, and the harness change that presses again where a moved target is.
-- `docs/research/tooling/netlify-credits.md` — Netlify credits (2026-11-03). What Netlify charges on the Free plan and what this
-  repo spends. See `docs/agents/site.md`.
 
 ## The site
 
@@ -273,7 +271,7 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 
 ## Published pictures: do not move
 
-The site and the README link these by raw GitHub address on `main`, and Netlify's copy lags, so a moved picture breaks a page.
+The site and the README link these by raw GitHub address on `main`, so a moved picture breaks a page.
 Every path:
 
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
@@ -334,23 +332,3 @@ Every path:
 - `docs/research/text-anywhere/text-anywhere-slide-8-erase.webp`
 - `docs/research/text-anywhere/text-anywhere-slide-9-settings.png`
 - `docs/research/ui-tweaks/ui-tweaks.png`
-
-## Byte-identical before and after pairs
-
-The "before" and "after" shot show the same pixels (nothing visible changed there). Keep both; each is cited by its own ticket.
-
-- `docs/research/pen-tool-extras/228-halfway-before-page-button.png` = `docs/research/pen-tool-extras/228-scale-after-page-button.png`
-- `docs/research/pen-tool-extras/228-arrows-after-page-button.png` = `docs/research/pen-tool-extras/228-scale-before-page-button.png`
-- `docs/research/pen-tool-extras/228-after-page-button.png` = `docs/research/pen-tool-extras/228-arrows-before-page-button.png`
-- `docs/research/pen-tool-extras/pen-tool-extras-feedback-hint-arrow-before.png` =
-  `docs/research/pen-tool-extras/pen-tool-extras-feedback-hint-dashed-before.png`
-- `docs/research/pen-tool-extras/228-halfway-before-page-3-pen-buttons.png` =
-  `docs/research/pen-tool-extras/228-scale-after-page-3-pen-buttons.png`
-- `docs/research/pen-tool-extras/228-arrows-after-page-3-pen-buttons.png` =
-  `docs/research/pen-tool-extras/228-scale-before-page-3-pen-buttons.png`
-- `docs/research/color-by-digit/color-by-digit-style-after-menu-desktop.png` =
-  `docs/research/color-by-digit/color-by-digit-style-before-menu-desktop.png`
-- `docs/research/color-by-digit/color-by-digit-style-after-dialog-phone.png` =
-  `docs/research/color-by-digit/color-by-digit-style-before-dialog-phone.png`
-- `docs/research/color-by-digit/color-by-digit-style-after-menu-phone.png` =
-  `docs/research/color-by-digit/color-by-digit-style-before-menu-phone.png`

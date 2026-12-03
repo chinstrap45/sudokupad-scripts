@@ -36,7 +36,7 @@ edge marks. Only the result text was read.
   error; the values are stored and drawn as paths with no `d`.
 - `.cell-pen` sets the stroke width to 5 and loads after a script's own style, so a
   width rule needs `.cell-pen.pen-X`. A bare `.pen-X` lost to it.
-- Screenshot of every mark in nine colors: `edge-marks-all-colors.png`.
+- Screenshot of every mark in nine colors: [edge-marks-all-colors.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/edge-marks-all-colors.png).
 
 ## Right click, run on the page, 2026-11-03 (v0.611.0, Linux headless Chromium)
 
@@ -79,7 +79,7 @@ edge marks. Only the result text was read.
 - Dark Page's kept rectangle: an X centred on an outer corner reaches 8 units (plus half the stroke) past the
   cell box on two sides, the same as an edge X reaches past an outer edge, so it is inside `SOLVER_REACH`
   (checked on all four outer corners at the default thickness).
-- Pictures: `pen-tool-extras/pen-tool-extras-corners-grid.png`, `pen-tool-extras/pen-tool-extras-corners-dialog.png`
+- Pictures: [pen-tool-extras-corners-grid.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-corners-grid.png), [pen-tool-extras-corners-dialog.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-corners-dialog.png)
   (`pen-tool-extras/pen-tool-extras-corners-screenshot.mjs`).
 
 ## Pen values past `z`, 2026-11-06 (v0.611.0, `script.js`; run on the page with `sudokupad-pen-alphabet-probe.mjs`)

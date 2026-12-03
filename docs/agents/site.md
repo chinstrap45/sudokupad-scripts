@@ -6,11 +6,7 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
 
 - **Pages**: `site/` is the static homepage and one details page per script that has one. GitHub Pages serves it from `main`
   (`.github/workflows/pages.yml`, at `https://chinstrap45.github.io/sudokupad-scripts/`).
-- **Netlify**: serves `site/` from the `release` branch (`netlify.toml`). `git push origin main:release` publishes it and
-  spends 15 of the plan's 300 credits a month (`docs/research/tooling/netlify-credits.md`). It is pushed very rarely, so it lags
-  `main` by design, and Netlify is kept (Chris, 2026-11-05). It will not be pushed for a long time, so no report, PR or ticket mentions
-  Netlify or what it lacks (Chris, 2026-11-21).
-
+- **Only host**: GitHub Pages is the site's only host (Chris, 2026-12-02).
 - **The dev page** (#1348): `site/dev.html` holds the entries of the scripts in `DEV_SCRIPTS` (`script-registry.js`), installable from there only. No page of the
   site links to it, and neither the homepage nor the README's table lists them (`test/site.test.js` checks both). A script leaves the list by moving its
   entry to the homepage and its row to the README.
