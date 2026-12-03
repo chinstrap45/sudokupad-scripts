@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.32
+// @version      0.27.33
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.32'
+  const VERSION = '0.27.33'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -216,7 +216,6 @@
 
   const paintDigit = (groups, digit, brush) => setDigitGroup(groups, digit, strokeKey(groups, digit, brush))
 
-  const ARROW_STEP = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
   function rowAfterKey (key, index, count) {
     if (key === 'Enter' || key === ' ') return index
     if (ARROW_STEP[key]) return wrapIndex(index, ARROW_STEP[key], count)
@@ -1410,7 +1409,7 @@
     return text.trim() !== '' && !isTransparent(text)
   }
 
-  const OFF_WORD_GREY = '#8a8299'
+  const OFF_WORD_GREY = '#625b70'
 
   // A translucent white box behind the word, so it reads on Dark Page's dark button. On the normal page's #eee button it barely shows.
   const WORD_BACKGROUND = 'rgba(255,255,255,.9)'
@@ -1480,20 +1479,25 @@
   // <lib:arrow-menu>
   // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON */ // eslint-disable-line no-redeclare
+  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON, wrapIndex */ // eslint-disable-line no-redeclare
   // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
   const MIN_TARGET_PX = 24
   const ARROW_BOX_PX = 14
 
   // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`, in SudokuPad's purple.
   function arrowBoxHtml (label, title) {
-    return '<span data-role="menu" role="button" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
+    return '<span data-role="menu" role="button" tabindex="0" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" ' +
       'style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + 'px;height:' + ARROW_BOX_PX + 'px;' +
       `border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
   }
 
-  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner.
-  const arrowBoxCss = (arrow) => `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`
+  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner. SudokuPad's `button:focus { outline: none }` hides the browser's ring,
+  // so the arrow and the menu's items draw one; the arrow's has a white edge, to show on Dark Page's dark button.
+  const arrowMenuCss = (arrow, menu) => [
+    `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`,
+    `${arrow}:focus-visible, ${menu} [data-act]:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 1px; }`,
+    `${arrow}:focus-visible { box-shadow: 0 0 0 5px #fff; }`
+  ].join('\n')
 
   // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
   // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
@@ -1510,10 +1514,12 @@
   const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
   // A field a press must reach unprevented (a slider's drag, a color picker). A checkbox is no field: its press is prevented with the rest of the menu's, so it takes no focus.
   const MENU_FIELD = 'input:not([type=checkbox])'
+  const ARROW_STEP = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
+  const ACTIVATE_KEYS = ['Enter', ' ']
 
   // `feature` is the script's guard feature for the button (`bind` and `run`): a handler that throws turns it off. `button`, `arrow` and `menu` are selectors, `menu` an id selector (`#name`).
   // `press` is what a short press on the button proper does; `draw(element)` fills the menu and `act(item)` follows a click on one of its `[data-act]` items;
-  // `beforeOpen` runs before each open.
+  // `beforeOpen` runs before each open. Each `[data-act]` item is focusable, a `<button>` or an element with `tabindex="0"`.
   function arrowMenu ({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {} }) {
     let menu = null
     // The open menu claims the press that would only close it (lib/press-claim.js).
@@ -1526,13 +1532,19 @@
     const onArrow = (event) => within(event, arrow)
     const onButtonProper = (event) => within(event, button) && !onArrow(event)
 
-    // The menu leaves the open state and is handed back still on the page, for a script that fades it out.
+    const items = () => [...menu.querySelectorAll('[data-act]')]
+    // Only the keyboard puts the focus on an item: a press on one is prevented.
+    const focusedItem = () => (menu ? items().indexOf(document.activeElement) : -1)
+
+    // The menu leaves the open state and is handed back still on the page, for a script that fades it out. The button takes the focus back, not the arrow, which a script's redraw replaces.
     function release () {
       const leaving = menu
+      const fromKeyboard = focusedItem() >= 0
       releaseClaim?.()
       releaseClaim = null
       menu = null
       held = false
+      if (fromKeyboard) document.querySelector(button)?.focus()
       return leaving
     }
 
@@ -1564,6 +1576,23 @@
       place()
     }
 
+    // A menu opened from the keyboard takes the focus; one opened with a pointer leaves the keyboard with the puzzle.
+    const focusFirst = () => { if (menu) items()[0]?.focus() }
+
+    // The arrow keys move between the items. A native button's Enter and Space are the browser's click.
+    function onItemKey (event) {
+      const item = within(event, '[data-act]')
+      if (!item) return
+      if (ARROW_STEP[event.key]) {
+        event.preventDefault()
+        const usable = items().filter((each) => !each.disabled)
+        usable[wrapIndex(usable.indexOf(item), ARROW_STEP[event.key], usable.length)].focus()
+      } else if (ACTIVATE_KEYS.includes(event.key) && !item.matches('button')) {
+        event.preventDefault()
+        if (!event.repeat) act(item)
+      }
+    }
+
     // SudokuPad reads `event.target.dataset.control` on a control press, which the arrow lacks, and on a touch cancels the touchstart so no click follows: the arrow
     // takes the touch itself. SudokuPad runs a button's handler on press, which would step the button under a right click or a hold, so a press on the button proper
     // never reaches it. A mouse press on the button or arrow must not focus the button, so the keyboard stays with the puzzle.
@@ -1593,7 +1622,11 @@
       document.addEventListener('contextmenu', feature.bind((event) => {
         if (!within(event, button)) return
         event.preventDefault()
-        if (!menu) open()
+        if (menu) return
+        // The Menu key and Shift+F10 come to the focused button as a contextmenu event.
+        const fromKeyboard = document.querySelector(button).contains(document.activeElement)
+        open()
+        if (fromKeyboard) focusFirst()
       }), true)
       let hold = null
       const endHold = () => {
@@ -1630,9 +1663,17 @@
       }), true)
       // SudokuPad takes the arrow keys for the grid and prevents them, which would stop a slider's step: a key in the menu goes no further than the menu.
       window.addEventListener('keydown', feature.bind((event) => {
+        if (ACTIVATE_KEYS.includes(event.key) && onArrow(event)) {
+          if (event.repeat) return
+          toggle(event)
+          focusFirst()
+          return
+        }
         if (!menu) return
         if (event.key !== 'Escape') {
-          if (menu.contains(event.target)) event.stopPropagation()
+          if (!menu.contains(event.target)) return
+          event.stopPropagation()
+          onItemKey(event)
           return
         }
         event.preventDefault()
@@ -1668,7 +1709,13 @@
       close,
       release,
       isOpen: () => menu !== null,
-      redraw: () => { if (menu) draw(menu) }
+      // The redraw replaces the items, so a focused one hands the focus to its successor.
+      redraw () {
+        if (!menu) return
+        const focused = focusedItem()
+        draw(menu)
+        if (focused >= 0) items()[focused]?.focus()
+      }
     }
   }
   /* eslint-enable no-unused-vars */
@@ -2271,9 +2318,11 @@
         `<button type="button" class="${CLASS_PREFIX}text-button" data-act="delete" data-index="${i}" aria-label="Delete profile ${escapeHtml(profile.name)}"${only ? ' disabled' : ''}>&#215;</button></div>`
     }).join('')
     const full = state.profiles.length >= MAX_PROFILES
+    const move = (way, atEnd) => `<button type="button" class="${CLASS_PREFIX}text-button" data-act="move-${way}"${atEnd ? ' disabled' : ''}>Move ${way}</button>`
     return heading('Profiles', `<span class="${CLASS_PREFIX}count">${state.profiles.length} of ${MAX_PROFILES}</span>`) +
       `<div role="radiogroup" aria-label="Profile to edit">${rows}</div>` +
-      `<button type="button" class="${CLASS_PREFIX}text-button" data-act="new-profile"${full ? ` disabled title="${FULL_NOTE}"` : ''}>+ New profile</button>` +
+      `<div class="${CLASS_PREFIX}list-buttons"><button type="button" class="${CLASS_PREFIX}text-button" data-act="new-profile"${full ? ` disabled title="${FULL_NOTE}"` : ''}>+ New profile</button>` +
+      `<span>${move('up', selected === 0)}${move('down', selected === state.profiles.length - 1)}</span></div>` +
       (full ? `<div class="${CLASS_PREFIX}note" data-role="full-note">${FULL_NOTE}</div>` : '')
   }
 
@@ -2295,7 +2344,7 @@
   function menuDot (target, index, picked, name) {
     const on = index === picked
     // The whole column picks, a target 44 by 26 px; the dot is only what is drawn.
-    const picks = ` data-act="pick" data-target="${target}" data-index="${index}" aria-checked="${on}" role="menuitemradio" aria-label="${MODE_BOXES[TARGET_BOXES[target]]}: ${escapeHtml(name)}"`
+    const picks = ` data-act="pick" data-target="${target}" data-index="${index}" aria-checked="${on}" role="menuitemradio" tabindex="0" aria-label="${MODE_BOXES[TARGET_BOXES[target]]}: ${escapeHtml(name)}"`
     return dotColumn('dot-column', `<span style="box-sizing:border-box;width:16px;height:16px;border-radius:50%;border:2px solid ${on ? SUDOKUPAD_PURPLE : DOT_RING}${on ? `;background:radial-gradient(${SUDOKUPAD_PURPLE} 45%, transparent 50%)` : ''}"></span>`,
       'display:flex;justify-content:center;align-self:stretch;align-items:center;cursor:pointer', picks)
   }
@@ -2303,12 +2352,12 @@
   // The mode's Cell or Digit tick: the click on it is the menu's, which ticks or refuses and draws the menu again, so the box itself never toggles.
   function menuTick (box, mode, stack) {
     const ticked = Boolean(mode[box])
-    return `<label data-act="tick" data-box="${box}" role="menuitemcheckbox" aria-checked="${ticked}" style="display:inline-flex;align-items:center;gap:${stack ? 3 : 6}px;` +
+    return `<label data-act="tick" data-box="${box}" role="menuitemcheckbox" tabindex="0" aria-checked="${ticked}" style="display:inline-flex;align-items:center;gap:${stack ? 3 : 6}px;` +
       `${stack ? 'flex-direction:column;' : ''}cursor:pointer;margin:0"><input type="checkbox" tabindex="-1"${ticked ? ' checked' : ''} style="width:14px;height:14px;margin:0;cursor:pointer;accent-color:${SUDOKUPAD_PURPLE}">` +
       `<span>${MODE_BOXES[box]}</span></label>`
   }
 
-  // Rows are not focusable, so the keyboard stays with the puzzle. Unsynced, each tick heads its own column of dots.
+  // Unsynced, each tick heads its own column of dots.
   function renderMenu (state, colorOf, mode) {
     const split = !isSynced(state)
     const head = split
@@ -2322,11 +2371,11 @@
       if (split) return `<div data-role="menu-row" style="${MENU_ROW}">${cells}${Object.keys(TARGET_BOXES).map((target) => menuDot(target, i, picked[target], profile.name)).join('')}</div>`
       const active = i === state.active
       return `<div data-role="menu-row" data-act="pick" data-target="cells" data-index="${i}" aria-checked="${active}" style="${MENU_ROW};cursor:pointer` +
-        `${active ? `;background:${ACTIVE_FILL};color:${ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio">${cells}</div>`
+        `${active ? `;background:${ACTIVE_FILL};color:${ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio" tabindex="0">${cells}</div>`
     }).join('')
     return `${head}${rows}` +
       '<div style="height:1px;background:#ece8f2;margin:4px"></div>' +
-      '<div role="menuitem" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div>'
+      '<div role="menuitem" tabindex="0" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div>'
   }
 
   const optionHtml = (value, label, selected, index) =>
@@ -2419,7 +2468,7 @@
     [`${EDITOR} .${CLASS_PREFIX}text-button:hover:not(:disabled)`, `background: ${HOVER_FILL}; color: #222`],
     [`${EDITOR} .${CLASS_PREFIX}text-button:disabled`, 'opacity: .4; cursor: default'],
     [`${EDITOR} [data-act="delete"]`, 'flex: none; font-size: 1.1rem; line-height: 1'],
-    [`${EDITOR} [data-act="new-profile"]`, 'margin: 4px 0'],
+    [`${EDITOR} .${CLASS_PREFIX}list-buttons`, 'display: flex; flex-wrap: wrap; justify-content: space-between; margin: 4px 0'],
     [`${EDITOR} [data-role="profile-name"]`, `box-sizing: border-box; flex: 1; width: auto; min-width: 0; padding: 4px ${NAME_PAD}px; margin: 0; font-size: .9rem; font-weight: 600; background: transparent; border: 1px solid transparent; border-radius: 6px; box-shadow: none; color: inherit; user-select: text; -webkit-user-select: text`],
     [`${EDITOR} [data-role="profile-name"]:focus`, `background: #fff; border-color: ${ACTIVE_RING}; outline: none`],
     [`${EDITOR} .${CLASS_PREFIX}profile [data-role="handle"]`, 'flex: none; margin-right: -2px'],
@@ -2531,7 +2580,7 @@
   // The pressed look is a class, set on pointerdown: the button's `mousedown` is cancelled, and an engine may then drop `:active`.
   const BUTTON_CSS = [
     `${BUTTON}.${PRESSED_CLASS} { ${PRESS_LAYER} !important; }`,
-    arrowBoxCss(ARROW)
+    arrowMenuCss(ARROW, MENU)
   ].join('\n')
   const BUTTON_STYLE_ID = 'color-by-digit-button'
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
@@ -3291,6 +3340,8 @@
       }
       if (act === 'delete') {
         if (!edit({ type: 'delete', index: Number(el.dataset.index) })) return
+      } else if (act === 'move-up' || act === 'move-down') {
+        edit({ type: 'move', from: draft.selected, to: draft.selected + (act === 'move-up' ? -1 : 1) })
       } else if (act === 'clear') {
         edit({ type: 'clear' })
       } else if (act === 'digit' && event.detail === 0) {
@@ -3299,7 +3350,10 @@
       }
       draw()
       // The redraw replaced the button; a keyboard user keeps the focus on its successor.
-      if (event.detail === 0 && act === 'digit') focusDigitKey(el.dataset.digit)
+      if (event.detail !== 0) return
+      if (act === 'digit') focusDigitKey(el.dataset.digit)
+      // A profile moved to the end of the list disables its button, so the other one takes the focus.
+      if (act === 'move-up' || act === 'move-down') (box.querySelector(`[data-act="${act}"]:enabled`) ?? box.querySelector('[data-act^="move-"]:enabled')).focus()
     }))
   }
 
