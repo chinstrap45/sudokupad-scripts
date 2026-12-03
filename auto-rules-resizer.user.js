@@ -28,7 +28,7 @@
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
   const VERSION = '0.7.73'
-  // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
+  // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
   // Every class starts with CLASS_PREFIX, and every id but the dialog's with ID; live tests and Dark Page name both.
@@ -40,7 +40,7 @@
   const MAX_FONT_RATIO = 1.5
   const READABLE_CHARS = 90
   const REM_PX = 16
-  const RULES_MIN = { width: 15 * REM_PX, height: 7 * REM_PX }
+  const RULES_MIN = { width: 15 * REM_PX, height: 7 * REM_PX } // css px, where EDGE_PX is visual px
   const RESIZE_MS = 100
   const RULES_CORNERS = ['ur', 'dl']
 

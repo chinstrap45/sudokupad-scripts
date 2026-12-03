@@ -22,7 +22,7 @@
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
   const VERSION = '0.8.14'
-  // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
+  // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
   const CLASS_PREFIX = 'adjustable-grid-labels-'
@@ -1746,7 +1746,7 @@
   const savedOldSize = (data) => Number.isInteger(data) && data > SIZE_RANGE.max && data <= OLD_MAX_SIZE && data % 10 === 0
   const savedInRange = (data) => Number.isInteger(data) && data >= SIZE_RANGE.min && data <= SIZE_RANGE.max && (data - SIZE_RANGE.min) % SIZE_RANGE.step === 0
   const savedSize = (data) => (savedOldSize(data) ? SIZE_RANGE.max : savedInRange(data) ? data : undefined)
-  // An unset color is the page's text color, which Dark Page changes: it is saved as no key, and pasted as an empty string.
+  // An unset color follows the page, which Dark Page changes (the text color, or for the highlight its band's tint): it is saved as no key, and pasted as an empty string.
   const savedColor = (data) => (data === '' ? '' : savedHex(data))
   const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
   const SIDE_CHOICES = [2, 4]

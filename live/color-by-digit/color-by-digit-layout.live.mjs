@@ -1,5 +1,5 @@
 // #304, #333; the profile menu's rows, synced and not, are #354.
-// How it looks is judged by sight in the PR.
+// How it looks is not checked here.
 /* global document */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'

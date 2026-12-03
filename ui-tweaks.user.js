@@ -24,7 +24,7 @@
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
   const VERSION = '0.1.71'
-  // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
+  // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
   const CLASS_PREFIX = 'ui-tweaks-'

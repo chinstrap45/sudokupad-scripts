@@ -29,8 +29,9 @@ const DRAG_BY = [0.5, 0.5]
 const FRAME_MS = 16
 // What a frame's moves may take, with room for a loaded box: four frames' worth, where the script takes about one tenth of one.
 const FRAME_BUDGET_MS = 4 * FRAME_MS
-// Measured on the script: a frame of the drag gives a note at most 2 style writes, and a snap guide 4 when it first shows.
-const WRITES_PER_NOTE_FRAME = MOVES_PER_FRAME
+// The bound on any one element in the notes' layer: as many style writes a frame as it has pointer moves, so writes that fan out per move show here.
+// Measured on the script: a frame of the drag gives a note at most 2, and a snap guide 4 when it first shows.
+const WRITES_PER_ELEMENT_FRAME = MOVES_PER_FRAME
 // A note's place is kept to a hundredth and the rectangle's corner to a tenth of a pixel, so a point can land off the pointer's.
 const POINTER_NEAR_PX = 1
 const near = (got, want) => got.every((v, i) => Math.abs(v - want[i]) <= POINTER_NEAR_PX)
@@ -143,7 +144,7 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
     // A frame's work is a wall-clock time a loaded box can stretch without the script being at fault, so its budget is widened to FRAME_BUDGET_MS, and the typical
     // frame (the median) is held to it: a few slow frames pass, while work added to every pointer move moves them all. The writes are counted besides, which time does not move.
     assert.equal(percentile(busy, 0.5) < FRAME_BUDGET_MS, true, `the median frame of the drag took under ${FRAME_BUDGET_MS} ms: ${summary(busy)}`)
-    assert.equal(await read(() => window.__maxWritesPerFrame) <= WRITES_PER_NOTE_FRAME, true, `each note written at most ${WRITES_PER_NOTE_FRAME} times a frame`)
+    assert.equal(await read(() => window.__maxWritesPerFrame) <= WRITES_PER_ELEMENT_FRAME, true, `each element in the notes' layer written at most ${WRITES_PER_ELEMENT_FRAME} times a frame`)
   })
 
   it('with another tool current, a mouse move over the notes measures no note and shows no hover; with Text Anywhere current it does show', async (t) => {

@@ -25,7 +25,7 @@
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
   const VERSION = '1.32.92'
-  // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
+  // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
   const CLASS_PREFIX = 'pen-tool-extras-'

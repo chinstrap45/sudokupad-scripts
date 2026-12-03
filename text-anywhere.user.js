@@ -21,7 +21,7 @@
   'use strict'
 
   const VERSION = '0.46.105'
-  // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
+  // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
   const TOOL_NAME = 'textanywhere'

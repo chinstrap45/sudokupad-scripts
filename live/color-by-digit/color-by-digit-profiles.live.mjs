@@ -609,7 +609,6 @@ describe('the menu on a touch screen, injected after Start Puzzle', { concurrenc
 
   it('a hold on the button opens the menu and colors nothing', async () => {
     const { x, y } = await buttonPoint(p)
-    await t.undo()
     assert.equal(await settle(t.coloredCount, 0), 0)
     const before = await t.coloursOf()
     await touch(cdp, 'touchStart', x, y)

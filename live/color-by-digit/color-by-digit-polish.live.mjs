@@ -1,4 +1,4 @@
-// Desktop sizes only. How it looks is judged by sight in the PR.
+// Desktop sizes only. How it looks is not checked here.
 /* global document, window, getComputedStyle */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
