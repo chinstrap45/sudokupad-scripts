@@ -271,7 +271,6 @@ test('every script but the frozen handover names ChinStrap as its @author', () =
   }
 })
 
-// The details page text is pinned word for word: "What it adds" says what you can do.
 const items = html => [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1])
 const section = (file, heading) => {
   const m = read(file).match(new RegExp(`<h2>${heading}</h2>\\s*<ul[^>]*>([\\s\\S]*?)</ul>`))

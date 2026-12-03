@@ -11,7 +11,6 @@ const GATE = path.join(ROOT, 'hooks', 'pre-push-main-gate.sh')
 const INSTALL = path.join(ROOT, 'hooks', 'install.sh')
 const ZERO = '0'.repeat(40)
 
-// A throwaway repo with a fake `npm` first on PATH that appends its arguments to npm.log and exits with `npmStatus`.
 let dir, head, bin
 // Git's own variables (GIT_DIR from a hook in a linked worktree) must not steer the throwaway repo's git calls.
 const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))

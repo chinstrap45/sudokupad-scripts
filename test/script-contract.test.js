@@ -11,7 +11,6 @@ const { headerVersion, headerField } = require('../userscript-header.js')
 
 // The startup promises every script makes, checked once for each file `scriptFiles()` lists. Each script's own test file keeps its table of
 // which internal holds back which feature; this file holds what is the same for all of them.
-// Starts the script on that page with `framework` (undefined: no Framework at all) and returns what it warned.
 const startOnPage = (file, framework) => startScript(path.join(__dirname, '..', file), { ...pageStandIn(), Framework: framework }).warnings
 
 // A literal, not tag-pictures.js's RAW, so the headers and RAW are each checked against it rather than against each other.
