@@ -96,6 +96,19 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(errors, [])
   })
 
+  for (const [how, close] of [
+    ['a second click', (page) => page.click('#lm-list-tools-button')],
+    ['Escape', (page) => page.keyboard.press('Escape')],
+    ['a click elsewhere', (page) => page.click('body', { position: { x: 5, y: 5 } })]
+  ]) {
+    it(`${how} closes the menu`, async () => {
+      const { page } = await session(join(dir, `close-${how}`))
+      await openMenu(page)
+      await close(page)
+      assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
+    })
+  }
+
   // Whichever end of the page's links the random number points at, the pick is the one unsolved link: none of the others is in the pool.
   for (const [random, links] of [
     [0, [['bewmiss', 'U1'], ['solved', 'S1'], ['notsolved', 'N1'], ['mine', 'M1']]],
@@ -286,6 +299,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openMenu(page)
     await entry(page, 'Unobserve all solveds').click()
     await page.click('#lm-list-tools-button')
+    assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
     await page.click('#lm-list-tools-button')
     await entry(page, 'Removed 3 solved puzzles').waitFor()
     assert.equal(hits.actions.length, 3)
