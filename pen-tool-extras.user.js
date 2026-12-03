@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.86
+// @version      1.32.87
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.86'
+  const VERSION = '1.32.87'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -2335,10 +2335,10 @@
   // Every edge mark, grid-corner mark and cell circle, cross and dot is drawn here, last in the pen layer: SudokuPad adds a cell's strokes in cell order, so a later
   // cell's line would otherwise cover an earlier cell's mark. The pen layer's opacity then fades marks and lines as one picture.
   const MARKS_LAYER_ID = `${CLASS_PREFIX}marks`
-  // SudokuPad's own edge X values with each edge's midpoint and the values this script adds there, in ADDED_ORDER (lib/pen-marks.js). A click on an edge is always one of these
+  // SudokuPad's own edge X values with the values this script adds on each edge, in ADDED_ORDER (lib/pen-marks.js). A click on an edge is always one of these
   // four. `directions` is the shapes dirA and dirB draw.
   const EDGE_DIRECTIONS = { 3: ['>', '<'], 4: ['^', 'v'], b: ['>', '<'], c: ['^', 'v'] }
-  const EDGES = Object.fromEntries(Object.entries(PEN_EDGE_MARKS).map(([edge, mark]) => [edge, { ...mark, directions: EDGE_DIRECTIONS[edge] }]))
+  const EDGES = Object.fromEntries(Object.entries(PEN_EDGE_MARKS).map(([edge, { added }]) => [edge, { added, directions: EDGE_DIRECTIONS[edge] }]))
   const EDGE_X = Object.keys(EDGES)
   const ADDED_ORDER = ['dirA', 'dirB', 'circle']
   const EDGE_CYCLE = {
@@ -2366,8 +2366,7 @@
     setting: { circle: 'cellCircle', cross: 'cellCross', dot: 'cellDot' },
     values: { circle: '5', cross: '6', dot: 'z' }
   }
-  const CELL_VALUES = CELL_CYCLE.types.map((type) => CELL_CYCLE.values[type])
-  // The two of them SudokuPad's own cell click toggles.
+  // The two SudokuPad's own cell click toggles.
   const STOCK_CELL_VALUES = [CELL_CYCLE.values.circle, CELL_CYCLE.values.cross]
   const CIRCLE = 'o'
   const CIRCLE_RADIUS_PER_HALF_SIZE = 0.83
@@ -2376,12 +2375,13 @@
   const DOT_RADIUS_PER_HALF_SIZE = 0.65
   // A pen stroke has no fill, so the dot is filled in its pen's color by the color character it was stored with, on every page.
   const DOT_FILL_CSS = [...COLOR_CHARS].map(([c, { number }]) => `:root:root .cell-pen.pen-${CELL_CYCLE.values.dot}.pencolor-${c} { fill: var(--puzzle-pencolor-${number}); }`).join('\n')
+  // The shape each added value draws.
   const ADDED_MARKS = new Map([
-    ...Object.entries(EDGES).flatMap(([edge, { added, directions }]) =>
-      ADDED_ORDER.map((type, i) => [added[i], { edge, type, shape: type === 'circle' ? CIRCLE : directions[i] }])),
-    ...Object.entries(CORNER_VALUES).flatMap(([kind, values]) =>
-      CORNER_CYCLE.types.map((type, i) => [values[i], { kind, type, shape: type === 'x' ? 'x' : CIRCLE }])),
-    [CELL_CYCLE.values.dot, { cell: true, type: 'dot', shape: DOT }]
+    ...Object.values(EDGES).flatMap(({ added, directions }) =>
+      ADDED_ORDER.map((type, i) => [added[i], type === 'circle' ? CIRCLE : directions[i]])),
+    ...Object.values(CORNER_VALUES).flatMap((values) =>
+      CORNER_CYCLE.types.map((type, i) => [values[i], type === 'x' ? 'x' : CIRCLE])),
+    [CELL_CYCLE.values.dot, DOT]
   ])
   const GROWING_MARKS = [...EDGE_X, ...ADDED_MARKS.keys()]
   const MARK_VALUES = [...EDGE_X, '5', '6', ...ADDED_MARKS.keys()]
@@ -2394,10 +2394,6 @@
     return decodeFlags(Object.keys(SETTINGS.marks.fallback), { ...underOldNames, ...saved })
   }
 
-  function valueOfType (edge, type) {
-    return type === 'x' ? edge : EDGES[edge].added[ADDED_ORDER.indexOf(type)]
-  }
-
   function stepType (current, settings, cycle) {
     const order = [...cycle.types, 'empty']
     const from = order.indexOf(current)
@@ -2407,16 +2403,17 @@
 
   function planCycleClick (cycle, valueOf, present, settings) {
     if (!cycle.types.some((type) => settings[cycle.setting[type]])) return null
-    const held = cycle.types.filter((type) => present.includes(valueOf(type)))
+    const held = cycle.types.filter((type) => present.includes(valueOf[type]))
     const next = stepType(held.length ? held[0] : 'empty', settings, cycle)
     return {
-      remove: held.map(valueOf),
-      add: next === 'empty' ? null : valueOf(next)
+      remove: held.map((type) => valueOf[type]),
+      add: next === 'empty' ? null : valueOf[next]
     }
   }
 
-  function planClick (edge, present, settings) {
-    return planCycleClick(EDGE_CYCLE, (type) => valueOfType(edge, type), present, settings)
+  // The marks a click at one place steps through: the cell that stores them, every value of theirs, and `plan(present, settings)`, the click's step. `valueOf` maps each type of `cycle` to its pen value.
+  function marksOf (cell, cycle, valueOf) {
+    return { cell, values: Object.values(valueOf), plan: (present, settings) => planCycleClick(cycle, valueOf, present, settings) }
   }
 
   function hitRadiusAt (base, cap, cellPx) {
@@ -2440,14 +2437,12 @@
     return Math.hypot(r - row, c - col) < radius ? { row, col } : null
   }
 
+  // `penCornerPoint` (lib/pen-marks.js) is the inverse.
   function cornerStorage (row, col, rows, cols) {
     if (row >= 1 && col >= 1) return { kind: 'br', row: row - 1, col: col - 1 }
     if (row < rows && col < cols) return { kind: 'tl', row, col }
     return { kind: 'far', row: row === 0 ? 0 : rows - 1, col: row === 0 ? cols - 1 : 0 }
   }
-
-  // The inverse of cornerStorage (lib/pen-marks.js).
-  const cornerPoint = penCornerPoint
 
   // Relative to the point the mark is centred on, `s` being the half-size in SudokuPad's units; 'x' is SudokuPad's own edge X.
   function shapePath (shape, s) {
@@ -2467,21 +2462,11 @@
     }
   }
 
-  function edgeMidpoint (edge, row, col) {
-    const [dr, dc] = EDGES[edge].midpoint
-    return [row + dr, col + dc]
-  }
-
-  function markPoint (mark, row, col, cols) {
-    if (mark.edge) return edgeMidpoint(mark.edge, row, col)
-    if (mark.cell) return [row + 0.5, col + 0.5]
-    return cornerPoint(mark.kind, row, col, cols)
-  }
-
   function addedMark (value, row, col, cols) {
-    const mark = ADDED_MARKS.get(value)
-    if (!mark) return null
-    return { point: markPoint(mark, row, col, cols), shape: mark.shape }
+    const shape = ADDED_MARKS.get(value)
+    if (!shape) return null
+    const point = value === CELL_CYCLE.values.dot ? [row + 0.5, col + 0.5] : penMarkPoint(value, row, col, cols)
+    return { point, shape }
   }
 
   function isEdgeActs (acts) {
@@ -2493,20 +2478,20 @@
     return acts !== null && acts.length >= 2 && acts[0].type === 'select' && acts.slice(1).every((act) => act.type === 'pen' && STOCK_CELL_VALUES.includes(act.arg))
   }
 
-  // What SudokuPad's own click hit, from the actions it queued: an edge or a cell's middle, as the cell that stores its marks, every value of
-  // those marks, and `plan(present, settings)`, the click's step through them. null when it hit neither.
+  // What SudokuPad's own click hit, from the actions it queued: the marks of an edge or of a cell's middle, or null when it hit neither.
   function clickedMarks (acts) {
     if (isEdgeActs(acts)) {
       const edge = acts[1].arg
-      return { cell: acts[0].arg[0], values: ['x', ...ADDED_ORDER].map((type) => valueOfType(edge, type)), plan: (present, settings) => planClick(edge, present, settings) }
+      const added = ADDED_ORDER.map((type, i) => [type, EDGES[edge].added[i]])
+      return marksOf(acts[0].arg[0], EDGE_CYCLE, { x: edge, ...Object.fromEntries(added) })
     }
-    if (isCellActs(acts)) return { cell: acts[0].arg[0], values: CELL_VALUES, plan: (present, settings) => planCycleClick(CELL_CYCLE, (type) => CELL_CYCLE.values[type], present, settings) }
+    if (isCellActs(acts)) return marksOf(acts[0].arg[0], CELL_CYCLE, CELL_CYCLE.values)
     return null
   }
 
   function cornerMarks (kind, cell) {
-    const values = CORNER_VALUES[kind]
-    return { cell, values, plan: (present, settings) => planCycleClick(CORNER_CYCLE, (type) => values[CORNER_CYCLE.types.indexOf(type)], present, settings) }
+    const [x, circle] = CORNER_VALUES[kind]
+    return marksOf(cell, CORNER_CYCLE, { x, circle })
   }
 
   function penValuesOf (cell) {
@@ -2517,7 +2502,7 @@
     return marks.values.some((value) => penValuesOf(marks.cell).includes(value))
   }
 
-  // The marks a click at `point` reaches, for the click and the erase alike: `marks` is clickedMarks's `{ cell, values, plan }`, or null.
+  // The marks a click at `point` reaches, for the click and the erase alike: `marks` is marksOf's `{ cell, values, plan }`, or null.
   // A grid corner within `radius` is checked first, and taken when `takesCorner(marks)` says so: `corner` is then true, and SudokuPad's own click does not run.
   // Otherwise `corner` is false and `queued` is what `stockActs(point)`, SudokuPad's own click there, queued, null when it queued nothing.
   function marksAtPoint (point, { grid, radius, takesCorner, stockActs }) {
@@ -3553,7 +3538,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
 
   // 11. Startup: the test exports, the Framework guard and Framework.getApp()
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, VERSION, READERS, copiedSettings, pastedSettings, SETTINGS, draftWithBox, slider, flag, flags, isPlainObject, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf, readPenColors, presetColorSet, startupPenColors, PRESET_LABELS, parseColor, darkenColor, buildThicknessCss, buildOpacityCss, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH, ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave, MARK_VALUES, MARKS_LAYER_ID, PEN_PAGES, LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, arrowLine, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, normalizeLineMode, LINE_MODES, buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, lackingInternals, FEATURES, markGrowthScale, DASH, normalizeMarkSettings, stepType, edgeMidpoint, addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo, planClick, cornerAt, cornerStorage, cornerPoint, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES, SUDOKUPAD_PEN_COLORS, THICKNESS, OPACITY, FULL_WIDTH_VALUES, HOLD_TO_EDIT_MS, arrowHeads, TRAY_CLASS }
+    module.exports = { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, VERSION, READERS, copiedSettings, pastedSettings, SETTINGS, draftWithBox, slider, flag, flags, isPlainObject, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf, readPenColors, presetColorSet, startupPenColors, PRESET_LABELS, parseColor, darkenColor, buildThicknessCss, buildOpacityCss, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH, ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave, MARK_VALUES, MARKS_LAYER_ID, PEN_PAGES, LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, arrowLine, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, normalizeLineMode, LINE_MODES, buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, lackingInternals, FEATURES, markGrowthScale, DASH, normalizeMarkSettings, stepType, addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES, SUDOKUPAD_PEN_COLORS, THICKNESS, OPACITY, FULL_WIDTH_VALUES, HOLD_TO_EDIT_MS, arrowHeads, TRAY_CLASS }
   }
   // A page with no Framework is not SudokuPad (the match covers other pages of crackingthecryptic.com); a Framework without `getApp` holds every install step off, which the probe reports.
   if (typeof Framework === 'undefined') return
