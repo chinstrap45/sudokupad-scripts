@@ -20,7 +20,7 @@ const FOUR_PROFILES = {
 
 const browser = useBrowser()
 
-// With no mode saved the page starts in Cell; `savedOff` saves the mode Off beside `saved`.
+// With no mode saved the page starts in Cell where `saved` holds profiles or groups, and off where it holds neither; `savedOff` saves the mode Off beside `saved`.
 const openProfiles = (saved, contextOptions = {}) => openSession(browser(), script, { saved, contextOptions })
 const savedOff = (saved) => ({ ...saved, [MODE_STORAGE_KEY]: SAVED_MODE.Off })
 
@@ -62,8 +62,10 @@ describe('profiles on a fresh install, injected after Start Puzzle', { concurren
     await p.keyboard.press('Escape')
   })
 
-  it('a fresh install starts in Cell and colors every given by Low/5/High, as the active profile', async () => {
-    assert.equal(await t.label(), 'Cell')
+  it('a fresh install starts off and colors nothing, and a press colors every given by Low/5/High, as the active profile', async () => {
+    assert.equal(await t.label(), 'Off')
+    assert.deepEqual(await watch(t.coloredCount), [0])
+    await pressTo(p, 'Cell')
     assert.equal(await settle(() => t.wrongCount(PRELOADED_LOW_FIVE_HIGH), 0), 0)
     assert.notEqual(await t.coloredCount(), 0)
   })
@@ -893,9 +895,10 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     const ask = p.locator(`${EDITOR} [data-role=restore-confirm]`)
     const answer = (name) => ask.getByRole('button', { name }).click()
     await openEditorOn(p)
-    await p.locator(modeTick('on')).uncheck()
+    await p.locator(modeTick('on')).check()
+    await p.locator(modeTick('digit')).check()
     await closeDialogWith(p, 'Save', EDITOR)
-    assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE.Off), SAVED_MODE.Off, 'the saved mode is Off before Restore defaults')
+    assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE.Both), SAVED_MODE.Both, 'the saved mode is Both before Restore defaults')
     await openEditorOn(p)
     await dialogButton(p, 'Restore defaults').click()
     assert.match(await ask.innerText(), /own profiles/)
@@ -905,7 +908,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await answer('Restore defaults')
     assert.deepEqual(await t.rowNames(), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
     assert.equal(await t.selectedRow(), 0)
-    assert.deepEqual(await modeTicksOn(p), { on: true, cell: true, digit: false }, 'the draft holds the default mode')
+    assert.deepEqual(await modeTicksOn(p), { on: false, cell: true, digit: false }, 'the draft holds the default mode')
     const savedMode = await savedModeOn(p)
     await closeDialogWith(p, 'Cancel', EDITOR)
     assert.deepEqual(await t.names(), before, 'Restore defaults saves nothing by itself')
@@ -914,7 +917,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await dialogButton(p, 'Restore defaults').click()
     await answer('Restore defaults')
     await closeDialogWith(p, 'Save', EDITOR)
-    assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE.Cell), SAVED_MODE.Cell, 'Save writes the default mode')
+    assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE.Off), SAVED_MODE.Off, 'Save writes the default mode')
     assert.deepEqual(await settle(t.names, ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit']), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
     await openEditorOn(p)
     await dialogButton(p, 'Restore defaults').click()

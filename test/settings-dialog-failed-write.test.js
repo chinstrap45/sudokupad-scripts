@@ -2,6 +2,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { loadLib } = require('./load-lib.js')
+const { SETTINGS_DIALOG_MODULES } = require('./settings-dialog-modules.js')
+const { fakeClaimDocument, fakePress } = require('./fake-press.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 
 // SudokuPad's saved data, as the guard's store reads it by name, holding `saved`; `failOn` is a key whose write throws. A key with nothing
@@ -15,7 +17,7 @@ const framework = (saved, failOn) => ({
   removeData: (key) => { delete saved[key] }
 })
 const Framework = {}
-const lib = loadLib(['plain', 'sudokupad', 'write-style', 'press-end', 'settings-dialog'], ['createGuard', 'snapshotStore', 'showSettingsDialog', 'SUDOKUPAD_PURPLE'], { Framework })
+const lib = loadLib(SETTINGS_DIALOG_MODULES, ['createGuard', 'snapshotStore', 'showSettingsDialog', 'SUDOKUPAD_PURPLE'], { Framework, document: fakeClaimDocument() })
 
 // SudokuPad's dialog as the settings dialog sees it: `showDialog` keeps the buttons, and the dialog holds the status line and the
 // title row's click listener. `save()` presses Save, and `paste()` presses Paste settings.
@@ -34,7 +36,7 @@ const fakeSudokuPad = () => {
   const win = { addEventListener () {}, removeEventListener () {}, get navigator () { return globalThis.navigator } }
   const dialogs = { showDialog: (config) => { options = config.parts.find((part) => part.tag === 'options').options }, closeDialog () {} }
   const press = (act) => Promise.all(clicks.map((fn) => fn({ target: { closest: () => ({ dataset: { act } }) }, preventDefault () {}, stopPropagation () {} })))
-  return { status, doc, win, dialogs, save: () => options[0].handler(), paste: () => press('paste-settings') }
+  return { status, doc, win, dialogs, save: () => options[0].handler(fakePress()), paste: () => press('paste-settings') }
 }
 
 const withClipboard = async (text, run) => {
