@@ -39,8 +39,8 @@
   // The mode word saved before the ticks, and auto mode's on/off saved before that: read only to choose the starting mode when no mode is saved.
   const MODE_WORD_KEY = 'ColorByDigit_mode'
   const AUTO_KEY = 'ColorByDigit_auto'
-  const DEFAULT_MODE = { on: true, cell: true, digit: false }
-  const MODE_FROM_WORD = { cell: DEFAULT_MODE, digit: { on: true, cell: false, digit: true }, both: { on: true, cell: true, digit: true }, off: { on: false, cell: true, digit: false } }
+  const DEFAULT_MODE = { on: false, cell: true, digit: false }
+  const MODE_FROM_WORD = { cell: { on: true, cell: true, digit: false }, digit: { on: true, cell: false, digit: true }, both: { on: true, cell: true, digit: true }, off: { on: false, cell: true, digit: false } }
   const MODE_NAMES = { cell: 'Cell', digit: 'Digit', both: 'Both', off: 'Off' }
   // Each key is set once its preloads have been offered to an install that already had profiles, so deleting one keeps it deleted.
   const ADDED_PRELOADS = [
@@ -118,12 +118,13 @@
     return { on: data.on, cell: data.cell, digit: data.digit }
   }
   const modeFromAuto = (auto) => (typeof auto === 'boolean' ? (auto ? 'cell' : 'off') : undefined)
-  // The old mode word, else auto mode's on/off, else nothing saved. Digit colors saved off (the Digit pulldown's None) showed Digit as Off and Both as Cell,
+  // The old mode word, else auto mode's on/off. With neither, an install with saved profiles or groups stays on with Cell, and one without takes the default. Digit colors saved off (the Digit pulldown's None) showed Digit as Off and Both as Cell,
   // so they untick Digit and tick Cell in its place, and the board looks as it did.
-  function startingMode (saved, savedWord, savedAuto, usedDigitColors = true) {
+  function startingMode (saved, savedWord, savedAuto, { usedDigitColors = true, hasProfilesOrGroups = false } = {}) {
     const mode = savedMode(saved)
     if (mode) return mode
-    const word = (typeof savedWord === 'string' && Object.hasOwn(MODE_FROM_WORD, savedWord) ? savedWord : modeFromAuto(savedAuto)) ?? 'cell'
+    const word = (typeof savedWord === 'string' && Object.hasOwn(MODE_FROM_WORD, savedWord) ? savedWord : modeFromAuto(savedAuto)) ?? (hasProfilesOrGroups ? 'cell' : undefined)
+    if (word === undefined) return { ...DEFAULT_MODE }
     if (usedDigitColors) return { ...MODE_FROM_WORD[word] }
     return { ...MODE_FROM_WORD[{ digit: 'off', both: 'cell' }[word] ?? word] }
   }
@@ -419,7 +420,7 @@
     const hasWord = Object.hasOwn(data, MODE_WORD_KEY) || Object.hasOwn(data, AUTO_KEY)
     if (Object.hasOwn(data, MODE_KEY) || (!hasWord && used)) return data
     const word = Object.hasOwn(data, MODE_WORD_KEY) ? data[MODE_WORD_KEY] : hasWord ? modeFromAuto(data[AUTO_KEY]) : modeWord(current)
-    const upgraded = { ...data, [MODE_KEY]: typeof word === 'string' && Object.hasOwn(MODE_FROM_WORD, word) ? startingMode(null, word, null, used) : word }
+    const upgraded = { ...data, [MODE_KEY]: typeof word === 'string' && Object.hasOwn(MODE_FROM_WORD, word) ? startingMode(null, word, null, { usedDigitColors: used }) : word }
     if (!used) upgraded[PROFILES_KEY] = { ...data[PROFILES_KEY], digitActive: undefined }
     return upgraded
   }
@@ -428,7 +429,8 @@
     return isEnvelope(raw) ? raw.data : raw
   }
   const savesOldMode = (store) => store.getData(MODE_WORD_KEY) != null || store.getData(AUTO_KEY) != null || !usedDigitColors(storedProfilesData(store))
-  const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), usedDigitColors(storedProfilesData(store)))
+  const hasSavedProfilesOrGroups = (store) => store.getData(PROFILES_KEY) != null || store.getData(LEGACY_GROUPS_KEY) != null
+  const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), { usedDigitColors: usedDigitColors(storedProfilesData(store)), hasProfilesOrGroups: hasSavedProfilesOrGroups(store) })
   const withLegacyMode = (store) => ({ getData: (key) => (key === MODE_KEY ? storedMode(store) : store.getData(key)) })
   // An added-preload mark is copied only when set: an unset one copied as false would let a paste remove the target's mark, and addPreloadsOnce would add back preload
   // profiles the user deleted.
@@ -2615,7 +2617,11 @@
   const savedData = guard.storeFor(storage)
   const dialogs = guard.dialogsFor(editor)
 
-  const saveState = (state) => saveEnveloped(savedData, PROFILES_KEY, state)
+  // Saved profiles with no usable saved mode read as on, so a save of the profiles first saves the mode in force where none is usable.
+  function saveState (state) {
+    if (savedMode(savedData.getData(MODE_KEY)) === undefined) savedData.setData(MODE_KEY, mode)
+    saveEnveloped(savedData, PROFILES_KEY, state)
+  }
   const loadState = () => stateFromStored(savedData)
 
   function addPreloadsOnce () {
@@ -3380,7 +3386,7 @@
     addSettingsEntry(dialogs, editor, { name: 'colorbydigit', content: SCRIPT_NAME, open: () => openDialog(app) })
     // The mode word and digit colors saved before the ticks are read this once and never written again: the mode they give goes under its own key,
     // and digit colors saved off take the digit profile back to Same as cell, as the Digit pulldown's None showed it. Before the preloads,
-    // whose save would drop the digit colors' flag unread. An install with nothing old saved stores no mode until the user changes it.
+    // whose save would drop the digit colors' flag unread. An install with nothing old saved stores no mode at load: a change of mode, or a save of the profiles, stores it.
     mode = storedMode(savedData)
     if (savedMode(savedData.getData(MODE_KEY)) === undefined && savesOldMode(savedData)) {
       savedData.setData(MODE_KEY, mode)
