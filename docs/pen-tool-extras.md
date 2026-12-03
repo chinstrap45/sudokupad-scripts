@@ -250,7 +250,7 @@ choice.
 
 ## Restore defaults
 
-The dialog's Restore defaults picks the Darker page 1 preset, or SudokuPad colors when the color tool has no page 1 to read. It also sets the dialog's Thickness, Opacity, Dash length (3) and Arrow spacing (5) sliders, the Slider in panel and line style boxes, the White outlines box (on), the Outline width slider (1) and the Right click erase box (on) back to their defaults. It leaves the mark boxes as they are. All of it waits for Save, and Cancel leaves what was in force.
+The dialog's Restore defaults picks the Darker page 1 preset, or SudokuPad colors when the color tool has no page 1 to read. It also sets the dialog's Thickness, Opacity, Dash length (3) and Arrow spacing (5) sliders, the Slider in panel and line style boxes, the White outlines box (on), the Outline width slider (1) and the Right click erase box (on) back to their defaults, and ticks all eight mark boxes. All of it waits for Save, and Cancel leaves what was in force.
 
 ## If SudokuPad changes
 

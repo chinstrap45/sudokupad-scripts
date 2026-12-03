@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.88
+// @version      1.32.89
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.88'
+  const VERSION = '1.32.89'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -3459,8 +3459,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       return Boolean(picked)
     }
     const restoreDefaults = () => {
-      // The sliders and boxes are drafts like the colors: Cancel leaves what is in force. Restore defaults leaves the mark boxes (the edge, corner and cell cycles) as they are, and a live test holds it there.
-      draft = { ...settingDefaults(), marks: draft.marks }
+      // The sliders and boxes, the mark boxes too, are drafts like the colors: Cancel leaves what is in force.
+      draft = settingDefaults()
       if (!pickPreset(presets[0])) pickPreset(SUDOKUPAD_PRESET)
     }
     box = showSettingsDialog(dialogs, {
