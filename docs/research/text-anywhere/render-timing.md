@@ -18,4 +18,4 @@ grew with every move the mouse sent (each one redrew all 30 notes) and is now on
 Windows browser and mouse, which this run does not reproduce: a check there is still owed.
 
 Text crispness at a fractional board scale (0.953, viewport 1037x811), the on-board notes drawn under the board's transform after
-#426: `render-crisp-0.21.2.png` (before) and `render-crisp-0.21.3.png` (after) show the same sharpness.
+#426: [render-crisp-0.21.2.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/text-anywhere/render-crisp-0.21.2.png) (before) and [render-crisp-0.21.3.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/text-anywhere/render-crisp-0.21.3.png) (after) show the same sharpness.

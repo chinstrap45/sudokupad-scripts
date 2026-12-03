@@ -11,5 +11,5 @@ Found 2026-11-26 from the nightly fuzz failure of seed 1693052955 (replay: `npm 
   (`live/fuzz/fuzz.mjs`) does the same, at the page's corner.
 - Not a script's doing: the failing list's scripts only changed settings and drew; the board held the solution (both free cells
   of the nearly solved 9x9 filled).
-- The page at the 30 s timeout: `docs/research/sudokupad-already-solved-dialog.png`.
+- The page at the 30 s timeout: [sudokupad-already-solved-dialog.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/sudokupad-already-solved-dialog.png).
 - Regression test: the `#1212` case of `live/fuzz/fuzz.smoke.mjs`.

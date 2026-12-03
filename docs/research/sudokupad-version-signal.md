@@ -19,7 +19,7 @@ Both sides are read by the first `?v=<digits and dots>` in the document (`pageVe
 
 - The homepage `https://sudokupad.app/` carries no `?v=` at all: it is a different document (a puzzle list, 29 KB, with
   `cache-control: max-age=600`). Only a puzzle URL carries the version.
-- The settings dialog shows a version too (`settings-versions.png`), but reading it needs a browser.
+- The settings dialog shows a version too ([settings-versions.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/settings-versions.png)), but reading it needs a browser.
 
 ## Limits
 
