@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.74
+// @version      0.7.75
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.74'
+  const VERSION = '0.7.75'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -662,6 +662,32 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:write-style>
+  // <lib:press-claim>
+  // Generated from lib/press-claim.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // A layer that takes the next press off the grid (a menu a press only closes, edit mode) holds this marker on `<html>` while it is open.
+  // The value counts the holders, so two open layers do not clear each other's marker, and it lives on the page so every script's copy of this module shares it.
+  // A listener that would act on that press stands down while the marker is present, whatever its value.
+  const PRESS_CLAIM_ATTRIBUTE = 'data-sudokupad-scripts-press-claimed'
+
+  const pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0
+
+  const pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null
+
+  function claimPress () {
+    document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, pressClaimCount() + 1)
+    let held = true
+    return () => {
+      if (!held) return
+      held = false
+      const left = pressClaimCount() - 1
+      if (left > 0) document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, left)
+      else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE)
+    }
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:press-claim>
+
   // <lib:press-end>
   // Generated from lib/press-end.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -696,7 +722,7 @@
   // Generated from lib/settings-dialog.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // A script that copies in panel as well has a second `global` naming SUDOKUPAD_PURPLE, which the linter calls a redeclaration.
-  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, RELEASE_EVENTS, dropUntilPressEnds */ // eslint-disable-line no-redeclare
+  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, RELEASE_EVENTS, dropUntilPressEnds, claimPress */ // eslint-disable-line no-redeclare
   const SETTINGS_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
@@ -764,13 +790,47 @@
     }
   }
 
+  // SudokuPad's own double click: `App.DoubleInputTimeout` and `App.DoubleInputDistance`.
+  const DOUBLE_PRESS_MS = 500
+  const DOUBLE_PRESS_PX = 6
+
+  // The first press of a double click takes the dialog away, so the second would land on the board, or on the dialog that opened in its place. It is dropped, its click included.
+  // Scripts whose window listeners run before this one stand down for the claim, which ends once the pointer moves away: the next press is then no double click.
+  function dropSecondPress (first, win = window) {
+    const releaseClaim = claimPress()
+    const near = (event) => Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) < DOUBLE_PRESS_PX
+    const stop = () => {
+      clearTimeout(timer)
+      releaseClaim()
+      win.removeEventListener('pointermove', onMove, true)
+      win.removeEventListener('pointerdown', onPress, true)
+    }
+    const onMove = (event) => { if (!near(event)) stop() }
+    const onPress = (event) => {
+      stop()
+      if (!near(event)) return
+      // A prevented `pointerdown` stops the press's `mousedown` and `mouseup`, but not its `click`.
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      dropUntilPressEnds([...RELEASE_EVENTS, 'click', 'dblclick'], win)
+    }
+    const timer = setTimeout(stop, DOUBLE_PRESS_MS)
+    win.addEventListener('pointermove', onMove, true)
+    win.addEventListener('pointerdown', onPress, true)
+  }
+
+  function dropRestOfPress (press, win) {
+    dropUntilPressEnds(RELEASE_EVENTS, win)
+    dropSecondPress(press, win)
+  }
+
   // SudokuPad runs a dialog button's handler on the press and removes the dialog at once, so the release lands on the grid and the pen tool takes it for a click on the cell under the button.
   // Its closeDialog also puts the board's `mousedown` listener back on the window while `event`, the press, is still on its way there. The board would take it for a press of its own and, with the
   // release dropped, for a long one, which selects every cell with the digit under the pointer. SudokuPad's own buttons stop their press the same way.
   function closeDialogKeepingGrid (framework, event, win = window) {
     event.stopPropagation()
     framework.closeDialog()
-    dropUntilPressEnds(RELEASE_EVENTS, win)
+    dropRestOfPress(event, win)
   }
 
   // SudokuPad also closes a dialog on a press on its overlay, which covers the page. The grid never saw that press, so the release would mark the cell of the pointer's last position on the grid.
@@ -778,7 +838,7 @@
   // SudokuPad's `.dialog-overlay` class is the one hook: if SudokuPad renames it the catch quietly does nothing, and the live test (live/dialog-overlay-press.live.mjs) is what shows it.
   function dropOverlayPressRelease (dialog, win = window) {
     const overlay = dialog.closest?.('.dialog-overlay')
-    if (overlay) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) dropUntilPressEnds(RELEASE_EVENTS, win) })
+    if (overlay) overlay.addEventListener('pointerdown', (event) => { if (event.target === overlay) dropRestOfPress(event, win) })
   }
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.

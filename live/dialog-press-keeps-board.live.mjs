@@ -6,10 +6,10 @@ import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { boardState, pickTool, selectCell } from './board.mjs'
 import { cellOutsideDialog, OFF_DIALOG } from './dialog-point.mjs'
-import { middleOf } from './input.mjs'
+import { middleOf, restingMiddle } from './input.mjs'
 import { penEntries } from './pen.mjs'
 import { loadInPlace, puzzleData, puzzleIdFor } from './puzzles.mjs'
-import { settingsScript, SETTINGS_SCRIPTS } from './scripts.mjs'
+import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, GRID_LABELS_MENU, scriptRecord, SETTINGS_SCRIPTS } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 import { animationsDone, dialogButton, openSettings } from './settings.mjs'
 import { settle } from './settle.mjs'
@@ -34,6 +34,15 @@ const PRESSES = {
   }
 }
 
+const openMenuOf = (button) => (p) => p.click(button, { button: 'right' })
+// The ways into a dialog other than its settings entry. None lies over the board, so Cancel, which does, is pressed with the same tool current.
+const OPENERS = {
+  'pen-tool-extras.user.js': { what: 'settings button, in the pen tool', prepare: (p) => pickTool(p, 'pen'), button: '.pen-tool-extras-settings' },
+  'text-anywhere.user.js': { what: 'settings button, in the text tool', prepare: (p) => pickTool(p, 'textanywhere'), button: '.text-anywhere-settings' },
+  'color-by-digit.user.js': { what: 'menu row', prepare: openMenuOf(COLOR_BY_DIGIT_BUTTON), button: '#color-by-digit-menu [data-act="edit"]' },
+  'adjustable-grid-labels.user.js': { what: 'menu row', prepare: openMenuOf(GRID_LABELS_BUTTON), button: `${GRID_LABELS_MENU} .adjustable-grid-labels-more` }
+}
+
 const browser = useBrowser()
 
 const selection = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => `r${c.row + 1}c${c.col + 1}`).join(' '))
@@ -49,7 +58,8 @@ async function openFilled (file) {
     afterStart: async (p) => { await loadInPlace(p, undefined, { source: await puzzleIdFor(p, puzzleData({ id: 'live-dialog-press' })) }) }
   })
   const { p } = opened
-  await p.locator('#control-normal').waitFor({ state: 'visible' })
+  await scriptRecord(file).ready(p)
+  await p.click('#control-normal')
   return opened
 }
 
@@ -139,9 +149,29 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
       })
     }
 
+    const opener = OPENERS[file]
+    if (opener) {
+      describe(`its own ${opener.what}`, () => {
+        for (const name of ['a 90 ms press', 'a 700 ms press', 'a double click']) {
+          it(`${name} on it leaves the board and the selection, and so does one on Cancel`, async () => {
+            await opener.prepare(p)
+            const at = await restingMiddle(p.locator(opener.button))
+            await pressLeavesBoard(p, at, PRESSES[name])
+            // The second press of a double click here lands on the overlay of the dialog the first one opened, which closes it.
+            if (await p.locator('.dialog').count() === 0) await open(p)
+            const cancel = middleOf(await dialogButton(p, 'Cancel').boundingBox())
+            await onDigit(p, cancel)
+            await pressLeavesBoard(p, cancel, PRESSES[name])
+            assert.equal(await p.locator('.dialog').count(), 0, 'the dialog is closed')
+            await p.click('#control-normal')
+            await typeLandsInTheEmptyCell(p)
+          })
+        }
+      })
+    }
+
     it('no uncaught page errors', () => {
       assert.deepEqual(errors, [])
     })
   })
 }
-void pickTool; void settingsScript
