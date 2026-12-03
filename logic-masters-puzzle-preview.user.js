@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.3.5
-// @description  Show puzzle preview images inline on Logic Masters portal pages, cached between visits
+// @version      1.3.7
+// @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
 // @exclude      https://logic-masters.de/Raetselportal/Raetsel/*
 // @exclude      https://logic-masters.de/Raetselportal/Statistik/uebersicht.php*
 // @grant        none
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
+// @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js
 // ==/UserScript==
@@ -32,6 +34,71 @@
   const REQUEST_GAP_MS = 200 // from the end of one network request to the start of the next
   const LINKS = 'a[href*="zeigen.php"]' // candidates: the portal's menu has more links that match, and isPuzzleLink sorts them out
   const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would hold the queue and leave its box at Loading...
+
+  // ---- the request queue: one request at a time, a gap after each, and a pause when the server answers busy ----
+  // LMD answers 503 or 429 when it is loaded or throttling. That lookup alone fails, nothing is asked for BUSY_PAUSE_MS,
+  // and it is not saved, so a later visit tries again. After MAX_BUSY_IN_A_ROW busy answers in a row the page asks no more.
+  const BUSY_PAUSE_MS = 30 * 1000
+  const MAX_BUSY_IN_A_ROW = 3
+  class BusyError extends Error {}
+
+  // The lookup with the lowest rank goes next; a lower rank is nearer the screen, then earlier in the page.
+  function takeNext (waiting) {
+    let best = 0
+    waiting.forEach((entry, i) => { if (entry.rank < waiting[best].rank) best = i })
+    return waiting.splice(best, 1)[0]
+  }
+
+  async function runQueue (queue, sleep) {
+    queue.running = true
+    await sleep(REQUEST_GAP_MS) // cache reads of a page's links finish within this, so the nearest links are queued before the first request
+    while (queue.waiting.length > 0) {
+      const { job, resolve, reject } = takeNext(queue.waiting)
+      let busy = false
+      try {
+        const response = await job()
+        busy = response.status === 503 || response.status === 429
+        if (busy) reject(new BusyError('server busy'))
+        else resolve(response)
+      } catch (error) {
+        reject(error)
+      }
+      queue.busyInARow = busy ? queue.busyInARow + 1 : 0
+      if (queue.busyInARow >= MAX_BUSY_IN_A_ROW) {
+        queue.stopped = true
+        for (const entry of queue.waiting.splice(0)) entry.reject(new BusyError('server busy, stopped'))
+      }
+      await sleep(busy ? BUSY_PAUSE_MS : REQUEST_GAP_MS)
+    }
+    queue.running = false
+  }
+
+  // ---- freshness ----
+  async function currentAddress (saved, lookUp, save) {
+    const ttl = saved && saved.src ? PAGE_TTL : MISS_TTL
+    if (saved && Date.now() - saved.checked < ttl) return saved.src
+    try {
+      const src = await lookUp()
+      await save({ src, checked: Date.now() })
+      return src
+    } catch (error) {
+      // Offline, busy or an error: use what was saved. With nothing saved the error stands and nothing is saved, so a later visit tries again.
+      if (saved) return saved.src
+      throw error
+    }
+  }
+
+  // ---- pruning ----
+  // `entries` are [image address, time last used] pairs.
+  function imagesToDrop (entries, limit) {
+    const oldestFirst = [...entries].sort((a, b) => a[1] - b[1])
+    return oldestFirst.slice(0, Math.max(0, entries.length - limit)).map(([key]) => key)
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { runQueue, currentAddress, imagesToDrop }
+  }
+  if (typeof document === 'undefined') return
 
   // ---- storage ----
   const dbReady = new Promise((resolve) => {
@@ -83,60 +150,19 @@
         cursor.continue()
         return
       }
-      if (entries.length <= MAX_IMAGES) return
-      entries.sort((a, b) => a[1] - b[1])
-      for (const [key] of entries.slice(0, entries.length - MAX_IMAGES)) store.delete(key)
+      for (const key of imagesToDrop(entries, MAX_IMAGES)) store.delete(key)
     }
   }
 
-  // ---- network: one request at a time, a gap after each, and a pause when the server answers busy ----
-  // LMD answers 503 or 429 when it is loaded or throttling. That lookup alone fails, nothing is asked for BUSY_PAUSE_MS,
-  // and it is not saved, so a later visit tries again. After MAX_BUSY_IN_A_ROW busy answers in a row the page asks no more.
-  const BUSY_PAUSE_MS = 30 * 1000
-  const MAX_BUSY_IN_A_ROW = 3
-  class BusyError extends Error {}
+  // ---- network ----
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-  const waiting = []
-  let running = false
-  let busyInARow = 0
-  let stopped = false
-
-  // The lookup with the lowest rank goes next; a lower rank is nearer the screen, then earlier in the page.
-  function takeNext () {
-    let best = 0
-    waiting.forEach((entry, i) => { if (entry.rank < waiting[best].rank) best = i })
-    return waiting.splice(best, 1)[0]
-  }
-
-  async function runQueue () {
-    running = true
-    await sleep(REQUEST_GAP_MS) // cache reads of a page's links finish within this, so the nearest links are queued before the first request
-    while (waiting.length > 0) {
-      const { job, resolve, reject } = takeNext()
-      let busy = false
-      try {
-        const response = await job()
-        busy = response.status === 503 || response.status === 429
-        if (busy) reject(new BusyError('server busy'))
-        else resolve(response)
-      } catch (error) {
-        reject(error)
-      }
-      busyInARow = busy ? busyInARow + 1 : 0
-      if (busyInARow >= MAX_BUSY_IN_A_ROW) {
-        stopped = true
-        for (const entry of waiting.splice(0)) entry.reject(new BusyError('server busy, stopped'))
-      }
-      await sleep(busy ? BUSY_PAUSE_MS : REQUEST_GAP_MS)
-    }
-    running = false
-  }
+  const queue = { waiting: [], running: false, busyInARow: 0, stopped: false }
 
   function politely (job, rank) {
     return new Promise((resolve, reject) => {
-      if (stopped) return reject(new BusyError('server busy, stopped'))
-      waiting.push({ job, rank, resolve, reject })
-      if (!running) runQueue()
+      if (queue.stopped) return reject(new BusyError('server busy, stopped'))
+      queue.waiting.push({ job, rank, resolve, reject })
+      if (!queue.running) runQueue(queue, sleep)
     })
   }
 
@@ -157,20 +183,11 @@
   }
 
   function imageAddressFor (pageUrl, rank) {
-    return once('page:' + pageUrl, async () => {
-      const saved = await dbGet('pages', pageUrl)
-      const ttl = saved && saved.src ? PAGE_TTL : MISS_TTL
-      if (saved && Date.now() - saved.checked < ttl) return saved.src
-      try {
-        const src = await fetchImageAddress(pageUrl, rank)
-        await dbPut('pages', pageUrl, { src, checked: Date.now() })
-        return src
-      } catch (error) {
-        // Offline, busy or an error: use what was saved. With nothing saved the error stands and nothing is saved, so a later visit tries again.
-        if (saved) return saved.src
-        throw error
-      }
-    })
+    return once('page:' + pageUrl, async () => currentAddress(
+      await dbGet('pages', pageUrl),
+      () => fetchImageAddress(pageUrl, rank),
+      (entry) => dbPut('pages', pageUrl, entry)
+    ))
   }
 
   // An object URL for the image, from the cache when it is there.
@@ -190,11 +207,6 @@
   }
 
   // ---- the preview box ----
-  function showFailure (label, text) {
-    label.textContent = text
-    label.style.color = '#999'
-  }
-
   function insertPreview (link) {
     const parent = link.parentElement
     if (!parent || parent.querySelector('.puzzle-preview')) return null
@@ -209,9 +221,13 @@
 
     const img = document.createElement('img')
     img.decoding = 'async'
+    img.alt = '' // until it loads, the label says what there is to say
     img.style.cssText = 'max-width: 100px; height: auto; display: block; border-radius: 2px;'
-    img.onload = () => label.remove()
-    img.onerror = () => showFailure(label, 'No preview')
+    img.onload = () => {
+      img.alt = `Preview of ${link.textContent.trim()}` // only once loaded: Chromium draws the alt text of a picture that has not
+      label.remove()
+    }
+    img.onerror = () => { label.textContent = 'No preview' }
 
     box.append(label, img)
     parent.insertBefore(box, parent.firstChild)
@@ -230,7 +246,7 @@
       preview.img.src = await imageUrlFor(src, rank)
     } catch (error) {
       // No direct load of the address: it would skip the queue, the gap and the pause after a 503, and ask the busy server again.
-      showFailure(preview.label, error instanceof BusyError ? 'Busy, try later' : 'No preview')
+      preview.label.textContent = error instanceof BusyError ? 'Busy, try later' : 'No preview'
     }
   }
 

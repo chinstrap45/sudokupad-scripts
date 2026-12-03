@@ -81,6 +81,8 @@ async function session (profile, { overviews = {}, answers = {}, random = null, 
 
 const openMenu = async (page) => { await page.click('#lm-list-tools-button'); await page.waitForSelector('#lm-list-tools-menu button') }
 const entry = (page, text) => page.locator('#lm-list-tools-menu button', { hasText: text })
+// The page's own handler, which keeps the event from any listener further up.
+const stopAtBody = (page, type) => page.evaluate((type) => document.body.addEventListener(type, (event) => event.stopPropagation()), type)
 const currentId = (page) => new URL(page.url()).searchParams.get('id')
 
 describe('Logic Masters List Tools', { timeout: 120000 }, () => {
@@ -95,6 +97,25 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(await page.$$eval('#lm-list-tools-menu button', (buttons) => buttons.map((b) => b.textContent)), ['Observation list', 'Unobserve all solveds'])
     assert.deepEqual(errors, [])
   })
+
+  for (const [how, close] of [
+    ['a second click', (page) => page.click('#lm-list-tools-button')],
+    ['Escape', (page) => page.keyboard.press('Escape')],
+    ['a click elsewhere', (page) => page.click('body', { position: { x: 5, y: 5 } })],
+    ['a click on the empty strip beside the button', async (page) => {
+      const { x, y, height } = await page.locator('#lm-list-tools-button').boundingBox()
+      await page.mouse.click(x - 10, y + height / 2)
+    }],
+    ['Escape, on a page that stops the key,', async (page) => { await stopAtBody(page, 'keydown'); await page.keyboard.press('Escape') }],
+    ['a click elsewhere, on a page that stops the click,', async (page) => { await stopAtBody(page, 'click'); await page.click('body', { position: { x: 5, y: 5 } }) }]
+  ]) {
+    it(`${how} closes the menu`, async () => {
+      const { page } = await session(join(dir, `close-${how}`))
+      await openMenu(page)
+      await close(page)
+      assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
+    })
+  }
 
   // Whichever end of the page's links the random number points at, the pick is the one unsolved link: none of the others is in the pool.
   for (const [random, links] of [
@@ -286,6 +307,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openMenu(page)
     await entry(page, 'Unobserve all solveds').click()
     await page.click('#lm-list-tools-button')
+    assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
     await page.click('#lm-list-tools-button')
     await entry(page, 'Removed 3 solved puzzles').waitFor()
     assert.equal(hits.actions.length, 3)

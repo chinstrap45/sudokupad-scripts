@@ -208,7 +208,7 @@ const WARNINGS = {
   [DRAW]: DETAILS_WARNING,
   [CBD]: DETAILS_WARNING,
   [LABELS]: DETAILS_WARNING,
-  [DEV]: "These scripts are in development: they can break at any time, change without notice, and are made for testing, so install one only to try it. They aren't made or supported by SudokuPad."
+  [DEV]: "These scripts are in development: they can break at any time, change without notice, and are made for testing, so install one only to try it. They aren't made or supported by SudokuPad or Logic Masters."
 }
 
 for (const [name, text] of Object.entries(WARNINGS)) {
