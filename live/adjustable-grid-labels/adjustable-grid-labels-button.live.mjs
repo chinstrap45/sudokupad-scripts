@@ -158,7 +158,7 @@ describe('Adjustable Grid Labels with a failing button', () => {
 
   it('a throw while the button shows the labels\' state takes the button away, and the labels still draw', async () => {
     // Thrown past the early return, so the button is in the row by then.
-    const shown = 'const showButtonState = () => {\n    const element = document.querySelector(BUTTON)\n    if (!element) return'
+    const shown = 'const showButtonState = () => {\n    const element = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))\n    if (!element) return'
     const { context, p, errors, oneSkip } = await withPlant(browser(), planted(shown, 'throw new Error(\'planted\')'), skip)
     try {
       await oneSkip()

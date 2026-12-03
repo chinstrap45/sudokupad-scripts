@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.72
+// @version      0.1.73
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.72'
+  const VERSION = '0.1.73'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -107,7 +107,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -181,16 +184,26 @@
   ]
   const DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS)
 
+  /** @param {Store} store */
   const readOptions = (store) => readTable(OPTION_ROWS, store)
 
   // An option at its default leaves no key, so a default that changes later reaches everyone who never chose another.
+  /**
+   * @param {Store} store
+   * @param {Record<string, unknown>} options
+   */
   const saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options)
 
   const READERS = pasteReaders(OPTION_ROWS)
 
+  /** @param {Store} store */
   const copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store))
 
   // What a paste leaves in force: the options now saved, with only the pasted ones changed, so a box ticked in the dialog and not saved is not saved by it.
+  /**
+   * @param {Record<string, unknown>} current
+   * @param {Record<string, unknown>} values
+   */
   const pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values)
 
   // <lib:bottom-row>
@@ -227,10 +240,15 @@
   const TAB_KEY = 'Tab'
 
   // SudokuPad's toggle handler also stops Tab's default, so focus stays on the puzzle; keep that.
+  /** @param {Event} event */
   function ignoreKey (event) {
     event.preventDefault()
   }
 
+  /**
+   * @param {any} handlers
+   * @param {any} inert
+   */
   function withInertTab (handlers, inert) {
     if (!Array.isArray(handlers)) return null
     const toggle = handlers.find((entry) => entry.key === TOGGLE_KEY)
@@ -242,6 +260,10 @@
 
   // SudokuPad's keydown handler returns early on an auto-repeat, so the swapped Tab entry never sees a held Tab. A repeated Tab is stopped
   // here instead, so a dialog keeps its normal Tab.
+  /**
+   * @param {{ key: string, repeat?: boolean }} event
+   * @param {{ toolOn: boolean, dialogOpen: boolean }} state
+   */
   function isHeldTabToStop (event, { toolOn, dialogOpen }) {
     return event.key === TAB_KEY && event.repeat === true && toolOn && !dialogOpen
   }
@@ -271,11 +293,17 @@
   const WHEEL_PAUSE_MS = 400
 
   // Shift+wheel arrives as a sideways scroll (`deltaY` 0, `deltaX` set), so with Shift the delta is whichever one is set; a sideways swipe without Shift is no step.
+  /** @param {{ deltaX?: number, deltaY: number, deltaMode?: number, shiftKey?: boolean }} event */
   function wheelDelta (event) {
     const delta = event.deltaY || (event.shiftKey ? event.deltaX : 0)
     return event.deltaMode === 1 ? delta * WHEEL_LINE : event.deltaMode === 2 ? Math.sign(delta) * WHEEL_NOTCH : delta
   }
 
+  /**
+   * @param {{ rest: number, at: number }} state
+   * @param {number} delta
+   * @param {number} now
+   */
   function accumulateWheel ({ rest, at }, delta, now) {
     const kept = now - at > WHEEL_PAUSE_MS || Math.sign(rest) === -Math.sign(delta) ? 0 : rest
     const total = kept + delta
@@ -284,9 +312,15 @@
   }
 
   // `index` is -1 when the current tool is on no button: down then goes to the first, up to the last.
+  /**
+   * @param {number} index
+   * @param {number} count
+   * @param {number} steps
+   */
   const steppedIndex = (index, count, steps) => wrapIndex(index < 0 && steps < 0 ? 0 : index, steps, count)
   const HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`
 
+  /** @param {Record<string, any>} options */
   function buildCss (options) {
     return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, digitPadCss(options[DIGIT_PAD])].filter(Boolean).join('\n')
   }
@@ -459,6 +493,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -1187,6 +1222,10 @@
   // listening on `window` leaves `mousedown` and `mouseup` alone, so a right click still reaches the scripts. The feature's own handler stops
   // every right-button move it handles, so at zoom 1 those moves now reach the page and the scripts too. `isOn` is read at each call, so the
   // wrapper stays in place when the option is turned off. Returns `recentre`, which puts the board at the centre when the limit is in force.
+  /**
+   * @param {any} feature
+   * @param {() => unknown} isOn
+   */
   function limitRightDrag (feature, isOn) {
     const { handleMousemove, handleZoomInOut } = feature
     const atZoom1 = () => isOn() && feature.zoomLevel <= 1
@@ -1208,6 +1247,7 @@
     return recentre
   }
 
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     saved: { label: 'saved options', needs: { 'Framework.getData': 'function' } },
     tab: { label: 'Tab key', needs: { 'Framework.getApp': 'function', 'ToolLetter.tool.keyHandlers': 'array', 'Framework.app.tools': 'object' } },
@@ -1332,7 +1372,7 @@
       restore: () => restoreDefaults()
     })
     if (!body) return
-    const field = (name) => body.querySelector(`[data-option="${name}"]`)
+    const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
     const showDraft = (name) => {
       if (name === DIGIT_PAD) field(name).value = String(draft[name])
       else field(name).checked = draft[name]
@@ -1365,7 +1405,7 @@
   // The buttons in the order they are drawn: the bar fills a column down, then the next one, and another script's button can sit out of page order.
   // A button of the bar that selects no tool (another script's replay button) is left out: pressing it changes no tool, so stepping would stop on it.
   function toolButtonsOnScreen () {
-    return [...document.querySelectorAll(`${TOOL_BAR} > button`)]
+    return /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${TOOL_BAR} > button`)])
       .filter((button) => Object.hasOwn(Framework.app.tools, button.dataset.control) && button.getClientRects().length > 0)
       .map((button) => ({ button, box: button.getBoundingClientRect() }))
       .sort((a, b) => Math.round(a.box.left) - Math.round(b.box.left) || a.box.top - b.box.top)
@@ -1399,8 +1439,9 @@
     let state = { rest: 0, at: 0 }
     window.addEventListener('wheel', (event) => wheel.run(() => {
       if (!options.wheelMode || !event.isTrusted || hasChord(event)) return
-      const overBoard = event.target.closest?.(BOARD)
-      if (!overBoard && !event.target.closest?.(TOOL_BAR)) return
+      const target = /** @type {Element} */ (event.target)
+      const overBoard = target.closest?.(BOARD)
+      if (!overBoard && !target.closest?.(TOOL_BAR)) return
       if (scrollsUnder(event.target, overBoard)) return
       const delta = wheelDelta(event)
       if (delta === 0) return

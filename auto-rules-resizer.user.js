@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.74
+// @version      0.7.75
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.74'
+  const VERSION = '0.7.75'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -44,7 +44,17 @@
   const RESIZE_MS = 100
   const RULES_CORNERS = ['ur', 'dl']
 
+  /** @typedef {{ width: number, height: number }} Size */
+  /** @typedef {{ w: number, h: number, x: number, y: number }} Drag A drag of the pane's corner, in visual px. */
+  /** @typedef {{ fontOffsetPx: number, box: Drag }} Sizing */
+  /** @typedef {(el: Element) => CSSStyleDeclaration} GetStyle */
+
   // `fits` must be true up to some size and false past it.
+  /**
+   * @param {(size: number) => boolean} fits
+   * @param {number} min
+   * @param {number} max
+   */
   function largestSize (fits, min, max) {
     let lo = min
     let hi = max
@@ -59,6 +69,10 @@
   const isLimit = ({ floor }, px) => Number.isInteger(px) && px >= floor
 
   // A blank box is no limit; anything else that is not a whole number of px at or above the floor throws, so Save says so and stays open.
+  /**
+   * @param {string} text
+   * @param {{ label: string, floor: number }} limit
+   */
   function limitFromBox (text, limit) {
     if (text.trim() === '') return null
     const px = Number(text)
@@ -348,7 +362,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -424,21 +441,32 @@
 
   const noLimits = () => tableDefaults(LIMITS)
 
+  /** @param {Store} store */
   const readLimits = (store) => readTable(LIMITS, store)
 
+  /**
+   * @param {Store} store
+   * @param {Record<string, unknown>} limits
+   */
   const saveLimits = (store, limits) => saveTable(store, LIMITS, limits)
 
   const READERS = pasteReaders(LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })))
 
   // null is no limit, so a paste can clear one.
+  /** @param {Store} store */
   const copiedSettings = (store) => JSON.stringify(copiedTable(LIMITS, store))
 
+  /** @param {{ rulesTop: number, containerBottom: number, viewportBottom: number, paddingBottom: number }} edges */
   function rulesRoom ({ rulesTop, containerBottom, viewportBottom, paddingBottom }) {
     return Math.max(0, Math.min(containerBottom, viewportBottom) - paddingBottom - rulesTop)
   }
 
   // The nearest ancestor that clips or scrolls its overflow, else the direct parent, so no selector chain of
   // SudokuPad's is hard-coded.
+  /**
+   * @param {HTMLElement} rules
+   * @param {GetStyle} getStyle
+   */
   function rulesContainer (rules, getStyle) {
     for (let el = rules.parentElement; el && el.tagName !== 'BODY'; el = el.parentElement) {
       if (/auto|scroll|hidden|clip/.test(getStyle(el).overflowY)) return el
@@ -448,12 +476,17 @@
 
   // The widest the automatic fit may make the pane. `scale` is visual px per css px: SudokuPad scales the whole
   // controls column. Nothing sits right of the pane, so the space up to the window's edge is the pane's to take.
+  /** @param {{ natural: number, rulesLeft: number, scale: number, viewportWidth: number, maxWidth?: number | null }} pane */
   function rulesWidth ({ natural, rulesLeft, scale, viewportWidth, maxWidth = null }) {
     if (!(scale > 0)) return natural
     const edge = Math.floor((viewportWidth - rulesLeft - EDGE_PX) / scale)
     return Math.max(natural, maxWidth === null ? edge : Math.min(edge, maxWidth))
   }
 
+  /**
+   * @param {(size: number) => boolean} fits
+   * @param {number} ownPx
+   */
   function autoFontPx (fits, ownPx) {
     const floor = ownPx * MIN_FONT_RATIO
     if (fits(ownPx)) {
@@ -464,6 +497,11 @@
     return px < ownPx && fits(px) ? px : floor
   }
 
+  /**
+   * @param {number} autoPx
+   * @param {number} fontOffsetPx
+   * @param {number} ownPx
+   */
   function offsetFontPx (autoPx, fontOffsetPx, ownPx) {
     return Math.min(ownPx * MAX_FONT_RATIO, Math.max(ownPx * MIN_FONT_RATIO, autoPx + fontOffsetPx))
   }
@@ -483,6 +521,7 @@
   // SudokuPad's font, then a smaller font at the widest width, then the scroll. Rules that fit at SudokuPad's font may
   // grow it, and f+ then widens for the bigger font. Rules that scroll even at 70% get only the `readable(font)` width,
   // because a wider pane would shorten the scroll and lengthen every line.
+  /** @param {{ natural: number, widthLimit: number, ownPx: number, fontOffsetPx: number, fits: (width: number, fontPx: number) => boolean, readable?: (fontPx: number) => number }} pane */
   function autoPaneFit ({ natural, widthLimit: limit, ownPx, fontOffsetPx, fits, readable = () => Infinity }) {
     const narrowest = (from, fitsAt) => limit - largestSize((slack) => fitsAt(limit - slack), 0, limit - from)
     // `fontOffsetPx` comes back as the offset that took effect, so a press the floor or cap cancelled is not kept. At the floor or
@@ -517,6 +556,14 @@
   // it left and down, moving them left. The controls move by what the pane grew, not by the pointer, so a
   // stopped corner stays under it. Where the window and the board stop a drag is `clampDrag`'s, at each fit.
   const noRulesDrag = () => ({ w: 0, h: 0, x: 0, y: 0 })
+  /**
+   * @param {Drag} box
+   * @param {string} corner
+   * @param {number} dx
+   * @param {number} dy
+   * @param {Size} paneSize
+   * @param {Size} minSize
+   */
   function dragRulesBox (box, corner, dx, dy, paneSize, minSize) {
     if (!RULES_CORNERS.includes(corner)) throw new Error(`the rules pane has no corner "${corner}"`)
     const ur = corner === 'ur'
@@ -535,6 +582,10 @@
   // board that moved): the controls column stays inside the window and the pane clear of the board. `pane` is
   // the undragged pane's visual left and right at its fitted width, `column` the undragged controls column's
   // visual top and bottom.
+  /**
+   * @param {Drag} box
+   * @param {{ pane: { left: number, right: number }, column: { top: number, bottom: number }, boardRight: number, viewport: Size }} layout
+   */
   function clampDrag (box, { pane, column, boardRight, viewport }) {
     // A move right or down starts with a shrink of the same size, which keeps the column where it was; a later grow at the other corner breaks that pairing. `fitRulesPane` gives back what passes the window's edge on the right; the bottom is paid for here, below.
     const x = Math.max(box.x, boardRight - pane.left)
@@ -548,6 +599,7 @@
     }
   }
 
+  /** @param {{ width: number, room: number, box: Drag, scale: number }} pane */
   function draggedPane ({ width, room, box, scale }) {
     return {
       width: box.w ? Math.max(Math.min(RULES_MIN.width, width), width + box.w / scale) : width,
@@ -571,8 +623,16 @@
   const SIZING_KIND = { prefix: SIZING_KEY_PREFIX, indexKey: SIZING_INDEX_KEY, read: savedPuzzleSizing }
   const UNREADABLE_COPY = /_unreadable\d*$/
 
+  /**
+   * @param {Store} store
+   * @param {string} puzzle
+   */
   const loadSizing = (store, puzzle) => loadIndexed(store, SIZING_KIND, puzzle) ?? noSizing()
 
+  /**
+   * @param {Store} store
+   * @param {string} puzzle
+   */
   function openSizing (store, puzzle) {
     const sizing = loadSizing(store, puzzle)
     if (!isDefaultSizing(sizing)) writeSizing(store, puzzle, sizing)
@@ -581,6 +641,10 @@
 
   // The first run with an index: every sizing saved before it is listed, in the order `storageKeys` (the page's localStorage keys, whatever profile prefix
   // SudokuPad puts on them) gave them, since nothing says which is oldest. Nothing is removed; the next save trims the list to the newest 50.
+  /**
+   * @param {Store} store
+   * @param {string[]} storageKeys
+   */
   function adoptSizings (store, storageKeys) {
     if (store.getData(SIZING_INDEX_KEY) !== null) return
     const puzzles = storageKeys
@@ -595,10 +659,23 @@
     saveIndexed(store, SIZING_KIND, puzzle, { nudgePx: sizing.fontOffsetPx, box: { w, h, x, y } })
   }
 
+  /**
+   * @param {Store} store
+   * @param {string} puzzle
+   * @param {Sizing} sizing
+   */
   const saveSizing = (store, puzzle, sizing) => (isDefaultSizing(sizing) ? forgetIndexed(store, SIZING_KIND, puzzle) : writeSizing(store, puzzle, sizing))
 
   // `part` is saved as the fit applied it, so a press the floor or cap cancelled, or a drag past the board, is not kept; a fit that bailed
   // (null) leaves the saved sizing as it was. `save` false fits without writing, for a change saved later (#1229).
+  /**
+   * @param {Store} store
+   * @param {{ puzzle: string, wanted: Sizing, applied: Sizing }} now
+   * @param {keyof Sizing} part
+   * @param {(applied: any) => unknown} change
+   * @param {() => Sizing | null} fit
+   * @param {boolean} [save]
+   */
   function stepSizing (store, now, part, change, fit, save = true) {
     const before = now.wanted
     now.wanted = { ...before, [part]: change(now.applied[part]) }
@@ -612,6 +689,7 @@
   }
 
   // SudokuPad's own rule in App.resize.
+  /** @param {{ width: number, height: number }} gameRect */
   const isLandscape = (gameRect) => gameRect.width > gameRect.height
 
   const FIT_STYLES = ['overflowWrap', 'width', 'maxWidth', 'boxSizing', 'fontSize', 'maxHeight', 'minHeight', 'overflowY', 'hyphens', 'paddingTop', 'paddingBottom', 'borderTop', 'borderBottom']
@@ -626,6 +704,10 @@
     }
   }
 
+  /**
+   * @param {HTMLElement} rules
+   * @param {HTMLElement} controls
+   */
   function clearFit (rules, controls) {
     for (const k of FIT_STYLES) rules.style[k] = ''
     controls.style.translate = ''
@@ -637,6 +719,10 @@
   // Without `useSpare` (the refit is off, so SudokuPad would measure the taller pane) the pane keeps its room. `limits` cap the automatic fit, never a drag.
   // The rules' first line starts at least `topClear` visual px below the pane's top, and the last ends at least `bottomClear` above its bottom. Returns null when the
   // pane is not shown, with the fit taken off, or has no room yet, with the last fit put back.
+  /**
+   * @param {{ rules: HTMLElement, container: Element, controls: HTMLElement, getStyle: GetStyle, viewport: Size, pageTop: number, useSpare: boolean,
+   *   boardRight: number, topClear: number, bottomClear: number, fontOffsetPx: number, box: Drag, limits?: Record<string, any>, readable?: (fontPx: number) => number }} pane
+   */
   function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, topClear, bottomClear, fontOffsetPx, box, limits = noLimits(), readable }) {
     const before = FIT_STYLES.map((k) => rules.style[k])
     const movedBefore = controls.style.translate
@@ -737,6 +823,12 @@
     return { fontOffsetPx: appliedOffset, box: applied }
   }
 
+  /**
+   * @param {() => unknown} fn
+   * @param {number} ms
+   * @param {(fn: () => void, ms: number) => unknown} [schedule]
+   * @param {(timer: any) => void} [cancel]
+   */
   function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeout) {
     let timer = null
     return () => {
@@ -753,6 +845,13 @@
 
   // Move and release are heard on the window, so a fast drag that outruns the corner holds. `onEnd(committed)` runs once when the drag ends:
   // true for a release after a move, false for a release with no move, Escape or a lost pointer (#1229).
+  /**
+   * @param {HTMLElement} corner
+   * @param {PageWindow} win
+   * @param {(dx: number, dy: number) => void} onMove
+   * @param {(on: boolean) => void} onActive
+   * @param {(committed: boolean) => unknown} [onEnd]
+   */
   function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
     corner.addEventListener('pointerdown', (e) => {
       e.preventDefault()
@@ -959,6 +1058,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -1708,6 +1808,7 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     fit: {
       label: 'rules fit',
@@ -1832,7 +1933,7 @@
   let watchedPane = null
 
   const getStyle = (el) => window.getComputedStyle(el)
-  const rulesPane = () => document.querySelector('.puzzle-rules')
+  const rulesPane = () => /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
   const controlsColumn = () => document.getElementById('controls')
   // The sizing store reads null and drops a write once its feature is off, so a failing store leaves the fit running on the default.
   const sizingStore = guard.storeFor(savedSizing)
@@ -1861,6 +1962,7 @@
     stepSizing(sizingStore, now, part, change, fitPage, save)
   }
 
+  /** @param {(wanted: any) => any} [restore] */
   function restoreSizing (restore = noSizing) {
     const now = currentSizing()
     now.wanted = restore(now.wanted)
@@ -1873,7 +1975,7 @@
   function installFontBar () {
     const bar = document.createElement('div')
     bar.id = FONT_BAR_ID
-    for (const [label, step] of [['f+', 1], ['f-', -1]]) {
+    for (const [label, step] of /** @type {[string, number][]} */ ([['f+', 1], ['f-', -1]])) {
       const button = document.createElement('button')
       button.type = 'button'
       button.textContent = label
@@ -2056,11 +2158,11 @@
       '<span>px</span>'
     // A number box holding text that is no number reads '', which would pass for blank.
     const boxText = ({ inputId }) => {
-      const box = document.getElementById(inputId)
+      const box = /** @type {HTMLInputElement} */ (document.getElementById(inputId))
       return box.validity.badInput ? 'not a number' : box.value
     }
     const typedLimits = () => Object.fromEntries(LIMITS.map((limit) => [limit.name, limitFromBox(boxText(limit), limit)]))
-    const show = ({ inputId }, px) => { document.getElementById(inputId).value = px ?? '' }
+    const show = ({ inputId }, px) => { const box = /** @type {HTMLInputElement} */ (document.getElementById(inputId)); box.value = px ?? '' }
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,

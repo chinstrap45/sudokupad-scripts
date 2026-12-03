@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.72
+// @version      0.7.73
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.72'
+  const VERSION = '0.7.73'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -117,7 +117,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -188,17 +191,20 @@
   const SETTING_ROWS = [{ name: 'color', key: DATA_KEY, fallback: DEFAULT_COLOR, read: (data) => savedHex(data) }]
 
   // Throws when storage cannot be read.
+  /** @param {Store} store */
   const readPageColor = (store) => readTable(SETTING_ROWS, store).color
 
   // Framework keeps its saved data in localStorage under `<Framework.LocalDataPrefix>_<name>` (`makeDataKey`), a color as
   // the plain string: the live checks in the `at document-start` block of `live/dark-page/dark-page.live.mjs` fail if SudokuPad changes either.
   const LOCAL_DATA_KEY = `svencodes_${DATA_KEY}`
   // The saved color read straight from storage, for when Framework does not exist yet. Throws when storage is blocked.
+  /** @param {Pick<Storage, 'getItem'>} storage */
   const earlyColor = (storage) => savedHex(storage.getItem(LOCAL_DATA_KEY)) ?? null
 
   const READERS = pasteReaders(SETTING_ROWS)
 
   // The color in force, the default included, so a paste can put a page back to the default.
+  /** @param {Store} store */
   const copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store))
 
   // <lib:color-math>
@@ -302,6 +308,7 @@
   // shows `body` through it, and the svg's box clips everything the puzzle draws, so no drawn pixel
   // lies on the page color. The replay readout is the `::after` of `.controls-input`, drawn on the
   // page. Svg-painted icons and color swatch fills keep their colors.
+  /** @param {string} pageColor */
   function buildCss (pageColor) {
     const rule = (selector, ...declarations) => `${selector} { ${declarations.map((d) => `${d} !important`).join('; ')} }`
     const pageRule = (selectors, ...declarations) => rule(selectors.map((selector) => `${PAGE} ${selector}`).join(', '), ...declarations)
@@ -508,6 +515,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -1230,6 +1238,7 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     savedPageColor: { label: 'saved color', needs: { 'Framework.getData': 'function' } },
     settings: {
@@ -1328,7 +1337,7 @@
     })
     if (!body) return
     body.innerHTML = `<label class="${CLASS_PREFIX}color-row">Page color <input type="color" id="${INPUT_ID}" value="${picked}"></label><div id="${SWATCH_ID}" style="background-color: ${picked}"></div>`
-    const input = document.getElementById(INPUT_ID)
+    const input = /** @type {HTMLInputElement} */ (document.getElementById(INPUT_ID))
     const swatch = document.getElementById(SWATCH_ID)
     const preview = () => {
       swatch.style.backgroundColor = picked

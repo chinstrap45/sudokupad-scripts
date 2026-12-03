@@ -15,7 +15,7 @@
     "watch:live": "node live/watch.mjs",
     "test:tampermonkey": "node --test --test-timeout=1200000 --test-concurrency=1 \"live/**/*.tampermonkey.mjs\"",
     "lint": "standard && npm run typecheck",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "node typecheck.js"
   },
   "engines": {
     "node": ">=24"

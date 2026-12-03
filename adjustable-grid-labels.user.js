@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.15
+// @version      0.8.16
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.15'
+  const VERSION = '0.8.16'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -426,7 +426,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -1032,6 +1035,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -1818,11 +1822,25 @@
   /* eslint-enable no-unused-vars */
   // </lib:slider-row>
 
+  /** @typedef {{ rows: number, cols: number }} Grid */
+  /** @typedef {{ row: number, col: number }} Cell */
+  /** @typedef {{ x: number, y: number, width: number, height: number }} Rect */
+  /** @typedef {Rect & { side: string }} Band */
+  /** @typedef {{ rows: string[], cols: string[] }} Labels `sideLabels`' output. */
+  /** @typedef {(text: string) => { left: number, right: number, ascent: number, descent: number }} InkOf */
+  /** @typedef {{ top?: number, bottom?: number, left?: number, right?: number }} Reach */
+  /** @typedef {{ row1: number, col1: number, row2: number, col2: number }} LabelledRange */
+
+  /**
+   * @param {number} index
+   * @param {number} first
+   */
   const labelOf = (index, first) => index - first + 1
 
   const isCell = (pair) => Array.isArray(pair) && pair.length === 2 && pair.every(Number.isInteger)
 
   // SudokuPad's `getMinMaxRC()` gives `[[minRow, minCol], [maxRow, maxCol]]`, and its own labels put 1 on the min row and column.
+  /** @param {any} range */
   function r1c1OfRange (range) {
     if (!Array.isArray(range) || range.length !== 2 || !range.every(isCell)) throw new Error(`SudokuPad's label range is not two cells: ${JSON.stringify(range)}`)
     const [[row, col]] = range
@@ -1850,6 +1868,11 @@
 
   // A row or column with no label is '' (#1346). `range` is `{ row1, col1, row2, col2 }`, the labelled cells' corners, or none for every row and column. The letters are decided over the
   // whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
+  /**
+   * @param {{ rows: number, cols: number }} grid
+   * @param {any} r1c1
+   * @param {{ letters?: any, range?: any }} [labelling]
+   */
   function sideLabels ({ rows, cols }, r1c1, { letters = false, range = null } = {}) {
     const within = (labels, from, to) => labels.map((label, index) => (!range || (index >= from && index <= to) ? label : ''))
     return {
@@ -1870,6 +1893,12 @@
   // the sides that are on). The bottom repeats the top and the right the left. `inkOf(text)` is the label's ink from the start of its baseline, as a canvas
   // measures it: `left` and `right` across, `ascent` and `descent` up and down, so each label is drawn from its start (`x`) on its baseline (`y`) with its ink
   // centred across its band and on its row or column.
+  /**
+   * @param {Labels} labels
+   * @param {number} cellSize
+   * @param {Band[]} bands
+   * @param {InkOf} inkOf
+   */
   function labelPlacements (labels, cellSize, bands, inkOf) {
     const centre = (index) => (index + 0.5) * cellSize
     const across = (text, middle) => { const ink = inkOf(text); return middle - (ink.right - ink.left) / 2 }
@@ -1887,6 +1916,13 @@
   // grid, or no `reach`, moves nothing.
   // A band runs on past the grid's end into the corner it shares with a neighbouring side that is on, out to that side's outer edge, so the two join as one piece;
   // a corner beside a side that is off is left alone.
+  /**
+   * @param {Grid} grid
+   * @param {number} cellSize
+   * @param {Record<string, boolean>} sides
+   * @param {number} band
+   * @param {Reach} [reach]
+   */
   function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}) {
     const [width, height] = [cols * cellSize, rows * cellSize]
     const from = (side) => reachOf(reach, side)
@@ -1906,6 +1942,11 @@
   // last change (none at the first draw), `extent` its extent now and `view` the board's viewBox, each `{ x, y, width, height }`. A change is fitted when the
   // labels reach past the view, or when they now take less room than before and the box holds more than they need. A redraw of the same labels measures them a
   // fraction of a unit differently (a text box is not exact), which is not a change.
+  /**
+   * @param {Rect | null | undefined} before
+   * @param {Rect} extent
+   * @param {Rect} view
+   */
   function fitDecision (before, extent, view) {
     if (before && Object.keys(extent).every((key) => Math.abs(extent[key] - before[key]) < 1)) return { changed: false, refit: false }
     const pastEdge = (inner, outer) => inner.x < outer.x || inner.y < outer.y || inner.x + inner.width > outer.x + outer.width || inner.y + inner.height > outer.y + outer.height
@@ -1919,6 +1960,7 @@
   // board, painted by a gradient that is clear up to a unit before the end (inside the band's own rect) and the band's color from the end on, so the box clips the rest. The corner where two bands join is left as it is.
   // `paint` is the gradient's vector. All four sides on need none.
   const RUN_SLACK = 64
+  /** @param {Band[]} bands */
   function bandRuns (bands) {
     if (bands.length === SIDES.length) return []
     const width = 2 * (Math.max(...bands.map((rect) => Math.max(rect.width, rect.height))) + RUN_SLACK)
@@ -1934,6 +1976,11 @@
   // reaching past the board; the rect is the hole in it, in board units.
   const BOARD_SELECTOR = '#svgrenderer'
   const FRAME_ID = `${GROUP_ID}-frame`
+  /**
+   * @param {Grid} grid
+   * @param {number} cellSize
+   * @param {Reach} [reach]
+   */
   function frameHole ({ rows, cols }, cellSize, reach = {}) {
     const from = (side) => reachOf(reach, side)
     return { x: 0 - from('left'), y: 0 - from('top'), width: from('left') + cols * cellSize + from('right'), height: from('top') + rows * cellSize + from('bottom') }
@@ -1942,6 +1989,12 @@
   // Whether row or column `index` has a label in `labels` (`sideLabels`' output): one cut off by the labelled range is '', and one not drawn yet is missing.
   const hasLabel = (labels, side, index) => Boolean(labels[side][index])
 
+  /**
+   * @param {Cell[]} cells
+   * @param {number} cellSize
+   * @param {Band[]} bands
+   * @param {Labels} labels
+   */
   function selectionBands (cells, cellSize, bands, labels) {
     const labelled = (side) => (index) => hasLabel(labels, side, index)
     const rows = [...new Set(cells.map((cell) => cell.row))].filter(labelled('rows'))
@@ -1953,6 +2006,10 @@
 
   // The name of `cells` ({ row, col } as SudokuPad has them) by the labels as drawn (`sideLabels`' output, #1335), in the form the corner shows. A label that is not one character (10, 0, -1)
   // puts commas between a run's labels, so `r1c9,10` is not read as column 910. A cell with no label (outside the labelled range, #1346) is left out of the name.
+  /**
+   * @param {Cell[]} cells
+   * @param {Labels} labels
+   */
   function cellsName (cells, labels) {
     const named = cells.filter((cell) => hasLabel(labels, 'rows', cell.row) && hasLabel(labels, 'cols', cell.col))
     const along = (key, side) => [...new Set(named.map((cell) => cell[key]))].sort((a, b) => a - b).map((index) => labels[side][index])
@@ -1965,6 +2022,7 @@
 
   // The square where the top and left bands meet (#1335): the left band's width by the top band's height, where they cross, so with the puzzle drawing past the
   // grid it is the bands' own corner and not the drawing's area. Null when either side is off. `bands` is `bandRects`' output.
+  /** @param {Band[]} bands */
   function cornerBox (bands) {
     const top = bands.find((band) => band.side === 'top')
     const left = bands.find((band) => band.side === 'left')
@@ -1973,6 +2031,12 @@
 
   const CORNER_NAME_PER_LABEL = 0.62
   const CORNER_NAME_FILL = 0.9
+  /**
+   * @param {string} text
+   * @param {Rect} box
+   * @param {number} fontSize
+   * @param {InkOf} inkOf
+   */
   function cornerName (text, box, fontSize, inkOf) {
     if (text === '') return null
     const ink = inkOf(text)
@@ -1988,9 +2052,15 @@
     }
   }
 
+  /** @param {Cell} cell */
   const cellMiddle = ({ row, col }) => ({ r: row + 0.5, c: col + 0.5 })
   // Where a pen click that marked `cell` with `value` was put, on a grid `cols` wide: an edge mark's edge or a corner mark's corner, SudokuPad's own or Pen Tool
   // Extras' (lib/pen-marks.js). Null for any other mark, whose cell is the one pressed.
+  /**
+   * @param {Cell} cell
+   * @param {string} value
+   * @param {number} cols
+   */
   function penSpot ({ row, col }, value, cols) {
     const point = penMarkPoint(value, row, col, cols)
     return point && { r: point[0], c: point[1] }
@@ -1998,6 +2068,10 @@
 
   // The cells of a `rows` by `cols` grid that touch a spot in cell units: a cell's middle is that cell, an edge the cells either side of it, a corner the
   // cells around it, and a spot on the grid's border only the cells inside it.
+  /**
+   * @param {{ r: number, c: number }} spot
+   * @param {Grid} grid
+   */
   function cellsTouching ({ r, c }, { rows, cols }) {
     const touching = (at, count) => {
       const whole = Math.round(at)
@@ -2006,6 +2080,11 @@
     return touching(r, rows).flatMap((row) => touching(c, cols).map((col) => ({ row, col })))
   }
 
+  /**
+   * @param {Rect[]} boxes
+   * @param {Grid} grid
+   * @param {number} cellSize
+   */
   function drawnReach (boxes, { rows, cols }, cellSize) {
     const drawn = boxes.filter((box) => box.width > 0 || box.height > 0)
     if (drawn.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 }
@@ -2026,24 +2105,66 @@
   const RANGE_PREFIX = `${KEY_PREFIX}range_`
   const RANGE_INDEX_KEY = `${KEY_PREFIX}rangeIndex`
   const isGridIndex = (n) => Number.isInteger(n) && n >= 0
+  /** @param {any} data */
   const savedPick = (data) => (isPlainObject(data) && Object.keys(data).length === 2 && isGridIndex(data.row) && isGridIndex(data.col) ? { row: data.row, col: data.col } : undefined)
   const RANGE_KEYS = ['row1', 'col1', 'row2', 'col2']
+  /** @param {any} data */
   const savedLabelledRange = (data) => (isPlainObject(data) && Object.keys(data).length === 4 && RANGE_KEYS.every((key) => isGridIndex(data[key])) && data.row1 <= data.row2 && data.col1 <= data.col2
     ? Object.fromEntries(RANGE_KEYS.map((key) => [key, data[key]]))
     : undefined)
   const PICK_KIND = { prefix: PICK_PREFIX, indexKey: PICK_INDEX_KEY, read: savedPick }
   const LABELLED_KIND = { prefix: RANGE_PREFIX, indexKey: RANGE_INDEX_KEY, read: savedLabelledRange }
+  /**
+   * @param {Store} store
+   * @param {string} puzzle
+   */
   const loadPick = (store, puzzle) => loadIndexed(store, PICK_KIND, puzzle)
+  /**
+   * @param {Store} store
+   * @param {string} puzzle
+   * @param {Cell} pick
+   */
   const savePick = (store, puzzle, pick) => saveIndexed(store, PICK_KIND, puzzle, pick)
+  /**
+   * @param {Store} store
+   * @param {string} puzzle
+   */
   const forgetPick = (store, puzzle) => forgetIndexed(store, PICK_KIND, puzzle)
+  /**
+   * @param {Store} store
+   * @param {string} puzzle
+   */
   const loadLabelledRange = (store, puzzle) => loadIndexed(store, LABELLED_KIND, puzzle)
+  /**
+   * @param {Store} store
+   * @param {string} puzzle
+   * @param {LabelledRange} range
+   */
   const saveLabelledRange = (store, puzzle, range) => saveIndexed(store, LABELLED_KIND, puzzle, range)
+  /**
+   * @param {Store} store
+   * @param {string} puzzle
+   */
   const forgetLabelledRange = (store, puzzle) => forgetIndexed(store, LABELLED_KIND, puzzle)
 
+  /**
+   * @param {any} range
+   * @param {Cell | null | undefined} pick
+   * @param {Grid} grid
+   */
   const r1c1For = (range, pick, { rows, cols }) => (pick && pick.row < rows && pick.col < cols ? { row: pick.row, col: pick.col } : r1c1OfRange(range))
 
+  /**
+   * @param {LabelledRange | null | undefined} range
+   * @param {Grid} grid
+   */
   const labelledRangeIn = (range, { rows, cols }) => (range && range.row2 < rows && range.col2 < cols ? range : null)
 
+  /**
+   * @param {{ x: number, y: number }} point
+   * @param {Grid} grid
+   * @param {number} cellSize
+   */
   function cellAtPoint ({ x, y }, { rows, cols }, cellSize) {
     const row = Math.floor(y / cellSize)
     const col = Math.floor(x / cellSize)
@@ -2066,6 +2187,7 @@
   const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
   const SIDE_CHOICES = [2, 4]
   const savedSides = (data) => (SIDE_CHOICES.includes(data) ? data : undefined)
+  /** @param {number} count */
   const sidesOn = (count) => ({ top: true, left: true, bottom: count === 4, right: count === 4 })
   const SIDES_KEY = `${KEY_PREFIX}sides`
   const FRAME_CHOICES = ['dark', 'light']
@@ -2088,7 +2210,12 @@
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
   const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner', letters: 'Letters for the labels before 1' }
   const DEFAULT_SETTINGS = tableDefaults(SETTING_ROWS)
+  /** @param {Store} store */
   const readSettings = (store) => readTable(SETTING_ROWS, store)
+  /**
+   * @param {Store} store
+   * @param {Record<string, unknown>} settings
+   */
   const saveSettings = (store, settings) => saveTable(store, SETTING_ROWS, settings)
   const READERS = pasteReaders(SETTING_ROWS)
 
@@ -2096,6 +2223,7 @@
   // anything else is 2. The old keys go, and a choice already there stands.
   const OLD_SIDE_KEYS = SIDES.map((side) => KEY_PREFIX + side)
   const sidesFromOld = (isOn) => (SIDES.every(isOn) ? 4 : 2)
+  /** @param {Store} store */
   function migrateSides (store) {
     if (!OLD_SIDE_KEYS.some((key) => store.getData(key) != null)) return
     if (store.getData(SIDES_KEY) == null) {
@@ -2106,6 +2234,7 @@
   }
 
   // The same rule for pasted text, whose old keys hold plain values.
+  /** @param {Record<string, any>} data */
   function upgradedSides (data) {
     if (!OLD_SIDE_KEYS.some((key) => key in data)) return data
     const rest = Object.fromEntries(Object.entries(data).filter(([key]) => !OLD_SIDE_KEYS.includes(key)))
@@ -2114,6 +2243,7 @@
     const malformed = OLD_SIDE_KEYS.find((key) => key in data && typeof data[key] !== 'boolean')
     return { ...rest, [SIDES_KEY]: malformed ? data[malformed] ?? null : sidesFromOld((side) => data[KEY_PREFIX + side] !== false) }
   }
+  /** @param {Store} store */
   const copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store))
 
   // SVG text fills black unless told, so `currentColor` makes the labels the board's text color, which is what SudokuPad's labels
@@ -2126,17 +2256,33 @@
   // On the dark frame (Dark Page on, frame setting Dark) the band and the frame take Dark Page's page color, so the dark area runs into the page whatever dark color the solver chose.
   const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
   const NUMBERS_ON_DARK = '#f3f4f6'
+  /**
+   * @param {Record<string, any>} settings
+   * @param {boolean} darkPageOn
+   */
   const darkFrame = ({ frame }, darkPageOn) => darkPageOn && frame === 'dark'
   // Dark Page's body text is light, so a Light frame under it needs a dark color of its own, Dark Page's own.
   const NUMBERS_ON_LIGHT_FRAME = '#222222'
+  /**
+   * @param {Record<string, any>} settings
+   * @param {boolean} darkPageOn
+   */
   const fixedNumbers = (settings, darkPageOn) => (darkFrame(settings, darkPageOn) ? NUMBERS_ON_DARK : darkPageOn ? NUMBERS_ON_LIGHT_FRAME : null)
   // The highlight's tint on a light band and on the dark frame, and the colors the tints are made of, which the dialog's swatch shows while none is chosen.
   const SELECTION_INK = '#111827'
   const SELECTION_INK_DARK_PAGE = '#ffffff'
   const SELECTION_FILL = 'rgba(17, 24, 39, 0.08)'
   const SELECTION_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.15)'
+  /**
+   * @param {Record<string, any>} settings
+   * @param {boolean} darkPageOn
+   */
   const highlightFill = (settings, darkPageOn) => settings.highlightColor || (darkFrame(settings, darkPageOn) ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL)
   // The numbers take no stroke, whatever SudokuPad's own rule gives board text: its Outlines on digits setting strokes every `#svgrenderer text` white (`--text-stroke-width: 2px`), docs/research/sudokupad-text-stroke.md.
+  /**
+   * @param {Record<string, any>} settings
+   * @param {boolean} [darkPageOn]
+   */
   const buildCss = (settings, darkPageOn = false) => {
     const { size, color, bold, band } = settings
     const onDarkFrame = darkFrame(settings, darkPageOn)
@@ -2182,6 +2328,10 @@
     `<select id="${id}" data-setting="frame">${FRAME_CHOICES.map((choice) => `<option value="${choice}">${FRAME_NAMES[choice]}</option>`).join('')}</select></div>`
 
   // Pick, Pick range and the Resets move the labels, so they are off while the labels are, or the pick is.
+  /**
+   * @param {Record<string, any>} settings
+   * @param {{ pickOff?: boolean, more?: boolean }} [menu]
+   */
   function renderMenu ({ show, sides }, { pickOff = false, more = true } = {}) {
     const chip = (count) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="sides" data-sides="${count}" aria-pressed="${sides === count}">${count} sides</button>`
     const off = show && !pickOff ? '' : ' disabled'
@@ -2212,6 +2362,7 @@
       arrowBoxHtml(`${SCRIPT_NAME} menu`, 'Sides and row 1, column 1') + '</div>'
   }
 
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     saved: { label: 'saved settings', needs: { 'Framework.getData': 'function' } },
     labels: {
@@ -2328,6 +2479,7 @@
 
   // SudokuPad's `clearAllLayers` on a puzzle load empties the group but leaves it in place; it is made again if anything removed it.
   function labelGroup (svg) {
+    /** @type {Element | null} */
     let group = document.getElementById(GROUP_ID)
     if (!group || group.parentNode !== svg) {
       group?.remove()
@@ -2432,17 +2584,17 @@
       const gradient = document.createElementNS(SVG_NS, 'linearGradient')
       gradient.id = id
       gradient.setAttribute('gradientUnits', 'userSpaceOnUse')
-      Object.entries(paint).forEach(([name, value]) => gradient.setAttribute(name, value))
+      Object.entries(paint).forEach(([name, value]) => gradient.setAttribute(name, /** @type {any} */ (value)))
       gradient.append(...[0, 1].map((offset) => {
         const stop = document.createElementNS(SVG_NS, 'stop')
-        stop.setAttribute('offset', offset)
-        stop.setAttribute('stop-opacity', offset)
+        stop.setAttribute('offset', String(offset))
+        stop.setAttribute('stop-opacity', String(offset))
         return stop
       }))
       const run = document.createElementNS(SVG_NS, 'line')
       run.style.stroke = `url(#${id})`
-      Object.entries(ends).forEach(([name, value]) => run.setAttribute(name, value))
-      run.style.strokeWidth = width
+      Object.entries(ends).forEach(([name, value]) => run.setAttribute(name, /** @type {any} */ (value)))
+      run.style.strokeWidth = /** @type {any} */ (width)
       return { gradient, run }
     })
     // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
@@ -2450,7 +2602,7 @@
     defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)))
     group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
-      label.setAttribute('x', x)
+      label.setAttribute('x', /** @type {any} */ (x))
       label.setAttribute('y', y)
       // Styles, since SudokuPad's own CSS for the board's text outranks a `text-anchor` attribute.
       label.style.textAnchor = 'start'
@@ -2494,8 +2646,8 @@
     if (!placed) return
     const name = document.createElementNS(SVG_NS, 'text')
     name.setAttribute('class', NAME_CLASS)
-    name.setAttribute('x', placed.x)
-    name.setAttribute('y', placed.y)
+    name.setAttribute('x', String(placed.x))
+    name.setAttribute('y', /** @type {any} */ (placed.y))
     name.style.textAnchor = 'start'
     name.style.dominantBaseline = 'alphabetic'
     name.style.fontSize = `${placed.size}px`
@@ -2517,7 +2669,7 @@
       firstNumber.before(...selectionBands(cells, Framework.app.svgRenderer.constructor.CellSize, labelBands, drawnLabels).map(({ x, y, width, height }) => {
         const band = document.createElementNS(SVG_NS, 'rect')
         band.setAttribute('class', BAND_CLASS)
-        for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, value)
+        for (const [name, value] of Object.entries({ x, y, width, height })) band.setAttribute(name, /** @type {any} */ (value))
         band.style.fill = fill
         band.style.pointerEvents = 'none'
         return band
@@ -2783,14 +2935,14 @@
       highlightColor: () => drawControl(body, 'highlightColor', draft),
       // The frame sets what the unset color and the unset highlight color show.
       frame: () => {
-        body.querySelector('[data-setting="frame"]').value = draft.frame
+        ;/** @type {HTMLInputElement} */ (body.querySelector('[data-setting="frame"]')).value = draft.frame
         drawDraft.color()
         drawDraft.highlightColor()
       },
-      bold: () => { body.querySelector('[data-setting="bold"]').checked = draft.bold },
-      highlight: () => { body.querySelector('[data-setting="highlight"]').checked = draft.highlight },
-      nameSelected: () => { body.querySelector('[data-setting="nameSelected"]').checked = draft.nameSelected },
-      letters: () => { body.querySelector('[data-setting="letters"]').checked = draft.letters }
+      bold: () => { const box = /** @type {HTMLInputElement} */ (body.querySelector('[data-setting="bold"]')); box.checked = draft.bold },
+      highlight: () => { const box = /** @type {HTMLInputElement} */ (body.querySelector('[data-setting="highlight"]')); box.checked = draft.highlight },
+      nameSelected: () => { const box = /** @type {HTMLInputElement} */ (body.querySelector('[data-setting="nameSelected"]')); box.checked = draft.nameSelected },
+      letters: () => { const box = /** @type {HTMLInputElement} */ (body.querySelector('[data-setting="letters"]')); box.checked = draft.letters }
     }
     SETTING_ROWS.forEach((row) => drawDraft[row.name]?.())
     body.addEventListener('click', settingsEntry.bind((event) => {
@@ -2870,9 +3022,9 @@
   ].join('\n')
 
   const showButtonState = () => {
-    const element = document.querySelector(BUTTON)
+    const element = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))
     if (!element) return
-    element.classList.toggle(ON_CLASS, settings.show)
+    element.classList.toggle(ON_CLASS, Boolean(settings.show))
     element.setAttribute('aria-pressed', String(settings.show))
     element.title = buttonLabel(settings.show)
     element.setAttribute('aria-label', buttonLabel(settings.show))

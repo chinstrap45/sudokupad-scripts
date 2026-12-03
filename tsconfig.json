@@ -5,9 +5,9 @@
     "noEmit": true,
     "strict": false,
     "target": "es2023",
-    "lib": ["es2023", "dom", "dom.iterable"],
+    "lib": ["es2023", "es2024.collection", "dom", "dom.iterable"],
     "types": []
   },
-  "include": ["lib/**/*.js", "types/**/*.d.ts"],
-  "exclude": ["lib/**/*.test.js"]
+  "include": ["lib/**/*.js", "types/**/*.d.ts", "*.user.js"],
+  "exclude": ["lib/**/*.test.js", "draw-tool.user.js"]
 }
