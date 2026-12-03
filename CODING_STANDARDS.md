@@ -40,7 +40,8 @@ seam. These come from `twitch-rules-scroller` and
    when the code changes and adds nothing while it is true. Where a comment
    explains a name, give the code a clearer name. Never name its callers or its
    history: "Called by X" goes false when a second caller lands, and "used to"
-   belongs in git.
+   belongs in git. One exception: a caller list on a function used from far-apart
+   handlers stays, as navigation (the ruling is in `.audit-ignore.md`).
 7. **A change fixes every comment, test title and doc line it makes false, in the
    same diff.** A stale claim fails no gate, and the next reader acts on it. Search
    for the old wording before calling the diff done.
