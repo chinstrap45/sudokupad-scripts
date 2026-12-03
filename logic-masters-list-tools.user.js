@@ -33,13 +33,17 @@
   const NOTHING_UNSOLVED = 'Nothing unsolved here'
 
   // ---- what the site's pages and links look like ----
+  /** @param {string} id */
   const puzzleUrl = (id) => `${PORTAL}${PUZZLE_PAGE}?id=${encodeURIComponent(id)}`
   const listActionUrl = (list, id, action) => `${PORTAL}Einstellungen/listen.php?list=${list}&id=${encodeURIComponent(id)}&aktion=${action}`
+  /** @param {string} id */
   const ignoreUrl = (id) => listActionUrl('ignoriert', id, 'add')
+  /** @param {string} id */
   const stopObservingUrl = (id) => listActionUrl('beobachtung', id, 'delete')
   const puzzles = (count) => `${count} solved puzzle${count === 1 ? '' : 's'}`
 
   // A search's overview lists every result in one request: the search's own address with the page swapped.
+  /** @param {string} searchUrl */
   function overviewUrl (searchUrl) {
     const url = new URL(searchUrl, ORIGIN)
     if (!url.pathname.endsWith(PORTAL + SEARCH_PAGE)) throw new Error(`${searchUrl} is not an extended search address`)
@@ -48,6 +52,7 @@
   }
 
   // The overview marks each puzzle link with a class for its state: notsolved, solved, bewmiss (solved and unrated) or mine.
+  /** @param {string} html */
   function parseOverview (html) {
     const found = []
     for (const [tag] of html.matchAll(/<a\b[^>]*>/gi)) {
@@ -58,8 +63,18 @@
     return found
   }
 
+  /**
+   * @param {{ id: string, kind: string }[]} links
+   * @param {...string} kinds
+   */
   const idsOfKinds = (links, ...kinds) => links.filter((link) => kinds.includes(link.kind)).map((link) => link.id)
 
+  /**
+   * @param {string[]} candidates
+   * @param {string[]} offered
+   * @param {string | null} current
+   * @param {() => number} [random]
+   */
   function pickPuzzle (candidates, offered, current, random = Math.random) {
     if (candidates.length === 0) return null
     let pool = candidates.filter((id) => !offered.includes(id))
@@ -74,11 +89,17 @@
   }
 
   // ---- the saved randoms ----
+  /** @param {Pick<Storage, 'getItem'>} storage */
   const savedRandoms = (storage) => {
     const raw = storage.getItem(RANDOMS_KEY)
     return raw === null ? [] : JSON.parse(raw)
   }
 
+  /**
+   * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
+   * @param {string} name
+   * @param {string} url
+   */
   function addRandom (storage, name, url) {
     const clean = String(name).trim()
     if (!clean) return false

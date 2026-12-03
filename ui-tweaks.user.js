@@ -184,16 +184,26 @@
   ]
   const DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS)
 
+  /** @param {Store} store */
   const readOptions = (store) => readTable(OPTION_ROWS, store)
 
   // An option at its default leaves no key, so a default that changes later reaches everyone who never chose another.
+  /**
+   * @param {Store} store
+   * @param {Record<string, unknown>} options
+   */
   const saveOptions = (store, options) => saveTable(store, OPTION_ROWS, options)
 
   const READERS = pasteReaders(OPTION_ROWS)
 
+  /** @param {Store} store */
   const copiedSettings = (store) => JSON.stringify(copiedTable(OPTION_ROWS, store))
 
   // What a paste leaves in force: the options now saved, with only the pasted ones changed, so a box ticked in the dialog and not saved is not saved by it.
+  /**
+   * @param {Record<string, unknown>} current
+   * @param {Record<string, unknown>} values
+   */
   const pastedOptions = (current, values) => withPasted(OPTION_ROWS, current, values)
 
   // <lib:bottom-row>
@@ -230,10 +240,15 @@
   const TAB_KEY = 'Tab'
 
   // SudokuPad's toggle handler also stops Tab's default, so focus stays on the puzzle; keep that.
+  /** @param {Event} event */
   function ignoreKey (event) {
     event.preventDefault()
   }
 
+  /**
+   * @param {any} handlers
+   * @param {any} inert
+   */
   function withInertTab (handlers, inert) {
     if (!Array.isArray(handlers)) return null
     const toggle = handlers.find((entry) => entry.key === TOGGLE_KEY)
@@ -245,6 +260,10 @@
 
   // SudokuPad's keydown handler returns early on an auto-repeat, so the swapped Tab entry never sees a held Tab. A repeated Tab is stopped
   // here instead, so a dialog keeps its normal Tab.
+  /**
+   * @param {{ key: string, repeat?: boolean }} event
+   * @param {{ toolOn: boolean, dialogOpen: boolean }} state
+   */
   function isHeldTabToStop (event, { toolOn, dialogOpen }) {
     return event.key === TAB_KEY && event.repeat === true && toolOn && !dialogOpen
   }
@@ -274,11 +293,17 @@
   const WHEEL_PAUSE_MS = 400
 
   // Shift+wheel arrives as a sideways scroll (`deltaY` 0, `deltaX` set), so with Shift the delta is whichever one is set; a sideways swipe without Shift is no step.
+  /** @param {{ deltaX?: number, deltaY: number, deltaMode?: number, shiftKey?: boolean }} event */
   function wheelDelta (event) {
     const delta = event.deltaY || (event.shiftKey ? event.deltaX : 0)
     return event.deltaMode === 1 ? delta * WHEEL_LINE : event.deltaMode === 2 ? Math.sign(delta) * WHEEL_NOTCH : delta
   }
 
+  /**
+   * @param {{ rest: number, at: number }} state
+   * @param {number} delta
+   * @param {number} now
+   */
   function accumulateWheel ({ rest, at }, delta, now) {
     const kept = now - at > WHEEL_PAUSE_MS || Math.sign(rest) === -Math.sign(delta) ? 0 : rest
     const total = kept + delta
@@ -287,9 +312,15 @@
   }
 
   // `index` is -1 when the current tool is on no button: down then goes to the first, up to the last.
+  /**
+   * @param {number} index
+   * @param {number} count
+   * @param {number} steps
+   */
   const steppedIndex = (index, count, steps) => wrapIndex(index < 0 && steps < 0 ? 0 : index, steps, count)
   const HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`
 
+  /** @param {Record<string, any>} options */
   function buildCss (options) {
     return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, digitPadCss(options[DIGIT_PAD])].filter(Boolean).join('\n')
   }
@@ -1191,6 +1222,10 @@
   // listening on `window` leaves `mousedown` and `mouseup` alone, so a right click still reaches the scripts. The feature's own handler stops
   // every right-button move it handles, so at zoom 1 those moves now reach the page and the scripts too. `isOn` is read at each call, so the
   // wrapper stays in place when the option is turned off. Returns `recentre`, which puts the board at the centre when the limit is in force.
+  /**
+   * @param {any} feature
+   * @param {() => unknown} isOn
+   */
   function limitRightDrag (feature, isOn) {
     const { handleMousemove, handleZoomInOut } = feature
     const atZoom1 = () => isOn() && feature.zoomLevel <= 1
