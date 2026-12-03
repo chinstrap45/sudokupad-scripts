@@ -1,6 +1,6 @@
 /* global Framework */
 // Pen Tool Extras' live fixtures: the script, its stylesheet's selector, and the helpers that open SudokuPad with it, reload it and
-// turn on and open the pen tool, and the readers every suite shares: `tools` (the page's pen readers), `effectiveOpacities` (what shows
+// turn on and open the pen tool, and the readers every suite shares: `tools` (a page evaluate and the settings dialog's locator), `effectiveOpacities` (what shows
 // of a mark's opacity) and `drawnWidth` (a stroke's width as drawn, scale included), with the cycle suites' press points and reads and the backing
 // rectangle for screenshots. Not a check itself, so `live/**/*.live.mjs` skips it.
 

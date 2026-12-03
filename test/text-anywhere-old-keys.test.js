@@ -1,6 +1,4 @@
 'use strict'
-// Text Anywhere's keys and the copy of a board saved under its old name, Draw Tool (0.44.14): every old key reads under the new keys after a start, the old keys
-// stay, a start the browser refused room for copies again at the next, and settings text the old version copied pastes.
 // Blind to real SudokuPad: the startup copy and the paste run through Framework, which live/text-anywhere/text-anywhere-old-keys.live.mjs covers.
 const test = require('node:test')
 const assert = require('node:assert/strict')

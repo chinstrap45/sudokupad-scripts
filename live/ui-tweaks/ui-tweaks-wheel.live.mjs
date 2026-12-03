@@ -17,7 +17,6 @@ const browser = useBrowser()
 
 // A button in the tool bar that selects no tool, as another script's replay button is.
 const NON_TOOL = 'control-replaybutton'
-// The tool names in the order the buttons are drawn, without the button that is no tool.
 const toolsOnScreen = async (p) => (await buttonIds(p)).filter((id) => id !== NON_TOOL).map((id) => id.replace('control-', ''))
 const tool = (p) => p.evaluate(() => Framework.app.tool)
 const zoomLevel = (p) => p.evaluate(() => Framework.features.largepuzzle.zoomLevel)

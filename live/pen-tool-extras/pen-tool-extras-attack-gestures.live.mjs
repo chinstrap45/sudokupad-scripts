@@ -1,4 +1,4 @@
-// #596, from #590. The one thing not real input is attack 7's blur and focus, which Playwright cannot take from a page.
+// #596, from #590. All input is real except the blur of attacks 7 and 8c and the focus of 7, which Playwright cannot take from a page.
 /* global Framework */
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -233,7 +233,6 @@ describe('Pen Tool Extras\' gestures, interrupted', { concurrency: false }, () =
       await p.mouse.move(...middleOf(await p.locator(COLOR_BUTTON).boundingBox()))
       await p.mouse.down()
     }
-    // A full hold: the pickers show before the wait ends.
     const holdForPickers = () => holdUntil(p, COLOR_BUTTON, PICKERS, { timeout: HOLD_WAIT_MS })
 
     it('released at half the hold opens no pickers, and a full hold afterward still does', async () => {

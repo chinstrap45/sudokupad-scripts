@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.35
+// @version      0.27.37
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,8 +21,8 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.35'
-  // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
+  const VERSION = '0.27.37'
+  // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
   // The groups saved before profiles existed. Read when no profiles are saved; never written or removed.
@@ -35,14 +35,12 @@
   const MAX_PROFILES = 6
   const MAX_NAME_LENGTH = 24
   const CUSTOM_NAME = 'Custom'
-  // The mode: { on, cell, digit }, coloring on or off and the Cell and Digit ticks, at least one of them ticked.
   const MODE_KEY = 'ColorByDigit_ticks'
   // The mode word saved before the ticks, and auto mode's on/off saved before that: read only to choose the starting mode when no mode is saved.
   const MODE_WORD_KEY = 'ColorByDigit_mode'
   const AUTO_KEY = 'ColorByDigit_auto'
   const DEFAULT_MODE = { on: true, cell: true, digit: false }
   const MODE_FROM_WORD = { cell: DEFAULT_MODE, digit: { on: true, cell: false, digit: true }, both: { on: true, cell: true, digit: true }, off: { on: false, cell: true, digit: false } }
-  // The word above the button's chips: what an on mode colors, or Off.
   const MODE_NAMES = { cell: 'Cell', digit: 'Digit', both: 'Both', off: 'Off' }
   // Each key is set once its preloads have been offered to an install that already had profiles, so deleting one keeps it deleted.
   const ADDED_PRELOADS = [
@@ -91,7 +89,6 @@
     return keyOfDigit
   }
 
-  // '' when the cell shows no digit.
   const placedDigit = (cell) => cell.given || cell.value
 
   function pureKey (cell, keyOfDigit) {
@@ -281,7 +278,6 @@
   // Ctrl, Alt and Cmd start the browser's and SudokuPad's own chords; Shift alone is a key's own case.
   const hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey)
 
-  // Text into HTML markup or an attribute value: the four characters that would end one or open another.
   const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
   // A mouse event's `button` numbers the button that changed; its `buttons` has one bit per button held.
@@ -397,7 +393,6 @@
 
   const changedRows = (rows, draft, now) => rows.filter((row) => !sameValue(draft[row.name], now[row.name]))
 
-  // A paste puts the pasted rows' values (`values`, by stored key, as the readers gave them) into the draft and leaves every other row as drafted.
   const withPasted = (rows, draft, values) => ({ ...draft, ...Object.fromEntries(rows.filter((row) => row.key in values).map((row) => [row.name, values[row.key]])) })
 
   // A value at its fallback removes its key, so a fallback that changes later reaches everyone who never chose another.
@@ -434,10 +429,9 @@
   }
   const savesOldMode = (store) => store.getData(MODE_WORD_KEY) != null || store.getData(AUTO_KEY) != null || !usedDigitColors(storedProfilesData(store))
   const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), usedDigitColors(storedProfilesData(store)))
-  // A mode never saved reads as the mode word or auto mode's on/off saved before it.
   const withLegacyMode = (store) => ({ getData: (key) => (key === MODE_KEY ? storedMode(store) : store.getData(key)) })
-  // The profiles in force, which carry groups saved before profiles existed, and the mode in force, so a paste can switch either.
-  // An added-preload mark is copied only when set: an unset one copied as false would let a paste remove the target's mark, and addPreloadsOnce would add back preload profiles the user deleted.
+  // An added-preload mark is copied only when set: an unset one copied as false would let a paste remove the target's mark, and addPreloadsOnce would add back preload
+  // profiles the user deleted.
   const copiedSettings = (store) => {
     const copied = copiedTable(SETTING_ROWS, withLegacyMode(store))
     for (const { key } of PRELOAD_ROWS) if (copied[key] !== true) delete copied[key]
@@ -735,8 +729,8 @@
 
   // `features` maps a name to `{ label, needs, onSkip, late }`: `label` is what the bar and the console call it, `needs` maps each internal's
   // path to its kind (a key of INTERNAL_KINDS), `onSkip` undoes what the feature left on the page, and a `late` feature's internals are
-  // probed by its `whenPresent` instead of by `probe`. `probe` runs once SudokuPad's app exists; `store`, SudokuPad's Framework unless
-  // given, holds a dismissal under `<script>-notice`.
+  // probed by its `whenPresent` instead of by `probe`. `probe`'s `store`, SudokuPad's Framework unless given, holds a dismissal under
+  // `<script>-notice`.
   function createGuard ({ script, name, version, features }) {
     const reasons = []
     let page = null
@@ -877,7 +871,6 @@
             return fallback()
           }
         },
-        // The handler as a function that runs under `run`, for an event listener or a callback.
         bind (handler, fallback) {
           return (...args) => feature.run(() => handler(...args), fallback)
         },
@@ -926,7 +919,6 @@
       return feature
     }
 
-    // What a `late` feature reads its internals from: the roots of the last `start`.
     let currentRoots = () => ({ Framework })
     const guarded = Object.fromEntries(Object.entries(features).map(([featureName, declared]) => [featureName, createFeature(featureName, declared)]))
 
@@ -946,7 +938,6 @@
     // A failure outside every feature turns off this one, named for the script, instead of an unhandled rejection naming nothing.
     const startup = createFeature('startup', { label: 'startup' })
     const startupFailed = (error) => startup.skip(error)
-    // `fn` as a function whose throw, or the rejection of the promise it returns, is reported as the startup's. A throw is reported at once.
     const catchStartup = (fn) => (...args) => {
       try {
         return Promise.resolve(fn(...args)).catch(startupFailed)
@@ -1106,7 +1097,6 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
 
-  // WCAG's contrast ratio of two [r, g, b] colors, from 1 (the same) to 21 (black on white); the order does not matter.
   function contrastRatio (one, other) {
     const a = wcagLuminance(one) + 0.05
     const b = wcagLuminance(other) + 0.05
@@ -1491,7 +1481,7 @@
       `border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`
   }
 
-  // The arrow's ::after widens its box to MIN_TARGET_PX, outward over the button's corner. SudokuPad's `button:focus { outline: none }` hides the browser's ring,
+  // SudokuPad's `button:focus { outline: none }` hides the browser's ring,
   // so the arrow and the menu's items draw one; the arrow's has a white edge, to show on Dark Page's dark button.
   const arrowMenuCss = (arrow, menu) => [
     `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`,
@@ -1508,7 +1498,6 @@
   const MENU_HOLD_SLOP_PX = 10
   const MENU_EDGE_PX = 4
   const MENU_GAP_PX = 12
-  // The menu's right edge reaches this far past the button's.
   const MENU_OVERHANG_PX = 8
   // What a user does inside the menu: a resize that comes in the task of one of these events is the menu's own refit, not the window's.
   const MENU_ACTION_EVENTS = ['click', 'input', 'change', 'keydown']
@@ -1744,7 +1733,7 @@
     })
   }
 
-  // The laid-out pages, and readPalettePages' note for the dialog to show, as Text Anywhere's and Pen Tool Extras' dialogs do.
+  // The dialog shows the note, as Text Anywhere's and Pen Tool Extras' dialogs do.
   function readPalette (paletteKeyColor) {
     const { pages, note } = readPalettePages(SCRIPT_ID)
     return { pages: layoutPages(pages, colorTool()?.currentPage, paletteKeyColor), note }
@@ -1788,7 +1777,7 @@
   // digit, null for a stroke that clears).
   const openingDraft = (state, mode, pages) => showingProfile({ mode, pages, paintKey: undefined }, state, state.active)
 
-  // Each dialog edit as one event. An edit that changes nothing may still return a new object, so edit()'s changed answer is exact only for the events whose callers read it.
+  // An edit that changes nothing may still return a new object, so edit()'s changed answer is exact only for the events whose callers read it.
   function reduceDraft (draft, event) {
     const { state, selected, brush } = draft
     const groups = state.profiles[selected].groups
@@ -1824,7 +1813,6 @@
       }
       case 'delete': return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length))
       case 'move': return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to))
-      // A paste replaces only what it holds: the profiles (selecting the pasted active one) and the mode; every other edit stays.
       case 'paste': {
         const next = event.state ?? state
         const pasted = { ...draft, mode: event.mode ?? draft.mode }
@@ -1899,7 +1887,6 @@
   }
   const STROKE = 'stroke-width="1" vector-effect="non-scaling-stroke" shape-rendering="crispEdges"'
 
-  // The svg frame of a run of chips: `inner` is the cells and dividers, `outline` the stroke attributes of the one outline over them.
   function chipRun (count, size, x, y, inner, outline) {
     const width = count * RUN_CELL
     const place = x === undefined ? '' : ` x="${x}" y="${y}"`
@@ -1952,7 +1939,6 @@
   const SETTINGS_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
-  // The options row's rule, the buttons' face, ink and border, the Save button's border, and the title tools' hover.
   const DIALOG_RULE = '#e3dff0'
   const DIALOG_BUTTON_FACE = '#f1eff5'
   const DIALOG_BUTTON_INK = '#333'
@@ -2110,8 +2096,6 @@
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }
 
-  // One click handler for the four title-row buttons: Copy and Paste settings, and the error log's Copy and Clear. `copied`, `readers`, `upgrade`
-  // and `apply` are the script's `copyPaste`; a paste writes under `snapshot`, in a dialog action of `feature`.
   function wireActs (root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options)
     const acts = {
@@ -2295,7 +2279,6 @@
   const DIALOG_ID = 'color-by-digit-editor'
   const MENU = '#color-by-digit-menu'
   const STYLE_ID = 'color-by-digit-style'
-  // The menu and the dialog share one sheet, so the dialog's style id, DIALOG_STYLE_ID in every script, names that sheet.
   const DIALOG_STYLE_ID = STYLE_ID
 
   const MUTED = '#8a8496'
@@ -2340,12 +2323,10 @@
   const menuName = (name) => `<span data-role="name" title="${escapeHtml(name)}" style="flex:0 1 auto;width:${MENU_NAME_EM}em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}</span>`
   const dotColumn = (role, html, align, attributes = '') => `<span data-role="${role}" style="flex:none;width:${MENU_DOT_COLUMN}px;${align}"${attributes}>${html}</span>`
   const MODE_BOXES = { on: 'On', cell: 'Cell', digit: 'Digit' }
-  // The menu's targets, each under the mode's box for it.
   const TARGET_BOXES = { cells: 'cell', digits: 'digit' }
 
   function menuDot (target, index, picked, name) {
     const on = index === picked
-    // The whole column picks, a target 44 by 26 px; the dot is only what is drawn.
     const picks = ` data-act="pick" data-target="${target}" data-index="${index}" aria-checked="${on}" role="menuitemradio" tabindex="0" aria-label="${MODE_BOXES[TARGET_BOXES[target]]}: ${escapeHtml(name)}"`
     return dotColumn('dot-column', `<span style="box-sizing:border-box;width:16px;height:16px;border-radius:50%;border:2px solid ${on ? SUDOKUPAD_PURPLE : DOT_RING}${on ? `;background:radial-gradient(${SUDOKUPAD_PURPLE} 45%, transparent 50%)` : ''}"></span>`,
       'display:flex;justify-content:center;align-self:stretch;align-items:center;cursor:pointer', picks)
@@ -2359,7 +2340,6 @@
       `<span>${MODE_BOXES[box]}</span></label>`
   }
 
-  // Unsynced, each tick heads its own column of dots.
   function renderMenu (state, colorOf, mode) {
     const split = !isSynced(state)
     const head = split
@@ -2417,11 +2397,9 @@
       `<div class="${CLASS_PREFIX}column">${heading('Digits', clear)}${paint}</div></div>`
   }
 
-  // One stylesheet, every rule scoped to the editor, the dialog itself (its width), the dialog's options row, or the profile menu.
-  // SudokuPad's own rules for the dialog's selects, buttons and labels size them otherwise; the editor's id inside each `:has` outranks those rules, so none needs !important.
+  // The editor's id in a dialog rule's selector outranks SudokuPad's own rules for the dialog's selects, buttons and labels, so their sizes need no !important.
   const EDITOR = `#${DIALOG_ID}`
   const DIALOG = `.dialog:has(${EDITOR})`
-  // Only for someone who has not asked the system for less motion; a fading menu takes no clicks.
   const MENU_FADE_MS = 100
   const ROW_SLIDE_MS = 80
   const MOTION_CSS = [
@@ -2686,7 +2664,6 @@
         const earliest = taken[taken.length - 1]
         return { mode: earliest.from, profile: earliest.profiles.from }
       },
-      // The same after the latest step a Redo up to `stackLength` put back.
       redo (stackLength) {
         const put = []
         while (undone.length > 0 && undone[undone.length - 1].at <= stackLength) put.push(undone.pop())
@@ -2893,7 +2870,6 @@
     })
   }
 
-  // Leaving cell coloring takes the colors of `keys`, the group keys to take off, off every cell.
   function setMode (app, next, keys = groupKeys(loadGroups()), profiles) {
     const was = mode
     showMode(next)
@@ -3052,7 +3028,6 @@
     }, MENU_BLINK_MS)
   }
 
-  // A tick applies at once, as setMode does for a press, and keeps the menu open; unticking the last ticked box is refused and leaves it ticked.
   function tickBox (app, box) {
     const next = tickedMode(mode, box, !mode[box])
     if (sameMode(next, mode)) buttonMenu?.redraw()
@@ -3112,7 +3087,7 @@
     setMode(app, next, groupKeys([...oldGroups, ...groups]), profiles)
   }
 
-  // The profiles, the mode and the added-preload marks as stored, and the mode as shown, as a function that puts them back after a Save or Paste that failed half-way. Cells a failed Save already colored or cleared stay as they are, an undo step of their own.
+  // Cells a failed Save already colored or cleared stay as they are, an undo step of their own.
   const snapshotSave = () => snapshotStore(savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => {
     const was = mode
     return () => {
@@ -3166,7 +3141,6 @@
       edit({ type: 'restore' })
       draw()
     }
-    // Each paint grid is one Tab stop, the pressed swatch or the last key focused, and the arrow keys move within it.
     const setStop = (grid, stop) => grid.querySelectorAll('button').forEach((button) => { button.tabIndex = button === stop ? 0 : -1 })
     const draw = () => {
       const { state, mode: draftMode, selected, pages, page, brush } = draft
@@ -3182,7 +3156,6 @@
       draft = reduceDraft(draft, event)
       return draft !== before
     }
-    // A stroke's paint redraws only when it changed a color: a redraw under the pointer is needed for nothing else.
     const paint = (digit) => {
       const groups = draft.state.profiles[draft.selected].groups
       edit({ type: 'paint', digit })
@@ -3198,7 +3171,6 @@
       box.querySelector(`[data-role="profile-row"][data-index="${selected}"]`).setAttribute('aria-label', name)
       box.querySelectorAll(`.${CLASS_PREFIX}pulldown option[data-index="${selected}"]`).forEach((option) => { option.textContent = name })
     }))
-    // Enter, or leaving the box, shows the name the draft holds: a blank box shows the kept name again.
     const settleName = (nameBox) => { nameBox.value = draft.state.profiles[draft.selected].name }
     box.addEventListener('keydown', editor.bind((event) => {
       if (event.key !== 'Enter' || !event.target.matches('[data-role="profile-name"]')) return

@@ -1,6 +1,5 @@
 /* global Framework */
-// Live check that Adjustable Grid Labels asks SudokuPad to fit the board again when a redraw leaves its labels reaching past the board's box (#1291),
-// at each of the three install times, with and without Dark Page, on the recorded page with a rect planted outside the grid; and that a redraw that changes nothing asks for none.
+// #1291.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -12,7 +11,6 @@ import { FILE, GROUP_ID } from './adjustable-grid-labels-fixtures.mjs'
 const DARK_PAGE = 'dark-page.user.js'
 const browser = useBrowser()
 
-// The label group's extent and the board SVG's viewBox, both in board units.
 const extents = (p) => p.evaluate((groupId) => {
   const svg = Framework.app.svgRenderer.getElem()
   const box = document.getElementById(groupId).getBBox()

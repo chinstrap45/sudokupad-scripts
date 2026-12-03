@@ -1,5 +1,5 @@
 // #304, #333; the profile menu's rows, synced and not, are #354.
-// How it looks is judged by sight in the PR.
+// How it looks is not checked here.
 /* global document */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -124,7 +124,7 @@ describe(`the paint editor with Each digit's nine groups at ${DESKTOP.width} px`
   })
 })
 
-// The second profile has the longest name allowed, in the widest letter, so the menu must fit it.
+// The second profile has the longest name allowed, in the widest letter.
 const LONG = { ...PLANTED_PROFILES, profiles: [PLANTED_PROFILES.profiles[0], { ...PLANTED_PROFILES.profiles[1], name: 'W'.repeat(24) }] }
 for (const [sync, state] of [['synced', LONG], ['unsynced', { ...LONG, digitActive: 1 }]]) {
   describe(`the profile menu, ${sync}, at ${DESKTOP.width} px`, { concurrency: false }, () => {

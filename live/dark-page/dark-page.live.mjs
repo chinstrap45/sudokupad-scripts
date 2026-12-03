@@ -25,7 +25,6 @@ const CREDIT_TEXT = 'rgb(255, 255, 255)'
 const DARK_TEXT = 'rgb(0, 0, 0)'
 const BUTTON_HOVER_BG = 'rgb(55, 52, 58)'
 const BUTTON_PRESS_BG = 'rgb(59, 55, 62)'
-// The color of the replay tool's readout, the ::after of .controls-input, on `page`.
 const readoutColor = (page) => page.evaluate(() => window.getComputedStyle(document.querySelector('.controls-input'), '::after').color)
 // The control buttons on a dark page: dark gray with light purple icons, and a purple border on
 // the selected mode button. SudokuPad's own are `#eee` with `#ccc` borders.
@@ -89,8 +88,8 @@ const deselect = (p) => p.evaluate(() => Framework.app.deselect())
 // entirely and `outer` the pixels it touches. Chrome snaps a box's background to one or the other edge, by a rule
 // that differs with the box's fractional position and size, so a check reads the inner region for what the script
 // must paint and the pixels outside the outer one for what it must not. The svg clips everything the puzzle
-// draws, so no drawn pixel lies outside it. The top bar, which a narrow window slides the board under, is hidden on every page: it
-// belongs to SudokuPad, not to the puzzle. The mascot that peeks over the grid is off on every page the harness opens (`plantPictureSettings`).
+// draws, so no drawn pixel lies outside it. The top bar, which a narrow window slides the board under, is hidden for the board
+// comparisons: it belongs to SudokuPad, not to the puzzle. The mascot that peeks over the grid is off on every page the harness opens (`plantPictureSettings`).
 const HIDE_TOPBAR = '.topbar { visibility: hidden !important }'
 const boxRegions = (p) => p.evaluate(() => {
   const b = document.querySelector('#svgrenderer').getBoundingClientRect()
@@ -493,8 +492,7 @@ describe('at document-start', { concurrency: false }, () => {
   })
 })
 
-// The options dialog changes the page color and keeps it. One context, so localStorage carries over
-// a reload; the script is injected at DOMContentLoaded, after the page's own startup.
+// One context, so localStorage carries over a reload.
 describe('the page color dialog', { concurrency: false }, () => {
   let context, p, errors
   const bodyColor = () => p.evaluate(() => window.getComputedStyle(document.body).backgroundColor)
@@ -690,8 +688,6 @@ describe('SudokuPad has no Framework.addSetting', { concurrency: false }, () => 
   })
 })
 
-// Every script installed, on a black page: the two script trays and their buttons go dark, the selected color keeps its ring, a dialog's
-// overlay dims the page, the replay readout box takes the dark border, and a note off the board has a halo of the page color.
 describe('with every script installed', { concurrency: false }, () => {
   let context, p, errors
   const TRAY_BG = 'rgb(29, 26, 32)'

@@ -71,7 +71,6 @@ test('labelPlacements: each label\'s ink is centred on its side\'s band and on i
   const height = 3 * size
   const placed = placedFor(ALL_SIDES)
   const at = (side, text) => placed.find((p) => p.side === side && p.text === text)
-  // Ink box of a label drawn from its start at x on the baseline y.
   const ink = ({ x, y }) => ({ left: x - LOPSIDED_INK.left, right: x + LOPSIDED_INK.right, top: y - LOPSIDED_INK.ascent, bottom: y + LOPSIDED_INK.descent })
   const middle = (box) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 })
   const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} is not ${b}`)
@@ -807,7 +806,6 @@ test('the dialog names the corner name "Name selected cells in the top-left corn
   assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_nameSelected: true }), READERS).values, { AdjustableGridLabels_nameSelected: true })
 })
 
-// The name of cells by the labels a 12 by 12 grid has from `r1c1`, as the corner draws it.
 const nameOf = (cells, r1c1, labelling) => cellsName(cells, sideLabels({ rows: 12, cols: 12 }, r1c1, labelling))
 
 test('cellsName: one cell is rNcN, counted from the r1c1 cell', () => {

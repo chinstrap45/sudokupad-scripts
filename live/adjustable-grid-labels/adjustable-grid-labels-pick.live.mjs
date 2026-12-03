@@ -1,8 +1,4 @@
 /* global Framework, ToolPen */
-// Live check of Adjustable Grid Labels' pick on an outer-ring grid: Pick in the menu and a press on a cell, the pick surviving a reload and a visit to
-// another puzzle, Reset, the cancels (Escape, a press off a cell, a press with another button), the visible pick mode, the pick press's lack of side
-// effects with Pen Tool Extras loaded in either install order and on the other scripts' buttons, a malformed saved pick, a failing pick that leaves the
-// labels drawn, and Pick and Reset off while Show labels is. Pick and Reset are the button's menu's.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectWarnings, openPage } from '../page.mjs'
@@ -205,7 +201,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.equal(await settle(async () => (await board(p)) !== before, true), true, 'the next press on the cell selects it')
   })
 
-  // A press the pick takes is default-prevented, so Color by Digit's button never sees it and its mode does not step on the release.
+  // A press the pick takes is stopped at the window, so Color by Digit's button never sees it and its mode does not step on the release.
   it('a press on Color by Digit\'s button ends pick mode and leaves its mode alone', async () => {
     await open(RING)
     const mode = await labelOn(p)

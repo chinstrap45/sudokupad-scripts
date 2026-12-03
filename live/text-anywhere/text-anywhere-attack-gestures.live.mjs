@@ -20,7 +20,6 @@ const NOTE_AT = [4.5, 4.5]
 const BY = [1, 2]
 const EMPTY_AT = [8.5, 1.5]
 const NOTE_TEXT = '15'
-// How far a note may drift while no button is held.
 const IDLE_NEAR_PX = 1.5
 const SMALLER_WINDOW = { width: 1100, height: 800 }
 

@@ -136,7 +136,7 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
       assert.equal(Math.abs(locked.x - (start.x + 80)) < NEAR_PX, true, `x followed the pointer: ${locked.x}`)
       assert.equal(Math.abs(locked.y - start.y) < NEAR_PX, true, `y stayed at ${start.y}, not ${locked.y}`)
       await p.keyboard.up('Shift')
-      // Two frames, well inside the 100 ms a still pointer takes to redraw the move by itself: the release of Shift redraws it.
+      // Two frames, well inside the 120 ms a still pointer takes to redraw the move by itself: the release of Shift redraws it.
       await textAnywhere.frames(p)
       const freed = await noteBox('CC')
       assert.equal(Math.abs(freed.y - (start.y + 30)) < NEAR_PX, true, `y follows again: ${freed.y}`)

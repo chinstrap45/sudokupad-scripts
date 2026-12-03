@@ -1,6 +1,4 @@
-// Live check of text-anywhere.user.js's snap on sudokupad.app: a dragged note is pulled onto a cell line when its selection outline's line is within 4 px of it
-// and the pointer moves slowly (or has stopped), and a faint guide line shows while it is; 6 px off it, or in a fast drag, it stays where the pointer put it
-// and no guide shows. Real mouse input throughout.
+// Real mouse input throughout.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -171,7 +169,7 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     await p.mouse.down()
     await p.keyboard.down('Shift')
     await p.mouse.move(px + 1, py + 40, { steps: 4 })
-    // Nothing is to happen: the note rests 2 px from the x line, which a free drag would be pulled onto after 100 ms, and Shift locks x.
+    // Nothing is to happen: the note rests 2 px from the x line, which a free drag would be pulled onto after 120 ms, and Shift locks x.
     await p.waitForTimeout(300)
     const left = await outlineLeft()
     const guides = await p.locator(GUIDE_X).count()
@@ -254,7 +252,7 @@ describe('Text Anywhere\'s snap', { concurrency: false }, () => {
     await p.mouse.move(px, py)
     await p.mouse.down()
     await p.mouse.move(px + dx, py, { steps: 6 })
-    // Nothing is to happen: the pointer rests for longer than the 100 ms after which a pull would show.
+    // Nothing is to happen: the pointer rests for longer than the 120 ms after which a pull would show.
     await p.waitForTimeout(300)
     const guides = await p.locator(GUIDE_X).count()
     await p.mouse.up()

@@ -1,5 +1,4 @@
-// Live check of Adjustable Grid Labels' letters (#1345) and labelled range (#1346): the dialog's checkbox that draws the labels before label 1 as letters, and the
-// menu's Pick range (two presses, saved per puzzle, cut-off rows and columns drawn with no label) and its own Reset, apart from the r1c1 pick's.
+// Letters: #1345. Labelled range: #1346.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'

@@ -13,7 +13,6 @@ const require = createRequire(import.meta.url)
 const { fakeStore } = require('./fake-store.js')
 const { scriptFiles } = require('../script-registry.js')
 const { withoutLibBlocks } = require('../sync-lib.js')
-// The lines of `files` a pattern matches, as `file:line`.
 const hits = (files, pattern) => files.flatMap((file) => read(file).split('\n').flatMap((text, index) => (pattern.test(text) ? [`${file}:${index + 1}`] : [])))
 const liveFiles = filesUnder('live', /\.m?js$/)
 const liveSuites = liveFiles.filter((file) => file.endsWith('.live.mjs'))
@@ -105,7 +104,6 @@ test('no tracked text names the caneff repo or Pages host, but the lines that mu
   assert.deepEqual(named, [])
 })
 
-// A Markdown list's items, each with its wrapped continuation lines joined on.
 const listItems = (text) => text.split('\n').reduce((items, line) => {
   if (line.startsWith('- ')) items.push(line)
   else if (items.length && /^\s+\S/.test(line)) items[items.length - 1] += ` ${line.trim()}`

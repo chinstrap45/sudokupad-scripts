@@ -7,7 +7,7 @@ import { finishNote, gridPoint, restart } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
 const { TEXTS } = textAnywhere
-// In cells from the grid's top left: the note nudged, and a note of bullets.
+// In cells from the grid's top left.
 const NOTE_AT = [4.5, 4.5]
 const CURSOR_AT = [8.5, 0.5]
 const EDGE_AT = [2.5, 2.5]

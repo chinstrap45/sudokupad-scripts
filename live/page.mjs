@@ -141,7 +141,6 @@ const scaleNow = async (page, selector) => scaleOf(await page.evaluate((s) => wi
 // How long a held button gets to show its press before the read gives up: far inside the 1000 ms hold that opens edit mode on a color button.
 const PRESS_READ_MS = 500
 
-// The scale a panel button has while the real mouse holds it down, read until it is `expected` or PRESS_READ_MS passes (for `expected` 1, every reading in PRESS_READ_MS must be 1); the mouse then lets go away from the button.
 async function scaleWhilePressed (page, selector, expected) {
   const box = await page.locator(selector).boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)

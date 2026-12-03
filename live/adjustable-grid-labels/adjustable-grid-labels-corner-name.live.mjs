@@ -1,6 +1,5 @@
 /* global Framework */
-// Live check of Adjustable Grid Labels' corner name (#1335): the name of the selected cells in the square where the top and left bands meet, off by default, a
-// bold text in the labels' color that fits the corner, counted from the r1c1 cell, following the selection and, under the pen, the last press.
+// #1335.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
@@ -29,7 +28,6 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
   const names = () => p.locator(NAME).evaluateAll((list) => list.map((el) => el.textContent))
   const nameIs = (text) => readUntil(names, (found) => found.join('|') === text)
   const noName = async () => assert.equal(await p.locator(NAME).count(), 0)
-  // The name's box and the corner's, in board units, with its fill, weight and the labels' fill.
   const look = () => p.evaluate(([name, group]) => {
     const text = document.querySelector(name)
     const labels = [...document.getElementById(group).querySelectorAll('text')].filter((t) => t !== text)

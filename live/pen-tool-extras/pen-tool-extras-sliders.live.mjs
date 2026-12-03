@@ -21,7 +21,7 @@ describe('Pen Tool Extras\' sliders drag from the track', { concurrency: false }
 
   const valueOf = (selector) => p.evaluate((s) => Number(document.querySelector(s).value), selector)
 
-  // A press on the track at `from` (a fraction of its length) away from the thumb, then a drag to `to`, with real mouse input; the button stays down.
+  // Leaves the mouse button down, so the caller reads the value mid-drag.
   async function dragTrack (selector, from, to) {
     const box = await p.locator(selector).boundingBox()
     const at = (fraction) => [box.x + box.width * fraction, box.y + box.height / 2]

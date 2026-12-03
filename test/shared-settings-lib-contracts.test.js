@@ -1,5 +1,4 @@
 'use strict'
-// The settings dialog's declared needs in every script's settings feature.
 // Blind to real SudokuPad: the Framework calls, rendering and undo. The live suites cover them on sudokupad.app: settings-copy-paste and settings-shell (Copy, Paste and
 // the dialog shell once per migrated script) and each script's own dialog suite.
 const test = require('node:test')

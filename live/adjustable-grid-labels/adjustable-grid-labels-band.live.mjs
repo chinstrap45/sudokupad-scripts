@@ -1,7 +1,4 @@
 /* global Framework */
-// Live check of Adjustable Grid Labels' frame with Dark Page installed, in each way a script manager can inject: the dark area is one piece in Dark Page's own
-// page color, no pixel of the board's box outside the grid is white, a side that is off is still filled, and art drawn outside the grid is left on white. On a
-// normal page the bands join at the corners.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
@@ -36,14 +33,12 @@ const whiteOutsideHole = async (p) => {
   return white
 }
 
-// The hole in board units, as the script drew it.
 const holeBox = (p) => p.evaluate(() => {
   const hole = document.getElementById('adjustable-grid-labels-frame')
   // The art's box is read through the screen matrix, which leaves a trillionth of a unit; `+ 0` turns -0 into 0.
   return ['x', 'y', 'width', 'height'].map((name) => Math.round(Number(hole.getAttribute(name)) * 1e6) / 1e6 + 0)
 })
 
-// The box's background and the page's, and the hole rect: the first thing in the board SVG, outside the label group.
 const frame = (p) => p.evaluate(() => {
   const svg = Framework.app.svgRenderer.getElem()
   const hole = document.getElementById('adjustable-grid-labels-frame')
@@ -255,7 +250,6 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
     assert.equal(left[1] + left[3], 9 * size, 'and stops at the grid\'s bottom edge')
   })
 
-  // The pixel of the page at a point, read off a screenshot of it.
   const pixelAt = async (p, [x, y]) => {
     const { width, data } = await decode(p, await p.screenshot())
     const i = (Math.floor(y) * width + Math.floor(x)) * 4

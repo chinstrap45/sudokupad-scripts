@@ -18,7 +18,7 @@ const PLANTED = Array.from({ length: NOTES }, (_, i) => {
   const [row, col] = cellOf(i)
   return { kind: 'text', color: 1 + i % 9, size: 20, opacity: 100, text: i % 3 ? NOTE_TEXT(i) : `**${NOTE_TEXT(i)}**`, at: [col * CELL + CELL / 2, row * CELL + CELL / 2] }
 })
-// The two notes dragged: r1c1 and r1c3, in cells from the grid's top left.
+// The two notes dragged, at r1c1 and r1c3.
 const MOVED = [0, 1]
 const atCell = (i) => cellOf(i).map((v) => v + 0.5)
 // A drag of this many pointer moves, by this many cells down and right in all. A mouse sends several moves a frame; this many are sent in each.
@@ -29,9 +29,10 @@ const DRAG_BY = [0.5, 0.5]
 const FRAME_MS = 16
 // What a frame's moves may take, with room for a loaded box: four frames' worth, where the script takes about one tenth of one.
 const FRAME_BUDGET_MS = 4 * FRAME_MS
-// A note is written at most once per pointer move: measured on the script, a frame's 4 moves give a note 4 style writes, so a write that fanned out per move would show here.
-const WRITES_PER_NOTE_FRAME = MOVES_PER_FRAME
-// A note's place and the rectangle's corner are kept to a hundredth of a pixel or unit, so a point can land off the pointer's.
+// The bound on any one element in the notes' layer: as many style writes a frame as it has pointer moves, so writes that fan out per move show here.
+// Measured on the script: a frame of the drag gives a note at most 2, and a snap guide 4 when it first shows.
+const WRITES_PER_ELEMENT_FRAME = MOVES_PER_FRAME
+// A note's place is kept to a hundredth and the rectangle's corner to a tenth of a pixel, so a point can land off the pointer's.
 const POINTER_NEAR_PX = 1
 const near = (got, want) => got.every((v, i) => Math.abs(v - want[i]) <= POINTER_NEAR_PX)
 
@@ -55,7 +56,7 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
   // the script asked for during the dispatches run between the two. The page then waits for that frame before the next moves.
   const timedFrames = (points, buttons) => read(async ([all, held, perFrame]) => {
     const busy = []
-    // The most style writes any one note got in one frame, counted from the page: unlike the frame time, it does not depend on the box's speed.
+    // The most style writes any one element in the notes' layer got in one frame: unlike the frame time, it does not depend on the box's speed.
     const writes = new Map()
     const watch = new window.MutationObserver((list) => { for (const record of list) writes.set(record.target, (writes.get(record.target) || 0) + 1) })
     watch.observe(document.getElementById('text-anywhere-layer'), { attributes: true, attributeFilter: ['style'], subtree: true })
@@ -143,7 +144,7 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
     // A frame's work is a wall-clock time a loaded box can stretch without the script being at fault, so its budget is widened to FRAME_BUDGET_MS, and the typical
     // frame (the median) is held to it: a few slow frames pass, while work added to every pointer move moves them all. The writes are counted besides, which time does not move.
     assert.equal(percentile(busy, 0.5) < FRAME_BUDGET_MS, true, `the median frame of the drag took under ${FRAME_BUDGET_MS} ms: ${summary(busy)}`)
-    assert.equal(await read(() => window.__maxWritesPerFrame) <= WRITES_PER_NOTE_FRAME, true, `each note written at most ${WRITES_PER_NOTE_FRAME} times a frame`)
+    assert.equal(await read(() => window.__maxWritesPerFrame) <= WRITES_PER_ELEMENT_FRAME, true, `each element in the notes' layer written at most ${WRITES_PER_ELEMENT_FRAME} times a frame`)
   })
 
   it('with another tool current, a mouse move over the notes measures no note and shows no hover; with Text Anywhere current it does show', async (t) => {

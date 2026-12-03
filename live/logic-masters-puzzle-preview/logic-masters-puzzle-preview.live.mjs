@@ -21,14 +21,13 @@ const QUIET_MS = 2000 // "nothing more is fetched" window
 const REQUEST_GAP_MS = 200 // the script's REQUEST_GAP_MS: from the end of one request to the start of the next
 const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause so a run takes seconds; the module-level assert on PAUSE_LINE pins the script's own value
 const CLOCK_SLACK_MS = 30 // a response takes a few ms to reach the page, which the gap is measured from on the script's side
-const HOLD_WRITE_MS = 3000 // how long a held cache write stays uncommitted
+const HOLD_WRITE_MS = 3000
 const BUSY_TEXT = 'Busy, try later'
 const TIMEOUT_MS = 1500 // stands in for the script's REQUEST_TIMEOUT_MS
-const PUZZLE_LINKS = 'a[href*="Raetsel/zeigen.php?id="]' // the page's puzzle links, and only those
+const PUZZLE_LINKS = 'a[href*="Raetsel/zeigen.php?id="]'
 // A 1x1 PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
-// The script with its 30 s pause shortened, so a run that waits out a busy answer takes seconds.
 const PAUSE_LINE = 'const BUSY_PAUSE_MS = 30 * 1000'
 const TIMEOUT_LINE = 'const REQUEST_TIMEOUT_MS = 20 * 1000'
 const SCRIPT = SOURCE.replace(PAUSE_LINE, `const BUSY_PAUSE_MS = ${BUSY_PAUSE_MS}`).replace(TIMEOUT_LINE, `const REQUEST_TIMEOUT_MS = ${TIMEOUT_MS}`)
@@ -110,11 +109,8 @@ const nearIds = (page) => page.evaluate(({ margin, links }) => [...document.quer
   .map((a) => new URL(a.href).searchParams.get('id')), { margin: NEAR_MARGIN, links: PUZZLE_LINKS })
 
 const shown = (page) => page.$$eval('.puzzle-preview img', (imgs) => imgs.filter((i) => i.complete && i.naturalWidth > 0).length)
-// Resolves once at least `count` previews show a loaded picture.
 const waitForShown = (page, count, timeout) => page.waitForFunction((n) => [...document.querySelectorAll('.puzzle-preview img')].filter((i) => i.complete && i.naturalWidth > 0).length >= n, count, { timeout })
-// Resolves once `count` boxes carry this label text.
 const waitForLabels = (page, text, count, timeout) => page.waitForFunction(({ text, count }) => [...document.querySelectorAll('.puzzle-preview div')].filter((d) => d.textContent === text).length === count, { text, count }, { timeout })
-// The link ids, in page order, whose box carries this label text.
 const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySelectorAll('.puzzle-preview')]
   .filter((box) => box.querySelector('div') && box.querySelector('div').textContent === text)
   .map((box) => new URL(box.parentElement.querySelector('a').href).searchParams.get('id')), text)

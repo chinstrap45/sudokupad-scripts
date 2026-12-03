@@ -328,7 +328,6 @@ describe('the fuzz engine on a fake page', () => {
       const { openTarget, targets } = fakeTargets({ lettersOnBlur: true })
       const result = await runFuzz({ openTarget, puzzles: PUZZLES, kinds: KINDS, seed: BLUR_SEED, runs: 300, ...FIXED_WAIT })
       assert.equal(result.failed, false, result.error)
-      // The case the title names was built: some list has a blur followed later by a Tab.
       assert.ok(targets.some((t) => { const i = t.log.findIndex(([n]) => n === 'blurFocus'); return i >= 0 && t.log.slice(i).some(([n, k]) => n === 'keyboard.press' && k === 'Tab') }), 'a list with a blur and a later Tab was run')
     })
   })

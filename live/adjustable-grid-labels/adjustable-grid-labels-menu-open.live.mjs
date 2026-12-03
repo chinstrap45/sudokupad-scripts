@@ -1,6 +1,4 @@
-// Live check of how Adjustable Grid Labels' button opens and closes its menu, the way Color by Digit's does (lib/arrow-menu.js): a hold on the button opens it and does not
-// turn the labels off, a right click opens it, and a resize of the window or a lost focus closes it, while the refit of its own Size slider leaves it open.
-// From the keyboard its arrow opens it and the arrow keys move in it.
+// Like Color by Digit's button menu (lib/arrow-menu.js).
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { useBrowser } from '../session.mjs'

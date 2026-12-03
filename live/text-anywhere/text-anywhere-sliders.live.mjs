@@ -118,7 +118,7 @@ describe('Text Anywhere\'s Size and Opacity sliders', { concurrency: false }, ()
     await clickAt(p, OFF)
     assert.equal(await valueOf(p, SIZE_SLIDER), 7, 'the panel still shows the dragged size after clicking off')
     await typeText(p, [3.5, 5.5], 'new')
-    // Width 7 is text size 22: the same line the other literals here (3 -> 20 ... 9.5 -> 27) lie on.
+    // Width 7 is text size 22: 2 * 7 + 8.
     assert.equal((await savedNote('new')).size, 22, 'a new note has the dragged size')
     assert.equal((await savedNote('Ax')).size, 22, 'the selected note has it too')
   })

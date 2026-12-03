@@ -27,7 +27,6 @@ const {
   addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo
 } = require('../pen-tool-extras.user.js')
 const readPaste = (text) => pastedSettings(text, READERS)
-// What the settings table reads from a store holding `data` under the row's key: the row's reader, then its fallback for a refusal.
 const savedAs = (name, data) => readSettings(fakeStore({ [SETTINGS[name].key]: data }))[name]
 
 const nextType = (current, settings) => stepType(current, settings, EDGE_CYCLE)

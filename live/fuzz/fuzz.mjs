@@ -32,7 +32,6 @@ const plantEscapeError = (p) => p.addInitScript(() => {
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && down) setTimeout(() => { throw new Error('planted page error') }, 0) }, true)
 })
 
-// Shows the puzzle's rules text the way a loaded puzzle gets it; the snapshot waits for the fit. A puzzle with no rules text shows none.
 async function showRules (p, puzzle) {
   const rules = rulesTextFor(puzzle)
   if (rules === null) return
@@ -428,7 +427,6 @@ function envFor (p, puzzle, { beforeReload, reads }) {
         await closeDialogWith(p, 'Cancel', MAX_WIDTH_INPUT)
       }
     },
-    // `restore` presses Restore defaults after the color is picked.
     async darkPage (color, save, restore = false) {
       await SETTINGS_DIALOGS['dark page'].open(p)
       await p.locator(DARK_PAGE_INPUT).fill(color)

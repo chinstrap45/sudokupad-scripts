@@ -82,7 +82,6 @@ describe('profiles on a fresh install, injected after Start Puzzle', { concurren
 })
 
 describe('migration from saved groups, injected after Start Puzzle', { concurrency: false }, () => {
-  // `rows` are the menu's rows after the migration.
   const migrate = async (groups, rows, expectedDigits) => {
     const { context, p, errors } = await openProfiles({ [LEGACY_STORAGE_KEY]: groups })
     try {
@@ -162,7 +161,6 @@ describe('the one-time adds of Entropic and Modular, then Each digit, to an inst
     })
   })
 
-  // An install that already had Entropic and Modular offered, from before Each digit existed.
   it('an install that had Entropic and Modular offered gets Each digit appended once, alone', async () => {
     await open({ [PROFILES_STORAGE_KEY]: OLD_TWO, [ADDED_PRELOADS_STORAGE_KEY]: true }, async (p, t) => {
       assert.deepEqual(await settle(t.names, ['Low/5/High', 'Odd/Even', 'Each digit']), ['Low/5/High', 'Odd/Even', 'Each digit'])
@@ -611,7 +609,6 @@ describe('the menu on a touch screen, injected after Start Puzzle', { concurrenc
 
   it('a hold on the button opens the menu and colors nothing', async () => {
     const { x, y } = await buttonPoint(p)
-    await t.undo() // the pick's colors, so a press that wrongly colored the grid would show
     assert.equal(await settle(t.coloredCount, 0), 0)
     const before = await t.coloursOf()
     await touch(cdp, 'touchStart', x, y)
@@ -742,7 +739,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.equal((await t.getState()).active, 0)
     assert.equal((await t.names()).length, 3)
     await openEditorOn(p)
-    // The drag tests below start with Low/5/High, the second row, selected in the draft.
+    // The mouse drag test below starts with Low/5/High, the second row, selected in the draft.
     await p.click(`${PROFILE_ROWS}:nth-child(2)`)
     assert.equal(await t.selectedRow(), 1)
   })

@@ -13,7 +13,7 @@ const script = scriptSource('color-by-digit.user.js')
 const NEW_PROFILE = `${EDITOR} button[data-act=new-profile]`
 const MAX_PROFILES = 6
 const MAX_NAME_LENGTH = 24
-// The board's row with the most empty cells: row 9 of the puzzle (0-based 8), 0 for empty.
+// Row 9 of the puzzle; no row has more empty cells.
 const ROW = 8
 const EMPTY_COLS = [0, 1, 2, 3, 5, 6]
 
@@ -33,7 +33,6 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
   const rowNames = () => p.$$eval(PROFILE_ROWS, (rows) => rows.map((r) => r.getAttribute('aria-label')))
   const pulldownNames = () => p.$$eval(`${EDITOR} select[data-role=cell-profile] option`, (es) => es.map((e) => e.textContent))
   const wrongCount = (groups) => wrongCountOn(p, groups)
-  // SudokuPad keeps a digit and its color as separate undo steps, so it takes a few.
   const undoUntilGone = async (col) => {
     for (let i = 0; i < 6 && (await valuesInRow())[col] !== ''; i++) {
       await undo()

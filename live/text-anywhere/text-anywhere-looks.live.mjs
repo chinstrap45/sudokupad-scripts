@@ -5,7 +5,7 @@ import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 
 const { DIGIT_BUTTON, HANDLES, pickTextAnywhere, SELECTION, SELECTION_RECTANGLE, TEXT_BOX, TEXTS } = textAnywhere
-// In cells from the grid's top left: two notes and empty space.
+// In cells from the grid's top left.
 const A = [1.5, 1.5]
 const B = [1.5, 4.5]
 const EMPTY = [7.5, 7.5]
@@ -33,7 +33,6 @@ describe('Text Anywhere\'s looks', { concurrency: false }, () => {
   const noteStyle = (text, props) => styleOf(TEXTS, props, text)
   // The alpha a computed color carries: the 4th part of rgba() or after the slash of color(srgb ...).
   const alphaOf = (color) => Number(/(?:, | \/ )([\d.]+)\)$/.exec(color)?.[1] ?? 1)
-  // The red, green and blue of a computed color, as 0 to 1.
   const channelsOf = (color) => (/\(([^)]+)\)/.exec(color)?.[1] ?? '').replace('srgb', '').split(/[ ,/]+/).filter(Boolean).slice(0, 3).map((v) => Number(v) > 1 ? Number(v) / 255 : Number(v))
   const PURPLE = [0x6a, 0x1b, 0x9a].map((v) => v / 255)
   const nearPurple = (color) => channelsOf(color).every((v, i) => Math.abs(v - PURPLE[i]) < 0.01)

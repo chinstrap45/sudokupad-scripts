@@ -68,7 +68,6 @@ const comparable = (page, openNote) => {
   const notes = openNote ? {} : { notesDrawn: sorted(notesDrawn), notesSaved: notesSaved && notesSaved.map((note) => JSON.stringify(note)).sort() }
   return { ...rest, ...notes, notesSeen: sorted(page.notesSeen), penState: sorted(page.penState), penDrawn: sorted(page.penDrawn) }
 }
-// Whether a note is open for typing: the player sees text that is not yet a finished note.
 const hasOpenNote = (page) => without(page.notesSeen, page.notesDrawn).length > 0
 
 const colorsCells = (mode) => mode === 'Cell' || mode === 'Both'
@@ -248,7 +247,7 @@ export const RULES = [
   },
   {
     name: 'tab-not-letters',
-    // No Tab Letters (UI Tweaks' Tab option): Tab leaves a number pad of digits as it is.
+    // UI Tweaks' Tab option: Tab leaves a number pad of digits as it is.
     check: ({ now, before, action }) => (action === 'tab' && !before.page.letterMode && now.page.letterMode ? ['Tab switched the number pad to letters'] : [])
   }
 ]

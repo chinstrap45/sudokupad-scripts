@@ -1,5 +1,4 @@
 'use strict'
-// Color by Digit's Low/5/High preload and its conversion of the old groups, never overriding saved profiles, at the `npm test` seam.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')

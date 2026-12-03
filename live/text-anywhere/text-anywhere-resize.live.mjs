@@ -7,12 +7,11 @@ import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint, typeText } from '../board.mjs'
 
 const { HANDLE_NEAR_PX, HANDLES, nearHandle: near, TEXT_BOX, TEXTS } = textAnywhere
-// In cells from the grid's top left: the note's middle, and a cell clear of it.
+// In cells from the grid's top left: where the note starts, and a cell clear of it.
 const NOTE_AT = [3.5, 4.5]
 const EMPTY_AT = [8.5, 0.5]
 const SHORT_AT = [1.5, 7.5]
 const NOTE_TEXT = 'word '.repeat(12).trim()
-// The smallest box, in em of the note's text size.
 const { MIN_BOX_EM: MIN_EM } = createRequire(import.meta.url)('../../text-anywhere.user.js')
 // The handles in the order of the layer, typed out here and not read from the script: the sign on x and y of the side of the box each sits on (top left, top right, bottom left, bottom right).
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
@@ -109,7 +108,6 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
   })
 
   it('the box stops at about three characters wide and one line high, and a resize with no text typed is saved', async () => {
-    // The resize kept the note's top left, so its middle has moved off NOTE_AT.
     const { left, top, right, bottom } = await box(TEXTS)
     await p.mouse.dblclick((left + right) / 2, (top + bottom) / 2)
     assert.equal((await textAnywhere.texts(p)).length, 0, 'the note itself is open')

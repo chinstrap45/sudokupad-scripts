@@ -295,7 +295,6 @@ describe('Undo into Cell after a profile pick with coloring off', { concurrency:
 
   const activeGroups = async () => { const state = await t.getState(); return state.profiles[state.active].groups }
   const activeName = async () => { const state = await t.getState(); return state.profiles[state.active].name }
-  // How many cells hold a color other than the active profile's for their digit.
   const offProfile = async () => wrongCountOn(p, await activeGroups())
 
   before(async () => {

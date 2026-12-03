@@ -24,7 +24,6 @@ describe('Text Anywhere\'s fixed note after the window changes', { concurrency: 
   const resizeTo = async (size) => {
     await p.setViewportSize(size)
   }
-  // The note's box, its point (the top left of its text, inside the padding) and the panel's box, on the screen.
   const boxes = async () => ({
     ...await read((selector) => {
       const note = [...document.querySelectorAll(selector)].find((e) => e.textContent === 'fixed').getBoundingClientRect()

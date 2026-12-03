@@ -1,6 +1,5 @@
 // Live check of auto-rules-resizer.user.js on sudokupad.app, in headless Chromium. The recorded puzzle has no rules,
-// so each page is given short rules through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them, before the
-// script is injected.
+// so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, openWith, scriptSource, useBrowser } from '../session.mjs'
@@ -43,7 +42,6 @@ const WARNING = /^auto-rules-resizer: /
 
 const browser = useBrowser()
 
-// A page in a `viewport` window with the puzzle started and RULES shown, and no script yet: `inject` adds it. `seed()` runs before the script goes in.
 async function rulesPage (viewport, seed, rules = RULES, { expectedSkips } = {}) {
   const opened = await openWith(browser(), [], { contextOptions: { viewport }, expectedSkips })
   await opened.p.evaluate((rules) => {
@@ -54,7 +52,6 @@ async function rulesPage (viewport, seed, rules = RULES, { expectedSkips } = {})
   return opened
 }
 
-// Adds the script (or `scripts`, such as it with a break planted) to a page `rulesPage` opened, and waits for its style.
 const inject = async (p, scripts = [SCRIPT_FILE]) => {
   await addScripts(p, scripts)
   await p.locator(STYLE).waitFor({ state: 'attached' })
@@ -70,7 +67,6 @@ const topOffset = (p) => p.evaluate(() => {
   return { offset: at.offset, onPane: at.offsetNode === rules, inPane: rules.contains(at.offsetNode) }
 })
 
-// The rules pane as it lays out now, in visual px, with its computed font in px.
 const pane = (p) => p.evaluate(() => {
   const rules = document.querySelector('.puzzle-rules')
   const r = rules.getBoundingClientRect()
@@ -144,7 +140,6 @@ const controlBoxes = (p) => p.evaluate(([bar, ur, dl]) => {
 }, [FONT_BAR, CORNER('ur'), CORNER('dl')])
 const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-// The box of every point within 40 px of `corner`'s own box where a press lands on that corner, read pixel by pixel.
 const hitArea = (p, corner) => p.evaluate((selector) => {
   const el = document.querySelector(selector)
   const r = el.getBoundingClientRect()
@@ -1265,8 +1260,6 @@ describe('the pane takes the page\'s spare height without SudokuPad shrinking th
   })
 })
 
-// A puzzle's sizing (its font offset from f+ and f-, and its dragged pane) is kept under its own key and read back when the script starts, as
-// after a reload, or when the puzzle is opened again. It is stored as `{ nudgePx, box }`.
 describe('sizing kept per puzzle', { concurrency: false }, () => {
   const sizingKey = (p) => p.evaluate(() => 'AutoRulesResizer_sizing_' + String(Framework.app.puzzle.puzzleId || window.location.href))
   const savedSizing = async (p) => p.evaluate((key) => Framework.getData(key), await sizingKey(p))
@@ -1343,8 +1336,6 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     }
   })
 
-  // Saved in a larger window: the drag runs past the board here, and the automatic font of short rules is at the 150% cap, so neither
-  // the drag nor the font offset applies in full.
   // Saved as in the test below, so the fit applies less than was saved; a hidden pane has no width, so the next fit bails, and the button's
   // own click handler still runs. Before #980 the step saved the last fit's smaller sizing over the saved one.
   it('an f+ while the fit bails saves nothing over the saved sizing', async () => {
@@ -1366,6 +1357,8 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     }
   })
 
+  // Saved in a larger window: the drag runs past the board here, and the automatic font of short rules is at the 150% cap, so neither
+  // the drag nor the font offset applies in full.
   it('a fit that applies less of a saved sizing than was saved leaves the saved sizing as it was', async () => {
     const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
     const opened = await startedFont(plantSizing(saved), RULES)

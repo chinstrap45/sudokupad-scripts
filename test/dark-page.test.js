@@ -82,7 +82,6 @@ const ALWAYS = [`${PAGE} {`, `${PAGE} #${BOARD_ID} {`, `${PAGE} .controls-footer
 const darkRules = (color) => buildCss(color).split('\n').filter((line) => !ALWAYS.some((start) => line.startsWith(start)))
 const buttonRules = (color) => buildCss(color).split('\n').filter((line) => /button/.test(line.split(' {')[0]))
 const scoped = (selectors) => selectors.map((selector) => `${PAGE} ${selector}`).join(', ')
-// SudokuPad's three control button groups, and a script tray's buttons in a given state.
 const GROUPS = ['.controls-app', '.controls-tool', '.controls-aux']
 const trayButton = (state) => TRAY_PANELS.map((panel) => `${panel} button:not([data-key])${state}`)
 // Auto Rules Resizer's f+ and f- buttons wear SudokuPad's button face, so they go dark with SudokuPad's.

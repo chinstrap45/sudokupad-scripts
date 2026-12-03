@@ -20,7 +20,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, reader, read
 
   const moveTo = async (point) => { await p.mouse.move(...await gridPoint(p, point)) }
-  // What dims a stroke while a press is held, whatever it is named: a pen stroke element outside the pen, marks and hint layers (a copy drawn beside them), or a stroke in them under 1 of its own opacity.
+  // What dims a stroke while a press is held, whatever it is named: a pen stroke element outside the pen, marks and hint layers (a copy drawn beside them), or a stroke in the pen or marks layer under 1 of its own opacity.
   const dimming = () => read(() => {
     const own = [...document.querySelectorAll('#cell-pen .cell-pen, #pen-tool-extras-marks .cell-pen')]
     return {

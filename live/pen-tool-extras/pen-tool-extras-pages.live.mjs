@@ -2,7 +2,7 @@
 // on sudokupad.app in headless Chromium.
 //
 // The script is injected into the page, not installed through Tampermonkey, so a touch screen stays untested. The script goes in after Start Puzzle, when the controls already exist; startup.live.mjs checks the other injection times.
-// Every press, wheel turn and line is real input. A last group runs with UI Tweaks installed too.
+// Every press, wheel turn and line is real input. The second group runs with UI Tweaks installed too.
 /* global Framework, ToolPen */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -317,10 +317,8 @@ function group (title, extra = []) {
       const box = await p.locator('#pen-tool-extras-thickness').boundingBox()
       await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await p.mouse.wheel(0, 100)
-      // The color buttons and the panel's margin are the panel but not the page button.
       const colour = await p.locator('.tool-pen button[data-key="5"]').boundingBox()
       await p.mouse.move(colour.x + colour.width / 2, colour.y + colour.height / 2)
-      // One turn forward only, which leaves the pen on page 2.
       await p.mouse.wheel(0, 100)
       await sleep(500) // "nothing happened in 500 ms" check
       assert.equal(await selected(), 'c')
@@ -331,7 +329,6 @@ function group (title, extra = []) {
       for (const [key, on] of [['dashed', dashed], ['arrows', arrows]]) await editor().locator(`input[data-box="lineStyles.${key}"]`).setChecked(on)
       await closeExtrasEditorWith(p, 'Save')
     }
-    // The page the pad shows and the pen selected: the page 1 / 2 / 3 values of the buttons.
     const toPage = async (values, key) => { await goToPage(values); await press(key) }
 
     // Runs a check that changes the line styles, and whatever way it ends, closes its dialog, puts both styles back on and returns to page 2 pen 3, which the checks after it expect.

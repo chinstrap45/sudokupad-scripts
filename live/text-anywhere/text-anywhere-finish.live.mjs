@@ -13,7 +13,6 @@ const EMPTY_TWO = [7.5, 6.5]
 // Still empty once the notes above are typed.
 const FREE = [2.5, 7.5]
 const BOTTOM_RIGHT = 3
-// A note stays where it is to within this many cells.
 const NEAR_CELLS = 0.1
 
 const browser = useBrowser()

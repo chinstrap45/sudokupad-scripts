@@ -1,6 +1,5 @@
 'use strict'
-// The shared settings dialog's Restore defaults as a draft and its error status, at the `npm test` seam. Color by Digit and Auto Rules Resizer stand in as
-// the scripts that hand the dialog a restore and a refusing save.
+// Color by Digit and Auto Rules Resizer stand in as the scripts that hand the dialog a restore and a refusing save.
 // Blind to real SudokuPad: rendering (the dialog fitting at 1280x720) and the Framework calls. `npm run test:live` covers them on sudokupad.app.
 const test = require('node:test')
 const assert = require('node:assert/strict')

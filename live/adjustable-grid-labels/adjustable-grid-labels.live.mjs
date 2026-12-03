@@ -1,6 +1,4 @@
 /* global Framework */
-// Live check of Adjustable Grid Labels on built puzzles: the numbers on all four sides, where label 1 sits against SudokuPad's own
-// rule, SudokuPad's labels hidden, the r1c1 attributes, a puzzle change in the tab, and a missing SudokuPad internal.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
