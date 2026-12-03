@@ -561,7 +561,7 @@ describe('the page color dialog', { concurrency: false }, () => {
     assert.equal(await saved(), '#ffcc00')
   })
 
-  it('the stylesheet the script first writes after a reload already paints the page the saved color', async () => {
+  it('after a reload the page has the saved color as soon as the script has written its stylesheet, before a frame paints', async () => {
     await load()
     assert.equal(await p.evaluate(() => window.__firstColor), 'rgb(255, 204, 0)')
     assert.equal(await bodyColor(), 'rgb(255, 204, 0)')
