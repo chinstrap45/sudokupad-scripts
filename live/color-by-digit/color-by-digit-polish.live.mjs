@@ -77,8 +77,8 @@ describe('the dialog', { concurrency: false }, () => {
     assert.deepEqual(await styleOf(pressed, ['borderTopWidth', 'borderTopColor', 'position'], '::after'), { borderTopWidth: '2px', borderTopColor: RING, position: 'absolute' })
   })
 
-  it('C2: hover lightens Save, Cancel, Clear all and an unpainted digit key to #f3e5f5, and rings a swatch', async () => {
-    for (const target of [dialogButton(p, 'Save'), dialogButton(p, 'Cancel'), p.getByRole('button', { name: 'Clear all' })]) {
+  it('C2: hover lightens Cancel, Clear all and an unpainted digit key to #f3e5f5, and rings a swatch', async () => {
+    for (const target of [dialogButton(p, 'Cancel'), p.getByRole('button', { name: 'Clear all' })]) {
       await target.hover()
       assert.equal((await styleOf(target, ['backgroundColor'])).backgroundColor, HOVER)
     }

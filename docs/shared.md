@@ -12,6 +12,10 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   "ChinStrap's Scripts", below Experimental and open; SudokuPad keeps it as the solver leaves it. When SudokuPad will not take the
   section, the entry goes in Experimental and nothing turns off. The entry and the dialog run under one feature of
   the guard, so a SudokuPad without what they need leaves the entry out.
+- **The keyboard**: a dialog takes the focus when it opens, and Tab and Shift+Tab go round inside it until it closes. Enter and
+  Space press the focused button, Save, Cancel and Restore defaults included (Chris, 2026-12-03); a held Enter presses it once.
+  SudokuPad's own dialogs do none of this. Escape closes the dialog and drops the draft, as in SudokuPad's, and the keys then reach
+  the puzzle. A screen reader is told of a dialog with its script's name.
 - **Drafts**: while a dialog is open, an edit changes the draft only. Save writes every draft, and Cancel drops them. A Restore
   defaults press and a Paste settings also fill the draft. A slider in a pen panel is no draft: it saves at once. Two dialogs
   show their draft on the page while open: Dark Page, because a page color can only be judged on the page, and Adjustable Grid

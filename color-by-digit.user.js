@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.38
+// @version      0.27.40
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.38'
+  const VERSION = '0.27.40'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1947,6 +1947,7 @@
   const DIALOG_BUTTON_INK = '#333'
   const DIALOG_BUTTON_BORDER = '#cfc9db'
   const DIALOG_SAVE_BORDER = '#5a3489'
+  const DIALOG_SAVE_HOVER = '#4f2d78'
   const DIALOG_TOOLS_HOVER = '#f0edf5'
   // 6.6:1 on the dialog's white, so an error reads apart from the muted gray of a plain message.
   const STATUS_ERROR_COLOR = '#b3261e'
@@ -2200,12 +2201,14 @@
     return [
       // Inherited by every checkbox, slider and other form control in the dialog, in place of the browser's blue.
       `${dialog} { accent-color: ${SUDOKUPAD_PURPLE}; }`,
+      // The dialog takes the focus only to have it inside, so it shows no ring of its own.
+      `${dialog}:focus { outline: none; }`,
       // The row sits on the text parts' box, so their side padding as its margin puts its edges, the top line's included, on the content column's.
       `${row} { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; border-top: 1px solid ${DIALOG_RULE}; margin: 8px ${CONTENT_INSET} 0; padding: 14px 0 2px; box-sizing: border-box; }`,
       `${row} button { background: ${DIALOG_BUTTON_FACE} !important; color: ${DIALOG_BUTTON_INK} !important; border: 1px solid ${DIALOG_BUTTON_BORDER} !important; border-radius: 8px !important; font-size: 1rem !important; padding: 0 22px !important; height: 38px !important; line-height: 36px !important; margin: 0 !important; width: auto !important; min-width: 0 !important; flex: none; cursor: pointer; }`,
       `${row} button[data-role="save"] { background: ${DIALOG_PURPLE} !important; color: #fff !important; border: 1px solid ${DIALOG_SAVE_BORDER} !important; font-weight: 600; }`,
       `${row} button:hover { background: ${CONTROL_HOVER} !important; }`,
-      `${row} button[data-role="save"]:hover { background: ${CONTROL_HOVER} !important; color: ${DIALOG_PURPLE} !important; }`,
+      `${row} button[data-role="save"]:hover { background: ${DIALOG_SAVE_HOVER} !important; color: #fff !important; }`,
       `${row} button:active { ${PRESS_LAYER} !important; }`,
       `${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
     ].join('\n')
@@ -2237,6 +2240,43 @@
       }
     })
     observer.observe(doc.body, { childList: true, subtree: true })
+  }
+
+  const TAB_STOPS = 'a[href], button, input, select, textarea, [tabindex]'
+
+  // The dialog itself takes the focus, not its first control, so a key still held from opening it presses nothing.
+  // The keys are heard on the document, since the focus is on the page after a redraw removes the focused control. No close of SudokuPad's is announced, so the listener goes at the first key after one.
+  function keepFocusInDialog (dialog, name, doc) {
+    for (const [attribute, value] of [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', name]]) dialog.setAttribute(attribute, value)
+    dialog.tabIndex = -1
+    dialog.focus({ preventScroll: true })
+    const onKey = (event) => {
+      if (!dialog.isConnected) return doc.removeEventListener('keydown', onKey)
+      if (event.defaultPrevented) return
+      // The browser clicks a button again on every repeat of a held Enter.
+      if (event.key === 'Enter' && event.repeat && event.target.closest?.('button')) return event.preventDefault()
+      if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return
+      const stops = [...dialog.querySelectorAll(TAB_STOPS)].filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0)
+      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]]
+      const focused = doc.activeElement
+      if (focused !== end && focused !== dialog && dialog.contains(focused)) return
+      event.preventDefault()
+      start.focus()
+    }
+    doc.addEventListener('keydown', onKey)
+  }
+
+  // SudokuPad runs a dialog button's handler on the press and ignores the click, which is all that Enter and Space make.
+  // A screen reader's click can bring a press with it, so a click is told from a press that has acted by that press, not by its `detail`.
+  function actOnKeyClick (button, handler) {
+    let pressed = false
+    for (const type of ['mousedown', 'touchstart']) button.addEventListener(type, () => { pressed = true })
+    // A press let go off the button makes no click.
+    button.addEventListener('keydown', () => { pressed = false })
+    button.addEventListener('click', () => {
+      if (!pressed) handler()
+      pressed = false
+    })
   }
 
   // Which store a dialog uses (#1109): `save` and the Copy button's `copyPaste.copied` go through the store of the feature that reads the saved data at startup, so a feature turned off by a failed read
@@ -2293,7 +2333,13 @@
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win })
     // No selector tells the buttons apart but their text, so the shell marks each with its role for the script's stylesheet.
     const row = dialog?.querySelector('.dialog-options')
-    if (row) row.querySelectorAll('button').forEach((button, index) => { button.dataset.role = buttons[index].role })
+    if (row) {
+      row.querySelectorAll('button').forEach((button, index) => {
+        button.dataset.role = buttons[index].role
+        actOnKeyClick(button, buttons[index].handler)
+      })
+    }
+    keepFocusInDialog(dialog, name, doc)
     return body
   }
   /* eslint-enable no-unused-vars */

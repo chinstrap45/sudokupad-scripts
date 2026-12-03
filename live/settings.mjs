@@ -48,6 +48,17 @@ export async function closeDialogWith (p, text, editorSel) {
   await p.locator(editorSel).waitFor({ state: 'detached' })
 }
 
+// Changes the first control of a script's dialog, whatever kind it is.
+export async function editFirstControl (p, editor) {
+  const control = p.locator(`${editor} input:not([type=hidden]), ${editor} select`).first()
+  const { tag, type } = await control.evaluate((el) => ({ tag: el.tagName, type: el.type }))
+  if (tag === 'SELECT') await control.selectOption({ index: await control.evaluate((el) => (el.selectedIndex + 1) % el.options.length) })
+  else if (type === 'checkbox') await control.click()
+  else if (type === 'color') await control.fill('#123456')
+  else if (type === 'range') await control.evaluate((el) => { el.value = el.value === el.min ? el.max : el.min; el.dispatchEvent(new window.Event('input', { bubbles: true })) })
+  else await control.fill(type === 'number' ? '500' : 'x')
+}
+
 // What a script saved under `key` through SudokuPad's own store, or null when nothing is.
 export const savedValue = (p, key) => p.evaluate((k) => Framework.getData(k) ?? null, key)
 

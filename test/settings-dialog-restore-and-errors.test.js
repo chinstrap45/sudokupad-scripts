@@ -16,11 +16,13 @@ function fakeDialog ({ save, restore }) {
   const status = { textContent: '', dataset: {} }
   const listeners = []
   const dialog = {
+    setAttribute () {},
+    focus () {},
     addEventListener () {},
     querySelector: (selector) => selector === '[data-role="settings-status"]' ? status : selector === '.dialog-options' ? { querySelectorAll: () => [] } : { textContent: '', addEventListener () {} }
   }
   const body = { closest: () => dialog, addEventListener: (type, fn) => listeners.push({ type, fn }) }
-  const doc = { head: { appendChild () {} }, createElement: () => ({}), getElementById: (id) => id === 'body' ? body : null }
+  const doc = { addEventListener () {}, head: { appendChild () {} }, createElement: () => ({}), getElementById: (id) => id === 'body' ? body : null }
   let options = []
   let closed = 0
   const framework = { showDialog: (config) => { options = config.parts.find((part) => part.tag === 'options').options }, closeDialog: () => { closed++ } }
