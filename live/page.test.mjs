@@ -121,7 +121,6 @@ describe('the picture options', () => {
     assert.deepEqual(PICTURE_SETTINGS, { hidesvenpeek: true })
   })
 
-  // A browser that records the options its context is made with and stops there.
   const recordingBrowser = () => {
     const seen = []
     return { seen, browser: { newContext: async (options) => { seen.push(options); throw new Error('stop') } } }

@@ -13,7 +13,6 @@ const browser = useBrowser()
 const pictures = mkdtempSync(join(tmpdir(), 'picture-options-'))
 after(() => rmSync(pictures, { recursive: true, force: true }))
 
-// Runs `check(p)` on a fresh harness page and closes its context after.
 const onPage = async (check) => {
   const { context, p } = await openWith(browser(), [])
   try {

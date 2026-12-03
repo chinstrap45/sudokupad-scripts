@@ -20,7 +20,6 @@ describe('Text Anywhere\'s struck text under the halo', { concurrency: false }, 
   let context, p, errors
 
   const reload = () => textAnywhere.reloadOnTextAnywhere(p)
-  // Which pixels of a screen rectangle are the note's green, one flag each, row by row: the board's grid lines and digits are not green.
   const greenIn = async (clip) => {
     const { width, data } = await decode(p, await p.screenshot({ clip }))
     const flags = []

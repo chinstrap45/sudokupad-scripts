@@ -1,5 +1,4 @@
 'use strict'
-// Auto Rules Resizer's refused limits and floors, at the `npm test` seam.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')

@@ -52,7 +52,6 @@ async function rulesPage (viewport, seed, rules = RULES, { expectedSkips } = {})
   return opened
 }
 
-// Adds the script (or `scripts`, such as it with a break planted) to a page `rulesPage` opened, and waits for its style.
 const inject = async (p, scripts = [SCRIPT_FILE]) => {
   await addScripts(p, scripts)
   await p.locator(STYLE).waitFor({ state: 'attached' })
@@ -141,7 +140,6 @@ const controlBoxes = (p) => p.evaluate(([bar, ur, dl]) => {
 }, [FONT_BAR, CORNER('ur'), CORNER('dl')])
 const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-// The box of every point within 40 px of `corner`'s own box where a press lands on that corner, read pixel by pixel.
 const hitArea = (p, corner) => p.evaluate((selector) => {
   const el = document.querySelector(selector)
   const r = el.getBoundingClientRect()

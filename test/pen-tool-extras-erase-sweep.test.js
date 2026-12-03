@@ -1,5 +1,4 @@
 'use strict'
-// Pen Tool Extras' erase sweep taking the cell size as an argument, with a line beating a mark and a fast drag sampled across a line, at the `npm test` seam.
 // Blind to real SudokuPad: the eraser's pointer events. `npm run test:live` covers them on sudokupad.app: live/pen-tool-extras/pen-tool-extras-erase.live.mjs.
 const test = require('node:test')
 const assert = require('node:assert/strict')

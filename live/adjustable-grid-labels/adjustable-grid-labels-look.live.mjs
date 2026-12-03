@@ -1,7 +1,4 @@
 /* global Framework */
-// Live check of Adjustable Grid Labels' Look section: the button's menu has one row of a color swatch, the Size slider and its readout (no Bold, no Default color), the labels following the Size slider on every step of a drag
-// with one saved write per drag, the dialog's draft previewing on the board and going back on Cancel or Escape, the menu on the page at three window heights,
-// and a failure in the section costing the menu only.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { gridPoint } from '../board.mjs'
@@ -44,7 +41,6 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await p.locator(SIZE).getAttribute('aria-label'), 'Size')
     assert.equal(await p.locator(`${MENU} .adjustable-grid-labels-menu-slider`).getAttribute('title'), 'Size')
     assert.equal(await p.locator(COLOR).getAttribute('aria-label'), 'Color')
-    // One line, in this order: the swatch, the slider, its readout; none wraps, and there is no Default color button.
     const line = await p.locator(`${MENU} .adjustable-grid-labels-row`).evaluate((row) => [...row.children].map((child) => { const box = child.getBoundingClientRect(); return { tag: child.tagName, left: box.left, right: box.right, top: box.top, bottom: box.bottom } }))
     assert.deepEqual(line.map((box) => box.tag), ['INPUT', 'DIV', 'OUTPUT'], 'swatch, slider, readout')
     assert.ok(line[0].right <= line[1].left && line[1].right <= line[2].left, 'left to right')

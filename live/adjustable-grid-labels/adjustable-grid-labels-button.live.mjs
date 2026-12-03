@@ -1,6 +1,4 @@
 /* global Framework */
-// Live check of Adjustable Grid Labels' bottom-row button on the recorded 9x9: the button and its lit state, the click that turns the labels on and off,
-// the corner arrow's menu and how it closes, the 2 sides and 4 sides chips, More settings, and a failure in the menu that costs the button only.
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { reloadWith, scriptSource, useBrowser } from '../session.mjs'

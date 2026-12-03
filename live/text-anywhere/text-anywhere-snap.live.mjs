@@ -1,6 +1,4 @@
-// Live check of text-anywhere.user.js's snap on sudokupad.app: a dragged note is pulled onto a cell line when its selection outline's line is within 4 px of it
-// and the pointer moves slowly (or has stopped), and a faint guide line shows while it is; 6 px off it, or in a fast drag, it stays where the pointer put it
-// and no guide shows. Real mouse input throughout.
+// Real mouse input throughout.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

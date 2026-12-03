@@ -43,7 +43,6 @@ const runSlides = (count) => {
 // Blind to a real browser: clicking a real Next button, what the browser draws and the hover and focus looks are `npm run test:live`'s
 // (live/site-slideshow.live.mjs).
 test('the slideshow script labels its buttons, shows the first slide, caption and count, steps, and wraps at both ends', () => {
-  // Run as it ships: labelled buttons, the first slide and its caption and "1 / n", stepping, and a wrap at both ends.
   const n = 5
   const { slides, captions, pager, barParent, live } = runSlides(n)
   assert.equal(barParent.child, pager)

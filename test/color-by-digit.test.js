@@ -481,7 +481,6 @@ test('renderEditor shows one line, first, saying saved profiles could not be rea
   assert.doesNotMatch(editor([]), /data-role="unreadable"/)
 })
 
-// `synced` with a first name that needs escaping, and the same with the digits on that first profile.
 const hostile = renameProfile(synced, 0, 'Low <b>')
 const hostileApart = setDigitActive(hostile, 0)
 const selectOf = (html, role) => html.match(new RegExp(`<select class="cbd-color-choice" data-role="${role}">(.*?)</select>`, 's'))[1]
@@ -777,7 +776,6 @@ test('cell coloring: changedIndices lists the positions whose signature differs'
 
 const colorFor = (key) => (key === 'a' ? 'rgb(10, 10, 10)' : 'rgb(240, 240, 240)')
 
-// A mode as the script saves it: on or off, and the Cell and Digit ticks.
 const modeOf = (on, cell, digit) => ({ on, cell, digit })
 const DEFAULT = modeOf(true, true, false)
 const BOTH = modeOf(true, true, true)
@@ -974,7 +972,6 @@ function fire (type, inside = {}, extra = {}) {
 // A short press on the button proper, away from its arrow box, as the arrow menu reads one.
 const BUTTON_SELECTOR = '#control-colorbydigit'
 const press = () => { fire('pointerdown', { [BUTTON_SELECTOR]: {} }); fire('pointerup', { [BUTTON_SELECTOR]: {} }) }
-// A click on a profile menu row: `target` is 'cells' or 'digits'.
 const pickRow = (target, index) => {
   const row = { dataset: { act: 'pick', target, index: String(index) }, style: {}, closest: () => row }
   return fire('click', { '#color-by-digit-menu [data-act]': row })
@@ -1897,7 +1894,6 @@ test('renderMenu puts every row\'s chips, a run of cells in the Cell look, in a 
   assert.deepEqual(runCells(/<svg data-role="chips"[\s\S]*?<\/svg>/.exec(html)[0]), runCells(renderChips(chipsOf(LOW), colorFor, { size: 16 })))
 })
 
-// The declarations of every rule in `css` whose selector list names `selector`, joined.
 const rulesFor = (css, selector) => [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
   .filter((m) => m[1].split(',').map((x) => x.trim()).includes(selector))
   .map((m) => m[2].replace(/\s+/g, ' ').trim()).join(' ')

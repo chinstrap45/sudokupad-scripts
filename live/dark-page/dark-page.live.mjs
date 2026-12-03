@@ -25,7 +25,6 @@ const CREDIT_TEXT = 'rgb(255, 255, 255)'
 const DARK_TEXT = 'rgb(0, 0, 0)'
 const BUTTON_HOVER_BG = 'rgb(55, 52, 58)'
 const BUTTON_PRESS_BG = 'rgb(59, 55, 62)'
-// The color of the replay tool's readout, the ::after of .controls-input, on `page`.
 const readoutColor = (page) => page.evaluate(() => window.getComputedStyle(document.querySelector('.controls-input'), '::after').color)
 // The control buttons on a dark page: dark gray with light purple icons, and a purple border on
 // the selected mode button. SudokuPad's own are `#eee` with `#ccc` borders.
@@ -689,8 +688,6 @@ describe('SudokuPad has no Framework.addSetting', { concurrency: false }, () => 
   })
 })
 
-// Every script installed, on a black page: the two script trays and their buttons go dark, the selected color keeps its ring, a dialog's
-// overlay dims the page, the replay readout box takes the dark border, and a note off the board has a halo of the page color.
 describe('with every script installed', { concurrency: false }, () => {
   let context, p, errors
   const TRAY_BG = 'rgb(29, 26, 32)'

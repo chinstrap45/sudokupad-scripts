@@ -1,6 +1,4 @@
 'use strict'
-// Color by Digit reading SudokuPad's palette through the lib (a bad page reported, its pulldowns on the lib's select rule, its swatch grid on the lib's columns),
-// at the `npm test` seam.
 // Blind to real SudokuPad: the Framework calls (the color tool's palette) and rendering (the dialog's pulldowns, the swatch grid). `npm run test:live`
 // covers them on sudokupad.app: live/color-by-digit/.
 const test = require('node:test')

@@ -1,5 +1,4 @@
 'use strict'
-// Text Anywhere's note list rules as pure functions, and its note colors as one record, at the `npm test` seam.
 // Blind to real SudokuPad: the Framework calls, rendering and undo. The live suites cover them on sudokupad.app: text-anywhere-nudge (Restart while an arrow key
 // is held, then Undo brings the notes back) and text-anywhere-settings (Paste and Restore defaults in the dialog).
 const test = require('node:test')

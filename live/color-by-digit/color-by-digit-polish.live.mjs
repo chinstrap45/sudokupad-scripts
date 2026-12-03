@@ -252,7 +252,6 @@ describe('the mode button and its menu', { concurrency: false }, () => {
 // The grid draws a cell color at 60% opacity (SudokuPad's own, `CELL_COLOR_OPACITY` in `color-by-digit.user.js`).
 const CELL_OPACITY = 0.6
 const WHITE = [255, 255, 255]
-// The channels of a computed color, `rgb()` or `rgba()`, alpha last when there is one.
 const channelsOf = (css) => (css.match(/[\d.]+/g) || []).map(Number)
 const rgbChannels = (css) => channelsOf(css).slice(0, 3)
 const onWhite = (channels) => channels.map((c) => CELL_OPACITY * c + (1 - CELL_OPACITY) * 255)

@@ -329,7 +329,6 @@ function group (title, extra = []) {
       for (const [key, on] of [['dashed', dashed], ['arrows', arrows]]) await editor().locator(`input[data-box="lineStyles.${key}"]`).setChecked(on)
       await closeExtrasEditorWith(p, 'Save')
     }
-    // The page the pad shows and the pen selected: the page 1 / 2 / 3 values of the buttons.
     const toPage = async (values, key) => { await goToPage(values); await press(key) }
 
     // Runs a check that changes the line styles, and whatever way it ends, closes its dialog, puts both styles back on and returns to page 2 pen 3, which the checks after it expect.

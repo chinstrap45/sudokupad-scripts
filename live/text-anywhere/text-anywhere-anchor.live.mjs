@@ -18,7 +18,6 @@ describe('Text Anywhere\'s open note', { concurrency: false }, () => {
   let context, p, errors
 
   const key = (n) => `.controls-input button[data-key="${n}"]`
-  // The screen box of the character shown at `index` in the selector's element, counting the text of its runs and leaving out any marker it does not show.
   const letterBox = (selector, index) => p.locator(selector).evaluate((element, i) => {
     const walker = document.createTreeWalker(element, window.NodeFilter.SHOW_TEXT)
     let left = i

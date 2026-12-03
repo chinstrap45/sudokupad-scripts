@@ -82,7 +82,6 @@ describe('profiles on a fresh install, injected after Start Puzzle', { concurren
 })
 
 describe('migration from saved groups, injected after Start Puzzle', { concurrency: false }, () => {
-  // `rows` are the menu's rows after the migration.
   const migrate = async (groups, rows, expectedDigits) => {
     const { context, p, errors } = await openProfiles({ [LEGACY_STORAGE_KEY]: groups })
     try {
@@ -162,7 +161,6 @@ describe('the one-time adds of Entropic and Modular, then Each digit, to an inst
     })
   })
 
-  // An install that already had Entropic and Modular offered, from before Each digit existed.
   it('an install that had Entropic and Modular offered gets Each digit appended once, alone', async () => {
     await open({ [PROFILES_STORAGE_KEY]: OLD_TWO, [ADDED_PRELOADS_STORAGE_KEY]: true }, async (p, t) => {
       assert.deepEqual(await settle(t.names, ['Low/5/High', 'Odd/Even', 'Each digit']), ['Low/5/High', 'Odd/Even', 'Each digit'])

@@ -15,7 +15,6 @@ const TARGETS = {
   'inner (4,4)': { cell: [2, 2], at: extras.innerCorner, cycle: [['cornerX', 'u'], ['cornerCircle', 'x']] }
 }
 const BOXES = [...new Set(Object.values(TARGETS).flatMap(({ cycle }) => cycle.map(([box]) => box)))]
-// The boxes each setting unticks, from a cycle's boxes in order.
 const UNTICKED = {
   'every box ticked': () => [],
   'the last box off': (boxes) => [boxes.at(-1)],

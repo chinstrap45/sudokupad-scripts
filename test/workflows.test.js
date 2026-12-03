@@ -71,7 +71,6 @@ const read = (name) => fs.readFileSync(path.join(WORKFLOW_DIR, name), 'utf8')
 const workflowFiles = fs.readdirSync(WORKFLOW_DIR).filter((f) => f.endsWith('.yml'))
 const SETUP_ACTION = './.github/actions/setup-repo'
 
-// The text of one top-level key's block (`on`, `concurrency`, `jobs`), up to the next top-level key.
 function section (yml, key) {
   const m = new RegExp(`^${key}:.*\\n(?:(?: .*| *#.*)?\\n)*`, 'm').exec(yml)
   assert.ok(m, `no top-level ${key}`)

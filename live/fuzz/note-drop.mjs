@@ -1,6 +1,5 @@
 // Where the fuzz drops a Text Anywhere note it drags off a button (#944, #1060). Pure, so `note-drop.test.mjs` runs it in `npm test`.
 
-// The note's centre when dropped there would leave the point `button` under the note (or its handle, `reach` px past the note's box).
 const covers = ([cx, cy], [width, height], reach, button) => Math.abs(cx - button[0]) < width / 2 + reach && Math.abs(cy - button[1]) < height / 2 + reach
 
 // A sweep of the page in steps of this many px, the nearest the board's middle first; its centres stay this far inside the window's edge.
