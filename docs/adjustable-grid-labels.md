@@ -184,9 +184,10 @@ same saved keys. The saved settings are:
   default is saved as no key, and Copy settings writes each one by its key, defaults included (an unset Color as the empty string, which
   Paste takes as unset). Copy, Paste and Restore defaults work on the saved keys, so they carry Show labels and the sides though the
   dialog shows no field for them.
-- **Applied on Save**: the dialog edits a draft; Save writes it. The labels follow the draft as it changes (Size, Color and Bold, and
-  Restore defaults), and Cancel, Escape or any close that is not a Save draws the saved look again and saves nothing. Restore
-  defaults puts the draft back to every default, the sides and Show labels included, for Save to keep. The button and the menu save at once instead.
+- **Applied on Save**: the dialog edits a draft; Save writes it. The labels and the selection highlight follow the draft as it
+  changes, whichever setting or Restore defaults changed it, and Cancel, Escape or any close that is not a Save draws the saved
+  look again and saves nothing. Restore defaults puts the draft back to every default, the sides and Show labels included, for
+  Save to keep. The button and the menu save at once instead.
 - **Color** is a color input; with none chosen it shows the page's text color and reads "page text color", and **Default color** unsets
   a chosen one. A color input has no empty value, so that button is the one way back.
 - **Band color** and **Highlight color** are color inputs like Color, each with its own button (**Default**) that puts the setting back; an unset Highlight color
