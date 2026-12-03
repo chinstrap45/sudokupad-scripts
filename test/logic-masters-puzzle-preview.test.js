@@ -1,0 +1,109 @@
+'use strict'
+// Puzzle Preview's pure functions. Nothing here makes a request: every job, lookup and pause is the test's own.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { runQueue, currentAddress, pruneImages, MAX_IMAGES } = require('../logic-masters-puzzle-preview.user.js')
+
+// Runs a queue holding one job per `[name, rank, status]` until it is empty, with a sleep that only records its length.
+async function drain (jobs) {
+  const asked = []
+  const pauses = []
+  const outcomes = {}
+  const queue = { waiting: [], running: false, busyInARow: 0, stopped: false }
+  for (const [name, rank, status] of jobs) {
+    queue.waiting.push({
+      rank,
+      job: async () => { asked.push(name); return { status } },
+      resolve: (response) => { outcomes[name] = response.status },
+      reject: (error) => { outcomes[name] = error.message }
+    })
+  }
+  await runQueue(queue, async (ms) => { pauses.push(ms) })
+  return { asked, pauses, outcomes, queue }
+}
+
+test('the queue asks one at a time, lowest rank first, with a 200 ms gap before each and after the last', async () => {
+  const { asked, pauses, queue } = await drain([['c', 20, 200], ['a', 0, 200], ['b', 10, 200]])
+  assert.deepEqual(asked, ['a', 'b', 'c'])
+  assert.deepEqual(pauses, [200, 200, 200, 200])
+  assert.equal(queue.running, false)
+})
+
+test('a 429 fails its own lookup and pauses 30 s, and the next lookup is still made', async () => {
+  const { asked, pauses, outcomes } = await drain([['a', 0, 429], ['b', 1, 200]])
+  assert.deepEqual(asked, ['a', 'b'])
+  assert.deepEqual(outcomes, { a: 'server busy', b: 200 })
+  assert.deepEqual(pauses, [200, 30000, 200])
+})
+
+test('an answer that is not busy starts the busy count again', async () => {
+  const { asked, outcomes, queue } = await drain([['a', 0, 503], ['b', 1, 503], ['c', 2, 200], ['d', 3, 503], ['e', 4, 503], ['f', 5, 200]])
+  assert.deepEqual(asked, ['a', 'b', 'c', 'd', 'e', 'f'])
+  assert.equal(outcomes.f, 200)
+  assert.equal(queue.stopped, false)
+})
+
+test('three busy answers in a row stop the queue, and what is still waiting is never asked', async () => {
+  const { asked, outcomes, queue } = await drain([['a', 0, 503], ['b', 1, 429], ['c', 2, 503], ['d', 3, 200], ['e', 4, 200]])
+  assert.deepEqual(asked, ['a', 'b', 'c'])
+  assert.deepEqual(outcomes, { a: 'server busy', b: 'server busy', c: 'server busy', d: 'server busy, stopped', e: 'server busy, stopped' })
+  assert.equal(queue.stopped, true)
+})
+
+const DAY = 24 * 3600 * 1000
+const SAVED = 'https://example.invalid/saved.png'
+const NEW = 'https://example.invalid/new.png'
+
+// Asks for a page's image address given its saved entry, with a lookup that answers `found` or throws it when it is an Error.
+async function ask (saved, found = NEW) {
+  let lookups = 0
+  const writes = []
+  const lookUp = async () => { lookups++; if (found instanceof Error) throw found; return found }
+  const src = await currentAddress(saved, lookUp, async (entry) => { writes.push(entry) })
+  return { src, lookups, writes }
+}
+
+test('a saved image address under a week old is used with no lookup', async () => {
+  assert.deepEqual(await ask({ src: SAVED, checked: Date.now() - 6 * DAY }), { src: SAVED, lookups: 0, writes: [] })
+})
+
+test('a saved image address over a week old is looked up again and saved with the time of the lookup', async () => {
+  const before = Date.now()
+  const { src, lookups, writes } = await ask({ src: SAVED, checked: before - 8 * DAY })
+  assert.equal(src, NEW)
+  assert.equal(lookups, 1)
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].src, NEW)
+  assert.equal(writes[0].checked >= before && writes[0].checked <= Date.now(), true)
+})
+
+test('a page with no image is not looked at again within a day, and is after one', async () => {
+  assert.deepEqual(await ask({ src: null, checked: Date.now() - DAY / 2 }), { src: null, lookups: 0, writes: [] })
+  const later = await ask({ src: null, checked: Date.now() - 2 * DAY })
+  assert.equal(later.src, NEW)
+  assert.equal(later.lookups, 1)
+})
+
+test('a lookup that throws falls back to the saved address, and saves nothing', async () => {
+  assert.deepEqual(await ask({ src: SAVED, checked: Date.now() - 8 * DAY }, new Error('offline')), { src: SAVED, lookups: 1, writes: [] })
+})
+
+test('a lookup that throws with nothing saved passes the error on', async () => {
+  await assert.rejects(ask(undefined, new Error('offline')), { message: 'offline' })
+})
+
+// `count` cache entries as [key, used], in an order that is not their age: image0 is the oldest.
+const entries = (count) => Array.from({ length: count }, (_, i) => [`image${i}`, 1000 + i]).reverse()
+
+test('the image cache holds 600', () => {
+  assert.equal(MAX_IMAGES, 600)
+})
+
+test('a cache under 600 images, or at 600, drops none', () => {
+  assert.deepEqual(pruneImages(entries(599), 600), [])
+  assert.deepEqual(pruneImages(entries(600), 600), [])
+})
+
+test('a cache over 600 images drops the least recently used down to 600', () => {
+  assert.deepEqual(pruneImages(entries(603), 600), ['image0', 'image1', 'image2'])
+})
