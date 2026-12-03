@@ -19,7 +19,7 @@ const clipped = (p) => p.evaluate((selector) => {
   const box = Framework.app.svgRenderer.getElem().getBoundingClientRect()
   return [...document.querySelectorAll(selector)].filter((t) => { const r = t.getBoundingClientRect(); return !(r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom) }).length
 }, LABELS)
-// Draws a rect past the grid on the top (32 units), the right (20) and the left (3), in SudokuPad's overlay layer unless `layer` names another, then redraws as a puzzle load does.
+// Draws a rect past the grid on the top (32 units), the right (20) and the left (3), none at the bottom, in SudokuPad's overlay layer unless `layer` names another, then redraws as a puzzle load does.
 const plant = (p, layer = 'overlay') => p.evaluate((layerId) => {
   const size = Framework.app.svgRenderer.constructor.CellSize
   const overlay = document.getElementById(layerId)
@@ -41,7 +41,7 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
 
   const open = async () => openPuzzleId(p, await puzzleIdFor(p, PLAIN))
 
-  it('a side with art past the grid moves out whole by that much, and the other sides stay', async () => {
+  it('a side with art past the grid moves out whole by that much, and its opposite side by as much', async () => {
     await open()
     const before = await settle(() => placed(p), await placed(p))
     const bandsBefore = await bands(p)
@@ -51,11 +51,11 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     // The labels are drawn top, bottom, left, right (sides in that order), 9 each.
     const move = (side) => shifted.slice(side * 9, side * 9 + 9).map(([, x, y], i) => [Math.round((x - before[side * 9 + i][1]) * 1e6) / 1e6, Math.round((y - before[side * 9 + i][2]) * 1e6) / 1e6])
     assert.deepEqual(move(0), Array(9).fill([0, -32]), 'the top labels moved up by the art\'s reach')
-    assert.deepEqual(move(1), Array(9).fill([0, 0]), 'the bottom labels stayed, the art stops short of them')
-    assert.deepEqual(move(2), Array(9).fill([-3, 0]), 'the left labels moved out by the art\'s 3 units there')
+    assert.deepEqual(move(1), Array(9).fill([0, 32]), 'the bottom labels moved down as far as the top ones, though the art stops short of them')
+    assert.deepEqual(move(2), Array(9).fill([-20, 0]), 'the left labels moved out by the right side\'s reach, the larger of the pair')
     assert.deepEqual(move(3), Array(9).fill([20, 0]), 'the right labels moved out by the art\'s reach')
     const bandsAfter = await bands(p)
-    assert.deepEqual(bandsAfter.map(([x, y], i) => [x - bandsBefore[i][0], y - bandsBefore[i][1]]), [[-3, -32], [-3, 0], [-3, -32], [20, -32]], 'each band moved with its side\'s labels, and the top and bottom start, and the left and right start, where the neighbouring band does')
+    assert.deepEqual(bandsAfter.map(([x, y], i) => [x - bandsBefore[i][0], y - bandsBefore[i][1]]), [[-20, -32], [-20, 32], [-20, -32], [20, -32]], 'each band moved with its side\'s labels, and the top and bottom start, and the left and right start, where the neighbouring band does')
   })
 
   it('with nothing drawn past the grid the labels sit in their band against the grid: the top row\'s baselines are within the band, about 51 units', async () => {
