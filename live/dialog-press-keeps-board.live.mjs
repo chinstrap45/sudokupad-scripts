@@ -20,6 +20,8 @@ const TYPED = '7'
 // SudokuPad's long press fires 500 ms after the press it saw; nothing shows that it will not, so a check that the board stayed put waits past that.
 const LONG_PRESS_PAST_MS = 900
 
+// The dialogs share their buttons' and overlay's code, so one script's gets every press on each of them.
+const EVERY_PRESS_FILE = 'dark-page.user.js'
 const PRESSES = {
   'an instant click': async (p) => { await p.mouse.down(); await p.mouse.up() },
   'a 90 ms press': async (p) => { await p.mouse.down(); await sleep(90); await p.mouse.up() },
@@ -103,7 +105,8 @@ async function closeWithEscape (p, editor) {
 async function entryPoint (p, entry) {
   const group = await openSettings(p)
   const button = group.locator('button').filter({ hasText: entry }).first()
-  await button.scrollIntoViewIfNeeded()
+  // In the middle of the settings dialog the entry is over the board, also where a script makes the board smaller.
+  await button.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await animationsDone(button)
   return middleOf(await button.boundingBox())
 }
@@ -115,7 +118,9 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
     after(async () => { await context?.close() })
     beforeEach(async () => { await fill(p) })
 
-    for (const [name, press] of Object.entries(PRESSES)) {
+    const everyPress = file === EVERY_PRESS_FILE
+    for (const name of everyPress ? Object.keys(PRESSES) : ['a 90 ms press', 'a double click']) {
+      const press = PRESSES[name]
       it(`${name} on the settings entry opens the dialog and leaves the board and the selection`, async () => {
         const point = await entryPoint(p, entry)
         await onDigit(p, point)
@@ -125,7 +130,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
         await typeLandsInTheEmptyCell(p)
       })
 
-      for (const label of ['Save', 'Cancel']) {
+      for (const label of everyPress ? ['Save', 'Cancel'] : ['Cancel']) {
         it(`${name} on ${label} closes the dialog and leaves the board and the selection`, async () => {
           await open(p)
           const point = middleOf(await dialogButton(p, label).boundingBox())
@@ -136,13 +141,13 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
         })
       }
 
+      if (!everyPress) continue
       it(`${name} on the overlay, over a digit and off the board, closes the dialog and leaves the board and the selection`, async () => {
-        await open(p)
-        const point = await cellOutsideDialog(p, [[0, 0], [0, 8], [8, 8], [4, 0], [4, 8]])
-        await onDigit(p, point.slice(0, 2))
-        for (const at of [point.slice(0, 2), OFF_DIALOG]) {
-          if (await p.locator('.dialog').count() === 0) await open(p)
-          await pressLeavesBoard(p, at, press)
+        for (const onBoard of [true, false]) {
+          await open(p)
+          const point = onBoard ? (await cellOutsideDialog(p, [[0, 0], [0, 8], [8, 8], [4, 0], [4, 8]])).slice(0, 2) : OFF_DIALOG
+          if (onBoard) await onDigit(p, point)
+          await pressLeavesBoard(p, point, press)
           assert.equal(await p.locator('.dialog').count(), 0, 'the dialog is closed')
         }
         await typeLandsInTheEmptyCell(p)
