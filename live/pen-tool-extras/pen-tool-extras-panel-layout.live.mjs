@@ -1,5 +1,5 @@
 // #254; the edit mode pickers are #275.
-// A real touch screen stays untested. Pages 2 and 3 of the color buttons and the tray on Dark Page are judged by sight in the PR.
+// A real touch screen stays untested.
 /* global Framework, getComputedStyle */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'

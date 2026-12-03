@@ -248,7 +248,7 @@ export const RULES = [
   },
   {
     name: 'tab-not-letters',
-    // No Tab Letters (UI Tweaks' Tab option): Tab leaves a number pad of digits as it is.
+    // UI Tweaks' Tab option: Tab leaves a number pad of digits as it is.
     check: ({ now, before, action }) => (action === 'tab' && !before.page.letterMode && now.page.letterMode ? ['Tab switched the number pad to letters'] : [])
   }
 ]

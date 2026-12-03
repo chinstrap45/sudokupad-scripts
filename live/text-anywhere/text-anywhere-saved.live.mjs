@@ -43,8 +43,6 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await selectCell(p, ...EMPTY_CELL)
     await p.keyboard.press(digit)
   }
-  // text-anywhere restores kept notes only on an Undo taken while SudokuPad's undo stack is empty, which is the Undo of the Restart itself. A click right after a reload can be dead,
-  // and a digit entered before the Restart does not survive the reload to witness the Undo, so the puzzle's own `act` event is: Undo clicks until it has reported an undo, and only then is "nothing came back" read.
   const restartThenReload = async () => {
     await restart(p)
     assert.deepEqual(await settle(texts, []), [])
@@ -52,6 +50,8 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await reload()
     assert.equal(await kept(), null, 'the reload drops them')
   }
+  // text-anywhere restores kept notes only on an Undo taken while SudokuPad's undo stack is empty, which is the Undo of the Restart itself. A click right after a reload can be dead,
+  // and a digit entered before the Restart does not survive the reload to witness the Undo, so the puzzle's own `act` event is: Undo clicks until it has reported an undo, and only then is "nothing came back" read.
   const undoTakesRestart = async () => {
     await read(() => {
       window.undoActs = 0

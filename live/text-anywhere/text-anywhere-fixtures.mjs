@@ -60,12 +60,12 @@ export const NEAR_PX = 0.5
 // How far a release may move a note to put its left and top on whole device pixels: half a pixel on each axis, and the two together.
 export const CRISP_HALF_PX = 0.5
 export const CRISP_PX = Math.hypot(CRISP_HALF_PX, CRISP_HALF_PX)
-// The resize handles on a note alone selected or open.
 export const currentKeys = (p) => p.evaluate(() => [...document.querySelectorAll('.controls-input button.digit.current')].map((b) => b.dataset.key))
+// The resize handles on a note alone selected or open.
 export const HANDLES = '#text-anywhere-layer .text-anywhere-resize'
 export const NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 export const KEYPAD = '.controls-input'
-// The outline of each note selected.
+// The outline of each note selected, or of the note open for typing.
 export const SELECTION = '#text-anywhere-layer .text-anywhere-selection'
 // The rectangle a drag over empty space draws.
 export const SELECTION_RECTANGLE = '#text-anywhere-layer .text-anywhere-selection-rectangle'
@@ -79,7 +79,6 @@ export const holdForPickers = (p, selector, button, state) => holdUntil(p, selec
 export const valueOf = (p, slider) => p.evaluate((selector) => Number(document.querySelector(selector).value), slider)
 
 export const pickTextAnywhere = (p) => pickTool(p, 'textanywhere')
-// A finished note stays selected until a second Escape or a click elsewhere.
 export { currentTool as tool, noteStart, NOTES_PREFIX, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts }
 
 // The notes saved for the puzzle on the page: the list inside the `{ v, data }` the store saves (or a planted list, not yet saved over), or null when nothing is saved.

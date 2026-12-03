@@ -8,7 +8,7 @@ import { boxOpen, cellProps, clickAt, finishNote, gridPoint } from '../board.mjs
 import { slideTo } from '../slider.mjs'
 
 const { COLOR_KEY, DIALOG, TEXTS, STRIKE_PIECE, SIZE_SLIDER, WIDTH_KEY } = textAnywhere
-// Points in cells from the grid's top left: r2c2's top left corner, where a cage sum goes, and three more spots.
+// In cells from the grid's top left. SUM_AT is r2c2's top left corner, where a cage sum goes.
 const SUM_AT = [1.2, 1.2]
 const SECOND_AT = [6.2, 3.25]
 const THIRD_AT = [4.5, 7.5]

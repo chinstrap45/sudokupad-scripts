@@ -28,7 +28,6 @@ const PUZZLE_LINKS = 'a[href*="Raetsel/zeigen.php?id="]' // the page's puzzle li
 // A 1x1 PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
-// The script with its 30 s pause shortened, so a run that waits out a busy answer takes seconds.
 const PAUSE_LINE = 'const BUSY_PAUSE_MS = 30 * 1000'
 const TIMEOUT_LINE = 'const REQUEST_TIMEOUT_MS = 20 * 1000'
 const SCRIPT = SOURCE.replace(PAUSE_LINE, `const BUSY_PAUSE_MS = ${BUSY_PAUSE_MS}`).replace(TIMEOUT_LINE, `const REQUEST_TIMEOUT_MS = ${TIMEOUT_MS}`)

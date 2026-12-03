@@ -5,7 +5,7 @@ import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 
 const { DIGIT_BUTTON, HANDLES, pickTextAnywhere, SELECTION, SELECTION_RECTANGLE, TEXT_BOX, TEXTS } = textAnywhere
-// In cells from the grid's top left: two notes and empty space.
+// In cells from the grid's top left.
 const A = [1.5, 1.5]
 const B = [1.5, 4.5]
 const EMPTY = [7.5, 7.5]

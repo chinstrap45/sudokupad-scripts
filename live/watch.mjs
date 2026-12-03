@@ -2,7 +2,7 @@
 // suite is no merge gate: a worker runs only the live files a change touches (`live/changed.mjs`), and this run is the backstop for the rest. Meant for a daily schedule.
 // SudokuPad is recorded again for every run (LIVE_REFRESH=1), since `?v=` may not move when its assets do (docs/research/sudokupad-version-signal.md).
 //
-// A red night that finds its issue still open (the title names the SudokuPad version) comments on it instead of filing another. A night that cannot be called
+// A red night that finds its issue still open (one title, whatever the SudokuPad version) comments on it instead of filing another. A night that cannot be called
 // green files one "did not run" issue, which stays open until read and is filed once: the suite could not get as far as the checks (no Chromium, a failed
 // recording, no version read), it exited 0 having run no tests, or the run before this one is over 36 hours old, which means GitHub skipped a night (the next
 // night's run says so, since a run that never started cannot). Exit 1 for all of those, so the night is red in Actions too.

@@ -89,8 +89,8 @@ const deselect = (p) => p.evaluate(() => Framework.app.deselect())
 // entirely and `outer` the pixels it touches. Chrome snaps a box's background to one or the other edge, by a rule
 // that differs with the box's fractional position and size, so a check reads the inner region for what the script
 // must paint and the pixels outside the outer one for what it must not. The svg clips everything the puzzle
-// draws, so no drawn pixel lies outside it. The top bar, which a narrow window slides the board under, is hidden on every page: it
-// belongs to SudokuPad, not to the puzzle. The mascot that peeks over the grid is off on every page the harness opens (`plantPictureSettings`).
+// draws, so no drawn pixel lies outside it. The top bar, which a narrow window slides the board under, is hidden for the board
+// comparisons: it belongs to SudokuPad, not to the puzzle. The mascot that peeks over the grid is off on every page the harness opens (`plantPictureSettings`).
 const HIDE_TOPBAR = '.topbar { visibility: hidden !important }'
 const boxRegions = (p) => p.evaluate(() => {
   const b = document.querySelector('#svgrenderer').getBoundingClientRect()
@@ -493,8 +493,7 @@ describe('at document-start', { concurrency: false }, () => {
   })
 })
 
-// The options dialog changes the page color and keeps it. One context, so localStorage carries over
-// a reload; the script is injected at DOMContentLoaded, after the page's own startup.
+// One context, so localStorage carries over a reload.
 describe('the page color dialog', { concurrency: false }, () => {
   let context, p, errors
   const bodyColor = () => p.evaluate(() => window.getComputedStyle(document.body).backgroundColor)

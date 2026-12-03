@@ -13,7 +13,6 @@ import { closeClean, DIALOG, LABELS, PLAIN } from './adjustable-grid-labels-fixt
 const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
 
-// Every label's side, text and its x and y attributes, in the order the script drew them.
 const placed = (p) => p.locator(LABELS).evaluateAll((texts) => texts.map((t) => [t.textContent, Math.round(Number(t.getAttribute('x')) * 1e6) / 1e6, Math.round(Number(t.getAttribute('y')) * 1e6) / 1e6]))
 // Each band's x and y, in the order the script drew them: top, bottom, left, right.
 const bands = (p) => p.locator('#adjustable-grid-labels rect').evaluateAll((rects) => rects.map((r) => [Number(r.getAttribute('x')), Number(r.getAttribute('y'))]))
@@ -22,7 +21,7 @@ const clipped = (p) => p.evaluate((selector) => {
   const box = Framework.app.svgRenderer.getElem().getBoundingClientRect()
   return [...document.querySelectorAll(selector)].filter((t) => { const r = t.getBoundingClientRect(); return !(r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom) }).length
 }, LABELS)
-// Draws a rect past the grid on the top (32 units) and the right (20), in SudokuPad's overlay layer, as a puzzle's art frame would be, then redraws as a puzzle load does.
+// Draws a rect past the grid on the top (32 units), the right (20) and the left (3), in SudokuPad's overlay layer unless `layer` names another, then redraws as a puzzle load does.
 const plant = (p, layer = 'overlay') => p.evaluate((layerId) => {
   const size = Framework.app.svgRenderer.constructor.CellSize
   const overlay = document.getElementById(layerId)
