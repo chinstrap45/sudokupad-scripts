@@ -493,7 +493,7 @@ const DETAIL_CONTENT = [
       'Updates as you solve A cell takes its group\'s color when its digit, or every one of its center marks, is in that group. The color goes when that stops being true.',
       'Colored digits In Digit and Both, digits and marks take a darker shade of their group\'s color. A mark that conflicts gets a red circle.',
       'Profiles A profile splits the digits into groups and gives each a color. Five come built in (Low/5/High, Odd/Even, Entropic, Modular and Each digit), and you can keep up to six.',
-      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick applies at once, and the Cell and Digit checkboxes above it apply at once too and keep the list open.',
+      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick applies at once, and the Cell and Digit checkboxes above it apply at once too and keep the list open. From the keyboard, press Enter on the arrow, move with the arrow keys, and tick or pick with Enter or Space.',
       'A separate digit profile Digits can follow the cell profile or use another profile.'
     ],
     leadIns: ['On and off', 'Updates as you solve', 'Colored digits', 'Profiles', 'Quick switching', 'A separate digit profile']
@@ -695,7 +695,7 @@ test(`${CBD} shows the settings dialog as one annotated picture whose alt text n
   for (const label of ['Settings icons', 'Mode and pulldowns', 'Selected profile', 'Profile list', 'Palette and digits', 'Bottom row']) {
     assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)
   }
-  assert.equal(plain(m[1]).trim(), 'Edit profiles, in the profile menu, opens it. A click on a digit already in the chosen color clears it. Restore defaults brings back the five preloaded profiles and the Cell and Digit pulldowns\' starting picks and ticks On and Cell and unticks Digit, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them. From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.')
+  assert.equal(plain(m[1]).trim(), 'Edit profiles, in the profile menu, opens it. A click on a digit already in the chosen color clears it. Drag a profile by its handle to reorder the list, or select it and press Move up or Move down. Restore defaults brings back the five preloaded profiles and the Cell and Digit pulldowns\' starting picks and ticks On and Cell and unticks Digit, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them. From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.')
 })
 
 test(`${CBD} good to know gives the undo behavior, the Multi-color caveat and where the button is`, () => {
