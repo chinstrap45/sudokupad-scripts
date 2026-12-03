@@ -863,9 +863,16 @@ test('every details page ends with the homepage\'s contact line, and the README 
   assert.match(README, /github\.com\/chinstrap45\/sudokupad-scripts\/issues/)
 })
 
-test("Color by Digit's long notes are a reference page of their own, linked from a More detail line on its details page", () => {
-  assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'color-by-digit.md')))
-  assert.match(read(CBD), /<p>More detail: <a href="https:\/\/github\.com\/chinstrap45\/sudokupad-scripts\/blob\/main\/docs\/color-by-digit\.md">the full reference<\/a>\.<\/p>/)
+test('every details page links its script\'s reference page from a More detail line', () => {
+  for (const { file } of DETAIL_CONTENT) {
+    const doc = `docs/${file.replace(/\.html$/, '.md')}`
+    assert.ok(fs.existsSync(path.join(ROOT, doc)), `${doc} is missing`)
+    const line = `<p>More detail: <a href="https://github.com/chinstrap45/sudokupad-scripts/blob/main/${doc}">the full reference</a>.</p>`
+    assert.ok(read(file).includes(line), `site/${file} has no More detail line linking ${doc}`)
+  }
+})
+
+test("Color by Digit's long notes are on its reference page, not in the README", () => {
   const notes = README.match(/### Color by Digit\n([\s\S]*?)\n### /)[1]
   assert.ok(notes.length < 1500, `the README's Color by Digit notes are ${notes.length} characters`)
   assert.match(notes, /docs\/color-by-digit\.md/)
