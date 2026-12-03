@@ -6,7 +6,7 @@ const { join } = require('node:path')
 const { runOnBrokenSudokuPad, failEachDialogListener, openSettingsDialog, SudokuPadChanged } = require('./broken-sudokupad.js')
 const { guardId, scriptFiles } = require('../script-registry.js')
 const { startScript } = require('./unit-start.js')
-const { loadSettingsDialog } = require('./load-lib.js')
+const { loadSettingsDialog } = require('./load-settings-dialog.js')
 const ROOT = join(__dirname, '..')
 
 const SCRIPTS = scriptFiles()

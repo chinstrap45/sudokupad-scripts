@@ -4,7 +4,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
-const { loadSettingsDialog } = require('./load-lib.js')
+const { loadSettingsDialog } = require('./load-settings-dialog.js')
 const { fakePress } = require('./fake-press.js')
 
 const ROOT = join(__dirname, '..')

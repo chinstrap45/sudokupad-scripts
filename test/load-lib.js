@@ -1,7 +1,6 @@
 'use strict'
 const fs = require('node:fs')
 const path = require('node:path')
-const { fakeClaimDocument } = require('./fake-press.js')
 
 // lib/ files are plain statements that sync-lib.js pastes into a script, so a test evaluates the text. `modules` are lib/ file names without `.js`, in an order where
 // each module's load-time reads come from the ones before it (node sync-lib.js refuses a script that copies them the other way). `names` are the top-level names to hand back. `params` are names the text reads from outside
@@ -11,8 +10,4 @@ function loadLib (modules, names, params = {}) {
   return new Function(...Object.keys(params), `${text}\nreturn { ${names.join(', ')} }`)(...Object.values(params)) // eslint-disable-line no-new-func -- lib/ files are plain statements, not modules, so their text is evaluated
 }
 
-// lib/settings-dialog.js with the modules it calls.
-const loadSettingsDialog = (names, { Framework = {}, document = fakeClaimDocument() } = {}) =>
-  loadLib(['plain', 'sudokupad', 'write-style', 'press-claim', 'press-end', 'settings-dialog'], names, { Framework, document })
-
-module.exports = { loadLib, loadSettingsDialog }
+module.exports = { loadLib }

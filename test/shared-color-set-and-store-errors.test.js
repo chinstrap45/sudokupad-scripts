@@ -5,7 +5,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
-const { loadLib, loadSettingsDialog } = require('./load-lib.js')
+const { loadLib } = require('./load-lib.js')
+const { loadSettingsDialog } = require('./load-settings-dialog.js')
 const { fakeStore } = require('./fake-store.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 

@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { loadSettingsDialog } = require('./load-lib.js')
+const { loadSettingsDialog } = require('./load-settings-dialog.js')
 const { fakePress } = require('./fake-press.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 
