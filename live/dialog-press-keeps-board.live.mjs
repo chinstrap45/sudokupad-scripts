@@ -3,15 +3,15 @@
 // Every cell but one holds the same entered digit, so a press that leaks selects them all (SudokuPad's long press and double click) or the one under the pointer.
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { boardState, pickTool, selectCell } from './board.mjs'
 import { cellOutsideDialog, OFF_DIALOG } from './dialog-point.mjs'
-import { middleOf, restingMiddle } from './input.mjs'
+import { restingMiddle } from './input.mjs'
+import { gotoPuzzle, newPage, PICTURE_CONTEXT } from './page.mjs'
 import { penEntries } from './pen.mjs'
 import { loadInPlace, puzzleData, puzzleIdFor } from './puzzles.mjs'
-import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, GRID_LABELS_MENU, scriptRecord, SETTINGS_SCRIPTS } from './scripts.mjs'
-import { openWith, useBrowser } from './session.mjs'
-import { animationsDone, dialogButton, openSettings } from './settings.mjs'
+import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, GRID_LABELS_MENU, scriptRecord, settingsScript, SETTINGS_SCRIPTS } from './scripts.mjs'
+import { installAtIdle, openWith, useBrowser } from './session.mjs'
+import { dialogButton, openSettings } from './settings.mjs'
 import { settle } from './settle.mjs'
 
 // The entry is the settings dialog's last, near the window's bottom: in a window this low that is over the board, also where a script makes the board smaller.
@@ -25,17 +25,10 @@ const LONG_PRESS_PAST_MS = 900
 // The dialogs share their buttons' and overlay's code, so one script's gets every press on each of them.
 const EVERY_PRESS_FILE = 'dark-page.user.js'
 const PRESSES = {
-  'an instant click': async (p) => { await p.mouse.down(); await p.mouse.up() },
-  'a 90 ms press': async (p) => { await p.mouse.down(); await sleep(90); await p.mouse.up() },
-  'a 700 ms press': async (p) => { await p.mouse.down(); await sleep(700); await p.mouse.up() },
-  'a double click': async (p) => {
-    for (const clickCount of [1, 2]) {
-      await p.mouse.down({ clickCount })
-      await sleep(40)
-      await p.mouse.up({ clickCount })
-      await sleep(80)
-    }
-  }
+  'an instant click': {},
+  'a 90 ms press': { delay: 90 },
+  'a 700 ms press': { delay: 700 },
+  'a double click': { clickCount: 2, delay: 60 }
 }
 
 const openMenuOf = (button) => (p) => p.click(button, { button: 'right' })
@@ -85,8 +78,7 @@ async function fill (p) {
 async function pressLeavesBoard (p, point, press) {
   const was = await board(p)
   assert.equal(was.selection, 'r9c1')
-  await p.mouse.move(...point)
-  await press(p)
+  await p.mouse.click(...point, press)
   await settle(async () => JSON.stringify(await board(p)) !== JSON.stringify(was), true, LONG_PRESS_PAST_MS)
   assert.deepEqual(await board(p), was)
 }
@@ -107,10 +99,7 @@ async function closeWithEscape (p, editor) {
 
 async function entryPoint (p, entry) {
   const group = await openSettings(p)
-  const button = group.locator('button').filter({ hasText: entry }).first()
-  await button.scrollIntoViewIfNeeded()
-  await animationsDone(button)
-  return middleOf(await button.boundingBox())
+  return restingMiddle(group.locator('button').filter({ hasText: entry }).first())
 }
 
 for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
@@ -135,7 +124,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
       for (const label of everyPress ? ['Save', 'Cancel'] : ['Cancel']) {
         it(`${name} on ${label} closes the dialog and leaves the board and the selection`, async () => {
           await open(p)
-          const point = middleOf(await dialogButton(p, label).boundingBox())
+          const point = await restingMiddle(dialogButton(p, label))
           await onDigit(p, point)
           await pressLeavesBoard(p, point, press)
           assert.equal(await p.locator('.dialog').count(), 0, 'the dialog is closed')
@@ -166,7 +155,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
             await pressLeavesBoard(p, at, PRESSES[name])
             // The second press of a double click here lands on the overlay of the dialog the first one opened, which closes it.
             if (await p.locator('.dialog').count() === 0) await open(p)
-            const cancel = middleOf(await dialogButton(p, 'Cancel').boundingBox())
+            const cancel = await restingMiddle(dialogButton(p, 'Cancel'))
             await onDigit(p, cancel)
             await pressLeavesBoard(p, cancel, PRESSES[name])
             assert.equal(await p.locator('.dialog').count(), 0, 'the dialog is closed')
@@ -182,3 +171,25 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
     })
   })
 }
+
+// SudokuPad runs the entry's handler itself then, with no press, as the puzzle starts.
+it('a ?opensetting= link opens the dialog and the puzzle starts', async () => {
+  const { editor } = settingsScript(EVERY_PRESS_FILE)
+  const context = await browser().newContext(PICTURE_CONTEXT)
+  try {
+    const { p, errors } = await newPage(context)
+    await p.addInitScript(() => {
+      const url = new URL(window.location.href)
+      url.searchParams.set('opensetting', 'darkpage')
+      window.history.replaceState(null, '', url)
+    })
+    await installAtIdle(p, [EVERY_PRESS_FILE])
+    await gotoPuzzle(p)
+    await p.locator(editor).waitFor({ state: 'visible' })
+    await closeWithEscape(p, editor)
+    await p.locator('#control-undo').waitFor({ state: 'visible' })
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})

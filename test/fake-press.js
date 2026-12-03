@@ -1,5 +1,5 @@
 'use strict'
-// Stand-ins for the lib tests that press a dialog button: a document that holds only the attributes lib/press-claim.js marks, and the press SudokuPad hands a button's handler.
+// A document that holds only the attributes lib/press-claim.js marks, and a press at (100, 100) as SudokuPad hands it to a button's handler.
 function fakeClaimDocument () {
   const attributes = new Map()
   return {
@@ -12,6 +12,6 @@ function fakeClaimDocument () {
   }
 }
 
-const fakePress = ({ clientX = 100, clientY = 100, ...rest } = {}) => ({ clientX, clientY, propagationStopped: false, stopPropagation () { this.propagationStopped = true }, ...rest })
+const fakePress = (over = {}) => ({ clientX: 100, clientY: 100, propagationStopped: false, stopPropagation () { this.propagationStopped = true }, ...over })
 
 module.exports = { fakeClaimDocument, fakePress }
