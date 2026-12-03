@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.90
+// @version      1.32.91
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.90'
+  const VERSION = '1.32.91'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -328,8 +328,8 @@
 
   // `features` maps a name to `{ label, needs, onSkip, late }`: `label` is what the bar and the console call it, `needs` maps each internal's
   // path to its kind (a key of INTERNAL_KINDS), `onSkip` undoes what the feature left on the page, and a `late` feature's internals are
-  // probed by its `whenPresent` instead of by `probe`. `probe` runs once SudokuPad's app exists; `store`, SudokuPad's Framework unless
-  // given, holds a dismissal under `<script>-notice`.
+  // probed by its `whenPresent` instead of by `probe`. `probe`'s `store`, SudokuPad's Framework unless given, holds a dismissal under
+  // `<script>-notice`.
   function createGuard ({ script, name, version, features }) {
     const reasons = []
     let page = null
@@ -804,8 +804,6 @@
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }
 
-  // One click handler for the four title-row buttons: Copy and Paste settings, and the error log's Copy and Clear. `copied`, `readers`, `upgrade`
-  // and `apply` are the script's `copyPaste`; a paste writes under `snapshot`, in a dialog action of `feature`.
   function wireActs (root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options)
     const acts = {
@@ -1776,7 +1774,7 @@
   /* eslint-disable no-unused-vars */
   /* global parseColor, toHex, savedHex, isPlainObject, SUDOKUPAD_PEN_COLORS, PEN_COLOR_NUMBERS, paletteColors, copiedTable */ // eslint-disable-line no-redeclare
   // A color set is `{ colors, preset, missing, fromPreset }`: the nine #rrggbb colors, the preset they came from, the pens a page preset left with SudokuPad's own,
-  // and the preset the dialog's note names them for. A hand edit keeps the last two, so the note still names the page. Every change makes a whole new record.
+  // and the preset the dialog's note names them for. A hand edit keeps `fromPreset`, and `missing` less the edited pen, so the note still names the page. Every change makes a whole new record.
   // `presets` is the list of preset ids a script saves beside its colors; any other is Custom.
   const CUSTOM = 'custom'
 
@@ -2000,7 +1998,7 @@
     return rules.join('\n')
   }
 
-  // The slant is atan(28 / 40), the rise over the run of the line the button first showed. Under the line is a dot for each enabled page with the current one
+  // The slant is atan(28 / 40), the rise over the run of the line the button first showed. Above the line is a dot for each enabled page with the current one
   // filled, as SudokuPad's color tool's page button has.
   const PAGE_BUTTON_ANGLE = 35
   // The viewBox of the icon that shows each page's style (the page the button turns to), drawn 34 px on its longest side and centred on its ink: see LINE_MODE_ICON_VIEWBOX.
@@ -2350,7 +2348,7 @@
     types: ['x', 'circle'],
     setting: { x: 'cornerX', circle: 'cornerCircle' }
   }
-  // An edge's midpoint is 0.5 from its corners and a cell's middle 0.71, so neither comes near 0.2, which is a circle about 12 px across at a cell 60 px wide. It takes the corner end
+  // An edge's midpoint is 0.5 from its corners and a cell's middle 0.71, so neither comes near 0.2, which is a circle about 24 px across at a cell 60 px wide. It takes the corner end
   // of an edge click (SudokuPad's edge zone reaches 0.57 along the side from the midpoint).
   const CORNER_RADIUS = 0.2
   // On a big grid the cells are small, and a zone in cell units shrinks with them: at a 40 px cell 0.2 is 8 px. Both zones are held to at least this many screen pixels (Excalidraw and tldraw keep their
@@ -3122,7 +3120,6 @@
   const SETTINGS_BUTTON = `${CLASS_PREFIX}settings`
   const SETTINGS_LABEL = 'Pen Tool Extras settings'
   const TRAY_CLASS = `${CLASS_PREFIX}tray`
-  // The row of buttons is ordered by `order`, so a missing line type button leaves no hole.
   const CONTROL_BUTTONS = [LINE_MODE_BUTTON, PAGE_BUTTON, SETTINGS_BUTTON]
   const PEN_PANEL = '.tool-pen .controls-input'
   const controlButtons = CONTROL_BUTTONS.map((name) => `${PEN_PANEL} button.${name}`).join(', ')
@@ -3215,7 +3212,6 @@
   // The panel may be up for a moment without a line mode pulldown, since SudokuPad builds it in steps.
   const PANEL_CHECK_MS = 1000
   const PANEL_MISSES = 2
-  // A click this soon after a tap on the line mode button is that tap's own.
   const TAP_CLICK_MS = 1000
   let panelCheck = null
 
@@ -3319,7 +3315,6 @@
     return `<svg width="${width}" height="16" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`
   }
 
-  // The class names more than one template writes, named once here; a class only one template writes is spelled in that template and in its rule in `DIALOG_CSS`.
   const NOTE = `${CLASS_PREFIX}note`
   const SECTION_TITLE = `${CLASS_PREFIX}section-title`
   const DIVIDER = `<div class="${CLASS_PREFIX}divider"></div>`

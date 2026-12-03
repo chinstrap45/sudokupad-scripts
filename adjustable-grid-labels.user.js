@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.12
+// @version      0.8.13
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.12'
+  const VERSION = '0.8.13'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -883,8 +883,6 @@
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }
 
-  // One click handler for the four title-row buttons: Copy and Paste settings, and the error log's Copy and Clear. `copied`, `readers`, `upgrade`
-  // and `apply` are the script's `copyPaste`; a paste writes under `snapshot`, in a dialog action of `feature`.
   function wireActs (root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
     const say = (message, options) => setDialogStatus(root, message, options)
     const acts = {
@@ -1183,8 +1181,8 @@
 
   // `features` maps a name to `{ label, needs, onSkip, late }`: `label` is what the bar and the console call it, `needs` maps each internal's
   // path to its kind (a key of INTERNAL_KINDS), `onSkip` undoes what the feature left on the page, and a `late` feature's internals are
-  // probed by its `whenPresent` instead of by `probe`. `probe` runs once SudokuPad's app exists; `store`, SudokuPad's Framework unless
-  // given, holds a dismissal under `<script>-notice`.
+  // probed by its `whenPresent` instead of by `probe`. `probe`'s `store`, SudokuPad's Framework unless given, holds a dismissal under
+  // `<script>-notice`.
   function createGuard ({ script, name, version, features }) {
     const reasons = []
     let page = null
@@ -1563,7 +1561,6 @@
   // (penpa-edit docs/ui/desk.css), so a band is that many times the label's font size.
   const BAND_PER_FONT = 30 / 19
 
-  // How far a side's drawing goes past the grid, 0 when it stops short.
   const reachOf = (reach, side) => Math.max(0, reach[side] || 0)
 
   // Every label of `labels` (`sideLabels`' output) and its place in board units, a cell being `cellSize`, on each side of `bands` (`bandRects`' output, so only
@@ -1886,7 +1883,6 @@
   const MENU_COLOR_ID = `${CLASS_PREFIX}menu-color`
 
   const ROW_CLASS = `${CLASS_PREFIX}row`
-  // The dialog's Size and Color rows; the menu's Look section is one row of its own (menuLookRow).
   const sizeRow = (id, name) => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${name}</label>` +
     `<input type="range" id="${id}" data-setting="size" min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"><output data-readout="size"></output></div>`
   // The slider is the pen panel's (lib/slider-row.js), its wedge track on the input's own id; its value is a placeholder, since the menu is drawn from the saved settings after it is built.
@@ -2291,7 +2287,6 @@
   const onToolEnter = highlight.bind(onToolChange, () => stopSelection())
   const onPuzzleLoaded = highlight.bind(forgetPress, () => stopSelection())
   const PRESS_OPTIONS = { capture: true, passive: true }
-  // Added with the labels and removed with them, so none runs while they are off.
   function startSelection () {
     if (!following) {
       app.puzzle.on('act', onSelectionAct)
@@ -2646,7 +2641,7 @@
     act: menuAct
   })
 
-  // The Look controls: each step shows at once and one change saves it, a drag's release or a key step. Their keys are not SudokuPad's.
+  // The Look controls: each step shows at once (`input`) and one `change` saves it, on a drag's release or a key step.
   function listenForMenuControls () {
     const nameOf = (event) => event.target.closest?.(MENU) && event.target.dataset.setting
     document.addEventListener('input', button.bind((event) => {

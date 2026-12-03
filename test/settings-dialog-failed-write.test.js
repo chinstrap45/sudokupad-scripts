@@ -76,12 +76,9 @@ function openDialog ({ ownThrow = false } = {}) {
   return { saved, state, guard, feature, store, sudokupad }
 }
 
-// A Save or Paste that fails half-way, whether a write through the guard's store (as every script saves) or the script's own step throws, puts every
-// key back, says so and leaves the feature on. Blind to
-// real SudokuPad: its `Framework` calls, the dialogs it renders, undo, and each script's own in-memory mirror of its settings, which this
-// test fakes. `npm run test:live` covers those on sudokupad.app: `live/settings-copy-paste.live.mjs` plants the failing write in each
-// script's real dialog (Auto Rules Resizer's height write included), and each script's guard live suite runs its features there. Neither
-// run looks at the purple, the gear or Dark Page's page text by eye.
+// Blind to real SudokuPad: its `Framework` calls, the dialogs it renders, undo, and each script's own in-memory mirror of its settings, which this
+// test fakes. `live/settings-copy-paste.live.mjs` plants a failing Paste write in the real dialog of each script its `FAILED_PASTES` lists, and
+// Auto Rules Resizer's failing height write on Save.
 test('a Paste whose second write throws puts every key and its mirror back, keeps the feature on and says the paste failed', async () => {
   const { saved, state, guard, feature, store, sudokupad } = openDialog()
   await withClipboard('{"A_width":500,"A_height":700}', sudokupad.paste)
