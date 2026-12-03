@@ -2,21 +2,32 @@
 // Copy settings and Paste settings buttons of the scripts with a dialog) and a value a script saved. Each script's own element ids are on its
 // record in live/scripts.mjs. Not a check itself, so `live/**/*.live.mjs` skips it.
 
-const GROUP_LABEL = 'Experimental'
+export const SECTION_LABEL = "ChinStrap's Scripts"
+const GROUP = '.dialog .setting-group'
 
-// Opens the settings dialog, expands the Experimental group (SudokuPad starts it collapsed) and
-// returns the group's locator.
-export async function openSettings (p) {
+// Opens SudokuPad's settings dialog and returns it, on a page with or without a script's entry. SudokuPad ignores a close until a
+// `setTimeout(0)` it sets at the opening has run, and Escape can beat it, so a later timer is waited for.
+export async function openSettingsDialog (p) {
   await p.click('#control-settings')
-  const labelled = p.locator('.dialog .setting-group').filter({ has: p.locator('label', { hasText: GROUP_LABEL }) })
-  await labelled.waitFor({ state: 'visible' })
-  const open = p.locator('.dialog .setting-group:not(.closed)').filter({ has: p.locator('label', { hasText: GROUP_LABEL }) })
-  if (await open.count() === 0) await labelled.locator('label').first().click()
+  await p.locator(GROUP).first().waitFor({ state: 'visible' })
+  await p.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0) }))
+  return p.locator('.dialog')
+}
+
+// Opens the settings dialog and returns the scripts' section, opened where it was collapsed. It waits for the section, so the page needs
+// a script with an entry.
+export async function openSettings (p) {
+  await openSettingsDialog(p)
+  const label = p.locator('label', { hasText: SECTION_LABEL })
+  const section = p.locator(GROUP).filter({ has: label })
+  await section.waitFor({ state: 'visible' })
+  const open = p.locator(`${GROUP}:not(.closed)`).filter({ has: label })
+  if (await open.count() === 0) await section.locator('label').first().click()
   await open.waitFor({ state: 'visible' })
   return open
 }
 
-// Opens a script's settings dialog the way a user finds it (its entry, named `entryText`, in the Experimental group) and waits for
+// Opens a script's settings dialog the way a user finds it (its entry, named `entryText`, in the scripts' section) and waits for
 // its editor, the element matching `editorSel`, to come to rest: SudokuPad slides a dialog in with CSS animations on it and its
 // overlay, so a point read before they end is off by up to the dialog's height.
 export async function openScriptDialog (p, entryText, editorSel) {
