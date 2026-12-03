@@ -292,8 +292,8 @@ test(`${DETAILS} has no picture inside its feature grid, and no figure but the p
   assert.equal(imgs(page).length, SOURCE['pen-tool-extras'].slides.length + 1, 'the page has the slides and the pen panel picture')
 })
 
-test(`${DETAILS} good to know says others need the script to see dashed and arrow lines`, () => {
-  assert.deepEqual(section(DETAILS, 'Good to know'), ['Others see your dashed and arrow lines only if they have the script too.'])
+test(`${DETAILS} good to know names every mark others need the script to see`, () => {
+  assert.deepEqual(section(DETAILS, 'Good to know'), ['Others see your dashed and arrow lines, edge arrows, edge circles, corner marks and cell dots only if they have the script too.'])
 })
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
@@ -897,4 +897,11 @@ test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anyw
     assert.doesNotMatch(text, /\bText tool\b/, `${file} says the Text tool`)
   }
   assert.doesNotMatch(plain(read(DRAW)), /white outline/i)
+})
+
+test("Pen Tool Extras' reference page names in its introduction every mark only the script draws", () => {
+  const intro = fs.readFileSync(path.join(ROOT, 'docs', 'pen-tool-extras.md'), 'utf8').split('\n## ')[0]
+  for (const mark of ['dashed', 'arrow lines', 'edge arrows', 'edge circles', 'corner marks', 'cell dots']) {
+    assert.ok(intro.includes(mark), `the introduction does not name ${mark}`)
+  }
 })

@@ -34,12 +34,12 @@ function planted (anchor, line) {
 const CASES = [
   { name: 'pen pages missing', off: 'pen pages', warns: missing('pen pages', 'ToolPen.tool.handleToolExit'), noPageButton: true, breaks: 'ToolPen.tool.handleToolExit = undefined' },
   { name: 'line preview missing', off: 'line preview', warns: missing('line preview', 'ToolPen.tool.drawLineHint'), noDrag: true, breaks: 'ToolPen.tool.drawLineHint = undefined' },
-  { name: 'marks missing', off: 'marks, line erase', warns: missing('marks, line erase', 'Framework.app.grid.rows'), edgeAgain: null, breaks: 'Framework.app.grid.rows = String(Framework.app.grid.rows)' },
+  { name: 'marks missing', off: 'marks, pen erase', warns: missing('marks, pen erase', 'Framework.app.grid.rows'), edgeAgain: null, breaks: 'Framework.app.grid.rows = String(Framework.app.grid.rows)' },
   // SudokuPad's own clicks read xyToRCExact too, so it is hidden from the script's startup check only, and SudokuPad's own is back after it. The marks need it for the size of their hit zones.
   {
-    name: 'line erase missing',
-    off: 'marks, line erase',
-    warns: missing('marks, line erase', 'Framework.app.xyToRCExact'),
+    name: 'pen erase missing',
+    off: 'marks, pen erase',
+    warns: missing('marks, pen erase', 'Framework.app.xyToRCExact'),
     edgeAgain: null,
     breaks: `Framework.app.xyToRCExact = undefined
       Framework.getApp().then(() => { delete Framework.app.xyToRCExact })`
@@ -75,8 +75,8 @@ const CASES = [
   // The same call, failing only while the right press is handled: the erase is skipped, and the press, the click and the menu are SudokuPad's own.
   {
     name: 'right click',
-    off: 'line erase',
-    warns: changed('line erase'),
+    off: 'pen erase',
+    warns: changed('pen erase'),
     breaks: `const xyToRCExact = Framework.app.xyToRCExact
       window.addEventListener('pointerdown', (e) => { window.right = e.button === 2 && !window.rightFailed; setTimeout(() => { window.right = false }) }, true)
       Framework.app.xyToRCExact = function () { if (window.right) { window.right = false; window.rightFailed = true; throw new TypeError('xyToRCExact is gone') } return xyToRCExact.apply(this, arguments) }`
