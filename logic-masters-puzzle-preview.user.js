@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.3.5
-// @description  Show puzzle preview images inline on Logic Masters portal pages, cached between visits
+// @version      1.3.6
+// @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
 // @exclude      https://logic-masters.de/Raetselportal/Raetsel/*
 // @exclude      https://logic-masters.de/Raetselportal/Statistik/uebersicht.php*
 // @grant        none
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
+// @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js
 // ==/UserScript==
@@ -192,7 +194,6 @@
   // ---- the preview box ----
   function showFailure (label, text) {
     label.textContent = text
-    label.style.color = '#999'
   }
 
   function insertPreview (link) {
@@ -210,7 +211,10 @@
     const img = document.createElement('img')
     img.decoding = 'async'
     img.style.cssText = 'max-width: 100px; height: auto; display: block; border-radius: 2px;'
-    img.onload = () => label.remove()
+    img.onload = () => {
+      img.alt = `Preview of ${link.textContent.trim()}` // only once loaded: Chromium draws the alt text of a picture that has not
+      label.remove()
+    }
     img.onerror = () => showFailure(label, 'No preview')
 
     box.append(label, img)

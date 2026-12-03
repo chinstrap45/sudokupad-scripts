@@ -25,3 +25,9 @@ test('the preview still runs on the rest of the portal, the rest of Statistik in
 test('the preview does not run on a puzzle page', () => {
   assert.equal(runsOn(`${PORTAL}Raetsel/zeigen.php?id=1`), false)
 })
+
+test('the header links the home page and the issues as support, and claims no license', () => {
+  assert.deepEqual(patterns('homepageURL'), ['https://chinstrap45.github.io/sudokupad-scripts/'])
+  assert.deepEqual(patterns('supportURL'), ['https://github.com/chinstrap45/sudokupad-scripts/issues'])
+  assert.deepEqual(patterns('license'), []) // juggler, who wrote the first version, gave none
+})

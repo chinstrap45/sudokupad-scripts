@@ -205,7 +205,7 @@ const WARNINGS = {
   [DRAW]: DETAILS_WARNING,
   [CBD]: DETAILS_WARNING,
   [LABELS]: DETAILS_WARNING,
-  [DEV]: "These scripts are in development: they can break at any time, change without notice, and are made for testing, so install one only to try it. They aren't made or supported by SudokuPad."
+  [DEV]: "These scripts are in development: they can break at any time, change without notice, and are made for testing, so install one only to try it. They aren't made or supported by SudokuPad or Logic Masters."
 }
 
 for (const [name, text] of Object.entries(WARNINGS)) {
@@ -832,6 +832,10 @@ test("the README's table and its script notes follow the homepage's order", () =
   const notes = [...README.matchAll(/^### (.*)$/gm)].map(m => m[1])
   assert.deepEqual(notes, homeOrder().filter(n => notes.includes(n)))
   assert.ok(notes.length > 0, 'the README has script notes')
+})
+
+test("Logic Masters Puzzle Preview's summary says what it does, as a sentence", () => {
+  assert.match(readmeRow('Logic Masters Puzzle Preview'), /^Shows .*\.$/)
 })
 
 test("Pen Tool Extras' README Details link goes to its site page", () => {
