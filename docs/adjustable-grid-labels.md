@@ -78,8 +78,8 @@ spreadsheet's columns do (AA). Labels past the far end (10, 11, 12) stay numbers
   It is a hole in the background and not a shape reaching past the board because SudokuPad fits the board to everything its SVG
   draws: a frame past the
   board's edge shrank the board to a dot. With 4 sides the rect lies inside
-  the extent the labels and bands already give the fit; with 2 sides its right or bottom edge can be the furthest thing there, and
-  the box is fitted to hold it. A normal page has no frame.
+  the extent the labels and bands already give the fit; with 2 sides its right or bottom edge can be the furthest thing there: it
+  moves only when the top or left band does, and the fit that move asks for (below) takes the rect in too. A normal page has no frame.
   **A Light frame** (the Frame under Dark Page setting) draws no frame: no rect, no box background rule, so the box stays the light color Dark Page
   leaves it, the bands take the Band color, the numbers are `#222222` (Dark Page's own dark text; the body's text is light there, so `currentColor` would not do)
   unless a Color is chosen, and the selection highlight is its light form. A change of Dark Page or of this setting redraws.

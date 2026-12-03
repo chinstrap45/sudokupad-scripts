@@ -1568,7 +1568,7 @@
   }
 
   // The band of each side that is on, as a rectangle in board units: `band` thick, from `reach` past the grid's edge outward. `reach` is how far each side stands
-  // out from the grid (`drawnReach` reads it off the puzzle's drawing), so a band and its labels sit clear of the drawing; a reach of 0 or less, or no `reach`,
+  // out from the grid (`pairedReach` reads it off the puzzle's drawing), so a band and its labels sit clear of the drawing; a reach of 0 or less, or no `reach`,
   // moves nothing.
   // A band runs on past the grid's end into the corner it shares with a neighbouring side that is on, out to that side's outer edge, so the two join as one piece;
   // a corner beside a side that is off is left alone.
@@ -1692,11 +1692,12 @@
   }
 
   // Opposite sides take the larger of their two reaches, so a drawing past three sides does not look lopsided (Chris, 2026-12-03).
-  function drawnReach (boxes, { rows, cols }, cellSize) {
+  function pairedReach (boxes, { rows, cols }, cellSize) {
     const drawn = boxes.filter((box) => box.width > 0 || box.height > 0)
     if (drawn.length === 0) return { top: 0, bottom: 0, left: 0, right: 0 }
-    const upDown = Math.max(-Math.min(...drawn.map((box) => box.y)), Math.max(...drawn.map((box) => box.y + box.height)) - rows * cellSize)
-    const across = Math.max(-Math.min(...drawn.map((box) => box.x)), Math.max(...drawn.map((box) => box.x + box.width)) - cols * cellSize)
+    const past = (at, size, length) => Math.max(-Math.min(...drawn.map((box) => box[at])), Math.max(...drawn.map((box) => box[at] + box[size])) - length)
+    const upDown = past('y', 'height', rows * cellSize)
+    const across = past('x', 'width', cols * cellSize)
     return { top: upDown, bottom: upDown, left: across, right: across }
   }
 
@@ -1987,7 +1988,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -2092,7 +2093,7 @@
     drawnLabels = sideLabels({ rows, cols }, r1c1, labelling)
     const svg = renderer.getElem()
     const group = labelGroup(svg)
-    const reach = drawnReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
+    const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
     // A label in the group takes the group's font rule, which is what the ink is measured in.
     const probe = document.createElementNS(SVG_NS, 'text')
     group.replaceChildren(probe)

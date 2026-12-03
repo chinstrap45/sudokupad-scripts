@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, drawnReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -656,27 +656,27 @@ test('labelPlacements and bandRects: no reach, a reach inside the grid margin an
   assert.deepEqual(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, BAND, { top: -12, bottom: -1, left: -64, right: -0.5 }), bands)
 })
 
-test('drawnReach: how far the boxes drawn go past the grid on each side, the grid being rows by cols cells of the given size', () => {
+test('pairedReach: how far each pair of opposite sides stands out for the boxes drawn, the grid being rows by cols cells of the given size', () => {
   const boxes = [{ x: -28, y: -31, width: 633, height: 638 }, { x: -32, y: -32, width: 640, height: 640 }]
-  assert.deepEqual(drawnReach(boxes, { rows: 9, cols: 9 }, 64), { top: 32, bottom: 32, left: 32, right: 32 })
-  assert.deepEqual(drawnReach([{ x: 10, y: 10, width: 700, height: 20 }], { rows: 9, cols: 9 }, 64), { top: -10, bottom: -10, left: 134, right: 134 })
+  assert.deepEqual(pairedReach(boxes, { rows: 9, cols: 9 }, 64), { top: 32, bottom: 32, left: 32, right: 32 })
+  assert.deepEqual(pairedReach([{ x: 10, y: 10, width: 700, height: 20 }], { rows: 9, cols: 9 }, 64), { top: -10, bottom: -10, left: 134, right: 134 })
 })
 
-test('drawnReach: nothing drawn reaches nowhere, and an empty box counts for nothing', () => {
-  assert.deepEqual(drawnReach([], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
-  assert.deepEqual(drawnReach([{ x: 0, y: 0, width: 0, height: 0 }], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
+test('pairedReach: nothing drawn reaches nowhere, and an empty box counts for nothing', () => {
+  assert.deepEqual(pairedReach([], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
+  assert.deepEqual(pairedReach([{ x: 0, y: 0, width: 0, height: 0 }], { rows: 9, cols: 9 }, 64), { top: 0, bottom: 0, left: 0, right: 0 })
 })
 
-test('drawnReach: a box with no thickness still counts, the furthest box on each side wins, and the right and bottom are measured against columns and rows', () => {
+test('pairedReach: a box with no thickness still counts, the furthest box on either side of a pair wins, and the right and bottom are measured against columns and rows', () => {
   const grid = { rows: 3, cols: 5 }
-  assert.deepEqual(drawnReach([{ x: -1, y: -9, width: 100, height: 0 }], grid, 10), { top: 9, bottom: 9, left: 49, right: 49 })
+  assert.deepEqual(pairedReach([{ x: -1, y: -9, width: 100, height: 0 }], grid, 10), { top: 9, bottom: 9, left: 49, right: 49 })
   const boxes = [{ x: -5, y: -1, width: 70, height: 33 }, { x: -2, y: -8, width: 53, height: 20 }, { x: -1, y: 0, width: 66, height: 40 }]
-  assert.deepEqual(drawnReach(boxes, grid, 10), { top: 10, bottom: 10, left: 15, right: 15 })
+  assert.deepEqual(pairedReach(boxes, grid, 10), { top: 10, bottom: 10, left: 15, right: 15 })
 })
 
-test('drawnReach: opposite sides take the larger of their two reaches, so a drawing past three sides of an 8x8 puts the fourth out as far', () => {
-  assert.deepEqual(drawnReach([{ x: -64, y: -64, width: 576, height: 640 }], { rows: 8, cols: 8 }, 64), { top: 64, bottom: 64, left: 64, right: 64 })
-  assert.deepEqual(drawnReach([{ x: -3, y: -32, width: 151, height: 214 }], { rows: 3, cols: 2 }, 64), { top: 32, bottom: 32, left: 20, right: 20 })
+test('pairedReach: opposite sides take the larger of their two reaches, so a drawing past three sides of an 8x8 puts the fourth out as far', () => {
+  assert.deepEqual(pairedReach([{ x: -64, y: -64, width: 576, height: 640 }], { rows: 8, cols: 8 }, 64), { top: 64, bottom: 64, left: 64, right: 64 })
+  assert.deepEqual(pairedReach([{ x: -3, y: -32, width: 151, height: 214 }], { rows: 3, cols: 2 }, 64), { top: 32, bottom: 32, left: 20, right: 20 })
 })
 
 // The selection highlight: on every side that is on, a square box filling the label band's whole cell for each row and each column that holds a selected

@@ -127,6 +127,33 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
     assert.equal(await whiteOutsideHole(p), 0)
   })
 
+  it('with 2 sides, art past the left and bottom only: the hole reaches as far past the right and top, and the board\'s box holds all of it', async () => {
+    const opened = await openWith(browser(), FILES, { mode: 'after-start' })
+    context = opened.context
+    const { p } = opened
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    await openMenu(p)
+    await p.locator(`${MENU} [data-sides="2"]`).click()
+    await settle(() => p.locator('#adjustable-grid-labels rect').count(), 2)
+    const size = await p.evaluate(() => Framework.app.svgRenderer.constructor.CellSize)
+    await p.evaluate((cell) => {
+      const art = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+      art.setAttribute('id', 'planted-art')
+      for (const [name, value] of Object.entries({ x: -cell, y: 0, width: 10 * cell, height: 10 * cell })) art.setAttribute(name, value)
+      document.getElementById('overlay').appendChild(art)
+      Framework.app.puzzle.trigger('progressloaded')
+    }, size)
+    const wanted = [-size, -size, 11 * size, 11 * size]
+    assert.deepEqual(await settle(() => holeBox(p), wanted), wanted)
+    const held = () => p.evaluate(() => {
+      const view = Framework.app.svgRenderer.getElem().viewBox.baseVal
+      const hole = document.getElementById('adjustable-grid-labels-frame').getBBox()
+      return hole.x >= view.x && hole.y >= view.y && hole.x + hole.width <= view.x + view.width && hole.y + hole.height <= view.y + view.height
+    })
+    assert.equal(await settle(held, true), true, 'the viewBox holds the hole')
+    assert.deepEqual(opened.errors, [])
+  })
+
   it('the hole shrinks back when the art outside the grid goes: the old frame is not read as art', async () => {
     const opened = await openWith(browser(), FILES, { mode: 'after-start' })
     context = opened.context
