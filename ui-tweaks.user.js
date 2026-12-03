@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.72
+// @version      0.1.73
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.72'
+  const VERSION = '0.1.73'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -107,7 +107,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -459,6 +462,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -1208,6 +1212,7 @@
     return recentre
   }
 
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     saved: { label: 'saved options', needs: { 'Framework.getData': 'function' } },
     tab: { label: 'Tab key', needs: { 'Framework.getApp': 'function', 'ToolLetter.tool.keyHandlers': 'array', 'Framework.app.tools': 'object' } },
@@ -1332,7 +1337,7 @@
       restore: () => restoreDefaults()
     })
     if (!body) return
-    const field = (name) => body.querySelector(`[data-option="${name}"]`)
+    const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
     const showDraft = (name) => {
       if (name === DIGIT_PAD) field(name).value = String(draft[name])
       else field(name).checked = draft[name]
@@ -1365,7 +1370,7 @@
   // The buttons in the order they are drawn: the bar fills a column down, then the next one, and another script's button can sit out of page order.
   // A button of the bar that selects no tool (another script's replay button) is left out: pressing it changes no tool, so stepping would stop on it.
   function toolButtonsOnScreen () {
-    return [...document.querySelectorAll(`${TOOL_BAR} > button`)]
+    return /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${TOOL_BAR} > button`)])
       .filter((button) => Object.hasOwn(Framework.app.tools, button.dataset.control) && button.getClientRects().length > 0)
       .map((button) => ({ button, box: button.getBoundingClientRect() }))
       .sort((a, b) => Math.round(a.box.left) - Math.round(b.box.left) || a.box.top - b.box.top)
@@ -1399,8 +1404,9 @@
     let state = { rest: 0, at: 0 }
     window.addEventListener('wheel', (event) => wheel.run(() => {
       if (!options.wheelMode || !event.isTrusted || hasChord(event)) return
-      const overBoard = event.target.closest?.(BOARD)
-      if (!overBoard && !event.target.closest?.(TOOL_BAR)) return
+      const target = /** @type {Element} */ (event.target)
+      const overBoard = target.closest?.(BOARD)
+      if (!overBoard && !target.closest?.(TOOL_BAR)) return
       if (scrollsUnder(event.target, overBoard)) return
       const delta = wheelDelta(event)
       if (delta === 0) return

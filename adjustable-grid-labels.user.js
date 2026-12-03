@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.15
+// @version      0.8.16
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.15'
+  const VERSION = '0.8.16'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -426,7 +426,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -1032,6 +1035,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -1850,6 +1854,11 @@
 
   // A row or column with no label is '' (#1346). `range` is `{ row1, col1, row2, col2 }`, the labelled cells' corners, or none for every row and column. The letters are decided over the
   // whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
+  /**
+   * @param {{ rows: number, cols: number }} grid
+   * @param {any} r1c1
+   * @param {{ letters?: any, range?: any }} [labelling]
+   */
   function sideLabels ({ rows, cols }, r1c1, { letters = false, range = null } = {}) {
     const within = (labels, from, to) => labels.map((label, index) => (!range || (index >= from && index <= to) ? label : ''))
     return {
@@ -2126,6 +2135,10 @@
   // On the dark frame (Dark Page on, frame setting Dark) the band and the frame take Dark Page's page color, so the dark area runs into the page whatever dark color the solver chose.
   const PAGE_COLOR = `var(${DARK_PAGE_COLOR_VAR})`
   const NUMBERS_ON_DARK = '#f3f4f6'
+  /**
+   * @param {Record<string, any>} settings
+   * @param {boolean} darkPageOn
+   */
   const darkFrame = ({ frame }, darkPageOn) => darkPageOn && frame === 'dark'
   // Dark Page's body text is light, so a Light frame under it needs a dark color of its own, Dark Page's own.
   const NUMBERS_ON_LIGHT_FRAME = '#222222'
@@ -2182,6 +2195,10 @@
     `<select id="${id}" data-setting="frame">${FRAME_CHOICES.map((choice) => `<option value="${choice}">${FRAME_NAMES[choice]}</option>`).join('')}</select></div>`
 
   // Pick, Pick range and the Resets move the labels, so they are off while the labels are, or the pick is.
+  /**
+   * @param {Record<string, any>} settings
+   * @param {{ pickOff?: boolean, more?: boolean }} [menu]
+   */
   function renderMenu ({ show, sides }, { pickOff = false, more = true } = {}) {
     const chip = (count) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="sides" data-sides="${count}" aria-pressed="${sides === count}">${count} sides</button>`
     const off = show && !pickOff ? '' : ' disabled'
@@ -2212,6 +2229,7 @@
       arrowBoxHtml(`${SCRIPT_NAME} menu`, 'Sides and row 1, column 1') + '</div>'
   }
 
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     saved: { label: 'saved settings', needs: { 'Framework.getData': 'function' } },
     labels: {
@@ -2328,6 +2346,7 @@
 
   // SudokuPad's `clearAllLayers` on a puzzle load empties the group but leaves it in place; it is made again if anything removed it.
   function labelGroup (svg) {
+    /** @type {Element | null} */
     let group = document.getElementById(GROUP_ID)
     if (!group || group.parentNode !== svg) {
       group?.remove()
@@ -2435,8 +2454,8 @@
       Object.entries(paint).forEach(([name, value]) => gradient.setAttribute(name, value))
       gradient.append(...[0, 1].map((offset) => {
         const stop = document.createElementNS(SVG_NS, 'stop')
-        stop.setAttribute('offset', offset)
-        stop.setAttribute('stop-opacity', offset)
+        stop.setAttribute('offset', String(offset))
+        stop.setAttribute('stop-opacity', String(offset))
         return stop
       }))
       const run = document.createElementNS(SVG_NS, 'line')
@@ -2494,7 +2513,7 @@
     if (!placed) return
     const name = document.createElementNS(SVG_NS, 'text')
     name.setAttribute('class', NAME_CLASS)
-    name.setAttribute('x', placed.x)
+    name.setAttribute('x', String(placed.x))
     name.setAttribute('y', placed.y)
     name.style.textAnchor = 'start'
     name.style.dominantBaseline = 'alphabetic'
@@ -2783,14 +2802,14 @@
       highlightColor: () => drawControl(body, 'highlightColor', draft),
       // The frame sets what the unset color and the unset highlight color show.
       frame: () => {
-        body.querySelector('[data-setting="frame"]').value = draft.frame
+        ;/** @type {HTMLInputElement} */ (body.querySelector('[data-setting="frame"]')).value = draft.frame
         drawDraft.color()
         drawDraft.highlightColor()
       },
-      bold: () => { body.querySelector('[data-setting="bold"]').checked = draft.bold },
-      highlight: () => { body.querySelector('[data-setting="highlight"]').checked = draft.highlight },
-      nameSelected: () => { body.querySelector('[data-setting="nameSelected"]').checked = draft.nameSelected },
-      letters: () => { body.querySelector('[data-setting="letters"]').checked = draft.letters }
+      bold: () => { const box = /** @type {HTMLInputElement} */ (body.querySelector('[data-setting="bold"]')); box.checked = draft.bold },
+      highlight: () => { const box = /** @type {HTMLInputElement} */ (body.querySelector('[data-setting="highlight"]')); box.checked = draft.highlight },
+      nameSelected: () => { const box = /** @type {HTMLInputElement} */ (body.querySelector('[data-setting="nameSelected"]')); box.checked = draft.nameSelected },
+      letters: () => { const box = /** @type {HTMLInputElement} */ (body.querySelector('[data-setting="letters"]')); box.checked = draft.letters }
     }
     SETTING_ROWS.forEach((row) => drawDraft[row.name]?.())
     body.addEventListener('click', settingsEntry.bind((event) => {
@@ -2870,9 +2889,9 @@
   ].join('\n')
 
   const showButtonState = () => {
-    const element = document.querySelector(BUTTON)
+    const element = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))
     if (!element) return
-    element.classList.toggle(ON_CLASS, settings.show)
+    element.classList.toggle(ON_CLASS, Boolean(settings.show))
     element.setAttribute('aria-pressed', String(settings.show))
     element.title = buttonLabel(settings.show)
     element.setAttribute('aria-label', buttonLabel(settings.show))

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.38
+// @version      0.27.39
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.38'
+  const VERSION = '0.27.39'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -423,7 +423,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -514,7 +517,7 @@
   }
   const savesOldMode = (store) => store.getData(MODE_WORD_KEY) != null || store.getData(AUTO_KEY) != null || !usedDigitColors(storedProfilesData(store))
   const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), usedDigitColors(storedProfilesData(store)))
-  const withLegacyMode = (store) => ({ getData: (key) => (key === MODE_KEY ? storedMode(store) : store.getData(key)) })
+  const withLegacyMode = (store) => /** @type {Store} */ ({ getData: (key) => (key === MODE_KEY ? storedMode(store) : store.getData(key)) })
   // An added-preload mark is copied only when set: an unset one copied as false would let a paste remove the target's mark, and addPreloadsOnce would add back preload
   // profiles the user deleted.
   const copiedSettings = (store) => {
@@ -2091,6 +2094,11 @@
 
   // A run of joined cells, one per chip: fills first, then single dividers and one outline over them, so no line is doubled.
   // `size` is one cell's width, in pixels or in the units of an enclosing SVG, which `x` and `y` place it in.
+  /**
+   * @param {any[]} chips
+   * @param {(digit: any) => any} colorOf
+   * @param {{ size: number, style?: string, x?: number, y?: number }} run
+   */
   function renderChips (chips, colorOf, { size, style = 'cell', x, y }) {
     if (chips.length === 0) return renderBlankChips(size, x, y)
     const { tints, ink: inkOn, line } = CHIP_LOOKS[style]
@@ -2231,6 +2239,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -2759,6 +2768,7 @@
   // Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is
   // what `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": the cells of a puzzle not loaded
   // (`app.puzzle.cells` is an empty array until then), and the methods on each cell, which the cell coloring's own `run` covers.
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: 'saved settings', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
@@ -3030,6 +3040,7 @@
 
   // Just before the corner marks: behind every mark, above the cells' colors.
   function circlesGroup () {
+    /** @type {Element | null} */
     let group = document.getElementById(CIRCLES_ID)
     const anchor = document.getElementById('cell-pencilmarks')
     if (!anchor) return null
@@ -3099,7 +3110,7 @@
 
   // SudokuPad gives the button the title it was added with and no aria-label.
   function labelButton () {
-    const button = document.querySelector(BUTTON)
+    const button = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))
     if (!button) return
     button.title = buttonLabel(modeWord(mode))
     button.setAttribute('aria-label', buttonLabel(modeWord(mode)))
@@ -3406,7 +3417,7 @@
       if (JSON.stringify(draft.state.profiles) !== JSON.stringify(preloadedState().profiles)) {
         confirming = true
         draw()
-        box.querySelector('[data-act="restore-keep"]').focus()
+        ;/** @type {HTMLElement} */ (box.querySelector('[data-act="restore-keep"]')).focus()
         return
       }
       edit({ type: 'restore' })
@@ -3462,7 +3473,7 @@
       const role = pulldown.dataset.role
       edit(role === 'color-choice' ? { type: 'page', page: Number(pulldown.value) } : { type: 'choose', role, value: pulldown.value })
       draw()
-      box.querySelector(`select[data-role="${role}"]`).focus()
+      ;/** @type {HTMLElement} */ (box.querySelector(`select[data-role="${role}"]`)).focus()
     }))
     // A press on a digit paints it, and a drag paints each digit the pointer then passes over; the first digit decides paint or clear.
     // A press in a gap (not on a control) paints from the first digit the drag reaches, so a slightly early press selects no text and drags no page.
@@ -3480,7 +3491,7 @@
           if (e.buttons === 0) { stop(); return }
           const under = document.elementFromPoint(e.clientX, e.clientY)
           const digit = under && box.contains(under) && under.closest('[data-act="digit"]')
-          if (digit) paint(digit.dataset.digit)
+          if (digit) paint(/** @type {HTMLElement} */ (digit).dataset.digit)
         })
       })
     }))
@@ -3489,7 +3500,7 @@
       if (!handle || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
       event.preventDefault()
       const from = Number(handle.dataset.index)
-      const rows = [...box.querySelectorAll('[data-role="profile-row"]')]
+      const rows = /** @type {HTMLElement[]} */ ([...box.querySelectorAll('[data-role="profile-row"]')])
       const mids = rows.map((row) => { const r = row.getBoundingClientRect(); return r.top + r.height / 2 })
       let to = from
       const step = rows.length > 1 ? mids[1] - mids[0] : 0
@@ -3514,9 +3525,9 @@
     const selectRow = (index, refocus) => {
       edit({ type: 'select', index })
       draw()
-      if (refocus) box.querySelector(`[data-act="select"][data-index="${index}"]`).focus()
+      if (refocus) /** @type {HTMLElement} */ (box.querySelector(`[data-act="select"][data-index="${index}"]`)).focus()
     }
-    const focusDigitKey = (digit) => box.querySelector(`[data-act="digit"][data-digit="${digit}"]`)?.focus()
+    const focusDigitKey = (digit) => /** @type {HTMLElement | null} */ (box.querySelector(`[data-act="digit"][data-digit="${digit}"]`))?.focus()
     box.addEventListener('keydown', editor.bind((event) => {
       const grid = event.target.closest(PAINT_GRIDS)
       if (!grid || hasChord(event)) return
@@ -3572,13 +3583,13 @@
         confirming = false
         if (act === 'restore-go') edit({ type: 'restore' })
         draw()
-        box.closest('.dialog').querySelector('[data-role="restore"]').focus()
+        ;/** @type {HTMLElement} */ (box.closest('.dialog').querySelector('[data-role="restore"]')).focus()
         return
       }
       if (act === 'new-profile') {
         if (!edit({ type: 'new-profile' })) return
         draw()
-        const nameBox = box.querySelector('[data-role="profile-name"]')
+        const nameBox = /** @type {HTMLInputElement} */ (box.querySelector('[data-role="profile-name"]'))
         nameBox.focus()
         nameBox.select()
         return
@@ -3598,7 +3609,7 @@
       if (event.detail !== 0) return
       if (act === 'digit') focusDigitKey(el.dataset.digit)
       // A profile moved to the end of the list disables its button, so the other one takes the focus.
-      if (act === 'move') (box.querySelector(`[data-act="move"][data-step="${el.dataset.step}"]:enabled`) ?? box.querySelector('[data-act="move"]:enabled')).focus()
+      if (act === 'move') /** @type {HTMLElement} */ (box.querySelector(`[data-act="move"][data-step="${el.dataset.step}"]:enabled`) ?? box.querySelector('[data-act="move"]:enabled')).focus()
     }))
   }
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.106
+// @version      0.46.107
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.106'
+  const VERSION = '0.46.107'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -565,6 +565,7 @@
   }
 
   // A placed note's point is kept to a hundredth, fine enough to put its drawn left and top on a whole device pixel.
+  /** @param {number[]} point */
   const roundPoint = ([x, y]) => [rem(x), rem(y)]
 
   // A note put down at screen point `point` is pinned to the grid in board units when the point is over the board, and is
@@ -605,6 +606,11 @@
   const PIXEL_SNAP_EPSILON_PX = 0.005
 
   // The point nearest `[x, y]` for the middle of a note box `width` by `height` that lies wholly inside `win`, in screen pixels.
+  /**
+   * @param {number[]} middle
+   * @param {number[]} size
+   * @param {{ left: number, top: number, right: number, bottom: number }} win
+   */
   function reachablePoint ([x, y], [width, height], win) {
     if (win.right <= win.left || win.bottom <= win.top) return [x, y]
     const clamp = (value, low, high) => low > high ? (low + high) / 2 : Math.min(high, Math.max(low, value))
@@ -1105,7 +1111,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -2062,6 +2071,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -2821,7 +2831,9 @@
   // Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is what
   // `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": `Framework.app.puzzle.puzzleId` and
   // `currentPuzzle` (a puzzle not loaded has neither), and `Framework.app.tool`, a name and not a kind the guard checks.
+  /** @type {FeatureDeclaration['needs']} */
   const BOARD = { 'Framework.getApp': 'function', 'Framework.app.svgRenderer.getElem': 'function', 'Framework.app.puzzle': 'object', 'app.puzzle.on': 'function', 'app.on': 'function' }
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     saved: { label: 'saved notes and settings', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
     notes: {
@@ -2903,6 +2915,7 @@
   const isPlacing = (samples, now) => pointerSpeed(samples, now) < SNAP_MAX_SPEED
 
   // The axis, 0 for x and 1 for y, a move `[dx, dy]` is locked off: the one of lesser movement; a tie keeps x.
+  /** @param {number[]} delta */
   const lockedAxis = ([dx, dy]) => Math.abs(dx) >= Math.abs(dy) ? 1 : 0
   const axisLocked = (delta, locked) => locked ? delta.map((v, axis) => axis === lockedAxis(delta) ? 0 : v) : delta
 
@@ -3022,7 +3035,7 @@
   function boardMap () {
     const svg = boardSvg()
     const ctm = svg.getScreenCTM()
-    const through = (matrix) => ([x, y]) => {
+    const through = (matrix) => (/** @type {number[]} */ [x, y]) => {
       const p = new window.DOMPoint(x, y).matrixTransform(matrix)
       return [p.x, p.y]
     }
@@ -3581,7 +3594,7 @@
   }
 
   function showBackground () {
-    const button = document.querySelector(`.${BACKGROUND_CLASS}`)
+    const button = /** @type {HTMLElement | null} */ (document.querySelector(`.${BACKGROUND_CLASS}`))
     if (!button) return
     const shown = backgroundShown()
     const label = shown === null ? BACKGROUND_MIXED_LABEL : shown ? BACKGROUND_ON_LABEL : BACKGROUND_OFF_LABEL
@@ -3684,10 +3697,10 @@
     unmarkColor()
     if (looks.color !== null) keypad().querySelector(`button[data-key="${looks.color}"]`).classList.add('current')
     // A slider the dialog hid has no element; one shown and missing throws into the feature guard.
-    if (look.sizeShown) document.getElementById(SIZE_SLIDER).value = looks.width
-    if (look.opacityShown) document.getElementById(OPACITY_SLIDER).value = looks.opacity
+    if (look.sizeShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(SIZE_SLIDER)); slider.value = looks.width }
+    if (look.opacityShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(OPACITY_SLIDER)); slider.value = looks.opacity }
     showBackground()
-    const clear = document.querySelector(`.${CLEAR_CLASS}`)
+    const clear = /** @type {HTMLElement} */ (document.querySelector(`.${CLEAR_CLASS}`))
     const label = selected.length ? DELETE_SELECTED_LABEL : CLEAR_LABEL
     clear.title = label
     clear.setAttribute('aria-label', label)
@@ -3934,7 +3947,7 @@
     const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)]
     for (const element of shown.slice(outlines.length)) element.remove()
     outlines.forEach(({ box, color }, i) => {
-      const element = shown[i] ?? layer.appendChild(Object.assign(document.createElement('div'), { className: SELECTION_CLASS }))
+      const element = /** @type {HTMLElement} */ (shown[i] ?? layer.appendChild(Object.assign(document.createElement('div'), { className: SELECTION_CLASS })))
       element.classList.toggle(OPEN_OUTLINE_CLASS, Boolean(color))
       element.style.outlineColor = color ?? ''
       placeOver(element, box, offset)
@@ -4103,7 +4116,7 @@
   let notesHidden = false
 
   function showHideAllLook () {
-    const button = document.querySelector(`.${HIDE_ALL_CLASS}`)
+    const button = /** @type {HTMLElement | null} */ (document.querySelector(`.${HIDE_ALL_CLASS}`))
     if (!button) return
     const label = notesHidden ? SHOW_LABEL : HIDE_LABEL
     button.title = label
@@ -4586,6 +4599,7 @@
     }
   }
 
+  /** @param {(ended?: any) => void} [click] */
   function endDrag (click = () => {}) {
     const ended = drag
     drag = null
@@ -4714,7 +4728,7 @@
   function showGuides (guides) {
     const layer = notesLayer()
     ;['x', 'y'].forEach((axis, i) => {
-      let line = layer.querySelector(`.${GUIDE_CLASS}[data-axis="${axis}"]`)
+      let line = /** @type {HTMLElement | null} */ (layer.querySelector(`.${GUIDE_CLASS}[data-axis="${axis}"]`))
       if (guides?.[i] == null) return line?.remove()
       line ??= layer.appendChild(Object.assign(document.createElement('div'), { className: GUIDE_CLASS }))
       line.dataset.axis = axis

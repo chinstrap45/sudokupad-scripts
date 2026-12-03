@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.0.2
+// @version      1.0.3
 // @description  A random unsolved puzzle from any saved Logic Masters search, and one click to take every solved puzzle off your observation list
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -175,6 +175,7 @@
     running--
   }
 
+  /** @returns {{ label: string, random?: { name: string, url: string }, disabled?: boolean }[]} */
   function menuEntries () {
     let saved
     try {
@@ -222,7 +223,7 @@
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) }, true)
     document.addEventListener('click', (event) => {
       // The corner is as wide as the open menu, so the empty strip beside its button is the corner itself.
-      if (event.target === corner || !corner.contains(event.target)) show(false)
+      if (event.target === corner || !corner.contains(/** @type {Node} */ (event.target))) show(false)
     }, true)
     corner.append(menu, button)
     document.body.append(corner)
@@ -256,7 +257,7 @@
   }
 
   function addSaveLink () {
-    const permalink = document.querySelector('.rp_permalink a[href*="erweitert.php"]')
+    const permalink = /** @type {HTMLAnchorElement | null} */ (document.querySelector('.rp_permalink a[href*="erweitert.php"]'))
     if (!permalink) return
     const save = document.createElement('a')
     save.href = '#'

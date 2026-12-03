@@ -133,6 +133,8 @@ const readLib = (name) => {
 const libNamesOnDisk = () => fs.readdirSync(LIB_DIR).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js')).map((f) => f.slice(0, -3)).sort()
 const libBlockNames = (source) => [...source.matchAll(BLOCK)].map((match) => match[1])
 const withoutLibBlocks = (source) => source.replace(BLOCK, '')
+// Every line of a block emptied, so a line number still names the same line.
+const blankLibBlocks = (source) => source.replace(BLOCK, (block) => block.replace(/[^\n]/g, ''))
 
 if (require.main === module) {
   let failed = false
@@ -147,4 +149,4 @@ if (require.main === module) {
   if (failed) process.exit(1)
 }
 
-module.exports = { syncText, readLib, libNamesOnDisk, generatedLine, RUN, libBlockNames, withoutLibBlocks }
+module.exports = { syncText, readLib, libNamesOnDisk, generatedLine, RUN, libBlockNames, withoutLibBlocks, blankLibBlocks }

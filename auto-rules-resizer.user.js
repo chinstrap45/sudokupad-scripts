@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.74
+// @version      0.7.75
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.74'
+  const VERSION = '0.7.75'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -348,7 +348,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -483,6 +486,7 @@
   // SudokuPad's font, then a smaller font at the widest width, then the scroll. Rules that fit at SudokuPad's font may
   // grow it, and f+ then widens for the bigger font. Rules that scroll even at 70% get only the `readable(font)` width,
   // because a wider pane would shorten the scroll and lengthen every line.
+  /** @param {{ natural: number, widthLimit: number, ownPx: number, fontOffsetPx: number, fits: (width: number, fontPx: number) => boolean, readable?: (fontPx: number) => number }} pane */
   function autoPaneFit ({ natural, widthLimit: limit, ownPx, fontOffsetPx, fits, readable = () => Infinity }) {
     const narrowest = (from, fitsAt) => limit - largestSize((slack) => fitsAt(limit - slack), 0, limit - from)
     // `fontOffsetPx` comes back as the offset that took effect, so a press the floor or cap cancelled is not kept. At the floor or
@@ -753,6 +757,13 @@
 
   // Move and release are heard on the window, so a fast drag that outruns the corner holds. `onEnd(committed)` runs once when the drag ends:
   // true for a release after a move, false for a release with no move, Escape or a lost pointer (#1229).
+  /**
+   * @param {HTMLElement} corner
+   * @param {PageWindow} win
+   * @param {(dx: number, dy: number) => void} onMove
+   * @param {(on: boolean) => void} onActive
+   * @param {(committed: boolean) => unknown} [onEnd]
+   */
   function watchCornerDrag (corner, win, onMove, onActive, onEnd = () => {}) {
     corner.addEventListener('pointerdown', (e) => {
       e.preventDefault()
@@ -959,6 +970,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -1708,6 +1720,7 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     fit: {
       label: 'rules fit',
@@ -1861,6 +1874,7 @@
     stepSizing(sizingStore, now, part, change, fitPage, save)
   }
 
+  /** @param {(wanted: any) => any} [restore] */
   function restoreSizing (restore = noSizing) {
     const now = currentSizing()
     now.wanted = restore(now.wanted)
@@ -1873,7 +1887,7 @@
   function installFontBar () {
     const bar = document.createElement('div')
     bar.id = FONT_BAR_ID
-    for (const [label, step] of [['f+', 1], ['f-', -1]]) {
+    for (const [label, step] of /** @type {[string, number][]} */ ([['f+', 1], ['f-', -1]])) {
       const button = document.createElement('button')
       button.type = 'button'
       button.textContent = label
@@ -2056,11 +2070,11 @@
       '<span>px</span>'
     // A number box holding text that is no number reads '', which would pass for blank.
     const boxText = ({ inputId }) => {
-      const box = document.getElementById(inputId)
+      const box = /** @type {HTMLInputElement} */ (document.getElementById(inputId))
       return box.validity.badInput ? 'not a number' : box.value
     }
     const typedLimits = () => Object.fromEntries(LIMITS.map((limit) => [limit.name, limitFromBox(boxText(limit), limit)]))
-    const show = ({ inputId }, px) => { document.getElementById(inputId).value = px ?? '' }
+    const show = ({ inputId }, px) => { const box = /** @type {HTMLInputElement} */ (document.getElementById(inputId)); box.value = px ?? '' }
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,

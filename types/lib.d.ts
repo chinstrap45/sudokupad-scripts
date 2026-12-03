@@ -1,6 +1,4 @@
-// The types lib/'s JSDoc shares, and the SudokuPad global it reads. A lib module is a global script, so these are global too.
-
-declare const Framework: any
+// The types lib/'s JSDoc shares. A lib module is a global script, so these are global too.
 
 type Rgb = number[]
 

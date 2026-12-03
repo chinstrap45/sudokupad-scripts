@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.93
+// @version      1.32.94
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.93'
+  const VERSION = '1.32.94'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -109,7 +109,10 @@
   /** @param {SettingsRow[]} rows */
   const tableKeys = (rows) => rows.map((row) => row.key)
 
-  /** @param {SettingsRow[]} rows */
+  /**
+   * @param {SettingsRow[]} rows
+   * @returns {Record<string, any>}
+   */
   const tableDefaults = (rows) => Object.fromEntries(rows.map((row) => [row.name, row.fallback]))
 
   /**
@@ -864,6 +867,7 @@
 
   // The SudokuPad internals this module calls, for a script to spread into the needs of the feature its settings entry and dialog run under.
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
+  /** @type {FeatureDeclaration['needs']} */
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
@@ -1256,6 +1260,7 @@
     return LINE_PATHS[value].map(([r, c]) => [row + r, col + c])
   }
 
+  /** @type {FeatureDeclaration['needs']} */
   const PEN_ACTIONS = {
     'ToolPen.tool.actStart': 'function',
     'ToolPen.tool.actAdd': 'function',
@@ -1263,10 +1268,14 @@
     'ToolPen.tool.clickCell': 'function',
     'ToolPen.tool._actList': 'array'
   }
+  /** @type {FeatureDeclaration['needs']} */
   const GRID_SIZE = { 'Framework.app.grid.getCell': 'function', 'Framework.app.grid.rows': 'integer', 'Framework.app.grid.cols': 'integer' }
+  /** @type {FeatureDeclaration['needs']} */
   const CELLS = { 'Framework.app.puzzle.cells': 'array' }
   // Each install step starts once `Framework.getApp` says the app is ready, so without it every one is off.
+  /** @type {FeatureDeclaration['needs']} */
   const APP = { 'Framework.getApp': 'function' }
+  /** @type {Record<string, FeatureDeclaration>} */
   const FEATURES = {
     saved: { label: 'saved settings', needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' } },
     // The panel's settings button goes with the step, so one already showing is taken out now rather than at the next change to the page.
@@ -1374,6 +1383,7 @@
   }
 
   function layerIn (id, beside) {
+    /** @type {Element | null} */
     let layer = document.getElementById(id)
     const penLayer = document.querySelector(PEN_LAYER)
     if (!layer && penLayer) {
@@ -2336,7 +2346,7 @@
   // As SudokuPad's color tool does for its pages, each button keeps its `data-key` and takes the pen's character as its `data-value` (and title), since the button press and the
   // selection both read `data-value`. Button 0 is not a pen.
   function setPadPage (page) {
-    document.querySelectorAll('.controls-input button[data-key]').forEach((button) => {
+    document.querySelectorAll('.controls-input button[data-key]').forEach((/** @type {HTMLElement} */ button) => {
       const index = PEN_COLOR_KEYS.indexOf(button.dataset.key)
       if (index === -1) return
       const pen = PEN_PAGES[page].chars[index]
@@ -2350,10 +2360,10 @@
   function syncPageButton (pulldown) {
     steps.pages.run(() => {
       if (!hasPageToTurnTo()) return removePageButtons()
-      let button = document.querySelector(`.${PAGE_BUTTON}`)
+      let button = /** @type {HTMLElement | null} */ (document.querySelector(`.${PAGE_BUTTON}`))
       if (!button) {
         pulldown.insertAdjacentHTML('afterend', `<button class="${PAGE_BUTTON}" data-control="penpage" title="Next pen page"></button>`)
-        button = document.querySelector(`.${PAGE_BUTTON}`)
+        button = /** @type {HTMLElement} */ (document.querySelector(`.${PAGE_BUTTON}`))
       }
       const shown = `${currentPage()}:${inForce.dash}:${enabledPages(inForce.lineStyles)}`
       if (button.dataset.shown === shown) return
@@ -2425,11 +2435,12 @@
       return true
     })
     document.addEventListener('click', (event) => steps.pages.run(() => {
-      if (event.target.closest(`.${PAGE_BUTTON}`)) turnPage(1)
+      if (/** @type {Element} */ (event.target).closest(`.${PAGE_BUTTON}`)) turnPage(1)
     }))
     // The wheel turns the page only over the page button, as SudokuPad's color tool does over its own, and like that one it does not cancel the wheel.
     document.addEventListener('wheel', (event) => steps.pages.run(() => {
-      if (event.deltaY === 0 || !hasPageToTurnTo() || !event.target.closest(`.${PAGE_BUTTON}`)) return
+      const target = /** @type {Element} */ (event.target)
+      if (event.deltaY === 0 || !hasPageToTurnTo() || !target.closest(`.${PAGE_BUTTON}`)) return
       turnPage(event.deltaY < 0 ? -1 : 1)
     }))
     if (tool.active) restoreSelectedPen(pageAfterSavedPen(normalizePen(savedData.getData(PEN_KEY))))
@@ -2557,6 +2568,7 @@
     for (let i = 0; i < count; i++) {
       const along = (i + 0.5) * length / count
       const [x, y] = [from[0] + ux * along, from[1] + uy * along]
+      /** @type {[number, number][]} */
       const corners = [[x - ux * half - uy * wide, y - uy * half + ux * wide], [x + ux * half, y + uy * half], [x - ux * half + uy * wide, y - uy * half - ux * wide]]
       arrows += `M${pointText(corners[0])}L${pointText(corners[1])}L${pointText(corners[2])}Z`
     }
@@ -2666,12 +2678,13 @@
   // A pen stroke has no fill, so the dot is filled in its pen's color by the color character it was stored with, on every page.
   const DOT_FILL_CSS = [...COLOR_CHARS].map(([c, { number }]) => `:root:root .cell-pen.pen-${CELL_CYCLE.values.dot}.pencolor-${c} { fill: var(--puzzle-pencolor-${number}); }`).join('\n')
   // The shape each added value draws.
+  /** @type {Map<string, string>} */
   const ADDED_MARKS = new Map([
     ...Object.values(EDGES).flatMap(({ added, directions }) =>
-      ADDED_ORDER.map((type, i) => [added[i], type === 'circle' ? CIRCLE : directions[i]])),
+      ADDED_ORDER.map((type, i) => /** @type {[string, string]} */ ([added[i], type === 'circle' ? CIRCLE : directions[i]]))),
     ...Object.values(CORNER_VALUES).flatMap((values) =>
-      CORNER_CYCLE.types.map((type, i) => [values[i], type === 'x' ? 'x' : CIRCLE])),
-    [CELL_CYCLE.values.dot, DOT]
+      CORNER_CYCLE.types.map((type, i) => /** @type {[string, string]} */ ([values[i], type === 'x' ? 'x' : CIRCLE]))),
+    /** @type {[string, string]} */ ([CELL_CYCLE.values.dot, DOT])
   ])
   const GROWING_MARKS = [...EDGE_X, ...ADDED_MARKS.keys()]
   const MARK_VALUES = [...EDGE_X, '5', '6', ...ADDED_MARKS.keys()]
@@ -3214,11 +3227,11 @@
 
   function adoptThickness () {
     redrawArrowLines()
-    document.querySelectorAll(`#${THICKNESS_SLIDER}`).forEach((el) => { el.value = inForce.thickness })
+    document.querySelectorAll(`#${THICKNESS_SLIDER}`).forEach((/** @type {HTMLInputElement} */ el) => { el.value = inForce.thickness })
   }
 
   function adoptOpacity () {
-    document.querySelectorAll(`#${OPACITY_SLIDER}`).forEach((el) => { el.value = inForce.opacity })
+    document.querySelectorAll(`#${OPACITY_SLIDER}`).forEach((/** @type {HTMLInputElement} */ el) => { el.value = inForce.opacity })
   }
 
   function adoptOutline () {
@@ -3479,7 +3492,7 @@
   // The button is rewritten only when the mode it shows changed, so the page's mutation watcher does not loop on it.
   function syncLineModeButton (pulldown) {
     const lineMode = currentLineMode()
-    const button = document.querySelector(`.${LINE_MODE_BUTTON}`)
+    const button = /** @type {HTMLElement | null} */ (document.querySelector(`.${LINE_MODE_BUTTON}`))
     if (button && button.dataset.mode === lineMode) return
     button?.remove()
     pulldown.insertAdjacentHTML('afterend', renderLineModeButton(lineMode))
@@ -3493,7 +3506,7 @@
   function applyLineMode (lineMode) {
     ToolPen.tool.lineMode = lineMode
     savedData.setData(LINE_MODE_KEY, lineMode)
-    const select = document.querySelector(`${LINE_MODE_PULLDOWN} select`)
+    const select = /** @type {HTMLSelectElement | null} */ (document.querySelector(`${LINE_MODE_PULLDOWN} select`))
     if (select) select.value = lineMode
     syncPenPanel()
   }
@@ -3557,7 +3570,8 @@
 
   function installPenPanel () {
     document.addEventListener('input', (event) => {
-      if (event.target.matches(`.${SLIDERS} input`)) saveSlider(event.target)
+      const target = /** @type {HTMLInputElement} */ (event.target)
+      if (target.matches(`.${SLIDERS} input`)) saveSlider(target)
     })
     // A hidden Thickness slider leaves the keys unused, since a step with nothing to show it on would look like a bug. SudokuPad does not ask a tool for keys while a dialog
     // is open, and a step behind this script's own dialog would be undone by its Save, which writes the settings it opened with.
@@ -3582,20 +3596,21 @@
     // SudokuPad cancels the touch events on its panel buttons, which keeps the browser from sending the click after a tap, so a tap acts at `touchstart`. The click a
     // browser may still send after that tap must not act a second time.
     let tappedAt = -Infinity
+    /** @type {[string, () => unknown][]} */
     const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(nextLineMode(currentLineMode())))], [SETTINGS_BUTTON, openSettings]]
     // SudokuPad stops `mousedown` on the buttons it knew at startup, so a press on them never reaches its board; the panel's own buttons come later and need the same stop.
     document.addEventListener('mousedown', (event) => {
-      if (event.target.closest(controlButtons)) event.stopPropagation()
+      if (/** @type {Element} */ (event.target).closest(controlButtons)) event.stopPropagation()
     })
     window.addEventListener('touchstart', (event) => {
-      const action = actions.find(([name]) => event.target.closest(`.${name}`))
+      const action = actions.find(([name]) => /** @type {Element} */ (event.target).closest(`.${name}`))
       if (!action) return
       event.stopPropagation()
       tappedAt = Date.now()
       action[1]()
     }, true)
     document.addEventListener('click', (event) => {
-      const action = actions.find(([name]) => event.target.closest(`.${name}`))
+      const action = actions.find(([name]) => /** @type {Element} */ (event.target).closest(`.${name}`))
       if (action && Date.now() - tappedAt > TAP_CLICK_MS) action[1]()
     })
     installSliderGuards(`.${SLIDERS}`)
@@ -3732,6 +3747,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   }
 
   function openDialog () {
+    /** @type {ColorSet} */
     let set = active
     // Save writes the colors only once a preset is picked or a picker edited, so opening and saving never stands in for the install save.
     let colorsChosen = false
