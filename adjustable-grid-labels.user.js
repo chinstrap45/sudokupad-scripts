@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.20
+// @version      0.8.21
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.20'
+  const VERSION = '0.8.21'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -903,7 +903,7 @@
 
   function bottomRowCss (prefix) {
     const row = `.${prefix}bottom-row`
-    const look = `font-size: .8rem !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
+    const look = `font-size: .8rem !important; font-weight: 400 !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
     return [
       `${row} { display: flex; align-items: baseline; gap: 12px; margin-top: 10px; }`,
       `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,

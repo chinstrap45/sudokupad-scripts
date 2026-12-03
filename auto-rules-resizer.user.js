@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.79
+// @version      0.7.80
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.79'
+  const VERSION = '0.7.80'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -911,7 +911,7 @@
 
   function bottomRowCss (prefix) {
     const row = `.${prefix}bottom-row`
-    const look = `font-size: .8rem !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
+    const look = `font-size: .8rem !important; font-weight: 400 !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
     return [
       `${row} { display: flex; align-items: baseline; gap: 12px; margin-top: 10px; }`,
       `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,

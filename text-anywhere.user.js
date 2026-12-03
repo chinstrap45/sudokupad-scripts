@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.111
+// @version      0.46.112
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.111'
+  const VERSION = '0.46.112'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -1858,7 +1858,7 @@
 
   function bottomRowCss (prefix) {
     const row = `.${prefix}bottom-row`
-    const look = `font-size: .8rem !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
+    const look = `font-size: .8rem !important; font-weight: 400 !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
     return [
       `${row} { display: flex; align-items: baseline; gap: 12px; margin-top: 10px; }`,
       `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,

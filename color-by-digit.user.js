@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.43
+// @version      0.27.44
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.43'
+  const VERSION = '0.27.44'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -2128,7 +2128,7 @@
 
   function bottomRowCss (prefix) {
     const row = `.${prefix}bottom-row`
-    const look = `font-size: .8rem !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
+    const look = `font-size: .8rem !important; font-weight: 400 !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
     return [
       `${row} { display: flex; align-items: baseline; gap: 12px; margin-top: 10px; }`,
       `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,

@@ -57,6 +57,8 @@ describe('the error log', { concurrency: false }, () => {
     assert.ok(link.y >= footer.y + footer.height, 'below the footer')
     assert.ok(link.x + link.width < copy.x && copy.x + copy.width < clear.x, 'left to right')
     for (const other of [copy, clear]) assert.ok(Math.abs((other.y + other.height / 2) - (link.y + link.height / 2)) <= 3, 'on one line')
+    const [weight, ...others] = await Promise.all(row.map((control) => control.evaluate((el) => window.getComputedStyle(el).fontWeight)))
+    assert.deepEqual(others, [weight, weight], 'one weight across the row')
   })
 
   it('Clear error log empties the log, says so, and takes both error log links away', async () => {
