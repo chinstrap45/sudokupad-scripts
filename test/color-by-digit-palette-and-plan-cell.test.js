@@ -24,7 +24,7 @@ const withFramework = (Framework, run) => {
   }
 }
 
-test('Color by Digit reports a bad palette page and shows no colors, and reads a good one onto the lib\'s columns', () => {
+test('Color by Digit reports a bad palette page and shows no colors, and reads a good one into ten slots', () => {
   const red = () => 'rgb(255, 0, 0)'
   withFramework({ app: { tools: { colour: { palette: { pages: [['a'], 'oops'] }, currentPage: 0 } } } }, (warnings) => {
     assert.deepEqual(colorByDigit.readPalette(red), { pages: [], note: 'SudokuPad\'s color palette has no pages of color keys' })
@@ -34,9 +34,7 @@ test('Color by Digit reports a bad palette page and shows no colors, and reads a
   withFramework({ app: { tools: { colour: { palette: { pages: [['0', '1', '2', '3', '4']] }, currentPage: 0 } } } }, (warnings) => {
     const { pages: [page], note } = colorByDigit.readPalette(red)
     assert.equal(note, '')
-    const libColumns = Number(colorByDigit.STYLE_CSS.match(/\.cbd-swatches \{[^}]*grid-template-columns: repeat\((\d+), /)[1])
-    assert.equal(page.rows[0].length, libColumns)
-    assert.deepEqual(page.rows[0].map((slot) => slot.key), ['1', '2', '3'])
+    assert.deepEqual(page.slots.map((slot) => slot && slot.key), ['0', '1', '2', '3', '4', null, null, null, null, null])
     assert.deepEqual(warnings, [])
   })
 })
@@ -74,6 +72,6 @@ test('Color by Digit builds one plan-cell shape, and a given beats an entered va
   const raw = { given: '1', value: '3', colours: null, pencilmarks: [], propVisible: () => true, propGet: () => null }
   const cell = colorByDigit.toPlanCell(raw)
   assert.deepEqual(Object.keys(cell).sort(), ['centre', 'colours', 'fogged', 'given', 'value'])
-  assert.deepEqual(colorByDigit.planColoring([cell], [{ key: 'a', digits: ['1'] }, { key: 'b', digits: ['3'] }]), [{ index: 0, key: 'a' }])
+  assert.deepEqual(colorByDigit.planCellColors([cell], [{ key: 'a', digits: ['1'] }, { key: 'b', digits: ['3'] }], [0]), [{ action: 'add', key: 'a', indices: [0] }])
   assert.equal('saveProfiles' in colorByDigit, false)
 })
