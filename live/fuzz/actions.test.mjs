@@ -690,6 +690,7 @@ describe('focusing the actions on a script (#724)', () => {
 
   it('every real kind declares its facts: its scripts (real ones), whether it draws a stroke and whether a list may start with it', () => {
     const files = new Set(scriptFiles())
+    assert.ok(KINDS.length > 0)
     for (const k of KINDS) {
       assert.ok(Array.isArray(k.scripts), `${k.kind}: scripts is no array`)
       for (const f of k.scripts) assert.ok(files.has(f), `${k.kind}: ${f} is no script`)
