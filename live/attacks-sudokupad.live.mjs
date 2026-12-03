@@ -198,7 +198,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
   // (including `PenColor_pen` and `PenColor_colors`, which Pen Tool Extras only reads) do not.
   it('56 Blocked storage: every script loads, says what it could not save, and keeps working', async () => {
     const SAVED = [
-      ['color-by-digit', 'saved settings'], ['dark-page', 'saved color'], ['auto-rules-resizer', 'settings'], ['auto-rules-resizer', 'saved sizing'],
+      ['color-by-digit', 'saved settings'], ['dark-page', 'saved color'], ['auto-rules-resizer', 'saved max size'], ['auto-rules-resizer', 'saved sizing'],
       ['pen-tool-extras', 'saved settings'], ['text-anywhere', 'saved notes and settings'], ['ui-tweaks', 'saved options'], ['adjustable-grid-labels', 'saved settings'], ['adjustable-grid-labels', 'pick']
     ]
     const said = []

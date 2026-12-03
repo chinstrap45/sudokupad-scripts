@@ -7,11 +7,14 @@ const path = require('node:path')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { startScript } = require('./unit-start.js')
 const {
-  MAX_WIDTH_KEY, MAX_HEIGHT_KEY, limitFromBox, LIMIT_FLOORS, readLimits, saveLimits, noLimits, autoPaneFit,
+  LIMITS, limitFromBox, readLimits, saveLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
   copiedSettings, pastedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, lackingInternals, FEATURES
 } = require('../auto-rules-resizer.user.js')
 const readPaste = (text) => pastedSettings(text, READERS)
+const [MAX_WIDTH, MAX_HEIGHT] = LIMITS
+const MAX_WIDTH_KEY = 'AutoRulesResizer_maxWidth'
+const MAX_HEIGHT_KEY = 'AutoRulesResizer_maxHeight'
 
 test('largestSize: the biggest integer in [min, max] the predicate accepts, min when none does', () => {
   assert.equal(largestSize((n) => n <= 37, 8, 200), 37)
@@ -96,7 +99,8 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
   const style = { ...CLEARED }
   const font = () => parseFloat(style.fontSize) || 17.6
   const width = () => parseFloat(style.width) || 480
-  const scrollHeight = () => Math.ceil((chars * font() * 0.5) / (width() - 32)) * font() * 1.2 + 32
+  const top = () => parseFloat(style.paddingTop) || parseFloat(style.borderTop) || 16
+  const scrollHeight = () => Math.ceil((chars * font() * 0.5) / (width() - 32)) * font() * 1.2 + top() + 16
   const height = () => Math.min(parseFloat(style.maxHeight) || 224, scrollHeight())
   const rules = {
     style,
@@ -118,7 +122,7 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
     getBoundingClientRect: () => ({ top: 240 + moved(), right: 1000 + movedX() + Math.max(width() * scale, buttonsPx), bottom: VIEWPORT.height - pageSpare + (height() - ownHeight) * scale + moved() })
   }
   const fit = (opts = {}) => fitRulesPane({
-    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, fontOffsetPx: 0, box: noRulesDrag(), ...opts
+    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, fontOffsetPx: 0, box: noRulesDrag(), ...opts
   })
   return { rules, container, controls, fit, height }
 }
@@ -126,7 +130,7 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
 test('fitRulesPane: rules that fit at SudokuPad\'s width keep that width and take a larger font, and a second fit changes nothing', () => {
   for (const chars of [26, 140]) {
     const { rules, fit } = fakePane(chars)
-    assert.deepEqual(fit(), noRulesDrag())
+    assert.deepEqual(fit().box, noRulesDrag())
     const first = { ...rules.style }
     assert.equal(first.width, '', `${chars} chars: SudokuPad's own width`)
     assert.ok(parseFloat(first.fontSize) > 17.6, `${chars} chars: font grew to ${first.fontSize}`)
@@ -285,48 +289,50 @@ test('saveLimits: saves a limit in its envelope and removes the key of an empty 
 })
 
 test('limitFromBox: blank is no limit, a whole number at or above the floor is the limit, anything else throws a message naming the box', () => {
-  assert.equal(limitFromBox('', 'maxHeight'), null)
-  assert.equal(limitFromBox('  ', 'maxHeight'), null)
-  assert.equal(limitFromBox('700', 'maxHeight'), 700)
-  assert.equal(limitFromBox(String(LIMIT_FLOORS.maxHeight), 'maxHeight'), LIMIT_FLOORS.maxHeight, 'the floor itself is allowed')
-  assert.equal(limitFromBox(String(LIMIT_FLOORS.maxWidth), 'maxWidth'), LIMIT_FLOORS.maxWidth)
+  assert.equal(limitFromBox('', MAX_HEIGHT), null)
+  assert.equal(limitFromBox('  ', MAX_HEIGHT), null)
+  assert.equal(limitFromBox('700', MAX_HEIGHT), 700)
+  assert.equal(limitFromBox(String(MAX_HEIGHT.floor), MAX_HEIGHT), MAX_HEIGHT.floor, 'the floor itself is allowed')
+  assert.equal(limitFromBox(String(MAX_WIDTH.floor), MAX_WIDTH), MAX_WIDTH.floor)
   const refused = [
-    ['10', 'maxHeight', /Max auto height must be a whole number of pixels, 112 or more/],
-    [String(LIMIT_FLOORS.maxHeight - 1), 'maxHeight', /112 or more/],
-    ['-5', 'maxHeight', /Max auto height/],
-    ['0', 'maxHeight', /Max auto height/],
-    ['abc', 'maxHeight', /Max auto height/],
-    ['300.5', 'maxHeight', /whole number/],
-    ['100', 'maxWidth', /Max auto width must be a whole number of pixels, 240 or more/]
+    ['10', MAX_HEIGHT, /Max auto height must be a whole number of pixels, 112 or more/],
+    [String(MAX_HEIGHT.floor - 1), MAX_HEIGHT, /112 or more/],
+    ['-5', MAX_HEIGHT, /Max auto height/],
+    ['0', MAX_HEIGHT, /Max auto height/],
+    ['abc', MAX_HEIGHT, /Max auto height/],
+    ['300.5', MAX_HEIGHT, /whole number/],
+    ['100', MAX_WIDTH, /Max auto width must be a whole number of pixels, 240 or more/]
   ]
-  for (const [text, name, message] of refused) assert.throws(() => limitFromBox(text, name), message, `${name} ${text}`)
+  for (const [text, limit, message] of refused) assert.throws(() => limitFromBox(text, limit), message, `${limit.name} ${text}`)
 })
 
-test('the floors are the drag floors', () => {
-  assert.deepEqual(LIMIT_FLOORS, { maxWidth: 240, maxHeight: 112 })
+test('LIMITS: one row per size limit, with its stored key, the drag floor, its label and its box', () => {
+  assert.deepEqual(LIMITS.map(({ name, key, floor, label, inputId, fallback }) => ({ name, key, floor, label, inputId, fallback })), [
+    { name: 'maxWidth', key: 'AutoRulesResizer_maxWidth', floor: 240, label: 'Max auto width', inputId: 'auto-rules-resizer-max-width', fallback: null },
+    { name: 'maxHeight', key: 'AutoRulesResizer_maxHeight', floor: 112, label: 'Max auto height', inputId: 'auto-rules-resizer-max-height', fallback: null }
+  ])
+  assert.deepEqual(noLimits(), { maxWidth: null, maxHeight: null })
 })
 
 test('readLimits reads a saved limit below its floor as the floor, silently and with no copy kept aside', () => {
-  const key = { maxHeight: MAX_HEIGHT_KEY, maxWidth: MAX_WIDTH_KEY }
-  for (const name of ['maxWidth', 'maxHeight']) {
-    for (const value of [100, LIMIT_FLOORS[name] - 1, LIMIT_FLOORS[name]]) {
+  for (const { name, key, floor } of LIMITS) {
+    for (const value of [100, floor - 1, floor]) {
       // Saved in its envelope, as an older version with a lower floor saved it.
-      const store = fakeStore({ [key[name]]: { v: 0, data: value } })
+      const store = fakeStore({ [key]: { v: 0, data: value } })
       const { result, warnings } = quietly(() => readLimits(store))
-      assert.equal(result[name], LIMIT_FLOORS[name], `${name} ${value}`)
+      assert.equal(result[name], floor, `${name} ${value}`)
       assert.deepEqual(warnings, [], `${name} ${value}`)
-      assert.equal(`${key[name]}_unreadable` in store.data, false, `${name} ${value}`)
+      assert.equal(`${key}_unreadable` in store.data, false, `${name} ${value}`)
     }
   }
 })
 
 test('a paste skips and counts a limit below its floor, as the dialog refuses a typed one; the floor itself is kept', () => {
-  const key = { maxHeight: MAX_HEIGHT_KEY, maxWidth: MAX_WIDTH_KEY }
-  for (const name of ['maxWidth', 'maxHeight']) {
-    for (const value of [100, 0, -3, LIMIT_FLOORS[name] - 1]) {
-      assert.deepEqual(readPaste(JSON.stringify({ [key[name]]: value })), { values: {}, skipped: 1 }, `${name} ${value}`)
+  for (const { name, key, floor } of LIMITS) {
+    for (const value of [100, 0, -3, floor - 1]) {
+      assert.deepEqual(readPaste(JSON.stringify({ [key]: value })), { values: {}, skipped: 1 }, `${name} ${value}`)
     }
-    assert.deepEqual(readPaste(JSON.stringify({ [key[name]]: LIMIT_FLOORS[name] })), { values: { [key[name]]: LIMIT_FLOORS[name] }, skipped: 0 }, name)
+    assert.deepEqual(readPaste(JSON.stringify({ [key]: floor })), { values: { [key]: floor }, skipped: 0 }, name)
   }
 })
 
@@ -336,12 +342,11 @@ test('fitRulesPane: rules that scroll even when widened and shrunk end at 70% of
   assert.equal(rules.style.fontSize, `${FLOOR_17_6}px`)
 })
 
-test('fitRulesPane: reports the font offset that took effect, which f- cannot take under 70% of SudokuPad\'s font', () => {
-  const reported = []
+test('fitRulesPane: returns the font offset that took effect, which f- cannot take under 70% of SudokuPad\'s font', () => {
   const { rules, fit } = fakePane(8000)
-  fit({ fontOffsetPx: -5, onFontOffset: (px) => reported.push(px) })
+  const { fontOffsetPx } = fit({ fontOffsetPx: -5 })
   assert.equal(rules.style.fontSize, `${FLOOR_17_6}px`)
-  assert.deepEqual(reported, [0], 'the rules already sit at the floor, so five presses down changed nothing')
+  assert.equal(fontOffsetPx, 0, 'the rules already sit at the floor, so five presses down changed nothing')
 })
 
 test('fitRulesPane: a dragged pane\'s font stays between 70% and 150% of SudokuPad\'s', () => {
@@ -404,6 +409,20 @@ test('fitRulesPane: the top and bottom padding become a transparent border as wi
   }
 })
 
+test('fitRulesPane: in a column SudokuPad scaled down the top padding grows until the first line starts below topClear, and the text is fitted with it', () => {
+  const borderTop = (scale) => {
+    const { rules, fit } = fakePane(140, scale)
+    fit({ topClear: 17 })
+    return rules.style.borderTop
+  }
+  assert.equal(borderTop(0.5), '34px solid transparent', '34 css px are 17 px on the page')
+  assert.equal(borderTop(1.25), '16px solid transparent', 'SudokuPad\'s own 16 css px are 20 px on the page already')
+  const { rules, fit } = fakePane(700, 0.5)
+  fit({ topClear: 17 })
+  assert.equal(rules.scrollHeight <= rules.clientHeight, true, `${rules.scrollHeight} px of rules in a pane of ${rules.clientHeight} px`)
+  assert.equal(rules.style.overflowY, 'auto')
+})
+
 test('fitRulesPane: a pane SudokuPad does not show (a puzzle with no rules) gets the fit and the drag taken off', () => {
   const { rules, controls, fit } = fakePane(140)
   fit({ box: { w: 0, h: 30, x: 0, y: -30 } })
@@ -417,7 +436,7 @@ test('fitRulesPane: a drag moves the controls and caps the pane\'s height', () =
   const { rules, controls, fit } = fakePane(140, 1, 0, 364)
   fit()
   const fitted = rules.offsetHeight
-  assert.deepEqual(fit({ box: { w: 0, h: 30, x: 0, y: -30 } }), { w: 0, h: 30, x: 0, y: -30 })
+  assert.deepEqual(fit({ box: { w: 0, h: 30, x: 0, y: -30 } }).box, { w: 0, h: 30, x: 0, y: -30 })
   assert.equal(controls.style.translate, '0px -30px')
   assert.equal(rules.style.maxHeight, `${fitted + 30}px`, 'the fitted pane\'s height plus the drag, not the room under it')
 })
@@ -425,14 +444,14 @@ test('fitRulesPane: a drag moves the controls and caps the pane\'s height', () =
 test('fitRulesPane: a drag made in a larger window is cut back to the window it is applied in', () => {
   const { controls, fit } = fakePane(140, 1, 0, 364)
   // The column's top is 240: a drag 300 up from a larger window is cut to 240.
-  assert.deepEqual(fit({ box: { w: 0, h: 300, x: 0, y: -300 } }), { w: 0, h: 300, x: 0, y: -240 })
+  assert.deepEqual(fit({ box: { w: 0, h: 300, x: 0, y: -300 } }).box, { w: 0, h: 300, x: 0, y: -240 })
   assert.equal(controls.style.translate, '0px -240px')
 })
 
 test('fitRulesPane: the pane takes the page\'s spare height below the column and lifts the column only as far as the page needs', () => {
   // 230 chars need about 26 px more than SudokuPad's 224; 10 px are spare below the column and 240 above it.
   const { rules, controls, fit } = fakePane(230, 1, 0, 10)
-  assert.deepEqual(fit({ pageTop: 0 }), noRulesDrag(), 'the lift is the fit\'s, not a drag')
+  assert.deepEqual(fit({ pageTop: 0 }).box, noRulesDrag(), 'the lift is the fit\'s, not a drag')
   assert.equal(rules.scrollHeight <= rules.clientHeight, true, 'shown whole')
   assert.equal(rules.clientHeight > 224 + 10, true, `pane ${rules.clientHeight} px, more than the spare below`)
   const lift = parseFloat(controls.style.translate.split(' ')[1])
@@ -475,7 +494,7 @@ test('fitRulesPane: a height drag adds to the grown pane, so it never shrinks it
   const grown = rules.offsetHeight
   const lift = parseFloat(controls.style.translate.split(' ')[1])
   assert.equal(grown > 224, true)
-  assert.deepEqual(fit({ pageTop: 0, box: { w: 0, h: 20, x: 0, y: -20 } }), { w: 0, h: 20, x: 0, y: -20 })
+  assert.deepEqual(fit({ pageTop: 0, box: { w: 0, h: 20, x: 0, y: -20 } }).box, { w: 0, h: 20, x: 0, y: -20 })
   assert.equal(rules.style.maxHeight, `${grown + 20}px`)
   assert.equal(controls.style.translate, `0px ${-20 + lift}px`)
 })
@@ -563,8 +582,8 @@ test('clampDrag: a downward move the column has no room for is paid by a shrink 
 test('fitRulesPane: a shrink gives back what would run the controls column, wider than the pane, past 8 px from the window\'s edge (#899)', () => {
   const shrink = { w: -100, h: 0, x: 100, y: 0 }
   const { fit } = fakePane(140, 1, 0, 0, 1000)
-  assert.deepEqual(fit({ box: shrink }), { w: -40, h: 0, x: 40, y: 0 }, 'a 1000 px column at 1100 px ends 60 px past 2040')
-  assert.deepEqual(fakePane(140).fit({ box: shrink }), shrink, 'a column no wider than the pane keeps the whole shrink')
+  assert.deepEqual(fit({ box: shrink }).box, { w: -40, h: 0, x: 40, y: 0 }, 'a 1000 px column at 1100 px ends 60 px past 2040')
+  assert.deepEqual(fakePane(140).fit({ box: shrink }).box, shrink, 'a column no wider than the pane keeps the whole shrink')
 })
 
 test('fitRulesPane: a shrink the pane\'s height floor holds back gives back the column\'s move, so the column stays inside the window (#1015)', () => {
@@ -572,7 +591,7 @@ test('fitRulesPane: a shrink the pane\'s height floor holds back gives back the 
   fit()
   const fitted = height()
   const shrink = { w: 0, h: -(fitted + 100), x: 0, y: fitted + 100 }
-  const applied = fit({ box: shrink })
+  const { box: applied } = fit({ box: shrink })
   const floor = MIN_PANE.height
   assert.deepEqual([applied.w, applied.x, Math.round(applied.h), Math.round(applied.y)], [0, 0, Math.round(floor - fitted), Math.round(fitted - floor)], 'only the shrink the pane took is kept, with the column\'s move')
   assert.equal(controls.getBoundingClientRect().bottom <= VIEWPORT.height, true, 'the column ends inside the window')
@@ -582,7 +601,7 @@ test('fitRulesPane: a bottom-corner shrink the floor holds back gives back heigh
   const { fit, height } = fakePane(800)
   fit()
   const fitted = height()
-  const applied = fit({ box: { w: 0, h: -(fitted + 100), x: 0, y: 0 } })
+  const { box: applied } = fit({ box: { w: 0, h: -(fitted + 100), x: 0, y: 0 } })
   assert.equal(applied.y, 0, 'a column that never moved is not moved back')
   assert.equal(Math.round(applied.h), Math.round(MIN_PANE.height - fitted))
 })
@@ -816,7 +835,8 @@ test('without one internal, only the features that need it are lacking: getApp h
     ['Framework.app.puzzle', (r) => { delete r.Framework.app.puzzle }, ['fit']],
     ['Framework.app.resize', (r) => { delete r.Framework.app.resize }, ['refit']],
     ...['addSetting', 'showDialog', 'closeDialog'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
-    ...['getData', 'setData', 'removeData'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['sizing', 'settings']])
+    ['Framework.getData', (r) => { delete r.Framework.getData }, ['sizing', 'savedMaxSize']],
+    ...['setData', 'removeData'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['sizing', 'settings']])
   ]
   for (const [internal, remove, feature] of removals) {
     const roots = completeSudokuPad()
@@ -854,6 +874,14 @@ test('a Framework without getApp turns the fit and the refit off with one warnin
   const page = startWith(framework)
   assert.deepEqual(page.warnings, ['auto-rules-resizer: rules fit, rules refit skipped because SudokuPad has no Framework.getApp'])
   assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit are off because SudokuPad changed\.Report/)
+  assert.deepEqual(entries, ['rulesresizer'])
+})
+
+test('a saved max size SudokuPad cannot read turns off that feature alone: the settings entry is still added', () => {
+  const entries = []
+  const framework = { addSetting: (setting) => entries.push(setting.name), showDialog () {}, closeDialog () {}, getData: () => { throw new Error('denied') }, setData () {}, removeData () {} }
+  const page = startWith(framework)
+  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit, saved max size are off because SudokuPad changed\.Report/)
   assert.deepEqual(entries, ['rulesresizer'])
 })
 

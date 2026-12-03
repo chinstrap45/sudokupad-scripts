@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.70
+// @version      0.7.71
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.70'
+  const VERSION = '0.7.71'
   // The script's id, which its notices, error log and palette warnings carry. sync-lib.js reads it from this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -35,8 +35,6 @@
   const CLASS_PREFIX = 'rules-resizer-'
   const ID = 'auto-rules-resizer'
   const FONT_BAR_ID = `${ID}-font`
-  const MAX_WIDTH_KEY = 'AutoRulesResizer_maxWidth'
-  const MAX_HEIGHT_KEY = 'AutoRulesResizer_maxHeight'
   const EDGE_PX = 8 // the gap the pane keeps to the window's right edge
   const MIN_FONT_RATIO = 0.7 // the smallest font, as a share of SudokuPad's own
   const MAX_FONT_RATIO = 1.5 // the largest font, as a share of SudokuPad's own
@@ -58,28 +56,22 @@
     return lo
   }
 
-  const noLimits = () => ({ maxWidth: null, maxHeight: null })
-
-  // A limit below the pane's drag floor would leave a pane the rules cannot be read in.
-  const LIMIT_FLOORS = { maxWidth: RULES_MIN.width, maxHeight: RULES_MIN.height }
-  const LIMIT_LABELS = { maxWidth: 'Max auto width', maxHeight: 'Max auto height' }
-
-  const isLimit = (name, px) => Number.isInteger(px) && px >= LIMIT_FLOORS[name]
+  const isLimit = ({ floor }, px) => Number.isInteger(px) && px >= floor
 
   // A blank box is no limit; anything else that is not a whole number of px at or above the floor throws, so Save says so and stays open.
-  function limitFromBox (text, name) {
+  function limitFromBox (text, limit) {
     if (text.trim() === '') return null
     const px = Number(text)
-    if (!isLimit(name, px)) throw new Error(`${LIMIT_LABELS[name]} must be a whole number of pixels, ${LIMIT_FLOORS[name]} or more`)
+    if (!isLimit(limit, px)) throw new Error(`${limit.label} must be a whole number of pixels, ${limit.floor} or more`)
     return px
   }
 
   // The reader of a saved limit: a whole number of pixels, or null for none; a string or boolean is not one. One below its floor,
   // saved before the floor was raised, reads as the floor.
-  const savedLimit = (name) => (data) => (data === null ? null : Number.isInteger(data) ? Math.max(data, LIMIT_FLOORS[name]) : undefined)
+  const savedLimit = (floor) => (data) => (data === null ? null : Number.isInteger(data) ? Math.max(data, floor) : undefined)
 
   // The reader of a pasted limit is strict, as the dialog is: one below its floor is refused (undefined), not raised to it.
-  const pastedLimit = (name) => (data) => (data === null || isLimit(name, data) ? data : undefined)
+  const pastedLimit = (limit) => (data) => (data === null || isLimit(limit, data) ? data : undefined)
 
   // <lib:plain>
   // Generated from lib/plain.js; edit that file and run node sync-lib.js.
@@ -283,17 +275,23 @@
   const saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]))
   /* eslint-enable no-unused-vars */
   // </lib:settings-table>
-  // Each limit is kept in the store's envelope; no limit is no key, so a fresh install saves nothing.
-  const LIMIT_ROWS = [['maxWidth', MAX_WIDTH_KEY], ['maxHeight', MAX_HEIGHT_KEY]].map(([name, key]) => ({ name, key, fallback: null, read: savedLimit(name), envelope: { load: loadEnveloped, save: saveEnveloped } }))
+  // `floor` is the pane's drag floor: a limit below it would leave a pane the rules cannot be read in. Each limit is kept in the store's
+  // envelope; no limit is no key, so a fresh install saves nothing.
+  const LIMITS = [
+    { name: 'maxWidth', key: 'AutoRulesResizer_maxWidth', floor: RULES_MIN.width, label: 'Max auto width', inputId: `${ID}-max-width` },
+    { name: 'maxHeight', key: 'AutoRulesResizer_maxHeight', floor: RULES_MIN.height, label: 'Max auto height', inputId: `${ID}-max-height` }
+  ].map((limit) => ({ ...limit, fallback: null, read: savedLimit(limit.floor), envelope: { load: loadEnveloped, save: saveEnveloped } }))
 
-  const readLimits = (store) => readTable(LIMIT_ROWS, store)
+  const noLimits = () => tableDefaults(LIMITS)
 
-  const saveLimits = (store, limits) => saveTable(store, LIMIT_ROWS, limits)
+  const readLimits = (store) => readTable(LIMITS, store)
 
-  const READERS = pasteReaders(LIMIT_ROWS.map((row) => ({ ...row, read: pastedLimit(row.name) })))
+  const saveLimits = (store, limits) => saveTable(store, LIMITS, limits)
+
+  const READERS = pasteReaders(LIMITS.map((limit) => ({ ...limit, read: pastedLimit(limit) })))
 
   // null is no limit, so a paste can clear one.
-  const copiedSettings = (store) => JSON.stringify(copiedTable(LIMIT_ROWS, store))
+  const copiedSettings = (store) => JSON.stringify(copiedTable(LIMITS, store))
 
   function rulesRoom ({ rulesTop, containerBottom, viewportBottom, paddingBottom }) {
     return Math.max(0, Math.min(containerBottom, viewportBottom) - paddingBottom - rulesTop)
@@ -495,11 +493,12 @@
   }
 
   // Fits the pane to the room below it and the page's spare height, at SudokuPad's width, widening only as the rules need,
-  // and returns the drag it applied. The spare height is what the controls column, as SudokuPad laid it out, has above it
+  // and returns the font offset and the drag it applied. The spare height is what the controls column, as SudokuPad laid it out, has above it
   // down to `pageTop` and below it to the window's bottom: a taller pane lifts the column by what would run off the window.
-  // Without `useSpare` (the refit is off, so SudokuPad would measure the taller pane) the pane keeps its room. `limits` cap the automatic fit, never a drag. Returns null when the pane is not shown, with the fit taken off, or has no
+  // Without `useSpare` (the refit is off, so SudokuPad would measure the taller pane) the pane keeps its room. `limits` cap the automatic fit, never a drag.
+  // The rules' first line starts at least `topClear` visual px below the pane's top. Returns null when the pane is not shown, with the fit taken off, or has no
   // room yet, with the last fit put back.
-  function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, fontOffsetPx, onFontOffset = () => {}, box, limits = noLimits(), readable }) {
+  function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, topClear, fontOffsetPx, box, limits = noLimits(), readable }) {
     const before = FIT_STYLES.map((k) => rules.style[k])
     const movedBefore = controls.style.translate
     // Measure the pane as SudokuPad laid it out: the container wraps the pane, so a room read under the last
@@ -515,7 +514,8 @@
     const column = controls.getBoundingClientRect()
     const scale = home.width / natural
     const ownPx = parseFloat(getStyle(rules).fontSize)
-    const padding = { Top: parseFloat(getStyle(rules).paddingTop), Bottom: parseFloat(getStyle(rules).paddingBottom) }
+    // SudokuPad scales its padding with the column, and the font bar that sits in it is not scaled.
+    const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), topClear / scale), Bottom: parseFloat(getStyle(rules).paddingBottom) }
     const visualRoom = rulesRoom({
       rulesTop: home.top,
       containerBottom: container.getBoundingClientRect().bottom,
@@ -534,6 +534,7 @@
     // SudokuPad caps the pane at 14rem: the fit may use the whole room, never less than SudokuPad gives, and a
     // max auto height holds the pane itself.
     const paneMax = Math.max(room, parseFloat(getStyle(rules).maxHeight) || 0)
+    rules.style.paddingTop = `${padding.Top}px` // before the search, which measures the text with it
     rules.style.maxHeight = `${limits.maxHeight === null ? paneMax : Math.min(paneMax, limits.maxHeight)}px`
     const fitsAt = (width, font) => {
       setPaneWidth(rules, width, natural)
@@ -548,7 +549,6 @@
       fits: fitsAt,
       readable
     })
-    onFontOffset(appliedOffset)
     fitsAt(width, fontPx) // the search left the pane at its last try, and the lift is measured on the chosen size
     // A pane taller than SudokuPad's runs the column off the window's bottom: it is lifted by that much, and a drag adds to the lift.
     const lift = Math.max(0, Math.ceil(controls.getBoundingClientRect().bottom - viewport.height))
@@ -592,7 +592,7 @@
     // SudokuPad sets `overflow-y: scroll`, which draws an empty track beside rules that fit.
     if (rules.scrollHeight <= rules.clientHeight) rules.style.overflowY = 'auto'
     holdPadding(rules, padding)
-    return applied
+    return { fontOffsetPx: appliedOffset, box: applied }
   }
 
   function makeTrailing (fn, ms, schedule = setTimeout, cancel = clearTimeout) {
@@ -1478,11 +1478,11 @@
       label: 'saved sizing',
       needs: { 'Framework.getData': 'function', 'Framework.setData': 'function', 'Framework.removeData': 'function' }
     },
+    savedMaxSize: { label: 'saved max size', needs: { 'Framework.getData': 'function' } },
     settings: {
       label: 'settings',
       needs: {
         ...SETTINGS_DIALOG_NEEDS,
-        'Framework.getData': 'function',
         'Framework.setData': 'function',
         'Framework.removeData': 'function'
       },
@@ -1492,17 +1492,15 @@
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, settings: maxSizeSettings } = guard.features
+  const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       READERS,
       VERSION,
-      MAX_WIDTH_KEY,
       copiedSettings,
       pastedSettings,
-      MAX_HEIGHT_KEY,
-      LIMIT_FLOORS,
+      LIMITS,
       limitFromBox,
       readLimits,
       saveLimits,
@@ -1544,10 +1542,9 @@
   const CORNER_CLASS = `${CLASS_PREFIX}corner`
   const SHOWN_CLASS = `${CLASS_PREFIX}shown`
   const DRAG_CLASS = `${CLASS_PREFIX}dragging`
-  const MAX_WIDTH_INPUT_ID = `${ID}-max-width`
-  const MAX_HEIGHT_INPUT_ID = `${ID}-max-height`
-  // SudokuPad's rules pane pads its text by 16px: a corner this size sits wholly in the padding, and so does the font bar's height.
+  // SudokuPad's rules pane pads its text by 16px, scaled with the controls column: a corner this size sits in the padding of a column at full scale, and so does the font bar's height.
   const PANE_PADDING_PX = 16
+  const FONT_BAR_GAP_PX = 1 // between the font bar and the rules' first line
   const CORNER_PX = PANE_PADDING_PX
   // WCAG 2.2 SC 2.5.8: a target is at least this many px each way. A corner's hit area reaches past it, outward from the pane and along
   // its side padding, so it covers neither the text nor the title ribbon above the pane.
@@ -1771,7 +1768,6 @@
       }
       const board = document.getElementById('board')
       const now = currentSizing()
-      let appliedOffset
       const place = given === undefined ? readingPlace(rules) : given // before the text class and the fit change the layout
       rules.classList.add(TEXT_CLASS)
       const applied = fitRulesPane({
@@ -1783,16 +1779,13 @@
         pageTop: game.getBoundingClientRect().top,
         useSpare: !rulesRefit.off,
         boardRight: board ? board.getBoundingClientRect().right : 0,
+        topClear: PANE_PADDING_PX + FONT_BAR_GAP_PX,
         fontOffsetPx: now.wanted.fontOffsetPx,
-        onFontOffset: (px) => { appliedOffset = px },
         box: now.wanted.box,
         limits,
         readable: (fontPx) => readableWidth(rules, fontPx)
       })
-      if (applied) {
-        now.applied = { fontOffsetPx: appliedOffset, box: applied }
-        fitted = now.applied
-      }
+      if (applied) fitted = now.applied = applied
       keepReadingPlace(rules, place)
       rulesRefit.run(() => watchText(rules))
       showControls(Boolean(applied))
@@ -1802,70 +1795,63 @@
   }
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
-  const dialogs = guard.dialogsFor(maxSizeSettings)
-  // The limits are written only from the dialog, so a write that fails reaches its status line with the max size settings still on.
-  const savedLimits = guard.storeFor(maxSizeSettings)
-  const snapshotSave = () => snapshotStore(savedLimits, tableKeys(LIMIT_ROWS), () => {
+  const dialogs = guard.dialogsFor(settingsEntry)
+  // Save and Copy go through the store of the feature that reads the limits at startup. They are written only from the dialog, so a write that
+  // fails reaches its status line with the feature still on.
+  const limitStore = guard.storeFor(savedMaxSize)
+  const snapshotSave = () => snapshotStore(limitStore, tableKeys(LIMITS), () => {
     const was = limits
     return () => { limits = was }
   })
 
   function openDialog () {
-    const row = (id, name, value) => `<label for="${id}">${LIMIT_LABELS[name]}</label>` +
-      `<input type="number" id="${id}" min="${LIMIT_FLOORS[name]}" step="1" placeholder="no limit" value="${value ?? ''}" style="width:6em">` +
+    const row = ({ name, label, floor, inputId }) => `<label for="${inputId}">${label}</label>` +
+      `<input type="number" id="${inputId}" min="${floor}" step="1" placeholder="no limit" value="${limits[name] ?? ''}" style="width:6em">` +
       '<span>px</span>'
     // A number box holding text that is no number reads '', which would pass for blank.
-    const boxText = (id) => {
-      const box = document.getElementById(id)
+    const boxText = ({ inputId }) => {
+      const box = document.getElementById(inputId)
       return box.validity.badInput ? 'not a number' : box.value
     }
-    const typedLimits = () => ({
-      maxWidth: limitFromBox(boxText(MAX_WIDTH_INPUT_ID), 'maxWidth'),
-      maxHeight: limitFromBox(boxText(MAX_HEIGHT_INPUT_ID), 'maxHeight')
-    })
+    const typedLimits = () => Object.fromEntries(LIMITS.map((limit) => [limit.name, limitFromBox(boxText(limit), limit)]))
+    const show = ({ inputId }, px) => { document.getElementById(inputId).value = px ?? '' }
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
       version: VERSION,
       off: guard.off,
       bodyId: DIALOG_ID,
-      changed: () => changedRows(LIMIT_ROWS, typedLimits(), limits).length > 0,
+      changed: () => changedRows(LIMITS, typedLimits(), limits).length > 0,
       snapshot: snapshotSave,
-      feature: maxSizeSettings,
+      feature: settingsEntry,
       // Restore defaults edits the draft like the other scripts'; resetting this puzzle's size is its own button, and acts at once.
-      restore: () => restoreDefaults(),
+      restore: () => LIMITS.forEach((limit) => show(limit, limit.fallback)),
       extraButtons: [{ content: 'Reset puzzle size', role: 'reset-size', handler: () => resetPuzzleSize() }],
       save: () => {
         limits = typedLimits()
-        saveLimits(savedLimits, limits)
+        saveLimits(limitStore, limits)
         fitPage()
       },
       copyPaste: {
-        copied: () => maxSizeSettings.runInDialog(() => copiedSettings(savedLimits)),
+        copied: () => savedMaxSize.runInDialog(() => copiedSettings(limitStore)),
         readers: READERS,
         apply: (values) => {
-          limits = withPasted(LIMIT_ROWS, limits, values)
-          saveLimits(savedLimits, limits)
-          if (MAX_WIDTH_KEY in values) document.getElementById(MAX_WIDTH_INPUT_ID).value = limits.maxWidth ?? ''
-          if (MAX_HEIGHT_KEY in values) document.getElementById(MAX_HEIGHT_INPUT_ID).value = limits.maxHeight ?? ''
+          limits = withPasted(LIMITS, limits, values)
+          saveLimits(limitStore, limits)
+          LIMITS.filter((limit) => limit.key in values).forEach((limit) => show(limit, limits[limit.name]))
           fitPage()
         }
       }
     })
     if (!body) return
     const dialog = body.closest('.dialog')
-    // The default is no limit: both boxes empty.
-    const restoreDefaults = () => {
-      document.getElementById(MAX_WIDTH_INPUT_ID).value = ''
-      document.getElementById(MAX_HEIGHT_INPUT_ID).value = ''
-    }
     const resetPuzzleSize = () => {
       rulesFit.run(restoreSizing)
       setDialogStatus(dialog, 'This puzzle\'s size was reset.')
     }
     body.innerHTML = '<div style="margin:6px 0;display:grid;grid-template-columns:auto auto auto;gap:6px 8px;align-items:center;justify-content:start">' +
-      row(MAX_WIDTH_INPUT_ID, 'maxWidth', limits.maxWidth) + row(MAX_HEIGHT_INPUT_ID, 'maxHeight', limits.maxHeight) +
-      `</div><div style="opacity:.7;max-width:22em">Empty means no limit; the least is ${LIMIT_FLOORS.maxWidth} px wide or ${LIMIT_FLOORS.maxHeight} px high. The limits cap only the automatic fit; a corner drag can go past them.</div>`
+      LIMITS.map(row).join('') +
+      `</div><div style="opacity:.7;max-width:22em">Empty means no limit; the least is ${RULES_MIN.width} px wide or ${RULES_MIN.height} px high. The limits cap only the automatic fit; a corner drag can go past them.</div>`
   }
 
   // The drag reads the puzzle's id, so it is the fit's.
@@ -1881,10 +1867,8 @@
   }
 
   const start = (app) => {
-    maxSizeSettings.run(() => {
-      limits = readLimits(Framework)
-    })
-    addSettingsEntry(dialogs, maxSizeSettings, { name: 'rulesresizer', content: SCRIPT_NAME, open: openDialog })
+    limits = savedMaxSize.run(() => readLimits(Framework), noLimits)
+    addSettingsEntry(dialogs, settingsEntry, { name: 'rulesresizer', content: SCRIPT_NAME, open: openDialog })
     writeStyle(`${ID}-style`, STYLE)
     installFontBar()
     for (const corner of RULES_CORNERS) installCorner(corner)
