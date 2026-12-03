@@ -63,7 +63,9 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
 
   it('with nothing drawn past the grid the labels sit in their band against the grid: the top row\'s baselines are within the band, about 51 units', async () => {
     await open()
-    const top = (await placed(p)).slice(0, 9)
+    const all = await placed(p)
+    assert.equal(all.length, 36)
+    const top = all.slice(0, 9)
     assert.ok(top.every(([, , y]) => y < 0 && y > -51), JSON.stringify(top))
   })
 
@@ -100,6 +102,7 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
       await closeDialogWith(p, 'Save', DIALOG)
       await plant(p)
       await p.evaluate(() => window.dispatchEvent(new window.Event('resize')))
+      assert.equal(await settle(() => p.locator(LABELS).count(), 36), 36, 'every label is drawn')
       assert.equal(await settle(() => clipped(p), 0), 0, 'no label reaches outside the board\'s box')
     })
   }

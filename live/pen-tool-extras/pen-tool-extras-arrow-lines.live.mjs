@@ -87,7 +87,9 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       return { mask: after.webkitMaskImage || after.maskImage, color: after.backgroundColor, pen }
     }))
     for (const [i, sw] of swatches.entries()) {
-      assert.match(sw.mask, /^url\("data:image\/svg\+xml,/, `swatch ${i + 1} is a mask`)
+      const svg = decodeURIComponent(/^url\("data:image\/svg\+xml,([^"]*)"/.exec(sw.mask)[1])
+      // Only an arrowhead is a closed path.
+      assert.equal((svg.match(/Z/g) || []).length, 2, `swatch ${i + 1} has its two arrowheads: ${svg}`)
       assert.equal(sw.color, sw.pen, `swatch ${i + 1} is the color of pen ${i + 1}`)
     }
     assert.equal(await saved('ToolPen_color'), 3)

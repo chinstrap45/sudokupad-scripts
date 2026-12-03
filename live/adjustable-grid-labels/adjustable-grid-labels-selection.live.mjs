@@ -8,10 +8,9 @@ import assert from 'node:assert/strict'
 import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } from '../settings.mjs'
-import { collectWarnings } from '../page.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, openMenu } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, openMenu, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const DARK_PAGE = 'dark-page.user.js'
 const BAND_CLASS = 'adjustable-grid-labels-band'
@@ -379,9 +378,11 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
     it('a throw in the highlight turns only it off with a skip line: the labels stay and a selection still works', async () => {
       const skip = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
       const code = scriptSource(FILE).replace('function selectionBands (cells, cellSize, bands, labels) {', 'function selectionBands (cells, cellSize, bands, labels) {\n    throw new Error(\'planted\')')
-      ;({ context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, [], /^adjustable-grid-labels: /) }))
+      let oneSkip
+      ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, skip))
       await p.locator(LABELS).first().waitFor({ state: 'attached' })
       await clickCell(p, 3, 3)
+      await oneSkip()
       await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[3,3]]')
       assert.equal(await p.locator(BANDS).count(), 0)
       assert.equal(await p.locator(LABELS).count(), 36, 'the labels stay')
@@ -390,7 +391,9 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
     it('labels turned off by a failure draw no band, attach none of the highlight\'s listeners, and a selection raises no error', async () => {
       const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
       const code = `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
-      ;({ context, p, errors } = await openWith(browser(), [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, [], /^adjustable-grid-labels: /) }))
+      let oneSkip
+      ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, skip))
+      await oneSkip()
       await clickCell(p, 3, 3)
       await p.keyboard.press('ArrowDown')
       await readUntil(() => selected(p), (cells) => JSON.stringify(cells) === '[[4,3]]')

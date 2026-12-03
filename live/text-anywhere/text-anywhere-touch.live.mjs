@@ -86,16 +86,18 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
 
   describe('an open note near the window edge', () => {
     it('is kept WINDOW_PAD_PX inside the window as it grows, and its stored point is not moved', async () => {
-      const click = [30, 400]
+      // The box of a note opened here starts under WINDOW_PAD_PX in, so it is shown shifted.
+      const click = [10, 400]
       await p.mouse.click(...click)
       await p.keyboard.type('hello there')
       const box = await p.locator(TEXT_BOX).boundingBox()
       assert.equal(box.x >= WINDOW_PAD_PX - NEAR_PX, true, `the open note starts at ${box.x}, 20 px in`)
       assert.equal(box.x + box.width <= WINDOW.width - WINDOW_PAD_PX + NEAR_PX, true)
       await p.keyboard.press('Escape')
-      const [x, y] = (await savedNote('hello there')).at
-      const [wantX, wantY] = await boardPoint(click)
-      // The text starts at the click, so the stored point is half a line above it; the view shift would move it 20 px or more along x.
+      // Off the board a note stores its screen point.
+      const [x, y] = (await savedNote('hello there')).fixed
+      const [wantX, wantY] = click
+      // The text starts at the click, so the stored point is half a line above it; the view shift would move it along x.
       assert.equal(Math.abs(x - wantX) < 1.5 && Math.abs(y - wantY) < 14, true, `the saved point ${[x, y]} is the click's ${[wantX, wantY]}`)
     })
   })

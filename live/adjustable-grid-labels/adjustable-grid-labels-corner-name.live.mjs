@@ -133,7 +133,7 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
     assert.equal(await p.locator(BAND).count(), 0)
   })
 
-  it('the box previews and Cancel puts it back; unticked after a save, the name goes, also after a reload', async () => {
+  it('the box previews and Cancel puts it back; unticked after a save, the name goes, and a reload keeps it unticked or ticked', async () => {
     await clickCell(p, 2, 2)
     await p.locator(BAND).first().waitFor({ state: 'attached' })
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
@@ -145,10 +145,16 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
     await nameIs('r3c3')
     await setName(false)
     await readUntil(() => p.locator(NAME).count(), (count) => count === 0)
+    const reloadAndSelect = async () => {
+      await reloadWith(p, [FILE])
+      await p.locator(LABELS).first().waitFor({ state: 'attached' })
+      await clickCell(p, 5, 5)
+      await p.locator(BAND).first().waitFor({ state: 'attached' })
+    }
+    await reloadAndSelect()
+    await noName()
     await setName(true)
-    await reloadWith(p, [FILE])
-    await p.locator(LABELS).first().waitFor({ state: 'attached' })
-    await clickCell(p, 5, 5)
+    await reloadAndSelect()
     await nameIs('r6c6')
   })
 

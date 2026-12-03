@@ -5,7 +5,7 @@
 // labels drawn, and Pick and Reset off while Show labels is. Pick and Reset are the button's menu's.
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { openPage } from '../page.mjs'
+import { collectWarnings, openPage } from '../page.mjs'
 import { gridPoint, undoDepth } from '../board.mjs'
 import { draw, penEntries, openPenTool } from '../pen.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
@@ -47,9 +47,14 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
 
   afterEach(() => closeClean({ context, errors }))
 
-  // Every script is installed at idle, `first` ahead of the rest; `patch` and `expectedSkips` plant a break, as `installAll` and `openPage` take them.
-  const open = async (data, { first = GRID, patch, expectedSkips } = {}) => {
-    ;({ context, p, errors } = await openPage(browser(), { expectedSkips, seed: (page) => installAll(page, patch, { first }) }))
+  // Every script is installed at idle, `first` ahead of the rest; `patch` and `expectedSkips` plant a break, as `installAll` and `openPage` take them, and
+  // `warned` takes the script's warnings.
+  const open = async (data, { first = GRID, patch, expectedSkips, warned = [] } = {}) => {
+    const seed = async (page) => {
+      collectWarnings(page, warned, /^adjustable-grid-labels: /)
+      await installAll(page, patch, { first })
+    }
+    ;({ context, p, errors } = await openPage(browser(), { expectedSkips, seed }))
     const id = await puzzleIdFor(p, data)
     await openPuzzleId(p, id)
     await settle(async () => (await readLabels(p)).top.length, data === RING ? 11 : 9)
@@ -246,13 +251,17 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     // The selection highlight reads a press's cell through the same function, so the planted throw turns it off too, and the labels stay.
     const highlightSkip = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
     const patch = (file, code) => file === GRID ? code.replace('function cellUnder (event) {', 'function cellUnder (event) {\n    throw new Error(\'planted\')') : code
-    await open(RING, { patch, expectedSkips: [skip, highlightSkip] })
+    const warned = []
+    await open(RING, { patch, expectedSkips: [skip, highlightSkip], warned })
     await startPick(p)
     await pressCell(p, 3, 2)
     await pickModeEnded(p)
+    assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
     assert.equal(await claimed(p), false, 'the shared marker is released')
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
     assert.deepEqual(await storedKeys(p), [])
+    await openMenu(p)
+    assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true, 'Pick is off in the menu')
   })
 
   it('Pick and Reset are off in the menu while the saved Show labels is off', async () => {
