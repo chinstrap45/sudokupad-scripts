@@ -1044,6 +1044,9 @@ test('a halo is a ring of sixteen zero-blur shadows, whose radius is the outline
     })
     // No shadow reaches past the outline's radius, and each is on the ring.
     for (const [x, y] of offsets) assert.ok(Math.abs(Math.hypot(x, y) - OUTLINE_EM[outline]) < 0.002, `${outline} ${x} ${y}`)
+    // And they go all the way round it, one every sixteenth of a turn.
+    const angles = offsets.map(([x, y]) => (Math.atan2(y, x) * 180 / Math.PI + 360) % 360).sort((a, b) => a - b)
+    angles.forEach((angle, i) => assert.ok(Math.abs(angle - i * 22.5) < 1, `${outline} shadow ${i} at ${angle} degrees`))
     return OUTLINE_EM[outline]
   })
   assert.deepEqual(radii, [...radii].sort((a, b) => a - b))
@@ -1345,7 +1348,8 @@ test('symbolJustTyped gives each pair its sign', () => {
 })
 
 test('symbolJustTyped leaves text without a symbol alone', () => {
-  assert.equal(symbolJustTyped('a - b < c = d > e !', 19), null)
+  const text = 'a - b < c = d > e !'
+  for (let caret = 0; caret <= text.length; caret++) assert.equal(symbolJustTyped(text, caret), null, `caret ${caret}`)
   assert.equal(symbolJustTyped('', 0), null)
 })
 

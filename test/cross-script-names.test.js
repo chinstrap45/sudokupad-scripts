@@ -51,6 +51,6 @@ test('Dark Page keeps its button borders off the Text Anywhere tool by the tool 
 })
 
 test('Adjustable Grid Labels\' icon numbers on a dark page are Dark Page\'s button face', () => {
-  const darkSource = require('node:fs').readFileSync(require.resolve('../dark-page.user.js'), 'utf8')
-  assert.equal(darkSource.match(/const BUTTON_BG = '(#[0-9a-f]{6})'/)[1], adjustableGridLabels.ICON_INK_ON_DARK)
+  const face = darkCss.split('\n').find((line) => line.includes('.controls-aux button:not(.selected)')).match(/background-color: (#[0-9a-f]{6})/)[1]
+  assert.equal(face, adjustableGridLabels.ICON_INK_ON_DARK)
 })

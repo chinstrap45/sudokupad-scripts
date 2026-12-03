@@ -86,11 +86,12 @@ test('buildCss: both rules together; Tab adds none', () => {
 })
 
 test('pastedOptions changes only the pasted options, whatever else is ticked in the dialog', () => {
-  const saved = { ...DEFAULT_OPTIONS }
+  const saved = { ...DEFAULT_OPTIONS, wheelMode: true, rightDrag: false }
+  const given = { ...saved }
   assert.deepEqual(pastedOptions(saved, { UiTweaks_tab: false }), { ...saved, tab: false })
   assert.deepEqual(pastedOptions(saved, { UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_digitPad: 80 }), { ...saved, hideSelect: true, wrapButtons: true, digitPad: 80 })
   assert.deepEqual(pastedOptions(saved, {}), saved)
-  assert.deepEqual(saved, DEFAULT_OPTIONS, 'the options given are left as they were')
+  assert.deepEqual(saved, given, 'the options given are left as they were')
 })
 
 const toggle = () => {}

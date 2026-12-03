@@ -214,6 +214,7 @@ describe('the fuzz engine on a fake page', () => {
     assert.equal(found.failed, true)
     const replay = (withFocus) => runFuzz({ openTarget: fakeTargets({ plantEscapeError: true }).openTarget, puzzles: PUZZLES, kinds: KINDS, seed: found.seed, path: found.path, replayPath: found.replayPath, focus: withFocus, ...FIXED_WAIT })
     assert.deepEqual((await replay(focus)).sequence, found.sequence)
+    assert.notDeepEqual((await replay([])).sequence, found.sequence, 'without the focus the path is another list')
   })
 
   it('stops at its time limit', async () => {

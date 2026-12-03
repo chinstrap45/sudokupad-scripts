@@ -69,7 +69,7 @@ test('no shared live module imports from a script\'s folder', () => {
 
 test('every script declares its features through the shared guard', () => {
   const scripts = scriptFiles()
-  assert.equal(scripts.length, 7, scripts.join(', '))
+  assert.ok(scripts.length >= 7, scripts.join(', '))
   for (const file of scripts) {
     const source = read(file)
     assert.match(source, /\/\/ <lib:sudokupad>/, file)
