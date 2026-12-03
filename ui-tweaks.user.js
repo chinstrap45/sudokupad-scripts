@@ -31,7 +31,7 @@
   const STYLE_ID = `${CLASS_PREFIX}style`
   // Each option's saved boolean is kept under its own key, which is also its name in Copy settings.
   const OPTIONS = [
-    { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The letter button and the / key still switch. Pressing Alt, or switching away with Alt+Tab, leaves the number pad as it was.', default: true },
+    { id: 'tab', key: 'UiTweaks_tab', label: 'Tab never switches to letters', hint: 'The letter button and the / key still switch. A held Alt or Shift, or switching away with Alt+Tab, leaves the number pad as it was.', default: true },
     { id: 'buttonOnly', key: 'UiTweaks_buttonOnly', label: 'Only the letter button switches to letters', hint: 'The / key, Tab and a held Alt or Shift never turn letters on, and every puzzle opens on digits. The / key still turns letters off.', default: false },
     { id: 'hideSelect', key: 'UiTweaks_hideSelect', label: 'Hide the Select button', hint: 'The other buttons in the row close up.', default: false },
     { id: 'wrapButtons', key: 'UiTweaks_wrapButtons', label: 'Wrap buttons', hint: 'The bottom row of tool buttons wraps onto a second line after five. It has no effect with Color by Digit installed, which already wraps it.', default: false },
@@ -190,7 +190,6 @@
     return handlers.map((entry) => (entry.handler === toggle ? { ...entry, handler: turnOff } : entry))
   }
 
-  // The letter tool's key list under the chosen options; null when it has no Tab binding to the toggle.
   function letterKeyHandlers (handlers, { tab, buttonOnly }) {
     const inert = withInertTab(handlers, ignoreKey)
     if (!inert) return null
@@ -1147,7 +1146,7 @@
 
   const FEATURES = {
     saved: { label: 'saved options', needs: { 'Framework.getData': 'function' } },
-    tab: { label: 'letter keys', needs: { 'Framework.getApp': 'function', 'ToolLetter.tool.keyHandlers': 'array', 'ToolLetter.tool.setLetterMode': 'function', 'Framework.app.tools': 'object' } },
+    letterKeys: { label: 'letter key handling', needs: { 'Framework.getApp': 'function', 'ToolLetter.tool.keyHandlers': 'array', 'ToolLetter.tool.setLetterMode': 'function', 'Framework.app.tools': 'object' } },
     rightDrag: {
       label: 'right drag limit',
       late: true,
@@ -1171,7 +1170,7 @@
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved, tab, rightDrag, wheel, settings: settingsEntry } = guard.features
+  const { saved, letterKeys, rightDrag, wheel, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { VERSION, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex }
@@ -1185,7 +1184,7 @@
   let swapped = null
 
   function applyLetterKeys (chosen) {
-    tab.run(() => {
+    letterKeys.run(() => {
       if (swapped) swapped.tool.keyHandlers = swapped.original
       swapped = null
       if (!chosen.tab && !chosen.buttonOnly) return
@@ -1199,21 +1198,21 @@
 
   // Wrapped once, reading the options at each call.
   function wrapSetLetterMode () {
-    tab.run(() => tab.wrap(ToolLetter.tool, 'setLetterMode', function (stock, letterMode, tempSwitch) {
+    letterKeys.run(() => letterKeys.wrap(ToolLetter.tool, 'setLetterMode', function (stock, letterMode, tempSwitch) {
       return setLetterModeUnder(options, this, stock, letterMode, tempSwitch)
     }))
   }
 
   // SudokuPad's letter tool has no blur handler, so a temporary switch whose key is released in another window stays on.
   function listenForBlur () {
-    window.addEventListener('blur', () => tab.run(() => {
+    window.addEventListener('blur', () => letterKeys.run(() => {
       if (options.tab && ToolLetter.tool.tempSwitch) ToolLetter.tool.setLetterMode()
     }))
   }
 
   // Runs once, at startup, whether or not SudokuPad's letter tool has read the saved mode yet.
   function openOnDigits (store) {
-    tab.run(() => {
+    letterKeys.run(() => {
       if (!opensOnDigits(store.getData(LETTER_MODE_KEY), options)) return
       store.setData(LETTER_MODE_KEY, false)
       const tool = ToolLetter.tool
@@ -1313,7 +1312,7 @@
 
   function listenForHeldTab () {
     document.addEventListener('keydown', (event) => {
-      tab.run(() => {
+      letterKeys.run(() => {
         if (!swapped || !options.tab) return
         const toolOn = Object.values(Framework.app.tools).includes(swapped.tool)
         if (isHeldTabToStop(event, { toolOn, dialogOpen: document.querySelector('.dialog') !== null })) event.preventDefault()

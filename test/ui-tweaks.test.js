@@ -105,7 +105,6 @@ const letterHandlers = () => [
   { key: catchAll, handler: typeLetter }
 ]
 
-// Runs the "/" or Tab entry of the list `options` give on a letter tool in `letterMode`; returns what reached SudokuPad's toggle and whether the key was prevented.
 function pressed (options, key, { letterMode = false, field = false } = {}) {
   const seen = { toggled: false, prevented: false }
   const given = [{ key: '/', handler: () => { seen.toggled = true } }]
@@ -129,7 +128,9 @@ test('letterKeyHandlers with only the button switching: "/" and Tab turn letters
 })
 
 test('letterKeyHandlers returns null when there is no Tab binding to the toggle, whatever is chosen', () => {
-  assert.equal(letterKeyHandlers([{ key: '/', handler: toggle }], { tab: false, buttonOnly: true }), null)
+  for (const tab of [true, false]) {
+    for (const buttonOnly of [true, false]) assert.equal(letterKeyHandlers([{ key: '/', handler: toggle }], { tab, buttonOnly }), null)
+  }
 })
 
 // What setLetterModeUnder passes to SudokuPad's own setLetterMode, and the tool it leaves.
@@ -220,9 +221,9 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
   const removals = [
     ...['addSetting', 'showDialog', 'closeDialog', 'setData', 'removeData'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['saved']],
-    ['ToolLetter.tool.keyHandlers', (r) => { delete r.ToolLetter.tool.keyHandlers }, ['tab']],
-    ['ToolLetter.tool.setLetterMode', (r) => { delete r.ToolLetter.tool.setLetterMode }, ['tab']],
-    ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['tab', 'wheel']],
+    ['ToolLetter.tool.keyHandlers', (r) => { delete r.ToolLetter.tool.keyHandlers }, ['letterKeys']],
+    ['ToolLetter.tool.setLetterMode', (r) => { delete r.ToolLetter.tool.setLetterMode }, ['letterKeys']],
+    ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['letterKeys', 'wheel']],
     ...['handleMousemove', 'handleZoomInOut', 'updateTransform'].map((name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']])
   ]
   for (const [internal, remove, features] of removals) {
@@ -232,7 +233,7 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
   }
   const roots = completeSudokuPad()
   delete roots.Framework.getApp
-  assert.deepEqual(lackingInternals(FEATURES, roots), new Map([['Framework.getApp', ['tab']]]))
+  assert.deepEqual(lackingInternals(FEATURES, roots), new Map([['Framework.getApp', ['letterKeys']]]))
 })
 
 test('the right drag limit waits for SudokuPad\'s Large Puzzle feature, which loads as a separate file after getApp resolves', () => {

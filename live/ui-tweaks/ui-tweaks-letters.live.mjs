@@ -47,7 +47,7 @@ describe('a held Alt, with "Tab never switches to letters" on', { concurrency: f
   before(async () => { page = await letterPage() })
   after(async () => { await page.context.close() })
 
-  it('a window blur while Alt is held leaves the pad on digits, and a click on a digit enters a digit', async () => {
+  it('a window blur while Alt is held leaves the pad on digits, and so does the late keyup', async () => {
     const { p, pad, blur } = page
     await p.keyboard.down('Alt')
     assert.equal(await pad(), LETTERS, 'held')
@@ -79,7 +79,7 @@ describe('a held Alt, with "Tab never switches to letters" on', { concurrency: f
     assert.equal(await pad(), LETTERS, 'after the reload')
   })
 
-  it('a "/" pressed while Alt is held ends the temporary switch, so a later blur leaves a saved switch alone', async () => {
+  it('a click on the letter button while Alt is held ends the temporary switch, so a later blur leaves a saved switch alone', async () => {
     const { p, pad, saved, blur } = page
     await keydownDefaults(p, '/')
     assert.equal(await pad(), DIGITS, 'start')
@@ -144,8 +144,16 @@ for (const tabOption of [true, false]) {
       assert.equal(await saved(), null, 'saved')
     })
 
-    for (const [mode, key] of [['altletter', 'Alt'], ['shiftletter', 'Shift'], ['althotkey', 'Alt'], ['shifthotkey', 'Shift'], ['nohotkey', 'Alt'], ['nohotkey', 'Shift']]) {
-      it(`a held ${key} under "${mode}" does not turn letters on`, async () => {
+    // Only the first two switch on a held key in SudokuPad's own code; the rest check that SudokuPad still switches on none.
+    for (const [mode, key, outcome] of [
+      ['altletter', 'Alt', 'does not turn letters on'],
+      ['shiftletter', 'Shift', 'does not turn letters on'],
+      ['althotkey', 'Alt', 'turns no letters on, as in SudokuPad itself'],
+      ['shifthotkey', 'Shift', 'turns no letters on, as in SudokuPad itself'],
+      ['nohotkey', 'Alt', 'turns no letters on, as in SudokuPad itself'],
+      ['nohotkey', 'Shift', 'turns no letters on, as in SudokuPad itself']
+    ]) {
+      it(`a held ${key} under "${mode}" ${outcome}`, async () => {
         const { p, pad, saved, hotkey, blur } = page
         await hotkey(mode)
         await p.keyboard.down(key)
