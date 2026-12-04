@@ -1,6 +1,7 @@
 'use strict'
-// The type check of `npm run lint`: tsc over lib/, types/ and each published script. It reads a copy of the tree in which every copied lib
-// block is blank, so a block is checked once, in lib/, and a script's names from it resolve to lib/'s own.
+// The type check of `npm run lint`: tsc twice, over lib/, types/ and each published script (tsconfig.json), then with Node's types over
+// live/ and test/ too (tsconfig.tools.json). It reads a copy of the tree in which every copied lib block is blank, so a block is checked
+// once, in lib/, and a script's names from it resolve to lib/'s own.
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
