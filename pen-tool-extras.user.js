@@ -3704,8 +3704,6 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     })
     turnOn.addEventListener('click', steps.penMessage.bind(() => Framework.setSetting(PEN_SETTING, true)))
     dismiss.addEventListener('click', steps.penMessage.bind(answer))
-    // SudokuPad takes a press off the board as one that clears the selection.
-    for (const type of ['mousedown', 'touchstart']) message.addEventListener(type, (event) => event.stopPropagation())
     window.addEventListener('keydown', keepPressKeys, true)
     Framework.on('togglesetting', onSetting)
     message.append(text, turnOn, dismiss)
