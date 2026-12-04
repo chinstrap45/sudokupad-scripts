@@ -13,7 +13,7 @@ const TSC = path.join(path.dirname(require.resolve('typescript/package.json')), 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-scripts-'))
 try {
   const rootFiles = fs.readdirSync(__dirname).filter((name) => /\.[cm]?js$/.test(name) && !name.endsWith('.user.js'))
-  for (const name of ['tsconfig.json', 'tsconfig.tools.json', 'package.json', 'lib', 'types', 'live', 'test', ...rootFiles]) {
+  for (const name of ['tsconfig.json', 'tsconfig.tools.json', 'package.json', 'package-lock.json', 'lib', 'types', 'live', 'test', ...rootFiles]) {
     fs.cpSync(path.join(__dirname, name), path.join(dir, name), { recursive: true })
   }
   fs.symlinkSync(path.join(__dirname, 'node_modules'), path.join(dir, 'node_modules'))
