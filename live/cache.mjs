@@ -319,3 +319,15 @@ export async function routeSudokuPad (target) {
     : route.fallback())
   await routeStubs(target)
 }
+
+// Closes a context whose routes may still be in flight. A route callback that asks a closed page for something (Playwright's recording router reads the
+// request's headers) rejects with nobody waiting, which ends the process (#1429), so the routes are dropped first, their later errors ignored. Offline
+// before that: a request whose route is dropped would otherwise go out to the live site.
+export async function closeRouted (context) {
+  try {
+    await context.setOffline(true)
+    await Promise.all([context, ...context.pages()].map((target) => target.unrouteAll({ behavior: 'ignoreErrors' })))
+  } finally {
+    await context.close()
+  }
+}
