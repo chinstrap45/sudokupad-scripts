@@ -42,6 +42,12 @@ const WARNING = /^auto-rules-resizer: /
 
 const browser = useBrowser()
 
+/**
+ * @param {{ width: number, height: number }} viewport
+ * @param {((p: import('../session.mjs').Page) => unknown) | null} [seed]
+ * @param {string} [rules]
+ * @param {{ expectedSkips?: RegExp[] }} [options]
+ */
 async function rulesPage (viewport, seed, rules = RULES, { expectedSkips } = {}) {
   const opened = await openWith(browser(), [], { contextOptions: { viewport }, expectedSkips })
   await opened.p.evaluate((rules) => {
@@ -52,7 +58,7 @@ async function rulesPage (viewport, seed, rules = RULES, { expectedSkips } = {})
   return opened
 }
 
-const inject = async (p, scripts = [SCRIPT_FILE]) => {
+const inject = async (p, /** @type {import('../session.mjs').Script[]} */ scripts = [SCRIPT_FILE]) => {
   await addScripts(p, scripts)
   await p.locator(STYLE).waitFor({ state: 'attached' })
 }
@@ -68,7 +74,7 @@ const topOffset = (p) => p.evaluate(() => {
 })
 
 const pane = (p) => p.evaluate(() => {
-  const rules = document.querySelector('.puzzle-rules')
+  const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
   const r = rules.getBoundingClientRect()
   return {
     font: parseFloat(window.getComputedStyle(rules).fontSize),
@@ -121,7 +127,7 @@ async function dragCorner (p, corner, dx, dy, midDrag) {
 // The line boxes of the pane's text that show (one per rendered line fragment, clipped to the pane's scrolling area), and each control's box.
 const controlBoxes = (p) => p.evaluate(([bar, ur, dl]) => {
   const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
-  const rules = document.querySelector('.puzzle-rules')
+  const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
   const r = rules.getBoundingClientRect()
   const scale = r.height / rules.offsetHeight
   const shown = { top: r.top + rules.clientTop * scale, bottom: r.top + (rules.clientTop + rules.clientHeight) * scale }
@@ -228,7 +234,7 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
 describe('a dl corner drag that shrinks a pane at the window\'s edge', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   const columnRight = (p) => p.evaluate(() => document.getElementById('controls').getBoundingClientRect().right)
-  for (const [name, scripts] of [['with Color by Digit\'s button in the column', [SCRIPT_FILE, 'color-by-digit.user.js']], ['with nothing wider than the pane in the column', [SCRIPT_FILE]]]) {
+  for (const [name, scripts] of /** @type {[name: string, scripts: string[]][]} */ ([['with Color by Digit\'s button in the column', [SCRIPT_FILE, 'color-by-digit.user.js']], ['with nothing wider than the pane in the column', [SCRIPT_FILE]]])) {
     it(`narrows the pane and keeps the column 8 px inside the window at the most, ${name}`, async () => {
       const { context, p, errors } = await rulesPage(window, undefined, RULES_TEXT)
       try {
@@ -323,12 +329,12 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
       const walker = document.createTreeWalker(rules, 4) // 4 is NodeFilter.SHOW_TEXT
       const chars = []
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        for (let i = 0; i < node.length; i++) {
+        for (let i = 0; i < /** @type {Text} */ (node).length; i++) {
           const range = document.createRange()
           range.setStart(node, i)
           range.setEnd(node, i + 1)
           const r = range.getClientRects()[0]
-          if (r) chars.push({ c: node.data[i], top: Math.round(r.top) })
+          if (r) chars.push({ c: /** @type {Text} */ (node).data[i], top: Math.round(r.top) })
         }
       }
       // A word broken across lines has a letter on both sides of the break; an ordinary break has a space.
@@ -341,7 +347,7 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
 // SudokuPad scales the controls column, the pane's padding with it, to the window: about 1.05, 0.73 and 0.56 here. The bar keeps its size.
 describe('the f+ and f- bar and the first line of the rules, at each scale of the controls column', { concurrency: false }, () => {
   for (const viewport of [LANDSCAPE, { width: 1366, height: 768 }, { width: 1000, height: 600 }]) {
-    for (const [kind, rules, scrolls] of [['rules that fit', LONG_RULES, false], ['rules that scroll', VERY_LONG_RULES, true]]) {
+    for (const [kind, rules, scrolls] of /** @type {[kind: string, rules: string, scrolls: boolean][]} */ ([['rules that fit', LONG_RULES, false], ['rules that scroll', VERY_LONG_RULES, true]])) {
       it(`${viewport.width} x ${viewport.height}, ${kind}: a gap of 1 px or more, the bar clear of the title ribbon, and the drag corners clear of every line`, async () => {
         const { context, p, errors } = await rulesPage(viewport, null, rules)
         try {
@@ -401,12 +407,12 @@ describe('a landscape window, short rules: automatic hyphens follow the pane\'s 
   before(async () => {
     ;({ context, p } = await rulesPage(LANDSCAPE, null, RULES))
     await inject(p)
-    await settle(() => p.evaluate(() => document.querySelector('.puzzle-rules').style.hyphens !== ''), true)
+    await settle(() => p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules')).style.hyphens !== ''), true)
   })
   after(async () => { await context.close() })
 
   const hyphensAndWidth = () => p.evaluate(() => {
-    const rules = document.querySelector('.puzzle-rules')
+    const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
     return { hyphens: window.getComputedStyle(rules).hyphens, width: rules.offsetWidth }
   })
 
@@ -599,7 +605,7 @@ describe('rules too long for SudokuPad\'s size', { concurrency: false }, () => {
     assert.equal(now.right < LANDSCAPE.width - EDGE_PX - 10, true, `right ${now.right}, short of the window's edge`)
     // Two css px narrower scrolls again.
     const scrollsNarrower = await p.evaluate((px) => {
-      const rules = document.querySelector('.puzzle-rules')
+      const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
       rules.style.width = `${px - 2}px`
       return rules.scrollHeight > rules.clientHeight
     }, now.cssWidth)
@@ -743,13 +749,13 @@ describe('the max auto width and height', { concurrency: false }, () => {
         await p.locator(box).fill('')
         await p.locator(box).pressSequentially(text)
       }
-      for (const [box, text, message, put = setValue] of [
+      for (const [box, text, message, put = setValue] of /** @type {[box: string, text: string, message: string, put?: (box: string, value: string) => unknown][]} */ ([
         [MAX_HEIGHT_INPUT, '10', 'Max auto height must be a whole number of pixels, 112 or more'],
         [MAX_HEIGHT_INPUT, '-5', 'Max auto height must be a whole number of pixels, 112 or more'],
         [MAX_WIDTH_INPUT, '0', 'Max auto width must be a whole number of pixels, 240 or more'],
         [MAX_HEIGHT_INPUT, '150.5', 'Max auto height must be a whole number of pixels'],
         [MAX_HEIGHT_INPUT, '1e', 'Max auto height must be a whole number of pixels, 112 or more', type]
-      ]) {
+      ])) {
         await p.locator(MAX_WIDTH_INPUT).fill('500')
         await p.locator(MAX_HEIGHT_INPUT).fill('150')
         await put(box, text)
@@ -824,7 +830,7 @@ describe('the text of the fitted pane', { concurrency: false }, () => {
 
   it('has a line height of 1.3 from the stylesheet, and the fit still leaves nothing to scroll', async () => {
     const text = await p.evaluate(() => {
-      const rules = document.querySelector('.puzzle-rules')
+      const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
       const style = window.getComputedStyle(rules)
       return { inline: rules.style.lineHeight, lineHeight: parseFloat(style.lineHeight), font: parseFloat(style.fontSize) }
     })
@@ -881,7 +887,7 @@ describe('the scrollbar track (a classic scrollbar, as Windows Chrome draws)', {
   const classic = useBrowser({ ignoreDefaultArgs: ['--hide-scrollbars'] })
 
   const trackWidth = (p) => p.evaluate(() => {
-    const rules = document.querySelector('.puzzle-rules')
+    const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
     return { track: rules.offsetWidth - rules.clientWidth, overflowY: window.getComputedStyle(rules).overflowY }
   })
 
@@ -1019,7 +1025,7 @@ describe('the first paint of the fit (#542, row 10)', { concurrency: false }, ()
       await p.evaluate(() => {
         window.__frames = []
         const tick = () => {
-          const rules = document.querySelector('.puzzle-rules')
+          const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
           if (rules && rules.offsetWidth > 0) window.__frames.push(parseFloat(window.getComputedStyle(rules).fontSize))
           window.requestAnimationFrame(tick)
         }
@@ -1346,8 +1352,8 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       await hoverPane(opened.p)
       await opened.p.locator(FONT_BAR).waitFor({ state: 'visible' })
       await opened.p.evaluate((bar) => {
-        const plus = [...document.querySelectorAll(`${bar} button`)].find((button) => button.textContent.includes('f+'))
-        document.querySelector('.puzzle-rules').style.display = 'none'
+        const plus = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${bar} button`)]).find((button) => button.textContent.includes('f+'))
+        ;/** @type {HTMLElement} */ (document.querySelector('.puzzle-rules')).style.display = 'none'
         plus.click()
       }, FONT_BAR)
       assert.deepEqual(await savedSizing(opened.p), saved)

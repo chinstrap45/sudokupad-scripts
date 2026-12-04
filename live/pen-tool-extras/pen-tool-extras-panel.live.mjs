@@ -123,7 +123,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true }))
       el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true }))
       // The tap drew the button again, and the click goes to the one now there.
-      document.querySelector('.pen-tool-extras-mode').click()
+      ;/** @type {HTMLElement} */ (document.querySelector('.pen-tool-extras-mode')).click()
     })
     assert.equal(await modeButton().getAttribute('title'), 'Center only')
     assert.equal(await saved(LINE_MODE_KEY), 'centeronly')

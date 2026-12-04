@@ -172,7 +172,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
       await choose(p, 'tint')
       await p.locator(FRAME_OFF).click()
       // The picked button keeps the keyboard focus through the redraw.
-      assert.equal(await p.evaluate(() => document.activeElement?.dataset.value), 'off')
+      assert.equal(await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.dataset.value), 'off')
     })
     assert.equal(await savedValue(p, OUTLINE_KEY), 'thin')
     assert.equal(await savedValue(p, BOX_KEY), 'tint')
@@ -209,7 +209,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
       await textAnywhere.reload(other.p)
       await pickTextAnywhere(other.p)
       // An invalid paste reads as the fallbacks, Page and off, which keep no key.
-      for (const [text, box, frame, savedBox, savedFrame] of [[JSON.stringify(copied), 'yellow', true, 'yellow', true], [JSON.stringify({ [BOX_KEY]: 'plaid', [FRAME_KEY]: 'yes' }), 'page', false, null, null]]) {
+      for (const [text, box, frame, savedBox, savedFrame] of /** @type {[text: string, box: string, frame: boolean, savedBox: string | null, savedFrame: boolean | null][]} */ ([[JSON.stringify(copied), 'yellow', true, 'yellow', true], [JSON.stringify({ [BOX_KEY]: 'plaid', [FRAME_KEY]: 'yes' }), 'page', false, null, null]])) {
         await other.p.evaluate((t) => navigator.clipboard.writeText(t), text)
         await other.p.click(SETTINGS_BUTTON)
         await actButton(other.p, 'paste-settings').click()

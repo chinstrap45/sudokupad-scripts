@@ -16,7 +16,7 @@ import { settle } from './settle.mjs'
 
 // The entry is the settings dialog's last, near the window's bottom: in a window this low that is over the board, also where a script makes the board smaller.
 const VIEWPORT = { width: 1200, height: 800 }
-const EMPTY = [8, 0]
+const EMPTY = /** @type {[number, number]} */ ([8, 0])
 const DIGIT = '4'
 const TYPED = '7'
 // SudokuPad's long press fires 500 ms after the press it saw; nothing shows that it will not, so a check that the board stayed put waits past that.

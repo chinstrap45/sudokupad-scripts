@@ -13,6 +13,8 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 export const issueTrailer = (command, file) => `Filed by \`${command}\` (\`${file}\`).\n\n## Blocked by\n\n- None — can start immediately.`
 
 // `mergeStderr` also captures stderr into the output (a crash before any verdict prints only there); `timeout` kills a child still running after that many ms.
+/** @typedef {{ env?: NodeJS.ProcessEnv, input?: string, mergeStderr?: boolean, timeout?: number }} RunOptions */
+/** @type {(command: string, args: string[], options?: RunOptions) => Promise<{ ok: boolean, output: string }>} */
 export const run = (command, args, { env = process.env, input, mergeStderr = false, timeout } = {}) => new Promise((resolve, reject) => {
   const child = spawn(command, args, { cwd: ROOT, env, timeout, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', mergeStderr ? 'pipe' : 'inherit'] })
   let output = ''
@@ -24,6 +26,10 @@ export const run = (command, args, { env = process.env, input, mergeStderr = fal
 })
 
 // `comment`, with `once`: the text to comment on the open issue that has the title, instead of doing nothing.
+/**
+ * @param {{ title: string, body: string, once?: boolean, comment?: string }} issue
+ * @param {(command: string, args: string[], options?: RunOptions) => Promise<{ ok: boolean, output?: string }>} [runGh]
+ */
 export async function fileIssue ({ title, body, once, comment }, runGh = run) {
   if (once) {
     const list = await runGh('gh', ['issue', 'list', '--repo', REPO, '--state', 'open', '--limit', '200', '--json', 'number,title', '--jq', '.[] | "\\(.number)\t\\(.title)"'])

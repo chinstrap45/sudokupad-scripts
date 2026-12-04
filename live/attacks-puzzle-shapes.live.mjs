@@ -112,11 +112,11 @@ describe('attacks on puzzle shapes with every script installed', { concurrency: 
   }
 
   const shape = (id, rows, cols, boxRows, boxCols, givens) => puzzleData({ id, rows, cols, boxRows, boxCols, givens, metadata: { title: id, rules: RULES } })
-  const SHAPES = [
+  const SHAPES = /** @type {[name: string, data: ReturnType<typeof puzzleData>, digits: Parameters<typeof colorsByDigit>[0]][]} */ ([
     ['4x4', shape('attack-4x4', 4, 4, 2, 2, [[0, 0, 1], [3, 3, 3], [2, 1, 2], [1, 2, 4]]), { odd: [[0, 0], [3, 3]], even: [[2, 1], [1, 2]], enter: [3, 0], digit: '1' }],
     ['16x16', shape('attack-16x16', 16, 16, 4, 4, [[0, 0, 1], [5, 5, 3], [2, 3, 2], [6, 6, 4], [9, 9, 12], [15, 15, 16]]), { odd: [[0, 0], [5, 5]], even: [[2, 3], [6, 6]], enter: [7, 7], digit: '1' }],
     ['rectangular 6 by 8', shape('attack-rect', 6, 8, 2, 4, [[0, 0, 1], [3, 5, 3], [1, 2, 2], [5, 7, 4]]), { odd: [[0, 0], [3, 5]], even: [[1, 2], [5, 7]], enter: [4, 1], digit: '1' }]
-  ]
+  ])
   const THE_SHAPES = 'pen marks, Text Anywhere snapping, Color by Digit groups and the rules fit'
 
   for (const [name, data, digits] of SHAPES) {

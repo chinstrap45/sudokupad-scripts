@@ -17,7 +17,7 @@ const CRASH = 'crash signal after "reload": page error or console error: TypeErr
 const fakeGh = () => {
   const open = []
   const calls = []
-  const runGh = async (cmd, args, { input } = {}) => {
+  const runGh = async (cmd, args, /** @type {{ input?: string }} */ { input } = {}) => {
     calls.push({ verb: args.slice(0, 2).join(' '), args, input })
     if (args[1] === 'list') return { ok: true, output: open.map((i) => `${i.number}\t${i.title}`).join('\n') }
     if (args[1] === 'create') { open.push({ number: open.length + 1, title: args[args.indexOf('--title') + 1] }); return { ok: true, output: '' } }
@@ -164,7 +164,7 @@ describe('a night with several failures', () => {
 })
 
 // Hunts that run at once: `outputs[k]` is what the k-th run started prints. Every run yields once before it returns, so the hunts are all in flight when the first one ends. The first run to end uses `usedMinutes` of the night (all of it by default).
-const concurrent = (gh, hunts, outputs, { ok = false, print = () => {}, usedMinutes = FUZZ_MINUTES } = {}) => {
+const concurrent = (gh, hunts, outputs, /** @type {{ ok?: boolean, print?: (line: string) => unknown, usedMinutes?: number }} */ { ok = false, print = () => {}, usedMinutes = FUZZ_MINUTES } = {}) => {
   const runs = []
   let clock = 0
   let seed = 0

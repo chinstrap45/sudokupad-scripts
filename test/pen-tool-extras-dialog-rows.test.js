@@ -13,7 +13,7 @@ test('every Pen Tool Extras step names a requirement, the dialog draws each slid
   // The dialog's slider rows come from the table: each slider's own label is drawn in its row, and a label changed in the table is
   // the label drawn.
   const { SETTINGS, renderEditor } = extras
-  const state = { colors: extras.SUDOKUPAD_PEN_COLORS, preset: 'sudokupad', presets: ['sudokupad'], missing: [], ...extras.settingDefaults(), off: [] }
+  const state = /** @type {Parameters<typeof renderEditor>[0]} */ (/** @type {unknown} */ ({ colors: extras.SUDOKUPAD_PEN_COLORS, preset: 'sudokupad', presets: ['sudokupad'], missing: [], ...extras.settingDefaults(), off: [] }))
   const html = renderEditor(state)
   const sliders = Object.keys(SETTINGS).filter((name) => SETTINGS[name].range)
   assert.deepEqual(sliders, ['thickness', 'opacity', 'dash', 'arrowSpacing', 'outlineWidth'])

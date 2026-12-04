@@ -73,12 +73,12 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
     it(`every control takes a click over ${MIN_TARGET} px each way or more`, async () => {
       const targets = await p.evaluate(() => [...document.querySelectorAll('.dialog :is(a, button, input, select, [tabindex], [data-role="handle"])')]
         .filter((el) => el.checkVisibility({ visibilityProperty: true }))
-        .map((control) => {
+        .map((/** @type {HTMLInputElement} */ control) => {
           const target = control.type === 'checkbox' ? control.labels[0] ?? control : control
           target.scrollIntoView({ block: 'nearest' })
           const { left, right, top, bottom, width, height } = target.getBoundingClientRect()
           const [x, y] = [(left + right) / 2, (top + bottom) / 2]
-          const missed = [[left + 1, y], [right - 1, y], [x, top + 1], [x, bottom - 1]].filter((point) => !target.contains(document.elementFromPoint(...point)))
+          const missed = [[left + 1, y], [right - 1, y], [x, top + 1], [x, bottom - 1]].filter((/** @type {[number, number]} */ point) => !target.contains(document.elementFromPoint(...point)))
           return { what: control.outerHTML.slice(0, 120), width, height, missed: missed.length }
         }))
       assert.equal(targets.length > 5, true)
@@ -90,7 +90,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
       // Counted, not read off the box: Color by Digit refuses to untick the last of Cell and Digit, and a press on the label is the box's once only.
       await p.evaluate(() => {
         window.__ticked = []
-        document.addEventListener('click', ({ target }) => { if (target.type === 'checkbox') window.__ticked.push([...document.querySelectorAll('.dialog input[type=checkbox]')].indexOf(target)) }, true)
+        document.addEventListener('click', (/** @type {{ target: any }} */ { target }) => { if (target.type === 'checkbox') window.__ticked.push([...document.querySelectorAll('.dialog input[type=checkbox]')].indexOf(target)) }, true)
       })
       for (let i = 0; i < await boxes.count(); i++) {
         const label = boxes.nth(i).locator('xpath=ancestor::label')
@@ -130,7 +130,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
           const boxOf = (node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect() }
           const found = {}
           while (walker.nextNode()) {
-            const { data, parentElement } = walker.currentNode
+            const { data, parentElement } = /** @type {Text} */ (walker.currentNode)
             if (data === name) found.label ??= boxOf(walker.currentNode)
             else if (parentElement.tagName === 'SMALL' && data.startsWith(text)) found.hint ??= boxOf(walker.currentNode)
           }

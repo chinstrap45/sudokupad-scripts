@@ -26,7 +26,7 @@ if (require.main === module) {
   }
   const child = spawn(process.execPath, args, { stdio: 'inherit' })
   // Not spawnSync: a signal sent to this wrapper (a timeout, a Ctrl-C to the group aside) must reach `node --test`, which stops its test processes.
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal))
+  for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM', 'SIGHUP'])) process.on(signal, () => child.kill(signal))
   child.on('error', (e) => {
     console.error(`node-test.js: ${e.message}`)
     process.exit(2)

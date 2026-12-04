@@ -1,6 +1,7 @@
 'use strict'
-// The type check of `npm run lint`: tsc over lib/, types/ and each published script. It reads a copy of the tree in which every copied lib
-// block is blank, so a block is checked once, in lib/, and a script's names from it resolve to lib/'s own.
+// The type check of `npm run lint`: tsc twice, over lib/, types/ and each published script (tsconfig.json), then with Node's types over
+// live/ and test/ too (tsconfig.tools.json). It reads a copy of the tree in which every copied lib block is blank, so a block is checked
+// once, in lib/, and a script's names from it resolve to lib/'s own.
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -12,11 +13,17 @@ const TSC = path.join(path.dirname(require.resolve('typescript/package.json')), 
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-scripts-'))
 try {
-  for (const name of ['tsconfig.json', 'lib', 'types']) fs.cpSync(path.join(__dirname, name), path.join(dir, name), { recursive: true })
+  const rootFiles = fs.readdirSync(__dirname).filter((name) => /\.[cm]?js$/.test(name) && !name.endsWith('.user.js'))
+  for (const name of ['tsconfig.json', 'tsconfig.tools.json', 'package.json', 'package-lock.json', 'lib', 'types', 'live', 'test', ...rootFiles]) {
+    fs.cpSync(path.join(__dirname, name), path.join(dir, name), { recursive: true })
+  }
+  fs.symlinkSync(path.join(__dirname, 'node_modules'), path.join(dir, 'node_modules'))
   for (const file of publishedScriptFiles()) fs.writeFileSync(path.join(dir, file), blankLibBlocks(fs.readFileSync(path.join(__dirname, file), 'utf8')))
-  const { status, error } = spawnSync(process.execPath, [TSC, '-p', 'tsconfig.json'], { cwd: dir, stdio: 'inherit' })
-  if (error) throw error
-  process.exitCode = status ?? 1
+  for (const project of ['tsconfig.json', 'tsconfig.tools.json']) {
+    const { status, error } = spawnSync(process.execPath, [TSC, '-p', project], { cwd: dir, stdio: 'inherit' })
+    if (error) throw error
+    if (status !== 0) process.exitCode = status ?? 1
+  }
 } finally {
   fs.rmSync(dir, { recursive: true, force: true })
 }

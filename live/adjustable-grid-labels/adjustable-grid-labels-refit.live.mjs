@@ -13,7 +13,7 @@ const browser = useBrowser()
 
 const extents = (p) => p.evaluate((groupId) => {
   const svg = Framework.app.svgRenderer.getElem()
-  const box = document.getElementById(groupId).getBBox()
+  const box = /** @type {SVGGraphicsElement} */ (/** @type {Element} */ (document.getElementById(groupId))).getBBox()
   const view = svg.viewBox.baseVal
   return {
     inside: box.x >= view.x && box.y >= view.y && box.x + box.width <= view.x + view.width && box.y + box.height <= view.y + view.height,

@@ -7,7 +7,9 @@ const PAGE = [1200, 900]
 const WIDE = { size: [697, 191], reach: 0, at: [759, 483] }
 const MIDDLE = [427, 544]
 
+/** @type {(c: number[], size: number[], points: number[][], reach?: number) => boolean} */
 const clears = (c, [w, h], points, reach = 0) => points.every(([bx, by]) => Math.abs(c[0] - bx) >= w / 2 + reach || Math.abs(c[1] - by) >= h / 2 + reach)
+/** @type {(centre: number[], size: number[]) => boolean} */
 const wholeOnPage = ([cx, cy], [w, h]) => cx - w / 2 >= 0 && cy - h / 2 >= 0 && cx + w / 2 <= PAGE[0] && cy + h / 2 <= PAGE[1]
 
 describe('noteDrop', () => {

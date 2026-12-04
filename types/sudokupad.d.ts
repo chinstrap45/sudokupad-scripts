@@ -23,7 +23,8 @@ interface SudokuPadApp {
   xyToRCExact: any
 }
 
-declare const Framework: {
+// An interface so the tools project (types/tools/) can add the members only live/ and test/ reach.
+interface SudokuPadFramework {
   LocalDataPrefix: any
   addControlButton: any
   addGroup: any
@@ -44,6 +45,8 @@ declare const Framework: {
   settingsInitialized: any
   showDialog: any
 }
+
+declare const Framework: SudokuPadFramework
 
 // SudokuPad's pen and letter tools, which pen-tool-extras and ui-tweaks reach.
 declare const ToolPen: { tool: any }

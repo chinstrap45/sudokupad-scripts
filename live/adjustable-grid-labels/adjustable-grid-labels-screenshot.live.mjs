@@ -25,7 +25,7 @@ const displays = (p) => p.evaluate(async ([ids]) => {
 }, [[GROUP_ID, FRAME_ID]])
 
 describe('Adjustable Grid Labels in SudokuPad\'s screenshot', { concurrency: false }, () => {
-  for (const [name, files, frame] of [['a normal page', [FILE], false], ['Dark Page', [FILE, 'dark-page.user.js'], true]]) {
+  for (const [name, files, frame] of /** @type {[name: string, files: string[], frame: boolean][]} */ ([['a normal page', [FILE], false], ['Dark Page', [FILE, 'dark-page.user.js'], true]])) {
     it(`on ${name} the copy hides the labels${frame ? ' and the frame' : ''} and the page keeps them`, async () => {
       const { context, p, errors } = await openWith(browser(), files)
       try {

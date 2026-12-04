@@ -9,6 +9,7 @@ export const MAX_WAIT_MS = 15 * 60 * 1000
 export const POLL_MS = 15 * 1000
 
 // `onBusy(load)` is called once, when the first reading is not under LOAD_LIMIT.
+/** @param {{ load?: () => number, sleep?: (ms: number) => unknown, now?: () => number, onBusy?: (load: number) => unknown }} [deps] */
 export async function waitForLoad ({
   load = () => loadavg()[0],
   sleep = delay,
@@ -27,6 +28,7 @@ export async function waitForLoad ({
   return { waitedMs: now() - start, load: current, ranAnyway: false }
 }
 
+/** @type {(waited: { waitedMs: number, load: number, ranAnyway: boolean }) => string} */
 export const loadNote = ({ waitedMs, load, ranAnyway }) => {
   const minutes = (waitedMs / 60000).toFixed(1)
   return ranAnyway

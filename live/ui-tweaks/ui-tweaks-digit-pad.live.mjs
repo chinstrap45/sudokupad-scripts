@@ -165,7 +165,7 @@ describe('SudokuPad\'s own pen tool at Largest, with UI Tweaks alone', { concurr
       const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom } }
       return {
         mode: box(document.querySelector('.penlinemode')),
-        pens: [...document.querySelectorAll('.controls-input button.digit')].filter((b) => b.dataset.value !== '0' && b.getClientRects().length > 0).map(box)
+        pens: /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.controls-input button.digit')]).filter((b) => b.dataset.value !== '0' && b.getClientRects().length > 0).map(box)
       }
     }))
     assert.equal(found.pens.length > 0, true, 'the pen buttons are on the page')

@@ -48,7 +48,7 @@ async function tabTo (p, role) {
 for (const script of SETTINGS_SCRIPTS) {
   const { file, entry, editor, open } = script
   describe(`${entry}'s dialog from the keyboard`, { concurrency: false }, () => {
-    let context, p, errors, cell
+    let context, p, errors, /** @type {[number, number]} */ cell
     before(async () => {
       ({ context, p, errors } = await openWith(browser(), [file]))
       cell = await emptyCell(p)
@@ -77,7 +77,7 @@ for (const script of SETTINGS_SCRIPTS) {
     it('Tab and Shift+Tab go round every control and never reach the page behind', async () => {
       await open(p)
       const forward = await walk(p, 'Tab')
-      const roles = await p.evaluate((at) => at.map((i) => document.querySelectorAll('.dialog *')[i].dataset.role), forward)
+      const roles = await p.evaluate((at) => at.map((i) => /** @type {HTMLElement} */ (document.querySelectorAll('.dialog *')[i]).dataset.role), forward)
       assert.deepEqual(roles.filter((role) => ['save', 'cancel', 'restore'].includes(role)), ['save', 'cancel', 'restore'])
       await p.keyboard.press('Escape')
       await p.locator('.dialog').waitFor({ state: 'detached' })
@@ -163,7 +163,7 @@ for (const script of SETTINGS_SCRIPTS) {
       const before = await puzzle(p)
       await p.evaluate(() => {
         window.__clicks = []
-        document.addEventListener('click', (event) => window.__clicks.push(event.target.dataset.role), true)
+        document.addEventListener('click', (event) => window.__clicks.push(/** @type {HTMLElement} */ (event.target).dataset.role), true)
       })
       for (const role of ['restore', 'cancel']) {
         await tabTo(p, role)

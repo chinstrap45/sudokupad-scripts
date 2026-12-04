@@ -44,6 +44,20 @@ describe('the type check in npm run lint (#1408)', () => {
   })
 })
 
+describe('the type check over live/ and test/ (#1410)', () => {
+  for (const [file, planted] of [
+    // Imported where it is used: StandardJS refuses an `import` line below a module's body.
+    ['live/settle.mjs', "\n;(await import('node:path')).join(1)\n"],
+    ['test/unit-start.js', "\nrequire('node:path').join(1)\n"]
+  ]) {
+    it(`fails on a planted wrong argument to a Node call in ${file}`, () => {
+      const { status, output } = lintCopy(file, (text) => text + planted)
+      assert.notEqual(status, 0, output)
+      assert.match(output, new RegExp(`^${file.replaceAll('.', '\\.')}\\(\\d+,\\d+\\): error TS2345`, 'm'))
+    })
+  }
+})
+
 describe('the type check over the userscripts (#1409)', () => {
   it('fails on a planted wrong argument in a script, naming the script and its line', () => {
     let line

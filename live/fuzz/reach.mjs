@@ -112,7 +112,7 @@ export function reachFor (p, { layer, notes }) {
   }
 
   // Moves the pointer onto the target, until `shows` shows when it is given; false when the target is not on the page or nothing of it can be pointed at, a note over it most likely (#1187).
-  const hover = async (target, { shows } = {}) => shows
+  const hover = async (target, /** @type {{ shows?: string }} */ { shows } = {}) => shows
     ? actUntil(target, async () => {}, { shows, finalMs: HOVER_SHOWS_MS, press: false })
     : await pointAt(target) !== null
 
@@ -132,7 +132,7 @@ export function reachFor (p, { layer, notes }) {
 
     // A real press, which waits for nothing about the target's state: a button that cannot be pressed now (Undo with nothing to undo) is pressed like a user presses it, and nothing happens.
     // A target that is not there is a crash: a script lost its control. With `shows`, the press is made until that shows.
-    async press (target, { shows } = {}) {
+    async press (target, /** @type {{ shows?: string }} */ { shows } = {}) {
       await found(target).waitFor({ state: 'attached', timeout: ATTACHED_MS })
       const click = (at) => p.mouse.click(...at)
       let pressed

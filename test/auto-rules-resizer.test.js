@@ -38,12 +38,14 @@ test('rulesRoom: zero for a container that ends above the rules\' top', () => {
 })
 
 test('rulesContainer: the nearest ancestor that clips or scrolls, else the parent', () => {
-  const node = (tagName, overflowY, parentElement) => ({ tagName, overflowY, parentElement })
+  /** @type {(tagName: string, overflowY: string, parentElement: HTMLElement | null) => HTMLElement} */
+  const node = (tagName, overflowY, parentElement) => /** @type {HTMLElement} */ (/** @type {unknown} */ ({ tagName, overflowY, parentElement }))
   const body = node('BODY', 'visible', null)
   const scroller = node('DIV', 'auto', body)
   const plain = node('DIV', 'visible', scroller)
   const rules = node('DIV', 'visible', plain)
-  const style = (el) => ({ overflowY: el.overflowY })
+  /** @type {Parameters<typeof rulesContainer>[1]} */
+  const style = (el) => /** @type {CSSStyleDeclaration} */ ({ overflowY: /** @type {HTMLElement & { overflowY: string }} */ (el).overflowY })
   assert.equal(rulesContainer(rules, style), scroller)
   const loose = node('DIV', 'visible', node('DIV', 'visible', body))
   assert.equal(rulesContainer(loose, style), loose.parentElement, 'no clipping ancestor: the direct parent')
@@ -122,10 +124,10 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
     style: { translate: '' },
     getBoundingClientRect: () => ({ top: 240 + moved(), right: 1000 + movedX() + Math.max(width() * scale, buttonsPx), bottom: VIEWPORT.height - pageSpare + (height() - ownHeight) * scale + moved() })
   }
-  const fit = (opts = {}) => fitRulesPane({
+  const fit = (opts = {}) => fitRulesPane(/** @type {Parameters<typeof fitRulesPane>[0]} */ (/** @type {unknown} */ ({
     rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), ...opts
-  })
-  return { rules, container, controls, fit, height }
+  })))
+  return /** @type {{ rules: HTMLElement, container: typeof container, controls: HTMLElement, fit: typeof fit, height: typeof height }} */ (/** @type {unknown} */ ({ rules, container, controls, fit, height }))
 }
 
 test('fitRulesPane: rules that fit at SudokuPad\'s width keep that width and take a larger font, and a second fit changes nothing', () => {
@@ -295,6 +297,7 @@ test('limitFromBox: blank is no limit, a whole number at or above the floor is t
   assert.equal(limitFromBox('700', MAX_HEIGHT), 700)
   assert.equal(limitFromBox(String(MAX_HEIGHT.floor), MAX_HEIGHT), MAX_HEIGHT.floor, 'the floor itself is allowed')
   assert.equal(limitFromBox(String(MAX_WIDTH.floor), MAX_WIDTH), MAX_WIDTH.floor)
+  /** @type {Array<[string, typeof MAX_HEIGHT, RegExp]>} */
   const refused = [
     ['10', MAX_HEIGHT, /Max auto height must be a whole number of pixels, 112 or more/],
     [String(MAX_HEIGHT.floor - 1), MAX_HEIGHT, /112 or more/],
@@ -657,7 +660,7 @@ test('stepSizing: a capped step saves what the fit applied; a fit that bails sav
   assert.equal(loadSizing(store, 'p').fontOffsetPx, 0.5)
   assert.equal(capped.wanted.fontOffsetPx, 0.5)
   const writes = store.writes.length
-  for (const [part, change] of [['fontOffsetPx', (px) => px + 1], ['box', (box) => ({ ...box, w: 30 })]]) {
+  for (const [part, change] of /** @type {Array<[Parameters<typeof stepSizing>[2], (applied: any) => unknown]>} */ ([['fontOffsetPx', (px) => px + 1], ['box', (box) => ({ ...box, w: 30 })]])) {
     const bailed = session()
     stepSizing(store, bailed, part, change, () => null)
     assert.equal(store.writes.length, writes, `a bailed ${part} step wrote nothing`)
@@ -741,6 +744,7 @@ test('saveSizing and loadSizing: a font offset stopped at the floor or cap, a fr
 
 test('loadSizing: an unreadable saved sizing is kept aside and the puzzle starts at the default', () => {
   const box = { w: 10, h: 0, x: 0, y: 0 }
+  /** @type {Array<[string, unknown]>} */
   const unreadable = [
     ['an offset that is no number', { nudgePx: '1', box }],
     ['an offset that is null', { nudgePx: null, box }],
@@ -777,13 +781,14 @@ test('makeTrailing: runs once, the given time after the last call', () => {
   assert.equal(runs, 1)
 })
 
+/** @returns {HTMLElement & PageWindow & { fire: (type: string, x?: number, y?: number, extra?: object) => void }} */
 function fakeTarget () {
   const listeners = {}
-  return {
+  return /** @type {ReturnType<typeof fakeTarget>} */ (/** @type {unknown} */ ({
     addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn) },
     removeEventListener: (type, fn) => { listeners[type] = (listeners[type] || []).filter((f) => f !== fn) },
     fire: (type, x, y, extra = {}) => { for (const fn of [...(listeners[type] || [])]) fn({ type, clientX: x, clientY: y, preventDefault () {}, stopPropagation () {}, ...extra }) }
-  }
+  }))
 }
 
 test('watchCornerDrag: follows move and release on the window, so a fast drag past the corner holds', () => {
@@ -839,12 +844,13 @@ test('Auto Rules Resizer declares each SudokuPad internal it calls, and a comple
 })
 
 test('without one internal, only the features that need it are lacking: getApp holds off the fit and the refit', () => {
+  /** @type {Array<[string, (r: ReturnType<typeof completeSudokuPad>) => void, string[]]>} */
   const removals = [
     ['Framework.app.puzzle', (r) => { delete r.Framework.app.puzzle }, ['fit']],
     ['Framework.app.resize', (r) => { delete r.Framework.app.resize }, ['refit']],
-    ...['addSetting', 'showDialog', 'closeDialog'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
+    ...['addSetting', 'showDialog', 'closeDialog'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['sizing', 'savedMaxSize']],
-    ...['setData', 'removeData'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['sizing', 'settings']])
+    ...['setData', 'removeData'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['sizing', 'settings']])
   ]
   for (const [internal, remove, feature] of removals) {
     const roots = completeSudokuPad()
@@ -981,11 +987,11 @@ test('adoptSizings: more than 50 adopted sizings are trimmed to 50 by the next s
   assert.equal(Object.keys(saved).filter((k) => k.startsWith(SIZING_KEY_PREFIX)).length, 50)
 })
 
-for (const [name, saved, act, after] of [
+for (const [name, saved, act, after] of /** @type {Array<[string, boolean, (store: ReturnType<typeof fakeStore>) => unknown, boolean]>} */ ([
   ['a save', false, (store) => saveSizing(store, 'puzzle-a', sized), true],
   ['openSizing', true, (store) => openSizing(store, 'puzzle-a'), true],
   ['a reset to the default', true, (store) => saveSizing(store, 'puzzle-a', noSizing()), false]
-]) {
+])) {
   test(`${name} with a malformed index keeps it aside and goes on`, () => {
     for (const bad of ['x', [1, 2], { v: 0, data: 'x' }]) {
       const data = { [SIZING_INDEX_KEY]: bad }

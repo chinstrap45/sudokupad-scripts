@@ -37,7 +37,7 @@ test('Color by Digit\'s modes: the press, labels, starting mode, copy and paste 
 
   // Leaving cell coloring takes every group color off and keeps a hand color in no group, with the same SudokuPad actions
   // whether Multi-color is on or off.
-  const cells = [{ value: '3', colours: ['1', '9'] }, { colours: ['2'] }, { colours: ['9'] }]
+  const cells = /** @type {Parameters<typeof byDigit.planClear>[0]} */ (/** @type {unknown} */ ([{ value: '3', colours: ['1', '9'] }, { colours: ['2'] }, { colours: ['9'] }]))
   const ops = byDigit.planClear(cells, byDigit.groupKeys(ODD_EVEN))
   assert.deepEqual(ops, [{ action: 'remove', key: '1', indices: [0] }, { action: 'remove', key: '2', indices: [1] }])
   assert.deepEqual(byDigit.colorSteps(cells, ops), [{ type: 'clear', arg: 'colour', indices: [0, 1] }, { type: 'colour', arg: '9', indices: [0] }])

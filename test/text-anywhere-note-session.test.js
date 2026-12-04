@@ -19,6 +19,7 @@ const oldStroke = { kind: 'stroke', color: 1, width: 6, opacity: 100, points: [[
 const puzzles = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`)
 
 test('notes saved through the guarded store load back for their puzzle, and an old stroke rides aside, never drawn, and is saved back as it was', () => {
+  /** @type {Record<string, any>} */
   const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [note, oldStroke] }
   const { session, reports } = sessionOn(saved)
   assert.deepEqual(session.load('p1'), [note])

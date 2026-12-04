@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.106
+// @version      1.32.107
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.106'
+  const VERSION = '1.32.107'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1384,8 +1384,8 @@
   /**
    * @param {string} key
    * @param {SliderRange & { fallback: number }} range
-   * @param {() => void} effect
-   * @param {DialogRow} dialog
+   * @param {() => void} [effect]
+   * @param {DialogRow} [dialog]
    */
   function slider (key, range, effect, dialog) {
     return { key, fallback: range.fallback, read: (data) => savedSliderValue(range, data), effect, range, dialog }
@@ -1393,8 +1393,8 @@
 
   /**
    * @param {string} key
-   * @param {() => void} effect
-   * @param {DialogRow} dialog
+   * @param {() => void} [effect]
+   * @param {DialogRow} [dialog]
    */
   function flag (key, effect, dialog) {
     return { key, fallback: true, read: savedBoolean, effect, dialog }
@@ -1403,8 +1403,8 @@
   /**
    * @param {string} key
    * @param {string[]} names
-   * @param {() => void} effect
-   * @param {DialogRow} dialog
+   * @param {() => void} [effect]
+   * @param {DialogRow} [dialog]
    * @param {{ normalize?: (data: any) => Record<string, boolean>, legacyNames?: string[] }} [options]
    */
   function flags (key, names, effect, dialog, { normalize = (data) => decodeFlags(names, data), legacyNames = [] } = {}) {

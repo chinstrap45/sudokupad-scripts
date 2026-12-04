@@ -55,9 +55,9 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   const givensColored = () => givensColoredOn(p)
   const label = () => labelOn(p)
 
-  const circles = () => read((sel) => [...document.querySelectorAll(sel + ' circle')].map((c) => {
+  const circles = () => read((sel) => /** @type {SVGCircleElement[]} */ ([...document.querySelectorAll(sel + ' circle')]).map((c) => {
     const centre = new window.DOMPoint(Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))).matrixTransform(c.getScreenCTM())
-    return { cx: centre.x, cy: centre.y, r: Number(c.getAttribute('r')), shown: window.getComputedStyle(c.parentNode).display !== 'none' }
+    return { cx: centre.x, cy: centre.y, r: Number(c.getAttribute('r')), shown: window.getComputedStyle(/** @type {Element} */ (c.parentNode)).display !== 'none' }
   }), CIRCLES)
   const shownCircles = async () => (await circles()).filter((c) => c.shown).length
   const extraCircles = () => read(([circles, conflicting]) => document.querySelectorAll(circles + ' circle').length - document.querySelectorAll(conflicting).length, [CIRCLES, Object.values(CONFLICTING).join(',')])
@@ -189,11 +189,11 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
     // A write of the value already there counts.
     const watchWrites = () => read(([circles]) => {
       window.__keptWrites = 0
-      const watcher = new window.MutationObserver((records) => { window.__keptWrites += records.filter((r) => r.target.hasAttribute('data-kept')).length })
+      const watcher = new window.MutationObserver((records) => { window.__keptWrites += records.filter((r) => /** @type {Element} */ (r.target).hasAttribute('data-kept')).length })
       watcher.observe(document.querySelector(circles), { subtree: true, attributes: true })
       window.__keptWatcher = watcher
     }, [CIRCLES])
-    const writes = () => read(() => { window.__keptWrites += window.__keptWatcher.takeRecords().filter((r) => r.target.hasAttribute('data-kept')).length; return window.__keptWrites })
+    const writes = () => read(() => { window.__keptWrites += window.__keptWatcher.takeRecords().filter((r) => /** @type {Element} */ (r.target).hasAttribute('data-kept')).length; return window.__keptWrites })
     const base = await tagDrawn()
     let entered = 0
     try {
@@ -248,7 +248,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   it('a circle takes no pointer events: a click at its edge reaches the board', async () => {
     // The circle's right edge, where no digit sits on top of it.
     const hit = await read(([circles]) => {
-      const circle = document.querySelector(circles + ' circle')
+      const circle = /** @type {SVGCircleElement} */ (document.querySelector(circles + ' circle'))
       const edge = new window.DOMPoint(Number(circle.getAttribute('cx')) + 0.9 * Number(circle.getAttribute('r')), Number(circle.getAttribute('cy')))
       const pt = edge.matrixTransform(circle.getScreenCTM())
       const el = document.elementFromPoint(pt.x, pt.y)

@@ -17,7 +17,7 @@ const THICKNESS_LIMITS = { min: 1, max: 16 }
 const OPACITY_LIMITS = { min: 20, max: 100 }
 const DIALOG_THICKNESS = `${EXTRAS_EDITOR} input[data-setting="thickness"]`
 // The pen tool's three pages of nine colors, and the columns a line on each page takes in a row of its own.
-const PAGES = [[PAGE_ONE, 0], [PAGE_TWO, 3], [PAGE_THREE, 6]]
+const PAGES = /** @type {[values: string, col: number][]} */ ([[PAGE_ONE, 0], [PAGE_TWO, 3], [PAGE_THREE, 6]])
 // The cell mark values in cycle order: circle, cross, dot, then empty.
 const CELL_CYCLE = ['5', '6', 'z']
 const CELL = [4, 4]
@@ -139,7 +139,7 @@ describe('attacks on Pen Tool Extras', { concurrency: false }, () => {
   it('attack 39: Thickness and Opacity at their limits, with marks and lines drawn at each', async () => {
     const strokeWidths = async () => (await read(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((g) => { const st = window.getComputedStyle(g); return { strokeWidth: st.strokeWidth, transform: st.transform } }))).map(extras.drawnWidth)
     const widest = {}
-    for (const [name, thickness, opacity] of [['min', THICKNESS_LIMITS.min, OPACITY_LIMITS.min], ['max', THICKNESS_LIMITS.max, OPACITY_LIMITS.max]]) {
+    for (const [name, thickness, opacity] of /** @type {[name: string, thickness: number, opacity: number][]} */ ([['min', THICKNESS_LIMITS.min, OPACITY_LIMITS.min], ['max', THICKNESS_LIMITS.max, OPACITY_LIMITS.max]])) {
       if (name === 'max') await undoAll(p)
       await goToPenPage(p, PAGE_ONE)
       await p.locator('.tool-pen button[data-key="2"]').click()

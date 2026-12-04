@@ -470,8 +470,8 @@ describe('the menu\'s ticks with a separate digit profile, injected after Start 
 })
 
 // What the focused element is: the button, its arrow, or a menu item as `tick cell`, `pick cells 0` or `edit`.
-const focusOn = (p) => p.evaluate(([button, arrow, menu]) => {
-  const el = document.activeElement
+const focusOn = (p) => p.evaluate((/** @type {string[]} */ [button, arrow, menu]) => {
+  const el = /** @type {HTMLElement} */ (document.activeElement)
   if (el.matches(button)) return 'button'
   if (el.matches(arrow)) return 'arrow'
   if (!el.closest(menu)) return el.tagName
@@ -559,7 +559,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
   })
 
   it('a menu opened with the mouse takes no focus', async () => {
-    await p.evaluate(() => document.activeElement.blur())
+    await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur())
     await openMenuOn(p)
     assert.equal(await focusOn(p), 'BODY')
     await p.click(menuTick('digit'))

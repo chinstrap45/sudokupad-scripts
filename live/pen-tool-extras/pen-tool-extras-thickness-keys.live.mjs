@@ -32,7 +32,7 @@ describe('Pen Tool Extras\' + and - keys step Thickness', { concurrency: false }
     await setThickness(8)
     const undo = await undoDepth(p)
     let expected = 8
-    for (const [key, direction] of [['Shift+Equal', 1], ['Equal', 1], ['NumpadAdd', 1], ['Minus', -1], ['NumpadSubtract', -1]]) {
+    for (const [key, direction] of /** @type {[key: string, direction: number][]} */ ([['Shift+Equal', 1], ['Equal', 1], ['NumpadAdd', 1], ['Minus', -1], ['NumpadSubtract', -1]])) {
       await p.keyboard.press(key)
       expected += direction * RANGE.step
       await readUntil(slider, (v) => v === expected)

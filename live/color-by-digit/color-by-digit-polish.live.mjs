@@ -147,7 +147,7 @@ describe('the dialog', { concurrency: false }, () => {
   })
 
   it('C9: the arrow keys move the focus along the digit grid and 0 sits under 7', async () => {
-    const focused = () => p.evaluate(() => document.activeElement.dataset.digit)
+    const focused = () => p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.digit)
     await keyboardFocus(p, p.locator(DIGIT(7)))
     await p.keyboard.press('ArrowDown')
     assert.equal(await focused(), '0')
@@ -169,7 +169,7 @@ describe('the dialog', { concurrency: false }, () => {
     await p.keyboard.press('4')
     const painted = was === brush ? '' : brush
     assert.equal(await settle(async () => (await paintedKeys(p))['4'], painted), painted)
-    assert.equal(await p.evaluate(() => document.activeElement.dataset.digit), '4')
+    assert.equal(await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.digit), '4')
     await p.keyboard.press('4')
     const toggled = painted === brush ? '' : brush
     assert.equal(await settle(async () => (await paintedKeys(p))['4'], toggled), toggled)
@@ -328,7 +328,7 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
   it('both headings and their first rows share a top edge and a height', async () => {
     const tops = await p.evaluate((editor) => {
       const top = (el) => Math.round(el.getBoundingClientRect().top * 10) / 10
-      const [profiles, digits] = [...document.querySelectorAll(`${editor} .cbd-heading`)]
+      const [profiles, digits] = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${editor} .cbd-heading`)])
       return { headings: [top(profiles), top(digits)], heights: [profiles.offsetHeight, digits.offsetHeight], rows: [top(document.querySelector(`${editor} [data-role=profile-row]`)), top(document.querySelector(`${editor} [data-role=color-choice]`))] }
     }, EDITOR)
     assert.equal(tops.headings[0], tops.headings[1])
@@ -371,8 +371,8 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
 
   it('each grid is one Tab stop, and Tab reaches Cancel in a handful of presses', async () => {
     const stops = await p.evaluate((editor) => ({
-      swatches: [...document.querySelectorAll(`${editor} button[data-role=swatch]`)].filter((b) => b.tabIndex >= 0).length,
-      digits: [...document.querySelectorAll(`${editor} button[data-act=digit]`)].filter((b) => b.tabIndex >= 0).length
+      swatches: /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${editor} button[data-role=swatch]`)]).filter((b) => b.tabIndex >= 0).length,
+      digits: /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${editor} button[data-act=digit]`)]).filter((b) => b.tabIndex >= 0).length
     }), EDITOR)
     assert.deepEqual(stops, { swatches: 1, digits: 1 })
     await keyboardFocus(p, p.locator(`${EDITOR} input[data-role=mode-tick][data-box=on]`))
@@ -393,7 +393,7 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
     assert.equal(await activeSlot(p, SWATCHES), 1)
     await keyboardFocus(p, p.locator(DIGIT(7)))
     await p.keyboard.press('ArrowRight')
-    assert.equal(await p.evaluate((editor) => document.querySelector(`${editor} button[data-act=digit][tabindex="0"]`).dataset.digit, EDITOR), '8')
+    assert.equal(await p.evaluate((editor) => /** @type {HTMLElement} */ (document.querySelector(`${editor} button[data-act=digit][tabindex="0"]`)).dataset.digit, EDITOR), '8')
   })
 })
 
