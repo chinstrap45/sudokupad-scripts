@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.100
+// @version      1.32.101
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.100'
+  const VERSION = '1.32.101'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -73,8 +73,11 @@
   const PRIMARY_HELD = 1
   const SECONDARY_HELD = 2
 
-  // The settings dialog's one purple: the Save fill and the color pulldown's arrow. It is a shade lighter than SUDOKUPAD_PURPLE, which the focus rings keep.
+  // The settings dialog's one purple: the Save fill and a dropdown's arrow. It is a shade lighter than SUDOKUPAD_PURPLE, which the focus rings keep.
   const DIALOG_PURPLE = '#6b3fa0'
+
+  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
+  const MIN_TARGET_PX = 24
   /* eslint-enable no-unused-vars */
   // </lib:plain>
   // <lib:settings-table>
@@ -637,7 +640,7 @@
   // Generated from lib/settings-dialog.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // A script that copies in panel as well has a second `global` naming SUDOKUPAD_PURPLE, which the linter calls a redeclaration.
-  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, RELEASE_EVENTS, dropUntilPressEnds, claimPress */ // eslint-disable-line no-redeclare
+  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, MIN_TARGET_PX, RELEASE_EVENTS, dropUntilPressEnds, claimPress */ // eslint-disable-line no-redeclare
   const SETTINGS_SECTION = { name: 'chinstrapsscripts', label: "ChinStrap's Scripts" }
   const FALLBACK_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
@@ -653,6 +656,14 @@
   const STATUS_ERROR_COLOR = '#b3261e'
   // SudokuPad pads each text part of a dialog 0 16px, which sets the content column's edges.
   const CONTENT_INSET = '16px'
+  // Percent-encoded; its inner quotes are single, so the url("...") wrapper's double quotes hold it.
+  const DROPDOWN_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`
+  const FIELD_BORDER = '#b9b0c9'
+  const FIELD_FACE = `font-size: 1rem; color: ${DIALOG_BUTTON_INK}; border: 1px solid ${FIELD_BORDER}; border-radius: 6px;`
+  const CHECKBOX_PX = 18
+  const CHECKBOX_GAP_PX = 8
+  // A field under another starts where a checkbox's label does.
+  const FIELD_INDENT_PX = CHECKBOX_PX + CHECKBOX_GAP_PX
   // An inset layer darkens whatever fill the control has.
   const PRESS_LAYER = 'box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)'
   const STATUS_ATTRIBUTE = 'data-role="settings-status"'
@@ -828,11 +839,12 @@
     const row = `.${prefix}bottom-row`
     const look = `font-size: .8rem !important; font-weight: 400 !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
     return [
-      `${row} { display: flex; align-items: baseline; gap: 12px; margin-top: 10px; }`,
+      // Its links' click areas are taller than their text; the margins take that height back out of the dialog's.
+      `${row} { display: flex; align-items: baseline; gap: 12px; margin: -5px 0 -4px; }`,
       `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,
       `${row} ${ERROR_LOG_SELECTOR}[hidden] { display: none; }`,
-      `${row} a { ${look} }`,
-      `${row} button { ${BARE_BUTTON} padding: 2px 0 !important; ${look} }`,
+      `${row} a { ${look} line-height: ${MIN_TARGET_PX}px; }`,
+      `${row} button { ${BARE_BUTTON} padding: 0 !important; line-height: ${MIN_TARGET_PX}px !important; ${look} }`,
       `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join('\n')
   }
@@ -955,6 +967,22 @@
     ].join('\n')
   }
 
+  // The fields of every script's dialog. A checkbox goes inside its label, which is its click area, and a `small` is the line that explains a label.
+  // SudokuPad styles a dialog's labels by tag, which the body's id outranks. The `:where` parts count for nothing, so a script's own class rule under the same id wins.
+  function dialogFieldsCss (bodyId) {
+    const at = (selector) => `#${bodyId} ${selector}`
+    return [
+      `${at('label')} { margin: 0; }`,
+      `${at('label:where(:has(> input[type=checkbox]))')} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
+      `${at('input:where([type=checkbox])')} { flex: none; width: ${CHECKBOX_PX}px; height: ${CHECKBOX_PX}px; margin: 1px 0 0; cursor: pointer; }`,
+      `${at('input:where([type=range])')} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
+      `${at('input:where([type=color])')} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
+      `${at('input:where([type=number])')} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
+      `${at('select')} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${FIELD_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
+      `${at('small')} { display: block; opacity: .65; }`
+    ].join('\n')
+  }
+
   // Scoped by the body's id, so SudokuPad's other dialogs are left alone. SudokuPad styles a dialog's buttons by tag, so each of those is forced.
   function dialogShellCss (bodyId) {
     const dialog = `.dialog:has(#${bodyId})`
@@ -962,6 +990,7 @@
     return [
       // Inherited by every checkbox, slider and other form control in the dialog, in place of the browser's blue.
       `${dialog} { accent-color: ${SUDOKUPAD_PURPLE}; }`,
+      dialogFieldsCss(bodyId),
       // The dialog takes the focus only to have it inside, so it shows no ring of its own.
       `${dialog}:focus { outline: none; }`,
       // The row sits on the text parts' box, so their side padding as its margin puts its edges, the top line's included, on the content column's.
@@ -1703,14 +1732,11 @@
   // <lib:color-block>
   // Generated from lib/color-block.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  // A script that copies in settings-dialog as well has a second `global` naming DIALOG_PURPLE, which the linter calls a redeclaration.
-  /* global escapeHtml, DIALOG_PURPLE */ // eslint-disable-line no-redeclare
+  /* global escapeHtml */
   const SWATCH_PX = 34
   const SWATCH_GAP_PX = 4
   // The grid's three columns; the hold-to-edit pickers (lib/hold-to-edit.js) sit over the panel's buttons in the same three.
   const PICKER_COLUMNS = 3
-  // Percent-encoded; its inner quotes are single, so the url("...") wrapper's double quotes hold it.
-  const CHOICE_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`
 
   // A preset in force that is not among the pickable `presets` (Custom, a page the palette no longer has) is shown first, selected and disabled, so the pulldown says what is in force and
   // every preset stays pickable: picking the option already shown fires no `change`. `labels` names each id.
@@ -1746,7 +1772,7 @@
     return [
       `${at('color-block')} { display: grid; justify-items: start; gap: 6px; margin: 6px 0; }`,
       // As wide as the block, whatever its longest option: a select is otherwise as wide as that, and would widen the dialog's column.
-      `${at('color-choice')} { box-sizing: border-box; width: 0; min-width: 100%; margin: 0; font-size: 1rem; padding: 4px 28px 4px 10px; border: 1px solid #b9b0c9; border-radius: 6px; appearance: none; color: #222; background: #fff ${CHOICE_ARROW} no-repeat right 10px center; }`,
+      `${at('color-choice')} { width: 0; min-width: 100%; }`,
       `${at('color-row')} { display: flex; align-items: flex-start; gap: 12px; }`,
       `${at('swatches')} { display: grid; grid-template-columns: repeat(${PICKER_COLUMNS}, ${SWATCH_PX}px); gap: ${SWATCH_GAP_PX}px; }`,
       // With nothing beside it the grid takes the block's width, so its edges line up with the pulldown's; a block with `beside` content keeps SWATCH_PX swatches, which that content's rows line up with.
@@ -3435,7 +3461,6 @@
   const GRID_LINE_COLOR = '#ddd'
   const MARKS_LINE_COLOR = '#eee'
   const INDENTED_COLOR = '#444'
-  const INDENT_EM = 1.2
   const COLUMN_GAP_PX = 24
   const SLIDER_PX = 96
   const MARK_CELL_PX = 28
@@ -3476,19 +3501,19 @@
     // It starts at the vertical line: the column gap and the line's own width back.
     `${EDITOR} .${CLASS_PREFIX}divider { border-top: 1px solid ${GRID_LINE_COLOR}; margin: 10px 0 10px calc(-1 * (${COLUMN_GAP_PX}px + 1px)); }`,
     // Every slider row has one label column, so the five sliders start at the same x.
-    `${EDITOR} .${SLIDER_COLUMNS} { display: grid; grid-template-columns: 7.6em ${SLIDER_PX}px 2em; column-gap: 8px; align-items: center; margin: 4px 0; }`,
-    `${EDITOR} .${CLASS_PREFIX}label { width: auto; text-align: left; margin: 0; }`,
-    `${EDITOR} .${CLASS_PREFIX}label.${CLASS_PREFIX}under { padding-left: ${INDENT_EM}em; color: ${INDENTED_COLOR}; box-sizing: border-box; }`,
-    `${EDITOR} .${CLASS_PREFIX}range { width: 100%; min-width: 0; margin: 0; }`,
-    `${EDITOR} .${CLASS_PREFIX}check-row.${CLASS_PREFIX}sub { padding-left: ${INDENT_EM}em; color: ${INDENTED_COLOR}; margin: 0 0 4px; }`,
-    `${EDITOR} .${CLASS_PREFIX}check { margin: 0; }`,
-    `${EDITOR} .${CLASS_PREFIX}check-row { margin: 4px 0; display: flex; justify-content: flex-start; align-items: center; gap: 6px; }`,
-    `${EDITOR} .${CLASS_PREFIX}marks-table { display: grid; grid-template-columns: max-content repeat(${MARK_COLUMNS.length}, ${MARK_CELL_PX}px); margin: 6px 0 0; }`,
+    `${EDITOR} .${SLIDER_COLUMNS} { display: grid; grid-template-columns: 8em ${SLIDER_PX}px 2em; column-gap: 8px; align-items: center; }`,
+    `${EDITOR} .${CLASS_PREFIX}under { margin-left: ${FIELD_INDENT_PX}px; color: ${INDENTED_COLOR}; }`,
+    `${EDITOR} .${CLASS_PREFIX}range { width: 100%; min-width: 0; }`,
+    `${EDITOR} .${CLASS_PREFIX}marks-table { display: grid; grid-template-columns: max-content repeat(${MARK_COLUMNS.length}, ${MARK_CELL_PX}px); margin: 2px 0 0; }`,
     `${EDITOR} .${CLASS_PREFIX}marks-table > * { display: flex; align-items: center; justify-content: center; height: ${MARK_CELL_PX}px; box-sizing: border-box; margin: 0; }`,
     `${EDITOR} .${CLASS_PREFIX}marks-table > :nth-child(${MARK_COLUMNS.length + 1}n+1) { justify-content: flex-start; padding-right: 10px; }`,
     `${EDITOR} .${CLASS_PREFIX}marks-table > :not(:nth-child(${MARK_COLUMNS.length + 1}n+1)) { border-left: 1px solid ${MARKS_LINE_COLOR}; }`,
     `${EDITOR} .${CLASS_PREFIX}marks-table > :nth-child(n+${MARK_COLUMNS.length + 2}) { border-top: 1px solid ${MARKS_LINE_COLOR}; }`,
+    // The mark's box is its whole cell, so its click area is too.
+    `${EDITOR} .${CLASS_PREFIX}mark { padding: 0; }`,
     `${EDITOR} .${CLASS_PREFIX}mark input { margin: 0; }`,
+    // The line wraps to the column set by the marks table; it never sets it.
+    `${EDITOR} .${CELL} small { width: 0; min-width: 100%; }`,
     `${EDITOR} .${CLASS_PREFIX}mark-head { color: ${INDENTED_COLOR}; }`,
     `${EDITOR} .${CLASS_PREFIX}mark-head svg { stroke-width: 2.6; overflow: visible; }`,
     `@media (max-width: ${ONE_COLUMN_BELOW_PX}px) {
@@ -3498,9 +3523,6 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
 }`,
     colorBlockCss(CLASS_PREFIX, EDITOR)
   ].join('\n')
-
-  const boxId = (path) => `${CLASS_PREFIX}box-${path.replace('.', '-')}`
-  const boxAttributes = (path) => `id="${boxId(path)}" data-box="${path}"`
 
   // Its values are drafts that take effect on Save, so the panel's sliders and these agree when the dialog opens.
   function renderEditor (state) {
@@ -3512,22 +3534,22 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     })
     const markBox = (key, name) =>
       `<label title="${name}" class="${CLASS_PREFIX}mark">` +
-      `<input type="checkbox" ${boxAttributes(`marks.${key}`)} aria-label="${name}" title="${name}"${state.marks[key] ? ' checked' : ''}></label>`
+      `<input type="checkbox" data-box="marks.${key}" aria-label="${name}" title="${name}"${state.marks[key] ? ' checked' : ''}></label>`
     const sliderRow = (key) => {
       const { range, dialog: { label, under } } = SETTINGS[key]
       const value = state[key]
       return `<div data-row="${key}" class="${SLIDER_COLUMNS}">` +
-        `<label for="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}label${under ? ` ${CLASS_PREFIX}under` : ''}">${label}</label>` +
+        `<label for="${CLASS_PREFIX}setting-${key}" ${under ? ` class="${CLASS_PREFIX}under"` : ''}>${label}</label>` +
         `<input type="range" data-setting="${key}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}" id="${CLASS_PREFIX}setting-${key}" class="${CLASS_PREFIX}range">` +
         `<output data-readout="${key}">${value}</output></div>`
     }
     const rowsUnder = (path) => SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under === path).map(sliderRow).join('')
-    const labelled = (path, checked, text, { rowClass = '', title = '' } = {}) => `<div class="${CLASS_PREFIX}check-row${rowClass}">` +
-      `<input type="checkbox" ${boxAttributes(path)}${checked ? ' checked' : ''}${title ? ` title="${title}"` : ''} class="${CLASS_PREFIX}check">` +
-      `<label for="${boxId(path)}" class="${CLASS_PREFIX}label">${text}</label></div>`
+    const labelled = (path, checked, text, { under = false, title = '' } = {}) =>
+      `<label${under ? ` class="${CLASS_PREFIX}under"` : ''}${title ? ` title="${title}"` : ''}>` +
+      `<input type="checkbox" data-box="${path}"${checked ? ' checked' : ''}>${text}</label>`
     const settingRows = (name) => {
       const { range, dialog: { labels, box } } = SETTINGS[name]
-      if (range) return sliderRow(name) + (box ? labelled(`${box}.${name}`, state[box][name], 'Slider in panel', { rowClass: ` ${CLASS_PREFIX}sub`, title: SETTINGS[box].dialog.title }) : '')
+      if (range) return sliderRow(name) + (box ? labelled(`${box}.${name}`, state[box][name], 'Slider in panel', { under: true, title: SETTINGS[box].dialog.title }) : '')
       if (labels) return Object.entries(labels).map(([flagName, text]) => labelled(`${name}.${flagName}`, state[name][flagName], text) + rowsUnder(`${name}.${flagName}`)).join('')
       return labelled(name, state[name], SETTINGS[name].dialog.label) + rowsUnder(name)
     }
@@ -3541,7 +3563,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     return `<div class="${CLASS_PREFIX}layout">` +
       cell(sectionTitle('Pen colors') + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset)) +
       cell(section('Line settings') + DIVIDER + section('Line styles')) +
-      cell(sectionTitle('Marks to cycle') + marksTable) +
+      cell(sectionTitle('Marks to cycle') + '<small>What clicks step through.</small>' + marksTable) +
       cell(section('Other')) + '</div>'
   }
 

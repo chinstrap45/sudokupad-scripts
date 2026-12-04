@@ -1,0 +1,150 @@
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { animationsDone, closeDialogWith } from './settings.mjs'
+import { SETTINGS_SCRIPTS } from './scripts.mjs'
+import { openWith, useBrowser } from './session.mjs'
+
+// Every script's dialog has one set of controls (#1473), measured in a laptop's window less the browser's own bars.
+const WINDOW = { width: 1366, height: 650 }
+const MIN_TARGET = 24
+const CHECKBOX = 18
+// A field under another starts where a checkbox's label does.
+const INDENT = 26
+const DROPDOWN = {
+  appearance: 'none',
+  fontSize: '16px',
+  color: 'rgb(51, 51, 51)',
+  backgroundColor: 'rgb(255, 255, 255)',
+  border: '1px solid rgb(185, 176, 201)',
+  borderRadius: '6px',
+  padding: '4px 28px 4px 10px',
+  height: '27px'
+}
+// The columns of a dialog that has more than the one; a field starts at the edge of the column it is in.
+const COLUMNS = {
+  'color-by-digit.user.js': '.cbd-column',
+  'pen-tool-extras.user.js': '.pen-tool-extras-cell',
+  'text-anywhere.user.js': '.text-anywhere-slider-column'
+}
+// The labels that were hard to understand, each with the start of the line under it.
+const EXPLAINED = {
+  'adjustable-grid-labels.user.js': [['Frame under Dark Page', 'Dark'], ['Band color', 'The band'], ['Highlight color', 'Band tint'], ['Letters for the labels before 1', 'Rows and columns']],
+  'auto-rules-resizer.user.js': [['Max auto width', 'The widest'], ['Max auto height', 'The tallest']],
+  'color-by-digit.user.js': [['Mode', 'Cell colors']],
+  'pen-tool-extras.user.js': [['Marks to cycle', 'What clicks']]
+}
+
+const browser = useBrowser()
+
+for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
+  describe(`${entry}'s controls at ${WINDOW.width}x${WINDOW.height}`, { concurrency: false }, () => {
+    let context, p, errors
+    before(async () => {
+      ({ context, p, errors } = await openWith(browser(), [file], { contextOptions: { viewport: WINDOW } }))
+      await open(p)
+      await animationsDone(p.locator(editor))
+    })
+    after(async () => { await context?.close() })
+
+    it('Save is in view without scrolling', async () => {
+      const at = await p.evaluate(() => {
+        const dialog = document.querySelector('.dialog')
+        const save = dialog.querySelector('[data-role="save"]').getBoundingClientRect()
+        const inner = dialog.getBoundingClientRect().top + dialog.clientTop
+        return { scrolled: dialog.scrollTop, top: save.top - inner, below: Math.min(inner + dialog.clientHeight, window.innerHeight) - save.bottom }
+      })
+      assert.equal(at.scrolled, 0)
+      assert.equal(at.top >= 0 && at.below >= 0, true, JSON.stringify(at))
+    })
+
+    it(`every checkbox is ${CHECKBOX} px each way`, async () => {
+      const sizes = await p.locator(`${editor} input[type=checkbox]`).evaluateAll((all) => all.map((el) => { const { width, height } = el.getBoundingClientRect(); return [width, height] }))
+      assert.deepEqual(sizes, sizes.map(() => [CHECKBOX, CHECKBOX]))
+    })
+
+    it('every dropdown has the one look', async () => {
+      const looks = await p.locator(`${editor} select`).evaluateAll((all, names) => all.map((el) => {
+        const style = window.getComputedStyle(el)
+        return { ...Object.fromEntries(names.map((name) => [name, style[name]])), arrow: style.backgroundImage.startsWith('url("data:image/svg+xml') }
+      }), Object.keys(DROPDOWN))
+      assert.deepEqual(looks, looks.map(() => ({ ...DROPDOWN, arrow: true })))
+    })
+
+    it(`every control takes a click over ${MIN_TARGET} px each way or more`, async () => {
+      const targets = await p.evaluate(() => [...document.querySelectorAll('.dialog :is(a, button, input, select, [tabindex], [data-role="handle"])')]
+        .filter((el) => el.checkVisibility({ visibilityProperty: true }))
+        .map((control) => {
+          const target = control.type === 'checkbox' ? control.labels[0] ?? control : control
+          target.scrollIntoView({ block: 'nearest' })
+          const { left, right, top, bottom, width, height } = target.getBoundingClientRect()
+          const [x, y] = [(left + right) / 2, (top + bottom) / 2]
+          const missed = [[left + 1, y], [right - 1, y], [x, top + 1], [x, bottom - 1]].filter((point) => !target.contains(document.elementFromPoint(...point)))
+          return { what: control.outerHTML.slice(0, 120), width, height, missed: missed.length }
+        }))
+      assert.equal(targets.length > 5, true)
+      assert.deepEqual(targets.filter(({ width, height, missed }) => width < MIN_TARGET || height < MIN_TARGET || missed > 0), [])
+    })
+
+    it('a click at the top and bottom of a checkbox\'s area reaches it, and one at a slider\'s corner moves it', async () => {
+      const boxes = p.locator(`${editor} input[type=checkbox]`)
+      // Counted, not read off the box: Color by Digit refuses to untick the last of Cell and Digit, and a press on the label is the box's once only.
+      await p.evaluate(() => {
+        window.__ticked = []
+        document.addEventListener('click', ({ target }) => { if (target.type === 'checkbox') window.__ticked.push([...document.querySelectorAll('.dialog input[type=checkbox]')].indexOf(target)) }, true)
+      })
+      for (let i = 0; i < await boxes.count(); i++) {
+        const label = boxes.nth(i).locator('xpath=ancestor::label')
+        const { height } = await label.boundingBox()
+        for (const y of [2, height - 2]) await label.click({ position: { x: 2, y } })
+        assert.deepEqual(await p.evaluate(() => window.__ticked.splice(0)), [i, i], `checkbox ${i}`)
+      }
+      const sliders = p.locator(`${editor} input[type=range]`)
+      for (let i = 0; i < await sliders.count(); i++) {
+        const slider = sliders.nth(i)
+        const { width, height } = await slider.boundingBox()
+        for (const [position, end] of [[{ x: 1, y: 1 }, 'min'], [{ x: width - 1, y: height - 1 }, 'max']]) {
+          await slider.click({ position })
+          assert.equal(await slider.evaluate((el) => el.value), await slider.getAttribute(end), `slider ${i}`)
+        }
+      }
+    })
+
+    it('every field starts at its column\'s edge, or one indent in under another', async () => {
+      const starts = await p.locator(editor).evaluate((root, columns) => [...root.querySelectorAll('label')]
+        .filter((label) => !label.closest('[class$="marks-table"], [class$="ticks"]'))
+        .map((label) => {
+          const column = (columns && label.closest(columns)) ?? root
+          const { paddingLeft } = window.getComputedStyle(column)
+          const range = document.createRange()
+          range.selectNodeContents(label)
+          return [label.textContent, Math.round(range.getBoundingClientRect().left - column.getBoundingClientRect().left - column.clientLeft - parseFloat(paddingLeft))]
+        }), COLUMNS[file])
+      assert.equal(starts.length > 0, true)
+      assert.deepEqual(starts.filter(([, start]) => start !== 0 && start !== INDENT), [])
+    })
+
+    for (const [label, hint] of EXPLAINED[file] ?? []) {
+      it(`"${label}" has a line under it that says what it does`, async () => {
+        const at = await p.locator(editor).evaluate((root, [name, text]) => {
+          const walker = document.createTreeWalker(root, window.NodeFilter.SHOW_TEXT)
+          const boxOf = (node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect() }
+          const found = {}
+          while (walker.nextNode()) {
+            const { data, parentElement } = walker.currentNode
+            if (data === name) found.label ??= boxOf(walker.currentNode)
+            else if (parentElement.tagName === 'SMALL' && data.startsWith(text)) found.hint ??= boxOf(walker.currentNode)
+          }
+          return found.label && found.hint && { under: found.hint.top - found.label.bottom, across: Math.round(found.hint.left - found.label.left) }
+        }, [label, hint])
+        assert.ok(at, 'the label and its line are both there')
+        assert.equal(at.across, 0, 'they start together')
+        assert.equal(at.under >= -1 && at.under <= 12, true, `${at.under} px under the label`)
+      })
+    }
+
+    it('the page raised no error', async () => {
+      await closeDialogWith(p, 'Cancel', editor)
+      assert.deepEqual(errors, [])
+    })
+  })
+}
