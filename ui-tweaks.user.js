@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.85
+// @version      0.1.87
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.85'
+  const VERSION = '0.1.87'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -219,8 +219,8 @@
 
   // The button joins the bottom row SudokuPad already wraps; with no such row Framework skips it. SudokuPad binds button handlers only to buttons present when the controls were built, so a button added later needs refreshControls. Its onClick is left empty: the script's own listeners (lib/arrow-menu.js) take the press before SudokuPad sees it.
   /**
-   * @param {any} framework
-   * @param {any} app
+   * @param {Pick<SudokuPadFramework, 'addControlButton'>} framework
+   * @param {Pick<SudokuPadApp, 'refreshControls'>} app
    * @param {{ name: string, title: string, content: string }} button
    */
   function installBottomRowButton (framework, app, { name, title, content }) {
@@ -613,7 +613,7 @@
   // release dropped, for a long one, which selects every cell with the digit under the pointer. SudokuPad's own buttons stop their press the same way.
   // There is no `press` when a `?opensetting=` link runs a settings entry (`Timer.runOpensetting`): nothing is stopped or dropped then.
   /**
-   * @param {any} framework
+   * @param {DialogFramework} framework
    * @param {PointerEvent} [press]
    * @param {PageWindow} [win]
    */
@@ -643,7 +643,7 @@
   // The group of SudokuPad's settings the entry goes in: the scripts' own section, which the first script to start adds.
   // SudokuPad finds a pressed group by its position on the page, and opening its settings appends groups it never draws (`hidden`, one with no name).
   // So the section goes before those, or its collapsed state is saved under one of their names.
-  /** @param {any} framework */
+  /** @param {DialogFramework} framework */
   function settingsGroup (framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name
     try {
@@ -664,7 +664,7 @@
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
   // The entry is added, and `open` runs, under `feature` (a guard feature), so a throw from either turns that feature off.
   /**
-   * @param {any} framework
+   * @param {DialogFramework} framework
    * @param {Feature} feature
    * @param {{ name: string, content: string, open: () => void }} entry
    */
@@ -782,7 +782,7 @@
 
   /**
    * @param {HTMLElement} root
-   * @param {{ copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void, snapshot: () => () => void, feature: Feature }} acts
+   * @param {CopyPaste & { snapshot: () => () => void, feature: Feature }} acts
    * @param {PageWindow} win
    */
   function wireActs (root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
@@ -1004,8 +1004,8 @@
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
   // Returns the body container for the script to fill and wire, or null when SudokuPad showed no dialog (it ignores showDialog while another dialog is open).
   /**
-   * @param {any} framework
-   * @param {{ prefix: string, name: string, version: string, bodyId: string, styleId?: string, css?: string, centerOverBoard?: boolean, off: readonly string[], changed: () => boolean, save: () => void, snapshot: () => () => void, feature: Feature, copyPaste: { copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void }, restore?: () => void, extraButtons?: { content: string, role?: string, handler: () => void }[], onClosed?: () => void }} dialog
+   * @param {DialogFramework} framework
+   * @param {SettingsDialog} dialog
    * @param {{ doc?: Document, win?: PageWindow }} [page]
    * @returns {HTMLElement | null}
    */

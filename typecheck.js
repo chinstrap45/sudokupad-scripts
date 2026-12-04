@@ -9,7 +9,9 @@ const { spawnSync } = require('node:child_process')
 const { publishedScriptFiles } = require('./script-registry.js')
 const { blankLibBlocks } = require('./sync-lib.js')
 
-const TSC = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin', 'tsc')
+// Node finds the packages in this folder or in one above it, as for a worktree with none of its own.
+const TYPESCRIPT = path.dirname(require.resolve('typescript/package.json'))
+const TSC = path.join(TYPESCRIPT, 'bin', 'tsc')
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-scripts-'))
 try {
@@ -17,7 +19,7 @@ try {
   for (const name of ['tsconfig.json', 'tsconfig.tools.json', 'package.json', 'package-lock.json', 'lib', 'types', 'live', 'test', ...rootFiles]) {
     fs.cpSync(path.join(__dirname, name), path.join(dir, name), { recursive: true })
   }
-  fs.symlinkSync(path.join(__dirname, 'node_modules'), path.join(dir, 'node_modules'))
+  fs.symlinkSync(path.dirname(TYPESCRIPT), path.join(dir, 'node_modules'))
   for (const file of publishedScriptFiles()) fs.writeFileSync(path.join(dir, file), blankLibBlocks(fs.readFileSync(path.join(__dirname, file), 'utf8')))
   for (const project of ['tsconfig.json', 'tsconfig.tools.json']) {
     const { status, error } = spawnSync(process.execPath, [TSC, '-p', project], { cwd: dir, stdio: 'inherit' })

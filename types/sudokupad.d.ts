@@ -1,5 +1,5 @@
 // The SudokuPad globals the scripts read, and Tampermonkey's. A member is listed when lib/ or a script reads it, so a misspelt one fails
-// the check; what it holds is SudokuPad's, and stays `any`.
+// the check, on `Framework` itself and on a parameter or variable typed as one of these; what a member holds is SudokuPad's, and stays `any`.
 
 interface SudokuPadApp {
   act: any
@@ -19,7 +19,6 @@ interface SudokuPadApp {
   svgRenderer: any
   tool: any
   tools: any
-  x: any
   xyToRCExact: any
 }
 

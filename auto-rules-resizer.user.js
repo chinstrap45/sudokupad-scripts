@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.86
+// @version      0.7.87
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.86'
+  const VERSION = '0.7.87'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -1123,7 +1123,7 @@
   // release dropped, for a long one, which selects every cell with the digit under the pointer. SudokuPad's own buttons stop their press the same way.
   // There is no `press` when a `?opensetting=` link runs a settings entry (`Timer.runOpensetting`): nothing is stopped or dropped then.
   /**
-   * @param {any} framework
+   * @param {DialogFramework} framework
    * @param {PointerEvent} [press]
    * @param {PageWindow} [win]
    */
@@ -1153,7 +1153,7 @@
   // The group of SudokuPad's settings the entry goes in: the scripts' own section, which the first script to start adds.
   // SudokuPad finds a pressed group by its position on the page, and opening its settings appends groups it never draws (`hidden`, one with no name).
   // So the section goes before those, or its collapsed state is saved under one of their names.
-  /** @param {any} framework */
+  /** @param {DialogFramework} framework */
   function settingsGroup (framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name
     try {
@@ -1174,7 +1174,7 @@
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
   // The entry is added, and `open` runs, under `feature` (a guard feature), so a throw from either turns that feature off.
   /**
-   * @param {any} framework
+   * @param {DialogFramework} framework
    * @param {Feature} feature
    * @param {{ name: string, content: string, open: () => void }} entry
    */
@@ -1292,7 +1292,7 @@
 
   /**
    * @param {HTMLElement} root
-   * @param {{ copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void, snapshot: () => () => void, feature: Feature }} acts
+   * @param {CopyPaste & { snapshot: () => () => void, feature: Feature }} acts
    * @param {PageWindow} win
    */
   function wireActs (root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
@@ -1514,8 +1514,8 @@
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
   // Returns the body container for the script to fill and wire, or null when SudokuPad showed no dialog (it ignores showDialog while another dialog is open).
   /**
-   * @param {any} framework
-   * @param {{ prefix: string, name: string, version: string, bodyId: string, styleId?: string, css?: string, centerOverBoard?: boolean, off: readonly string[], changed: () => boolean, save: () => void, snapshot: () => () => void, feature: Feature, copyPaste: { copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void }, restore?: () => void, extraButtons?: { content: string, role?: string, handler: () => void }[], onClosed?: () => void }} dialog
+   * @param {DialogFramework} framework
+   * @param {SettingsDialog} dialog
    * @param {{ doc?: Document, win?: PageWindow }} [page]
    * @returns {HTMLElement | null}
    */

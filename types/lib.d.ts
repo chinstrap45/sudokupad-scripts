@@ -57,7 +57,6 @@ interface SettingsRow {
   key: string
   read: Reader
   fallback?: unknown
-  dialog?: boolean
   envelope?: {
     load (store: Store, row: { key: string, read: Reader }): { value: unknown }
     save (store: Store, key: string, data: unknown): void
@@ -70,6 +69,37 @@ interface RecordKind {
   indexKey: string
   read?: Reader
   forget? (store: Store, puzzle: string): void
+}
+
+// What a settings dialog calls of SudokuPad: Framework itself, or a guard's stand-in for it (`dialogsFor`, lib/sudokupad.js).
+type DialogFramework = Pick<SudokuPadFramework, 'settingGroups' | 'addGroup' | 'addSetting' | 'showDialog' | 'closeDialog'>
+
+// A settings dialog's Copy and Paste buttons.
+interface CopyPaste {
+  copied (): string
+  readers: Record<string, Reader>
+  upgrade? (data: any): any
+  apply (values: Record<string, any>): void
+}
+
+// What a script gives lib/settings-dialog.js's showSettingsDialog.
+interface SettingsDialog {
+  prefix: string
+  name: string
+  version: string
+  bodyId: string
+  styleId?: string
+  css?: string
+  centerOverBoard?: boolean
+  off: readonly string[]
+  changed (): boolean
+  save (): void
+  snapshot (): () => void
+  feature: Feature
+  copyPaste: CopyPaste
+  restore? (): void
+  extraButtons?: { content: string, role?: string, handler: () => void }[]
+  onClosed? (): void
 }
 
 type PageWindow = Window & typeof globalThis

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.120
+// @version      0.46.121
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.120'
+  const VERSION = '0.46.121'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -264,9 +264,6 @@
   const ENTERING_CLASS = `${CLASS_PREFIX}entering`
   const HELD_CURSOR_CLASS = `${CLASS_PREFIX}holding-cursor`
   const HELD_CURSOR_VAR = '--text-anywhere-held-cursor'
-  // The notes' two groups in the layer: the notes on the board, in board units under the board's own transform, and the fixed notes, in screen pixels,
-  // drawn above them.
-  const BOARD_NOTES_CLASS = `${CLASS_PREFIX}board`
 
   /**
    * A text note, pinned to the board (`at`) or fixed on the screen (`fixed`).
@@ -279,6 +276,9 @@
    * @typedef {{ text: string, bold?: boolean, italic?: boolean, strike?: boolean, underline?: boolean, code?: boolean, bullet?: boolean, level?: number, numbered?: boolean, checked?: boolean, header?: number, subtext?: boolean, fence?: boolean }} Run
    */
 
+  // The notes' two groups in the layer: the notes on the board, in board units under the board's own transform, and the fixed notes, in screen pixels,
+  // drawn above them.
+  const BOARD_NOTES_CLASS = `${CLASS_PREFIX}board`
   const SCREEN_NOTES_CLASS = `${CLASS_PREFIX}screen`
   // One screen pixel in the units of a note's group, so a note's frame is as thin on the board as off it.
   const PIXEL_VAR = '--text-anywhere-px'
@@ -2323,7 +2323,7 @@
   // release dropped, for a long one, which selects every cell with the digit under the pointer. SudokuPad's own buttons stop their press the same way.
   // There is no `press` when a `?opensetting=` link runs a settings entry (`Timer.runOpensetting`): nothing is stopped or dropped then.
   /**
-   * @param {any} framework
+   * @param {DialogFramework} framework
    * @param {PointerEvent} [press]
    * @param {PageWindow} [win]
    */
@@ -2353,7 +2353,7 @@
   // The group of SudokuPad's settings the entry goes in: the scripts' own section, which the first script to start adds.
   // SudokuPad finds a pressed group by its position on the page, and opening its settings appends groups it never draws (`hidden`, one with no name).
   // So the section goes before those, or its collapsed state is saved under one of their names.
-  /** @param {any} framework */
+  /** @param {DialogFramework} framework */
   function settingsGroup (framework) {
     const isSection = ({ name }) => name === SETTINGS_SECTION.name
     try {
@@ -2374,7 +2374,7 @@
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
   // The entry is added, and `open` runs, under `feature` (a guard feature), so a throw from either turns that feature off.
   /**
-   * @param {any} framework
+   * @param {DialogFramework} framework
    * @param {Feature} feature
    * @param {{ name: string, content: string, open: () => void }} entry
    */
@@ -2492,7 +2492,7 @@
 
   /**
    * @param {HTMLElement} root
-   * @param {{ copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void, snapshot: () => () => void, feature: Feature }} acts
+   * @param {CopyPaste & { snapshot: () => () => void, feature: Feature }} acts
    * @param {PageWindow} win
    */
   function wireActs (root, { copied, readers, upgrade, apply, snapshot, feature }, win) {
@@ -2714,8 +2714,8 @@
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
   // Returns the body container for the script to fill and wire, or null when SudokuPad showed no dialog (it ignores showDialog while another dialog is open).
   /**
-   * @param {any} framework
-   * @param {{ prefix: string, name: string, version: string, bodyId: string, styleId?: string, css?: string, centerOverBoard?: boolean, off: readonly string[], changed: () => boolean, save: () => void, snapshot: () => () => void, feature: Feature, copyPaste: { copied: () => string, readers: Record<string, Reader>, upgrade?: (data: any) => any, apply: (values: Record<string, any>) => void }, restore?: () => void, extraButtons?: { content: string, role?: string, handler: () => void }[], onClosed?: () => void }} dialog
+   * @param {DialogFramework} framework
+   * @param {SettingsDialog} dialog
    * @param {{ doc?: Document, win?: PageWindow }} [page]
    * @returns {HTMLElement | null}
    */
@@ -3214,7 +3214,7 @@
   // A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run, and an Undo that finds
   // no more than that on it is the Restart's. A reset or a load starts the count again. `wrap` is the caller's guard for the listeners.
   /**
-   * @param {any} app
+   * @param {SudokuPadApp} app
    * @param {(handler: (...args: any[]) => void) => (...args: any[]) => unknown} wrap
    */
   function trackRestartUndo (app, wrap) {
