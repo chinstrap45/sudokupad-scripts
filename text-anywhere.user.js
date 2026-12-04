@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.109'
+  const VERSION = '0.46.110'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
