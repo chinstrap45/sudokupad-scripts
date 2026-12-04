@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.101
+// @version      1.32.102
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.101'
+  const VERSION = '1.32.102'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -664,6 +664,7 @@
   const CHECKBOX_GAP_PX = 8
   // A field under another starts where a checkbox's label does.
   const FIELD_INDENT_PX = CHECKBOX_PX + CHECKBOX_GAP_PX
+  const FIELD_INDENT_COLOR = '#444'
   // An inset layer darkens whatever fill the control has.
   const PRESS_LAYER = 'box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)'
   const STATUS_ATTRIBUTE = 'data-role="settings-status"'
@@ -923,14 +924,11 @@
       'clear-error-log': {
         verb: 'clear the error log',
         run: async () => {
-          // A log that cannot be read is the one this is there for, so it is cleared all the same, and said to be.
-          let wasEmpty = false
-          try { wasEmpty = readErrorLog(win.localStorage).length === 0 } catch {}
           clearErrorLog(win.localStorage)
           showErrorLogLinks(root, win)
           // The pressed link is gone, and the browser would drop its focus onto the page behind.
           root.focus({ preventScroll: true })
-          say(wasEmpty ? 'The error log was already empty.' : 'Error log cleared.')
+          say('Error log cleared.')
         }
       }
     }
@@ -1010,10 +1008,19 @@
 
   const OFF_NOTE_ATTRIBUTE = 'data-role="off-note"'
 
-  // A script whose dialog can turn a feature off while it is open calls this again after the change. A feature that turns off is logged, so the error log links follow.
-  function setOffNote (dialog, off, win = globalThis) {
-    showErrorLogLinks(dialog, win)
+  // A script whose dialog can turn a feature off while it is open calls this again after the change.
+  function setOffNote (dialog, off) {
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
+  }
+
+  // Runs `draw`, which replaces the body's HTML, and puts the focus back on the control that had it, found by its tag and data attributes. Without this the browser drops the focus onto the page behind.
+  function redrawKeepingFocus (body, draw, doc = document) {
+    const focused = body.contains(doc.activeElement) ? doc.activeElement : null
+    draw()
+    if (!focused) return
+    const name = (el) => JSON.stringify([el.tagName, { ...el.dataset }])
+    const successor = [...body.querySelectorAll(TAB_STOPS)].find((el) => name(el) === name(focused))
+    ;(successor ?? body.closest('.dialog')).focus({ preventScroll: true })
   }
 
   // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
@@ -1115,7 +1122,10 @@
     const body = doc.getElementById(bodyId)
     if (!body) return null
     const dialog = body.closest('.dialog')
-    setOffNote(dialog, off, win)
+    setOffNote(dialog, off)
+    showErrorLogLinks(dialog, win)
+    // A feature that a control's change or a button turned off is logged by the time the event gets here.
+    for (const type of ['change', 'click']) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win))
     keepOverlayPressOffGrid(dialog, win)
     // A press on a button as well as a field's input, since some scripts' controls are buttons (a swatch, a digit key).
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
@@ -3460,7 +3470,6 @@
   const DIVIDER = `<div class="${CLASS_PREFIX}divider"></div>`
   const GRID_LINE_COLOR = '#ddd'
   const MARKS_LINE_COLOR = '#eee'
-  const INDENTED_COLOR = '#444'
   const COLUMN_GAP_PX = 24
   const SLIDER_PX = 96
   const MARK_CELL_PX = 28
@@ -3500,9 +3509,10 @@
     `${EDITOR} .${SECTION_TITLE} { font-weight: 600; margin: 0 0 4px; }`,
     // It starts at the vertical line: the column gap and the line's own width back.
     `${EDITOR} .${CLASS_PREFIX}divider { border-top: 1px solid ${GRID_LINE_COLOR}; margin: 10px 0 10px calc(-1 * (${COLUMN_GAP_PX}px + 1px)); }`,
+    // Close rows: at 1366x650 the dialog has no height to spare with Save in view.
     // Every slider row has one label column, so the five sliders start at the same x.
     `${EDITOR} .${SLIDER_COLUMNS} { display: grid; grid-template-columns: 8em ${SLIDER_PX}px 2em; column-gap: 8px; align-items: center; }`,
-    `${EDITOR} .${CLASS_PREFIX}under { margin-left: ${FIELD_INDENT_PX}px; color: ${INDENTED_COLOR}; }`,
+    `${EDITOR} .${CLASS_PREFIX}under { margin-left: ${FIELD_INDENT_PX}px; color: ${FIELD_INDENT_COLOR}; }`,
     `${EDITOR} .${CLASS_PREFIX}range { width: 100%; min-width: 0; }`,
     `${EDITOR} .${CLASS_PREFIX}marks-table { display: grid; grid-template-columns: max-content repeat(${MARK_COLUMNS.length}, ${MARK_CELL_PX}px); margin: 2px 0 0; }`,
     `${EDITOR} .${CLASS_PREFIX}marks-table > * { display: flex; align-items: center; justify-content: center; height: ${MARK_CELL_PX}px; box-sizing: border-box; margin: 0; }`,
@@ -3514,7 +3524,7 @@
     `${EDITOR} .${CLASS_PREFIX}mark input { margin: 0; }`,
     // The line wraps to the column set by the marks table; it never sets it.
     `${EDITOR} .${CELL} small { width: 0; min-width: 100%; }`,
-    `${EDITOR} .${CLASS_PREFIX}mark-head { color: ${INDENTED_COLOR}; }`,
+    `${EDITOR} .${CLASS_PREFIX}mark-head { color: ${FIELD_INDENT_COLOR}; }`,
     `${EDITOR} .${CLASS_PREFIX}mark-head svg { stroke-width: 2.6; overflow: visible; }`,
     `@media (max-width: ${ONE_COLUMN_BELOW_PX}px) {
 ${EDITOR} .${CLASS_PREFIX}layout { grid-template-columns: minmax(0, 1fr); }
@@ -3576,7 +3586,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     const { pages, note: paletteNote } = dialogPalette()
     const presets = paletteOptions(pages.length)
     const draw = () => {
-      box.innerHTML = renderEditor({ ...set, presets, paletteNote, ...draft })
+      redrawKeepingFocus(box, () => { box.innerHTML = renderEditor({ ...set, presets, paletteNote, ...draft }) })
       setOffNote(box.closest('.dialog'), guard.off)
     }
     // Computed now, from the palette in force: the saved colors are a snapshot. False when the colors step is off or goes off reading the palette.

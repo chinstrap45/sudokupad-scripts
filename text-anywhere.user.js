@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.114
+// @version      0.46.115
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.114'
+  const VERSION = '0.46.115'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -1692,6 +1692,7 @@
   const CHECKBOX_GAP_PX = 8
   // A field under another starts where a checkbox's label does.
   const FIELD_INDENT_PX = CHECKBOX_PX + CHECKBOX_GAP_PX
+  const FIELD_INDENT_COLOR = '#444'
   // An inset layer darkens whatever fill the control has.
   const PRESS_LAYER = 'box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)'
   const STATUS_ATTRIBUTE = 'data-role="settings-status"'
@@ -1951,14 +1952,11 @@
       'clear-error-log': {
         verb: 'clear the error log',
         run: async () => {
-          // A log that cannot be read is the one this is there for, so it is cleared all the same, and said to be.
-          let wasEmpty = false
-          try { wasEmpty = readErrorLog(win.localStorage).length === 0 } catch {}
           clearErrorLog(win.localStorage)
           showErrorLogLinks(root, win)
           // The pressed link is gone, and the browser would drop its focus onto the page behind.
           root.focus({ preventScroll: true })
-          say(wasEmpty ? 'The error log was already empty.' : 'Error log cleared.')
+          say('Error log cleared.')
         }
       }
     }
@@ -2038,10 +2036,19 @@
 
   const OFF_NOTE_ATTRIBUTE = 'data-role="off-note"'
 
-  // A script whose dialog can turn a feature off while it is open calls this again after the change. A feature that turns off is logged, so the error log links follow.
-  function setOffNote (dialog, off, win = globalThis) {
-    showErrorLogLinks(dialog, win)
+  // A script whose dialog can turn a feature off while it is open calls this again after the change.
+  function setOffNote (dialog, off) {
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
+  }
+
+  // Runs `draw`, which replaces the body's HTML, and puts the focus back on the control that had it, found by its tag and data attributes. Without this the browser drops the focus onto the page behind.
+  function redrawKeepingFocus (body, draw, doc = document) {
+    const focused = body.contains(doc.activeElement) ? doc.activeElement : null
+    draw()
+    if (!focused) return
+    const name = (el) => JSON.stringify([el.tagName, { ...el.dataset }])
+    const successor = [...body.querySelectorAll(TAB_STOPS)].find((el) => name(el) === name(focused))
+    ;(successor ?? body.closest('.dialog')).focus({ preventScroll: true })
   }
 
   // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
@@ -2143,7 +2150,10 @@
     const body = doc.getElementById(bodyId)
     if (!body) return null
     const dialog = body.closest('.dialog')
-    setOffNote(dialog, off, win)
+    setOffNote(dialog, off)
+    showErrorLogLinks(dialog, win)
+    // A feature that a control's change or a button turned off is logged by the time the event gets here.
+    for (const type of ['change', 'click']) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win))
     keepOverlayPressOffGrid(dialog, win)
     // A press on a button as well as a field's input, since some scripts' controls are buttons (a swatch, a digit key).
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
@@ -3189,6 +3199,7 @@
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
   const DIALOG_CSS = [
+    // Close rows: at 1366x650 the dialog has no height to spare with Save in view.
     `#${DIALOG_ID} .${CLASS_PREFIX}section-title { font-weight: 600; margin: 4px 0 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}pick-note { display: inline; margin: 0 0 0 8px; font-weight: 400; font-size: 0.85em; opacity: 0.8; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}slider-setting { display: grid; grid-template-columns: 4.5em 110px 2.5em; column-gap: 8px; align-items: center; margin: 0; }`,
@@ -3196,8 +3207,7 @@
     `#${DIALOG_ID} .${CLASS_PREFIX}colors-row .${CLASS_PREFIX}color-block { margin: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}slider-column { margin-top: 4px; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}slider-setting input { width: 100%; min-width: 0; }`,
-    // As Pen Tool Extras' boxes under its sliders.
-    `#${DIALOG_ID} .${CLASS_PREFIX}under { margin: 0 0 10px ${FIELD_INDENT_PX}px; color: #444; white-space: nowrap; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}under { margin: 0 0 10px ${FIELD_INDENT_PX}px; color: ${FIELD_INDENT_COLOR}; white-space: nowrap; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}font-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}font-row .${CLASS_PREFIX}section-title { margin: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}pick-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }`,
@@ -3278,7 +3288,7 @@
       `<label class="${CLASS_PREFIX}under"><input type="checkbox" data-role="shown" data-look="${shown}"${draftLooks[shown] ? ' checked' : ''}>Slider in panel</label>`
     const draw = () => {
       const options = presetChoices(draft.preset, presetOptions(pages.length), PRESET_LABELS)
-      box.innerHTML = `<div class="${CLASS_PREFIX}section-title">Colors</div>` +
+      const html = `<div class="${CLASS_PREFIX}section-title">Colors</div>` +
         `<div class="${CLASS_PREFIX}colors-row">` +
         renderColorBlock({ prefix: CLASS_PREFIX, label: 'Text color preset', options, swatches: COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) +
         `<div class="${CLASS_PREFIX}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join('')}</div></div>` +
@@ -3286,6 +3296,7 @@
         (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : '') +
         `<div class="${CLASS_PREFIX}font-row"><span class="${CLASS_PREFIX}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` +
         renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[color] })
+      redrawKeepingFocus(box, () => { box.innerHTML = html })
     }
     draw()
     // A slider is drafted as it moves, and not drawn again, which would end the drag.
@@ -3325,7 +3336,6 @@
       else if (role === 'frame-pick') draftLooks.frame = value === 'on'
       else return
       draw()
-      box.querySelector(`button[data-role="${role}"][data-value="${value}"]`)?.focus()
     }))
   }
 

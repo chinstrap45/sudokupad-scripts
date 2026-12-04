@@ -66,8 +66,8 @@ const DARK_PAGE_INPUT = '#dark-page-input'
 const SETTINGS_DIALOGS = Object.fromEntries(SETTINGS_SCRIPTS.map((script) => [script.entry.toLowerCase(), script]))
 const PEN_SETTINGS_BUTTON = '.pen-tool-extras-settings'
 const NOTE_COLOR_PRESET = `${SETTINGS_EDITOR} select[data-role="color-choice"]`
-// What a press of Copy error log or Clear error log is answered with on a page where nothing is broken (a log with records is copied, an empty one says so); any other answer is a failure.
-const ERROR_LOG_ANSWERS = { copy: /^(Error log copied\.|The error log is empty\.)$/, clear: /^(Error log cleared\.|The error log was already empty\.)$/ }
+// What a press of Copy error log or Clear error log is answered with on a page where nothing is broken. The links show only while the log has records, so an answer that it is empty is a failure too.
+const ERROR_LOG_ANSWERS = { copy: /^Error log copied\.$/, clear: /^Error log cleared\.$/ }
 const isSettingsObject = (text) => {
   try {
     const data = JSON.parse(text)

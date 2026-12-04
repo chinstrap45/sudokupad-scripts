@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { boardState, currentTool, emptyCell, selectCell } from './board.mjs'
+import { boardState, currentTool, emptyCell, selectCell, undoDepth } from './board.mjs'
 import { OFF_DIALOG } from './dialog-point.mjs'
 import { closeDialogWith, editFirstControl, openSettingsDialog, ownedSettings } from './settings.mjs'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
@@ -19,8 +19,8 @@ const browser = useBrowser()
 
 const footer = (p, role) => p.locator(`.dialog-options button[data-role="${role}"]`)
 const focusIsInside = (p) => p.evaluate(() => document.querySelector('.dialog').contains(document.activeElement))
-// The selection and the undo depth are left out: SudokuPad's long press on the settings entry can select cells half a second after the mouse press (#1474).
-const puzzle = async (p) => ({ board: await boardState(p), tool: await currentTool(p) })
+const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
+const puzzle = async (p) => ({ board: await boardState(p), tool: await currentTool(p), selected: await selected(p), undoDepth: await undoDepth(p) })
 const firstValue = (p, editor) => p.locator(`${editor} input:not([type=hidden]), ${editor} select`).first().evaluate((el) => el.type === 'checkbox' ? el.checked : el.value)
 
 // Presses `key` until the focus is back on the control the first press gave it, and returns what each press focused, by its place among the dialog's elements.
@@ -85,6 +85,24 @@ for (const script of SETTINGS_SCRIPTS) {
       const back = await walk(p, 'Shift+Tab')
       assert.deepEqual(back.length, forward.length)
       assert.equal(back[0], forward.at(-1), 'Shift+Tab starts at the last control')
+      await p.keyboard.press('Escape')
+      await keysReachThePuzzle()
+    })
+
+    it('an arrow key on a dropdown changes it and leaves the focus on it, so the next one does too', async () => {
+      await open(p)
+      const dropdowns = p.locator(`${editor} select`)
+      for (let i = 0; i < await dropdowns.count(); i++) {
+        const dropdown = dropdowns.nth(i)
+        await dropdown.focus()
+        const atLast = await dropdown.evaluate((el) => el.selectedIndex === el.options.length - 1)
+        for (const key of atLast ? ['ArrowUp', 'ArrowDown'] : ['ArrowDown', 'ArrowUp']) {
+          const was = await dropdown.inputValue()
+          await p.keyboard.press(key)
+          assert.equal(await settle(async () => await dropdown.inputValue() !== was, true), true, `dropdown ${i + 1}: ${key} changed it`)
+          assert.equal(await dropdown.evaluate((el) => el === document.activeElement), true, `dropdown ${i + 1} after ${key}`)
+        }
+      }
       await p.keyboard.press('Escape')
       await keysReachThePuzzle()
     })

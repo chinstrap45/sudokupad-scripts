@@ -70,6 +70,17 @@ describe('the error log', { concurrency: false }, () => {
     assert.equal(await p.evaluate(() => document.activeElement.matches('.dialog')), true, 'the focus stays in the dialog')
   })
 
+  it('an entry logged while the dialog is open brings the links at the next change of a control', async () => {
+    await reloadWith(p, [SCRIPT_FILE])
+    await openScriptDialog(p, 'Dark Page', EDITOR)
+    assert.equal(await actButton(p, 'copy-error-log').isVisible(), false)
+    await p.evaluate(([key, record]) => window.localStorage.setItem(key, JSON.stringify([record])), [LOG_KEY, { time: '2026-12-03T00:00:00.000Z', script: 'dark-page', version: '1.0.0', sudokupad: '0.616.0', feature: 'planted', url: 'https://sudokupad.app/', message: 'planted', stack: '' }])
+    await p.locator(EDITOR).fill('#123456')
+    await actButton(p, 'copy-error-log').waitFor({ state: 'visible' })
+    await actButton(p, 'clear-error-log').click()
+    await actButton(p, 'clear-error-log').waitFor({ state: 'hidden' })
+  })
+
   it('with an empty log a dialog shows the homepage link alone, which opens the homepage in a new tab', async () => {
     await reloadWith(p, [SCRIPT_FILE])
     await openScriptDialog(p, 'Dark Page', EDITOR)

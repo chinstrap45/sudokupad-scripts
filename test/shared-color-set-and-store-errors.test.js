@@ -74,7 +74,7 @@ test('the one title-row handler says Copy could not read, and Clear empties the 
   assert.deepEqual([status.textContent, status.dataset.tone], ['Could not copy: storage blocked', 'error'])
   await press('clear-error-log')
   assert.equal(localStorage.getItem(ERROR_LOG_KEY), null)
-  assert.equal(status.textContent, 'The error log was already empty.')
+  assert.equal(status.textContent, 'Error log cleared.')
 })
 
 test('a refused saved row reads as its fallback, and a refused pasted one is skipped', () => {

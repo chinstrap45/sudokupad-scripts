@@ -33,6 +33,8 @@ label before 1, 0 included, is a letter, the lowest being A: a ring of -1 and 0 
 spreadsheet's columns do (AA). Labels past the far end (10, 11, 12) stay numbers, and the corner name follows the labels as drawn
 (`rAc5`, not `r0c5`) (Chris, 2026-12-01).
 
+In the dialog, a line of small text under Frame under Dark Page, Highlight color and Letters for the labels before 1 says what each does.
+
 ## How the labels are drawn
 
 - **Where**: in `<g id="adjustable-grid-labels">`, the **label group**, the last child of the board SVG (`#svgrenderer`), on the

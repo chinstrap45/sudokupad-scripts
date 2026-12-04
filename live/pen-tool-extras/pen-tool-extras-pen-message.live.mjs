@@ -3,8 +3,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { assertNoCrash } from '../all-scripts.mjs'
-import { cellCentre } from '../board.mjs'
+import { assertNoCrash, NOTICE_BAR } from '../all-scripts.mjs'
+import { clickCell, currentTool } from '../board.mjs'
 import { captureConsoleErrors, MODES, openPage, startPuzzle } from '../page.mjs'
 import { DARK_PAGE_STYLE, PEN_TOOL_EXTRAS_STYLE } from '../scripts.mjs'
 import { installAtIdle, openWith, reloadWith, useBrowser } from '../session.mjs'
@@ -26,12 +26,7 @@ const turnOn = (p) => p.locator(MESSAGE).getByRole('button', { name: 'Turn on pe
 const dismiss = (p) => p.locator(MESSAGE).getByRole('button', { name: 'Dismiss' })
 const setPenTool = (p, on) => p.evaluate((value) => Framework.setSetting('toolpen', value), on)
 const penToolOn = (p) => p.evaluate(() => Framework.getSetting('toolpen') === true)
-const currentTool = (p) => p.evaluate(() => Framework.app.tool)
 const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
-const clickCell = async (p) => {
-  const [x, y] = await cellCentre(p, 3, 3)
-  await p.mouse.click(x, y)
-}
 
 async function withPage (options, body) {
   const { scripts = [SCRIPT_FILE], ...rest } = options
@@ -143,7 +138,7 @@ describe('Pen Tool Extras: the pen tool message', { concurrency: 4 }, () => {
       for (const [button, on] of [[turnOn, true], [dismiss, false]]) {
         await withPage({}, async (p) => {
           await button(p).waitFor({ state: 'visible' })
-          await clickCell(p)
+          await clickCell(p, 3, 3)
           const before = await selected(p)
           assert.equal(before.length, 1)
           const tool = await currentTool(p)
@@ -164,7 +159,7 @@ describe('Pen Tool Extras: the pen tool message', { concurrency: 4 }, () => {
     for (const button of [turnOn, dismiss]) {
       await withPage({}, async (p) => {
         await button(p).waitFor({ state: 'visible' })
-        await clickCell(p)
+        await clickCell(p, 3, 3)
         const before = await selected(p)
         assert.equal(before.length, 1)
         await button(p).click()
@@ -174,6 +169,36 @@ describe('Pen Tool Extras: the pen tool message', { concurrency: 4 }, () => {
       })
     }
   })
+
+  // Each plants a break in SudokuPad, so the script's notice bar is up and its skip line is expected.
+  const withBreak = async (code, skip, body) => {
+    const { context, p, errors } = await openWith(browser(), [...(code ? [{ code }] : []), SCRIPT_FILE], { expectedSkips: [skip] })
+    try {
+      await body(p)
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  }
+  const offBar = (p, feature) => p.locator(NOTICE_BAR).filter({ hasText: feature })
+
+  it('with the saved settings off, where an answer could not be kept, it does not show', () => withBreak('Framework.removeData = undefined', /^pen-tool-extras: saved settings skipped/, async (p) => {
+    await offBar(p, 'saved settings').waitFor({ state: 'visible' })
+    await assertNoMessage(p)
+  }))
+
+  it('when SudokuPad never loads its settings, it does not show and the notice bar says it is off', () => withBreak('Object.defineProperty(Framework, "settingsInitialized", { get: () => false, set () {} })', /^pen-tool-extras: pen tool message skipped/, async (p) => {
+    await offBar(p, 'pen tool message').waitFor({ state: 'visible' })
+    assert.equal(await p.locator(MESSAGE).count(), 0)
+  }))
+
+  it('when its button fails, it goes and the notice bar says it is off', () => withBreak(null, /^pen-tool-extras: pen tool message skipped/, async (p) => {
+    await turnOn(p).waitFor({ state: 'visible' })
+    await p.evaluate(() => { Framework.setSetting = () => { throw new TypeError('planted failure') } })
+    await turnOn(p).click()
+    await offBar(p, 'pen tool message').waitFor({ state: 'visible' })
+    assert.equal(await p.locator(MESSAGE).count(), 0)
+  }))
 
   it('it reads on a Dark Page', () => withPage({ scripts: [SCRIPT_FILE, 'dark-page.user.js'] }, async (p) => {
     await p.locator(DARK_PAGE_STYLE).waitFor({ state: 'attached' })

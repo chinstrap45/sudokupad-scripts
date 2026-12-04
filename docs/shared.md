@@ -37,7 +37,8 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
 - **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A checkbox is 18 px and
   sits inside its label, which is its click area. Every dropdown has the color block's look. A click area is at least 24 px each
   way. A field starts at the edge of its column, and one under another is 26 px in, where a checkbox's label starts. A label that
-  is hard to understand has one line of small text under it.
+  is hard to understand has one line of small text under it. Row spacing is each dialog's own: Pen Tool Extras, Text Anywhere and
+  Adjustable Grid Labels keep close rows, the first two to keep Save in view at 1366x650 and the third to leave the labels it previews in sight.
 - **The bottom row**: under its buttons, each dialog has one link, All scripts and help, which opens the homepage in a new
   tab. Beside it, while the error log has entries, are a Copy error log button (the whole log, newest first, as text) and a Clear
   error log button. An empty log shows neither, and a log that cannot be read counts as having entries, so it can be cleared.
