@@ -8,6 +8,7 @@ import { cellCentre } from '../board.mjs'
 import { captureConsoleErrors, MODES, openPage, startPuzzle } from '../page.mjs'
 import { DARK_PAGE_STYLE, PEN_TOOL_EXTRAS_STYLE } from '../scripts.mjs'
 import { installAtIdle, openWith, reloadWith, useBrowser } from '../session.mjs'
+import { openSettingsDialog } from '../settings.mjs'
 import { SCRIPT_FILE } from './pen-tool-extras-fixtures.mjs'
 
 const { contrastRatio } = createRequire(import.meta.url)('../../test/contrast.js')
@@ -85,12 +86,21 @@ describe('Pen Tool Extras: the pen tool message', { concurrency: 4 }, () => {
     }))
   }
 
-  it('pressed before Start Puzzle, it turns the pen tool on', async () => {
+  it('it stays out of the way of SudokuPad\'s dialogs, the Start Puzzle one included, and shows once they close', async () => {
     const { context, p, errors } = await openPage(browser(), { seed: (p, errors) => { captureConsoleErrors(p, errors); return installAtIdle(p, [SCRIPT_FILE]) } })
+    const message = p.locator(MESSAGE)
     try {
-      await turnOn(p).click()
-      await startPuzzle(p)
-      await p.locator(PEN_BUTTON).waitFor({ state: 'visible' })
+      await startPuzzle(p, {
+        beforeStart: async () => {
+          await message.waitFor({ state: 'attached' })
+          assert.equal(await message.isVisible(), false, 'under the Start Puzzle dialog')
+        }
+      })
+      await message.waitFor({ state: 'visible' })
+      await openSettingsDialog(p)
+      assert.equal(await message.isVisible(), false, 'under the settings dialog')
+      await p.keyboard.press('Escape')
+      await message.waitFor({ state: 'visible' })
       await assertNoCrash(p, errors)
     } finally {
       await context.close()

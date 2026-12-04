@@ -3653,6 +3653,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   const PEN_MESSAGE_CSS = [
     // The host is as wide as half the window, which would wrap the text.
     `.${PEN_MESSAGE} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
+    // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
+    `body:has(.dialog-overlay) .${PEN_MESSAGE} { display: none; }`,
     // SudokuPad gives every button on the page the size of its own.
     `.${PEN_MESSAGE} button { height: 28px; min-width: 28px; flex: none; }`,
     `.${PEN_MESSAGE} [data-act="turn-on"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,

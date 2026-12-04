@@ -15,7 +15,7 @@ A replay played with SudokuPad's own pen tool setting off draws page 1 and page 
 
 When the script starts with SudokuPad's pen tool off, a message at the bottom of the page says so, with a "Turn on pen tool" button and a × that dismisses it. The button turns on SudokuPad's own Enable Pen Tool setting, and the pen button appears with no reload.
 
-The message shows until it is answered, and once only. Either button saves the answer under `PenColor_penmessage`, and so does turning the pen tool on in SudokuPad's settings while the message is up. After that it never comes back, even with the pen tool turned off later. With the pen tool already on, or with the saved settings off (§ If SudokuPad changes), it doesn't show. Copy settings leaves the answer out.
+The message shows until it is answered, and once only. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle. Either button saves the answer under `PenColor_penmessage`, and so does turning the pen tool on in SudokuPad's settings while the message is up. After that it never comes back, even with the pen tool turned off later. With the pen tool already on, or with the saved settings off (§ If SudokuPad changes), it doesn't show. Copy settings leaves the answer out.
 
 ## The pen panel
 
