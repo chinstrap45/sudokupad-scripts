@@ -1,7 +1,7 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
+import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
 import { guardIds } from '../script-registry.js'
 import { settle } from './settle.mjs'
 
@@ -112,10 +112,16 @@ export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'loa
 // `expectedSkips` (patterns) declares the skip lines a suite plants on purpose; any other skip line lands in `errors`.
 export async function openPage (browser, { contextOptions = {}, seed, expectedSkips } = {}) {
   const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
-  const { p, errors } = await newPage(context, { expectedSkips })
-  if (seed) await seed(p, errors)
-  await gotoPuzzle(p)
-  return { context, p, errors }
+  try {
+    const { p, errors } = await newPage(context, { expectedSkips })
+    if (seed) await seed(p, errors)
+    await gotoPuzzle(p)
+    return { context, p, errors }
+  } catch (error) {
+    // The caller never gets this context, so nothing else would close it.
+    await closeRouted(context)
+    throw error
+  }
 }
 
 const waitForFramework = (p) => p.waitForFunction(() => typeof Framework !== 'undefined' && Framework.app && Framework.app.puzzle && Framework.app.puzzle.cells && Framework.app.puzzle.cells.length, null, { timeout: FRAMEWORK_MS })
