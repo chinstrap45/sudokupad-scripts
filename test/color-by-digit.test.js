@@ -10,6 +10,8 @@ const { saveEnveloped, loadEnveloped } = loadLib(['plain', 'store'], ['saveEnvel
 const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, throwingEvent } = require('./broken-sudokupad.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
+// SudokuPad's `Framework` is the one global these tests stand in for.
+const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
 const { createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
 
 const chipsOf = (groups, style = 'cell', digitGroups = groups) => shownChips(style, groups, digitGroups)
@@ -1367,38 +1369,38 @@ test('layoutPages reads any number of pages, numbering them from 0 and marking t
 })
 
 test('palettePages reports a page that is not a list of color keys, and reads no pages when there is no palette', () => {
-  const was = /** @type {{ Framework?: unknown }} */ (global).Framework
+  const was = pageGlobals.Framework
   try {
-    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: {} } } }
+    pageGlobals.Framework = { app: { tools: { colour: {} } } }
     assert.deepEqual(palettePages(), [])
-    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b'], 'oops'] } } } } }
+    pageGlobals.Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b'], 'oops'] } } } } }
     assert.throws(() => palettePages(), /no pages of color keys/)
-    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: { palette: { pages: [['a']] }, currentPage: 0 } } } }
+    pageGlobals.Framework = { app: { tools: { colour: { palette: { pages: [['a']] }, currentPage: 0 } } } }
     assert.deepEqual(palettePages(), [['a']])
   } finally {
-    ;/** @type {{ Framework?: unknown }} */ (global).Framework = was
+    pageGlobals.Framework = was
   }
 })
 
 test('readPalette reports a bad palette page as a warning and no pages, so the dialog opens with no colors rather than turning off', () => {
-  const was = /** @type {{ Framework?: unknown }} */ (global).Framework
+  const was = pageGlobals.Framework
   const warn = console.warn
   const warnings = []
   console.warn = (...args) => warnings.push(args.join(' '))
   const red = () => 'rgb(255, 0, 0)'
   try {
-    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b'], 'oops'] }, currentPage: 0 } } } }
+    pageGlobals.Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b'], 'oops'] }, currentPage: 0 } } } }
     assert.deepEqual(readPalette(red).pages, [])
     assert.deepEqual(warnings, ['color-by-digit: SudokuPad\'s color palette has no pages of color keys'])
     warnings.length = 0
-    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b']] }, currentPage: 0 } } } }
+    pageGlobals.Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b']] }, currentPage: 0 } } } }
     const { pages: [page] } = readPalette(red)
     assert.deepEqual([page.current, page.slots[0], page.slots[1]], [true, { key: 'a', value: 'rgb(255, 0, 0)' }, { key: 'b', value: 'rgb(255, 0, 0)' }])
-    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: {} } } }
+    pageGlobals.Framework = { app: { tools: { colour: {} } } }
     assert.deepEqual(readPalette(red), { pages: [], note: '' })
     assert.deepEqual(warnings, [])
   } finally {
-    ;/** @type {{ Framework?: unknown }} */ (global).Framework = was
+    pageGlobals.Framework = was
     console.warn = warn
   }
 })
@@ -1666,8 +1668,8 @@ test('copiedSettings: the profiles and the mode in force, groups saved before pr
   assert.equal('ColorByDigit_auto' in copied, false)
   assert.equal('ColorByDigit_addedPreloads' in copied, false, 'a preload mark not set is left out, so a paste never removes the target\'s mark')
   assert.equal('ColorByDigit_addedEachDigit' in copied, false)
-  assert.deepEqual(JSON.parse(copiedSettings(/** @type {Store} */ ({ getData: (key) => ({ ColorByDigit_auto: false }[key] ?? null) }))).ColorByDigit_ticks, modeOf(false, true, false))
-  assert.deepEqual(JSON.parse(copiedSettings(/** @type {Store} */ ({ getData: (key) => ({ ColorByDigit_mode: 'both' }[key] ?? null) }))).ColorByDigit_ticks, BOTH)
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ ColorByDigit_auto: false }))).ColorByDigit_ticks, modeOf(false, true, false))
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ ColorByDigit_mode: 'both' }))).ColorByDigit_ticks, BOTH)
 })
 
 test('pastedSettings: a state that keeps every profile is kept, one that loses a profile is skipped and counted, other keys are ignored', () => {

@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { setTimeout: sleep } = require('node:timers/promises')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
-const { fakeStore } = require('./fake-store.js')
+const { fakeStore, asStore } = require('./fake-store.js')
 const { startScript } = require('./unit-start.js')
 const { pageStandIn } = require('./page-stand-in.js')
 const { loadLib } = require('./load-lib.js')
@@ -80,7 +80,7 @@ test('the thickness setting keeps a saved whole or half number from 1 to 16 unch
 
 test('a half-step thickness is saved as it is, not rounded', () => {
   const calls = []
-  saveRow(/** @type {Store} */ (/** @type {unknown} */ ({ setData: (key, value) => calls.push([key, value]), removeData: () => {} })), SETTINGS.thickness, 1.5)
+  saveRow(asStore({ setData: (key, value) => calls.push([key, value]), removeData: () => {} }), SETTINGS.thickness, 1.5)
   assert.deepEqual(calls, [['PenColor_thickness', 1.5]])
 })
 
@@ -405,9 +405,9 @@ test('addedMark places the dot at the cell\'s middle, in the dot shape', () => {
 
 test('addedMark places every value it adds on its edge\'s middle, its corner or the cell\'s middle, on every cell of grids 1 to 6 columns wide', () => {
   // [row, col] from the cell's top left corner. `v` and `y` sit on a top right corner in the top row's last cell and on a bottom left corner anywhere else.
-  /** @type {Array<[string, number[]]>} */
-  const offsets = /** @type {Array<[string, number[]]>} */ ([['hij', [0.5, 1]], ['klm', [1, 0.5]], ['nop', [0.5, 0]], ['qrs', [0, 0.5]], ['tw', [0, 0]], ['ux', [1, 1]], ['vy', [1, 0]], ['z', [0.5, 0.5]]])
-    .flatMap(([values, offset]) => [...values].map((value) => [value, offset]))
+  const offsets = /** @type {Array<[string, number[]]>} */ (
+    [['hij', [0.5, 1]], ['klm', [1, 0.5]], ['nop', [0.5, 0]], ['qrs', [0, 0.5]], ['tw', [0, 0]], ['ux', [1, 1]], ['vy', [1, 0]], ['z', [0.5, 0.5]]]
+      .flatMap(([values, offset]) => [...values].map((value) => [value, offset])))
   for (let cols = 1; cols <= 6; cols++) {
     for (let row = 0; row < 6; row++) {
       for (let col = 0; col < cols; col++) {
@@ -1796,7 +1796,7 @@ test('a slider row built from a range normalizes and saves by that range alone',
   assert.equal(row.read(6), 6)
   for (const bad of [0, 12, 5, '6', null, {}]) assert.equal(row.read(bad), undefined, JSON.stringify(bad))
   const calls = []
-  const store = /** @type {Store} */ (/** @type {unknown} */ ({ setData: (key, value) => calls.push(['set', key, value]), removeData: (key) => calls.push(['remove', key]) }))
+  const store = asStore({ setData: (key, value) => calls.push(['set', key, value]), removeData: (key) => calls.push(['remove', key]) })
   saveRow(store, row, 6)
   saveRow(store, row, 4)
   assert.deepEqual(calls, [['set', 'New_key', 6], ['remove', 'New_key']])
@@ -1808,7 +1808,7 @@ test('every setting row has an effect the save loop can run', () => {
 
 test('saving what changed updates the values in force and names what changed', () => {
   const saved = {}
-  const store = /** @type {Store} */ ({ setData: (key, value) => { saved[key] = value }, removeData: (key) => { delete saved[key] } })
+  const store = fakeStore(saved)
   const current = settingDefaults()
   assert.deepEqual(saveChangedSettings(store, { ...current, thickness: 9, opacity: 55 }, current), ['thickness', 'opacity'])
   assert.deepEqual([current.thickness, current.opacity], [9, 55])
@@ -1818,13 +1818,13 @@ test('saving what changed updates the values in force and names what changed', (
 test('a failed write leaves the values in force alone, so a retry saves every change again', () => {
   const saved = {}
   let failing = true
-  const store = /** @type {Store} */ ({
+  const store = {
+    ...fakeStore(saved),
     setData: (key, value) => {
       if (failing && key === SETTINGS.opacity.key) throw new Error('quota')
       saved[key] = value
-    },
-    removeData: (key) => { delete saved[key] }
-  })
+    }
+  }
   const current = settingDefaults()
   const draft = { ...current, thickness: 9, opacity: 55 }
   assert.throws(() => saveChangedSettings(store, draft, current), /quota/)
@@ -1874,10 +1874,10 @@ test('changedSettings names only the settings whose value differs, reading flags
 
 test('saveRow removes the key of a value at its default and sets any other', () => {
   const calls = []
-  const store = /** @type {Store} */ (/** @type {unknown} */ ({
+  const store = asStore({
     setData: (key, value) => calls.push(['set', key, value]),
     removeData: (key) => calls.push(['remove', key])
-  }))
+  })
   saveRow(store, SETTINGS.thickness, 5)
   saveRow(store, SETTINGS.thickness, 9)
   saveRow(store, SETTINGS.outline, true)
@@ -2083,7 +2083,7 @@ test('copiedSettings: every setting at the value in force, the pen colors once s
   assert.equal(copied.PenColor_outline, false)
   assert.deepEqual(copied.EdgeMarks_marks, normalizeMarkSettings({ x: false }))
   assert.deepEqual(copied.PenColor_colors, { ...SUDOKUPAD_PEN_COLORS, 1: '#112233', preset: 'page-2' })
-  assert.equal('PenColor_colors' in JSON.parse(copiedSettings(/** @type {Store} */ (/** @type {unknown} */ ({ getData: () => null })))), false)
+  assert.equal('PenColor_colors' in JSON.parse(copiedSettings(fakeStore())), false)
 })
 
 test('pastedSettings: a setting that reads back is kept, one its reader would replace with a default is skipped and counted', () => {

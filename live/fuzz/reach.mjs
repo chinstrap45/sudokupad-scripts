@@ -86,11 +86,11 @@ export function reachFor (p, { layer, notes }) {
   async function pointAt (target, { orMiddle = false } = {}) {
     const place = async () => {
       const now = await read(target)
-      return now && (now.point ?? (orMiddle ? now.middle : null))
+      return /** @type {Point | null} */ (now && (now.point ?? (orMiddle ? now.middle : null)))
     }
     let at = await place()
     for (let tries = 1; at; tries++) {
-      await p.mouse.move(.../** @type {Point} */ (at))
+      await p.mouse.move(...at)
       const now = await place()
       if (samePoint(now, at) || tries === MOVE_TRIES) return at
       at = now
@@ -182,10 +182,11 @@ export function reachFor (p, { layer, notes }) {
         if (!covered) return i > 0
         if (!covered.point) throw new Error(`${covered.button} is covered by a Text Anywhere element that belongs to no note`)
         if (i === CLEAR_TRIES) throw new Error(`${covered.button} is still covered by a note after ${CLEAR_TRIES} drags off it`)
-        const to = noteDrop(await boardMiddle(), /** @type {Parameters<typeof noteDrop>[1]} */ (covered), await p.evaluate(() => [window.innerWidth, window.innerHeight]))
-        await p.mouse.move(.../** @type {Point} */ (covered.point))
+        const coveredPoint = /** @type {Point} */ (covered.point)
+        const to = /** @type {Point} */ (noteDrop(await boardMiddle(), /** @type {Parameters<typeof noteDrop>[1]} */ (covered), await p.evaluate(() => [window.innerWidth, window.innerHeight])))
+        await p.mouse.move(...coveredPoint)
         await p.mouse.down()
-        await p.mouse.move(.../** @type {Point} */ (to), { steps: 6 })
+        await p.mouse.move(...to, { steps: 6 })
         await p.mouse.up()
       }
     }

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { startScript } = require('./unit-start.js')
+const { fakeStore, asStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, PAGE_COLOR_VAR } = require('../dark-page.user.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
@@ -31,10 +32,10 @@ test('the page background is the color given', () => {
 })
 
 test('readPageColor reads the saved color through the Framework, and lets a Framework it cannot read throw', () => {
-  assert.equal(readPageColor(/** @type {Store} */ ({ getData: (key) => (key === DATA_KEY ? '#ABCDEF' : null) })), '#abcdef')
-  assert.equal(readPageColor(/** @type {Store} */ (/** @type {unknown} */ ({ getData: () => null }))), DEFAULT_COLOR)
-  assert.throws(() => readPageColor(/** @type {Store} */ ({})), TypeError)
-  assert.throws(() => readPageColor(/** @type {Store} */ (/** @type {unknown} */ ({ getData: () => { throw new Error('storage blocked') } }))), /storage blocked/)
+  assert.equal(readPageColor(fakeStore({ [DATA_KEY]: '#ABCDEF' })), '#abcdef')
+  assert.equal(readPageColor(fakeStore()), DEFAULT_COLOR)
+  assert.throws(() => readPageColor(asStore({})), TypeError)
+  assert.throws(() => readPageColor(asStore({ getData: () => { throw new Error('storage blocked') } })), /storage blocked/)
 })
 
 test('earlyColor reads the saved color straight from localStorage, where Framework has put it, and lets blocked storage throw', () => {
@@ -136,7 +137,7 @@ test('the buttons go dark on #747474 and darker, and stay light from #757575 up 
 })
 
 test('the page color row reads a saved #rrggbb string as lowercase and refuses anything else, for the saved reader and the paste reader alike', () => {
-  const readPageColorAs = (data) => readPageColor(/** @type {Store} */ (/** @type {unknown} */ ({ getData: () => data })))
+  const readPageColorAs = (data) => readPageColor(asStore({ getData: () => data }))
   const earlyAs = (data) => earlyColor({ getItem: () => data })
   assert.equal(readPageColorAs('#ABCDEF'), '#abcdef')
   assert.equal(READERS[DATA_KEY]('#ABCDEF'), '#abcdef')
@@ -235,8 +236,8 @@ test('a page with no Framework at all darkens without a warning', () => {
 })
 
 test('copiedSettings: the color in force, the default when none is saved', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(/** @type {Store} */ (/** @type {unknown} */ ({ getData: () => null })))), { [DATA_KEY]: DEFAULT_COLOR })
-  assert.deepEqual(JSON.parse(copiedSettings(/** @type {Store} */ ({ getData: (key) => ({ [DATA_KEY]: '#123456', Other_key: 1 }[key]) }))), { [DATA_KEY]: '#123456' })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore())), { [DATA_KEY]: DEFAULT_COLOR })
+  assert.deepEqual(JSON.parse(copiedSettings(asStore({ getData: (key) => ({ [DATA_KEY]: '#123456', Other_key: 1 }[key]) }))), { [DATA_KEY]: '#123456' })
 })
 
 test('pastedSettings: a valid color is kept lower-case, a bad one is skipped and counted, other keys are ignored', () => {
