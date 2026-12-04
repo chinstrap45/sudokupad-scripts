@@ -46,7 +46,8 @@ describe('the type check in npm run lint (#1408)', () => {
 
 describe('the type check over live/ and test/ (#1410)', () => {
   for (const [file, planted] of [
-    ['live/settle.mjs', "\nimport { join } from 'node:path'\njoin(1)\n"],
+    // Imported where it is used: StandardJS refuses an `import` line below a module's body.
+    ['live/settle.mjs', "\n;(await import('node:path')).join(1)\n"],
     ['test/unit-start.js', "\nrequire('node:path').join(1)\n"]
   ]) {
     it(`fails on a planted wrong argument to a Node call in ${file}`, () => {

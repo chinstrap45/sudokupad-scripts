@@ -102,6 +102,6 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 
 `npm run lint` (StandardJS, excluding `docs/research/`, then `npm run typecheck`, #1408: `typecheck.js` runs `tsc` with `checkJs`
-over `lib/`, `types/` and every published `*.user.js` (#1409), then again with Node's types (the pinned `@types/node`) over `live/` and `test/` (`tsconfig.tools.json`, #1410; what only they read is declared in `types/tools/`), each copied lib block blanked so it is checked once, in `lib/`, from
+over `lib/`, `types/` and every published `*.user.js` (#1409), then again with Node's types (the pinned @types/node devDependency) over `live/` and `test/` (`tsconfig.tools.json`, #1410; what only they read is declared in `types/tools/`), each copied lib block blanked so it is checked once, in `lib/`, from
 the pinned `typescript` that `npm ci` installs) runs after the tests in `land.testcmd` and in CI: run it before you
 hand off a change.
