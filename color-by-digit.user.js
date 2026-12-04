@@ -174,8 +174,8 @@
    */
   const changedIndices = (before, after) => before.flatMap((sig, i) => (sig === after[i] ? [] : [i]))
 
-  // A replay entry that only moves the selection, as SudokuPad logs it: not a move.
-  const isSelectionEntry = (entry) => /^(sl|ds|hl)(?![a-z])/.test(entry)
+  // A replay entry SudokuPad counts as selection, an unpause among them: not a move.
+  const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
 
   // Whether the givens that take a group color all lack it in `after` and not in `before`: an Undo took their coloring back.
   /**

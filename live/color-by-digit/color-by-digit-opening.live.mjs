@@ -46,6 +46,7 @@ async function withPage (options, run) {
 describe('An unplayed puzzle opened with Cell on', { concurrency: false }, () => {
   it('is colored, has nothing to undo, saves no progress and opens with Start Puzzle again', () => withPage(AT_IDLE, async (p) => {
     assert.equal(await undoDepth(p), 0)
+    assert.equal(await savedProgress(p), 0, 'the coloring saved nothing itself')
     await flushSave(p)
     assert.equal(await savedProgress(p), 0)
     assert.match(await openingButtonOn(p), /^Start Puzzle/)
