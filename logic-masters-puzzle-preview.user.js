@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.3.8
+// @version      1.4.0
 // @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -21,7 +21,7 @@
 
   // What is kept between visits, in this site's IndexedDB:
   // - pages:  puzzle page address -> its preview image address, so the puzzle page is not fetched again.
-  // - images: image address -> the image itself, because the site sends images with "no-cache" and the
+  // - images: image address -> the image itself and its width and height, because the site sends images with "no-cache" and the
   //   browser would download every one again on each visit.
   // Images are stored by address and not rechecked: if the site replaces a picture at the same address, the
   // old picture stays until the cache drops it. The page mapping is checked again after PAGE_TTL.
@@ -32,6 +32,7 @@
   const NEAR_SCREEN_PX = 400
   const PRUNE_DELAY_MS = 5000 // the image cache is trimmed once the page has settled
   const REQUEST_GAP_MS = 200
+  const PREVIEW_PX = 100 // a preview's width, and the height held for it: real previews are mostly square (docs/research/logic-masters-puzzle-preview/preview-sizes.md)
   const LINKS = 'a[href*="zeigen.php"]' // candidates: the portal's menu has more links that match, and isPuzzleLink sorts them out
   const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would hold the queue and leave its box at Loading...
 
@@ -94,8 +95,14 @@
     return oldestFirst.slice(0, Math.max(0, entries.length - limit)).map(([key]) => key)
   }
 
+  // ---- size ----
+  // The height a picture of this size is shown at in the box.
+  function previewHeight ({ width, height }) {
+    return height * Math.min(PREVIEW_PX, width) / width
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { runQueue, currentAddress, imagesToDrop }
+    module.exports = { runQueue, currentAddress, imagesToDrop, previewHeight }
   }
   if (typeof document === 'undefined') return
 
@@ -187,18 +194,33 @@
     ))
   }
 
-  function imageUrlFor (src, rank) {
+  // The picture's own width and height, or null for one that does not open or has no size.
+  function sizeOf (url) {
+    return new Promise((resolve) => {
+      const probe = new Image()
+      probe.onload = () => resolve(probe.naturalWidth ? { width: probe.naturalWidth, height: probe.naturalHeight } : null)
+      probe.onerror = () => resolve(null) // the preview's own load of it fails too, and its box says No preview
+      probe.src = url
+    })
+  }
+
+  async function downloadImage (src, rank) {
+    const response = await politely(() => fetch(src, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }), rank)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    return response.blob()
+  }
+
+  // `cachedHeight` is the height to give the box before the picture shows: null for one just downloaded, whose box keeps its reserved size.
+  function pictureFor (src, rank) {
     return once('image:' + src, async () => {
       const saved = await dbGet('images', src)
-      if (saved) {
-        dbPut('images', src, { blob: saved.blob, used: Date.now() }) // not awaited: nothing is shown on it, and a lost timestamp only changes which image is trimmed first
-        return URL.createObjectURL(saved.blob)
-      }
-      const response = await politely(() => fetch(src, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }), rank)
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const blob = await response.blob()
-      await dbPut('images', src, { blob, used: Date.now() })
-      return URL.createObjectURL(blob)
+      const blob = saved ? saved.blob : await downloadImage(src, rank)
+      const url = URL.createObjectURL(blob)
+      const size = saved && saved.width ? { width: saved.width, height: saved.height } : await sizeOf(url)
+      const written = dbPut('images', src, { blob, ...size, used: Date.now() })
+      // A cached picture's new timestamp is not awaited: nothing is shown on it, and a lost one only changes which image is trimmed first.
+      if (!saved) await written
+      return { url, cachedHeight: saved && size ? previewHeight(size) : null }
     })
   }
 
@@ -209,7 +231,8 @@
 
     const box = document.createElement('div')
     box.className = 'puzzle-preview'
-    box.style.cssText = 'float: left; margin-right: 10px; margin-bottom: 5px; max-width: 100px;'
+    // The space is held before anything loads, so the rows below do not move; a taller picture still gets its own height.
+    box.style.cssText = `float: left; margin-right: 10px; margin-bottom: 5px; width: ${PREVIEW_PX}px; min-height: ${PREVIEW_PX}px;`
 
     const label = document.createElement('div')
     label.textContent = 'Loading...'
@@ -218,12 +241,15 @@
     const img = document.createElement('img')
     img.decoding = 'async'
     img.alt = '' // until it loads, the label says what there is to say
-    img.style.cssText = 'max-width: 100px; height: auto; display: block; border-radius: 2px;'
+    img.style.cssText = `max-width: ${PREVIEW_PX}px; height: auto; display: block; border-radius: 2px;`
     img.onload = () => {
       img.alt = `Preview of ${link.textContent.trim()}` // only once loaded: Chromium draws the alt text of a picture that has not
       label.remove()
     }
-    img.onerror = () => { label.textContent = 'No preview' }
+    img.onerror = () => {
+      box.style.minHeight = `${PREVIEW_PX}px`
+      label.textContent = 'No preview'
+    }
 
     box.append(label, img)
     parent.insertBefore(box, parent.firstChild)
@@ -235,10 +261,12 @@
     try {
       const src = await imageAddressFor(link.href, rank)
       if (!src) {
-        preview.box.remove()
+        preview.label.textContent = 'No preview'
         return
       }
-      preview.img.src = await imageUrlFor(src, rank)
+      const { url, cachedHeight } = await pictureFor(src, rank)
+      if (cachedHeight) preview.box.style.minHeight = `${cachedHeight}px`
+      preview.img.src = url
     } catch (error) {
       // No direct load of the address: it would skip the queue, the gap and the pause after a 503, and ask the busy server again.
       preview.label.textContent = error instanceof BusyError ? 'Busy, try later' : 'No preview'

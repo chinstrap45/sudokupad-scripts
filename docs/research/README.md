@@ -121,6 +121,7 @@ together.
 the first version.
 
 - `docs/research/logic-masters-puzzle-preview/pages-with-puzzle-links.md` — Which portal pages hold many puzzle links
+- `docs/research/logic-masters-puzzle-preview/preview-sizes.md` — What size the portal's preview pictures are
   (2026-12-01). Verdict: only a search's overview page lists puzzles without paging (every result on one page); the user,
   search and observation lists page at 20. So the overview is the one page to exclude (#1354).
 

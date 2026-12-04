@@ -23,7 +23,8 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 | Adjustable Grid Labels | Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right. [Details](https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js) |
 | Logic Masters Puzzle Preview | Shows puzzle preview images inline on Logic Masters portal pages, cached between visits. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js) |
 
-Logic Masters Puzzle Preview's first version is by juggler, published here with their permission.
+Logic Masters Puzzle Preview's first version is by juggler, published here with their permission. Each of its pictures has its space
+from the start, so the list does not jump while pictures load.
 
 ## Settings
 
