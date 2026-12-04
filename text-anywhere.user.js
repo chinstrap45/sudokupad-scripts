@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.109
+// @version      0.46.110
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.109'
+  const VERSION = '0.46.110'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -4422,6 +4422,7 @@
   const moveKeepsReachable = (d, point, map) => movedBy(d.move, dragOffset(d, point), map).every(({ middle }) => reachable(middle))
 
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+  const DELETE_KEYS = { Delete: true, Backspace: true }
   let nudged = false
 
   function nudgeSelected (direction, step) {
@@ -4739,7 +4740,7 @@
         return true
       }
       // A key that changes notes would replace the ones the erase touched, so it waits for the release.
-      if (erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || event.key === 'Delete' || event.key === 'Backspace')) return true
+      if (erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true
       if (event.key === 'Escape' && drag && !drag.cancelled) {
         cancelDrag()
         return true
@@ -4764,15 +4765,18 @@
       if (selected.length === 0) return false
       if (event.key === 'Escape') select([])
       else if (ARROWS[event.key]) pressArrow(event.key, event.shiftKey)
-      else if (event.key === 'Delete' || event.key === 'Backspace') deleteSelected()
+      else if (DELETE_KEYS[event.key]) deleteSelected()
       else return false
       return true
     },
-    // SudokuPad calls every tool's handleKeyup too. An arrow released with Shift still held would otherwise switch to Corner (its tempKey), which leaves this tool and ends the selection.
+    // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift still held would otherwise switch to Corner (its tempKey), which leaves
+    // this tool and ends the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection, whether or not its press deleted a note.
     handleKeyup (event) {
       holdShift = event.shiftKey
       if (event.key === 'Shift' && drag?.move) inFrame('drag', dragMoves)
-      return Framework.app.tool === TOOL_NAME && selected.length > 0 && Boolean(ARROWS[event.key])
+      if (Framework.app.tool !== TOOL_NAME) return false
+      if (DELETE_KEYS[event.key]) return true
+      return selected.length > 0 && Boolean(ARROWS[event.key])
     }
   }
 
