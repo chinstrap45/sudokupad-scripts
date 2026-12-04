@@ -64,7 +64,7 @@ const DARK_PAGE_INPUT = '#dark-page-input'
 const SETTINGS_DIALOGS = Object.fromEntries(SETTINGS_SCRIPTS.map((script) => [script.entry.toLowerCase(), script]))
 const PEN_SETTINGS_BUTTON = '.pen-tool-extras-settings'
 const NOTE_COLOR_PRESET = `${SETTINGS_EDITOR} select[data-role="color-choice"]`
-// What a press of Copy error log or Clear is answered with on a page where nothing is broken (a log with records is copied, an empty one says so); any other answer is a failure.
+// What a press of Copy error log or Clear error log is answered with on a page where nothing is broken (a log with records is copied, an empty one says so); any other answer is a failure.
 const ERROR_LOG_ANSWERS = { copy: /^(Error log copied\.|The error log is empty\.)$/, clear: /^(Error log cleared\.|The error log was already empty\.)$/ }
 const isSettingsObject = (text) => {
   try {
@@ -456,13 +456,20 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       if (await ask.count()) await ask.getByRole('button', { name: 'Restore defaults' }).click()
       await closeDialogWith(p, save ? 'Save' : 'Cancel', editor)
     },
-    // Clear empties the shared log the run reads its failure's records from, which is a report's context only: a failure is a crash signal or a broken rule, read from the page.
+    // Clear error log empties the shared log the run reads its failure's records from, which is a report's context only: a failure is a crash signal or a broken rule, read from the page.
+    // The links show only while the log has entries, so on an empty log there is nothing to press, and a link missing from a log with entries is the failure.
     async errorLogButton (script, clear) {
       const { editor, open } = SETTINGS_DIALOGS[script]
       await open(p)
-      await actButton(p, clear ? 'clear-error-log' : 'copy-error-log').click()
-      const status = await p.locator(STATUS).filter({ hasText: /\S/ }).textContent()
-      if (!ERROR_LOG_ANSWERS[clear ? 'clear' : 'copy'].test(status)) throw new Error(`${script}'s ${clear ? 'Clear' : 'Copy error log'} answered "${status}"`)
+      const name = clear ? 'Clear error log' : 'Copy error log'
+      const button = actButton(p, clear ? 'clear-error-log' : 'copy-error-log')
+      if (await button.isVisible()) {
+        await button.click()
+        const status = await p.locator(STATUS).filter({ hasText: /\S/ }).textContent()
+        if (!ERROR_LOG_ANSWERS[clear ? 'clear' : 'copy'].test(status)) throw new Error(`${script}'s ${name} answered "${status}"`)
+      } else if (await p.evaluate((key) => !['[]', null].includes(window.localStorage.getItem(key)), ERROR_LOG_KEY)) {
+        throw new Error(`${script}'s ${name} is not shown though the error log has entries`)
+      }
       await closeDialogWith(p, 'Cancel', editor)
     },
     async noteColorPreset (pick, save) {

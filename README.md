@@ -33,7 +33,7 @@ Each SudokuPad script adds an entry to SudokuPad's settings, in the section **Ch
 
 Settings live in the browser's own storage, so another browser profile or device starts with none. Each of those dialogs has **Copy settings** and **Paste settings**, two icons at the right end of the title row: Copy puts that script's settings, as they are now, on the clipboard as one line of JSON, and Paste, in the other browser, saves what the clipboard holds and applies it at once. Paste keeps only that script's own settings, skips any value the script would not accept and says how many, and tells you when the text is not settings. It needs the browser's clipboard permission, which the browser asks for on first use.
 
-If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to report it and a × to dismiss it. The script's dialog lists the same part as off. Under every dialog, **Copy error log** puts the record of each part that has turned off on the clipboard, and **Clear** empties it.
+If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to report it and a × to dismiss it. The script's dialog lists the same part as off. Under every dialog, **All scripts and help** opens the homepage in a new tab. While the error log has entries, **Copy error log** beside it puts the record of each part that has turned off on the clipboard, and **Clear error log** empties it.
 
 ## Questions, bugs and suggestions
 
