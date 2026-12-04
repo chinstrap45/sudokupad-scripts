@@ -138,13 +138,13 @@
     "slides": [
       {
         "picture": "text-anywhere-slide-1-type.png",
-        "alt": "Three orange lines typed with Enter in the margin beside the top rows of the grid, A=B+5, A+B=11 and B=3, A=8",
+        "alt": "Three brown lines typed with Enter in the margin beside the top rows of the grid, A=B+5, A+B=11 and B=3, A=8",
         "caption": "Left click to type a note"
       },
       {
         "picture": "text-anywhere-slide-2-format.png",
         "animation": "text-anywhere-slide-2-format.webp",
-        "alt": "A note in the margin beside the grid, open for typing and showing the raw text, ## X-wing on 6, **r2** and **r8** → c3, c7, - [x] box 1 and - [ ] box 7, then finished and formatted: an orange bold header X-wing on 6, r2 and r8 in bold with an arrow to c3, c7, a ticked and struck-through checklist item box 1 and an unticked one, box 7",
+        "alt": "A note in the margin beside the grid, open for typing and showing the raw text, ## X-wing on 6, **r2** and **r8** → c3, c7, - [x] box 1 and - [ ] box 7, then finished and formatted: a brown bold header X-wing on 6, r2 and r8 in bold with an arrow to c3, c7, a ticked and struck-through checklist item box 1 and an unticked one, box 7",
         "caption": "Formatting: **bold**, # headers, ->"
       },
       {
@@ -160,7 +160,7 @@
       {
         "picture": "text-anywhere-slide-5-select.png",
         "animation": "text-anywhere-slide-5-select.webp",
-        "alt": "Three orange notes in the margin, A=B+5 and X+Y=2Z above the grid and r1: 4,6 in c7-9 beside row 1, then a purple drag box growing from an empty corner across them, each note outlined in purple as the box reaches it, then all three recolored blue together",
+        "alt": "Three brown notes in the margin, A=B+5 and X+Y=2Z above the grid and r1: 4,6 in c7-9 beside row 1, then a purple drag box growing from an empty corner across them, each note outlined in purple as the box reaches it, then all three recolored blue together",
         "caption": "Drag a box to select notes"
       },
       {
@@ -172,7 +172,7 @@
       {
         "picture": "text-anywhere-slide-7-hide.png",
         "animation": "text-anywhere-slide-7-hide.webp",
-        "alt": "The board with two orange notes showing, A=B+5 and X+Y=2Z, beside the Text Anywhere panel with its eye button up, then the board with no notes showing and a red ring on the pressed eye button, which shows a closed eye",
+        "alt": "The board with two brown notes showing, A=B+5 and X+Y=2Z, beside the Text Anywhere panel with its eye button up, then the board with no notes showing and a red ring on the pressed eye button, which shows a closed eye",
         "caption": "The eye hides every note"
       },
       {

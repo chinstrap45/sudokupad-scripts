@@ -10,11 +10,12 @@ import { chromium } from 'playwright'
 import { writeFileSync } from 'node:fs'
 import { openTextAnywherePage } from './text-anywhere-screenshot-page.mjs'
 import { finishNote } from '../../../live/board.mjs'
-import { slideTo, valueOf, SIZE_SLIDER, BACKGROUND_BUTTON, TEXT_BOX, TEXTS, HANDLES, KEYPAD } from '../../../live/text-anywhere/text-anywhere-fixtures.mjs'
+import { valueOf, SIZE_SLIDER, BACKGROUND_BUTTON, TEXT_BOX, TEXTS, HANDLES, KEYPAD } from '../../../live/text-anywhere/text-anywhere-fixtures.mjs'
+import { slideTo } from '../../../live/slider.mjs'
 
 const out = (name) => new URL(`./text-anywhere-${name}.png`, import.meta.url).pathname
 const SCALE = 1.5
-const BLUE = 6
+const BLUE = 9
 // How far the handle is dragged to make the note tall enough, and the board shown round it, in page pixels.
 const WIDEN = [75, 270]
 const PAD = 20

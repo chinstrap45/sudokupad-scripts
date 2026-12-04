@@ -73,7 +73,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
   })
 
   it('the text is solid, in the current note color, at the default size', async () => {
-    assert.deepEqual(await textStyle('15'), { color: await textAnywhere.penColor(p, 2), size: 20 })
+    assert.deepEqual(await textStyle('15'), { color: await textAnywhere.noteColor(p, 2), size: 20 })
   })
 
   it('a click elsewhere saves the box and opens the next, which leaves nothing when finished empty', async () => {
@@ -178,8 +178,8 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     await clickAt(p, THIRD_AT)
     await p.keyboard.type('6')
     await finishNote(p)
-    assert.deepEqual(await textStyle('6'), { color: await textAnywhere.penColor(p, 4), size: 26 })
-    assert.deepEqual(await textStyle('23'), { color: await textAnywhere.penColor(p, 2), size: 20 })
+    assert.deepEqual(await textStyle('6'), { color: await textAnywhere.noteColor(p, 4), size: 26 })
+    assert.deepEqual(await textStyle('23'), { color: await textAnywhere.noteColor(p, 2), size: 20 })
   })
 
   it('the text and the size come back after a reload', async () => {

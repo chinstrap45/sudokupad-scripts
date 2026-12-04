@@ -133,17 +133,32 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 
 ## Colors
 
-- Nine note colors, numbered 1 to 9, saved under `TextAnywhere_colors`. With none saved, they copy the pen colors once, when the
-  tool is first made current; after that they no longer follow the pen colors. A saved value with no `#rrggbb` color under keys 1
-  to 9 counts as none saved, so the first use's copy replaces it; beside a usable color, each entry it cannot read shows
-  SudokuPad's own pen color.
+- Nine note colors, numbered 1 to 9, saved under `TextAnywhere_colors`. With none saved, they are saved once, when the tool is
+  first made current; after that they follow neither the pen colors nor the cell colors. On a fresh install (no note, color
+  choice or look saved when the page loaded) they are Darker page 1, whose color 2 is a dark gray, with or without Pen Tool
+  Extras; a fresh install that saves a look from the dialog first saves the colors with it. Any other install with none saved
+  copies the pen colors, which it has been showing. With no cell color page to darken, a fresh install copies the pen colors
+  too. A saved value with no `#rrggbb` color under keys 1 to 9 counts as none saved, so the first use's save replaces it; beside
+  a usable color, each entry it cannot read shows SudokuPad's own pen color.
 - A hold of a second on a color button puts a color picker over each button (edit mode), and a picked color recolors every note
   already made in that number, since a note saves the number. The digit keys 1 to 9 pick one, except in the middle of a move, a resize
   or an erase, when they are ignored. A color button shows "Aa" in its color.
 - The settings dialog's color pulldown (a color block) opens on the preset the colors came from, `pen` (Pen colors), `page-1` to
   `page-3` or `sudokupad`, saved as `preset` beside the colors as Pen Tool Extras' pen color preset is, and carried by Copy and
-  Paste settings. The first use's copy of the pen colors is Pen colors. An edit, in the dialog or by hold, makes the set Custom
-  with no `preset`, and so are colors an older version saved; Custom shows first and cannot be picked, as in Pen Tool Extras.
+  Paste settings. The first use's save carries `page-1` or, where it copied the pen colors, `pen`. An edit, in the dialog or by
+  hold, makes the set Custom with no `preset`, and so are colors an older version saved; Custom shows first and cannot be picked, as in Pen Tool Extras.
+
+## Notes beside the board with Dark Page on
+
+- A note off the board (by its middle, as for the halo) whose color has a contrast under 4.5 to 1 with Dark Page's page color,
+  `--dark-page-color`, is drawn in a shade of it: moved in OKLCH lightness, its hue kept, until it reaches 4.5, toward white or
+  black, whichever contrasts more with the page. Black and grays go toward white on a dark page. Only the drawing changes: the
+  saved color number and the panel's buttons keep the color, and on the board, or without Dark Page, the note is drawn in it.
+- A boxed note is measured against its box: Page is the page color; Own is its color; Tint is the 15% mix over the light page
+  background. A White or Yellow box always keeps the note's own color.
+- The shade is the text's, the caret's and the selection tint's, and the open note's outline. It follows a change of Dark Page's
+  color or of the note colors, a drag on or off the board while the note is held (its halo and Page box with it), and the note
+  open for typing. Opacity is not counted in the contrast.
 
 ## The Background button and the settings dialog
 
@@ -175,7 +190,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - **Font** pulldown: Proportional (the default, the page's own font) or Fixed width (a monospace stack, the one a code span uses).
   It applies to every note, existing and new, is saved as `TextAnywhere_font`, and travels with Copy settings and Paste settings;
   a value that is neither reads as Proportional.
-- **Restore defaults** fills the draft with the pen colors (Pen colors), Proportional, the default halo, box color and box border,
+- **Restore defaults** fills the draft with the starting colors (Darker page 1), Proportional, the default halo, box color and box border,
   the default Size and Opacity of the sliders and both "Slider in panel" boxes ticked, for Save or Cancel to decide. Save makes the
   size and opacity the next note's, and the sliders show them when no note is selected.
 - **Size and Opacity** rows: the sliders of the panel, drafted in the dialog and applied on Save like the other rows, so a size or

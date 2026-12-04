@@ -170,6 +170,15 @@ export const clickNote = async (p, at) => p.mouse.click(...await noteAt(p, at))
 // Pen color `n` as the page's CSS holds it.
 /** @type {(p: Page, n: number) => Promise<string>} */
 export const penColor = (p, n) => p.evaluate((i) => window.getComputedStyle(document.documentElement).getPropertyValue(`--puzzle-pencolor-${i}`).trim(), n)
+// A #rrggbb color in the rgb() a computed style reads.
+/** @type {(hex: string) => string} */
+export const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+// Darker page 1's color 2, the dark gray a fresh install's notes are in.
+export const DARK_GRAY_HEX = '#525252'
+export const DARK_GRAY = rgb(DARK_GRAY_HEX)
+// Text Anywhere's own color `n`, as saved, in that rgb().
+/** @type {(p: Page, n: number) => Promise<string>} */
+export const noteColor = async (p, n) => rgb(await p.evaluate(([key, i]) => Framework.getData(key)[i], /** @type {[string, number]} */ ([COLORS_KEY, n])))
 // The font size the Size slider gives a note.
 /** @type {(p: Page) => Promise<number>} */
 export const sizeShown = async (p) => 2 * await valueOf(p, SIZE_SLIDER) + 8

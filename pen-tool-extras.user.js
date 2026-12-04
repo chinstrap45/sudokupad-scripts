@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.108
+// @version      1.32.110
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.108'
+  const VERSION = '1.32.110'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1982,11 +1982,12 @@
   /** @param {number[]} linear */
   const inGamut = (linear) => linear.every((x) => x >= -GAMUT_EDGE && x <= 1 + GAMUT_EDGE)
 
-  // Lowering lightness at fixed chroma can leave sRGB, so chroma is reduced just far enough to fit (a bisection), which keeps the hue.
-  /** @param {Rgb} rgb */
-  function darkenColor (rgb) {
-    const [L, a, b] = toOklab(rgb.map(clamp255))
-    const target = L * LIGHTNESS_FACTOR
+  // Moving lightness at fixed chroma can leave sRGB, so chroma is reduced just far enough to fit (a bisection), which keeps the hue.
+  /**
+   * @param {number[]} lab
+   * @param {number} target
+   */
+  function atLightness ([, a, b], target) {
     let low = 1
     if (!inGamut(fromOklabLinear([target, a, b]))) {
       low = 0
@@ -1999,6 +2000,12 @@
     }
     const out = fromOklabLinear([target, a * low, b * low])
     return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))))
+  }
+
+  /** @param {Rgb} rgb */
+  function darkenColor (rgb) {
+    const lab = toOklab(rgb.map(clamp255))
+    return atLightness(lab, lab[0] * LIGHTNESS_FACTOR)
   }
   /* eslint-enable no-unused-vars */
   // </lib:oklab>
@@ -2308,7 +2315,7 @@
     return rgb ? toHex(rgb) : undefined
   }
 
-  // null when no key 1 to 9 holds a #rrggbb color: nothing is saved, so the install save (Text Anywhere's first use's copy) is still owed and may replace
+  // null when no key 1 to 9 holds a #rrggbb color: nothing is saved, so the install save (Text Anywhere's first use's save) is still owed and may replace
   // what is there. A bad entry beside a usable one shows SudokuPad's own color.
   /**
    * @param {any} data

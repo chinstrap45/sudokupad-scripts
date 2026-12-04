@@ -6,10 +6,12 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { compareVersions, headerField, headerVersion } = require('../userscript-header.js')
 const { quietly, fakeStore, quotaError } = require('./fake-store.js')
+const { loadLib } = require('./load-lib.js')
+const { parseColor, contrastRatio, toOklab } = loadLib(['color-math', 'oklab'], ['parseColor', 'contrastRatio', 'toOklab'])
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY } = require('../text-anywhere.user.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 /** @typedef {Parameters<typeof steppedNote>[0]} TextNote */
 
@@ -538,7 +540,7 @@ test('a saved color reads back, and a missing or bad one reads as note color 2',
   for (const saved of [null, undefined, 0, 12, 'red', '', {}]) assert.equal(readColor(saved), DEFAULT_COLOR, JSON.stringify(saved))
 })
 
-test('nothing usable saved reads as no note colors, so the first-use copy of the pen colors is owed and may replace it', () => {
+test('nothing usable saved reads as no note colors, so the first use\'s save is owed and may replace it', () => {
   for (const saved of [null, undefined, 'red', [], ['#000000'], {}, { 1: 'red', 2: 5 }]) assert.equal(readNoteColorSet(saved), null, JSON.stringify(saved))
 })
 
@@ -556,6 +558,30 @@ test('the first-use copy takes each pen color as #rrggbb, and SudokuPad\'s own f
   assert.equal(copied[3], SUDOKUPAD_PEN_COLORS[3])
   assert.equal(copied[4], '#000000')
   assert.deepEqual(readNoteColorSet(JSON.parse(JSON.stringify(copied))).colors, copied, 'the copy saved reads back as it is')
+})
+
+test('the starting colors are Darker page 1, and the pen colors while SudokuPad\'s palette has no pages', () => {
+  const pages = [PAGE.map((_, i) => String(i))]
+  const readCell = (key) => PAGE[Number(key)]
+  const readPen = (n) => `rgb(${n}, 0, 0)`
+  assert.deepEqual(startColorSet(pages, readCell, readPen), noteColorSet('page-1', pages, readCell, readPen))
+  assert.deepEqual(startColorSet([], readCell, readPen), { colors: copiedPenColors(readPen), preset: 'pen', missing: [], fromPreset: 'pen' })
+})
+
+test('an install has saved data once any note, color choice or look is saved, under its new key or its old one', () => {
+  assert.equal(hasSavedData(fakeStore({})), false)
+  const keys = [COLOR_KEY, BACKGROUND_KEY, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BOX_KEY, FRAME_KEY, FONT_KEY]
+  for (const key of keys) {
+    assert.equal(hasSavedData(fakeStore({ [key]: 'x' })), true, key)
+    assert.equal(hasSavedData(fakeStore({ [oldKey(key)]: 'x' })), true, oldKey(key))
+  }
+  for (const key of [INDEX_KEY, oldKey(INDEX_KEY)]) {
+    assert.equal(hasSavedData(fakeStore({ [key]: ['puzzle'] })), true, key)
+    assert.equal(hasSavedData(fakeStore({ [key]: 'not a list' })), true, `${key}, unreadable`)
+    // SudokuPad's Restart saves an empty list on an install that has never had a note.
+    assert.equal(hasSavedData(fakeStore({ [key]: [] })), false, `${key}, empty`)
+  }
+  assert.equal(hasSavedData(fakeStore({ [NOTICE_KEY]: 'x' })), false, 'a dismissed notice is no note, color or look')
 })
 
 test('a saved width reads back for any slider value, and a missing or bad one reads as the default width', () => {
@@ -753,6 +779,66 @@ test('a note whose middle is on the board has the board\'s color behind it, and 
   const board = { left: 100, top: 100, right: 500, bottom: 500 }
   for (const middle of [[300, 300], [100, 100], [500, 500]]) assert.equal(noteBackdrop(middle, board), 'var(--body-bg, #fff)', String(middle))
   for (const middle of [[99, 300], [501, 300], [300, 99], [300, 501]]) assert.equal(noteBackdrop(middle, board), 'var(--dark-page-color, var(--body-bg, #fff))', String(middle))
+})
+
+const contrast = (one, other) => contrastRatio(parseColor(one), parseColor(other))
+const hueOf = (color) => { const [, a, b] = toOklab(parseColor(color)); return Math.atan2(b, a) * 180 / Math.PI }
+// OKLab's rounded matrices leave a gray a channel one step off.
+const isGrey = (color) => Math.max(...parseColor(color)) - Math.min(...parseColor(color)) <= 1
+
+test('a color under 4.5 to 1 on a dark color is drawn lighter in its hue, no further than it takes', () => {
+  for (const [own, behind] of [['#525252', '#000000'], ['#000000', '#000000'], ['#0065b5', '#000000'], ['rgb(177, 0, 17)', '#1a1a2e']]) {
+    const shade = readableShade(own, behind)
+    const ratio = contrast(shade, behind)
+    assert.ok(ratio >= 4.5 && ratio < 4.7, `${own} on ${behind}: ${shade} at ${ratio}`)
+    assert.ok(parseColor(shade).reduce((sum, c) => sum + c) > parseColor(own).reduce((sum, c) => sum + c), `${shade} is lighter than ${own}`)
+  }
+  assert.ok(isGrey(readableShade('#525252', '#000000')), 'a gray goes toward white')
+  assert.ok(isGrey(readableShade('#000000', '#000000')), 'black goes toward white')
+  assert.ok(Math.abs(hueOf(readableShade('#0065b5', '#000000')) - hueOf('#0065b5')) < 2, 'a blue stays blue')
+})
+
+test('on a light color it goes darker the same way, and on any color it reaches 4.5', () => {
+  for (const own of ['#d6d6d6', '#ada000', '#ffffff']) {
+    const shade = readableShade(own, '#ffffff')
+    const ratio = contrast(shade, '#ffffff')
+    assert.ok(ratio >= 4.5 && ratio < 4.7, `${own}: ${shade} at ${ratio}`)
+  }
+  for (const behind of ['#777777', '#6b3fa0', '#808000', '#ff0000']) {
+    for (const own of Object.values(SUDOKUPAD_PEN_COLORS)) {
+      const drawn = readableShade(own, behind) ?? own
+      assert.ok(contrast(drawn, behind) >= 4.5, `${own} on ${behind}: ${drawn}`)
+    }
+  }
+})
+
+test('a color that reads already, or a color behind it that cannot be read, keeps the note\'s own', () => {
+  assert.equal(readableShade('#ada000', '#000000'), null)
+  assert.equal(readableShade('#525252', '#ffffff'), null)
+  assert.equal(readableShade('#525252', ''), null)
+  assert.equal(readableShade('', '#000000'), null)
+})
+
+test('an off-board note is measured against Dark Page\'s color, or its box\'s, and a White or Yellow box keeps its color', () => {
+  const given = { ink: '#525252', page: '#000000', light: '#ffffff' }
+  const against = (bg, boxColor) => shadedAgainst({ bg }, boxColor, given)
+  assert.equal(against(undefined, 'white'), '#000000', 'no box: the page')
+  assert.equal(against(true, 'page'), '#000000')
+  assert.equal(against(true, 'white'), null)
+  assert.equal(against(true, 'yellow'), null)
+  assert.equal(against(true, '#202040'), '#202040')
+  // 15% of the note's color over the light page background, as boxFill mixes it.
+  assert.equal(against(true, 'tint'), '#e5e5e5')
+  assert.equal(shadedAgainst({}, 'page', { ...given, page: '' }), null, 'without Dark Page')
+})
+
+test('noteStyle draws the text, caret and selection in the shade it is given, and leaves a Tint box the note\'s own', () => {
+  const note = /** @type {TextNote} */ ({ color: 2, size: 20, bg: true, text: 'a', at: [0, 0] })
+  const look = { ...dialogDefaults(), boxColor: 'tint' }
+  const own = noteStyle(note, [0, 0], 1, 'white', look)
+  const shaded = noteStyle(note, [0, 0], 1, 'white', look, '#abcdef')
+  assert.deepEqual([shaded.color, shaded.caretColor, shaded['--text-anywhere-note-color']], ['#abcdef', '#abcdef', '#abcdef'])
+  assert.equal(shaded.backgroundColor, own.backgroundColor)
 })
 
 test('the yellow keeps every one of SudokuPad\'s nine colors about as readable as white does', () => {

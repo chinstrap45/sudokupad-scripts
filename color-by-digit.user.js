@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.52
+// @version      0.27.53
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.52'
+  const VERSION = '0.27.53'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1466,11 +1466,12 @@
   /** @param {number[]} linear */
   const inGamut = (linear) => linear.every((x) => x >= -GAMUT_EDGE && x <= 1 + GAMUT_EDGE)
 
-  // Lowering lightness at fixed chroma can leave sRGB, so chroma is reduced just far enough to fit (a bisection), which keeps the hue.
-  /** @param {Rgb} rgb */
-  function darkenColor (rgb) {
-    const [L, a, b] = toOklab(rgb.map(clamp255))
-    const target = L * LIGHTNESS_FACTOR
+  // Moving lightness at fixed chroma can leave sRGB, so chroma is reduced just far enough to fit (a bisection), which keeps the hue.
+  /**
+   * @param {number[]} lab
+   * @param {number} target
+   */
+  function atLightness ([, a, b], target) {
     let low = 1
     if (!inGamut(fromOklabLinear([target, a, b]))) {
       low = 0
@@ -1483,6 +1484,12 @@
     }
     const out = fromOklabLinear([target, a * low, b * low])
     return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))))
+  }
+
+  /** @param {Rgb} rgb */
+  function darkenColor (rgb) {
+    const lab = toOklab(rgb.map(clamp255))
+    return atLightness(lab, lab[0] * LIGHTNESS_FACTOR)
   }
   /* eslint-enable no-unused-vars */
   // </lib:oklab>

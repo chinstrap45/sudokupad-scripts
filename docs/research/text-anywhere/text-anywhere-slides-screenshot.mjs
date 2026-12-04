@@ -14,7 +14,7 @@
 // Five slides are also an animated WebP (docs/research/site/slide-animation.py): a before and an after, or the steps of one action, each held, with a crossfade to the next and from the last back to the first.
 // The PNG is the last picture, the still a visitor who prefers reduced motion sees:
 //   text-anywhere-slide-2-format.webp   the note as typed, raw, still open, then the finished formatted note
-//   text-anywhere-slide-5-select.webp   the steps of the drag: three orange notes and no box, the box growing from its corner over none, one, two, then all three notes (each outlined as the box reaches it), then the notes recolored blue
+//   text-anywhere-slide-5-select.webp   the steps of the drag: three brown notes and no box, the box growing from its corner over none, one, two, then all three notes (each outlined as the box reaches it), then the notes recolored blue
 //   text-anywhere-slide-6-long.webp     the steps of the resize: the four-line note with a ring on its corner handle, the handle dragged partway up and in, then the two-line note scrolled to its end
 //   text-anywhere-slide-7-hide.webp     the notes shown with the eye up, then hidden with the eye pressed
 //   text-anywhere-slide-8-erase.webp    the ring on the note, then the note gone
@@ -74,10 +74,11 @@ sheet.save(target)
 // A cell's width in page pixels at the recorded puzzle's layout. The page is shot at the scale that makes it 80 picture pixels, so a note looks as large as it does in SudokuPad; a layout that moves it fails the run.
 const CELL = 70.592
 const SCALE = PICTURE[0] / 10 / CELL
-const GREEN = 1
-const ORANGE = 3
-const RED = 4
-const BLUE = 6
+// Numbers of the colors a fresh install starts with (Darker page 1).
+const GREEN = 4
+const BROWN = 6
+const RED = 7
+const BLUE = 9
 const NOTES = '#text-anywhere-layer .text-anywhere-text'
 const DRAG_BOX = '#text-anywhere-layer .text-anywhere-selection-rectangle'
 const OUTLINES = '#text-anywhere-layer .text-anywhere-selection'
@@ -210,7 +211,7 @@ const SETTINGS_DIALOG = '#text-anywhere-dialog'
 // 1: a three-line note typed with Enter in the margin beside the first two rows.
 {
   const s = await scene([-1.25, 4])
-  await s.pick(ORANGE, 26)
+  await s.pick(BROWN, 26)
   await s.note(BESIDE_ROWS_1_2, 'A=B+5\nA+B=11\nB=3, A=8')
   await s.p.mouse.move(0, 0)
   await s.shoot('1-type')
@@ -219,7 +220,7 @@ const SETTINGS_DIALOG = '#text-anywhere-dialog'
 // 2: a note typed with Discord-style formatting, a header, bold, an arrow and checklist items, then finished, so it shows formatted.
 {
   const s = await scene([-1.25, 4])
-  await s.pick(ORANGE, 26)
+  await s.pick(BROWN, 26)
   // The step picture is the note as typed, still open and raw.
   await s.note([-0.8, 9.25], '## X-wing on 6\n**r2** and **r8** -> c3, c7\n- [x] box 1\n- [ ] box 7', async () => {
     await s.p.mouse.move(0, 0)
@@ -265,10 +266,10 @@ const SETTINGS_DIALOG = '#text-anywhere-dialog'
   await s.shoot('4-background')
 }
 
-// 5: three orange margin notes selected by a drag that starts on empty space, then recolored blue with one click on a color button; the pictures are the steps of the drag, taken with the button held.
+// 5: three brown margin notes selected by a drag that starts on empty space, then recolored blue with one click on a color button; the pictures are the steps of the drag, taken with the button held.
 {
   const s = await scene([-1.25, 3])
-  await s.pick(ORANGE, 26)
+  await s.pick(BROWN, 26)
   await s.note(ABOVE_COL_5, 'A=B+5')
   await s.note(ABOVE_COL_8, 'X+Y=2Z')
   await s.note([0.1, 10.3], 'r1: 4,6 in c7-9')
@@ -342,7 +343,7 @@ const SETTINGS_DIALOG = '#text-anywhere-dialog'
 // 7: the eye button pressed, with a ring, and every note hidden, so the board shows clear.
 {
   const s = await scene([-1.25, 3], STYLE_COLS)
-  await s.pick(ORANGE, 26)
+  await s.pick(BROWN, 26)
   await s.note([-0.75, 3.3], 'A=B+5')
   await s.note([3.95, 6.1], 'X+Y=2Z')
   const eye = s.p.locator('.text-anywhere-hide-all')
