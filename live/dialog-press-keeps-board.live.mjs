@@ -16,7 +16,7 @@ import { settle } from './settle.mjs'
 
 // The entry is the settings dialog's last, near the window's bottom: in a window this low that is over the board, also where a script makes the board smaller.
 const VIEWPORT = { width: 1200, height: 800 }
-const EMPTY = [8, 0]
+const EMPTY = /** @type {[number, number]} */ ([8, 0])
 const DIGIT = '4'
 const TYPED = '7'
 // SudokuPad's long press fires 500 ms after the press it saw; nothing shows that it will not, so a check that the board stayed put waits past that.
@@ -70,7 +70,7 @@ async function fill (p) {
     app.deselect(app.grid.getCell(row, col))
     app.act({ type: 'value', arg: digit })
   }, [DIGIT, EMPTY])
-  await selectCell(p, .../** @type {[number, number]} */ (EMPTY))
+  await selectCell(p, ...EMPTY)
   const want = Array.from({ length: 81 }, (_, i) => i === EMPTY[0] * 9 + EMPTY[1] ? '.' : DIGIT).join('')
   assert.equal(await settle(() => digits(p), want), want, 'the board is filled')
 }

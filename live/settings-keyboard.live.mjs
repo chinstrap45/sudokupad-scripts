@@ -48,7 +48,7 @@ async function tabTo (p, role) {
 for (const script of SETTINGS_SCRIPTS) {
   const { file, entry, editor, open } = script
   describe(`${entry}'s dialog from the keyboard`, { concurrency: false }, () => {
-    let context, p, errors, cell
+    let context, p, errors, /** @type {[number, number]} */ cell
     before(async () => {
       ({ context, p, errors } = await openWith(browser(), [file]))
       cell = await emptyCell(p)
@@ -58,7 +58,7 @@ for (const script of SETTINGS_SCRIPTS) {
     // The digit goes in the selected cell and comes out again, so each check starts from the same board.
     const keysReachThePuzzle = async () => {
       await p.locator('.dialog').waitFor({ state: 'detached' })
-      await selectCell(p, .../** @type {[number, number]} */ (cell))
+      await selectCell(p, ...cell)
       const before = await boardState(p)
       await p.keyboard.press('5')
       assert.equal(await settle(async () => await boardState(p) !== before, true), true, 'a digit went in')
