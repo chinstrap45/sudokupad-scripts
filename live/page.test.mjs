@@ -4,13 +4,14 @@ import assert from 'node:assert/strict'
 import { captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
 import { openWith, SCRIPT_FILES } from './session.mjs'
 
+/** @typedef {import('playwright').Page & { say: (type: string, text: string) => void, raise: (e: unknown) => void }} FakePage */
 const fakePage = () => {
   const listeners = {}
-  return {
+  return /** @type {FakePage} */ (/** @type {unknown} */ ({
     on: (event, fn) => { listeners[event] = fn },
     say: (type, text) => listeners.console({ type: () => type, text: () => text }),
     raise: (e) => listeners.pageerror(e)
-  }
+  }))
 }
 
 describe('collectPageErrors', () => {
@@ -123,7 +124,8 @@ describe('the picture options', () => {
 
   const recordingBrowser = () => {
     const seen = []
-    return { seen, browser: { newContext: async (options) => { seen.push(options); throw new Error('stop') } } }
+    const fake = { newContext: async (options) => { seen.push(options); throw new Error('stop') } }
+    return { seen, browser: /** @type {import('playwright').Browser} */ (/** @type {unknown} */ (fake)) }
   }
 
   it('make every context openPage and openWith open: a Chromium default would pass a page check, so the options are read where they are passed', async () => {
@@ -140,7 +142,7 @@ describe('the picture options', () => {
     assert.equal(seen[0].deviceScaleFactor, 2)
   })
 
-  const fakePage = (calls, dialogs = 0) => ({
+  const fakePage = (/** @type {string[]} */ calls, dialogs = 0) => /** @type {import('playwright').Page} */ (/** @type {unknown} */ ({
     keyboard: { press: async (k) => calls.push(`press ${k}`) },
     evaluate: async () => calls.push('evaluate'),
     mouse: { move: async (x, y) => calls.push(`move ${x},${y}`) },
@@ -150,7 +152,7 @@ describe('the picture options', () => {
       first: () => ({ screenshot: async (o) => calls.push(`shot ${selector} ${JSON.stringify(o)}`) })
     }),
     screenshot: async (o) => calls.push(`shot page ${JSON.stringify(o)}`)
-  })
+  }))
 
   it('pictureOf quiets the page before it takes a picture, and takes it with animations disabled', async () => {
     const calls = []

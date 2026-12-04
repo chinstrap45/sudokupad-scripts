@@ -8,6 +8,22 @@ import { chromium } from 'playwright'
 import { gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
 import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
+/** @typedef {import('playwright').Page} Page */
+/** @typedef {import('playwright').BrowserContext} BrowserContext */
+/** @typedef {import('playwright').Browser} Browser */
+// A script is a file name from SCRIPT_FILES, or `{ code }` for text of the test's own.
+/** @typedef {string | { code: string }} Script */
+/**
+ * The options of `addPage`, which says what each does.
+ * @typedef {object} PageOptions
+ * @property {string} [mode]
+ * @property {(p: Page, errors: string[]) => unknown} [seed]
+ * @property {RegExp[]} [expectedSkips]
+ * @property {(p: Page) => unknown} [afterStart]
+ * @property {string} [url]
+ */
+/** @typedef {PageOptions & { contextOptions?: import('playwright').BrowserContextOptions }} OpenOptions */
+
 const ROOT = new URL('../', import.meta.url)
 // The scripts at the repo root, by file name; a handover (script-registry.js) is none.
 export const SCRIPT_FILES = scriptFiles()
@@ -22,6 +38,7 @@ export function publishedSource (file) {
 export { scriptSource }
 
 // Text to run ahead of a script: it hides SudokuPad's `owner.name` from the script's own startup check and puts it back after, so SudokuPad's own code still runs.
+/** @type {(owner: string, name: string) => string} */
 export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
   const owner = ${owner}
   const original = owner.${name}
@@ -31,7 +48,12 @@ export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
 
 // Launches one Chromium before the file's tests and closes it after them; call it at the top of a test file. Returns a
 // function that gives the browser, since it exists only once the tests start. `launchOptions` go to Playwright's launch.
+/**
+ * @param {import('playwright').LaunchOptions} [launchOptions]
+ * @returns {() => Browser}
+ */
 export function useBrowser (launchOptions) {
+  /** @type {Browser} */
   let browser
   before(async () => { browser = await chromium.launch(launchOptions) })
   after(async () => { await browser?.close() })
@@ -40,6 +62,10 @@ export function useBrowser (launchOptions) {
 
 // Launches a Chromium context that keeps its profile in `profileDir` (the cache and storage a second launch finds again), for a check
 // of what a script keeps between browser sessions. Every page of it has peeking Sven off. The caller closes it.
+/**
+ * @param {string} profileDir
+ * @param {Parameters<import('playwright').BrowserType['launchPersistentContext']>[1]} [options]
+ */
 export async function launchPersistent (profileDir, options) {
   const context = await chromium.launchPersistentContext(profileDir, { ...PICTURE_CONTEXT, ...options })
   await plantPictureSettings(context)
@@ -47,14 +73,17 @@ export async function launchPersistent (profileDir, options) {
 }
 
 // A script is a file name from SCRIPT_FILES, or `{ code }` for text of the test's own, such as a script with a break planted.
+/** @param {Script} script */
 const codeOf = (script) => typeof script === 'string' ? scriptSource(script) : script.code
 
 const checkMode = (mode) => assert.ok(MODES.includes(mode), `no injection mode ${mode}`)
 
+/** @param {Page} p @param {string[]} codes */
 const injectNow = async (p, codes) => { for (const code of codes) await p.addScriptTag({ content: code }) }
 
 // Runs each code at DOMContentLoaded of every later load of `p`, before the page's own scripts finish, and records in
 // `window.__fwAtIdle` what `Framework` looked like at that moment.
+/** @param {Page} p @param {string[]} codes */
 async function injectAtIdle (p, codes) {
   for (const code of codes) {
     await p.addInitScript((src) => {
@@ -69,14 +98,17 @@ async function injectAtIdle (p, codes) {
 }
 
 // Adds `scripts` to a page already past Start Puzzle, now, as `after-start` does: for a check that reads the page without them first.
+/** @type {(p: Page, scripts: Script[]) => Promise<void>} */
 export const addScripts = async (p, scripts) => injectNow(p, scripts.map(codeOf))
 
 // Registers `scripts` at `document-idle` for every later load of `p`, as a userscript manager runs them: for a check that loads
 // puzzles in the tab itself.
+/** @type {(p: Page, scripts: Script[]) => Promise<void>} */
 export const installAtIdle = async (p, scripts) => injectAtIdle(p, scripts.map(codeOf))
 
 // Gets the loaded page past Start Puzzle with `codes` injected at `mode`; `afterStart(p)` runs once the controls exist, before an
 // `after-start` injection.
+/** @param {Page} p @param {string[]} codes @param {{ mode: string, afterStart?: (p: Page) => unknown }} options */
 async function startWith (p, codes, { mode, afterStart }) {
   await startPuzzle(p, { beforeStart: mode === 'before-start' ? () => injectNow(p, codes) : undefined })
   if (afterStart) await afterStart(p)
@@ -87,6 +119,11 @@ async function startWith (p, codes, { mode, afterStart }) {
 // `mode` (after Start Puzzle unless it says otherwise). `seed(p, errors)` runs before the page loads, for init scripts and listeners
 // that must see the load; `expectedSkips` declares the skip lines the suite plants (`newPage`). `url` opens that puzzle on sudokupad.app
 // itself instead of the recording: one page load for a one-off look, never a suite. Returns `{ p, errors }`.
+/**
+ * @param {BrowserContext} context
+ * @param {Script[]} scripts
+ * @param {PageOptions} [options]
+ */
 export async function addPage (context, scripts, { mode = 'after-start', seed, expectedSkips, afterStart, url } = {}) {
   checkMode(mode)
   const codes = scripts.map(codeOf)
@@ -98,6 +135,11 @@ export async function addPage (context, scripts, { mode = 'after-start', seed, e
   return { p, errors }
 }
 
+/**
+ * @param {Browser} browser
+ * @param {Script[]} scripts
+ * @param {OpenOptions} [options]
+ */
 export async function openWith (browser, scripts, { contextOptions = {}, ...options } = {}) {
   checkMode(options.mode ?? 'after-start')
   const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
@@ -109,6 +151,7 @@ export async function openWith (browser, scripts, { contextOptions = {}, ...opti
 // SudokuPad saves its settings 500 ms after the last change, and a reload sooner loses the change (#1269), so the save is forced first:
 // a player who reloads has paused that long. The save writes this tab's whole settings, over any another tab saved: a check of
 // SudokuPad settings across tabs changes them in the tab it reloads.
+/** @param {Page} p @param {Script[]} scripts @param {{ mode?: string }} [options] */
 export async function reloadWith (p, scripts, { mode = 'after-start' } = {}) {
   checkMode(mode)
   const codes = scripts.map(codeOf)

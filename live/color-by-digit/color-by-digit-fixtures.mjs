@@ -11,6 +11,9 @@ import { middleOf } from '../input.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
 import { colorCell, selectCell } from '../board.mjs'
 
+/** @typedef {import('playwright').Page} Page */
+/** @typedef {{ key: string, digits: string[] }} Group */
+
 // The puzzle's givens, row by row, 0 for empty. Must match the board built by puzzle-url.txt; the
 // 'the board holds the givens' test in color-by-digit.live.mjs checks it.
 export const GIVENS = CLASSIC_GRID
@@ -34,6 +37,7 @@ export const LEGACY_STORAGE_KEY = storedAt('ColorByDigit_groups')
 export const ADDED_PRELOADS_STORAGE_KEY = storedAt('ColorByDigit_addedPreloads')
 const ADDED_EACH_DIGIT_STORAGE_KEY = storedAt('ColorByDigit_addedEachDigit')
 // Saved profiles with the one-time adds (Entropic and Modular, then Each digit) already done, so a test sees exactly the profiles it planted.
+/** @type {(state: unknown) => Record<string, unknown>} */
 export const savedProfiles = (state) => ({ [PROFILES_STORAGE_KEY]: state, [ADDED_PRELOADS_STORAGE_KEY]: true, [ADDED_EACH_DIGIT_STORAGE_KEY]: true })
 // The mode: coloring on or off, and the Cell and Digit ticks.
 export const MODE_KEY = 'ColorByDigit_ticks'
@@ -46,6 +50,7 @@ export const SAVED_MODE = {
   Off: { on: false, cell: true, digit: false }
 }
 // The same by the mode's lower-case name, as the suites that loop over the modes name them.
+/** @type {(name: string) => { on: boolean, cell: boolean, digit: boolean }} */
 export const savedModeOf = (name) => SAVED_MODE[name[0].toUpperCase() + name.slice(1)]
 // The mode word saved before the ticks, and auto mode's on/off from before that: read for the starting mode when no mode is saved.
 export const MODE_WORD_KEY = 'ColorByDigit_mode'
@@ -61,13 +66,16 @@ export const ARROW = `${BUTTON} [data-role="menu"]`
 export const MENU = '#color-by-digit-menu'
 
 // Opens Color by Digit's settings dialog and the button's pulldown menu.
+/** @type {(p: Page) => Promise<void>} */
 export const openEditorOn = (p) => COLOR_BY_DIGIT_DIALOG.open(p)
+/** @param {Page} p */
 export async function openMenuOn (p) {
   await p.click(ARROW)
   await p.locator(MENU).waitFor({ state: 'visible' })
 }
 
 // What the suites read off one page, bound to it: the session's page `p` in, its shared readers out. A suite adds its own on top.
+/** @param {Page} p */
 export const tools = (p) => ({
   read: (fn, arg) => p.evaluate(fn, arg),
   label: () => labelOn(p),
@@ -78,8 +86,10 @@ export const tools = (p) => ({
 })
 
 // '' for a digit in no group.
-export const paintedKeys = (p) => p.$$eval(`${EDITOR} button[data-act=digit]`, (es) => Object.fromEntries(es.map((e) => [e.dataset.digit, e.dataset.key])))
+/** @type {(p: Page) => Promise<Record<string, string>>} */
+export const paintedKeys = (p) => p.$$eval(`${EDITOR} button[data-act=digit]`, (es) => Object.fromEntries(es.map((/** @type {HTMLElement} */ e) => [e.dataset.digit, e.dataset.key])))
 
+/** @param {Page} p */
 export async function groupCountOn (p) {
   return new Set(Object.values(await paintedKeys(p)).filter(Boolean)).size
 }
@@ -87,6 +97,11 @@ export async function groupCountOn (p) {
 // How long a "nothing happened" check watches. A fixed sleep is correct only here.
 const QUIET_MS = 500
 
+/**
+ * @template T
+ * @param {() => T | Promise<T>} read
+ * @returns {Promise<T[]>}
+ */
 export async function watch (read) {
   const seen = [JSON.stringify(await read())]
   const deadline = Date.now() + QUIET_MS
@@ -102,8 +117,13 @@ export async function watch (read) {
 // the page's own scripts run and only while the key is absent, so a reload keeps what was saved. `force` is written every load.
 // `also` is the text of other scripts, injected after it. With neither, the page starts with PLANTED_PROFILES saved as the profiles and the mode saved Off. Returns once the script's button shows;
 // a script without the button (`buttonExpected` false: SudokuPad lacks what adds it) waits for nothing of its own.
+/**
+ * @param {import('playwright').Browser} browser
+ * @param {string} script
+ * @param {{ saved?: Record<string, unknown>, force?: Record<string, unknown>, contextOptions?: import('playwright').BrowserContextOptions, mode?: string, buttonExpected?: boolean, seed?: (p: Page, errors: string[]) => unknown, expectedSkips?: RegExp[], also?: string[] }} [options]
+ */
 export async function openSession (browser, script, { saved = PLANTED_OFF, force = {}, contextOptions = {}, mode = 'after-start', buttonExpected = true, seed = async () => {}, expectedSkips, also = [] } = {}) {
-  const entries = (object) => Object.entries(object).map(([key, value]) => [key, JSON.stringify(value)])
+  const entries = (/** @type {Record<string, unknown>} */ object) => Object.entries(object).map(([key, value]) => [key, JSON.stringify(value)])
   const opened = await openWith(browser, [script, ...also].map((code) => ({ code })), {
     contextOptions,
     expectedSkips,
@@ -122,12 +142,15 @@ export async function openSession (browser, script, { saved = PLANTED_OFF, force
 
 // Reloads the page opened by `openSession` and returns once the script's button shows again. A script injected at document-idle
 // stays registered through the reload, so that mode names none.
+/** @param {Page} p @param {string} script @param {string} [mode] */
 export async function reloadSession (p, script, mode = 'after-start') {
   await reloadWith(p, mode === 'document-idle' ? [] : [{ code: script }], { mode })
   await p.locator(BUTTON).waitFor({ state: 'visible' })
 }
 
+/** @type {(p: Page) => Promise<string>} */
 export const wordOn = (p) => p.locator(`${BUTTON} [data-role="mode"]`).textContent()
+/** @type {(p: Page) => Promise<Record<'word' | 'chips' | 'arrow', { left: number, right: number, top: number, bottom: number }>>} */
 export const buttonBoxesOn = (p) => p.locator(BUTTON).evaluate((button) => {
   const box = (selector) => { const r = button.querySelector(selector).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
   return { word: box('[data-role="mode"]'), chips: box('svg[data-role="chips"]'), arrow: box('[data-role="menu"]') }
@@ -136,18 +159,21 @@ export const buttonBoxesOn = (p) => p.locator(BUTTON).evaluate((button) => {
 // A profile row's top-left corner in the dialog, clear of its drag handle.
 export const ROW_CORNER = { position: { x: 2, y: 2 } }
 
+/** @type {(p: Page) => Promise<{ cells: string[][], outline: string }>} */
 export const chipLookOn = (p) => p.locator(`${BUTTON} svg[data-role="chips"]`).evaluate((run) => ({
   cells: [...run.querySelectorAll('[data-role="chip"]')].map((g) => [window.getComputedStyle(g.querySelector('rect:not([data-role="chip-base"])')).fill, window.getComputedStyle(g.querySelector('text')).fill]),
   outline: window.getComputedStyle(run.querySelector(':scope > rect[fill="none"]')).stroke
 }))
 
 // Where every press on the button lands: on the button proper, left of and above the arrow box.
+/** @param {Page} p */
 export async function buttonPoint (p) {
   const box = await p.locator(BUTTON).boundingBox()
   return { x: box.x + box.width * 0.3, y: box.y + box.height * 0.6 }
 }
 
 // One press on the button, which turns coloring on or off, and the word it should then show.
+/** @param {Page} p @param {string} want */
 export async function pressTo (p, want) {
   const { x, y } = await buttonPoint(p)
   await p.mouse.click(x, y)
@@ -155,24 +181,30 @@ export async function pressTo (p, want) {
 }
 
 // The settings dialog's mode checkboxes: On, Cell and Digit.
+/** @type {(box: string) => string} */
 export const modeTick = (box) => `${EDITOR} input[data-role="mode-tick"][data-box="${box}"]`
-export const modeTicksOn = (p) => p.$$eval(`${EDITOR} input[data-role="mode-tick"]`, (es) => Object.fromEntries(es.map((e) => [e.dataset.box, e.checked])))
+/** @type {(p: Page) => Promise<Record<string, boolean>>} */
+export const modeTicksOn = (p) => p.$$eval(`${EDITOR} input[data-role="mode-tick"]`, (es) => Object.fromEntries(es.map((/** @type {HTMLInputElement} */ e) => [e.dataset.box, e.checked])))
 
 // Ticks the open dialog's checkboxes as SAVED_MODE's `word` has them. Ticks go on before any comes off, since the last ticked box refuses to untick.
+/** @param {Page} p @param {string} word */
 export async function tickMode (p, word) {
   const want = SAVED_MODE[word]
   for (const box of ['cell', 'digit', 'on'].sort((a, b) => Number(want[b]) - Number(want[a]))) await p.locator(modeTick(box)).setChecked(want[box])
 }
 
 // The profile menu's Cell and Digit checkboxes, each read from its aria-checked and its box, which must agree.
+/** @type {(box: string) => string} */
 export const menuTick = (box) => `${MENU} [data-act="tick"][data-box="${box}"]`
-export const menuTicksOn = (p) => p.$$eval(`${MENU} [data-act="tick"]`, (es) => Object.fromEntries(es.map((e) => {
+/** @type {(p: Page) => Promise<Record<string, boolean>>} */
+export const menuTicksOn = (p) => p.$$eval(`${MENU} [data-act="tick"]`, (es) => Object.fromEntries(es.map((/** @type {HTMLElement} */ e) => {
   const ticked = e.getAttribute('aria-checked') === 'true'
-  if (ticked !== e.querySelector('input[type=checkbox]').checked) throw new Error(`${e.dataset.box}: aria-checked and the box disagree`)
+  if (ticked !== /** @type {HTMLInputElement} */ (e.querySelector('input[type=checkbox]')).checked) throw new Error(`${e.dataset.box}: aria-checked and the box disagree`)
   return [e.dataset.box, ticked]
 })))
 
 // A click on the open menu's `box` checkbox; the menu stays open, ticked as `want` (`{ cell, digit }`) after it.
+/** @param {Page} p @param {string} box @param {Record<string, boolean>} want */
 export async function tickMenuOn (p, box, want) {
   await p.click(menuTick(box))
   assert.deepEqual(await settle(() => menuTicksOn(p), want), want)
@@ -180,6 +212,7 @@ export async function tickMenuOn (p, box, want) {
 }
 
 // Sets the mode to the one the button shows as `word` through the dialog's checkboxes and Save, the way a press cannot reach every mode.
+/** @param {Page} p @param {string} word */
 export async function modeTo (p, word) {
   await openEditorOn(p)
   await tickMode(p, word)
@@ -187,13 +220,18 @@ export async function modeTo (p, word) {
   assert.equal(await settle(() => labelOn(p), word), word)
 }
 
+/** @type {(p: Page) => Promise<number>} */
 export const coloredCountOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => (c.colours || []).length).length)
+/** @type {(p: Page) => Promise<number>} */
 export const givensColoredOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => c.given && (c.colours || []).length).length)
+/** @type {(p: Page) => Promise<string[][]>} */
 export const cellColorsOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).map((c) => [...(c.colours || [])]))
+/** @type {(p: Page) => Promise<any>} */
 export const savedModeOn = (p) => p.evaluate((key) => Framework.getData(key), MODE_KEY)
 
 // The solver's own colors: a 4 entered at r1c3, then Odd/Even's keys 1 and 2 by hand on a given, on that 4 (its own group's color)
 // and on an empty cell. Returns every cell's colors.
+/** @param {Page} p */
 export async function paintByHandOn (p) {
   await selectCell(p, 0, 2); await p.keyboard.press('4')
   assert.equal(await settle(() => p.evaluate(() => String(Framework.app.grid.getCell(0, 2).value)), '4'), '4')
@@ -210,6 +248,7 @@ export const DEFAULT_FILL = 'rgb(29, 106, 229)'
 
 const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
 
+/** @type {(p: Page, key: string | number) => Promise<string>} */
 export const paletteColorOn = (p, key) => p.evaluate((key) => {
   const probe = document.createElement('span')
   probe.style.color = window.getComputedStyle(document.documentElement).getPropertyValue(`--cell-color-${key}`).trim()
@@ -221,12 +260,14 @@ export const paletteColorOn = (p, key) => p.evaluate((key) => {
 // The shade a digit of a group on a color shows (`shadeOf`), and on palette key `key` (`shadeOn`). The shade's math is the
 // unit tests'; the caller passes the script's own `darkenColor` and `parseColor`, since these fixtures import nothing
 // from the script (ADR 0001).
+/** @param {{ darkenColor: (rgb: any) => string, parseColor: (color: string) => any }} script */
 export function shadeReaders ({ darkenColor, parseColor }) {
   const shadeOf = (color) => rgbOf(darkenColor(parseColor(color)))
   return { shadeOf, shadeOn: async (p, key) => shadeOf(await paletteColorOn(p, key)) }
 }
 
 // `conflict` picks marks in SudokuPad's conflict state; entered digits never get one.
+/** @type {(p: Page, property: string, place: string, digit: string, conflict?: boolean) => Promise<string[]>} */
 export const styleOn = (p, property, place, digit, conflict = false) => p.evaluate(([property, place, digit, conflict]) => {
   const sel = {
     given: '#cell-givens text.cell-given',
@@ -238,7 +279,8 @@ export const styleOn = (p, property, place, digit, conflict = false) => p.evalua
     .filter((e) => (place === 'given' || place === 'entered' ? e.textContent.trim() : e.dataset.val) === digit)
     .filter((e) => e.classList.contains('conflict') === conflict)
     .map((e) => window.getComputedStyle(e)[property])
-}, [property, place, digit, conflict])
+}, /** @type {[property: string, place: string, digit: string, conflict: boolean]} */ ([property, place, digit, conflict]))
+/** @type {(p: Page, place: string, digit: string, conflict?: boolean) => () => Promise<string[]>} */
 export const allFillsOn = (p, place, digit, conflict) => async () => [...new Set(await styleOn(p, 'fill', place, digit, conflict))]
 
 export const PROFILE_ROWS = `${EDITOR} [data-role=profile-row]`
@@ -247,26 +289,32 @@ export const PROFILE_NAME_FIELD = `${EDITOR} [data-role=profile-name]`
 const DROP_PAST_MIDDLE_PX = 8
 
 // A row's × shows only while its row is hovered or selected, so the pointer goes onto the row first.
+/** @type {(p: Page, n: number) => Promise<void>} */
 export const deleteProfileRow = async (p, n) => {
   await p.hover(`${PROFILE_ROWS}:nth-child(${n})`, ROW_CORNER)
   await p.click(`${PROFILE_ROWS}:nth-child(${n}) button[data-act=delete]`)
 }
 
+/** @type {(groups: Group[], digit: string | number) => string} */
 export const keyOf = (groups, digit) => (groups.find((g) => g.digits.includes(String(digit))) || {}).key
 
+/** @type {(p: Page) => Promise<{ r: number, c: number, given: any, value: any, colours: string[], corner: string[] }[]>} */
 export const cellsStateOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).map((c) => ({ r: c.row, c: c.col, given: c.given, value: c.value, colours: [...(c.colours || [])], corner: [...(c.pencilmarks || [])] })))
 
+/** @param {Page} p @param {(cell: { r: number, c: number, given: any, value: any, colours: string[], corner: string[] }) => unknown} expected */
 export async function wrongColorCountOn (p, expected) {
   return (await cellsStateOn(p)).filter((x) => JSON.stringify(x.colours) !== JSON.stringify(expected(x))).length
 }
 
 // How many cells hold a color other than their digit's group color in `groups`: a given or an entered digit takes its group's key, an empty cell none.
+/** @type {(p: Page, groups: Group[]) => Promise<number>} */
 export const wrongCountOn = (p, groups) => wrongColorCountOn(p, (x) => {
   const digit = String(x.given || x.value || '')
   return digit === '' ? [] : [keyOf(groups, digit)]
 })
 
 // Where a drag of the handle of row `from` starts and ends, each as [x, y]: the end is just past the middle of row `to`, where the dragged row lands beyond it.
+/** @param {Page} p @param {number} from @param {number} to @returns {Promise<{ start: [number, number], end: [number, number] }>} */
 export async function profileDragPoints (p, from, to) {
   await p.locator(PROFILE_ROWS).first().scrollIntoViewIfNeeded()
   const start = middleOf(await p.locator(`${PROFILE_ROWS} [data-role=handle]`).nth(from).boundingBox())
@@ -274,6 +322,7 @@ export async function profileDragPoints (p, from, to) {
   return { start, end: [x, y + (to > from ? DROP_PAST_MIDDLE_PX : -DROP_PAST_MIDDLE_PX)] }
 }
 
+/** @param {Page} p @param {number} from @param {number} to */
 export async function dragProfileRow (p, from, to) {
   const { start: [x, y], end: [, endY] } = await profileDragPoints(p, from, to)
   await p.mouse.move(x, y)
@@ -284,6 +333,7 @@ export async function dragProfileRow (p, from, to) {
 }
 
 // Types `text` over the selected profile's name with real key presses (an empty `text` deletes it): SudokuPad listens for keys on the page, and a digit or letter must reach the field.
+/** @param {Page} p @param {string} text */
 export async function typeProfileName (p, text) {
   await p.locator(PROFILE_NAME_FIELD).press('Control+a')
   if (text === '') await p.locator(PROFILE_NAME_FIELD).press('Backspace')
@@ -291,6 +341,7 @@ export async function typeProfileName (p, text) {
 }
 
 // Saves the Odd/Even profile in Cell mode before the page loads, so odd digits take one color and even digits another.
+/** @type {(p: Page) => Promise<unknown>} */
 export const plantOddEvenCells = (p) => {
   const entries = Object.entries({ ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Cell }).map(([k, v]) => [k, JSON.stringify(v)])
   return p.addInitScript((list) => list.forEach(([k, v]) => window.localStorage.setItem(k, v)), entries)

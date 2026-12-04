@@ -1,1 +1,104 @@
-// Members and page globals that only live/ and test/ reach.
+// Members and page globals that only live/ and test/ reach. Only the tools project (tsconfig.tools.json) includes this file, so a script
+// that reads one of them still fails its own check. What a SudokuPad member holds is SudokuPad's, and stays `any`.
+
+interface SudokuPadApp {
+  getReplay: any
+  loadCTCPuzzle: any
+  loadReplay: any
+  restartPuzzle: any
+  showMetaInfoUI: any
+  timer: any
+}
+
+interface SudokuPadFramework {
+  addAuxButton: any
+  addToolButton: any
+  getSetting (name: string): any
+  makeDataKey (key: string): string
+  removeControlButton: any
+  saveSettings: any
+  setSetting (name: string, value: unknown): any
+  settingsInitialized: any
+  throttledSaveSettings: any
+}
+
+// SudokuPad's own globals that a check reaches for.
+declare const PuzzleLoader: any
+declare const PuzzleTools: any
+declare const Replay: any
+declare const loadFPuzzle: any
+
+// What a check's own page code keeps on `window` between two `evaluate` calls.
+interface Window {
+  __added: string[]
+  __backAt: number
+  __boardStyleReads: number
+  __contextmenu: boolean[]
+  __copyWatch: MutationObserver
+  __countReleases: () => void
+  __firstColor: string
+  __fits: number
+  __frames: number[]
+  __fwAtIdle: string
+  __getData: SudokuPadFramework['getData']
+  __held: Array<[repeat: boolean, defaultPrevented: boolean]>
+  __keptWatcher: MutationObserver
+  __keptWrites: number
+  __keydowns: boolean[]
+  __lastNudgeAt: number
+  __leakedMousedowns: number
+  __maxWritesPerFrame: number
+  __menuListener: (event: Event) => void
+  __menuLog: boolean[]
+  __menuLogged: boolean
+  __menuPrevented: boolean[]
+  __move: (point: number[], buttons: number) => void
+  __noteMeasures: number
+  __notesBefore: Element[]
+  __palette: any
+  __pickerAnimations: Promise<any>
+  __pointer: number[]
+  __press: { down?: number, up?: number }
+  __pressLog: Array<[type: string, button: number, defaultPrevented: boolean]>
+  __pressLogged: boolean
+  __presses: Array<[type: string, button: number, defaultPrevented: boolean]>
+  __prevented: Record<string, boolean[]>
+  __probe: ProbeRecording & { on: boolean }
+  __recordMenu: (defaultPrevented: boolean) => void
+  __refits: number
+  __release: { lastMove?: number, up?: number }
+  __releases: number
+  __replay: any
+  __rightLog: Array<[type: string, button: number, defaultPrevented: boolean]>
+  __rightPresses: string[]
+  __saved: boolean
+  __selectCalls: number
+  __startShownAtInjection: boolean
+  __stockSelect: Function
+  __stopWatching: () => void
+  __undoKeys: number
+  __watchingTab: boolean
+  __wheels: boolean[]
+  __writes: any[]
+  cancelled: boolean[]
+  // Chrome's own extensions page, which the Tampermonkey test drives.
+  chrome: { developerPrivate: { updateExtensionConfiguration (config: { extensionId: string, userScriptsAccess: boolean }): Promise<void> } }
+  dialogJustShown: any
+  drawSaves: number
+  dropSend: boolean
+  failOnce: boolean
+  handleOpacity: Promise<number>
+  keyupInGap: boolean
+  menuSeen: Array<{ closing: boolean, property: string, duration: string, easing: string, events: string, rowFills: string[] }>
+  reached: string[]
+  savedOns: boolean[]
+  savedPalette: any
+  seenMinus: boolean[]
+  undoActs: number
+}
+
+// What live/redraw-probe.mjs records in the page.
+interface ProbeRecording {
+  handlerMs: Array<{ kind: string, ms: number }>
+  mutations: Array<{ type: string, added: number, removed: number, where: string }>
+}

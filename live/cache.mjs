@@ -69,6 +69,10 @@ export const harPath = (env, home) => join(cacheHome(env, home), 'sudokupad-scri
 // recording is stale and `versionCheck`, the version check's outcome, is not known yet). `versionCheck` is
 // 'same', 'changed' or 'failed'. LIVE_REFRESH=1 records once per run, so a run that has already refreshed replays.
 // LIVE_OFFLINE=1 never records and never checks, so it throws when there is nothing to replay.
+/**
+ * @param {{ env: Record<string, string | undefined>, exists: boolean, mtimeMs: number, now: number, refreshedThisRun?: boolean, versionCheck?: string, incomplete?: boolean }} state
+ * @returns {string}
+ */
 export function modeFor ({ env, exists, mtimeMs, now, refreshedThisRun, versionCheck, incomplete = false }) {
   if (env.LIVE_OFFLINE === '1') {
     if (env.LIVE_REFRESH === '1') throw new Error('LIVE_OFFLINE=1 and LIVE_REFRESH=1 contradict: one never touches the network, the other records from it')

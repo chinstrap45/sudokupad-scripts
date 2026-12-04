@@ -24,8 +24,8 @@ export const USAGE = `usage: npm run look -- [--scripts a,b] [--setting KEY=VALU
 at least one of --eval and --screenshot is required`
 
 const PEN_SCRIPT = 'pen-tool-extras.user.js'
-const STRING = { type: 'string' }
-const FLAGS = { scripts: STRING, setting: { ...STRING, multiple: true, default: [] }, url: STRING, tool: STRING, eval: STRING, screenshot: STRING, selector: STRING, 'keep-dialog': { type: 'boolean', default: false } }
+const STRING = /** @type {const} */ ({ type: 'string' })
+const FLAGS = /** @satisfies {import('node:util').ParseArgsOptionsConfig} */ ({ scripts: STRING, setting: { ...STRING, multiple: true, default: [] }, url: STRING, tool: STRING, eval: STRING, screenshot: STRING, selector: STRING, 'keep-dialog': { type: 'boolean', default: false } })
 
 const isPuzzleUrl = (text) => {
   try {

@@ -42,6 +42,8 @@ const DRAGGED_NOTE = 'drag a note off a button'
 // the engine has no clock for actions, so any such action since the last reload counts; the settings, the page turn and the notes draw no stroke.
 export const strokeSinceReload = ({ kind, stroke }, earlier) => kind !== 'reload' && (earlier?.strokeSinceReload || stroke)
 
+/** @typedef {Error & { step?: number, errorLog?: string[] }} Failure a list's thrown check, with the step that found it */
+
 // Runs one generated list on a page of its own. A page is never reused between runs: Restart empties the replay but leaves the earlier digits
 // behind Undo, which would make a run depend on the runs before it and break replay (docs/research/tooling/ui-fuzz-tools.md). The step at index `settledStep` waits
 // at least the fixed wait, whatever `settleMs` is (`blameLate`).
@@ -98,7 +100,7 @@ async function runList (openTarget, actions, landMs, settleMs, settledStep = -1)
 async function blameLate (open, steps, { landMs, settleMs }, failure) {
   let blamed = failure
   for (let step = Math.min(failure.step, steps.length - 1) - 1; step >= 0; step--) {
-    const error = await runList(open, steps.slice(0, step + 1), landMs, settleMs, step).then(() => null, (e) => e)
+    const error = await runList(open, steps.slice(0, step + 1), landMs, settleMs, step).then(() => null, (/** @type {Error & { step: number }} */ e) => e)
     // A beginning that passes, or fails only after its settled step, clears that step and every one before it.
     if (!error || error.step > step) break
     blamed = error
@@ -113,6 +115,28 @@ export const runScript = ({ openTarget, puzzle, actions }) => runList(() => open
 // needs the ones it was found with. Returns `{ failed: false, seed, runs, huntMs, puzzleRuns }` (the lists
 // each puzzle ran, by name) or the failure: `error`, `puzzle` (its name), `sequence` (readable steps, `huntedSteps` of them before the shrink), `seed`, `path`,
 // `replayPath`, `waitMs` (the list's own wait, under `waits`), `errorLog` (lines) and `huntMs` (the hunt alone, shrink not counted).
+/**
+ * What `runFuzz` resolves to, as the comment above says: the first group is every result's, the rest a failure's.
+ * @typedef {object} FuzzResult
+ * @property {boolean} failed
+ * @property {number} seed
+ * @property {number} runs
+ * @property {number} huntMs
+ * @property {Record<string, number>} puzzleRuns
+ * @property {string} [puzzle]
+ * @property {number} [waitMs]
+ * @property {string} [error]
+ * @property {string[]} [sequence]
+ * @property {string} [path]
+ * @property {string} [replayPath]
+ * @property {string[]} [errorLog]
+ * @property {number} [huntedSteps]
+ * @property {string} [replayCommand] added by `fuzz` (`fuzz.mjs`)
+ */
+/**
+ * @param {import('./actions.mjs').ListOptions & { openTarget: (puzzle: any) => Promise<any>, puzzles: any[], seed: number, runs?: number, minutes?: number, shrinkMinutes?: number, path?: string, landMs?: number, settleMs?: number }} options
+ * @returns {Promise<FuzzResult>}
+ */
 export async function runFuzz ({ openTarget, puzzles, kinds, seed, runs, minutes = DEFAULT_MINUTES, shrinkMinutes = DEFAULT_SHRINK_MINUTES, path, replayPath, focus, landMs = ERRORS_LAND_MS, settleMs = ACTION_SETTLE_MS, waits, busyStart, maxCommands, nonEmpty, reloadAfterSettings }) {
   if (!kinds) throw new Error('runFuzz needs kinds')
   // The puzzle of every list started, in order: the hunt's lists are the first `hunt.numRuns` (a list the time limit cut off, and the shrink's, come after).
@@ -141,14 +165,14 @@ export async function runFuzz ({ openTarget, puzzles, kinds, seed, runs, minutes
   // fast-check prints the list as `a,b,c /*replayPath="..."*/`, so no step holds a comma.
   const shown = String(list)
   const listWait = list.waitMs ?? settleMs
-  const failure = listWait < ACTION_SETTLE_MS && found.errorInstance?.step != null
-    ? await blameLate(() => openTarget(list.puzzle), [...list.start.map(asStep), ...list.commands], { landMs, settleMs: listWait }, found.errorInstance)
-    : found.errorInstance
+  const failure = listWait < ACTION_SETTLE_MS && /** @type {Failure} */ (found.errorInstance)?.step != null
+    ? await blameLate(() => openTarget(list.puzzle), [...list.start.map(asStep), ...list.commands], { landMs, settleMs: listWait }, /** @type {Failure} */ (found.errorInstance))
+    : /** @type {Failure} */ (found.errorInstance)
   return {
     failed: true,
     puzzle: list.puzzle.name,
     waitMs: list.waitMs,
-    error: String(failure?.message ?? found.error),
+    error: String(failure?.message ?? /** @type {{ error?: unknown }} */ (found).error),
     sequence: stepsOf(shown),
     seed: found.seed,
     path: found.counterexamplePath,

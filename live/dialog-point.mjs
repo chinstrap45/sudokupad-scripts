@@ -5,9 +5,14 @@ import { penEntries } from './pen.mjs'
 import { settle } from './settle.mjs'
 
 // The viewport's top left, which no dialog reaches: a press there is on the dialog's overlay.
-export const OFF_DIALOG = [2, 2]
+export const OFF_DIALOG = /** @type {[number, number]} */ ([2, 2])
 
 // The page point of the first of `cells` (row, col) the open dialog does not cover: the dialog is centred over the board and can be tall enough to cover a corner.
+/**
+ * @param {import('playwright').Page} p
+ * @param {number[][]} cells
+ * @returns {Promise<[number, number]>}
+ */
 export async function cellOutsideDialog (p, cells) {
   const box = await p.locator('.dialog').boundingBox()
   for (const [row, col] of cells) {
@@ -22,6 +27,7 @@ const MARK_WAIT_MS = 400
 
 // A press on the dim background of the open dialog, which SudokuPad closes at once, so the grid never sees the press and its release could mark the cell under the pointer.
 // The pointer rests first on a cell the dialog does not cover, where a release with no press would mark. Checks the dialog closed and the pen layer stayed empty.
+/** @param {import('playwright').Page} p @param {string} dialogSelector */
 export async function pressOverlayLeavesNoMark (p, dialogSelector) {
   const rest = await cellOutsideDialog(p, [[8, 6], [0, 0], [0, 8], [8, 8], [8, 0]])
   await p.mouse.move(...rest)

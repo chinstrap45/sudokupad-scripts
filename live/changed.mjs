@@ -28,7 +28,7 @@ const sorted = (files) => [...new Set(files)].sort()
 export const referencesOf = (source) => [...source.matchAll(/['"`](\.{1,2}\/[^'"`\s$]+|[\w-]+\.user\.js)['"`]/g)].map((m) => m[1])
 
 // A new `*.live.mjs` is found by being here, so a new suite needs no edit.
-export const liveFilesIn = () => sorted(readdirSync(`${ROOT}live`, { recursive: true }).filter((f) => f.endsWith('.live.mjs')).map((f) => `live/${f}`))
+export const liveFilesIn = () => sorted(/** @type {string[]} */ (readdirSync(`${ROOT}live`, { recursive: true })).filter((f) => f.endsWith('.live.mjs')).map((f) => `live/${f}`))
 
 // Only "no such file" is absent. A read that fails any other way (no permission, too many open files) throws: a reference dropped for it would narrow the selection with nothing said.
 export const isAbsent = (e) => ['ENOENT', 'ENOTDIR', 'EISDIR'].includes(e.code)
@@ -173,6 +173,10 @@ export function plan ({ changed }) {
 }
 
 // Waits for the load (#1332), then runs the files through `npm run test:live:files`; resolves the exit status. `wait` and `run` are the seams a test replaces.
+/**
+ * @param {string[]} files
+ * @param {{ wait?: () => Promise<Parameters<typeof loadNote>[0]>, run?: (args: string[]) => { status: number | null }, log?: (line: string) => void }} [seams]
+ */
 export async function runLiveFiles (files, {
   wait = () => waitForLoad({ onBusy: (load) => console.log(busyNote(load)) }),
   run = (args) => spawnSync('npm', args, { cwd: ROOT, stdio: 'inherit' }),

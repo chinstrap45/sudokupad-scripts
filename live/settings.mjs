@@ -2,10 +2,14 @@
 // Copy settings and Paste settings buttons of the scripts with a dialog) and a value a script saved. Each script's own element ids are on its
 // record in live/scripts.mjs. Not a check itself, so `live/**/*.live.mjs` skips it.
 
+/** @typedef {import('playwright').Page} Page */
+/** @typedef {import('playwright').Locator} Locator */
+
 const GROUP_LABEL = 'Experimental'
 
 // Opens the settings dialog, expands the Experimental group (SudokuPad starts it collapsed) and
 // returns the group's locator.
+/** @param {Page} p */
 export async function openSettings (p) {
   await p.click('#control-settings')
   const labelled = p.locator('.dialog .setting-group').filter({ has: p.locator('label', { hasText: GROUP_LABEL }) })
@@ -19,6 +23,7 @@ export async function openSettings (p) {
 // Opens a script's settings dialog the way a user finds it (its entry, named `entryText`, in the Experimental group) and waits for
 // its editor, the element matching `editorSel`, to come to rest: SudokuPad slides a dialog in with CSS animations on it and its
 // overlay, so a point read before they end is off by up to the dialog's height.
+/** @param {Page} p @param {string} entryText @param {string} editorSel */
 export async function openScriptDialog (p, entryText, editorSel) {
   await openSettings(p)
   await p.locator('.dialog button, .dialog [role=button]').filter({ hasText: entryText }).first().click()
@@ -27,28 +32,36 @@ export async function openScriptDialog (p, entryText, editorSel) {
   await animationsDone(editor)
 }
 
+/** @type {(locator: Locator) => Promise<unknown>} */
 export const animationsDone = (locator) => locator.evaluate((el) => Promise.all([el.closest('.dialog'), el.closest('.dialog-overlay')]
   .flatMap((e) => e.getAnimations()).map((a) => a.finished)))
 
+/** @type {(p: Page, text: string) => Locator} */
 export const dialogButton = (p, text) => p.locator('.dialog button').filter({ hasText: new RegExp('^\\s*' + text + '\\s*$') }).first()
 
+/** @param {Page} p @param {string} text @param {string} editorSel */
 export async function closeDialogWith (p, text, editorSel) {
   await dialogButton(p, text).click()
   await p.locator(editorSel).waitFor({ state: 'detached' })
 }
 
 // What a script saved under `key` through SudokuPad's own store, or null when nothing is.
+/** @type {(p: Page, key: string) => Promise<any>} */
 export const savedValue = (p, key) => p.evaluate((k) => Framework.getData(k) ?? null, key)
 
 // The state a script saved inside the `{ v, data }` envelope, or a value planted in the shape saved before the envelope.
+/** @type {(saved: any) => any} */
 export const savedState = (saved) => (saved !== null && Object.hasOwn(saved, 'data') ? saved.data : saved)
 
 export const STATUS = '.dialog [data-role="settings-status"]'
 // Every script's two buttons are icons, so each pair is found by its act, not its words.
+/** @type {(p: Page, act: string) => Locator} */
 export const actButton = (p, act) => p.locator(`.dialog button[data-act="${act}"]`)
+/** @type {(p: Page, script: { owns: RegExp }) => Promise<Record<string, string>>} */
 export const ownedSettings = (p, script) => p.evaluate((pattern) => Object.fromEntries(Object.keys(window.localStorage)
   .filter((k) => new RegExp(pattern).test(k.replace(/^svencodes_/, ''))).sort().map((k) => [k, window.localStorage.getItem(k)])), script.owns.source)
 
+/** @param {Page} p @param {string} text */
 export async function paste (p, text) {
   await p.evaluate(([selector, t]) => { document.querySelector(selector).textContent = ''; return navigator.clipboard.writeText(t) }, [STATUS, text])
   await actButton(p, 'paste-settings').click()
@@ -62,6 +75,7 @@ export const SAVE_SETTINGS_FRAME = /\bF\.saveSettings \(/
 
 // An `afterStart` for `openWith` that hides `Framework.getData` from a script until a `console.warn` matching `warning` is logged
 // (never, with no `warning`). SudokuPad's own `F.saveSettings` frame still gets the real one: its throttled save runs on a timer.
+/** @type {(warning?: RegExp) => (p: Page) => Promise<void>} */
 export const hideGetDataUntilWarn = (warning) => (p) => p.evaluate(({ source, flags, frame }) => {
   const saveFrame = new RegExp(frame)
   const getData = Framework.getData

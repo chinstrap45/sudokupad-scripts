@@ -36,7 +36,7 @@ describe('parseArgs', () => {
     assert.deepEqual([got.tool, got.eval, got.screenshot, got.selector], ['pen', 's.js', 'a.png', '.board'])
   })
 
-  for (const [why, argv, message] of [
+  for (const [why, argv, message] of /** @type {[string, string[], RegExp][]} */ ([
     ['a run that does nothing', [], /nothing to do/],
     ['a selector with no screenshot', ['--selector', '.board', '--eval', 's.js'], /--selector crops a --screenshot/],
     ['an unknown flag', ['--bogus', '--eval', 's.js'], /Unknown option '--bogus'/],
@@ -44,9 +44,9 @@ describe('parseArgs', () => {
     ['a setting with no key', ['--setting', '=9', '--eval', 's.js'], /KEY=VALUE/],
     ['an empty script list', ['--scripts', '', '--eval', 's.js'], /no script ""/],
     ['the pen tool without Pen Tool Extras', ['--scripts', 'text-anywhere', '--tool', 'pen', '--eval', 's.js'], /--tool pen needs pen-tool-extras\.user\.js/]
-  ]) {
+  ])) {
     it(`refuses ${why}, ending with the usage`, () => {
-      assert.throws(() => parseArgs(argv, FILES), (e) => message.test(e.message) && e.message.endsWith(USAGE))
+      assert.throws(() => parseArgs(argv, FILES), (/** @type {Error} */ e) => message.test(e.message) && e.message.endsWith(USAGE))
     })
   }
 
@@ -65,7 +65,7 @@ describe('parseArgs', () => {
     ['text that is no URL', 'hba1a9t660']
   ]) {
     it(`refuses --url given ${why}, ending with the usage`, () => {
-      assert.throws(() => parseArgs(['--url', url, '--eval', 's.js'], FILES), (e) => /--url wants a SudokuPad puzzle URL/.test(e.message) && e.message.endsWith(USAGE))
+      assert.throws(() => parseArgs(['--url', url, '--eval', 's.js'], FILES), (/** @type {Error} */ e) => /--url wants a SudokuPad puzzle URL/.test(e.message) && e.message.endsWith(USAGE))
     })
   }
 })

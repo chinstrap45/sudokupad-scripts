@@ -26,7 +26,7 @@ const pictureTags = html => html.split(COMMENT).filter((_, i) => i % 2 === 0).fl
 const tagPictures = (html, hashOf = tagOf) => html.split(COMMENT).map((part, i) =>
   i % 2 ? part : part.replace(PICTURE_SRC, (_, head, tag, file) => `${head}${pictureAddress(file, hashOf)}"`)).join('')
 
-const filesUnder = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map(f => path.join(dir, f)).filter(f => fs.statSync(f).isFile()) : []
+const filesUnder = dir => fs.existsSync(dir) ? /** @type {string[]} */ (fs.readdirSync(dir, { recursive: true })).map(f => path.join(dir, f)).filter(f => fs.statSync(f).isFile()) : []
 
 // Leaves pictures/ holding exactly <tag>/<file> for each of `files`: a retake's old copy goes, its new one comes.
 const copyPictures = (root, files, hashOf = file => tagOf(file, root)) => {
@@ -38,7 +38,7 @@ const copyPictures = (root, files, hashOf = file => tagOf(file, root)) => {
     fs.copyFileSync(path.join(root, file), copy)
   }
   // Deepest paths first, so a folder is empty by the time it is looked at.
-  for (const entry of fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).sort().reverse() : []) {
+  for (const entry of fs.existsSync(dir) ? /** @type {string[]} */ (fs.readdirSync(dir, { recursive: true })).sort().reverse() : []) {
     const folder = path.join(dir, entry)
     if (fs.statSync(folder).isDirectory() && !fs.readdirSync(folder).length) fs.rmdirSync(folder)
   }

@@ -7,9 +7,11 @@ export const NOTE_COUNT = 200
 export const RESULT_WAIT_MS = 30000
 
 // Plants the 200 notes, `n0` to `n199`; a reload shows them.
+/** @type {(p: import('playwright').Page) => Promise<void>} */
 export const plantCrowdedNotes = (p) => plantNotes(p, Array.from({ length: NOTE_COUNT }, (_, i) => ({ kind: 'text', color: 1 + (i % 9), size: 14, opacity: 100, text: `n${i}`, at: [10 + (i % 20) * 27, 10 + Math.floor(i / 20) * 54] })))
 
 // With the pen tool current, a line along every row and every column, the first segment of each pen page's color.
+/** @param {import('playwright').Page} p */
 export async function fillWithPenLines (p) {
   for (let i = 0; i < 9; i++) {
     await mouseDrag(p, [[i + 0.5, 0.5], [i + 0.5, 8.5]])
@@ -18,9 +20,11 @@ export async function fillWithPenLines (p) {
 }
 
 // A pen line along a diagonal no row or column line covers.
+/** @type {(p: import('playwright').Page) => Promise<void>} */
 export const drawDiagonalLine = (p) => mouseDrag(p, [[2.5, 2.5], [3.5, 3.5]])
 
 // With Text Anywhere current, the drag that moves the note `text` by a cell. The note is found before the returned action runs, so a timing starts at its first mouse move.
+/** @param {import('playwright').Page} p @param {string} text */
 export async function noteMover (p, text) {
   const [, , size] = await cellCentre(p, 0, 0)
   const [x, y] = await noteStart(p, text)

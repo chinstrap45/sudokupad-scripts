@@ -111,6 +111,11 @@ export function rulesPaneFits (pane) {
   return pane.scrollHeight - pane.clientHeight <= SCROLL_TOLERANCE_PX || pane.fontPx <= pane.ownFontPx * MIN_FONT_RATIO + FONT_TOLERANCE_PX || pane.fontOffsetPx > 0
 }
 
+/**
+ * What a rule reads, as the comment above says.
+ * @typedef {{ now: any, before: any, action: string, earlier?: any }} RuleContext
+ */
+/** @type {{ name: string, check: (context: RuleContext) => string[] }[]} */
 export const RULES = [
   {
     name: 'undo-to-start',
@@ -252,4 +257,5 @@ export const RULES = [
   }
 ]
 
+/** @type {(context: RuleContext) => string[]} */
 export const ruleViolations = (context) => RULES.flatMap((rule) => rule.check(context).map((line) => `${rule.name}: ${line}`))

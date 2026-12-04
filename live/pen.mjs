@@ -4,6 +4,8 @@ import { cellCentre, mouseDrag } from './board.mjs'
 import { setInputValue } from './input.mjs'
 import { clickUntil, SETTLE_MS, settle } from './settle.mjs'
 
+/** @typedef {import('playwright').Page} Page */
+
 export const PAGE_BUTTON = '.pen-tool-extras-page'
 export const PAGE_ONE = '123456789'
 export const PAGE_TWO = 'abcdefghi'
@@ -19,6 +21,7 @@ const TOOL_OPENS_MS = 500
 
 // The pen button toggles the tool, and SudokuPad binds its handler a moment after the button appears, so it is
 // clicked again until the tool's buttons show. Returns true once they show; an open tool is left as it is.
+/** @param {Page} page */
 export async function openPenTool (page) {
   const shown = () => page.locator('.tool-pen button[data-key="1"]').isVisible()
   if (await shown()) return true
@@ -26,16 +29,22 @@ export async function openPenTool (page) {
 }
 
 // The values of the number pad's buttons 1 to 9 as one string, which says which pen page is up.
-export const padValues = (page) => page.evaluate(() => [...document.querySelectorAll('.controls-input button[data-key]')].filter((b) => b.dataset.key !== '0').map((b) => b.dataset.value).join(''))
+/** @type {(page: Page) => Promise<string>} */
+export const padValues = (page) => page.evaluate(() => [...document.querySelectorAll('.controls-input button[data-key]')].filter((/** @type {HTMLElement} */ b) => b.dataset.key !== '0').map((/** @type {HTMLElement} */ b) => b.dataset.value).join(''))
 
+/** @type {(page: Page) => Promise<string[]>} */
 export const penEntries = (page) => page.evaluate(() => Framework.app.puzzle.cells.flatMap((c) => c.pen.map((v) => `${c.row},${c.col}:${v}`)).sort())
 
+/** @type {(page: Page) => Promise<string[]>} */
 export const penValuesNoColor = (page) => page.evaluate(() => Framework.app.puzzle.cells.flatMap((c) => c.pen.map((v) => v[0])).sort())
 
+/** @type {(page: Page, ...cell: number[]) => Promise<string[]>} */
 export const penValuesAt = (page, row, col) => page.evaluate(([r, c]) => Framework.app.puzzle.cells.find((x) => x.row === r && x.col === c).pen.map((v) => v[0]).sort(), [row, col])
 
+/** @type {(page: Page) => Promise<string[]>} */
 export const penStrings = (page) => page.evaluate(() => Framework.app.puzzle.cells.flatMap((c) => c.pen.map((v) => String(v))).sort())
 
+/** @param {Page} page @param {number[][]} points */
 export async function drag (page, points) {
   const before = JSON.stringify(await penEntries(page))
   await mouseDrag(page, points)
@@ -46,6 +55,7 @@ export async function drag (page, points) {
 // One free line in pen color 1 from the centre of the cell at [row, col], a real drag by (`dx`, `dy`) page pixels,
 // returning once the line is in the pen layer. A line drawn over an existing one erases it, so a second line takes
 // another row.
+/** @param {Page} page @param {number} row @param {{ col?: number, dx?: number, dy?: number, steps?: number }} [options] */
 export async function draw (page, row, { col = 4, dx = 110, dy = 10, steps = 6 } = {}) {
   await openPenTool(page)
   await page.locator('.tool-pen button[data-key="1"]').click()
@@ -57,14 +67,17 @@ export async function draw (page, row, { col = 4, dx = 110, dy = 10, steps = 6 }
   await page.locator('.cell-pen.pencolor-1').first().waitFor({ state: 'attached' })
 }
 
+/** @param {Page} page @param {string} selector @param {string | number} value */
 export async function setSlider (page, selector, value) {
   await openPenTool(page)
   await setInputValue(page.locator(selector), value)
 }
 
 // Stores `raw` (a string, possibly corrupt) as the saved value of the script's data key `key`, for a reload to read; it plants whether or not the setting is saved yet.
+/** @type {(page: Page, key: string, raw: string) => Promise<void>} */
 export const plantUnchecked = (page, key, raw) => page.evaluate(([k, value]) => { window.localStorage.setItem(Framework.makeDataKey(k), value) }, [key, raw])
 
+/** @param {Page} page @param {string} values */
 export async function goToPenPage (page, values) {
   for (let i = 0; i < 3 && (await padValues(page)) !== values; i++) {
     await page.locator(PAGE_BUTTON).click()
@@ -74,6 +87,7 @@ export async function goToPenPage (page, values) {
 }
 
 // Opens the pen tool, turns to pen page `pageNumber` and presses its button `key`.
+/** @param {Page} page @param {number} pageNumber @param {string | number} key */
 export async function selectPenOnPage (page, pageNumber, key) {
   await openPenTool(page)
   await goToPenPage(page, PAGES[pageNumber])
@@ -87,6 +101,7 @@ const NO_MARK_MS = 300
 
 // Clicks the left edge of `selector`'s button and returns the pen entries the click added and how many `mousedown`s reached `window` from it.
 // A button that stops its `mousedown` reaches neither; a press that reached `window` is what SudokuPad's board turns into a mark.
+/** @param {Page} page @param {string} selector */
 export async function clickLeftEdge (page, selector) {
   await page.evaluate(() => {
     if (window.__leakedMousedowns === undefined) window.addEventListener('mousedown', () => { window.__leakedMousedowns++ })
@@ -100,4 +115,5 @@ export async function clickLeftEdge (page, selector) {
   return { added: after.filter((e) => !before.includes(e)), leaked: await page.evaluate(() => window.__leakedMousedowns) }
 }
 
+/** @type {(page: Page) => Promise<number>} */
 export const penDrawnCount = (page) => page.evaluate(() => document.querySelectorAll('#cell-pen .cell-pen').length)

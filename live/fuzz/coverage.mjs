@@ -80,7 +80,7 @@ export function trackClosing (open) {
   return {
     async open (...args) {
       const target = await open(...args)
-      closing.push(new Promise((resolve) => {
+      closing.push(new Promise((/** @type {(value?: unknown) => void} */ resolve) => {
         const close = target.close
         target.close = async () => {
           try {

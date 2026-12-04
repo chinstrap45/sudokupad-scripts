@@ -38,6 +38,7 @@ export function failureTitle (error) {
   return `Fuzz: ${signal ? 'crash' : 'error'}: ${text}`.slice(0, TITLE_MAX).trimEnd()
 }
 
+/** @param {any} f @param {{ runUrl?: string }} [options] */
 function fuzzIssue (f, { runUrl } = {}) {
   const details = [
     `Error: ${f.error}`,
@@ -100,6 +101,9 @@ export function huntCount (env = process.env) {
 }
 
 // `hunts` loops run at once, each with its own seeds and its own "hunt again after a failure" loop; they share the night's clock, the set of titles reported, and the did-not-run stop.
+/**
+ * @param {{ runFuzz: (seed: number, limits: { minutes: number, timeoutMs: number }) => Promise<{ ok: boolean, output: string }>, fileIssue: (issue: { title: string, body: string, once?: boolean, comment?: string }) => unknown, newSeed: () => number, now?: () => number, runUrl?: string, hunts?: number, print?: (line: string) => unknown }} options
+ */
 export async function nightly ({ runFuzz, fileIssue: file, newSeed, now = Date.now, runUrl, hunts = 1, print = console.log }) {
   const start = now()
   const reported = new Set()

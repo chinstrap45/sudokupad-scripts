@@ -98,6 +98,7 @@ export const FUZZ_PUZZLES = [
   describePuzzle({ name: 'cages 9x9, long rules', data: { ...CAGES, id: 'fuzz-cages-long' }, rules: 'long' })
 ]
 
+/** @type {(puzzle: { rows: number, cols: number }, cell: number[]) => boolean} */
 export const insideGrid = (puzzle, [row, col]) => row >= 0 && col >= 0 && row < puzzle.rows && col < puzzle.cols
 
 export const puzzleByName = (name) => {

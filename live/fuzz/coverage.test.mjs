@@ -72,7 +72,7 @@ test('neverRunReport prints a count line per script and a line per function', ()
 test('trackClosing resolves allClosed only once every target it opened has finished closing', async () => {
   const events = []
   let finishClose
-  const targets = [{ close: async () => { events.push('closed first') } }, { close: () => new Promise((resolve) => { finishClose = () => { events.push('closed second'); resolve() } }) }]
+  const targets = [{ close: async () => { events.push('closed first') } }, { close: () => new Promise((/** @type {(value?: unknown) => void} */ resolve) => { finishClose = () => { events.push('closed second'); resolve() } }) }]
   const tracked = trackClosing(async () => targets.shift())
   const first = await tracked.open()
   const second = await tracked.open()

@@ -87,10 +87,10 @@ export async function serveFiles (files) {
     res.writeHead(text === undefined ? 404 : 200, { 'content-type': 'text/plain; charset=utf-8' })
     res.end(text ?? 'not found')
   })
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await /** @type {Promise<void>} */ (new Promise((resolve) => server.listen(0, '127.0.0.1', resolve)))
   // Tampermonkey keeps its connection open, and `close()` alone waits for every open connection to end.
   const close = () => new Promise((resolve) => { server.close(resolve); server.closeAllConnections() })
-  return { url: `http://127.0.0.1:${server.address().port}/`, close }
+  return { url: `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`, close }
 }
 
 export async function launchTampermonkey () {

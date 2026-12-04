@@ -71,6 +71,7 @@ export function fakeTargets ({ plantEscapeError = false, withNote = true, whiten
       noteCentre: async () => { log.push(['noteCentre']); return notes ? [200, 200] : null },
       usePen: rec('usePen'),
       // The real one moves a covering note off a button; the fake page has no notes on any.
+      /** @type {() => Promise<unknown>} */
       clearControls: async () => {},
       dismissSolvedDialog: async () => {},
       useNotes: rec('useNotes'),

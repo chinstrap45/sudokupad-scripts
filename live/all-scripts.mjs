@@ -27,6 +27,7 @@ export async function loadScripts (p) {
   await allReady(p)
 }
 
+/** @param {import('playwright').Browser} browser @param {import('./session.mjs').OpenOptions} [options] */
 export async function openWithAllScripts (browser, { seed, ...options } = {}) {
   const opened = await openWith(browser, FILES, {
     ...options,
@@ -73,6 +74,7 @@ export async function attack (browser, body) {
 
 export const emptyCells = (state) => state.flatMap((c, i) => c === '' ? [i] : [])
 
+/** @type {(i: number) => [row: number, col: number]} */
 export const rowCol = (i) => [Math.floor(i / 9), i % 9]
 
 // Undo after Restart loads the progress SudokuPad saves a moment after an action; a player pauses that long, so the save is forced.
