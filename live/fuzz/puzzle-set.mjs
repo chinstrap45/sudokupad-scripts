@@ -12,6 +12,9 @@ import { CLASSIC_GIVENS, CLASSIC_SOLUTION, puzzleData } from '../puzzles.mjs'
 export const RULES_TEXT = Array(20).fill('Normal sudoku rules apply. Digits along an arrow sum to the digit in its circle. Cells separated by a white dot contain consecutive digits.').join(' ')
 const SHORT_RULES = 'Normal sudoku rules apply. Cages sum to their clue.'
 
+/** @typedef {{ name: string, data: any, rows: number, cols: number, rules: string, margin: boolean, keys: string[], free: number[][], cells: number[][] }} Puzzle a fuzz puzzle, as `describePuzzle` builds it */
+
+/** @type {(puzzle: Pick<Puzzle, 'rules'>) => string | null} */
 export const rulesTextFor = (puzzle) => ({ long: RULES_TEXT, short: SHORT_RULES, none: null })[puzzle.rules]
 
 const clue = (row, col, text) => ({ center: [row, col], width: 0.8, height: 0.6, text, fontSize: 18, color: '#000000' })
@@ -101,6 +104,7 @@ export const FUZZ_PUZZLES = [
 /** @type {(puzzle: { rows: number, cols: number }, cell: number[]) => boolean} */
 export const insideGrid = (puzzle, [row, col]) => row >= 0 && col >= 0 && row < puzzle.rows && col < puzzle.cols
 
+/** @type {(name: string) => Puzzle} */
 export const puzzleByName = (name) => {
   const puzzle = FUZZ_PUZZLES.find((p) => p.name === name)
   if (!puzzle) throw new Error(`no puzzle "${name}"; known: ${FUZZ_PUZZLES.map((p) => p.name).join(', ')}`)
@@ -108,6 +112,7 @@ export const puzzleByName = (name) => {
 }
 
 // The index of the target at `row`, `col` (0-based) of `puzzle`; a cell that is no target throws, so a mistyped cell in a test fails here and not as an action on index -1.
+/** @type {(puzzle: Pick<Puzzle, 'cells' | 'name'>, row: number, col: number) => number} */
 export const targetAt = (puzzle, row, col) => {
   const i = puzzle.cells.findIndex(([r, c]) => r === row && c === col)
   if (i === -1) throw new Error(`r${row + 1}c${col + 1} is no target of the ${puzzle.name} puzzle`)

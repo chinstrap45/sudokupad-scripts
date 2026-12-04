@@ -1,6 +1,7 @@
 'use strict'
 
 // Framework's getData, setData and removeData over `saved` itself, so a test reads what was written there; getData reads null for a missing key, as Framework does.
+/** @param {Record<string, any>} [saved] */
 function fakeStore (saved = {}) {
   return {
     data: saved,
@@ -10,8 +11,10 @@ function fakeStore (saved = {}) {
   }
 }
 
+/** @template T @param {() => T} run */
 function quietly (run) {
   const warn = console.warn
+  /** @type {string[]} */
   const warnings = []
   console.warn = (...args) => warnings.push(args.join(' '))
   try {

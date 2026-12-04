@@ -5,6 +5,7 @@ const { spawnSync } = require('node:child_process')
 
 const INSTALL = 'sudo apt-get install shellcheck'
 
+/** @type {(cwd: string) => string[]} */
 const trackedShellFiles = (cwd) => {
   const run = spawnSync('git', ['ls-files', '-z', '*.sh'], { cwd, encoding: 'utf8' })
   if (run.status !== 0) throw new Error(`git ls-files failed: ${run.stderr || run.error}`)

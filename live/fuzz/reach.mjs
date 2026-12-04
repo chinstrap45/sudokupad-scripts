@@ -2,6 +2,8 @@
 // Loads no Playwright, so `reach.test.mjs` runs it on a fake page in `npm test`.
 import { noteDrop } from './note-drop.mjs'
 
+/** @typedef {[x: number, y: number]} Point */
+
 export const MOVE_TRIES = 4
 // How long an act's result is looked for before the target's place is read again.
 export const MOVE_LOOK_MS = 500
@@ -73,6 +75,7 @@ const inTime = (waiting) => waiting.then(() => true, (error) => {
 })
 
 // `layer` is the selector of the element Text Anywhere draws in, and `notes` of its notes.
+/** @param {import('playwright').Page} p @param {{ layer: string, notes: string }} selectors */
 export function reachFor (p, { layer, notes }) {
   const found = (target) => p.locator(target).first()
   const read = async (target) => await p.locator(target).count() === 0 ? null : found(target).evaluate(READ_TARGET, [FRACTIONS, layer])
@@ -87,7 +90,7 @@ export function reachFor (p, { layer, notes }) {
     }
     let at = await place()
     for (let tries = 1; at; tries++) {
-      await p.mouse.move(...at)
+      await p.mouse.move(.../** @type {Point} */ (at))
       const now = await place()
       if (samePoint(now, at) || tries === MOVE_TRIES) return at
       at = now
@@ -134,7 +137,7 @@ export function reachFor (p, { layer, notes }) {
     // A target that is not there is a crash: a script lost its control. With `shows`, the press is made until that shows.
     async press (target, /** @type {{ shows?: string }} */ { shows } = {}) {
       await found(target).waitFor({ state: 'attached', timeout: ATTACHED_MS })
-      const click = (at) => p.mouse.click(...at)
+      const click = (/** @type {Point} */ at) => p.mouse.click(...at)
       let pressed
       if (shows) {
         pressed = await actUntil(target, click, { shows, finalMs: DIALOG_OPENS_MS, press: true })
@@ -179,10 +182,10 @@ export function reachFor (p, { layer, notes }) {
         if (!covered) return i > 0
         if (!covered.point) throw new Error(`${covered.button} is covered by a Text Anywhere element that belongs to no note`)
         if (i === CLEAR_TRIES) throw new Error(`${covered.button} is still covered by a note after ${CLEAR_TRIES} drags off it`)
-        const to = noteDrop(await boardMiddle(), covered, await p.evaluate(() => [window.innerWidth, window.innerHeight]))
-        await p.mouse.move(...covered.point)
+        const to = noteDrop(await boardMiddle(), /** @type {Parameters<typeof noteDrop>[1]} */ (covered), await p.evaluate(() => [window.innerWidth, window.innerHeight]))
+        await p.mouse.move(.../** @type {Point} */ (covered.point))
         await p.mouse.down()
-        await p.mouse.move(...to, { steps: 6 })
+        await p.mouse.move(.../** @type {Point} */ (to), { steps: 6 })
         await p.mouse.up()
       }
     }

@@ -1,8 +1,9 @@
 'use strict'
 
 // WCAG contrast ratio of two [r, g, b] colors (0-255 channels), worked out from the published formula and not from a script's own helpers.
+/** @param {number[]} a @param {number[]} b */
 function contrastRatio (a, b) {
-  const luminance = (rgb) => {
+  const luminance = (/** @type {number[]} */ rgb) => {
     const [r, g, bl] = rgb.map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
     return 0.2126 * r + 0.7152 * g + 0.0722 * bl
   }
@@ -10,9 +11,11 @@ function contrastRatio (a, b) {
   return Math.max(x, y) / Math.min(x, y)
 }
 
+/** @type {(hex: string) => number[]} */
 const hexChannels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 
 // sRGB -> OKLCH by Ottosson's published matrices, likewise not a script's own conversion. Returns { L, C, h } with h in degrees.
+/** @param {string} hex */
 function oklch (hex) {
   const [r, g, b] = hexChannels(hex).map((v) => {
     const c = v / 255

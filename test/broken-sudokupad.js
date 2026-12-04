@@ -176,6 +176,7 @@ function startOnStandInPage (file, features, depthLimit = DEPTH) {
 // Returns `startupEscaped` and `escaped`, each throw that left the script before and after the change, as `{ where, on, error }`;
 // `startupWarnings`, what the script warned before the change;
 // `taken`, how many ways back in were taken; and `warnings`, what the script warned in the console after the change.
+/** @param {string} file @param {string[]} features */
 function runOnBrokenSudokuPad (file, features) {
   const { escaped, added, take, warnings, startupWarnings, broken } = startOnStandInPage(file, features)
   const startupEscaped = escaped.splice(0)

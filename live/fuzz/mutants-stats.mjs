@@ -6,9 +6,12 @@
 import { layout, medianSeconds, secondsText } from './plants-stats.mjs'
 import { crashSignals } from './signals.mjs'
 
+/** @typedef {{ mutant: { file: string, family: string }, verdict: string, runs: import('./plants-stats.mjs').Run[] }} Outcome */
+
 const VERDICTS = ['caught', 'missed', 'unreachable', 'load-error']
 
 // `unreachable` is what the hunts showed, not a proof: no seed's hunt ran the mutated code, so the miss says nothing about the rules. `loadError`: the page crashed when it loaded, so no hunt ran.
+/** @param {{ caught: boolean, reached?: boolean }[]} runs @param {{ loadError?: boolean }} [options] */
 export function mutantVerdict (runs, { loadError = false } = {}) {
   if (loadError) return 'load-error'
   if (runs.some((r) => r.caught)) return 'caught'
@@ -24,6 +27,7 @@ function row (label, outcomes, budget) {
 }
 
 // `families` is the order of the rows.
+/** @param {Outcome[]} outcomes @param {{ files: string[], families: string[], budget: number }} options */
 export function mutantTables (outcomes, { files, families, budget }) {
   return files.flatMap((file) => {
     const own = outcomes.filter((o) => o.mutant.file === file)
@@ -36,6 +40,10 @@ export function mutantTables (outcomes, { files, families, budget }) {
 // Why a mutant's page does not load, or null when it does: the first crash signal of its page, or the message of the error that stopped it opening. `openPage(options)`
 // opens the page with `openTarget`'s options, here `{ plant }` and then `{}`, so the unmutated control is opened here and not left to the caller. A failure the
 // unmutated scripts share (an error opening, or every one of the mutant's crash signals) is the harness's own, so it throws and the table never counts it as a mutant caught at load.
+/**
+ * @param {(options: { plant?: any }) => Promise<{ snapshot: () => Promise<{ errors: string[], notices: string[] }>, close: () => Promise<unknown> }>} openPage
+ * @param {Partial<import('./plants.mjs').Plant>} plant
+ */
 export async function mutantLoadProblem (openPage, plant) {
   let mutated
   try {

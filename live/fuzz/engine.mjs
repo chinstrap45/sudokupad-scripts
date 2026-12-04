@@ -40,6 +40,7 @@ const DRAGGED_NOTE = 'drag a note off a button'
 
 // Whether a stroke was drawn or erased since the last reload, once `action` (a kind's `kind` and `stroke`) has run after `earlier`. The reload bug of #681 needs a reload soon after a stroke, and
 // the engine has no clock for actions, so any such action since the last reload counts; the settings, the page turn and the notes draw no stroke.
+/** @type {(action: { kind: string, stroke?: boolean }, earlier: { strokeSinceReload?: boolean } | null) => boolean | undefined} */
 export const strokeSinceReload = ({ kind, stroke }, earlier) => kind !== 'reload' && (earlier?.strokeSinceReload || stroke)
 
 /** @typedef {Error & { step?: number, errorLog?: string[] }} Failure a list's thrown check, with the step that found it */
@@ -108,6 +109,7 @@ async function blameLate (open, steps, { landMs, settleMs }, failure) {
   return blamed
 }
 
+/** @param {{ openTarget: (puzzle: any) => Promise<any>, puzzle: any, actions: any[] }} options */
 export const runScript = ({ openTarget, puzzle, actions }) => runList(() => openTarget(puzzle), actions, ERRORS_LAND_MS, ACTION_SETTLE_MS)
 
 // Fuzzes with `seed` over `puzzles` (each list picks one) and the action `kinds` (`actions.mjs`, required): until `minutes` pass or `runs` lists have run, then, on a failure, shrinks it for at

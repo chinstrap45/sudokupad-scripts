@@ -1,10 +1,13 @@
 // The numbers of the planted-bug harness (#727): per plant, how many of its seeded runs caught it and how long the median run took, for one fuzz configuration or
 // more side by side. Not a check itself.
 //
+/** @typedef {{ plant: string, caught: boolean, seconds: number, other?: boolean, replayed?: boolean }} Run */
+
 // A run is `{ plant, caught, seconds, other?, replayed? }`: `seconds` is the hunt's time (to the catch, or the whole budget when it caught nothing), `other` a failure that is
 // not the plant's (counted as a miss), `replayed` whether the catch's own path failed again (absent when nobody checked).
 
 // The median time to catch over `runs`, a miss counting as slower than every catch: null when the middle of the runs is a miss (more than half missed, or half of an even count).
+/** @param {{ caught: boolean, seconds: number }[]} runs */
 export function medianSeconds (runs) {
   if (runs.length === 0) return null
   const times = runs.map((r) => (r.caught ? r.seconds : Infinity)).sort((a, b) => a - b)
@@ -13,7 +16,9 @@ export function medianSeconds (runs) {
   return Number.isFinite(median) ? median : null
 }
 
+/** @param {Run[]} runs */
 export function plantStats (runs) {
+  /** @type {Map<string, Run[]>} */
   const byPlant = new Map()
   for (const r of runs) byPlant.set(r.plant, [...(byPlant.get(r.plant) ?? []), r])
   return [...byPlant].map(([plant, own]) => ({
@@ -27,13 +32,15 @@ export function plantStats (runs) {
   }))
 }
 
+/** @type {(median: number | null, budget: number) => string} */
 export const secondsText = (median, budget) => (median === null ? `> ${budget} s` : `${Math.round(median * 10) / 10} s`)
 const cell = ({ caught, total, median }, budget) => `${caught}/${total} ${secondsText(median, budget)}`
 const totalOf = (runs) => ({ caught: runs.filter((r) => r.caught).length, total: runs.length, median: medianSeconds(runs) })
 
+/** @param {string[]} header @param {string[][]} rows */
 export function layout (header, rows) {
   const widths = header.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)))
-  const line = (cells) => cells.map((c, i) => c.padEnd(widths[i])).join('  ').trimEnd()
+  const line = (/** @type {string[]} */ cells) => cells.map((c, i) => c.padEnd(widths[i])).join('  ').trimEnd()
   return [line(header), line(widths.map((w) => '-'.repeat(w))), ...rows.map(line)]
 }
 
@@ -49,6 +56,7 @@ function notes (runs) {
 
 // `byConfig` is `{ <configuration name>: runs }` over the same plants and seeds, one configuration or more. `kinds` maps a plant id to its kind (`rule` or `crash`); `budget`
 // is the seconds of one hunt, which a median that is a miss is shown as exceeding.
+/** @param {Record<string, Run[]>} byConfig @param {{ kinds: Record<string, string>, budget: number }} options */
 export function compareTable (byConfig, { kinds, budget }) {
   const names = Object.keys(byConfig)
   const stats = names.map((name) => plantStats(byConfig[name]))

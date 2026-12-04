@@ -6,6 +6,8 @@ import { SCRIPT_FILES, scriptSource } from '../session.mjs'
 
 export const FAMILIES = ['relational', 'conditional', 'deletion']
 
+/** @typedef {{ id: string, file: string, family: string, start: number, end: number, reachAt: number, original: string, text: string, line: number, description: string }} Mutant */
+
 const RELATIONAL = { '<': '<=', '<=': '<', '>': '>=', '>=': '>', '===': '!==', '!==': '===', '==': '!=', '!=': '==' }
 const LOGICAL = { '&&': '||', '||': '&&' }
 const DELETABLE = new Set(['CallExpression', 'AssignmentExpression', 'UpdateExpression', 'AwaitExpression'])
@@ -27,9 +29,11 @@ const snippet = (text) => { const one = text.replace(/\s+/g, ' '); return one.le
 
 // Every mutant of the script `file` whose text is `code`: `{ id, file, family, start, end, reachAt, original, text, line, description }`, the edit being `code.slice(start, end)` (`original`) replaced
 // by `text`. `reachAt` is the offset coverage is asked about: V8 counts a logical operator with its right-hand side, which runs only when the swap matters, so a swap is reached where its expression starts.
+/** @param {string} file @param {string} code @returns {Mutant[]} */
 export function mutantsOf (file, code) {
+  /** @type {{ family: string, start: number, end: number, text: string, line: number, reachAt: number }[]} */
   const edits = []
-  const add = (family, start, end, text, line, reachAt = start) => edits.push({ family, start, end, text, line, reachAt })
+  const add = (/** @type {string} */ family, /** @type {number} */ start, /** @type {number} */ end, /** @type {string} */ text, /** @type {number} */ line, reachAt = start) => edits.push({ family, start, end, text, line, reachAt })
   walk(parseScript(code), (node) => {
     const line = node.loc.start.line
     if (node.type === 'BinaryExpression' && RELATIONAL[node.operator]) {
@@ -47,18 +51,22 @@ export function mutantsOf (file, code) {
 }
 
 // Whether `coverage` (`coverage.mjs`) saw the mutant's code run, asked at its `reachAt`.
+/** @type {(coverage: { ranAt: (file: string, offset: number) => boolean | null }, mutant: Mutant) => boolean | null} */
 export const mutantReached = (coverage, mutant) => coverage.ranAt(mutant.file, mutant.reachAt)
 
 // A script that changed under the mutant must not run unmutated.
+/** @param {Mutant} mutant @param {string} code */
 export function applyMutant (mutant, code) {
   if (code.slice(mutant.start, mutant.end) !== mutant.original) throw new Error(`mutant ${mutant.id}: ${mutant.file} no longer holds ${JSON.stringify(mutant.original)} at ${mutant.start}`)
   return code.slice(0, mutant.start) + mutant.text + code.slice(mutant.end)
 }
 
 // Any failure counts as a catch, since no message belongs to a mutant.
+/** @type {(mutant: Mutant) => import('./plants.mjs').Plant} */
 export const mutantPlant = (mutant) => ({ id: mutant.id, file: mutant.file, kind: 'mutant', bug: mutant.description, expect: /[\s\S]*/, apply: (code) => applyMutant(mutant, code), mutant })
 
 // The mutant a printed id names, found again in the script as it is now, so a replay command with `--plant <id>` works.
+/** @param {string} id */
 export function mutantById (id) {
   const [, file] = id.split(':')
   if (!SCRIPT_FILES.includes(file)) throw new Error(`mutant id ${id}: no script ${file}`)
@@ -68,6 +76,7 @@ export function mutantById (id) {
 }
 
 // mulberry32
+/** @param {number} seed */
 export function seededRandom (seed) {
   let a = seed >>> 0
   return () => {
@@ -81,6 +90,7 @@ export function seededRandom (seed) {
 
 // `count` of `candidates`, the same ones for the same seed: each family in turn gets one, so no family (statement deletions are the most) fills the sample, and a family that
 // runs out leaves its share to the others. In the order they were drawn.
+/** @template {{ family: string }} T @param {T[]} candidates @param {number} count @param {number} seed @returns {T[]} */
 export function sampleMutants (candidates, count, seed) {
   const random = seededRandom(seed)
   const queues = FAMILIES.map((family) => {

@@ -163,6 +163,7 @@ export const PROFILE_EDITS = {
     if (await clear.isEnabled()) await clear.click()
   }
 }
+/** @param {Partial<import('playwright').Page>} p `actions.test.mjs` passes `{}` for a page that is never reached @param {[op: string, ...numbers: number[]][]} edits */
 export async function makeProfileEdits (p, edits) {
   for (const [op, ...numbers] of edits) await choiceIn(PROFILE_EDITS, op, 'profile edit')(p, ...numbers)
 }
@@ -601,6 +602,7 @@ export async function fuzz ({ browser, seed, runs, minutes, shrinkMinutes, path,
 }
 
 // Runs one list written by hand (`steps`: `[kind, arg]`, `actions.mjs`) on `puzzle` with the checks of every run; resolves to nothing, or throws the failure.
+/** @param {{ browser: import('playwright').Browser, puzzle: import('./puzzle-set.mjs').Puzzle, steps: any[][] }} options */
 export function fuzzScripted ({ browser, puzzle, steps }) {
   return runScript({ openTarget: (p) => openTarget(browser, p, { planted: false }), puzzle, actions: scriptedList(puzzle, steps) })
 }
