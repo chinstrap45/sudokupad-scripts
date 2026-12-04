@@ -34,6 +34,7 @@ interface Element {
 
 // What a check's own page code keeps on `window` between two `evaluate` calls.
 interface Window {
+  boxHeightsSeen: number[]
   __added: string[]
   __backAt: number
   __clicks: string[]
