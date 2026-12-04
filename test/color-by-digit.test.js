@@ -12,7 +12,7 @@ const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 // SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
+const { strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
 
 const chipsOf = (groups, style = 'cell', digitGroups = groups) => shownChips(style, groups, digitGroups)
 const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
@@ -1084,7 +1084,7 @@ test('entry point: a Framework without getApp turns off the features that need a
   const Framework = { getData: () => null, setData () {}, removeData () {}, addSetting: () => calls.push('setting'), showDialog () {}, closeDialog () {}, app: { tools: { colour: {} } } }
   await withScript('../color-by-digit.user.js', { document: pageDocument(), window: pageWindow(), Framework }, async ({ warnings }) => {
     await new Promise((resolve) => setImmediate(resolve))
-    assert.deepEqual(warnings, ['color-by-digit: cell coloring, mode button, colors after loading skipped because SudokuPad has no Framework.getApp'])
+    assert.deepEqual(warnings, ['color-by-digit: cell coloring, opening coloring outside Undo, mode button, colors after loading skipped because SudokuPad has no Framework.getApp'])
     assert.deepEqual(calls, ['setting'])
   })
 })
@@ -2042,7 +2042,7 @@ test('shownChips: Both with unsynced profiles lists its chips in ascending digit
 })
 
 const completeRoots = () => {
-  const app = { act () {}, select () {}, deselect () {}, on () {}, refreshControls () {}, puzzle: { cells: [], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], saveProgress () {}, addEventListener () {}, removeEventListener () {} } }
+  const app = { act () {}, select () {}, deselect () {}, on () {}, refreshControls () {}, puzzle: { cells: [], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], stateStack: [], createState () {}, logReplayAct () {}, replayPlay () {}, saveProgress () {}, on () {}, addEventListener () {}, removeEventListener () {} } }
   return { Framework: { getApp () {}, getData () {}, setData () {}, removeData () {}, addControlButton () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { tools: { colour: {} } } }, app }
 }
 
@@ -2054,10 +2054,11 @@ test('without one internal, only the features that need it are lacking', () => {
   /** @type {Array<[string, string[]]>} */
   const cases = [
     ['app.act', ['cells']], ['app.select', ['cells']], ['app.deselect', ['cells']], ['app.on', ['cells']],
-    ['app.puzzle.cells', ['cells', 'loading']], ['app.puzzle.selectedCells', ['cells']], ['app.puzzle.undoStack', ['cells']], ['app.puzzle.redoStack', ['cells']], ['app.puzzle.replayStack', ['cells']], ['app.puzzle.saveProgress', ['cells']],
+    ['app.puzzle.cells', ['cells', 'loading']], ['app.puzzle.selectedCells', ['cells']], ['app.puzzle.undoStack', ['cells', 'opening']], ['app.puzzle.redoStack', ['cells', 'opening']], ['app.puzzle.replayStack', ['cells', 'opening']], ['app.puzzle.saveProgress', ['cells', 'opening']],
+    ['app.puzzle.stateStack', ['opening']], ['app.puzzle.createState', ['opening']], ['app.puzzle.logReplayAct', ['opening']], ['app.puzzle.replayPlay', ['opening']], ['app.puzzle.on', ['opening']],
     ['app.puzzle.addEventListener', ['cells', 'loading']], ['app.puzzle.removeEventListener', ['cells', 'loading']],
     ['app.refreshControls', ['button']], ['Framework.addControlButton', ['button']],
-    ['Framework.getApp', ['cells', 'button', 'loading']],
+    ['Framework.getApp', ['cells', 'opening', 'button', 'loading']],
     ['Framework.getData', ['saved', 'editor']], ['Framework.setData', ['saved', 'editor']], ['Framework.removeData', ['saved']],
     ['Framework.addSetting', ['editor']], ['Framework.showDialog', ['editor']], ['Framework.closeDialog', ['editor']], ['Framework.app.tools.colour', ['palette']]
   ]
@@ -2476,3 +2477,27 @@ for (const [name, selector, index, types] of /** @type {Array<[string, string, n
     })
   }
 }
+
+test('strippedGivens: the givens that take a group color lost it, all of them', () => {
+  const bare = [planCellOf({ given: '1' }), planCellOf({ given: '3' }), planCellOf({ value: '1' }), planCellOf({ given: '9' })]
+  const colored = [planCellOf({ given: '1', colours: ['a'] }), planCellOf({ given: '3', colours: ['b'] }), planCellOf({ value: '1' }), planCellOf({ given: '9' })]
+  assert.equal(strippedGivens(colored, bare, groups), true)
+  assert.equal(strippedGivens(bare, bare, groups), false, 'bare before the Undo too')
+  assert.equal(strippedGivens(colored, [colored[0], bare[1], bare[2], bare[3]], groups), false, 'one given still colored')
+  assert.equal(strippedGivens(colored, colored, groups), false)
+  assert.equal(strippedGivens([bare[2], bare[3]], [bare[2], bare[3]], groups), false, 'no given takes a color')
+})
+
+test('isSelectionEntry: SudokuPad\'s select, highlight and deselect entries, and no other', () => {
+  for (const entry of ['sl:r1c1/3', 'ds/1', 'ds:r1c1/1', 'hl:r2c2']) assert.equal(isSelectionEntry(entry), true, entry)
+  for (const entry of ['vl:4/2', 'co:a/0', 'gs/0', 'ge/0', 'cl:3/1', 'ud/1', 'wt/9']) assert.equal(isSelectionEntry(entry), false, entry)
+})
+
+test('createModeHistory: a step taken back that was never recorded is put back by the Redo that reaches its length', () => {
+  const history = createModeHistory()
+  history.record(20, 'off', 'cell', IN_FORCE)
+  history.undo(8)
+  history.tookBack(8, 'off', 'cell', IN_FORCE)
+  assert.equal(history.redo(5), undefined)
+  assert.equal(history.redo(8).mode, 'cell')
+})

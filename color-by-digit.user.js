@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.54
+// @version      0.27.55
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.54'
+  const VERSION = '0.27.55'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -173,6 +173,22 @@
    * @param {unknown[]} after
    */
   const changedIndices = (before, after) => before.flatMap((sig, i) => (sig === after[i] ? [] : [i]))
+
+  // A replay entry that only moves the selection, as SudokuPad logs it: not a move.
+  const isSelectionEntry = (entry) => /^(sl|ds|hl)(?![a-z])/.test(entry)
+
+  // Whether the givens that take a group color all lack it in `after` and not in `before`: an Undo took their coloring back.
+  /**
+   * @param {PlanCell[]} before
+   * @param {PlanCell[]} after
+   * @param {Group[]} groups
+   */
+  function strippedGivens (before, after, groups) {
+    const keyOfDigit = keyOfDigitMap(groups)
+    const wanted = after.flatMap((cell, index) => (cell.given !== '' && keyOfDigit[cell.given] !== undefined ? [{ index, key: keyOfDigit[cell.given] }] : []))
+    const held = (cells) => wanted.filter(({ index, key }) => cells[index].colours.includes(key)).length
+    return held(before) > 0 && held(after) === 0
+  }
 
   // `managedKeys` is wider than the groups' keys when a Save drops an old group whose color must come off too.
   /**
@@ -3246,6 +3262,22 @@
         'app.puzzle.removeEventListener': 'function'
       }
     },
+    // Without these the coloring of an unplayed puzzle is an ordinary undo step, saved with the progress.
+    opening: {
+      label: 'opening coloring outside Undo',
+      needs: {
+        'Framework.getApp': 'function',
+        'app.puzzle.undoStack': 'array',
+        'app.puzzle.redoStack': 'array',
+        'app.puzzle.replayStack': 'array',
+        'app.puzzle.stateStack': 'array',
+        'app.puzzle.createState': 'function',
+        'app.puzzle.logReplayAct': 'function',
+        'app.puzzle.replayPlay': 'function',
+        'app.puzzle.saveProgress': 'function',
+        'app.puzzle.on': 'function'
+      }
+    },
     button: {
       label: 'mode button',
       needs: { 'Framework.getApp': 'function', 'Framework.addControlButton': 'function', 'app.refreshControls': 'function' },
@@ -3297,9 +3329,9 @@
   ].join('\n')
   const BUTTON_STYLE_ID = 'color-by-digit-button'
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved: storage, cells: coloring, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
+  const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -3410,6 +3442,8 @@
         return { mode: latest.to, profile: latest.profiles.to }
       },
       forgetRedo () { undone = [] },
+      // A step this history never recorded (the load's coloring, or one from before a reload) that an Undo took back: a Redo that brings the stack to `at` puts it back.
+      tookBack (at, from, to, profiles) { undone.push({ at, from, to, profiles }) },
       // A Restart empties the undo stack, but SudokuPad's next Undo on the empty stack brings back the board from before it, stack included.
       restart () {
         if (done.length > 0 || undone.length > 0) beforeRestart = { done: [...done], undone }
@@ -3630,9 +3664,73 @@
     showMode(target.mode)
   }
 
-  // The restart's own coloring is an undo step too; taking it back leaves the cells as a mode that colors none: Off with the same ticks, or on with Digit alone.
+  // The mode that leaves the cells as `from` with its coloring taken back: Off with the same ticks, or on with Digit alone.
+  const coloringNoCells = (from) => (from.digit ? MODE_FROM_WORD.digit : pressedMode(from))
+
+  // The restart's own coloring is an undo step too.
   function colorAfterRestart (app) {
-    if (colorsCells(mode)) recordingModeStep(app, mode.digit ? MODE_FROM_WORD.digit : pressedMode(mode), mode, () => colorEnteredCells(app))
+    if (colorsCells(mode)) recordingModeStep(app, coloringNoCells(mode), mode, () => colorEnteredCells(app))
+  }
+
+  // An Undo can take back a coloring the mode history does not hold: the load's, or the opening's or a press's after a reload. The button
+  // must not read Cell or Both over bare givens, so coloring goes off, and the Redo of that step, which leaves the stack longer than the Undo did, puts it back.
+  function followStrippedGivens (app, before) {
+    if (!colorsCells(mode) || !strippedGivens(before, allCells(app).map(toPlanCell), loadGroups())) return
+    const inForce = cellProfile(loadState())
+    const was = mode
+    modeHistory.tookBack(app.puzzle.undoStack.length + 1, coloringNoCells(was), was, { from: inForce, to: inForce })
+    showMode(coloringNoCells(was))
+  }
+
+  // Coloring an unplayed puzzle is no move of the player's. Its colors become the board SudokuPad's Undo rebuilds from (a saved state at
+  // an empty undo stack), and its replay entries are held off the replay, so nothing is saved and the puzzle still opens with Start Puzzle.
+  // The first move puts them back in front of itself, so the saved progress and a replay hold the coloring the later actions build on.
+  function createOpening (app) {
+    let held = null
+    let coloringNow = false
+    const putBack = () => {
+      if (!held) return
+      app.puzzle.replayStack.unshift(...held)
+      held = null
+    }
+    opening.run(() => {
+      const { puzzle } = app
+      opening.wrap(puzzle, 'saveProgress', function (stock, force) { if (!coloringNow) return stock(force) })
+      opening.wrap(puzzle, 'logReplayAct', function (stock, act, elapsed) {
+        if (!isSelectionEntry(String(act))) putBack()
+        return stock(act, elapsed)
+      })
+      // A replay or saved progress clears the board before it plays, which SudokuPad does only for a replay that holds something.
+      opening.wrap(puzzle, 'replayPlay', function (stock, ...args) {
+        putBack()
+        return stock(...args)
+      })
+      // Another puzzle in the same tab has nothing of this one's.
+      puzzle.on('loaded', opening.bind(() => {
+        if (!held) return
+        held = null
+        puzzle.stateStack.length = 0
+      }))
+    })
+    return function colorOpening () {
+      const unplayed = opening.run(() => app.puzzle.replayStack.every(isSelectionEntry) && app.puzzle.redoStack.length === 0, () => false)
+      if (!unplayed) return colorEnteredCells(app)
+      const logged = app.puzzle.replayStack.length
+      coloringNow = true
+      try {
+        colorEnteredCells(app)
+      } finally {
+        coloringNow = false
+      }
+      opening.run(() => {
+        const { puzzle } = app
+        if (puzzle.replayStack.length === logged) return
+        puzzle.undoStack.length = 0
+        puzzle.stateStack.length = 0
+        puzzle.stateStack.push(puzzle.createState())
+        held = puzzle.replayStack.splice(0)
+      })
+    }
   }
 
   // The replay entries that are not inside a `gs`..`ge` group: what SudokuPad puts back after a Restart besides its coloring, a Keep Time Restart's `wait` among them.
@@ -3722,9 +3820,12 @@
             })
             coloring.run(() => { app.puzzle.undoStack.length = 0 })
           }
+          // A copy of each cell's colors: SudokuPad's array is the one the Undo changes.
+          const before = action.type === 'undo' && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null
           const result = stock(action)
           if (loadsBeforeRestart) modeHistory.restoreBeforeRestart()
           else followUndo(app, action.type)
+          if (before) followStrippedGivens(app, before)
           return result
         }
         // A new action empties SudokuPad's redo stack, and the mode steps that could have been redone go with it.
@@ -4097,12 +4198,13 @@
       labelButton()
     })
     installCellColoring(app)
+    const colorOpening = createOpening(app)
     modeButton.run(() => listenForButton(app, openEditor))
     digitColors.run(syncDigitsOnBoardChange)
     whenProgressLoaded(app, redraw)
     // A Restart colors the board itself, so a startup pass still waiting would color the board an Undo loads in a group of its own.
     if (colorsCells(mode)) {
-      const cancelStartupPass = whenProgressLoaded(app, () => colorEnteredCells(app))
+      const cancelStartupPass = whenProgressLoaded(app, colorOpening)
       coloring.run(() => app.on('restarted', coloring.bind(cancelStartupPass)))
     }
   }
