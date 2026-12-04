@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.109
+// @version      0.46.110
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -4768,11 +4768,14 @@
       else return false
       return true
     },
-    // SudokuPad calls every tool's handleKeyup too. An arrow released with Shift still held would otherwise switch to Corner (its tempKey), which leaves this tool and ends the selection.
+    // SudokuPad calls every tool's handleKeyup too. An arrow, Delete or Backspace released with Shift still held would otherwise switch to Corner (its tempKey), which leaves
+    // this tool and ends the selection. A Delete or Backspace leaves nothing selected, so it is claimed with or without a selection.
     handleKeyup (event) {
       holdShift = event.shiftKey
       if (event.key === 'Shift' && drag?.move) inFrame('drag', dragMoves)
-      return Framework.app.tool === TOOL_NAME && selected.length > 0 && Boolean(ARROWS[event.key])
+      if (Framework.app.tool !== TOOL_NAME) return false
+      if (event.key === 'Delete' || event.key === 'Backspace') return true
+      return selected.length > 0 && Boolean(ARROWS[event.key])
     }
   }
 
