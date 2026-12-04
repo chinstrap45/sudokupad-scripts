@@ -210,7 +210,7 @@
     return response.blob()
   }
 
-  // `cachedHeight` is the height to give the box before the picture shows: null for one just downloaded, whose box keeps its reserved size.
+  // A picture just downloaded has no `cachedHeight`: its box is already on screen at the reserved size, and never shrinks there.
   function pictureFor (src, rank) {
     return once('image:' + src, async () => {
       const saved = await dbGet('images', src)
@@ -224,6 +224,13 @@
     })
   }
 
+  // The height of the picture the cache holds for a puzzle page, with no request made, or null when it holds none.
+  async function savedHeight (pageUrl, rank) {
+    const page = await dbGet('pages', pageUrl)
+    if (!page || !page.src || !await dbGet('images', page.src)) return null
+    return (await pictureFor(page.src, rank)).cachedHeight
+  }
+
   // ---- the preview box ----
   function insertPreview (link) {
     const parent = link.parentElement
@@ -232,7 +239,8 @@
     const box = document.createElement('div')
     box.className = 'puzzle-preview'
     // The space is held before anything loads, so the rows below do not move; a taller picture still gets its own height.
-    box.style.cssText = `float: left; margin-right: 10px; margin-bottom: 5px; width: ${PREVIEW_PX}px; min-height: ${PREVIEW_PX}px;`
+    // Not displayed until the cache has been read: a cached picture's box then appears at that picture's height and never shrinks on screen.
+    box.style.cssText = `display: none; float: left; margin-right: 10px; margin-bottom: 5px; width: ${PREVIEW_PX}px; min-height: ${PREVIEW_PX}px;`
 
     const label = document.createElement('div')
     label.textContent = 'Loading...'
@@ -241,35 +249,48 @@
     const img = document.createElement('img')
     img.decoding = 'async'
     img.alt = '' // until it loads, the label says what there is to say
-    img.style.cssText = `max-width: ${PREVIEW_PX}px; height: auto; display: block; border-radius: 2px;`
+    img.style.cssText = `max-width: ${PREVIEW_PX}px; height: auto; display: none; border-radius: 2px;`
     img.onload = () => {
       img.alt = `Preview of ${link.textContent.trim()}` // only once loaded: Chromium draws the alt text of a picture that has not
+      img.style.display = 'block' // in one step with the label's removal, so the box never holds both
       label.remove()
     }
-    img.onerror = () => {
-      box.style.minHeight = `${PREVIEW_PX}px`
-      label.textContent = 'No preview'
-    }
+    const preview = { box, img, label }
+    img.onerror = () => showNoPicture(preview, 'No preview')
 
     box.append(label, img)
     parent.insertBefore(box, parent.firstChild)
     if (parent.style.overflow !== 'hidden') parent.style.overflow = 'auto'
-    return { box, img, label }
+    return preview
   }
 
-  async function showPreview (link, preview, rank) {
+  // A box with no picture to show has the reserved size.
+  function showNoPicture ({ box, label }, why) {
+    box.style.minHeight = `${PREVIEW_PX}px`
+    label.textContent = why
+  }
+
+  // `order` is the link's place on the page.
+  async function showPreview (link, preview, order) {
     try {
+      let height = null
+      try {
+        height = await savedHeight(link.href, order)
+      } finally {
+        if (height) preview.box.style.minHeight = `${height}px`
+        preview.box.style.display = ''
+      }
+      // Measured with this box and the ones before it in place.
+      const rank = order + (isNearScreen(link) ? 0 : FAR_RANK)
       const src = await imageAddressFor(link.href, rank)
       if (!src) {
-        preview.label.textContent = 'No preview'
+        showNoPicture(preview, 'No preview')
         return
       }
-      const { url, cachedHeight } = await pictureFor(src, rank)
-      if (cachedHeight) preview.box.style.minHeight = `${cachedHeight}px`
-      preview.img.src = url
+      preview.img.src = (await pictureFor(src, rank)).url
     } catch (error) {
       // No direct load of the address: it would skip the queue, the gap and the pause after a 503, and ask the busy server again.
-      preview.label.textContent = error instanceof BusyError ? 'Busy, try later' : 'No preview'
+      showNoPicture(preview, error instanceof BusyError ? 'Busy, try later' : 'No preview')
     }
   }
 
@@ -296,7 +317,7 @@
       seen.add(link)
       if (!isPuzzleLink(link)) continue
       const preview = insertPreview(link)
-      if (preview) showPreview(link, preview, linksSeen++ + (isNearScreen(link) ? 0 : FAR_RANK))
+      if (preview) showPreview(link, preview, linksSeen++)
     }
   }
 

@@ -23,7 +23,7 @@ const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause so a run tak
 const CLOCK_SLACK_MS = 30 // a response takes a few ms to reach the page, which the gap is measured from on the script's side
 const HOLD_WRITE_MS = 3000
 const BUSY_TEXT = 'Busy, try later'
-const BOX_PX = 100 // the script's PREVIEW_PX: the width and height reserved for a preview
+const BOX_PX = 100 // stated again from the script's PREVIEW_PX, which the module-level assert on BOX_LINE pins
 const SQUARE = { width: 184, height: 184 }
 const WIDE = { width: 400, height: 100 } // shown 100 x 25
 const TALL = { width: 100, height: 160 }
@@ -34,8 +34,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 const PAUSE_LINE = 'const BUSY_PAUSE_MS = 30 * 1000'
 const TIMEOUT_LINE = 'const REQUEST_TIMEOUT_MS = 20 * 1000'
+const BOX_LINE = `const PREVIEW_PX = ${BOX_PX} `
 const SCRIPT = SOURCE.replace(PAUSE_LINE, `const BUSY_PAUSE_MS = ${BUSY_PAUSE_MS}`).replace(TIMEOUT_LINE, `const REQUEST_TIMEOUT_MS = ${TIMEOUT_MS}`)
 assert.ok(SOURCE.includes(PAUSE_LINE) && SOURCE.includes(TIMEOUT_LINE), `${PAUSE_LINE} or ${TIMEOUT_LINE} is not in the script, so it is not shortened`)
+assert.ok(SOURCE.includes(BOX_LINE), `${BOX_LINE} is not in the script, so BOX_PX is not its box`)
 
 // The portal's menu holds links that match `zeigen.php` and are not puzzles.
 const MENU_LINKS = ['/Raetselportal/Raetsel/zeigen.php', 'Raetsel/zeigen.php?id=', 'Raetsel/kommentarezeigen.php?id=7', 'Raetsel/loeserzeigen.php?id=7']
@@ -54,7 +56,7 @@ const open = []
 // `links` is how many puzzles the list holds and `rowHeight` their rows' fixed height, 0 for a row as tall as what is in it;
 // `picture` is the size of the picture every puzzle has in place of the 1x1 PNG; `noImagePages` are the ids whose puzzle page has none.
 // `holdWrite` is a cache key that the browser commits only HOLD_WRITE_MS after the script writes it, as a slow disk would.
-async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [] } = {}) {
+async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], watchBoxes = false } = {}) {
   const context = await launchPersistent(profile, { headless: true, viewport: VIEWPORT })
   open.push(context)
   // `log` holds each puzzle page and image request in the order the site saw them, with its start and end on this process's clock.
@@ -102,6 +104,17 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     })()`
     await context.addInitScript({ content: holdScript })
   }
+  // Every height a displayed box has, after each change of the page and as each picture arrives, before the script answers it.
+  if (watchBoxes) {
+    await context.addInitScript({
+      content: `(() => {
+        window.boxHeightsSeen = []
+        const look = () => { for (const box of document.querySelectorAll('.puzzle-preview')) { if (box.offsetHeight) window.boxHeightsSeen.push(box.getBoundingClientRect().height) } }
+        new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true })
+        document.addEventListener('load', look, true)
+      })()`
+    })
+  }
   await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { window.scrollTo(0, ${scrollTo}); ${SCRIPT} })` })
   const page = await context.newPage()
   const errors = []
@@ -122,37 +135,43 @@ const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySe
   .filter((box) => box.querySelector('div') && box.querySelector('div').textContent === text)
   .map((box) => new URL(box.parentElement.querySelector('a').href).searchParams.get('id')), text)
 
-const boxHeights = (page) => page.$$eval('.puzzle-preview', (boxes) => boxes.map((b) => b.getBoundingClientRect().height))
 const boxSizes = (page) => page.$$eval('.puzzle-preview', (boxes) => boxes.map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height] }))
 const rowTops = (page) => page.$$eval('body > div', (rows) => rows.map((r) => r.getBoundingClientRect().top))
+const waitForBoxes = (page, count) => page.waitForFunction((n) => [...document.querySelectorAll('.puzzle-preview')].filter((b) => b.offsetHeight).length === n, count, { timeout: 5000 })
 
-// Runs `change` on every entry of the script's image cache.
-const rewriteImages = (page, change) => page.evaluate((change) => new Promise((resolve, reject) => {
-  const apply = new Function(`return ${change}`)() // eslint-disable-line no-new-func
+// Runs `use`, a page function (or its source) given the script's image store, and answers its request's result once the transaction is done.
+const imageStore = (page, mode, use) => page.evaluate(({ mode, use }) => new Promise((resolve, reject) => {
+  const run = new Function(`return ${use}`)() // eslint-disable-line no-new-func
   const open = window.indexedDB.open('lm-puzzle-preview', 1)
   open.onerror = () => reject(open.error)
   open.onsuccess = () => {
-    const tx = open.result.transaction('images', 'readwrite')
-    tx.objectStore('images').openCursor().onsuccess = (e) => {
-      const cursor = e.target.result
-      if (!cursor) return
-      cursor.update(apply(cursor.value))
-      cursor.continue()
-    }
-    tx.oncomplete = () => { open.result.close(); resolve() }
+    const tx = open.result.transaction('images', mode)
+    const request = run(tx.objectStore('images'))
+    tx.oncomplete = () => { open.result.close(); resolve(request && request.result) }
     tx.onerror = () => reject(tx.error)
   }
-}), change.toString())
+}), { mode, use: use.toString() })
 
-const storedSizes = (page) => page.evaluate(() => new Promise((resolve, reject) => {
-  const open = window.indexedDB.open('lm-puzzle-preview', 1)
-  open.onerror = () => reject(open.error)
-  open.onsuccess = () => {
-    const all = open.result.transaction('images').objectStore('images').getAll()
-    all.onsuccess = () => { open.result.close(); resolve(all.result.map((entry) => [entry.width, entry.height])) }
-    all.onerror = () => reject(all.error)
+// Puts what `change`, a function of one entry, returns in place of every entry of the image cache.
+const rewriteImages = (page, change) => imageStore(page, 'readwrite', `(store) => {
+  store.openCursor().onsuccess = (e) => {
+    const cursor = e.target.result
+    if (!cursor) return
+    cursor.update((${change})(cursor.value))
+    cursor.continue()
   }
-}))
+}`)
+
+const storedSizes = async (page) => (await imageStore(page, 'readonly', (store) => store.getAll()))
+  .map((entry) => [entry.width, entry.height])
+
+// What `read` answers once `done` accepts it, or its last answer after 20 s, for the assert to show.
+async function settled (read, done) {
+  const deadline = Date.now() + 20000
+  let value = await read()
+  while (!done(value) && Date.now() < deadline) { await sleep(100); value = await read() }
+  return value
+}
 
 // A pause that proves a negative: nothing more was fetched in this time.
 const quiet = sleep
@@ -165,7 +184,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
 
   it('no row moves once its picture loads: each box holds its space from the start', async () => {
     const { page, errors } = await session(join(dir, 'reserve-profile'), { links: 3, rowHeight: 0, picture: SQUARE, delay: ANSWER_MS })
-    await page.waitForFunction(() => document.querySelectorAll('.puzzle-preview').length === 3, null, { timeout: 5000 })
+    await waitForBoxes(page, 3)
     assert.equal(await shown(page), 0)
     assert.deepEqual(await boxSizes(page), Array(3).fill([BOX_PX, BOX_PX]))
     const before = await rowTops(page)
@@ -186,13 +205,15 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
       const profile = join(dir, `${shape}-profile`)
       const first = await session(profile, { links: 3, rowHeight: 0, picture })
       await waitForShown(first.page, 3, 60000)
-      assert.deepEqual(await boxHeights(first.page), Array(3).fill(firstHeight))
+      assert.deepEqual(await boxSizes(first.page), Array(3).fill([BOX_PX, firstHeight]))
       assert.deepEqual(await storedSizes(first.page), Array(3).fill([picture.width, picture.height]))
       await first.context.close()
 
-      const second = await session(profile, { links: 3, rowHeight: 0, picture })
+      const second = await session(profile, { links: 3, rowHeight: 0, picture, watchBoxes: true })
       await waitForShown(second.page, 3, 60000)
-      assert.deepEqual(await boxHeights(second.page), Array(3).fill(cachedHeight))
+      assert.deepEqual(await boxSizes(second.page), Array(3).fill([BOX_PX, cachedHeight]))
+      // From the moment each box is displayed it has that height, so no row moves up.
+      assert.deepEqual([...new Set(await second.page.evaluate(() => window.boxHeightsSeen))], [cachedHeight])
       assert.deepEqual(second.hits.images, [])
     })
   }
@@ -206,9 +227,10 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
 
     const second = await session(profile, { links: 3, rowHeight: 0, picture: WIDE })
     await waitForShown(second.page, 3, 60000)
-    assert.deepEqual(await boxHeights(second.page), Array(3).fill(25))
-    await quiet(QUIET_MS) // the entry's rewrite is not awaited
-    assert.deepEqual(await storedSizes(second.page), Array(3).fill([WIDE.width, WIDE.height]))
+    assert.deepEqual(await boxSizes(second.page), Array(3).fill([BOX_PX, 25]))
+    const expected = Array(3).fill([WIDE.width, WIDE.height])
+    // The entry's rewrite is not awaited by the script.
+    assert.deepEqual(await settled(() => storedSizes(second.page), (sizes) => sizes.every(([width]) => width)), expected)
   })
 
   it('a cached picture that no longer opens leaves its box at the reserved size, saying No preview', async () => {
@@ -241,29 +263,11 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   it('stored pictures over 600 are trimmed after a page load, the least recently used first', async () => {
     // No puzzle page answers, so the script stores no picture of its own.
     const { page } = await session(join(dir, 'prune-profile'), { hangPages: Array.from({ length: LINK_COUNT }, (_, i) => String(i + 1)) })
-    await page.evaluate(() => new Promise((resolve, reject) => {
-      const open = window.indexedDB.open('lm-puzzle-preview', 1)
-      open.onerror = () => reject(open.error)
-      open.onsuccess = () => {
-        const tx = open.result.transaction('images', 'readwrite')
-        for (let i = 0; i < 603; i++) tx.objectStore('images').put({ blob: new Blob(), used: 1000 - i }, `image${i}`) // image602 is the oldest
-        tx.oncomplete = () => { open.result.close(); resolve() }
-        tx.onerror = () => reject(tx.error)
-      }
-    }))
+    await imageStore(page, 'readwrite', (store) => {
+      for (let i = 0; i < 603; i++) store.put({ blob: new Blob(), used: 1000 - i }, `image${i}`) // image602 is the oldest
+    })
     await page.reload({ waitUntil: 'domcontentloaded' })
-    const stored = () => page.evaluate(() => new Promise((resolve, reject) => {
-      const open = window.indexedDB.open('lm-puzzle-preview', 1)
-      open.onerror = () => reject(open.error)
-      open.onsuccess = () => {
-        const keys = open.result.transaction('images').objectStore('images').getAllKeys()
-        keys.onsuccess = () => { open.result.close(); resolve(keys.result) }
-        keys.onerror = () => reject(keys.error)
-      }
-    }))
-    const deadline = Date.now() + 20000 // the script trims 5 s after the load
-    let keys = await stored()
-    while (keys.length === 603 && Date.now() < deadline) { await sleep(100); keys = await stored() }
+    const keys = await settled(() => imageStore(page, 'readonly', (store) => store.getAllKeys()), (found) => found.length !== 603) // the script trims 5 s after the load
     assert.deepEqual(keys.sort(), Array.from({ length: 600 }, (_, i) => `image${i}`).sort())
   })
 
