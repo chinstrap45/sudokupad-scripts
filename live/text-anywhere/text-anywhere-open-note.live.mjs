@@ -52,7 +52,7 @@ describe('Text Anywhere\'s panel while a note is open', { concurrency: false }, 
     await p.click(key(RED))
     assert.equal(await boxOpen(p), true, 'the note is still open')
     assert.deepEqual(await currentKeys(), [RED])
-    assert.equal(await boxColor(), await read((c) => { const d = document.createElement('i'); d.style.color = c; document.body.append(d); const v = window.getComputedStyle(d).color; d.remove(); return v }, await textAnywhere.penColor(p, RED)))
+    assert.equal(await boxColor(), await textAnywhere.noteColor(p, RED))
     assert.equal(await stored(COLOR_KEY), RED, 'the color picked is also the next-note color')
     await p.keyboard.type('X')
     assert.equal(await p.locator(TEXT_BOX).textContent(), 'aXb', 'the caret was where it was')

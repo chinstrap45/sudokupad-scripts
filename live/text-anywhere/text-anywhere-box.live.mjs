@@ -10,8 +10,8 @@ const FRAME_PICKS = `${EDITOR} button[data-role="frame-pick"]`
 const FRAME_ON = `${FRAME_PICKS}[data-value="on"]`
 const FRAME_OFF = `${FRAME_PICKS}[data-value="off"]`
 const NOTES = [
-  { kind: 'text', color: 1, size: 20, opacity: 100, bg: true, text: 'one', at: [30, 30] },
-  { kind: 'text', color: 6, size: 20, opacity: 100, bg: true, text: 'six', at: [90, 30] },
+  { kind: 'text', color: 4, size: 20, opacity: 100, bg: true, text: 'one', at: [30, 30] },
+  { kind: 'text', color: 9, size: 20, opacity: 100, bg: true, text: 'six', at: [90, 30] },
   { kind: 'text', color: 4, size: 20, opacity: 100, text: 'bare', at: [150, 30] }
 ]
 const TRANSPARENT = 'rgba(0, 0, 0, 0)'
@@ -98,7 +98,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
     const { one, six, bare } = await looks(p)
     assert.notEqual(one.fill, six.fill)
     assert.equal(bare.fill, TRANSPARENT)
-    // Color 1 is green and 6 blue, so the green note's box is greener than blue and the blue note's the other way; a mix computes as color(srgb r g b).
+    // Color 4 is green and 9 blue, so the green note's box is greener than blue and the blue note's the other way; a mix computes as color(srgb r g b).
     const [r1, g1, b1] = one.fill.match(/[\d.]+/g).slice(-3).map(Number)
     const [r6, g6, b6] = six.fill.match(/[\d.]+/g).slice(-3).map(Number)
     for (const channel of [r1, g1, b1, r6, g6, b6]) assert.equal(channel > 0.8, true, `a light tint, not the note's own color: ${one.fill}, ${six.fill}`)

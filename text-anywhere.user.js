@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.122
+// @version      0.46.123
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.122'
+  const VERSION = '0.46.123'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -41,7 +41,7 @@
   // A note saves its color as a number, 1 to 9, the number of one of the nine colors, so a recolor recolors it.
   const NOTE_COLOR_COUNT = 9
   const COLOR_NUMBERS = Array.from({ length: NOTE_COLOR_COUNT }, (_, i) => i + 1)
-  // Color 2 is #525252 by default, 7.81:1 on white; color 1 (#919191) is 3.15:1.
+  // On a fresh install color 2 is #525252, 7.81:1 on white; color 1 (#919191) is 3.15:1.
   const DEFAULT_COLOR = 2
   const KEY_PREFIX = 'TextAnywhere_'
   // Every key was saved under this prefix before 0.45.0. Each is copied to its new name and kept, so a rolled-back version still finds it.
@@ -215,6 +215,8 @@
   const DARK_PAGE_COLOR_VAR = '--dark-page-color'
   const MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`
   const PEN_PRESET = 'pen'
+  // The preset a fresh install starts on and Restore defaults gives: its color 2 is a dark gray.
+  const START_PRESET = PAGE_PRESETS[0]
   const WIDTH_KEY = KEY_PREFIX + 'width'
   const OUTLINE_KEY = KEY_PREFIX + 'outline'
   const OPACITY_KEY = KEY_PREFIX + 'opacity'
@@ -1901,6 +1903,14 @@
    */
   const noteColorSet = (preset, pages, readCell, readPen) => preset === PEN_PRESET ? { ...penColorSet(readPen), fromPreset: PEN_PRESET } : presetColorSet(preset, pages, readCell)
 
+  // The same nine colors whatever the pen colors are; with no palette page to darken, the pen colors.
+  /**
+   * @param {unknown[][]} pages
+   * @param {(key: any) => string} readCell
+   * @param {(pen: number) => string} readPen
+   */
+  const startColorSet = (pages, readCell, readPen) => noteColorSet(pages.length ? START_PRESET : PEN_PRESET, pages, readCell, readPen)
+
   // Each look setting is one row: its stored `key`, `read` (the one reader, saved or pasted; undefined refuses the value, and the row's fallback stands for a saved one).
   // A reader that never refuses reads a bad paste as a value on purpose.
   // `redraws` marks the looks whose change draws the notes again; `shows` the slider boxes, which change which slider rows the panel has; the others are the sliders' values.
@@ -2140,6 +2150,21 @@
     }
     const copied = puzzles.flatMap((puzzle) => [notesKey(puzzle), restartedKey(puzzle)]).map((key) => copyOldKey(store, key))
     if (copied.every(Boolean)) copyOldKey(store, INDEX_KEY)
+  }
+
+  // Whether this install has saved any note, color choice or look, so one with no saved colors has been showing the pen colors. The index counts only with a
+  // puzzle in it (or unreadable): SudokuPad's Restart saves an empty one on an install that has never had a note.
+  /** @param {Pick<Store, 'getData'>} store */
+  function hasSavedData (store) {
+    const saved = (key) => [key, oldKey(key)].map((name) => store.getData(name)).filter((value) => value !== null)
+    if ([COLOR_KEY, BACKGROUND_KEY, COLORS_KEY, ...tableKeys(LOOKS)].some((key) => saved(key).length > 0)) return true
+    return saved(INDEX_KEY).some((value) => {
+      try {
+        return readIndex(value).length > 0
+      } catch {
+        return true
+      }
+    })
   }
 
   const newKey = (key) => key.startsWith(OLD_KEY_PREFIX) ? KEY_PREFIX + key.slice(OLD_KEY_PREFIX.length) : key
@@ -3428,7 +3453,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
+    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
   }
   if (typeof document === 'undefined') return
 
@@ -3818,8 +3843,10 @@
   // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
   const look = readLooks(/** @type {any} */ ({ getData: () => null }))
   let background = false
-  // Text Anywhere's color set, or null until its colors are first copied from the pen colors.
+  // Text Anywhere's color set, or null until its first colors are saved.
   let colorSet = null
+  // No note, color choice or look was saved when the page loaded, so the first colors are the starting ones; otherwise the pen colors this install has been showing.
+  let freshInstall = false
   let panelParts = []
 
   const keypad = () => document.querySelector('.controls-input')
@@ -3917,18 +3944,24 @@
   ].join('\n')
 
   // A pasted value is saved and shown at once, whether or not Text Anywhere is current.
+  const startingColors = (pages = dialogPalette(presets.off).pages) => startColorSet(pages, readCellColor, readPenColor)
+  const firstColors = (pages) => freshInstall ? startingColors(pages) : penColorSet(readPenColor)
+  // A look saved on a fresh install would make it read as an older one at the next load, so its colors are saved with it.
+  const keepStartingColors = () => { if (!colorSet && freshInstall) saveColors(startingColors()) }
+
   function applyPasted (values) {
     if (COLORS_KEY in values) saveColors(readNoteColorSet(values[COLORS_KEY]))
+    else if (LOOKS.some(({ key }) => key in values)) keepStartingColors()
     for (const { name, key } of LOOKS) if (key in values) setLook(name, values[key])
     showPanelValues()
   }
 
   function openDialog () {
-    let draft = colorSet ?? penColorSet(readPenColor)
+    const { pages, note: paletteNote } = dialogPalette(presets.off)
+    let draft = colorSet ?? firstColors(pages)
     let colorsEdited = false
     let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, look[name]]))
     let draftCustom = savedHex(look.boxColor) ?? BOX_WHITE
-    const { pages, note: paletteNote } = dialogPalette(presets.off)
     const editedLooks = () => changedRows(LOOKS, draftLooks, look)
     const box = settingsUi.run(() => showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
@@ -3943,6 +3976,7 @@
       feature: settingsUi,
       save: () => {
         if (colorsEdited) saveColors(draft)
+        else if (editedLooks().length) keepStartingColors()
         for (const { name } of editedLooks()) setLook(name, draftLooks[name])
         showPanelValues()
       },
@@ -3969,7 +4003,7 @@
     // Like Pen Tool Extras: the draft takes the defaults, and Save or Cancel decides.
     const restoreDefaults = () => {
       draftLooks = { ...draftLooks, ...dialogDefaults() }
-      draft = penColorSet(readPenColor)
+      draft = startingColors(pages)
       colorsEdited = true
       draw()
     }
@@ -5542,7 +5576,7 @@
       return true
     },
     handleToolEnter () {
-      if (!colorSet) saveColors(penColorSet(readPenColor))
+      if (!colorSet) saveColors(firstColors())
       notesLayer().classList.add(ACTIVE_CLASS)
       showPanel()
     },
@@ -5626,6 +5660,7 @@
 
   const start = (app) => {
     if (!storage.off) copyOldKeys(savedData)
+    freshInstall = !hasSavedData(savedData)
     color = readColor(savedData.getData(COLOR_KEY))
     Object.assign(look, readLooks(savedData))
     background = readBackground(savedData.getData(BACKGROUND_KEY))

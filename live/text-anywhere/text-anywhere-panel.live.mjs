@@ -132,12 +132,12 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  it('nothing is saved for the colors until Text Anywhere is first made current, which copies the nine pen colors and saves them', async () => {
+  it('nothing is saved for the colors until Text Anywhere is first made current, which saves nine colors of its own, color 2 a dark gray', async () => {
     assert.equal(await savedColors(), null)
-    const pens = await Promise.all(NINE.map((n) => textAnywhere.penColor(p, n)))
     await pickTextAnywhere()
     const colors = await savedColors()
-    assert.deepEqual(NINE.map((n) => rgb(colors[n])), pens.map((c) => c.replace(/^rgb\(-\d+, -\d+, -\d+\)$/, 'rgb(0, 0, 0)')))
+    assert.equal(colors.preset, 'page-1')
+    assert.equal(rgb(colors[2]), 'rgb(82, 82, 82)')
   })
 
   it('with Text Anywhere current the keypad shows Aa in each color, digits hidden, with color 2 marked, the default size, Clear all, Background off and the gear', async () => {
