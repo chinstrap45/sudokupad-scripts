@@ -25,8 +25,8 @@ test('Color by Digit\'s modes: the press, labels, starting mode, copy and paste 
   assert.deepEqual([BOTH, { on: true, cell: false, digit: true }, pressedMode(BOTH)].map((m) => buttonLabel(modeWord(m))), ['Color by Digit: Both', 'Color by Digit: Digit', 'Color by Digit: Off'])
   assert.doesNotMatch(byDigit.iconHtml('cell', byDigit.shownChips('cell', ODD_EVEN, ODD_EVEN), colorOf), /AUTO/)
 
-  // Starting mode: the saved one, else the word saved before it, else on with Cell, or Off when auto mode was saved off.
-  assert.deepEqual(startingMode(null, null, null), { on: true, cell: true, digit: false })
+  // Starting mode: the saved one, else the word or auto mode saved before it, else off with Cell on a fresh install.
+  assert.deepEqual(startingMode(null, null, null), { on: false, cell: true, digit: false })
   assert.deepEqual(startingMode(null, null, false), { on: false, cell: true, digit: false })
   assert.deepEqual(startingMode(null, 'both', false), BOTH)
 

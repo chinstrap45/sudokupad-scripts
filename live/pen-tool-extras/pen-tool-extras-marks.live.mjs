@@ -1078,6 +1078,8 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       const point = await corner()
       await pressOverlay(point)
       await editor().waitFor({ state: 'detached' })
+      // Away and back: a second press at once on the same spot is a double click's, which the script drops (#1474).
+      await restPointer()
       await p.mouse.click(...point)
       assert.equal((await settle(async () => (await markedCells()).length > 0, true)), true)
       await clearMarks()

@@ -805,7 +805,7 @@ test('mode: the word reads from the ticks while on, and is Off while off whateve
   assert.deepEqual(TICKS.map(([cell, digit]) => modeWord(modeOf(false, cell, digit))), ['off', 'off', 'off'])
 })
 
-test('mode: the starting mode is the saved one; with none saved, the mode word saved before the ticks, else auto mode\'s on/off, else on with Cell', () => {
+test('mode: the starting mode is the saved one; with none saved, the mode word saved before the ticks, else auto mode\'s on/off, else off with Cell on a fresh install and on with Cell where profiles or groups are saved', () => {
   assert.deepEqual(startingMode(modeOf(false, false, true), 'both', true), modeOf(false, false, true))
   assert.deepEqual(startingMode(null, 'cell', false), modeOf(true, true, false))
   assert.deepEqual(startingMode(null, 'digit', false), modeOf(true, false, true))
@@ -814,8 +814,10 @@ test('mode: the starting mode is the saved one; with none saved, the mode word s
   assert.deepEqual(startingMode(null, null, true), modeOf(true, true, false))
   assert.deepEqual(startingMode(null, null, false), modeOf(false, true, false))
   assert.deepEqual(startingMode(null, 'sideways', false), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, null, 'yes'), modeOf(true, true, false))
-  assert.deepEqual(startingMode(null, null, null), modeOf(true, true, false))
+  assert.deepEqual(startingMode(null, null, 'yes'), modeOf(false, true, false))
+  assert.deepEqual(startingMode(null, null, null), modeOf(false, true, false))
+  assert.deepEqual(startingMode(null, null, null, { hasProfilesOrGroups: true }), modeOf(true, true, false))
+  assert.deepEqual(startingMode(modeOf(false, true, false), null, null, { hasProfilesOrGroups: true }), modeOf(false, true, false))
 })
 
 test('mode: a saved mode that ticks nothing, or is no mode, reads as never saved', () => {
@@ -825,12 +827,12 @@ test('mode: a saved mode that ticks nothing, or is no mode, reads as never saved
 })
 
 test('mode: digit colors saved off untick Digit, and Cell is ticked in its place, so the board looks as it did', () => {
-  assert.deepEqual(startingMode(null, 'cell', null, false), modeOf(true, true, false))
-  assert.deepEqual(startingMode(null, 'both', null, false), modeOf(true, true, false))
-  assert.deepEqual(startingMode(null, 'digit', null, false), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, 'off', null, false), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, null, null, false), modeOf(true, true, false))
-  assert.deepEqual(startingMode(modeOf(true, false, true), 'cell', null, false), modeOf(true, false, true))
+  assert.deepEqual(startingMode(null, 'cell', null, { usedDigitColors: false }), modeOf(true, true, false))
+  assert.deepEqual(startingMode(null, 'both', null, { usedDigitColors: false }), modeOf(true, true, false))
+  assert.deepEqual(startingMode(null, 'digit', null, { usedDigitColors: false }), modeOf(false, true, false))
+  assert.deepEqual(startingMode(null, 'off', null, { usedDigitColors: false }), modeOf(false, true, false))
+  assert.deepEqual(startingMode(null, null, null, { usedDigitColors: false, hasProfilesOrGroups: true }), modeOf(true, true, false))
+  assert.deepEqual(startingMode(modeOf(true, false, true), 'cell', null, { usedDigitColors: false }), modeOf(true, false, true))
 })
 
 test('mode: planClear takes every listed group color off every cell, digit or not, and leaves colors in no group', () => {
@@ -979,7 +981,7 @@ const pickRow = (target, index) => {
 
 const pageWindow = () => ({ getComputedStyle: () => ({ getPropertyValue: () => '#3e63dd', color: 'rgb(62, 99, 221)' }), addEventListener: () => {}, MutationObserver: class { observe () {} } })
 
-test('entry point: wires the settings entry, the button, refreshControls, saves no mode at load, and a press on the button turns coloring off and saves it', async () => {
+test('entry point: wires the settings entry, the button, refreshControls, saves no mode at load, and a press on the button turns coloring on and saves it', async () => {
   const calls = []
   const app = {
     puzzle: { cells: [{ given: '1', colours: [], propVisible: () => false, propGet: () => [] }], selectedCells: [], undoStack: [], redoStack: [], replayStack: [], saveProgress: () => {}, addEventListener: () => {}, removeEventListener: () => {} },
@@ -1008,8 +1010,70 @@ test('entry point: wires the settings entry, the button, refreshControls, saves 
     const savedModes = () => calls.filter((c) => c[0] === 'setData' && c[1] === 'ColorByDigit_ticks').map((c) => c[2])
     assert.deepEqual(savedModes(), [], 'a fresh install keeps the default unsaved')
     press()
-    assert.deepEqual(savedModes(), [modeOf(false, true, false)])
+    assert.deepEqual(savedModes(), [modeOf(true, true, false)])
     assert.deepEqual(calls.filter((c) => c[0] === 'setData' && /^ColorByDigit_(mode|auto)$/.test(c[1])), [])
+  })
+})
+
+// Runs `fn` on a script started on a store holding only `stored`: no profiles, groups or mode unless it holds them.
+// Framework.setData writes to the same store, which the test reads as `stored` or `app.stored`.
+async function startedOn (stored, fn, app = mockApp([{ given: '1' }])) {
+  app.stored = stored
+  const Framework = {
+    getApp: () => Promise.resolve(app),
+    getData: (key) => stored[key] ?? null,
+    setData: (key, value) => { stored[key] = value },
+    removeData: (key) => { delete stored[key] },
+    addControlButton: (spec) => { app.buttonTitle = spec.title },
+    addSetting: () => {},
+    showDialog: () => {},
+    closeDialog: () => {},
+    app: { tools: { colour: {} } }
+  }
+  await withScript('../color-by-digit.user.js', { document: pageDocument(), window: pageWindow(), Framework }, async () => {
+    await new Promise((resolve) => setImmediate(resolve))
+    await fn(app, stored)
+  })
+}
+
+test('fresh install: coloring starts off with Cell ticked and colors nothing', async () => {
+  await startedOn({}, async (app, stored) => {
+    assert.equal(app.buttonTitle, 'Color by Digit: Off')
+    assert.deepEqual(app.puzzle.cells[0].colours, [])
+    assert.equal(stored.ColorByDigit_ticks, undefined)
+  })
+})
+
+test('no saved mode: an install with saved profiles or groups stays on with Cell', async () => {
+  for (const saved of [{ ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0 } }, { ColorByDigit_groups: ODD }]) {
+    await startedOn({ ...saved }, async (app) => {
+      assert.equal(app.buttonTitle, 'Color by Digit: Cell', JSON.stringify(saved))
+      assert.notDeepEqual(app.puzzle.cells[0].colours, [], JSON.stringify(saved))
+    })
+  }
+})
+
+test('fresh install: a profile pick saves the mode with the profiles, so a reload still starts off', async () => {
+  const stored = {}
+  await startedOn(stored, async () => {
+    pickRow('cells', 1)
+    assert.ok(stored.ColorByDigit_profiles, 'the pick saved the profiles')
+    assert.deepEqual(stored.ColorByDigit_ticks, modeOf(false, true, false))
+  })
+  await startedOn(stored, async (app) => {
+    assert.equal(app.buttonTitle, 'Color by Digit: Off')
+    assert.deepEqual(app.puzzle.cells[0].colours, [])
+  })
+})
+
+test('fresh install: a saved mode that is no mode is saved over by the first profile save, so a reload still starts off', async () => {
+  const stored = { ColorByDigit_ticks: 'sideways' }
+  await startedOn(stored, async () => {
+    pickRow('cells', 1)
+    assert.deepEqual(stored.ColorByDigit_ticks, modeOf(false, true, false))
+  })
+  await startedOn(stored, async (app) => {
+    assert.equal(app.buttonTitle, 'Color by Digit: Off')
   })
 })
 
@@ -1066,26 +1130,8 @@ function mockApp (cellDefs, { single = false } = {}) {
   return app
 }
 
-// `stored` is what Framework.getData answers besides the Odd/Even profile; nothing stored starts the mode at Cell.
-// Framework.setData writes to the same store, which the test reads as `app.stored`.
-async function startedWith (app, fn, stored = {}) {
-  app.stored = { ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0 }, ...stored }
-  const Framework = {
-    getApp: () => Promise.resolve(app),
-    getData: (key) => app.stored[key] ?? null,
-    setData: (key, value) => { app.stored[key] = value },
-    removeData: (key) => { delete app.stored[key] },
-    addControlButton: (spec) => { app.buttonTitle = spec.title },
-    addSetting: () => {},
-    showDialog: () => {},
-    closeDialog: () => {},
-    app: { tools: { colour: {} } }
-  }
-  await withScript('../color-by-digit.user.js', { document: pageDocument(), window: pageWindow(), Framework }, async () => {
-    await new Promise((resolve) => setImmediate(resolve))
-    await fn(app)
-  })
-}
+// `stored` is what Framework.getData answers besides the Odd/Even profile; with the profile and no mode stored, the mode starts at Cell.
+const startedWith = (app, fn, stored = {}) => startedOn({ ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0 }, ...stored }, fn, app)
 
 const select = (app, i) => app.select(app.puzzle.cells[i])
 const types = (app) => app.calls.map((c) => c.split(':')[0])
@@ -1159,7 +1205,7 @@ test('mode: in Off, saved or from auto mode saved off, a digit entry passes stra
   }
 })
 
-test('mode: in Cell, nothing saved or auto mode saved on, loading colors the givens', async () => {
+test('mode: in Cell, profiles with no mode saved or auto mode saved on, loading colors the givens', async () => {
   for (const saved of [{}, { ColorByDigit_auto: true }, { ColorByDigit_mode: 'cell', ColorByDigit_auto: false }]) {
     await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
       assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
@@ -2187,15 +2233,15 @@ test('reduceDraft delete: the row goes and the selection stays on the same profi
   assert.equal(reduceDraft(one, { type: 'delete', index: 0 }), one)
 })
 
-test('reduceDraft restore: the draft holds the preloaded profiles and the pulldowns\' starting picks with the first profile selected, the mode on with Cell ticked, and a draft already there is the same draft', () => {
+test('reduceDraft restore: the draft holds the preloaded profiles and the pulldowns\' starting picks with the first profile selected, the mode off with Cell ticked, and a draft already there is the same draft', () => {
   const own = { ...dialogState(), digitActive: 1 }
   const restored = run(opened(own, BOTH), { type: 'restore' })
   assert.deepEqual(restored.state.profiles.map((p) => p.name), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
   assert.deepEqual(restored.state.profiles.map((p) => p.groups), Object.values(PRELOADS))
-  assert.deepEqual({ selected: restored.selected, active: restored.state.active, digitActive: restored.state.digitActive, mode: restored.mode }, { selected: 0, active: 0, digitActive: undefined, mode: modeOf(true, true, false) })
+  assert.deepEqual({ selected: restored.selected, active: restored.state.active, digitActive: restored.state.digitActive, mode: restored.mode }, { selected: 0, active: 0, digitActive: undefined, mode: modeOf(false, true, false) })
   assert.deepEqual(shownGroups(restored), PRELOADS['Low/5/High'])
   assert.equal(reduceDraft(restored, { type: 'restore' }), restored)
-  assert.deepEqual(reduceDraft({ ...restored, mode: BOTH }, { type: 'restore' }).mode, modeOf(true, true, false), 'a draft of the preloads alone still takes the default mode')
+  assert.deepEqual(reduceDraft({ ...restored, mode: BOTH }, { type: 'restore' }).mode, modeOf(false, true, false), 'a draft of the preloads alone still takes the default mode')
 })
 
 test('reduceDraft move: a dragged row moves, the selection follows its profile, and a drop on its own place is the same draft', () => {

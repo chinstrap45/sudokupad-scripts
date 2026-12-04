@@ -1,7 +1,7 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
+import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
 import { guardIds } from '../script-registry.js'
 import { settle } from './settle.mjs'
 
@@ -132,10 +132,16 @@ export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'loa
  */
 export async function openPage (browser, { contextOptions = {}, seed, expectedSkips } = {}) {
   const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
-  const { p, errors } = await newPage(context, { expectedSkips })
-  if (seed) await seed(p, errors)
-  await gotoPuzzle(p)
-  return { context, p, errors }
+  try {
+    const { p, errors } = await newPage(context, { expectedSkips })
+    if (seed) await seed(p, errors)
+    await gotoPuzzle(p)
+    return { context, p, errors }
+  } catch (error) {
+    // The caller never gets this context, so nothing else would close it.
+    await closeRouted(context)
+    throw error
+  }
 }
 
 /** @param {Page} p */

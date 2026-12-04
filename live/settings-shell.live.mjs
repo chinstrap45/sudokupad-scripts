@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { actButton, closeDialogWith, hideGetDataUntilWarn, openScriptDialog, paste, STATUS } from './settings.mjs'
+import { actButton, closeDialogWith, editFirstControl, hideGetDataUntilWarn, openScriptDialog, paste, STATUS } from './settings.mjs'
 import { SETTINGS_SCRIPTS, settingsScript } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
@@ -11,16 +11,6 @@ const SUDOKUPAD_PURPLE = 'rgb(106, 27, 154)'
 // The laptop size the polish hunt measured the row at.
 const LAPTOP = { width: 1366, height: 768 }
 const DARK_PAGE = settingsScript('dark-page.user.js')
-
-async function editFirstControl (p, editor) {
-  const control = p.locator(`${editor} input:not([type=hidden]), ${editor} select`).first()
-  const { tag, type } = await control.evaluate((el) => ({ tag: el.tagName, type: el.type }))
-  if (tag === 'SELECT') await control.selectOption({ index: await control.evaluate((el) => (el.selectedIndex + 1) % el.options.length) })
-  else if (type === 'checkbox') await control.click()
-  else if (type === 'color') await control.fill('#123456')
-  else if (type === 'range') await control.evaluate((el) => { el.value = el.value === el.min ? el.max : el.min; el.dispatchEvent(new window.Event('input', { bubbles: true })) })
-  else await control.fill(type === 'number' ? '500' : 'x')
-}
 
 const browser = useBrowser()
 

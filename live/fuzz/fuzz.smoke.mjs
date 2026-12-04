@@ -625,20 +625,21 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
       assert.deepEqual(await afterSteps(puzzle, [...frame, ['text anywhere defaults', false]], data('TextAnywhere_frame')), [true], 'Cancel after Restore defaults keeps the pasted frame')
     })
 
-    it('Copy error log and Clear answer in every script\'s dialog, and Clear empties a log that has a record', async () => {
+    it('Copy error log and Clear error log answer in every script\'s dialog, Clear error log empties the log, and an empty log leaves nothing to press', async () => {
       const log = (p) => p.evaluate(() => window.localStorage.getItem('sudokupad-scripts-error-log'))
       const seeded = (p) => p.evaluate(() => window.localStorage.setItem('sudokupad-scripts-error-log', JSON.stringify([{ script: 'dark-page', feature: 'saved color', name: 'TypeError', message: 'seeded', stack: 'TypeError: seeded', version: '1.0.0', sudokupad: '1.0', url: 'https://sudokupad.app/' }])))
-      for (let i = 0; i < ERROR_LOG_SCRIPTS.length; i++) {
-        await afterSteps(puzzle, [['error log', [i, false]], ['error log', [i, true]]], async () => {})
-      }
       const target = await openTarget(browser(), puzzle, {})
       try {
-        await seeded(target.env.page)
-        const [copy, clear] = scriptedList(puzzle, [['error log', [1, false]], ['error log', [1, true]]])
-        await copy.run({ selected: true }, { env: target.env })
-        assert.notEqual(await log(target.env.page), null, 'Copy leaves the log')
-        await clear.run({ selected: true }, { env: target.env })
-        assert.equal(await log(target.env.page), null, 'Clear emptied it')
+        for (let i = 0; i < ERROR_LOG_SCRIPTS.length; i++) {
+          await seeded(target.env.page)
+          const [copy, clear] = scriptedList(puzzle, [['error log', [i, false]], ['error log', [i, true]]])
+          await copy.run({ selected: true }, { env: target.env })
+          assert.notEqual(await log(target.env.page), null, 'Copy leaves the log')
+          await clear.run({ selected: true }, { env: target.env })
+          assert.equal(await log(target.env.page), null, 'Clear error log emptied it')
+          await copy.run({ selected: true }, { env: target.env })
+          await clear.run({ selected: true }, { env: target.env })
+        }
       } finally {
         await target.close()
       }

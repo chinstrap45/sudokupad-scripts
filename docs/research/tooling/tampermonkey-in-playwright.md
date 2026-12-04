@@ -99,7 +99,10 @@ Violentmonkey, the Edge or Firefox builds. Each of the other four scripts has an
   `getScripts()` call that throws when off (the probe used the same check).
 - Tampermonkey FAQ Q209 https://www.tampermonkey.net/faq.php?q=Q209 : version
   5.3+ in Chrome needs either the "Allow User Scripts" toggle (Chrome 138+) or
-  Developer mode. Q407 https://www.tampermonkey.net/faq.php?q=Q407 : install from
+  Developer mode. Its steps to the toggle, read 2026-12-03 for the install text
+  (#1470): right-click the Tampermonkey icon, "Manage Extension", enable "Allow
+  User Scripts"; Developer mode is the toggle at the top right of
+  `chrome://extensions`. Q407 https://www.tampermonkey.net/faq.php?q=Q407 : install from
   a CRX by dragging it to chrome://extensions (that route needs the page, so
   `--load-extension` of the unpacked files is the test route). Q406 lists the
   official ids (Chrome `dhdgffkkebhmkfjojejmpbldmpobfkfo`, MV3).

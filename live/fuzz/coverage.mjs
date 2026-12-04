@@ -72,26 +72,3 @@ export function parseNeverRun (output) {
   }
   return scripts
 }
-
-// `open` (a fuzz's `openTarget`) with every target it gives tracked until its `close` has finished. The fuzz's time limit returns while the list it was running still goes on, and that
-// page's coverage is read by its `close`: `allClosed` resolves once every page opened so far has been read.
-export function trackClosing (open) {
-  const closing = []
-  return {
-    async open (...args) {
-      const target = await open(...args)
-      closing.push(new Promise((/** @type {(value?: unknown) => void} */ resolve) => {
-        const close = target.close
-        target.close = async () => {
-          try {
-            await close()
-          } finally {
-            resolve()
-          }
-        }
-      }))
-      return target
-    },
-    allClosed: () => Promise.all(closing)
-  }
-}

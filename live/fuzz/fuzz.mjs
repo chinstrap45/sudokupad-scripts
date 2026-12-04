@@ -2,6 +2,7 @@
 // DOMContentLoaded of every load, so a reload keeps them), gives the engine (`engine.mjs`) a page of its own for every action list, and reads the crash
 // signals (`signals.mjs`) from it. Each list names its puzzle (`puzzle-set.mjs`, #679). Not a check itself.
 import { setTimeout as sleep } from 'node:timers/promises'
+import { closeRouted } from '../cache.mjs'
 import { ERROR_LOG_KEY, captureConsoleErrors, openPage, restartPuzzle, startPuzzle, START } from '../page.mjs'
 import { NOTICE_BAR } from '../all-scripts.mjs'
 import { cellCentre, finishNote, gridPoint, undoAll } from '../board.mjs'
@@ -18,10 +19,11 @@ import { configOptions, DEFAULT_CONFIG } from './configs.mjs'
 import { runFuzz, runScript } from './engine.mjs'
 import { choiceIn, DIGIT_KEYS, DIGITS, KINDS, MARK_BOXES, PROFILE_NAMES, ROW_KEYS, scriptedList, SLIDERS, SWATCH_KEYS } from './actions.mjs'
 import { readPageState } from './page-state.mjs'
-import { tagSource, trackClosing } from './coverage.mjs'
+import { tagSource } from './coverage.mjs'
 import { plantPatch } from './plants.mjs'
 import { reachFor } from './reach.mjs'
 import { replayCommand } from './replay-command.mjs'
+import { trackClosing } from './track-closing.mjs'
 import { FUZZ_PUZZLES, insideGrid, rulesTextFor } from './puzzle-set.mjs'
 import { newestErrorRecords } from './signals.mjs'
 
@@ -64,8 +66,8 @@ const DARK_PAGE_INPUT = '#dark-page-input'
 const SETTINGS_DIALOGS = Object.fromEntries(SETTINGS_SCRIPTS.map((script) => [script.entry.toLowerCase(), script]))
 const PEN_SETTINGS_BUTTON = '.pen-tool-extras-settings'
 const NOTE_COLOR_PRESET = `${SETTINGS_EDITOR} select[data-role="color-choice"]`
-// What a press of Copy error log or Clear is answered with on a page where nothing is broken (a log with records is copied, an empty one says so); any other answer is a failure.
-const ERROR_LOG_ANSWERS = { copy: /^(Error log copied\.|The error log is empty\.)$/, clear: /^(Error log cleared\.|The error log was already empty\.)$/ }
+// What a press of Copy error log or Clear error log is answered with on a page where nothing is broken. The links show only while the log has records, so an answer that it is empty is a failure too.
+const ERROR_LOG_ANSWERS = { copy: /^Error log copied\.$/, clear: /^Error log cleared\.$/ }
 const isSettingsObject = (text) => {
   try {
     const data = JSON.parse(text)
@@ -456,13 +458,20 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       if (await ask.count()) await ask.getByRole('button', { name: 'Restore defaults' }).click()
       await closeDialogWith(p, save ? 'Save' : 'Cancel', editor)
     },
-    // Clear empties the shared log the run reads its failure's records from, which is a report's context only: a failure is a crash signal or a broken rule, read from the page.
+    // Clear error log empties the shared log the run reads its failure's records from, which is a report's context only: a failure is a crash signal or a broken rule, read from the page.
+    // The links show only while the log has entries, so on an empty log there is nothing to press, and a link missing from a log with entries is the failure.
     async errorLogButton (script, clear) {
       const { editor, open } = SETTINGS_DIALOGS[script]
       await open(p)
-      await actButton(p, clear ? 'clear-error-log' : 'copy-error-log').click()
-      const status = await p.locator(STATUS).filter({ hasText: /\S/ }).textContent()
-      if (!ERROR_LOG_ANSWERS[clear ? 'clear' : 'copy'].test(status)) throw new Error(`${script}'s ${clear ? 'Clear' : 'Copy error log'} answered "${status}"`)
+      const name = clear ? 'Clear error log' : 'Copy error log'
+      const button = actButton(p, clear ? 'clear-error-log' : 'copy-error-log')
+      if (await button.isVisible()) {
+        await button.click()
+        const status = await p.locator(STATUS).filter({ hasText: /\S/ }).textContent()
+        if (!ERROR_LOG_ANSWERS[clear ? 'clear' : 'copy'].test(status)) throw new Error(`${script}'s ${name} answered "${status}"`)
+      } else if (await p.evaluate((key) => !['[]', null].includes(window.localStorage.getItem(key)), ERROR_LOG_KEY)) {
+        throw new Error(`${script}'s ${name} is not shown though the error log has entries`)
+      }
       await closeDialogWith(p, 'Cancel', editor)
     },
     async noteColorPreset (pick, save) {
@@ -549,12 +558,12 @@ export async function openTarget (browser, puzzle, { planted, plant, coverage })
         try {
           await readCoverage()
         } finally {
-          await context.close()
+          await closeRouted(context)
         }
       }
     }
   } catch (error) {
-    await context.close()
+    await closeRouted(context)
     throw error
   }
 }
@@ -584,8 +593,9 @@ export async function fuzz ({ browser, seed, runs, minutes, shrinkMinutes, path,
     focus,
     ...configOptions(config)
   })
-  // The time limit returns while the last list goes on; its page's coverage comes with its close.
-  if (coverage) await tracked.allClosed()
+  // The time limit returns while the last list goes on: closing the browser under it would end the process from a route still in flight (#1429),
+  // and its page's coverage comes with its close.
+  await tracked.allClosed()
   if (!result.failed) return result
   return { ...result, path: `${result.path}@${result.replayPath}`, replayCommand: replayCommand({ seed: result.seed, path: `${result.path}@${result.replayPath}`, planted, plant, focus, config }) }
 }

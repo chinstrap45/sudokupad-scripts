@@ -48,6 +48,16 @@ const settingsEntry = async (p, text) => {
 export const group = (key, digits) => ({ key, digits })
 export const ODD_EVEN = [group('1', ['1', '3', '5', '7', '9']), group('2', ['0', '2', '4', '6', '8'])]
 
+// Color by Digit's saved mode, the localStorage key Framework.setData stores it at, and the mode with Cell on (docs/adr/0001-live-tests-type-storage-keys.md).
+export const COLOR_BY_DIGIT_MODE_KEY = 'ColorByDigit_ticks'
+export const COLOR_BY_DIGIT_MODE_STORAGE_KEY = `svencodes_${COLOR_BY_DIGIT_MODE_KEY}`
+export const COLOR_BY_DIGIT_CELL_MODE = { on: true, cell: true, digit: false }
+// Color by Digit starts off on a fresh install (#1465), so a run that is about every script at work saves Cell mode before the page loads, and only
+// while no mode is saved, so a reload keeps the run's own.
+export const seedColorByDigitCellMode = (p) => p.addInitScript(([key, value]) => {
+  if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value)
+}, [COLOR_BY_DIGIT_MODE_STORAGE_KEY, JSON.stringify(COLOR_BY_DIGIT_CELL_MODE)])
+
 // The `dialog` record of a script with a settings dialog: `asDefault`, where there is one, is the value that Copy writes for a setting at its default and that the script saves as no key.
 // `saved` is a value the script saves under `key`, inside a `{ v, data }` envelope where `enveloped` is set; `badKey` and `bad` are a value the script's reader refuses.
 // Per script: its file, its element ids (`button`, its tool button; `style`, the style element it adds), what shows it has started (`ready`), its control (`control`) and one representative action (`act`).
@@ -57,17 +67,17 @@ export const SCRIPTS = [
     name: 'Color by Digit',
     file: 'color-by-digit.user.js',
     button: COLOR_BY_DIGIT_BUTTON,
-    dialog: { owns: /^ColorByDigit_/, editor: '#color-by-digit-editor', key: 'ColorByDigit_profiles', saved: { profiles: [{ name: 'Mine', groups: ODD_EVEN }], active: 0 }, enveloped: true, badKey: 'ColorByDigit_ticks', bad: 'sideways' },
+    dialog: { owns: /^ColorByDigit_/, editor: '#color-by-digit-editor', key: 'ColorByDigit_profiles', saved: { profiles: [{ name: 'Mine', groups: ODD_EVEN }], active: 0 }, enveloped: true, badKey: COLOR_BY_DIGIT_MODE_KEY, bad: 'sideways' },
     ready: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'attached' }),
     control: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' }),
-    // A fresh install starts on with Cell ticked, which colors the board's givens, and a press turns coloring off, which takes them off.
+    // A fresh install starts off with Cell ticked, so the board is as it was, and a press turns coloring on, which colors the board's givens.
     act: async (p) => {
       const colored = () => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).some((c) => (c.colours || []).length > 0))
-      assert.equal(await settle(colored, true), true, 'Cell colored a cell')
-      assert.equal(await labelOn(p), 'Cell')
+      assert.equal(await labelOn(p), 'Off')
+      assert.equal(await colored(), false, 'a fresh install colored nothing')
       await p.click(COLOR_BY_DIGIT_BUTTON)
-      assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-      assert.equal(await settle(colored, false), false, 'Off took the colors off')
+      assert.equal(await settle(() => labelOn(p), 'Cell'), 'Cell')
+      assert.equal(await settle(colored, true), true, 'Cell colored a cell')
     }
   },
   {

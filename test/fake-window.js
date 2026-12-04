@@ -21,8 +21,8 @@ const fakeWindow = () => {
       const at = listeners.findIndex((l) => l.type === type && l.fn === fn && l.capture === capture)
       if (at >= 0) listeners.splice(at, 1)
     },
-    fire (type) {
-      const event = { type, stopped: false, defaultPrevented: false, preventDefault () { this.defaultPrevented = true }, stopImmediatePropagation () { this.stopped = true } }
+    fire (type, init = {}) {
+      const event = { ...init, type, stopped: false, defaultPrevented: false, preventDefault () { this.defaultPrevented = true }, stopImmediatePropagation () { this.stopped = true } }
       for (const l of [...listeners].filter((x) => x.type === type)) { if (!event.stopped && listeners.includes(l)) l.fn(event) }
       return event
     }

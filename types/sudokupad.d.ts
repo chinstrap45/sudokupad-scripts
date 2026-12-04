@@ -27,6 +27,7 @@ interface SudokuPadApp {
 interface SudokuPadFramework {
   LocalDataPrefix: any
   addControlButton: any
+  addGroup: any
   addSetting: any
   addTool: any
   app: SudokuPadApp
@@ -34,8 +35,14 @@ interface SudokuPadFramework {
   features: any
   getApp (): Promise<SudokuPadApp>
   getData (key: string): any
+  getSetting: any
+  off: any
+  on: any
   removeData (key: string): any
   setData (key: string, value: unknown): any
+  setSetting: any
+  settingGroups: any
+  settingsInitialized: any
   showDialog: any
 }
 

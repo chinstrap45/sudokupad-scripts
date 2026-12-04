@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { reloadWith, openWith } from '../session.mjs'
 import { CLASSIC_GRID } from '../puzzles.mjs'
-import { COLOR_BY_DIGIT_DIALOG, group, labelOn, modeLabel, ODD_EVEN, COLOR_BY_DIGIT_BUTTON } from '../scripts.mjs'
+import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_CELL_MODE, COLOR_BY_DIGIT_DIALOG, COLOR_BY_DIGIT_MODE_KEY, COLOR_BY_DIGIT_MODE_STORAGE_KEY, group, labelOn, modeLabel, ODD_EVEN } from '../scripts.mjs'
 import { POLL_MS, settle } from '../settle.mjs'
 import { middleOf } from '../input.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
@@ -40,11 +40,11 @@ const ADDED_EACH_DIGIT_STORAGE_KEY = storedAt('ColorByDigit_addedEachDigit')
 /** @type {(state: unknown) => Record<string, unknown>} */
 export const savedProfiles = (state) => ({ [PROFILES_STORAGE_KEY]: state, [ADDED_PRELOADS_STORAGE_KEY]: true, [ADDED_EACH_DIGIT_STORAGE_KEY]: true })
 // The mode: coloring on or off, and the Cell and Digit ticks.
-export const MODE_KEY = 'ColorByDigit_ticks'
-export const MODE_STORAGE_KEY = storedAt(MODE_KEY)
+export const MODE_KEY = COLOR_BY_DIGIT_MODE_KEY
+export const MODE_STORAGE_KEY = COLOR_BY_DIGIT_MODE_STORAGE_KEY
 // The mode as the script saves it, by the word the button shows for it; Off with Cell ticked, as a fresh install turned off has it.
 export const SAVED_MODE = {
-  Cell: { on: true, cell: true, digit: false },
+  Cell: COLOR_BY_DIGIT_CELL_MODE,
   Digit: { on: true, cell: false, digit: true },
   Both: { on: true, cell: true, digit: true },
   Off: { on: false, cell: true, digit: false }

@@ -7,7 +7,7 @@ import { enter, markMode, pickTool, placeNote } from '../board.mjs'
 import { decode } from '../pixels.mjs'
 import { openWithAllScripts } from '../all-scripts.mjs'
 import { DARK_PAGE_STYLE } from '../scripts.mjs'
-import { openSettings } from '../settings.mjs'
+import { openSettings, openSettingsDialog } from '../settings.mjs'
 import { readUntil, SETTLE_MS, settle, stable } from '../settle.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
@@ -394,7 +394,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     }
   }
 
-  it('the settings entry is a button named Dark Page in the Experimental group, and it opens a dialog with the version as small text', async () => {
+  it('the settings entry is a button named Dark Page in the scripts\' section, and it opens a dialog with the version as small text', async () => {
     const group = await openSettings(p)
     const entry = settingsEntry(group)
     assert.equal(await entry.count(), 1)
@@ -678,8 +678,7 @@ describe('SudokuPad has no Framework.addSetting', { concurrency: false }, () => 
 
   it('the page is still dark, and there is no Dark Page entry in the settings', async () => {
     assert.equal(await p.evaluate(() => window.getComputedStyle(document.body).backgroundColor), BLACK)
-    const group = await openSettings(p)
-    assert.equal(await settingsEntry(group).count(), 0)
+    assert.equal(await settingsEntry(await openSettingsDialog(p)).count(), 0)
   })
 
   it('the page raised no error, and no further warning came', () => {

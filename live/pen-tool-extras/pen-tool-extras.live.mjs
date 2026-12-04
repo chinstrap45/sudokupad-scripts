@@ -803,14 +803,14 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     })
   })
 
-  it('the settings entry sits in the Experimental group under its plain name, and its dialog shows the version from the script header as small text', async () => {
+  it('the settings entry sits in the scripts\' section under its plain name, and its dialog shows the version from the script header as small text', async () => {
     const group = await openSettings(p)
     const entry = group.locator('button').filter({ hasText: 'Pen Tool Extras' })
     assert.equal((await entry.textContent()).trim(), 'Pen Tool Extras')
     await entry.click()
     await editor().waitFor({ state: 'visible' })
     assert.equal((await p.locator('.dialog b').first().textContent()).trim(), 'Pen Tool Extras')
-    assert.equal((await p.locator('.dialog small').textContent()).trim(), `v${headerVersion(extras.script)} by ChinStrap`)
+    assert.equal((await p.locator('.dialog small.pen-tool-extras-version').textContent()).trim(), `v${headerVersion(extras.script)} by ChinStrap`)
     await closeExtrasEditorWith(p, 'Cancel')
   })
 

@@ -229,6 +229,10 @@ instead of waiting for Start Puzzle (#1212, `docs/research/sudokupad-already-sol
 (`live/fuzz/`): fast-check generates a list of actions, each list runs on a page of its own with every script installed the way a userscript
 manager does, and the run fails on a crash signal. It runs for 2 minutes. It is not in `npm test`, `npm run test:live` or `land.testcmd`.
 
+The time limit can fire while a list is still running: `fuzz` returns only once that list's page is closed, and a page is
+closed with its routes dropped first (`closeRouted` in `live/cache.mjs`), since a route still in flight would otherwise end
+the process after a pass (#1429; `live/fuzz/close.live.mjs`).
+
 ```
 npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed path>] [--shrink-minutes <m>] [--focus <script> ...] [--coverage] [--config <name>] [--plant <id>] [--plant-escape-error]
 ```
@@ -443,7 +447,7 @@ trip from the browser to the script, and a change in it is a change in kind only
 | `pen-line-full-board` | the same drag on attack 78's board: 200 notes and a line along every row and column | the line is in the cells |
 | `undo-full-board` | a click on Undo on that board | the line is gone |
 | `note-move-200-notes` | a drag of one note by a cell, among the 200 | the note is drawn somewhere else |
-| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Color by Digit's Cell mode, on in a fresh install) |
+| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Color by Digit's Cell mode, saved before the page loads) |
 
 Attack 78's board and its drags are `live/crowded-board.mjs`'s, which that attack uses too, so the two measure one board. The
 drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. It leaves out the

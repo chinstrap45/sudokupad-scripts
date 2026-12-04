@@ -5,11 +5,11 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
 
-test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other three are off, the digit pad is Normal', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100 })
-  assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
+test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
+  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100 })
+  assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
 })
 
 test('the hints and the README name SudokuPad\'s setting by its own label, "Test Large Puzzle UI", and spell "center"', () => {
@@ -39,9 +39,9 @@ test('readOptions: a saved value that is not a boolean reads as the default', ()
 
 test('saveOptions keeps every option under its own key, and readOptions reads them back', () => {
   const store = fakeStore()
-  const chosen = { tab: false, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, digitPad: 125 }
+  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, digitPad: 125 }
   saveOptions(store, chosen)
-  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_digitPad: 125 })
+  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_digitPad: 125 })
   assert.deepEqual(readOptions(store), chosen)
 })
 
@@ -58,7 +58,7 @@ test('readOptions reads a key saved at its default without removing it', () => {
 })
 
 test('copiedSettings: the options in force, defaults included', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100 })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100 })
 })
 
 test('a paste keeps booleans under this script\'s keys and skips the rest', () => {
@@ -104,6 +104,61 @@ const letterHandlers = () => [
   { key: 'Tab', handler: toggle },
   { key: catchAll, handler: typeLetter }
 ]
+
+function pressed (options, key, { letterMode = false, field = false } = {}) {
+  const seen = { toggled: false, prevented: false }
+  const given = /** @type {{ key: any, handler: Function }[]} */ ([{ key: '/', handler: () => { seen.toggled = true } }])
+  given.push({ key: 'Tab', handler: given[0].handler }, { key: catchAll, handler: typeLetter })
+  const entry = letterKeyHandlers(given, options).find((e) => e.key === key)
+  entry.handler.call({ letterMode }, { preventDefault: () => { seen.prevented = true }, target: field ? { closest: () => ({}) } : null })
+  return seen
+}
+
+test('letterKeyHandlers with only the button switching: "/" and Tab turn letters off but never on, and leave a field\'s key alone', () => {
+  for (const tab of [true, false]) {
+    const options = { tab, buttonOnly: true }
+    assert.deepEqual(pressed(options, '/'), { toggled: false, prevented: true })
+    assert.deepEqual(pressed(options, 'Tab'), { toggled: false, prevented: true })
+    assert.deepEqual(pressed(options, '/', { letterMode: true }), { toggled: true, prevented: false })
+    assert.deepEqual(pressed(options, '/', { letterMode: true, field: true }), { toggled: false, prevented: false })
+    assert.deepEqual(pressed(options, '/', { field: true }), { toggled: false, prevented: false })
+  }
+  assert.deepEqual(pressed({ tab: false, buttonOnly: true }, 'Tab', { letterMode: true }), { toggled: true, prevented: false })
+  assert.deepEqual(pressed({ tab: true, buttonOnly: true }, 'Tab', { letterMode: true }), { toggled: false, prevented: true })
+})
+
+test('letterKeyHandlers returns null when there is no Tab binding to the toggle, whatever is chosen', () => {
+  for (const tab of [true, false]) {
+    for (const buttonOnly of [true, false]) assert.equal(letterKeyHandlers([{ key: '/', handler: toggle }], { tab, buttonOnly }), null)
+  }
+})
+
+// What setLetterModeUnder passes to SudokuPad's own setLetterMode, and the tool it leaves.
+function switched (options, tool, ...args) {
+  const passed = []
+  setLetterModeUnder(options, tool, (...given) => passed.push(given), ...args)
+  return { passed, tool }
+}
+
+test('setLetterModeUnder records the mode a temporary switch replaces, and refuses the switch when only the button switches', () => {
+  assert.deepEqual(switched({ tab: true }, { letterMode: false, tempSwitch: true }, true, true), { passed: [[true, true]], tool: { letterMode: false, tempSwitch: true, prevMode: false } })
+  assert.deepEqual(switched({ buttonOnly: true }, { letterMode: false, tempSwitch: true }, true, true), { passed: [], tool: { letterMode: false, tempSwitch: false } })
+})
+
+test('setLetterModeUnder ends a temporary switch on a saved one, keeps it on an unswitch, and changes nothing with both options off', () => {
+  assert.deepEqual(switched({ tab: true }, { letterMode: true, tempSwitch: true }, false), { passed: [[false, undefined]], tool: { letterMode: true, tempSwitch: false } })
+  assert.deepEqual(switched({ tab: true }, { letterMode: true, tempSwitch: true }), { passed: [[undefined, undefined]], tool: { letterMode: true, tempSwitch: true } })
+  assert.deepEqual(switched({ tab: false, buttonOnly: false }, { letterMode: false, tempSwitch: true }, true, true), { passed: [[true, true]], tool: { letterMode: false, tempSwitch: true } })
+})
+
+test('opensOnDigits: a saved "undefined" under either option, any saved letters when only the button switches', () => {
+  assert.equal(opensOnDigits('undefined', { tab: true }), true)
+  assert.equal(opensOnDigits(true, { tab: true }), false)
+  assert.equal(opensOnDigits('undefined', { tab: false, buttonOnly: false }), false)
+  assert.equal(opensOnDigits(true, { buttonOnly: true }), true)
+  assert.equal(opensOnDigits('undefined', { buttonOnly: true }), true)
+  assert.equal(opensOnDigits(null, { tab: true, buttonOnly: true }), false)
+})
 
 test('withInertTab gives the Tab entry the inert handler and keeps "/" and the entry that types letters', () => {
   assert.deepEqual(withInertTab(letterHandlers(), inert), [
@@ -158,7 +213,7 @@ test('isHeldTabToStop stops only a repeated Tab, while the letter tool is on and
 
 const completeSudokuPad = () => ({
   Framework: { getApp () {}, app: { tools: {} }, features: { largepuzzle: { handleMousemove () {}, handleZoomInOut () {}, updateTransform () {} } }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} },
-  ToolLetter: { tool: { keyHandlers: [] } }
+  ToolLetter: { tool: { keyHandlers: [], setLetterMode () {} } }
 })
 
 test('a complete SudokuPad lacks nothing, and without one internal only the features that need it are lacking', () => {
@@ -167,8 +222,9 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
   const removals = [
     ...['addSetting', 'showDialog', 'closeDialog', 'setData', 'removeData'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['saved']],
-    ['ToolLetter.tool.keyHandlers', (r) => { delete r.ToolLetter.tool.keyHandlers }, ['tab']],
-    ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['tab', 'wheel']],
+    ['ToolLetter.tool.keyHandlers', (r) => { delete r.ToolLetter.tool.keyHandlers }, ['letterKeys']],
+    ['ToolLetter.tool.setLetterMode', (r) => { delete r.ToolLetter.tool.setLetterMode }, ['letterKeys']],
+    ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['letterKeys', 'wheel']],
     ...['handleMousemove', 'handleZoomInOut', 'updateTransform'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']])
   ]
   for (const [internal, remove, features] of removals) {
@@ -178,7 +234,7 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
   }
   const roots = completeSudokuPad()
   delete roots.Framework.getApp
-  assert.deepEqual(lackingInternals(FEATURES, roots), new Map([['Framework.getApp', ['tab']]]))
+  assert.deepEqual(lackingInternals(FEATURES, roots), new Map([['Framework.getApp', ['letterKeys']]]))
 })
 
 test('the right drag limit waits for SudokuPad\'s Large Puzzle feature, which loads as a separate file after getApp resolves', () => {
@@ -389,5 +445,5 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 6, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 7, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })

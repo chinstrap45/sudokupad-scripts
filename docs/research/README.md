@@ -11,6 +11,8 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
 - `docs/research/sudokupad-already-solved-dialog.md` — What SudokuPad shows on a reload of a solved puzzle (2026-11-26): an
   "already solved" dialog in place of the intro, so no Start Puzzle button (#1212). Picture:
   [sudokupad-already-solved-dialog.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/sudokupad-already-solved-dialog.png).
+- `docs/research/sudokupad-settings-groups.md` — SudokuPad's settings groups (2026-12-03, #1469). How a script adds a section to the settings
+  dialog, and why it must stand before the `hidden` group. Read from framework.js and run live.
 - `docs/research/sudokupad-text-stroke.md` — The white stroke SudokuPad gives text in the board SVG (2026-11-28): `#svgrenderer text`'s `stroke`, `stroke-width` and `paint-order`, and its Outlines on digits setting that gives the width.
 - `docs/research/sudokupad-color-tool.md` — SudokuPad's color tool, for a script that colors cells (2026-11-02). What a cell
   stores and how the color tool paints it, read from 0.611.0's source. Read only; also see
@@ -19,6 +21,8 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
   key moves the palette page. Read from tool-color.js.
 - `docs/research/sudokupad-custom-tool.md` — A custom tool in SudokuPad (2026-11-06, #269). How `Framework.addTool` registers a
   tool and what a tool receives. Run on the page; Text Anywhere's findings.
+- `docs/research/sudokupad-dialog-press.md` — A press that closes a SudokuPad dialog reaches the board (2026-12-03, #1474). Why it selects every cell with
+  the digit under the button 500 ms later, and where a double click's second press lands.
 - `docs/research/sudokupad-dialog-slide-in.md` — SudokuPad's dialogs slide in (2026-11-07, #441). A dialog is mid-slide for 0.2 s,
   so a point read then is stale. Verdict: wait out the slide before reading.
 - `docs/research/sudokupad-killer-calculator.md` — SudokuPad's Killer Calculator (2026-11-03). How a script hooks into it. Read
@@ -232,6 +236,12 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   extension; the Project 9x9 frame API mirrors every entry out but writes only digits in; SudokuPad's own scripts boot on another
   origin, but the code is Sven's and not licensed for reuse. Read from 0.616.0, partly run with
   `docs/research/co-op-room/other-ways-probe.mjs`.
+
+## Designer audit
+
+- `docs/research/designer-audit/designer-audit.md` — What a designer would change before calling the scripts ready (2026-12-03): 29 opinions
+  from one run of `/polish-audit designer`, with pictures in `docs/research/designer-audit/pics/`. Five have a ticket or part of one; the other 24 wait to be
+  reproduced and ruled on.
 
 ## Tooling
 

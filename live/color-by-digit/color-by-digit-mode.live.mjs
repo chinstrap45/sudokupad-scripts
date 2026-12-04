@@ -1,10 +1,10 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { allFillsOn, ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonBoxesOn, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_WORD_STORAGE_KEY, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, PLANTED_OFF, savedProfiles, tickMode, shadeReaders, watch, wordOn, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { allFillsOn, ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonBoxesOn, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_WORD_STORAGE_KEY, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, PLANTED_OFF, savedProfiles, tickMode, shadeReaders, watch, wordOn, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn, tickMenuOn } from './color-by-digit-fixtures.mjs'
 import { MODES } from '../page.mjs'
 import { colorCell, restart, selectCell } from '../board.mjs'
-import { closeDialogWith, savedState } from '../settings.mjs'
+import { closeDialogWith, paste, savedState } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
@@ -578,6 +578,62 @@ for (const mode of MODES) {
     })
   })
 }
+
+describe('a fresh install\'s mode, saved by each way of saving, survives a reload (#1465)', { concurrency: false }, () => {
+  const ways = {
+    'the button': (p, word) => pressTo(p, word),
+    'the menu\'s checkboxes': async (p) => {
+      await openMenuOn(p)
+      await tickMenuOn(p, 'digit', { cell: true, digit: true })
+      await p.keyboard.press('Escape')
+    },
+    'the dialog\'s Save': (p, word) => modeTo(p, word),
+    'Paste settings': async (p, word) => {
+      await openEditorOn(p)
+      assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: SAVED_MODE[word] })), 'Pasted 1 setting.')
+      await closeDialogWith(p, 'Cancel', EDITOR)
+    }
+  }
+  // Each run goes from `start`, saved by a press, to `word` by `way`. The menu has no On box, so it saves the ticks of the mode it starts in.
+  const runs = [
+    ['the button', 'Off', 'Cell'], ['the button', 'Cell', 'Off'],
+    ['the menu\'s checkboxes', 'Off', 'Off', { on: false, cell: true, digit: true }],
+    ['the menu\'s checkboxes', 'Cell', 'Both'],
+    ['the dialog\'s Save', 'Off', 'Cell'], ['the dialog\'s Save', 'Cell', 'Off'],
+    ['Paste settings', 'Off', 'Cell'], ['Paste settings', 'Cell', 'Off']
+  ]
+
+  for (const [way, start, word, saved = SAVED_MODE[word]] of runs) {
+    it(`${way}: from ${start} to ${JSON.stringify(saved)}`, async () => {
+      const { context, p, errors } = await openSession(browser(), script, { saved: {}, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } })
+      try {
+        assert.equal(await labelOn(p), 'Off', 'a fresh install starts off')
+        if (start === 'Cell') await pressTo(p, 'Cell')
+        await ways[way](p, word)
+        assert.deepEqual(await settle(() => savedModeOn(p), saved), saved)
+        await reloadSession(p, script)
+        assert.equal(await settle(() => labelOn(p), word), word)
+        assert.deepEqual(await savedModeOn(p), saved)
+        if (saved.on) assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+        else assert.deepEqual(await watch(() => coloredCountOn(p)), [0])
+        assert.deepEqual(errors, [])
+      } finally { await context.close() }
+    })
+  }
+
+  it('a profile pick with no mode saved leaves the install off after a reload', async () => {
+    const { context, p, errors } = await openSession(browser(), script, { saved: {} })
+    try {
+      await openMenuOn(p)
+      await p.locator(`${MENU} [data-act=pick]`).filter({ hasText: 'Odd/Even' }).click()
+      assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE.Off), SAVED_MODE.Off)
+      await reloadSession(p, script)
+      assert.equal(await labelOn(p), 'Off')
+      assert.deepEqual(await watch(() => coloredCountOn(p)), [0])
+      assert.deepEqual(errors, [])
+    } finally { await context.close() }
+  })
+})
 
 describe('the mode on a touch screen, injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors

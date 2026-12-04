@@ -8,17 +8,16 @@ interface SudokuPadApp {
   restartPuzzle: any
   showMetaInfoUI: any
   timer: any
+  xyToRC: any
 }
 
 interface SudokuPadFramework {
   addAuxButton: any
   addToolButton: any
-  getSetting (name: string): any
   makeDataKey (key: string): string
   removeControlButton: any
   saveSettings: any
-  setSetting (name: string, value: unknown): any
-  settingsInitialized: any
+  settingsOpts: Array<{ content?: string }>
   throttledSaveSettings: any
 }
 
@@ -37,6 +36,8 @@ interface Element {
 interface Window {
   __added: string[]
   __backAt: number
+  __clicks: string[]
+  __closes: number
   __boardStyleReads: number
   __contextmenu: boolean[]
   __copyWatch: MutationObserver
@@ -81,6 +82,7 @@ interface Window {
   __startShownAtInjection: boolean
   __stockSelect: Function
   __stopWatching: () => void
+  __ticked: number[]
   __undoKeys: number
   __watchingTab: boolean
   __wheels: boolean[]
@@ -96,6 +98,8 @@ interface Window {
   keyupInGap: boolean
   menuSeen: Array<{ closing: boolean, property: string, duration: string, easing: string, events: string, rowFills: string[] }>
   reached: string[]
+  sameLoad: boolean
+  slow: Promise<string>
   savedOns: boolean[]
   savedPalette: any
   seenMinus: boolean[]

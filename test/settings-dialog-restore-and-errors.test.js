@@ -5,22 +5,26 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
 const { loadLib } = require('./load-lib.js')
+const { SETTINGS_DIALOG_MODULES } = require('./settings-dialog-modules.js')
+const { fakeClaimDocument, fakePress } = require('./fake-press.js')
 
 const ROOT = join(__dirname, '..')
 const colorByDigit = require(join(ROOT, 'color-by-digit.user.js'))
 const rulesResizer = require(join(ROOT, 'auto-rules-resizer.user.js'))
-const { showSettingsDialog } = loadLib(['plain', 'sudokupad', 'write-style', 'press-end', 'settings-dialog'], ['showSettingsDialog'], { Framework: {} })
+const { showSettingsDialog } = loadLib(SETTINGS_DIALOG_MODULES, ['showSettingsDialog'], { Framework: {}, document: fakeClaimDocument() })
 
 // The shared dialog, with SudokuPad's showDialog and the page faked: Save, Cancel and the extra buttons are the options showDialog is given.
 function fakeDialog ({ save, restore }) {
   const status = { textContent: '', dataset: {} }
   const listeners = []
   const dialog = {
+    setAttribute () {},
+    focus () {},
     addEventListener () {},
     querySelector: (selector) => selector === '[data-role="settings-status"]' ? status : selector === '.dialog-options' ? { querySelectorAll: () => [] } : { textContent: '', addEventListener () {} }
   }
   const body = { closest: () => dialog, addEventListener: (type, fn) => listeners.push({ type, fn }) }
-  const doc = { head: { appendChild () {} }, createElement: () => ({}), getElementById: (id) => id === 'body' ? body : null }
+  const doc = { addEventListener () {}, head: { appendChild () {} }, createElement: () => ({}), getElementById: (id) => id === 'body' ? body : null }
   let options = []
   let closed = 0
   const framework = { showDialog: (config) => { options = config.parts.find((part) => part.tag === 'options').options }, closeDialog: () => { closed++ } }
@@ -39,7 +43,7 @@ function fakeDialog ({ save, restore }) {
     restore,
     extraButtons: [{ content: 'Reset puzzle size', role: 'reset-size', handler () {} }]
   }, { doc, win })
-  const press = (label) => options.find((option) => option.content === label).handler()
+  const press = (label) => options.find((option) => option.content === label).handler(fakePress())
   const input = () => listeners.filter((l) => l.type === 'input').forEach((l) => l.fn({ type: 'input', target: {} }))
   return { status, press, input, closed: () => closed }
 }
