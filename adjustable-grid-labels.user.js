@@ -2132,14 +2132,15 @@
     .filter((rule) => rule.startsWith(FOOTER_BUTTON) && !rule.startsWith(`${FOOTER_BUTTON}[`))
     .map((rule) => ROW_BUTTON + rule.slice(FOOTER_BUTTON.length))
   const DIALOG_CSS = [
-    `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
-    `#${DIALOG_ID} .${ROW_CLASS} { display: flex; align-items: center; gap: 18px; margin: 6px 0; }`,
-    `#${DIALOG_ID} .${ROW_CLASS} + small { margin: -4px 0 6px; }`,
+    // Close rows: the labels behind the dialog follow the draft, and a taller dialog would cover them.
+    `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 2px 0; }`,
+    `#${DIALOG_ID} .${ROW_CLASS} { display: flex; align-items: center; gap: 18px; margin: 2px 0; }`,
+    `#${DIALOG_ID} .${ROW_CLASS} + small { margin: -2px 0 4px; }`,
     // One width for the rows' names, so the slider and the color input start in one column.
     `#${DIALOG_ID} .${CLASS_PREFIX}row-name { flex: none; width: 11em; }`,
     `#${DIALOG_ID} .${ROW_CLASS} input[type=range] { flex: none; width: 180px; }`,
     ...ROW_BUTTON_RULES,
-    `${ROW_BUTTON} { padding: 0 18px !important; height: 34px !important; line-height: 32px !important; }`,
+    `${ROW_BUTTON} { padding: 0 18px !important; height: 30px !important; line-height: 28px !important; }`,
     `${ROW_BUTTON}:disabled { opacity: .45; cursor: default; background: ${DIALOG_BUTTON_FACE} !important; box-shadow: none !important; }`
   ].join('\n')
 
@@ -2565,7 +2566,7 @@
 
   const checkbox = (name, text, hint = '') => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}${hint && `<small>${hint}</small>`}</span></label>`
   const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, 'color', 'Color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + frameRow(FRAME_SELECT_ID) +
-    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color', 'The band is the strip along the grid that the numbers are on.') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the band\'s own color.') +
+    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the band, the strip the numbers are on.') +
     checkbox('nameSelected', OPTION_NAMES.nameSelected) + checkbox('letters', OPTION_NAMES.letters, 'Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.')
 
   function saveAndApply (next) {

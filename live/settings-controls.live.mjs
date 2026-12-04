@@ -28,7 +28,7 @@ const COLUMNS = {
 }
 // The labels that were hard to understand, each with the start of the line under it.
 const EXPLAINED = {
-  'adjustable-grid-labels.user.js': [['Frame under Dark Page', 'Dark'], ['Band color', 'The band'], ['Highlight color', 'Band tint'], ['Letters for the labels before 1', 'Rows and columns']],
+  'adjustable-grid-labels.user.js': [['Frame under Dark Page', 'Dark'], ['Highlight color', 'Band tint'], ['Letters for the labels before 1', 'Rows and columns']],
   'auto-rules-resizer.user.js': [['Max auto width', 'The widest'], ['Max auto height', 'The tallest']],
   'color-by-digit.user.js': [['Mode', 'Cell colors']],
   'pen-tool-extras.user.js': [['Marks to cycle', 'What clicks']]
