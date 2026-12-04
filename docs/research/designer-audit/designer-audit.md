@@ -1,13 +1,13 @@
 # Polish audit, designer lens: sudokupad-scripts
 
 > **Status on 2026-12-04.** This is the report of one unattended run of `/polish-audit designer` (caneff/agent-skills#2230) on commit
-> dbb0115c, saved as the run wrote it. Its findings are opinions. 1.3 and the five Text Anywhere findings (1.5, 1.6, 1.7, 2.1, 2.10) were
-> reproduced, the five on 4b946ef7. The rest are to be reproduced before a ticket, and nothing is built from this page alone.
+> dbb0115c, saved as the run wrote it. Its findings are opinions. 1.3, the five Text Anywhere findings (1.5, 1.6, 1.7, 2.1, 2.10) and the
+> six Color by Digit findings (1.2, 2.4, 2.5, 2.6, 3.2, 3.3) were reproduced, all but 1.3 on 4b946ef7. The rest are to be reproduced before a ticket, and nothing is built from this page alone.
 >
 > | Finding | Ticket |
 > | --- | --- |
 > | 1.1 Pen Tool Extras shows nothing after install | #1468 (landed), with a message instead of the change proposed here |
-> | 1.2 Color by Digit's first coloring counts as moves | partly #1465 (landed): a fresh install starts off, so it remains once coloring is on |
+> | 1.2 Color by Digit's first coloring counts as moves | #1465 (landed) for a fresh install, #1496 once coloring is on |
 > | 1.3 Opening a script's settings selects digits on the board | #1474 (landed) |
 > | 1.4 Settings are buried in Experimental | #1469 (landed), with the group at the bottom (Chris, 2026-12-03) |
 > | 1.8 No dialog leads to help | #1471 (landed), with one homepage link in the bottom row (Chris, 2026-12-03) |
@@ -15,9 +15,14 @@
 > | 1.6 The second note takes two clicks | #1492 |
 > | 1.7 A right click deletes a note for good | none: Chris's to rule, since it touches ADR 0004 |
 > | 2.1 A note beside the board is dark gray on black | #1494 |
+> | 2.4 Color by Digit's button has a word, chips and an arrow | none: Chris asked for the word and the chips (#509) |
+> | 2.5 One profile of your own, then delete one | #1497 |
+> | 2.6 A switched-off part's button looks switched on | #1499 |
 > | 2.9 Rows jump as their pictures arrive | #1417, the reserved space only |
 > | 2.10 Save is below the edge in a short window | #1495 |
-> | The other 18 | none yet |
+> | 3.2 The last tick of Cell and Digit stays | none: ruled so in #1214 |
+> | 3.3 In Both, a digit is hard to read on its cell | #1498 |
+> | The other 13 | none yet |
 
 29 findings in three rounds (10 in round 1, 10 in round 2, 9 in round 3). Every one is an opinion about something observed in the running product. The commit audited is dbb0115.
 
