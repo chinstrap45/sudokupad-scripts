@@ -12,11 +12,17 @@ const TSC = path.join(path.dirname(require.resolve('typescript/package.json')), 
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-scripts-'))
 try {
-  for (const name of ['tsconfig.json', 'lib', 'types']) fs.cpSync(path.join(__dirname, name), path.join(dir, name), { recursive: true })
+  const rootFiles = fs.readdirSync(__dirname).filter((name) => /\.[cm]?js$/.test(name) && !name.endsWith('.user.js'))
+  for (const name of ['tsconfig.json', 'tsconfig.tools.json', 'package.json', 'lib', 'types', 'live', 'test', ...rootFiles]) {
+    fs.cpSync(path.join(__dirname, name), path.join(dir, name), { recursive: true })
+  }
+  fs.symlinkSync(path.join(__dirname, 'node_modules'), path.join(dir, 'node_modules'))
   for (const file of publishedScriptFiles()) fs.writeFileSync(path.join(dir, file), blankLibBlocks(fs.readFileSync(path.join(__dirname, file), 'utf8')))
-  const { status, error } = spawnSync(process.execPath, [TSC, '-p', 'tsconfig.json'], { cwd: dir, stdio: 'inherit' })
-  if (error) throw error
-  process.exitCode = status ?? 1
+  for (const project of ['tsconfig.json', 'tsconfig.tools.json']) {
+    const { status, error } = spawnSync(process.execPath, [TSC, '-p', project], { cwd: dir, stdio: 'inherit' })
+    if (error) throw error
+    if (status !== 0) process.exitCode = status ?? 1
+  }
 } finally {
   fs.rmSync(dir, { recursive: true, force: true })
 }

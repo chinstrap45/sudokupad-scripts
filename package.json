@@ -21,6 +21,7 @@
     "node": ">=24"
   },
   "devDependencies": {
+    "@types/node": "24.19.4",
     "acorn": "^8.19.0",
     "fast-check": "^4.10.2",
     "playwright": "^1.64.1",
