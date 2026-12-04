@@ -62,7 +62,7 @@ describe('a picture is taken on a quiet page', () => {
   }))
 
   it('has nothing focused', () => onPage(async (p) => {
-    await p.evaluate(() => document.querySelector('#control-undo').focus())
+    await p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#control-undo')).focus())
     assert.equal(await p.evaluate(() => document.activeElement.id), 'control-undo', 'the focus took')
     await readyForPicture(p)
     assert.equal(await p.evaluate(() => document.activeElement === document.body), true)

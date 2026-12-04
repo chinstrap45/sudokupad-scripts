@@ -574,7 +574,7 @@ const shared = ({ page, script, name, summary, homePicture }) => {
   // A script in docs/research/ takes a picture when its header names the picture's file.
   test(`every ${name} picture the site links is in the repo and named by a screenshot script in docs/research/`, () => {
     const research = path.join(ROOT, 'docs', 'research')
-    const scripts = fs.readdirSync(research, { recursive: true }).filter(f => f.endsWith('-screenshot.mjs')).map(f => fs.readFileSync(path.join(research, f), 'utf8'))
+    const scripts = /** @type {string[]} */ (fs.readdirSync(research, { recursive: true })).filter(f => f.endsWith('-screenshot.mjs')).map(f => fs.readFileSync(path.join(research, f), 'utf8'))
     const found = [...screenshots(read(page)), ...screenshots(read(HOME)).filter(t => t.endsWith(homePicture))]
     assert.ok(found.length > 0, `no ${name} pictures found`)
     for (const shot of found) {

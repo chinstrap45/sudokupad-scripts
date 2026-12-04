@@ -45,7 +45,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
 
   // Every script is installed at idle, `first` ahead of the rest; `patch` and `expectedSkips` plant a break, as `installAll` and `openPage` take them, and
   // `warned` takes the script's warnings.
-  const open = async (data, { first = GRID, patch, expectedSkips, warned = [] } = {}) => {
+  const open = async (data, /** @type {{ first?: string, patch?: Parameters<typeof installAll>[1], expectedSkips?: RegExp[], warned?: string[] }} */ { first = GRID, patch, expectedSkips, warned = [] } = {}) => {
     const seed = async (page) => {
       collectWarnings(page, warned, /^adjustable-grid-labels: /)
       await installAll(page, patch, { first })
@@ -234,7 +234,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
       const button = document.createElement('button')
       button.id = 'probe'
       button.textContent = 'probe'
-      button.addEventListener('click', () => { button.dataset.clicks = Number(button.dataset.clicks || 0) + 1 })
+      button.addEventListener('click', () => { button.dataset.clicks = /** @type {string} */ (/** @type {unknown} */ (Number(button.dataset.clicks || 0) + 1)) })
       document.body.append(button)
       button.focus()
     })

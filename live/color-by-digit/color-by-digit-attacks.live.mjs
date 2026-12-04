@@ -63,7 +63,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
       const set = Framework.setData
       window.savedOns = []
       Framework.setData = function (k, value) {
-        if (k === key) window.savedOns.push(value.on)
+        if (k === key) window.savedOns.push(/** @type {{ on: boolean }} */ (value).on)
         return set.apply(this, arguments)
       }
     }, MODE_KEY)

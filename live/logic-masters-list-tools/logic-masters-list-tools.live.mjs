@@ -249,7 +249,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openMenu(page)
     await entry(page, 'Unobserve all solveds').click()
     assert.equal(await asked, 'Remove 1 solved puzzle from your observation list?')
-    await page.waitForFunction(() => !document.querySelector('.lm-list-tools-unobserve').disabled) // the run is over, and a request would have been answered before it
+    await page.waitForFunction(() => !/** @type {HTMLButtonElement} */ (document.querySelector('.lm-list-tools-unobserve')).disabled) // the run is over, and a request would have been answered before it
     assert.deepEqual(hits.actions, [])
   })
 

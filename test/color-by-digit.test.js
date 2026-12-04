@@ -575,7 +575,7 @@ const menuTicks = (html) => [...html.matchAll(/data-act="tick" data-box="(\w+)"[
 
 test('ticks: the menu opens with a Cell and a Digit checkbox above the profile rows, ticked as the mode is, on or off', () => {
   for (const state of [synced, apart]) {
-    for (const [mode, ticks] of [[modeOf(true, true, false), ['cell*', 'digit']], [modeOf(false, false, true), ['cell', 'digit*']], [modeOf(true, true, true), ['cell*', 'digit*']]]) {
+    for (const [mode, ticks] of /** @type {Array<[ReturnType<typeof modeOf>, string[]]>} */ ([[modeOf(true, true, false), ['cell*', 'digit']], [modeOf(false, false, true), ['cell', 'digit*']], [modeOf(true, true, true), ['cell*', 'digit*']]])) {
       const html = renderMenu(state, colorFor, mode)
       assert.deepEqual(menuTicks(html), ticks)
       assert.ok(html.lastIndexOf('data-act="tick"') < html.indexOf('data-role="menu-row"'), 'the ticks come before the first profile row')
@@ -593,7 +593,7 @@ test('ticks: unsynced, each checkbox is its dot column\'s head, in place of the 
 })
 
 test('every item of the menu is a Tab stop, and the checkbox inside a tick is not a second one', () => {
-  for (const [state, stops] of [[synced, 2 + 3 + 1], [apart, 2 + 2 * 3 + 1]]) {
+  for (const [state, stops] of /** @type {Array<[typeof apart, number]>} */ ([[synced, 2 + 3 + 1], [apart, 2 + 2 * 3 + 1]])) {
     const html = renderMenu(state, colorFor, modeOf(true, true, false))
     const items = [...html.matchAll(/<\w+[^>]* data-act="[^>]*>/g)].map((m) => m[0])
     assert.equal(items.length, stops)
@@ -655,17 +655,17 @@ test('planSwitch takes the old profile\'s colors off every cell and gives every 
 test('planSwitch leaves a color outside both profiles alone, and plans nothing when the profiles are the same', () => {
   const ops = planSwitch(manyCells, oldProfile, newProfile)
   assert.equal(ops.some((o) => o.key === 'z'), false)
-  assert.deepEqual(planSwitch([{ given: '1', colours: ['a'] }], oldProfile, oldProfile), [])
+  assert.deepEqual(planSwitch(/** @type {Parameters<typeof planSwitch>[0]} */ (/** @type {unknown} */ ([{ given: '1', colours: ['a'] }])), oldProfile, oldProfile), [])
 })
 
 test('planSwitch to a profile with a key the old one also uses keeps that color on a cell that stays pure', () => {
-  const ops = planSwitch([{ given: '2', colours: ['a'] }], oldProfile, newProfile)
+  const ops = planSwitch(/** @type {Parameters<typeof planSwitch>[0]} */ (/** @type {unknown} */ ([{ given: '2', colours: ['a'] }])), oldProfile, newProfile)
   assert.deepEqual(ops, [])
 })
 
 test('swatchWithKey finds the swatch of a key holding a quote or a backslash, and none for a key not shown', () => {
   const swatches = ['a', '"q"', 'b\\'].map((key) => ({ dataset: { key } }))
-  const root = { querySelectorAll: (selector) => selector === 'button[data-role="swatch"]' ? swatches : [] }
+  const root = /** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelectorAll: (selector) => selector === 'button[data-role="swatch"]' ? swatches : [] }))
   assert.equal(swatchWithKey(root, '"q"'), swatches[1])
   assert.equal(swatchWithKey(root, 'b\\'), swatches[2])
   assert.equal(swatchWithKey(root, 'z'), undefined)
@@ -796,7 +796,7 @@ test('mode: a tick sets its box, on or off, and the last ticked box refuses to u
     assert.deepEqual(tickedMode(modeOf(on, true, true), 'digit', false), modeOf(on, true, false))
     assert.deepEqual(tickedMode(modeOf(on, true, false), 'cell', false), modeOf(on, true, false))
     assert.deepEqual(tickedMode(modeOf(on, false, true), 'digit', false), modeOf(on, false, true))
-    assert.deepEqual(tickedMode(modeOf(on, true, false), 'on', !on), modeOf(!on, true, false))
+    assert.deepEqual(tickedMode(modeOf(on, true, false), /** @type {'cell'} */ (/** @type {unknown} */ ('on')), !on), modeOf(!on, true, false))
   }
 })
 
@@ -967,7 +967,7 @@ const pageDocument = (extra = {}) => ({
 })
 function fire (type, inside = {}, extra = {}) {
   const target = { closest: (selector) => inside[selector] ?? null }
-  ;[...(global.document.listeners[type] || [])].forEach((fn) => fn({ type, target, pointerType: 'mouse', button: 0, clientX: 0, clientY: 0, preventDefault () {}, stopPropagation () {}, ...extra }))
+  ;[...(/** @type {{ listeners: Record<string, Function[]> }} */ (/** @type {unknown} */ (global.document)).listeners[type] || [])].forEach((fn) => fn({ type, target, pointerType: 'mouse', button: 0, clientX: 0, clientY: 0, preventDefault () {}, stopPropagation () {}, ...extra }))
 }
 // A short press on the button proper, away from its arrow box, as the arrow menu reads one.
 const BUTTON_SELECTOR = '#control-colorbydigit'
@@ -1169,7 +1169,7 @@ test('mode: in Cell, nothing saved or auto mode saved on, loading colors the giv
 
 test('upgrade: digit colors saved off load Both as Cell, coloring the givens, and Digit as Off, coloring nothing; Digit is unticked and the digit profile Same as cell', async () => {
   const profiles = { profiles: [{ name: 'Odd/Even', groups: ODD }, { name: 'Low/5/High', groups: LOW }], active: 0, digitActive: 1, useDigitColors: false }
-  for (const [savedWord, label, colours, ticks] of [['both', 'Cell', [['1'], ['2']], DEFAULT], ['digit', 'Off', [[], []], modeOf(false, true, false)]]) {
+  for (const [savedWord, label, colours, ticks] of /** @type {Array<[string, string, string[][], typeof DEFAULT]>} */ ([['both', 'Cell', [['1'], ['2']], DEFAULT], ['digit', 'Off', [[], []], modeOf(false, true, false)]])) {
     await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
       assert.equal(app.buttonTitle, `Color by Digit: ${label}`, savedWord)
       assert.deepEqual(app.puzzle.cells.map((c) => c.colours), colours, savedWord)
@@ -1321,38 +1321,38 @@ test('layoutPages reads any number of pages, numbering them from 0 and marking t
 })
 
 test('palettePages reports a page that is not a list of color keys, and reads no pages when there is no palette', () => {
-  const was = global.Framework
+  const was = /** @type {{ Framework?: unknown }} */ (global).Framework
   try {
-    global.Framework = { app: { tools: { colour: {} } } }
+    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: {} } } }
     assert.deepEqual(palettePages(), [])
-    global.Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b'], 'oops'] } } } } }
+    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b'], 'oops'] } } } } }
     assert.throws(() => palettePages(), /no pages of color keys/)
-    global.Framework = { app: { tools: { colour: { palette: { pages: [['a']] }, currentPage: 0 } } } }
+    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: { palette: { pages: [['a']] }, currentPage: 0 } } } }
     assert.deepEqual(palettePages(), [['a']])
   } finally {
-    global.Framework = was
+    ;/** @type {{ Framework?: unknown }} */ (global).Framework = was
   }
 })
 
 test('readPalette reports a bad palette page as a warning and no pages, so the dialog opens with no colors rather than turning off', () => {
-  const was = global.Framework
+  const was = /** @type {{ Framework?: unknown }} */ (global).Framework
   const warn = console.warn
   const warnings = []
   console.warn = (...args) => warnings.push(args.join(' '))
   const red = () => 'rgb(255, 0, 0)'
   try {
-    global.Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b'], 'oops'] }, currentPage: 0 } } } }
+    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b'], 'oops'] }, currentPage: 0 } } } }
     assert.deepEqual(readPalette(red).pages, [])
     assert.deepEqual(warnings, ['color-by-digit: SudokuPad\'s color palette has no pages of color keys'])
     warnings.length = 0
-    global.Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b']] }, currentPage: 0 } } } }
+    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: { palette: { pages: [['a', 'b']] }, currentPage: 0 } } } }
     const { pages: [page] } = readPalette(red)
     assert.deepEqual([page.current, page.slots[0], page.slots[1]], [true, { key: 'a', value: 'rgb(255, 0, 0)' }, { key: 'b', value: 'rgb(255, 0, 0)' }])
-    global.Framework = { app: { tools: { colour: {} } } }
+    ;/** @type {{ Framework?: unknown }} */ (global).Framework = { app: { tools: { colour: {} } } }
     assert.deepEqual(readPalette(red), { pages: [], note: '' })
     assert.deepEqual(warnings, [])
   } finally {
-    global.Framework = was
+    ;/** @type {{ Framework?: unknown }} */ (global).Framework = was
     console.warn = warn
   }
 })
@@ -1620,8 +1620,8 @@ test('copiedSettings: the profiles and the mode in force, groups saved before pr
   assert.equal('ColorByDigit_auto' in copied, false)
   assert.equal('ColorByDigit_addedPreloads' in copied, false, 'a preload mark not set is left out, so a paste never removes the target\'s mark')
   assert.equal('ColorByDigit_addedEachDigit' in copied, false)
-  assert.deepEqual(JSON.parse(copiedSettings({ getData: (key) => ({ ColorByDigit_auto: false }[key] ?? null) })).ColorByDigit_ticks, modeOf(false, true, false))
-  assert.deepEqual(JSON.parse(copiedSettings({ getData: (key) => ({ ColorByDigit_mode: 'both' }[key] ?? null) })).ColorByDigit_ticks, BOTH)
+  assert.deepEqual(JSON.parse(copiedSettings(/** @type {Store} */ ({ getData: (key) => ({ ColorByDigit_auto: false }[key] ?? null) }))).ColorByDigit_ticks, modeOf(false, true, false))
+  assert.deepEqual(JSON.parse(copiedSettings(/** @type {Store} */ ({ getData: (key) => ({ ColorByDigit_mode: 'both' }[key] ?? null) }))).ColorByDigit_ticks, BOTH)
 })
 
 test('pastedSettings: a state that keeps every profile is kept, one that loses a profile is skipped and counted, other keys are ignored', () => {
@@ -2003,6 +2003,7 @@ test('Color by Digit declares each SudokuPad internal it calls, and a complete S
 })
 
 test('without one internal, only the features that need it are lacking', () => {
+  /** @type {Array<[string, string[]]>} */
   const cases = [
     ['app.act', ['cells']], ['app.select', ['cells']], ['app.deselect', ['cells']], ['app.on', ['cells']],
     ['app.puzzle.cells', ['cells', 'loading']], ['app.puzzle.selectedCells', ['cells']], ['app.puzzle.undoStack', ['cells']], ['app.puzzle.redoStack', ['cells']], ['app.puzzle.replayStack', ['cells']], ['app.puzzle.saveProgress', ['cells']],
@@ -2396,10 +2397,10 @@ test('a throw while the palette is read costs the palette only: the settings dia
 
 // A press in the dialog adds the drag's own listeners, so each is failed here after a press that works. `press` is what the pointerdown's target is
 // for a selector; a listener on the pressed element itself is kept by it.
-for (const [name, selector, index, types] of [
+for (const [name, selector, index, types] of /** @type {Array<[string, string, number, string[]]>} */ ([
   ['painting over the digit keys', '[data-act="digit"]', 0, ['pointermove']],
   ['dragging a profile', '[data-role="handle"]', 1, ['pointermove', 'pointerup']]
-]) {
+])) {
   for (const type of types) {
     test(`${name}: a ${type} listener whose own code throws turns only the settings off, closes the dialog, and the throw stays in the script`, () => {
       const row = () => ({ style: {}, getBoundingClientRect: () => ({ top: 0, height: 20 }) })

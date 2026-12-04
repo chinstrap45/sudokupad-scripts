@@ -13,25 +13,25 @@ fs.writeFileSync(file, "globalThis.probeSaw = (globalThis.probeSaw || []).concat
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }))
 
 test('startScript runs the script against the given globals, returns what it warned, and puts the globals back', () => {
-  global.Framework = { name: 'before' }
+  ;/** @type {{ Framework?: { name: string } }} */ (global).Framework = { name: 'before' }
   delete global.probeSaw
   const warn = console.warn
   const { warnings } = startScript(file, { Framework: { name: 'during' }, window: {} })
   assert.deepEqual(global.probeSaw, ['during'])
   assert.deepEqual(warnings, ['probe: hello'])
-  assert.equal(global.Framework.name, 'before', 'the Framework that was there is back')
+  assert.equal(/** @type {{ Framework?: { name: string } }} */ (global).Framework.name, 'before', 'the Framework that was there is back')
   assert.equal('window' in global, false, 'a global that was absent is absent again')
   assert.equal(console.warn, warn)
-  delete global.Framework
+  delete /** @type {{ Framework?: unknown }} */ (global).Framework
   delete global.probeSaw
 })
 
 test('a global given as undefined is absent while the script runs', () => {
-  global.Framework = { name: 'before' }
+  ;/** @type {{ Framework?: { name: string } }} */ (global).Framework = { name: 'before' }
   startScript(file, { Framework: undefined })
   assert.deepEqual(global.probeSaw, ['undefined'])
-  assert.equal(global.Framework.name, 'before')
-  delete global.Framework
+  assert.equal(/** @type {{ Framework?: { name: string } }} */ (global).Framework.name, 'before')
+  delete /** @type {{ Framework?: unknown }} */ (global).Framework
   delete global.probeSaw
 })
 
@@ -46,7 +46,7 @@ test('the script starts fresh each time, so a second start runs it again', () =>
 test('withScript keeps the globals up while the callback runs, then restores them even when it throws', async () => {
   delete global.probeSaw
   await assert.rejects(withScript(file, { Framework: { name: 'during' } }, async () => {
-    assert.equal(global.Framework.name, 'during')
+    assert.equal(/** @type {{ Framework?: { name: string } }} */ (global).Framework.name, 'during')
     throw new Error('stop')
   }), /stop/)
   assert.equal('Framework' in global, false)

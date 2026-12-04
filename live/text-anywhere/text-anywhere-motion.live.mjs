@@ -230,7 +230,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
       const leftOf = async () => (await half.locator(TEXTS, { hasText: 'alpha' }).boundingBox()).x
       await half.mouse.click(...middleOf(await half.locator(TEXTS, { hasText: 'alpha' }).boundingBox()))
       const start = await leftOf()
-      for (const [key, expected] of [['ArrowLeft', -1], ['ArrowLeft', -2], ['ArrowRight', -1]]) {
+      for (const [key, expected] of /** @type {[key: string, expected: number][]} */ ([['ArrowLeft', -1], ['ArrowLeft', -2], ['ArrowRight', -1]])) {
         await half.keyboard.press(key)
         await half.keyboard.up(key)
         assert.equal(Math.abs(await leftOf() - start - expected) < 0.1, true, `after ${key}, ${await leftOf() - start} px from the start, not ${expected}`)

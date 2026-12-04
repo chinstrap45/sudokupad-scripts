@@ -44,7 +44,7 @@ const shown = (root) => page.evaluate((root) => {
     visible: [...show.querySelectorAll('.slide')].filter((i) => window.getComputedStyle(i).visibility === 'visible').length
   }
 }, root)
-const at = (n, [picture, caption], slides) => ({ count: `${n} / ${slides}`, captions: [caption], pictures: [picture], visible: 1 })
+const at = (n, /** @type {string[]} */ [picture, caption], slides) => ({ count: `${n} / ${slides}`, captions: [caption], pictures: [picture], visible: 1 })
 
 // Each slide's gap to the frame's inside edge on all four sides, and the frame's inset (.6rem) in px. All slides stack in one cell, so each is measured though only one shows.
 const gaps = (root) => page.evaluate((root) => {

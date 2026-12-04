@@ -46,7 +46,7 @@ describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s'
   })
 
   it('from the keyboard, Enter on the arrow opens the menu on its first button, the arrow keys and Enter pick a Sides chip and keep the focus on it, and Escape gives the focus back to the button', async () => {
-    const focused = () => p.evaluate(() => document.activeElement.dataset.sides ?? document.activeElement.id)
+    const focused = () => p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.sides ?? document.activeElement.id)
     await p.locator(`${BUTTON} [data-role="menu"]`).focus()
     await p.keyboard.press('Enter')
     await p.locator(MENU).waitFor({ state: 'visible' })

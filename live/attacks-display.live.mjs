@@ -30,7 +30,7 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
   })
   // A red test leaves a screenshot and a trace in LIVE_EVIDENCE_DIR, which the watch sets (#1211).
   afterEach(async (t) => {
-    await finishEvidence(context, p, evidenceDir(), t.name, t.passed)
+    await finishEvidence(context, p, evidenceDir(), t.name, /** @type {import('node:test').TestContext} */ (t).passed)
     await context?.close()
   })
 

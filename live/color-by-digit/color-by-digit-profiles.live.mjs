@@ -557,7 +557,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
   })
 
   it('a menu opened with the mouse takes no focus', async () => {
-    await p.evaluate(() => document.activeElement.blur())
+    await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur())
     await openMenuOn(p)
     assert.equal(await focusOn(p), 'BODY')
     await p.click(menuTick('digit'))

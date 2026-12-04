@@ -34,7 +34,7 @@ describe('Text Anywhere\'s undo inside an open note', { concurrency: false }, ()
     // SudokuPad's key listeners are on the document and window; none may see an undo or redo key.
     await p.evaluate(() => {
       window.__undoKeys = 0
-      for (const target of [document, window]) target.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) window.__undoKeys++ })
+      for (const target of [document, window]) target.addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => { if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) window.__undoKeys++ })
     })
     await openNote()
     await p.keyboard.type('abc')

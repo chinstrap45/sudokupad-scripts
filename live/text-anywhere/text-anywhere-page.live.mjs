@@ -136,13 +136,13 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     const widthBefore = await cellWidth()
     // App.resize fits the board to the .game box; a narrower box makes a smaller board.
     await read(() => {
-      document.querySelector('.game').style.width = '800px'
+      /** @type {HTMLElement} */ (document.querySelector('.game')).style.width = '800px'
       Framework.app.resize()
     })
     assert.notEqual(await cellWidth(), widthBefore, 'the layout changed the board\'s size')
     assert.deepEqual(await stable(() => noteInCells('G')), cells)
     await read(() => {
-      document.querySelector('.game').style.width = ''
+      /** @type {HTMLElement} */ (document.querySelector('.game')).style.width = ''
       Framework.app.resize()
     })
     assert.deepEqual(await stable(() => noteInCells('G')), cells)

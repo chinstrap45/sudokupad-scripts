@@ -61,7 +61,7 @@ const SAVED = 'https://example.invalid/saved.png'
 const NEW = 'https://example.invalid/new.png'
 
 // Asks for a page's image address given its saved entry, with a lookup that answers `found` or throws it when it is an Error.
-async function ask (saved, found = NEW) {
+async function ask (saved, /** @type {string | Error} */ found = NEW) {
   let lookups = 0
   const writes = []
   const lookUp = async () => { lookups++; if (found instanceof Error) throw found; return found }
@@ -99,6 +99,7 @@ test('a lookup that throws with nothing saved passes the error on', async () => 
 })
 
 // `count` cache entries as [key, used], in an order that is not their age: image0 is the oldest.
+/** @type {(count: number) => Array<[string, number]>} */
 const entries = (count) => Array.from({ length: count }, (_, i) => [`image${i}`, 1000 + i]).reverse()
 
 test('under the limit, or at it, no image is to drop', () => {

@@ -31,10 +31,10 @@ test('the page background is the color given', () => {
 })
 
 test('readPageColor reads the saved color through the Framework, and lets a Framework it cannot read throw', () => {
-  assert.equal(readPageColor({ getData: (key) => (key === DATA_KEY ? '#ABCDEF' : null) }), '#abcdef')
-  assert.equal(readPageColor({ getData: () => null }), DEFAULT_COLOR)
-  assert.throws(() => readPageColor({}), TypeError)
-  assert.throws(() => readPageColor({ getData: () => { throw new Error('storage blocked') } }), /storage blocked/)
+  assert.equal(readPageColor(/** @type {Store} */ ({ getData: (key) => (key === DATA_KEY ? '#ABCDEF' : null) })), '#abcdef')
+  assert.equal(readPageColor(/** @type {Store} */ ({ getData: () => null })), DEFAULT_COLOR)
+  assert.throws(() => readPageColor(/** @type {Store} */ ({})), TypeError)
+  assert.throws(() => readPageColor(/** @type {Store} */ ({ getData: () => { throw new Error('storage blocked') } })), /storage blocked/)
 })
 
 test('earlyColor reads the saved color straight from localStorage, where Framework has put it, and lets blocked storage throw', () => {
@@ -136,7 +136,7 @@ test('the buttons go dark on #747474 and darker, and stay light from #757575 up 
 })
 
 test('the page color row reads a saved #rrggbb string as lowercase and refuses anything else, for the saved reader and the paste reader alike', () => {
-  const readPageColorAs = (data) => readPageColor({ getData: () => data })
+  const readPageColorAs = (data) => readPageColor(/** @type {Store} */ ({ getData: () => data }))
   const earlyAs = (data) => earlyColor({ getItem: () => data })
   assert.equal(readPageColorAs('#ABCDEF'), '#abcdef')
   assert.equal(READERS[DATA_KEY]('#ABCDEF'), '#abcdef')
@@ -235,8 +235,8 @@ test('a page with no Framework at all darkens without a warning', () => {
 })
 
 test('copiedSettings: the color in force, the default when none is saved', () => {
-  assert.deepEqual(JSON.parse(copiedSettings({ getData: () => null })), { [DATA_KEY]: DEFAULT_COLOR })
-  assert.deepEqual(JSON.parse(copiedSettings({ getData: (key) => ({ [DATA_KEY]: '#123456', Other_key: 1 }[key]) })), { [DATA_KEY]: '#123456' })
+  assert.deepEqual(JSON.parse(copiedSettings(/** @type {Store} */ ({ getData: () => null }))), { [DATA_KEY]: DEFAULT_COLOR })
+  assert.deepEqual(JSON.parse(copiedSettings(/** @type {Store} */ ({ getData: (key) => ({ [DATA_KEY]: '#123456', Other_key: 1 }[key]) }))), { [DATA_KEY]: '#123456' })
 })
 
 test('pastedSettings: a valid color is kept lower-case, a bad one is skipped and counted, other keys are ignored', () => {

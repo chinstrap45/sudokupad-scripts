@@ -37,7 +37,7 @@ const open = async (options = {}) => {
 const watchCopies = (p) => p.evaluate(() => {
   window.__added = []
   window.__copyWatch = new window.MutationObserver((records) => {
-    for (const record of records) if (record.target.id !== 'cell-highlights') for (const node of record.addedNodes) if (node instanceof window.SVGElement) window.__added.push(node.localName)
+    for (const record of records) if (/** @type {Element} */ (record.target).id !== 'cell-highlights') for (const node of record.addedNodes) if (node instanceof window.SVGElement) window.__added.push(node.localName)
   })
   window.__copyWatch.observe(document.documentElement, { childList: true, subtree: true })
 })

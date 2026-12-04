@@ -42,7 +42,7 @@ const WARNING = /^auto-rules-resizer: /
 
 const browser = useBrowser()
 
-async function rulesPage (viewport, seed, rules = RULES, { expectedSkips } = {}) {
+async function rulesPage (viewport, seed, rules = RULES, /** @type {{ expectedSkips?: RegExp[] }} */ { expectedSkips } = {}) {
   const opened = await openWith(browser(), [], { contextOptions: { viewport }, expectedSkips })
   await opened.p.evaluate((rules) => {
     Framework.app.showMetaInfoUI({ title: 'Arrows and dots', author: 'Tester', rules })
@@ -52,7 +52,7 @@ async function rulesPage (viewport, seed, rules = RULES, { expectedSkips } = {})
   return opened
 }
 
-const inject = async (p, scripts = [SCRIPT_FILE]) => {
+const inject = async (p, /** @type {import('../session.mjs').Script[]} */ scripts = [SCRIPT_FILE]) => {
   await addScripts(p, scripts)
   await p.locator(STYLE).waitFor({ state: 'attached' })
 }
@@ -401,7 +401,7 @@ describe('a landscape window, short rules: automatic hyphens follow the pane\'s 
   before(async () => {
     ;({ context, p } = await rulesPage(LANDSCAPE, null, RULES))
     await inject(p)
-    await settle(() => p.evaluate(() => document.querySelector('.puzzle-rules').style.hyphens !== ''), true)
+    await settle(() => p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules')).style.hyphens !== ''), true)
   })
   after(async () => { await context.close() })
 
@@ -599,7 +599,7 @@ describe('rules too long for SudokuPad\'s size', { concurrency: false }, () => {
     assert.equal(now.right < LANDSCAPE.width - EDGE_PX - 10, true, `right ${now.right}, short of the window's edge`)
     // Two css px narrower scrolls again.
     const scrollsNarrower = await p.evaluate((px) => {
-      const rules = document.querySelector('.puzzle-rules')
+      const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
       rules.style.width = `${px - 2}px`
       return rules.scrollHeight > rules.clientHeight
     }, now.cssWidth)
@@ -824,7 +824,7 @@ describe('the text of the fitted pane', { concurrency: false }, () => {
 
   it('has a line height of 1.3 from the stylesheet, and the fit still leaves nothing to scroll', async () => {
     const text = await p.evaluate(() => {
-      const rules = document.querySelector('.puzzle-rules')
+      const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
       const style = window.getComputedStyle(rules)
       return { inline: rules.style.lineHeight, lineHeight: parseFloat(style.lineHeight), font: parseFloat(style.fontSize) }
     })
@@ -881,7 +881,7 @@ describe('the scrollbar track (a classic scrollbar, as Windows Chrome draws)', {
   const classic = useBrowser({ ignoreDefaultArgs: ['--hide-scrollbars'] })
 
   const trackWidth = (p) => p.evaluate(() => {
-    const rules = document.querySelector('.puzzle-rules')
+    const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
     return { track: rules.offsetWidth - rules.clientWidth, overflowY: window.getComputedStyle(rules).overflowY }
   })
 
@@ -1019,7 +1019,7 @@ describe('the first paint of the fit (#542, row 10)', { concurrency: false }, ()
       await p.evaluate(() => {
         window.__frames = []
         const tick = () => {
-          const rules = document.querySelector('.puzzle-rules')
+          const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
           if (rules && rules.offsetWidth > 0) window.__frames.push(parseFloat(window.getComputedStyle(rules).fontSize))
           window.requestAnimationFrame(tick)
         }
@@ -1346,8 +1346,8 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       await hoverPane(opened.p)
       await opened.p.locator(FONT_BAR).waitFor({ state: 'visible' })
       await opened.p.evaluate((bar) => {
-        const plus = [...document.querySelectorAll(`${bar} button`)].find((button) => button.textContent.includes('f+'))
-        document.querySelector('.puzzle-rules').style.display = 'none'
+        const plus = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${bar} button`)]).find((button) => button.textContent.includes('f+'))
+        /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules')).style.display = 'none'
         plus.click()
       }, FONT_BAR)
       assert.deepEqual(await savedSizing(opened.p), saved)

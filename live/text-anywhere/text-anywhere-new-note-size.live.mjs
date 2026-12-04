@@ -10,7 +10,7 @@ import { useBrowser } from '../session.mjs'
 
 const { DEFAULT_WIDTH } = createRequire(import.meta.url)('../../text-anywhere.user.js')
 const browser = useBrowser()
-const SHAPES = [['4x4', 4, 2, [[0, 0, 1]]], ['9x9', 9, 3, CLASSIC_GIVENS], ['16x16', 16, 4, [[0, 0, 1]]]]
+const SHAPES = /** @type {[name: string, size: number, box: number, givens: number[][]][]} */ ([['4x4', 4, 2, [[0, 0, 1]]], ['9x9', 9, 3, CLASSIC_GIVENS], ['16x16', 16, 4, [[0, 0, 1]]]])
 // A new note's line is about as tall on screen on every grid (within 25%), though a 16x16's cells are far smaller.
 const WITHIN = 0.25
 

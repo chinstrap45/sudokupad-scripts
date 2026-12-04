@@ -9,15 +9,15 @@ const { fakeStore } = require('./fake-store.js')
 const colorByDigit = require(join(__dirname, '..', 'color-by-digit.user.js'))
 
 const withFramework = (Framework, run) => {
-  const was = global.Framework
+  const was = /** @type {{ Framework?: unknown }} */ (global).Framework
   const warn = console.warn
   const warnings = []
-  global.Framework = Framework
+  ;/** @type {{ Framework?: unknown }} */ (global).Framework = Framework
   console.warn = (...args) => warnings.push(args.join(' '))
   try {
     return run(warnings)
   } finally {
-    global.Framework = was
+    ;/** @type {{ Framework?: unknown }} */ (global).Framework = was
     console.warn = warn
   }
 }

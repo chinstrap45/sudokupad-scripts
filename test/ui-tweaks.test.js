@@ -142,7 +142,7 @@ test('withInertTab returns null for no list, an empty list, or something else', 
 
 test('ignoreKey stops the key\'s default and nothing else', () => {
   const calls = []
-  const result = ignoreKey({ preventDefault: () => calls.push('preventDefault'), stopPropagation: () => calls.push('stopPropagation') })
+  const result = ignoreKey(/** @type {Event} */ (/** @type {unknown} */ ({ preventDefault: () => calls.push('preventDefault'), stopPropagation: () => calls.push('stopPropagation') })))
   assert.deepEqual(calls, ['preventDefault'])
   assert.equal(result, undefined, 'a truthy return would tell SudokuPad the key is handled')
 })
@@ -163,6 +163,7 @@ const completeSudokuPad = () => ({
 
 test('a complete SudokuPad lacks nothing, and without one internal only the features that need it are lacking', () => {
   assert.deepEqual(lackingInternals(FEATURES, completeSudokuPad()), new Map())
+  /** @type {Array<[string, (r: ReturnType<typeof completeSudokuPad>) => void, string[]]>} */
   const removals = [
     ...['addSetting', 'showDialog', 'closeDialog', 'setData', 'removeData'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['saved']],

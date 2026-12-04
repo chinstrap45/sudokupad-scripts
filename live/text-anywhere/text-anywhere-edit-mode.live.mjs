@@ -23,7 +23,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 1600, height: 900
       const stray = await p.evaluate(([keypad, tray, near]) => {
         const panel = document.querySelector(keypad).getBoundingClientRect()
         return [...document.querySelectorAll(`${keypad} *:not(${tray})`)]
-          .map((e) => ({ name: `${e.tagName}.${e.className}`, key: e.dataset.key, rect: e.getBoundingClientRect() }))
+          .map((e) => ({ name: `${e.tagName}.${e.className}`, key: /** @type {HTMLElement} */ (e).dataset.key, rect: e.getBoundingClientRect() }))
           .filter(({ rect }) => rect.width * rect.height > 0 &&
             (rect.bottom > panel.bottom + near || rect.top < panel.top - near || rect.left < panel.left - near || rect.right > panel.right + near))
           .map(({ name, key, rect }) => `${name} key ${key}: x ${Math.round(rect.left)}-${Math.round(rect.right)}, y ${Math.round(rect.top)}-${Math.round(rect.bottom)} outside x ${Math.round(panel.left)}-${Math.round(panel.right)}, y ${Math.round(panel.top)}-${Math.round(panel.bottom)}`)

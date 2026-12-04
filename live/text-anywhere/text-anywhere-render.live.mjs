@@ -183,13 +183,13 @@ describe('Text Anywhere renders less', { concurrency: false }, () => {
   it('a board resize writes one group\'s style and touches no note, and the notes stay over their cells', async () => {
     const cells = await textAnywhere.noteInCells(p, NOTE_TEXT(5))
     const changed = await changedInLayer(() => {
-      document.querySelector('.game').style.width = '800px'
+      /** @type {HTMLElement} */ (document.querySelector('.game')).style.width = '800px'
       Framework.app.resize()
     })
     assert.deepEqual(changed, ['text-anywhere-board'])
     assert.deepEqual(await textAnywhere.noteInCells(p, NOTE_TEXT(5)), cells)
     await changedInLayer(() => {
-      document.querySelector('.game').style.width = ''
+      /** @type {HTMLElement} */ (document.querySelector('.game')).style.width = ''
       Framework.app.resize()
     })
   })

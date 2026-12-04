@@ -206,7 +206,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       await p.click(CBD_BUTTON)
       assert.equal(await settle(() => labelOn(p), 'Off'), 'Off', 'Color by Digit turned coloring off')
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
-      assert.deepEqual(await p.locator(`${MAX_WIDTH_INPUT}, ${MAX_HEIGHT_INPUT}`).evaluateAll((boxes) => boxes.map((box) => box.value)), ['', ''], 'Auto Rules Resizer\'s dialog opens with no limits')
+      assert.deepEqual(await p.locator(`${MAX_WIDTH_INPUT}, ${MAX_HEIGHT_INPUT}`).evaluateAll((/** @type {HTMLInputElement[]} */ boxes) => boxes.map((box) => box.value)), ['', ''], 'Auto Rules Resizer\'s dialog opens with no limits')
       assert.deepEqual(errors, [])
     } finally {
       await context.close()

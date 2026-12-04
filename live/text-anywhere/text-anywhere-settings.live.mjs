@@ -144,7 +144,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       await pickTextAnywhere(p)
       await holdForPickers(p, `.tool-textanywhere ${KEYPAD} button[data-key="6"]`, 'left', 'visible')
       await read(p, (picker) => {
-        const input = document.querySelector(`${picker}[data-key="6"]`)
+        const input = /** @type {HTMLInputElement} */ (document.querySelector(`${picker}[data-key="6"]`))
         input.value = '#654321'
         input.dispatchEvent(new window.Event('input', { bubbles: true }))
       }, PICKER)

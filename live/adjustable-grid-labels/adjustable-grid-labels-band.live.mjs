@@ -202,7 +202,7 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     await closeDialogWith(p, 'Save', DIALOG)
     assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_frame').data), 'light')
     await clickCell(p, 4, 4)
-    const fills = await readUntil(() => p.evaluate(() => [...document.querySelectorAll('#adjustable-grid-labels rect.adjustable-grid-labels-band')].map((rect) => rect.style.fill)), (found) => found.length > 0)
+    const fills = await readUntil(() => p.evaluate(() => /** @type {SVGRectElement[]} */ ([...document.querySelectorAll('#adjustable-grid-labels rect.adjustable-grid-labels-band')]).map((rect) => rect.style.fill)), (found) => found.length > 0)
     assert.deepEqual([...new Set(fills)], ['rgb(169, 212, 245)'], 'every highlight square is the chosen color, opaque')
     await reloadWith(p, FILES)
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
