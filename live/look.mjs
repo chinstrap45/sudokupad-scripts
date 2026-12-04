@@ -39,6 +39,7 @@ const isPuzzleUrl = (text) => {
 const fail = (why) => { throw new Error(`${why}\n${USAGE}`) }
 
 // The command's options from `argv`; `scriptFiles` are the file names `--scripts` may name. Throws an Error that ends with USAGE.
+/** @param {string[]} argv @param {string[]} scriptFiles */
 export function parseArgs (argv, scriptFiles) {
   let given
   try {
@@ -86,10 +87,12 @@ const plantSettings = (settings, onErrors) => async (p, errors) => {
 }
 
 // What `look` hands `openWith`: the settings it plants, and the puzzle URL when one is given.
+/** @param {{ settings: string[][], url?: string }} options @param {(errors: string[]) => void} onErrors */
 export const openOptions = (options, onErrors) => ({ seed: plantSettings(options.settings, onErrors), url: options.url })
 
 // Replaying is `look`'s whole job when no URL is given, so it asks for LIVE_OFFLINE=1 and drops LIVE_REFRESH: the watch
 // sets LIVE_REFRESH=1 for every live file and a child inherits it, which `modeFor` reads as a contradiction (#1315).
+/** @param {NodeJS.ProcessEnv} env */
 export const useReplayEnv = (env) => {
   delete env.LIVE_REFRESH
   env.LIVE_OFFLINE = '1'

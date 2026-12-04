@@ -10,6 +10,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 // The end of an issue body a check files: the command and file that filed it, then the Blocked by section that drain and triage read
 // (a finding is never blocked by another ticket). One builder, so every filer's issues end alike.
+/** @param {string} command @param {string} file */
 export const issueTrailer = (command, file) => `Filed by \`${command}\` (\`${file}\`).\n\n## Blocked by\n\n- None — can start immediately.`
 
 // `mergeStderr` also captures stderr into the output (a crash before any verdict prints only there); `timeout` kills a child still running after that many ms.

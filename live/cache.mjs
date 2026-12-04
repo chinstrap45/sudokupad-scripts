@@ -27,6 +27,9 @@ import { dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { openSettingsDialog } from './settings.mjs'
 
+/** @typedef {{ route: (url: string | RegExp | ((url: URL) => boolean), handler: (route: import('playwright').Route) => unknown) => Promise<unknown>, routeFromHAR: (har: string, options?: { notFound?: 'abort' | 'fallback' }) => Promise<unknown> }} Routable the part of a page or a context that routes requests: both have it, and a test's stand-in has only it */
+/** @typedef {{ log: { version?: string, entries: Array<{ request: { method: string, url: string, postData?: { text?: string } }, response: { status: number, content: { encoding?: string, text?: string } } }> } }} Har a HAR recording, as far as this module reads one */
+
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000
 export const LOCK_STALE_MS = 10 * 60 * 1000
 const LOCK_WAIT_MS = 15 * 60 * 1000
@@ -47,6 +50,7 @@ const answerSolveCounter = (route) => route.fulfill({ status: 200, contentType: 
 const REPLAY_TEST_LIST = /^https:\/\/sudokupad\.app\/assets\/replaytest\.config\.json(\?|$)/
 const answerReplayTestList = (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"puzzleids":[]}' })
 // What the recorder and the replay both route, so a stub added to one is added to the other. A page that loads from the live site routes only these.
+/** @param {Routable} target */
 export const routeStubs = async (target) => {
   await target.route(TRACKERS, (r) => r.abort())
   await target.route(SOLVE_COUNTER, answerSolveCounter)
@@ -59,8 +63,10 @@ export const START = /Start Puzzle|Continue|Resume/i
 export const puzzleUrl = () => readFileSync(new URL('./puzzle-url.txt', import.meta.url), 'utf8').trim()
 
 // The cache folder Playwright and this harness both default to: `$XDG_CACHE_HOME`, else `~/.cache`.
+/** @param {Record<string, string | undefined>} env @param {string} home */
 export const cacheHome = (env, home) => env.XDG_CACHE_HOME || join(home, '.cache')
 
+/** @param {Record<string, string | undefined>} env @param {string} home */
 export const harPath = (env, home) => join(cacheHome(env, home), 'sudokupad-scripts', 'live', 'sudokupad.har')
 
 // `incomplete` is a recording that lacks a file a check needs (see `hasFabric`): it records at once, once per run,
@@ -87,6 +93,7 @@ export function modeFor ({ env, exists, mtimeMs, now, refreshedThisRun, versionC
 
 const VERSION = /\?v=(\d+(?:\.\d+)+)/
 
+/** @param {string} html @returns {string | null} */
 export const pageVersion = (html) => VERSION.exec(html)?.[1] ?? null
 
 const fetchPuzzlePage = async () => {
@@ -110,6 +117,7 @@ const recordedVersion = (file) => {
 
 // The version of the live puzzle page `fetchHtml` returns. Throws when the page cannot be fetched or names no
 // version, so the caller sees a failed read and not a guess.
+/** @param {() => Promise<string>} [fetchHtml] */
 export async function liveVersion (fetchHtml = fetchPuzzlePage) {
   const version = pageVersion(await fetchHtml())
   if (version === null) throw new Error('the live puzzle page names no version')
@@ -118,6 +126,7 @@ export async function liveVersion (fetchHtml = fetchPuzzlePage) {
 
 // 'same' or 'changed': the live version against the version in the recording's copy of the puzzle page. A
 // recording that names none or cannot be read counts as changed.
+/** @param {string} file @param {() => Promise<string>} [fetchHtml] */
 export async function checkVersion (file, fetchHtml = fetchPuzzlePage) {
   return recordedVersion(file) === await liveVersion(fetchHtml) ? 'same' : 'changed'
 }
@@ -125,6 +134,7 @@ export async function checkVersion (file, fetchHtml = fetchPuzzlePage) {
 // A fresh recording without what a replay must not hold: a request the recorder aborted (status -1), and a
 // second entry for one request. Of two entries for a request the one that kept its bytes (base64) wins, else
 // the later: the recorder logs a re-served font twice, once as the app was served and once as fetched.
+/** @param {Har} har @returns {Har} */
 export function cleanHar (har) {
   const byRequest = new Map()
   for (const e of har.log.entries.filter((x) => x.response.status > 0)) {
@@ -143,6 +153,7 @@ const FABRIC = /^https:\/\/sudokupad\.app\/fabric[^/?]*\.js(\?|$)/
 // What Test Markup builds once fabric.js has loaded.
 export const MARKUP_CANVAS = '.fabcan canvas'
 
+/** @param {Har} har */
 export const hasFabric = (har) => har.log.entries.some((e) => FABRIC.test(e.request.url))
 
 const writeAtomic = (file, text) => {
@@ -152,6 +163,7 @@ const writeAtomic = (file, text) => {
 
 // Cleans the fresh recording at `tmp` and writes it to `file`, but only when it holds fabric.js: a recording
 // without it is refused and `file` is left as it was, so the next run records again.
+/** @param {string} tmp @param {string} file */
 export function writeRecording (tmp, file) {
   const har = cleanHar(JSON.parse(readFileSync(tmp, 'utf8')))
   if (!hasFabric(har)) throw new Error('the recording lacks fabric.js, which Text Anywhere\'s live check needs; nothing was written')
@@ -259,6 +271,7 @@ function markedBy (marker, key) {
 // and rejects when it cannot tell; a rejection replays the recording and goes to `warn`. Two run markers name the
 // runner that did something a later test file of its run must not repeat: `<file>.refresh-run` that it recorded,
 // `<file>.check-failed-run` that its check failed, so the run makes one failed request and gives one warning.
+/** @param {{ env: Record<string, string | undefined>, home: string, ppid: number, record: (file: string) => Promise<void>, checkVersion: (file: string) => Promise<string>, warn: (message: string) => void }} options */
 export async function ensureRecording ({ env, home, ppid, record, checkVersion, warn }) {
   const file = harPath(env, home)
   const key = runnerKey(env, ppid)
@@ -310,6 +323,7 @@ let ready
 // match different URLs), then any sudokupad.app document rewritten to the
 // recorded puzzle's URL (one page document serves every path; the page keeps its own location), then the
 // recording, then the abort of whatever it lacks.
+/** @param {Routable} target */
 export async function routeSudokuPad (target) {
   ready ??= ensureRecording({ env: process.env, home: homedir(), ppid: process.ppid, record, checkVersion, warn: console.error })
   const file = await ready
@@ -327,6 +341,7 @@ export async function routeSudokuPad (target) {
 // Closes a context whose routes may still be in flight. A route callback that asks a closed page for something (Playwright's recording router reads the
 // request's headers) rejects with nobody waiting, which ends the process (#1429), so the routes are dropped first, their later errors ignored. Offline
 // before that: a request whose route is dropped would otherwise go out to the live site.
+/** @param {import('playwright').BrowserContext} context */
 export async function closeRouted (context) {
   try {
     await context.setOffline(true)

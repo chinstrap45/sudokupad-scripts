@@ -16,6 +16,7 @@ const TAIL_CHARS = 20000
 const fence = (text) => '```\n' + text.replace(/```/g, "'''") + '\n```'
 const tail = (output) => output.length > TAIL_CHARS ? '... (cut)\n' + output.slice(-TAIL_CHARS) : output
 
+/** @param {{ output: string | null, outcome: string, sha: string, runUrl: string, smokeOutcome?: string }} options */
 export function prVerdict ({ output, outcome, sha, runUrl, smokeOutcome = '' }) {
   const verdict = output ? parseFuzzOutput(output) : null
   const head = [COMMENT_MARKER, `The pull-request fuzz is red on \`${sha}\`. It is advisory: read it, it does not block the merge. Run: ${runUrl}`, '']

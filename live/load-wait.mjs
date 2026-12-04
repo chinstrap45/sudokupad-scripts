@@ -36,4 +36,5 @@ export const loadNote = ({ waitedMs, load, ranAnyway }) => {
     : `load wait: 1-minute load ${load.toFixed(1)} under ${LOAD_LIMIT}${waitedMs > 0 ? ` after ${minutes} min` : ''}`
 }
 
+/** @param {number} load */
 export const busyNote = (load) => `load wait: 1-minute load ${load.toFixed(1)} is not under ${LOAD_LIMIT}, waiting up to ${MAX_WAIT_MS / 60000} min`

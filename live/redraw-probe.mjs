@@ -1,14 +1,18 @@
 // A measurement tool, not a check: no live check imports it, and `live/**/*.live.mjs` skips it. It times each handler a script runs.
 // A handler is a MutationObserver, requestAnimationFrame or event listener callback registered from code carrying PROBE_TAG, so inject the script with `tagged(code)`.
 
+/** @typedef {{ handlerMs: Array<{ kind: string, ms: number }>, mutations: Array<{ type: string, added: number, removed: number, where: string }> }} ProbeRecording */
+
 export const PROBE_TAG = 'redraw-probe-script.js'
 
 // The script's code, named so a stack trace can tell its calls from SudokuPad's.
+/** @param {string} code */
 export const tagged = (code) => `${code}\n//# sourceURL=${PROBE_TAG}`
 
 // Runs before the page's own scripts. Records into `window.__probe`: `handlerMs` (one entry per timed handler call),
 // `mutations` (one entry per record of a native observer on the page: type, added, removed, and the target's tag and its
 // closest ancestor with an id).
+/** @param {string} tag */
 export const PROBE_INIT = (tag) => {
   const probe = { handlerMs: [], mutations: [], on: false }
   window.__probe = probe
@@ -48,6 +52,7 @@ export const PROBE_INIT = (tag) => {
 }
 
 // Starts a fresh recording after two animation frames, so mutations already queued are not counted.
+/** @param {import('playwright').Page} page */
 export const startProbe = (page) => page.evaluate(async () => {
   await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
   window.__probe.handlerMs.length = 0
@@ -56,18 +61,22 @@ export const startProbe = (page) => page.evaluate(async () => {
 })
 
 // Stops recording, after two frames so a handler queued by the last event has run, and returns what was recorded.
+/** @param {import('playwright').Page} page */
 export const stopProbe = (page) => page.evaluate(async () => {
   await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
   window.__probe.on = false
   return { handlerMs: window.__probe.handlerMs.slice(), mutations: window.__probe.mutations.slice() }
 })
 
+/** @param {number[]} list */
 export const sum = (list) => list.reduce((a, b) => a + b, 0)
 const percentile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0
+/** @param {number} n */
 export const round = (n) => Math.round(n * 1000) / 1000
 
 // One summary row for a recording over `events` events: handler calls and time, the worst call, and the nodes added and
 // removed in total and under each region (`where` ends in `in #<id>`).
+/** @param {ProbeRecording} recording @param {number} events */
 export function summarize ({ handlerMs, mutations }, events) {
   const byKind = {}
   for (const { kind, ms } of handlerMs) (byKind[kind] ||= []).push(ms)
@@ -92,5 +101,7 @@ export function summarize ({ handlerMs, mutations }, events) {
   }
 }
 
+/** @param {ProbeRecording[]} recordings */
 export const combine = (recordings) => ({ handlerMs: recordings.flatMap((r) => r.handlerMs), mutations: recordings.flatMap((r) => r.mutations) })
+/** @param {ProbeRecording[]} recordings */
 export const worstEventMs = (recordings) => round(Math.max(...recordings.map((r) => sum(r.handlerMs.map((h) => h.ms)))))

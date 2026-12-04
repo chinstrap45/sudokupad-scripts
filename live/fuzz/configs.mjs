@@ -20,6 +20,7 @@ export const CONFIGS = {
 
 export const DEFAULT_CONFIG = 'current'
 
+/** @param {string} name */
 export function configOptions (name) {
   const options = CONFIGS[name]
   if (!options) throw new Error(`no configuration "${name}"; known: ${Object.keys(CONFIGS).join(', ')}`)
@@ -27,6 +28,7 @@ export function configOptions (name) {
 }
 
 // The configurations a run names, each a known one and named once: a repeat would put its runs twice into one column of the table.
+/** @param {string[]} names */
 export function configNames (names) {
   names.forEach(configOptions)
   const repeated = names.find((name, i) => names.indexOf(name) !== i)

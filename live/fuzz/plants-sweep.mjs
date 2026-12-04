@@ -1,5 +1,6 @@
 // The planted-bug sweep (#727): every plant on every seed under every configuration, each hunt for a fixed budget, each catch replayed from its own path. Not a check itself.
 
+/** @type {(range: { base: number, count: number }) => number[]} */
 export const seedList = ({ base, count }) => Array.from({ length: count }, (_, i) => base + i)
 
 const round1 = (ms) => Math.round(ms / 100) / 10

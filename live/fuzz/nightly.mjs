@@ -21,6 +21,7 @@ const TRAILER = issueTrailer('npm run fuzz:nightly', 'live/fuzz/nightly.mjs')
 
 // A short, stable name for what failed, from the error the fuzz prints (engine.mjs): the broken rules' names, the locator in the call log of a Playwright timeout
 // (a plain `locator('#id')` is named by its selector, a chain by its whole expression), or the first crash signal or error line with its numbers folded, so the same failure on another seed or step has the same title.
+/** @param {string} error */
 export function failureTitle (error) {
   const rules = /^rules? broken after (?:".*?"|the last action): (.*)$/s.exec(error)
   if (rules) {
@@ -66,6 +67,7 @@ function fuzzIssue (f, { runUrl } = {}) {
 }
 
 // The fixed title is the dedupe key, as in the watch's.
+/** @type {(why: string) => { title: string, once: true, body: string }} */
 export const didNotRunIssue = (why) => ({
   title: 'Fuzz did not run: the nightly fuzz could not be checked',
   once: true,
@@ -80,6 +82,7 @@ export const didNotRunIssue = (why) => ({
 
 // The never-run lists the hunts print after their verdicts (`neverRunReport` of coverage.mjs), as one list in the same format: a function is never-run only if no hunt ran it. A hunt that printed no list
 // (killed for hanging) says nothing. A function inside a never-run one is not listed by a hunt (V8 never compiles it), so a function a hunt left out is counted as run: the merged count is a floor, as each hunt's.
+/** @param {string[]} outputs */
 export function mergeNeverRun (outputs) {
   const hunts = outputs.map(parseNeverRun)
     .filter((scripts) => Object.keys(scripts).length > 0)
@@ -93,6 +96,7 @@ export function mergeNeverRun (outputs) {
 
 // The number of hunts: `FUZZ_HUNTS` when set (the workflow's `hunts` input passes it, blank when not given), else `NIGHTLY_HUNTS`. A value that is not a whole number of 1 or more stops the run, never a quiet other count: a measurement
 // with a typo would be recorded as the wrong count, and 0 or -1 would run no hunt and pass.
+/** @param {Record<string, string | undefined>} [env] */
 export function huntCount (env = process.env) {
   const raw = env.FUZZ_HUNTS
   if (raw === undefined || raw === '') return NIGHTLY_HUNTS
@@ -156,6 +160,7 @@ export const NIGHTLY_CONFIG = 'busy-start'
 export const NIGHTLY_HUNTS = 4
 
 // Each run is told its seed in the log, since a run killed for hanging prints none.
+/** @param {number} seed @param {{ minutes: number, timeoutMs: number }} limits @param {typeof run} [runner] */
 export function fuzzProcess (seed, { minutes, timeoutMs }, runner = run) {
   console.error(`fuzz:nightly: seed ${seed} for ${minutes} minutes`)
   return runner('node', ['live/fuzz/run.mjs', '--seed', String(seed), '--minutes', String(minutes), '--config', NIGHTLY_CONFIG, '--coverage'], { mergeStderr: true, timeout: timeoutMs })

@@ -25,12 +25,14 @@ const sorted = (files) => [...new Set(files)].sort()
 
 // Every relative path written as a string, and every bare `*.user.js` name (a suite that injects another script loads it from the repo root by that name).
 // A template with `${` is not one: its path is not known.
+/** @param {string} source */
 export const referencesOf = (source) => [...source.matchAll(/['"`](\.{1,2}\/[^'"`\s$]+|[\w-]+\.user\.js)['"`]/g)].map((m) => m[1])
 
 // A new `*.live.mjs` is found by being here, so a new suite needs no edit.
 export const liveFilesIn = () => sorted(/** @type {string[]} */ (readdirSync(`${ROOT}live`, { recursive: true })).filter((f) => f.endsWith('.live.mjs')).map((f) => `live/${f}`))
 
 // Only "no such file" is absent. A read that fails any other way (no permission, too many open files) throws: a reference dropped for it would narrow the selection with nothing said.
+/** @param {{ code?: string }} e */
 export const isAbsent = (e) => ['ENOENT', 'ENOTDIR', 'EISDIR'].includes(e.code)
 const readOrNull = (path) => {
   try { return readFileSync(`${ROOT}${path}`, 'utf8') } catch (e) {
@@ -41,6 +43,7 @@ const readOrNull = (path) => {
 
 // What each live file reaches: itself, the repo files it names by a relative path, and what those files name in turn. Only `.js` and `.mjs` files are read
 // further: a `*.user.js` is a leaf (its strings are the script's, not the test's), and so is any other file.
+/** @param {string[]} liveFiles @param {(path: string) => string | null} [read] @returns {Map<string, Set<string>>} */
 export function reachOf (liveFiles, read = readOrNull) {
   const reach = new Map()
   for (const root of liveFiles) {
@@ -80,6 +83,7 @@ const functionNameOf = (chunk) => { const m = FUNCTION_DEFINITION.exec(chunk); r
 const mentions = (chunk, name) => new RegExp(`(?<![\\w.])${name}\\b(?!\\.map\\b|\\.includes\\b)`).test(chunk)
 const calls = (chunk, name) => new RegExp(`(?<![\\w.])(?<!function )${name}\\s*\\(`).test(chunk)
 
+/** @param {string[]} liveFiles @param {Map<string, Set<string>>} reach @param {(path: string) => string | null} [read] @returns {Set<string>} */
 export function installersOf (liveFiles, reach, read = readOrNull) {
   const files = new Map()
   for (const file of new Set(liveFiles.flatMap((root) => [...reach.get(root)]))) {
@@ -118,6 +122,7 @@ export function installersOf (liveFiles, reach, read = readOrNull) {
 }
 
 // `scripts`: the root `*.user.js` of the scripts that run on SudokuPad (`scriptFiles()` of `script-registry.js`).
+/** @param {{ changed: string[], liveFiles: string[], reach: Map<string, Set<string>>, scripts: string[], installers?: Set<string> }} selection */
 export function selectLiveFiles ({ changed, liveFiles, reach, scripts, installers = new Set() }) {
   const picked = new Set()
   let widenedBy = null
@@ -157,6 +162,7 @@ const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', ma
 
 // What a worker has changed: committed since `ref`, edited, and untracked. `--no-renames` names a rename's old path too. Throws when git cannot answer (a ref that
 // does not exist): an empty list would read as "nothing changed".
+/** @param {string} ref @param {string} [cwd] */
 export function changedPaths (ref, cwd = ROOT) {
   return sorted([
     ...git(cwd, ['diff', '--name-only', '--no-renames', `${ref}...HEAD`]),
@@ -165,6 +171,7 @@ export function changedPaths (ref, cwd = ROOT) {
   ])
 }
 
+/** @param {{ changed: string[] }} change */
 export function plan ({ changed }) {
   const liveFiles = liveFilesIn()
   const { scriptFiles } = createRequire(import.meta.url)('../script-registry.js')
