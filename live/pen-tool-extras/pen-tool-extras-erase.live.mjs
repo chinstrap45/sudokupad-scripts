@@ -82,7 +82,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     window.__pressLog = []
     if (!window.__pressLogged) {
       window.__pressLogged = true
-      for (const type of ['pointerdown', 'mousedown']) window.addEventListener(type, (e) => window.__pressLog.push([type, e.button, e.defaultPrevented]))
+      for (const type of ['pointerdown', 'mousedown']) window.addEventListener(type, (/** @type {MouseEvent} */ e) => window.__pressLog.push([type, e.button, e.defaultPrevented]))
     }
   })
 
@@ -304,7 +304,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await undoAll(p)
     await read(() => {
       window.__rightLog = []
-      for (const type of ['pointerdown', 'mousedown', 'contextmenu']) window.addEventListener(type, (e) => window.__rightLog.push([type, e.button, e.defaultPrevented]))
+      for (const type of ['pointerdown', 'mousedown', 'contextmenu']) window.addEventListener(type, (/** @type {MouseEvent} */ e) => window.__rightLog.push([type, e.button, e.defaultPrevented]))
     })
     const log = () => read(() => { const out = window.__rightLog; window.__rightLog = []; return out })
     // Reads until a menu event shows, since Linux raises it on the press and Windows on the release.
@@ -351,7 +351,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await undoAll(p)
     await read(() => {
       window.__presses = []
-      for (const type of ['pointerdown', 'mousedown', 'auxclick']) window.addEventListener(type, (e) => window.__presses.push([type, e.button, e.defaultPrevented]))
+      for (const type of ['pointerdown', 'mousedown', 'auxclick']) window.addEventListener(type, (/** @type {MouseEvent} */ e) => window.__presses.push([type, e.button, e.defaultPrevented]))
     })
     const presses = () => read(() => { const out = window.__presses; window.__presses = []; return out })
     const stock = [['pointerdown', 1, false], ['mousedown', 1, false], ['auxclick', 1, false]]

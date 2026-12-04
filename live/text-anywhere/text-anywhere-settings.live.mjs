@@ -32,7 +32,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  it('the Experimental settings entry opens it, with the version from the script header beside the heading', async () => {
+  it('the settings entry opens it, with the version from the script header beside the heading', async () => {
     await openScriptDialog(p, 'Text Anywhere', EDITOR)
     assert.equal((await p.locator('.dialog b').first().textContent()).trim(), 'Text Anywhere')
     assert.equal((await p.locator('.dialog small').textContent()).trim(), `v${headerVersion(script)} by ChinStrap`)
@@ -144,7 +144,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
       await pickTextAnywhere(p)
       await holdForPickers(p, `.tool-textanywhere ${KEYPAD} button[data-key="6"]`, 'left', 'visible')
       await read(p, (picker) => {
-        const input = document.querySelector(`${picker}[data-key="6"]`)
+        const input = /** @type {HTMLInputElement} */ (document.querySelector(`${picker}[data-key="6"]`))
         input.value = '#654321'
         input.dispatchEvent(new window.Event('input', { bubbles: true }))
       }, PICKER)

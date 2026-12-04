@@ -76,7 +76,7 @@ describe('on a puzzle scaled down to fit, with Large Puzzle UI on', { concurrenc
   it('a right click with no movement still reaches the page as a mousedown and a mouseup', async () => {
     await p.evaluate(() => {
       window.__rightPresses = []
-      for (const type of ['mousedown', 'mouseup']) window.addEventListener(type, (event) => { if (event.button === 2) window.__rightPresses.push(type) }, true)
+      for (const type of ['mousedown', 'mouseup']) window.addEventListener(type, (/** @type {MouseEvent} */ event) => { if (event.button === 2) window.__rightPresses.push(type) }, true)
     })
     const [x, y] = await boardMiddle(p)
     await p.mouse.click(x, y, { button: 'right' })

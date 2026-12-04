@@ -19,7 +19,7 @@ describe('Text Anywhere\'s panel while a note is open', { concurrency: false }, 
 
   const read = (fn, arg) => p.evaluate(fn, arg)
   const key = (n) => `.controls-input button[data-key="${n}"]`
-  const currentKeys = () => read(() => [...document.querySelectorAll('.controls-input button.digit.current')].map((b) => Number(b.dataset.key)))
+  const currentKeys = () => read(() => [...document.querySelectorAll('.controls-input button.digit.current')].map((b) => Number(/** @type {HTMLElement} */ (b).dataset.key)))
   const stored = (name) => savedValue(p, name)
   const size = () => valueOf(p, SIZE_SLIDER)
   const boxColor = () => p.locator(TEXT_BOX).evaluate((e) => window.getComputedStyle(e).color)
@@ -134,7 +134,7 @@ describe('Text Anywhere\'s panel while a brand-new note is open', { concurrency:
 
   const read = (fn, arg) => p.evaluate(fn, arg)
   const key = (n) => `.controls-input button[data-key="${n}"]`
-  const currentKeys = () => read(() => [...document.querySelectorAll('.controls-input button.digit.current')].map((b) => Number(b.dataset.key)))
+  const currentKeys = () => read(() => [...document.querySelectorAll('.controls-input button.digit.current')].map((b) => Number(/** @type {HTMLElement} */ (b).dataset.key)))
   const stored = (name) => savedValue(p, name)
   const size = () => valueOf(p, SIZE_SLIDER)
   const openNew = async () => {

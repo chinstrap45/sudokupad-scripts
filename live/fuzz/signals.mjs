@@ -3,6 +3,7 @@
 
 // The crash signals in a snapshot `{ errors, notices }`: `errors` are what the page collected (uncaught page errors, `console.error`
 // lines and skip lines, `live/page.mjs`), `notices` the text of every row of the notice bar. One readable line each; none means no crash.
+/** @param {{ errors: string[], notices: string[] }} snapshot */
 export function crashSignals ({ errors, notices }) {
   return [
     ...errors.map((e) => `page error or console error: ${e}`),
@@ -12,6 +13,7 @@ export function crashSignals ({ errors, notices }) {
 
 // The newest `limit` records of the shared error log (the JSON the scripts' guard keeps in localStorage, lib/sudokupad.js), one line each,
 // newest first. Raw text that is not the log's JSON is returned as it is, so a corrupt log still shows.
+/** @param {string | null | undefined} raw @param {number} [limit] */
 export function newestErrorRecords (raw, limit = 5) {
   if (raw == null) return []
   let records

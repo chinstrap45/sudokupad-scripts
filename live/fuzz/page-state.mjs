@@ -36,10 +36,10 @@ const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, pro
   const noteLooksOf = () => {
     const background = document.querySelector(noteBackground)
     if (!background) throw new Error("Text Anywhere's tool is current with no note selected or open, but its Background button is not on the page")
-    return { color: [...document.querySelectorAll(`${keypad} button.digit.current`)].map((b) => b.dataset.key).join(), background: background.getAttribute('aria-pressed') }
+    return { color: [...document.querySelectorAll(`${keypad} button.digit.current`)].map((/** @type {HTMLElement} */ b) => b.dataset.key).join(), background: background.getAttribute('aria-pressed') }
   }
   const strokeOf = (names) => `pen-${names[0]} pencolor-${names.slice(1)}`
-  const rules = document.querySelector('.puzzle-rules')
+  const rules = /** @type {HTMLElement | null} */ (document.querySelector('.puzzle-rules'))
   const controls = document.querySelector('.controls-main')
   // A puzzle with no rules text shows no pane; a puzzle with rules text that shows none is a crash.
   if (expectRules && (!rules || rules.offsetWidth === 0)) throw new Error('the rules pane is not shown, though this fuzz page has rules')
@@ -102,6 +102,7 @@ const withExpectedFills = (p, boxedNotes, boxColor, board) => p.evaluate(([notes
 }), [boxedNotes, boxedNotes.map(({ color, middle }) => boxFill(boxColor, color, noteBackdrop(middle, board)))])
 
 // `expectRules` says whether the puzzle has rules text. A puzzle that does must show the pane (or the read throws); the snapshot's `rulesPane` is null when no pane is shown.
+/** @param {import('playwright').Page} p @param {{ expectRules: boolean }} options */
 export async function readPageState (p, { expectRules }) {
   const args = { colorByDigitButton: COLOR_BY_DIGIT_BUTTON, texts: TEXTS, seenTexts: SEEN_TEXTS, boxedTexts: TEXT_BGS, boxKey: BOX_KEY, profilesKey: PROFILES_KEY, sizingKeyPrefix: SIZING_KEY_PREFIX, expectRules, penToolName: PEN_TOOL, noteToolName: NOTE_TOOL, noteBackground: BACKGROUND_BUTTON, noteBusy: NOTE_BUSY, keypad: KEYPAD }
   let dom = await p.evaluate(readDom, args)

@@ -14,8 +14,8 @@ describe('crashSignals', () => {
   })
 
   it('a snapshot missing a field is refused, not read as clean', () => {
-    assert.throws(() => crashSignals({ errors: [] }), TypeError)
-    assert.throws(() => crashSignals({ notices: [] }), TypeError)
+    assert.throws(() => crashSignals(/** @type {Parameters<typeof crashSignals>[0]} */ ({ errors: [] })), TypeError)
+    assert.throws(() => crashSignals(/** @type {Parameters<typeof crashSignals>[0]} */ ({ notices: [] })), TypeError)
   })
 
   it('the notice bar counts, with the script\'s own words', () => {

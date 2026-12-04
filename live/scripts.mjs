@@ -9,6 +9,7 @@ import { settle } from './settle.mjs'
 export const BLACK = 'rgb(0, 0, 0)'
 export const DIGITS = '1234567890'
 export const LETTER_MODE_KEY = 'ToolLetter_letterMode'
+/** @param {import('playwright').Page} p */
 export const numberPadText = (p) => p.evaluate(() => [...document.querySelectorAll('.controls-buttons .digit')].map((d) => d.textContent).join(''))
 // Each script's element ids the live suites use, named once here and set on its record in SCRIPTS (`button`, `style`, `dialog.editor`):
 // a shared module imports no script's fixtures, so the fixtures and suites import them from here.
@@ -33,7 +34,9 @@ export const GRID_LABELS_MENU = '#adjustable-grid-labels-menu'
 export const SUDOKUPAD_LABELS = '#labels-rowcol'
 // Color by Digit's aria-label, `Color by Digit: ` and then the mode's word, and the mode read back off the label.
 const LABEL_PREFIX = 'Color by Digit: '
+/** @param {string} mode */
 export const modeLabel = (mode) => `${LABEL_PREFIX}${mode}`
+/** @param {import('playwright').Page} p */
 export const labelOn = async (p) => {
   const label = await p.locator(COLOR_BY_DIGIT_BUTTON).getAttribute('aria-label')
   return label?.startsWith(LABEL_PREFIX) ? label.slice(LABEL_PREFIX.length) : label
@@ -45,6 +48,7 @@ const settingsEntry = async (p, text) => {
   await menu.locator('button, [role=button]').filter({ hasText: text }).first().waitFor({ state: 'visible' })
 }
 
+/** @param {string} key @param {string[]} digits */
 export const group = (key, digits) => ({ key, digits })
 export const ODD_EVEN = [group('1', ['1', '3', '5', '7', '9']), group('2', ['0', '2', '4', '6', '8'])]
 
@@ -54,6 +58,7 @@ export const COLOR_BY_DIGIT_MODE_STORAGE_KEY = `svencodes_${COLOR_BY_DIGIT_MODE_
 export const COLOR_BY_DIGIT_CELL_MODE = { on: true, cell: true, digit: false }
 // Color by Digit starts off on a fresh install (#1465), so a run that is about every script at work saves Cell mode before the page loads, and only
 // while no mode is saved, so a reload keeps the run's own.
+/** @param {import('playwright').Page} p */
 export const seedColorByDigitCellMode = (p) => p.addInitScript(([key, value]) => {
   if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value)
 }, [COLOR_BY_DIGIT_MODE_STORAGE_KEY, JSON.stringify(COLOR_BY_DIGIT_CELL_MODE)])
@@ -199,10 +204,13 @@ export const SCRIPTS = [
 ]
 
 // A script's record in SCRIPTS, by file name.
+/** @param {string} file */
 export const scriptRecord = (file) => SCRIPTS.find((script) => script.file === file)
 
 // Pen Tool Extras' settings dialog, opened the way a user finds it and closed by one of its buttons.
+/** @param {import('playwright').Page} p */
 export const openExtrasEditor = (p) => openScriptDialog(p, 'Pen Tool Extras', EXTRAS_EDITOR)
+/** @param {import('playwright').Page} p @param {string} text */
 export const closeExtrasEditorWith = (p, text) => closeDialogWith(p, text, EXTRAS_EDITOR)
 
 // The scripts with a settings dialog, one flat record each, in the order SCRIPTS lists them; `open` opens the dialog the way a user finds it.
@@ -213,6 +221,7 @@ export const SETTINGS_SCRIPTS = SCRIPTS.filter((script) => script.dialog).map(({
   open: (p) => openScriptDialog(p, name, dialog.editor)
 }))
 
+/** @param {string} file */
 export const settingsScript = (file) => SETTINGS_SCRIPTS.find((script) => script.file === file)
 
 export const COLOR_BY_DIGIT_DIALOG = settingsScript('color-by-digit.user.js')

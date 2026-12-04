@@ -1,13 +1,16 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
+import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
 import { guardIds } from '../script-registry.js'
 import { settle } from './settle.mjs'
 
 export { START }
 
 export const PUZZLE_URL = puzzleUrl()
+
+/** @typedef {import('playwright').Page} Page */
+/** @typedef {import('playwright').BrowserContext} BrowserContext */
 
 // The key the scripts' guard keeps the shared error log under, read from the shared module so a test cannot drift from it.
 export const ERROR_LOG_KEY = /const ERROR_LOG_KEY = '([^']+)'/.exec(readFileSync(new URL('../lib/sudokupad.js', import.meta.url), 'utf8'))[1]
@@ -18,6 +21,7 @@ export const MODES = ['document-idle', 'before-start', 'after-start']
 export const VIEWPORT = { width: 1200, height: 900 }
 
 // The picture options: live/README.md § The picture options.
+/** @type {{ viewport: typeof VIEWPORT, deviceScaleFactor: number, colorScheme: 'light' }} */
 export const PICTURE_CONTEXT = { viewport: VIEWPORT, deviceScaleFactor: 1, colorScheme: 'light' }
 export const PICTURE_SETTINGS = { hidesvenpeek: true }
 const FRAMEWORK_MS = 30000
@@ -31,6 +35,7 @@ const isSkipLine = (text) => SKIP_LINE.test(text)
 // Collects into `errors` every skip line a script logs, of any console type, so a test that asserts `errors`
 // is empty fails when a script lost a feature. A line an `expectedSkips` pattern matches is the suite's own: it
 // planted that break on purpose and checks the line itself.
+/** @type {(page: Page, errors: string[], expectedSkips?: RegExp[]) => void} */
 export const collectSkipLines = (page, errors, expectedSkips = []) => {
   page.on('console', (m) => {
     const text = m.text()
@@ -40,12 +45,14 @@ export const collectSkipLines = (page, errors, expectedSkips = []) => {
 
 // Collects into `warned` the text of every console warning the page logs that `pattern` matches (every warning, with no pattern). The one warning capture of the
 // live suites: a suite that checks a script warned, or warned once, reads `warned`.
+/** @type {(page: Page, warned: string[], pattern?: RegExp) => void} */
 export const collectWarnings = (page, warned, pattern = /(?:)/) => {
   page.on('console', (m) => { if (m.type() === 'warning' && pattern.test(m.text())) warned.push(m.text()) })
 }
 
 // Collects into `errors` every uncaught page error as its stack (which starts with the name and message), so a suite that
 // asserts `errors` is empty prints where the error came from when it fails.
+/** @type {(page: Page, errors: string[]) => void} */
 export const collectPageErrors = (page, errors) => {
   page.on('pageerror', (e) => errors.push(e?.stack || String(e)))
 }
@@ -53,6 +60,7 @@ export const collectPageErrors = (page, errors) => {
 // Plants PICTURE_SETTINGS (peeking Sven off) on every later page of `target` (a page or a context): it merges them into the settings blob
 // SudokuPad itself saves (`Framework.setData('settings')`, the `svencodes_settings` key), before the page's scripts run, so they are
 // there on a load, a reload and a second page, as they are after a user ticks them. Every other setting is what the context already holds: the defaults of a fresh one (live/README.md § The picture options).
+/** @param {Page | BrowserContext} target */
 export const plantPictureSettings = (target) => target.addInitScript((picture) => {
   if (window.location.hostname !== 'sudokupad.app') return
   let settings = {}
@@ -66,11 +74,12 @@ const QUIET_MS = 5000
 // Quiets a page for a picture: nothing selected, no focus, the mouse off every control (so nothing is hovered and no tooltip shows),
 // and every running animation and transition finished. Unless `keepDialog`, a dialog is closed with Escape and one that survives it throws;
 // with it the dialog stays, for a picture of the dialog itself.
+/** @param {Page} p @param {{ keepDialog?: boolean }} [options] */
 export async function readyForPicture (p, { keepDialog = false } = {}) {
   if (!keepDialog) await p.keyboard.press('Escape')
   await p.evaluate(() => {
     Framework.app.deselect()
-    document.activeElement?.blur?.()
+    ;/** @type {HTMLElement | null} */ (document.activeElement)?.blur?.()
   })
   await p.mouse.move(0, 0)
   await p.waitForFunction(() => Promise.all(document.getAnimations()
@@ -80,12 +89,17 @@ export async function readyForPicture (p, { keepDialog = false } = {}) {
 }
 
 // The picture of `p`, or of the first element `selector` matches, written to `path`, once the page is quiet (`readyForPicture`, which `keepDialog` passes on).
+/** @param {Page} p @param {{ path: string, selector?: string, keepDialog?: boolean }} options */
 export async function pictureOf (p, { path, selector, keepDialog }) {
   await readyForPicture(p, { keepDialog })
   await (selector === undefined ? p : p.locator(selector).first()).screenshot({ path, animations: 'disabled', caret: 'hide' })
 }
 
 // A `url` loads that puzzle from sudokupad.app itself, so only the trackers and the solve counter are stubbed and no recording is served.
+/**
+ * @param {BrowserContext} context
+ * @param {{ expectedSkips?: RegExp[], url?: string }} [options]
+ */
 export async function newPage (context, { expectedSkips, url } = {}) {
   const errors = []
   const p = await context.newPage()
@@ -98,6 +112,7 @@ export async function newPage (context, { expectedSkips, url } = {}) {
 
 // Collects into `errors` the page's `console.error` lines, leaving out a resource that failed to load, which a
 // replay's aborted trackers print, and a skip line, which `newPage` collects whatever its console type. Fits a `seed` as it is.
+/** @type {(page: Page, errors: string[]) => void} */
 export const captureConsoleErrors = (page, errors) => {
   page.on('console', (m) => {
     const text = m.text()
@@ -105,23 +120,36 @@ export const captureConsoleErrors = (page, errors) => {
   })
 }
 
+/** @type {(p: Page, url?: string) => Promise<unknown>} */
 export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'load', timeout: LOAD_MS })
 
 // Opens a context (the picture options, 1200x900 unless `contextOptions` say otherwise) with one page on the puzzle, served from the
 // recording, and no script. `seed(p, errors)` runs before the page loads, for init scripts and listeners that must see the load.
 // `expectedSkips` (patterns) declares the skip lines a suite plants on purpose; any other skip line lands in `errors`.
+/**
+ * @param {import('playwright').Browser} browser
+ * @param {{ contextOptions?: import('playwright').BrowserContextOptions, seed?: (p: Page, errors: string[]) => unknown, expectedSkips?: RegExp[] }} [options]
+ */
 export async function openPage (browser, { contextOptions = {}, seed, expectedSkips } = {}) {
   const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
-  const { p, errors } = await newPage(context, { expectedSkips })
-  if (seed) await seed(p, errors)
-  await gotoPuzzle(p)
-  return { context, p, errors }
+  try {
+    const { p, errors } = await newPage(context, { expectedSkips })
+    if (seed) await seed(p, errors)
+    await gotoPuzzle(p)
+    return { context, p, errors }
+  } catch (error) {
+    // The caller never gets this context, so nothing else would close it.
+    await closeRouted(context)
+    throw error
+  }
 }
 
+/** @param {Page} p */
 const waitForFramework = (p) => p.waitForFunction(() => typeof Framework !== 'undefined' && Framework.app && Framework.app.puzzle && Framework.app.puzzle.cells && Framework.app.puzzle.cells.length, null, { timeout: FRAMEWORK_MS })
 
 // Waits for the puzzle, clicks Start Puzzle once it shows and returns once the controls exist. `beforeStart()`
 // runs while the button still shows.
+/** @param {Page} p @param {{ beforeStart?: () => unknown }} [options] */
 export async function startPuzzle (p, { beforeStart } = {}) {
   await waitForFramework(p)
   const start = p.getByRole('button', { name: START }).first()
@@ -134,13 +162,16 @@ export async function startPuzzle (p, { beforeStart } = {}) {
 
 // The scale of a computed `transform` (a `matrix(s, 0, 0, s, 0, 0)` or `none`): pen-tool-extras grows edge and corner marks
 // by a CSS scale, so a mark's width on screen is its stroke width times this.
+/** @type {(transform: string) => number} */
 export const scaleOf = (transform) => transform === 'none' ? 1 : parseFloat(/matrix\(([\d.]+)/.exec(transform)[1])
 
+/** @param {Page} page @param {string} selector */
 const scaleNow = async (page, selector) => scaleOf(await page.evaluate((s) => window.getComputedStyle(document.querySelector(s)).transform, selector))
 
 // How long a held button gets to show its press before the read gives up: far inside the 1000 ms hold that opens edit mode on a color button.
 const PRESS_READ_MS = 500
 
+/** @param {Page} page @param {string} selector @param {number} expected */
 async function scaleWhilePressed (page, selector, expected) {
   const box = await page.locator(selector).boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -163,6 +194,7 @@ async function scaleWhilePressed (page, selector, expected) {
 }
 
 // The panel button's press state: held, it is at `expected` (0.97, or 1 under reduced motion), and let go it is full size again.
+/** @param {Page} page @param {string} selector @param {number} expected */
 export async function assertPressState (page, selector, expected) {
   assert.equal(await scaleWhilePressed(page, selector, expected), expected, `${selector} held`)
   assert.equal(await settle(() => scaleNow(page, selector), 1), 1, `${selector} let go`)
@@ -170,4 +202,5 @@ export async function assertPressState (page, selector, expected) {
 
 // Empties the puzzle's replay and undo stack. Every earlier check in a file grows the replay, and `loadReplay` plays one back
 // at about 13 ms an action, so a check that loads a replay restarts first and holds only its own actions.
+/** @param {Page} page */
 export const restartPuzzle = (page) => page.evaluate(() => Framework.app.restartPuzzle())

@@ -13,6 +13,10 @@ const holds = ({ x, y, width, height }, [px, py]) => px >= x && px < x + width &
 
 // A page of `elements`, the later ones on top: `{ names, x, y, width, height }`, `names` the selectors that find it, `hidden` for one that is laid out but not shown, `gone` for one that is not laid out.
 // `on(event, page)` runs after every mouse event, so a test moves, shows or covers an element when the pointer comes. `events` is every mouse event, and `waits` every wait for a target to show.
+/**
+ * @param {any[]} elements
+ * @param {(event: string, page: any) => unknown} [on]
+ */
 function fakePage (elements, on = () => {}) {
   const events = []
   const waits = []
@@ -222,6 +226,7 @@ describe('visiblePoint', () => {
 
 // The rules pane, whose corner and font button show only while the pointer is over the pane or one of them.
 const PANE = box('#pane', 700, 100, 400, 300)
+/** @type {(over?: any[], on?: (event: string, page: any) => unknown) => any} */
 const rulesPage = (over = [], on = () => {}) => {
   const controls = [box('#corner', 690, 390, 20, 20, { hidden: true }), box('#bigger', 1040, 80, 30, 20, { hidden: true })]
   const page = fakePage([{ ...PANE }, ...controls, ...over], (event, p) => {

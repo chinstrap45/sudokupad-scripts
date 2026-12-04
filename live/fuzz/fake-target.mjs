@@ -1,5 +1,6 @@
 // A fake page for the fuzz's unit tests. Not a check itself.
 // A snapshot `page` (shape in `rules.mjs`) in which every rule holds: a board with nothing on it, a dark page, rules that fit and a number pad of digits.
+/** @type {(overrides?: Record<string, unknown>) => Record<string, any>} */
 export const quietPage = (overrides = {}) => ({
   undoDepth: 3,
   cells: ['', '', ''],
@@ -25,6 +26,7 @@ const RACE_MS = 10
 // white when the window blurs, which breaks the Dark Page rule; `whitenOnWait` makes it so only after the next wait; `lettersOnTab` turns the number pad to letters on Tab, which breaks the Tab rule, and `lettersOnBlur` does it on a blur, which breaks no rule; `lettersOnRedo` does it on a redo, which breaks only the rule that a redo after an undo restores the page (the fake's undo stack is a count: undo takes one off, redo puts one back).
 // The fake keeps a virtual clock that only `wait` moves: `raceOnFastTabs` throws a page error (landing after the next wait) when a Tab comes under 10 ms of virtual time after another, the
 // bug that shows only when two inputs land close together; `whiteForWaits` turns the page white on a blur for that many waits of more than 0 ms, a page that has not settled yet; `errorAtClicks` throws a page error when the list's clicks reach that many, a bug that wants a busy board.
+/** @param {{ plantEscapeError?: boolean | string, withNote?: boolean, whitenOnBlur?: boolean, whitenOnWait?: boolean, lettersOnTab?: boolean, lettersOnBlur?: boolean, lettersOnRedo?: boolean, raceOnFastTabs?: boolean, whiteForWaits?: number, errorAtClicks?: number }} [options] */
 export function fakeTargets ({ plantEscapeError = false, withNote = true, whitenOnBlur = false, whitenOnWait = false, lettersOnTab = false, lettersOnBlur = false, lettersOnRedo = false, raceOnFastTabs = false, whiteForWaits = 0, errorAtClicks = 0 } = {}) {
   const targets = []
   const openTarget = async (puzzle) => {
@@ -71,6 +73,7 @@ export function fakeTargets ({ plantEscapeError = false, withNote = true, whiten
       noteCentre: async () => { log.push(['noteCentre']); return notes ? [200, 200] : null },
       usePen: rec('usePen'),
       // The real one moves a covering note off a button; the fake page has no notes on any.
+      /** @type {() => Promise<unknown>} */
       clearControls: async () => {},
       dismissSolvedDialog: async () => {},
       useNotes: rec('useNotes'),

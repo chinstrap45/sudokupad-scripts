@@ -2,6 +2,7 @@
 import { scriptName } from './actions.mjs'
 import { DEFAULT_CONFIG } from './configs.mjs'
 
+/** @param {{ seed: number, path: string, planted?: boolean, plant?: { id: string }, focus?: string[], config?: string }} options */
 export function replayCommand ({ seed, path, planted = false, plant, focus = [], config = DEFAULT_CONFIG }) {
   const args = ['--seed', seed, '--path', path, ...(planted ? ['--plant-escape-error'] : []), ...(plant ? ['--plant', plant.id] : []), ...focus.flatMap((file) => ['--focus', scriptName(file)]), ...(config === DEFAULT_CONFIG ? [] : ['--config', config])]
   return `npm run test:fuzz -- ${args.join(' ')}`

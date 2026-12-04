@@ -2,6 +2,7 @@
 // DOMContentLoaded of every load, so a reload keeps them), gives the engine (`engine.mjs`) a page of its own for every action list, and reads the crash
 // signals (`signals.mjs`) from it. Each list names its puzzle (`puzzle-set.mjs`, #679). Not a check itself.
 import { setTimeout as sleep } from 'node:timers/promises'
+import { closeRouted } from '../cache.mjs'
 import { ERROR_LOG_KEY, captureConsoleErrors, openPage, restartPuzzle, startPuzzle, START } from '../page.mjs'
 import { NOTICE_BAR } from '../all-scripts.mjs'
 import { cellCentre, finishNote, gridPoint, undoAll } from '../board.mjs'
@@ -18,10 +19,11 @@ import { configOptions, DEFAULT_CONFIG } from './configs.mjs'
 import { runFuzz, runScript } from './engine.mjs'
 import { choiceIn, DIGIT_KEYS, DIGITS, KINDS, MARK_BOXES, PROFILE_NAMES, ROW_KEYS, scriptedList, SLIDERS, SWATCH_KEYS } from './actions.mjs'
 import { readPageState } from './page-state.mjs'
-import { tagSource, trackClosing } from './coverage.mjs'
+import { tagSource } from './coverage.mjs'
 import { plantPatch } from './plants.mjs'
 import { reachFor } from './reach.mjs'
 import { replayCommand } from './replay-command.mjs'
+import { trackClosing } from './track-closing.mjs'
 import { FUZZ_PUZZLES, insideGrid, rulesTextFor } from './puzzle-set.mjs'
 import { newestErrorRecords } from './signals.mjs'
 
@@ -64,8 +66,8 @@ const DARK_PAGE_INPUT = '#dark-page-input'
 const SETTINGS_DIALOGS = Object.fromEntries(SETTINGS_SCRIPTS.map((script) => [script.entry.toLowerCase(), script]))
 const PEN_SETTINGS_BUTTON = '.pen-tool-extras-settings'
 const NOTE_COLOR_PRESET = `${SETTINGS_EDITOR} select[data-role="color-choice"]`
-// What a press of Copy error log or Clear is answered with on a page where nothing is broken (a log with records is copied, an empty one says so); any other answer is a failure.
-const ERROR_LOG_ANSWERS = { copy: /^(Error log copied\.|The error log is empty\.)$/, clear: /^(Error log cleared\.|The error log was already empty\.)$/ }
+// What a press of Copy error log or Clear error log is answered with on a page where nothing is broken. The links show only while the log has records, so an answer that it is empty is a failure too.
+const ERROR_LOG_ANSWERS = { copy: /^Error log copied\.$/, clear: /^Error log cleared\.$/ }
 const isSettingsObject = (text) => {
   try {
     const data = JSON.parse(text)
@@ -161,6 +163,7 @@ export const PROFILE_EDITS = {
     if (await clear.isEnabled()) await clear.click()
   }
 }
+/** @param {Partial<import('playwright').Page>} p `actions.test.mjs` passes `{}` for a page that is never reached @param {[op: string, ...numbers: number[]][]} edits */
 export async function makeProfileEdits (p, edits) {
   for (const [op, ...numbers] of edits) await choiceIn(PROFILE_EDITS, op, 'profile edit')(p, ...numbers)
 }
@@ -456,13 +459,20 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       if (await ask.count()) await ask.getByRole('button', { name: 'Restore defaults' }).click()
       await closeDialogWith(p, save ? 'Save' : 'Cancel', editor)
     },
-    // Clear empties the shared log the run reads its failure's records from, which is a report's context only: a failure is a crash signal or a broken rule, read from the page.
+    // Clear error log empties the shared log the run reads its failure's records from, which is a report's context only: a failure is a crash signal or a broken rule, read from the page.
+    // The links show only while the log has entries, so on an empty log there is nothing to press, and a link missing from a log with entries is the failure.
     async errorLogButton (script, clear) {
       const { editor, open } = SETTINGS_DIALOGS[script]
       await open(p)
-      await actButton(p, clear ? 'clear-error-log' : 'copy-error-log').click()
-      const status = await p.locator(STATUS).filter({ hasText: /\S/ }).textContent()
-      if (!ERROR_LOG_ANSWERS[clear ? 'clear' : 'copy'].test(status)) throw new Error(`${script}'s ${clear ? 'Clear' : 'Copy error log'} answered "${status}"`)
+      const name = clear ? 'Clear error log' : 'Copy error log'
+      const button = actButton(p, clear ? 'clear-error-log' : 'copy-error-log')
+      if (await button.isVisible()) {
+        await button.click()
+        const status = await p.locator(STATUS).filter({ hasText: /\S/ }).textContent()
+        if (!ERROR_LOG_ANSWERS[clear ? 'clear' : 'copy'].test(status)) throw new Error(`${script}'s ${name} answered "${status}"`)
+      } else if (await p.evaluate((key) => !['[]', null].includes(window.localStorage.getItem(key)), ERROR_LOG_KEY)) {
+        throw new Error(`${script}'s ${name} is not shown though the error log has entries`)
+      }
       await closeDialogWith(p, 'Cancel', editor)
     },
     async noteColorPreset (pick, save) {
@@ -514,6 +524,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
 }
 
 // `coverage` (`coverage.mjs`'s `createCoverage`) hears the coverage of the scripts on this page: V8 keeps it per script load, so it is read before a reload and at the end.
+/** @param {import('playwright').Browser} browser @param {any} puzzle @param {{ planted?: boolean, plant?: any, coverage?: any }} options */
 export async function openTarget (browser, puzzle, { planted, plant, coverage }) {
   const patch = plant && plantPatch(plant)
   const { context, p, errors } = await openPage(browser, {
@@ -548,12 +559,12 @@ export async function openTarget (browser, puzzle, { planted, plant, coverage })
         try {
           await readCoverage()
         } finally {
-          await context.close()
+          await closeRouted(context)
         }
       }
     }
   } catch (error) {
-    await context.close()
+    await closeRouted(context)
     throw error
   }
 }
@@ -563,6 +574,10 @@ const sortedCells = (cells) => [...cells].sort(([r1, c1], [r2, c2]) => r1 - r2 |
 
 // Fuzzes with `seed` (a number) for `minutes` or `runs` action lists, each on a puzzle of the set that the list names, then shrinks a failure. `path` is a printed replay
 // path, `<fast-check path>@<command path>`, which replays that one failure on its puzzle. `planted` plants the Escape-during-drag page error; `plant` (`plants.mjs`) swaps one script's text for a planted bug. `config` names the generator's configuration (`configs.mjs`). `coverage` is a `createCoverage` that hears the scripts' V8 coverage of every page (`coverage.mjs`). `focus` is script files (`focusFiles` of `actions.mjs`) whose actions come up more often.
+/**
+ * @param {{ browser: import('playwright').Browser, seed: number, runs?: number, minutes?: number, shrinkMinutes?: number, path?: string, planted?: boolean, plant?: any, focus?: string[], config?: string, coverage?: any }} options
+ * @returns {Promise<import('./engine.mjs').FuzzResult>}
+ */
 export async function fuzz ({ browser, seed, runs, minutes, shrinkMinutes, path, planted = false, plant, focus, config = DEFAULT_CONFIG, coverage }) {
   const [fcPath, replayPath] = path == null ? [] : path.split('@')
   const tracked = trackClosing((puzzle) => openTarget(browser, puzzle, { planted, plant, coverage }))
@@ -579,13 +594,15 @@ export async function fuzz ({ browser, seed, runs, minutes, shrinkMinutes, path,
     focus,
     ...configOptions(config)
   })
-  // The time limit returns while the last list goes on; its page's coverage comes with its close.
-  if (coverage) await tracked.allClosed()
+  // The time limit returns while the last list goes on: closing the browser under it would end the process from a route still in flight (#1429),
+  // and its page's coverage comes with its close.
+  await tracked.allClosed()
   if (!result.failed) return result
   return { ...result, path: `${result.path}@${result.replayPath}`, replayCommand: replayCommand({ seed: result.seed, path: `${result.path}@${result.replayPath}`, planted, plant, focus, config }) }
 }
 
 // Runs one list written by hand (`steps`: `[kind, arg]`, `actions.mjs`) on `puzzle` with the checks of every run; resolves to nothing, or throws the failure.
+/** @param {{ browser: import('playwright').Browser, puzzle: import('./puzzle-set.mjs').Puzzle, steps: any[][] }} options */
 export function fuzzScripted ({ browser, puzzle, steps }) {
   return runScript({ openTarget: (p) => openTarget(browser, p, { planted: false }), puzzle, actions: scriptedList(puzzle, steps) })
 }

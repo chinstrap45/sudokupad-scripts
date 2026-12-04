@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createCoverage, neverRunReport, parseNeverRun, tagSource, trackClosing } from './coverage.mjs'
+import { createCoverage, neverRunReport, parseNeverRun, tagSource } from './coverage.mjs'
 
 const source = 'function a () {}\nfunction b () {\n  if (x) y()\n}\nconst c = () => 1\n'
 const fn = (functionName, startOffset, endOffset, count, ...blocks) => ({ functionName, ranges: [{ startOffset, endOffset, count }, ...blocks.map(([s, e, n]) => ({ startOffset: s, endOffset: e, count: n }))] })
@@ -67,24 +67,6 @@ test('a branch one page ran stays run when another page ran the function and ski
 
 test('neverRunReport prints a count line per script and a line per function', () => {
   assert.deepEqual(neverRunReport({ 'one.user.js': { total: 4, never: [{ name: 'b', line: 2, column: 1 }] } }), ['one.user.js: 1 of 4 functions never ran', '  b (line 2, column 1)'])
-})
-
-test('trackClosing resolves allClosed only once every target it opened has finished closing', async () => {
-  const events = []
-  let finishClose
-  const targets = [{ close: async () => { events.push('closed first') } }, { close: () => new Promise((resolve) => { finishClose = () => { events.push('closed second'); resolve() } }) }]
-  const tracked = trackClosing(async () => targets.shift())
-  const first = await tracked.open()
-  const second = await tracked.open()
-  const settled = tracked.allClosed().then(() => events.push('all closed'))
-  await first.close()
-  const closing = second.close()
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.deepEqual(events, ['closed first'])
-  finishClose()
-  await closing
-  await settled
-  assert.deepEqual(events, ['closed first', 'closed second', 'all closed'])
 })
 
 test('parseNeverRun reads back what neverRunReport prints, and skips every other line', () => {

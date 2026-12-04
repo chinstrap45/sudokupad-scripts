@@ -1,4 +1,10 @@
 // A value that is not a number stops the run: NaN would switch a limit off.
+/**
+ * @param {Record<string, unknown>} values
+ * @param {string} name
+ * @param {number} fallback
+ * @param {{ integer?: boolean, positive?: boolean }} [options]
+ */
 export function numberOption (values, name, fallback, { integer = false, positive = false } = {}) {
   if (values[name] == null) return fallback
   const n = Number(values[name])

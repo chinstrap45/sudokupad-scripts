@@ -35,7 +35,9 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **Restore defaults** — a settings dialog's button that sets the **draft** of every setting the dialog holds back to its default
   and saves nothing. Text Anywhere's also takes the dialog's Size and Opacity sliders and ticks both **slider boxes**, which Save
   then applies.
-- **settings entry** — the row a script adds to SudokuPad's own settings dialog, in the **settings group** Experimental, that
+- **scripts' section** — the **settings group** labelled "ChinStrap's Scripts", at the bottom of SudokuPad's settings dialog below
+  Experimental, that holds every script's **settings entry**. The first script to start adds it.
+- **settings entry** — the row a script adds to SudokuPad's own settings dialog, in the **scripts' section**, that
   opens the script's dialog.
 - **skip line** — the console line a script logs when a **feature** turns itself off:
   `<script>: <feature> skipped because SudokuPad has no <internal>`, or `... changed:`.
@@ -58,8 +60,8 @@ What SudokuPad itself does: `docs/research/`.
   button and lets the number pad type letters.
 - **line mode** — SudokuPad's pen setting for where a dragged line snaps: center and edge, center only, or edge only, saved under
   `ToolPen_linemode`. The pen panel's **line mode button** steps it.
-- **settings group** — one of the collapsible sections of SudokuPad's settings dialog. Every script's **settings entry** goes in
-  the Experimental one.
+- **settings group** — one of the collapsible sections of SudokuPad's settings dialog. The scripts add one of their own, the
+  **scripts' section**.
 
 ## Auto Rules Resizer
 
@@ -164,6 +166,8 @@ Behavior: `docs/pen-tool-extras.md`.
   the dialog that takes it out of the panel. Text Anywhere's panel has the same for its Size and Opacity sliders.
 - **Pen Tool Extras** — the script `pen-tool-extras.user.js`. It adds customizable **pen colors**, the dashed and arrow **pen
   pages**, and marks at cell centers, on cell edges and at grid corners to SudokuPad's pen tool.
+- **pen tool message** — the bar at the bottom of the page that offers, once, to turn SudokuPad's pen tool on. Not the
+  **notice bar**, which reports a fault.
 - **reverse character** — see **direction character**.
 - **settings button** — the third button of the **controls row**, an outline gear, which opens the settings dialog.
 - **slider box** — see **pen panel sliders**.

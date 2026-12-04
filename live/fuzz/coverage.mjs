@@ -3,6 +3,7 @@
 // first and the blocks inside it after. Not a check itself.
 
 // An inline script has no URL, which V8 leaves out of coverage; a `sourceURL` tag names it. The tag goes at the end, so every offset still points into the file's own text.
+/** @type {(file: string, code: string) => string} */
 export const tagSource = (file, code) => `${code}\n//# sourceURL=${file}\n`
 
 const lineAndColumn = (source, offset) => {
@@ -12,6 +13,7 @@ const lineAndColumn = (source, offset) => {
 
 // The coverage of the scripts named in `files`, merged over every page `add` hears: code that ran on any page ran, and the same function of two pages is one. Only a flag per character of
 // each script is kept, so a run of thousands of pages holds one array per script, not one per page.
+/** @param {string[]} files */
 export function createCoverage (files) {
   const scripts = new Map()
   return {
@@ -53,6 +55,7 @@ export function createCoverage (files) {
   }
 }
 
+/** @param {Record<string, { total: number, never: { name: string, line: number, column: number }[] }>} never */
 export function neverRunReport (never) {
   return Object.entries(never).flatMap(([file, { total, never: list }]) => [
     `${file}: ${list.length} of ${total} functions never ran`,
@@ -61,7 +64,9 @@ export function neverRunReport (never) {
 }
 
 // The inverse of `neverRunReport`: the `{ [file]: { total, never } }` a printed report says, so the format lives in this one module. Lines that are not part of a report are skipped.
+/** @param {string} output */
 export function parseNeverRun (output) {
+  /** @type {Record<string, { total: number, never: { name: string, line: number, column: number }[] }>} */
   const scripts = {}
   let file
   for (const line of output.split('\n')) {
@@ -71,27 +76,4 @@ export function parseNeverRun (output) {
     if (fn && file) scripts[file].never.push({ name: fn[1], line: Number(fn[2]), column: Number(fn[3]) })
   }
   return scripts
-}
-
-// `open` (a fuzz's `openTarget`) with every target it gives tracked until its `close` has finished. The fuzz's time limit returns while the list it was running still goes on, and that
-// page's coverage is read by its `close`: `allClosed` resolves once every page opened so far has been read.
-export function trackClosing (open) {
-  const closing = []
-  return {
-    async open (...args) {
-      const target = await open(...args)
-      closing.push(new Promise((resolve) => {
-        const close = target.close
-        target.close = async () => {
-          try {
-            await close()
-          } finally {
-            resolve()
-          }
-        }
-      }))
-      return target
-    },
-    allClosed: () => Promise.all(closing)
-  }
 }

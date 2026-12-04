@@ -7,9 +7,15 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
 
 ## The settings dialog
 
-- **The settings entry**: each script adds a row to SudokuPad's own settings dialog, in the Experimental settings group, that
-  opens the script's dialog (`addSettingsEntry` of `lib/settings-dialog.js`). The entry and the dialog run under one feature of
+- **The settings entry**: each script adds a row to SudokuPad's own settings dialog, in the **scripts' section**, that
+  opens the script's dialog (`addSettingsEntry` of `lib/settings-dialog.js`). The first script to start adds the section, labelled
+  "ChinStrap's Scripts", below Experimental and open; SudokuPad keeps it as the solver leaves it. When SudokuPad will not take the
+  section, the entry goes in Experimental and nothing turns off. The entry and the dialog run under one feature of
   the guard, so a SudokuPad without what they need leaves the entry out.
+- **The keyboard**: a dialog takes the focus when it opens, and Tab and Shift+Tab go round inside it until it closes. Enter and
+  Space press the focused button, Save, Cancel and Restore defaults included (Chris, 2026-12-03); a held Enter presses it once.
+  SudokuPad's own dialogs do none of this. Escape closes the dialog and drops the draft, as in SudokuPad's, and the keys then reach
+  the puzzle. A screen reader is told of a dialog with its script's name.
 - **Drafts**: while a dialog is open, an edit changes the draft only. Save writes every draft, and Cancel drops them. A Restore
   defaults press and a Paste settings also fill the draft. A slider in a pen panel is no draft: it saves at once. Two dialogs
   show their draft on the page while open: Dark Page, because a page color can only be judged on the page, and Adjustable Grid
@@ -28,7 +34,14 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   its feature on. The dialog stays open and its status line names the failure, after a Save or Paste has put every key back.
 - **The off line**: every dialog names its script's features that are off in one line under its title, "Off because SudokuPad
   changed: …", and shows nothing when all is well.
-- **The error log buttons**: each dialog has a Copy error log button (the whole log, newest first, as text) and a Clear button for it.
+- **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A checkbox is 18 px and
+  sits inside its label, which is its click area. Every dropdown has the color block's look. A click area is at least 24 px each
+  way. A field starts at the edge of its column, and one under another is 26 px in, where a checkbox's label starts. A label that
+  is hard to understand has one line of small text under it. Row spacing is each dialog's own: Pen Tool Extras, Text Anywhere and
+  Adjustable Grid Labels keep close rows, the first two to keep Save in view at 1366x650 and the third to leave the labels it previews in sight.
+- **The bottom row**: under its buttons, each dialog has one link, All scripts and help, which opens the homepage in a new
+  tab. Beside it, while the error log has entries, are a Copy error log button (the whole log, newest first, as text) and a Clear
+  error log button. An empty log shows neither, and a log that cannot be read counts as having entries, so it can be cleared.
 
 ## The color block and edit mode
 

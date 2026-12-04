@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PICTURE_SETTINGS, pictureOf, readyForPicture, VIEWPORT } from './page.mjs'
 import { openWith, useBrowser } from './session.mjs'
-import { openSettings } from './settings.mjs'
+import { openSettingsDialog } from './settings.mjs'
 
 const browser = useBrowser()
 const pictures = mkdtempSync(join(tmpdir(), 'picture-options-'))
@@ -47,7 +47,7 @@ describe('a picture is taken on a quiet page', () => {
   }))
 
   it('has no dialog, and leaves one when keepDialog says so', () => onPage(async (p) => {
-    await openSettings(p)
+    await openSettingsDialog(p)
     await readyForPicture(p, { keepDialog: true })
     assert.equal(await p.locator('.dialog').count(), 1, 'keepDialog leaves the dialog')
     await readyForPicture(p)
@@ -62,7 +62,7 @@ describe('a picture is taken on a quiet page', () => {
   }))
 
   it('has nothing focused', () => onPage(async (p) => {
-    await p.evaluate(() => document.querySelector('#control-undo').focus())
+    await p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#control-undo')).focus())
     assert.equal(await p.evaluate(() => document.activeElement.id), 'control-undo', 'the focus took')
     await readyForPicture(p)
     assert.equal(await p.evaluate(() => document.activeElement === document.body), true)

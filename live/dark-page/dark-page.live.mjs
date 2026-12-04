@@ -7,7 +7,7 @@ import { enter, markMode, pickTool, placeNote } from '../board.mjs'
 import { decode } from '../pixels.mjs'
 import { openWithAllScripts } from '../all-scripts.mjs'
 import { DARK_PAGE_STYLE } from '../scripts.mjs'
-import { openSettings } from '../settings.mjs'
+import { openSettings, openSettingsDialog } from '../settings.mjs'
 import { readUntil, SETTLE_MS, settle, stable } from '../settle.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
@@ -317,20 +317,20 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     })
     try {
       await p.click('#dark-page-live-mouse')
-      await read(() => document.querySelector('#control-redo').focus())
+      await read(() => /** @type {HTMLElement} */ (document.querySelector('#control-redo')).focus())
       const { dark, outline } = await outlineOfActive()
       assert.equal(dark, true)
       assert.equal(outline[2], 'none')
     } finally {
-      await read(() => { document.activeElement.blur(); document.getElementById('dark-page-live-mouse').remove() })
+      await read(() => { /** @type {HTMLElement} */ (document.activeElement).blur(); document.getElementById('dark-page-live-mouse').remove() })
     }
   })
 
   it('a dark button the keyboard focuses shows a 2px light purple outline', async () => {
-    await read(() => document.querySelector('#control-redo').focus())
+    await read(() => /** @type {HTMLElement} */ (document.querySelector('#control-redo')).focus())
     await p.keyboard.press('Tab')
     assert.deepEqual(await outlineOfActive(), { dark: true, outline: [BUTTON_ACCENT, '2px', 'solid'] })
-    await read(() => document.activeElement.blur())
+    await read(() => /** @type {HTMLElement} */ (document.activeElement).blur())
   })
 
   it('the puzzle is kept: no pixel of the board differs with the script off', async () => {
@@ -394,7 +394,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     }
   }
 
-  it('the settings entry is a button named Dark Page in the Experimental group, and it opens a dialog with the version as small text', async () => {
+  it('the settings entry is a button named Dark Page in the scripts\' section, and it opens a dialog with the version as small text', async () => {
     const group = await openSettings(p)
     const entry = settingsEntry(group)
     assert.equal(await entry.count(), 1)
@@ -420,7 +420,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
 describe('at document-start', { concurrency: false }, () => {
   // `saved` is put in storage before the script runs; `atLoad` is a color put in, or `null` taking it out (`false`: no change), at
   // DOMContentLoaded just before `start` (the sampler's listener is registered first, so it runs first).
-  const samples = async (saved, atLoad = false) => {
+  const samples = async (saved, /** @type {string | false | null} */ atLoad = false) => {
     const { context, p, errors } = await openWith(browser(), [], {
       // Two init scripts run in order at document start, before the page's own: the sampler, then the script. At that point
       // `document.documentElement` does not exist yet, as in an injector that runs the script first.
@@ -678,8 +678,7 @@ describe('SudokuPad has no Framework.addSetting', { concurrency: false }, () => 
 
   it('the page is still dark, and there is no Dark Page entry in the settings', async () => {
     assert.equal(await p.evaluate(() => window.getComputedStyle(document.body).backgroundColor), BLACK)
-    const group = await openSettings(p)
-    assert.equal(await settingsEntry(group).count(), 0)
+    assert.equal(await settingsEntry(await openSettingsDialog(p)).count(), 0)
   })
 
   it('the page raised no error, and no further warning came', () => {

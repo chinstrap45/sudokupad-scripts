@@ -142,7 +142,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Cancel')
     assert.deepEqual(await saved(), INSTALLED)
     await swatchesAre(PAGE_PENS[0])
-    for (const [id, pens] of [['page-3', PAGE_PENS[2]], ['sudokupad', OWN_PEN_HEX], ['page-1', PAGE_PENS[0]]]) {
+    for (const [id, pens] of /** @type {[id: string, pens: string[]][]} */ ([['page-3', PAGE_PENS[2]], ['sudokupad', OWN_PEN_HEX], ['page-1', PAGE_PENS[0]]])) {
       await openExtrasEditor(p)
       await pickPreset(id)
       await closeExtrasEditorWith(p, 'Save')
@@ -391,7 +391,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     // A cell button shows the page's color at its data-key: its data-value names the color key,
     // and that key's `--cell-color-<key>` variable is the color it shows.
     const cellButtons = () => read(() => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
-      const key = document.querySelector(`.tool-colour button[data-key="${n}"]`).dataset.value
+      const key = /** @type {HTMLElement} */ (document.querySelector(`.tool-colour button[data-key="${n}"]`)).dataset.value
       return window.getComputedStyle(document.documentElement).getPropertyValue(`--cell-color-${key}`).trim()
     }))
     assert.deepEqual(await settle(cellButtons, cells.slice(1)), cells.slice(1))
@@ -593,14 +593,14 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     it('a click, or a hold released early, selects the pen color and opens nothing', async () => {
       await press(5, 'left')
       await p.mouse.up()
-      assert.equal(await settle(() => read(() => document.querySelector('.tool-pen button.current').dataset.value), '5'), '5')
+      assert.equal(await settle(() => read(() => /** @type {HTMLElement} */ (document.querySelector('.tool-pen button.current')).dataset.value), '5'), '5')
       await press(6, 'left')
       await sleep(HOLD_TO_EDIT_MS / 2)
       await p.mouse.up()
       // A "nothing happened" check: the full delay passes after the release with no picker.
       await sleep(HOLD_TO_EDIT_MS)
       assert.equal(await pickerCount(), 0)
-      assert.equal(await read(() => document.querySelector('.tool-pen button.current').dataset.value), '6')
+      assert.equal(await read(() => /** @type {HTMLElement} */ (document.querySelector('.tool-pen button.current')).dataset.value), '6')
     })
 
     it('the context menu is suppressed during a hold on a pen color button, and not over the undo button or a quick press', async () => {
@@ -649,7 +649,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       const depth = await undoDepth(p)
       // Only an `input` event, no `change`: the color must apply while the picker is still open.
       await read((hex) => {
-        const el = document.querySelector('.tool-pen .pen-tool-extras-picker input[data-key="4"]')
+        const el = /** @type {HTMLInputElement} */ (document.querySelector('.tool-pen .pen-tool-extras-picker input[data-key="4"]'))
         el.value = hex
         el.dispatchEvent(new window.Event('input', { bubbles: true }))
       }, FOUR.hex)
@@ -779,7 +779,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
         await closeExtrasEditorWith(p, 'Save')
         await holdToOpen(5)
         await read((hex) => {
-          const el = document.querySelector('.tool-pen .pen-tool-extras-picker input[data-key="5"]')
+          const el = /** @type {HTMLInputElement} */ (document.querySelector('.tool-pen .pen-tool-extras-picker input[data-key="5"]'))
           el.value = hex
           el.dispatchEvent(new window.Event('input', { bubbles: true }))
         }, FOUR.hex)
@@ -803,14 +803,14 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     })
   })
 
-  it('the settings entry sits in the Experimental group under its plain name, and its dialog shows the version from the script header as small text', async () => {
+  it('the settings entry sits in the scripts\' section under its plain name, and its dialog shows the version from the script header as small text', async () => {
     const group = await openSettings(p)
     const entry = group.locator('button').filter({ hasText: 'Pen Tool Extras' })
     assert.equal((await entry.textContent()).trim(), 'Pen Tool Extras')
     await entry.click()
     await editor().waitFor({ state: 'visible' })
     assert.equal((await p.locator('.dialog b').first().textContent()).trim(), 'Pen Tool Extras')
-    assert.equal((await p.locator('.dialog small').textContent()).trim(), `v${headerVersion(extras.script)} by ChinStrap`)
+    assert.equal((await p.locator('.dialog small.pen-tool-extras-version').textContent()).trim(), `v${headerVersion(extras.script)} by ChinStrap`)
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
@@ -836,13 +836,13 @@ describe('the color tool is not ready yet', { concurrency: false }, () => {
       assert.match(warned[0], new RegExp(`^pen-tool-extras: color save skipped because SudokuPad changed: .*the color tool not ready after ${COLOR_TOOL_TIMEOUT_MS} ms`))
       await openExtrasEditor(p)
       const editor = p.locator(EXTRAS_EDITOR)
-      assert.deepEqual(await editor.locator('input[type=color]').evaluateAll((es) => es.map((e) => e.value)), OWN_PEN_HEX)
+      assert.deepEqual(await editor.locator('input[type=color]').evaluateAll((/** @type {HTMLInputElement[]} */ es) => es.map((e) => e.value)), OWN_PEN_HEX)
       // The unsaved colors are shown first and cannot be picked, so SudokuPad colors stays pickable.
-      assert.deepEqual(await editor.locator('select[data-role="color-choice"] option').evaluateAll((os) => os.map((o) => [o.value, o.disabled])), [['unsaved', true], ['sudokupad', false]])
-      assert.equal(await editor.locator('select[data-role="color-choice"]').evaluate((el) => el.value), 'unsaved')
+      assert.deepEqual(await editor.locator('select[data-role="color-choice"] option').evaluateAll((/** @type {HTMLOptionElement[]} */ os) => os.map((o) => [o.value, o.disabled])), [['unsaved', true], ['sudokupad', false]])
+      assert.equal(await editor.locator('select[data-role="color-choice"]').evaluate((/** @type {HTMLSelectElement} */ el) => el.value), 'unsaved')
       // With no page 1 to read, Restore defaults gives SudokuPad colors.
       await dialogButton(p, 'Restore defaults').click()
-      assert.equal(await editor.locator('select[data-role="color-choice"]').evaluate((el) => el.value), 'sudokupad')
+      assert.equal(await editor.locator('select[data-role="color-choice"]').evaluate((/** @type {HTMLSelectElement} */ el) => el.value), 'sudokupad')
       await closeExtrasEditorWith(p, 'Cancel')
       await putBackRemovedPalette(p)
       // The save gave up, so a palette that comes late saves nothing until the next page load. The check is that nothing happens, so this one is a sleep past the 100 ms poll.

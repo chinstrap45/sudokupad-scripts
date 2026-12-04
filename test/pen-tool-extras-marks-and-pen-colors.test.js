@@ -50,7 +50,7 @@ test('Pen Tool Extras keeps its saved pen values, its one color-character map, i
   assert.deepEqual(kept.EdgeMarks_marks, { ...SETTINGS.marks.fallback, directions: false }, 'one unticked writes the key')
 
   // The Pen Tool Extras editor carries no inline style and Color by Digit's editor only its swatch colors.
-  const state = { colors: extras.SUDOKUPAD_PEN_COLORS, preset: 'sudokupad', presets: ['sudokupad'], missing: [], ...extras.settingDefaults(), off: [] }
+  const state = /** @type {Parameters<typeof extras.renderEditor>[0]} */ (/** @type {unknown} */ ({ colors: extras.SUDOKUPAD_PEN_COLORS, preset: 'sudokupad', presets: ['sudokupad'], missing: [], ...extras.settingDefaults(), off: [] }))
   assert.deepEqual(inlineStyles(extras.renderEditor(state)), [])
   const colorOf = (key) => ['#ff0000', '#00ff00', '#0000ff'][Number(key)]
   const html = byDigit.renderEditor({ groups: [{ key: '1', digits: ['1'] }], pages: byDigit.layoutPages([['0', '1', '2']], 0, colorOf), page: 0, brush: '1' })

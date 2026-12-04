@@ -2,6 +2,11 @@
 // reword cannot break a reader without `fuzz-report.test.mjs` (a round trip) failing.
 
 // The lines of a verdict, from `fuzz()`'s result and the seconds the run took.
+/**
+ * @param {any} r `fuzz()`'s result
+ * @param {number} seconds
+ * @returns {string[]}
+ */
 export function formatFuzzReport (r, seconds) {
   if (!r.failed) {
     return [
@@ -20,6 +25,7 @@ export function formatFuzzReport (r, seconds) {
 }
 
 // The verdict in a run's output, or null when there is none. A pass that ran no action list (the time limit fired before the first) is no verdict.
+/** @param {string} output */
 export function parseFuzzOutput (output) {
   const passed = /^fuzz passed: (\d+) action lists/m.exec(output)
   if (passed) return Number(passed[1]) > 0 ? { passed: true } : null

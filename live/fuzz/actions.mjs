@@ -65,6 +65,7 @@ const { BOX_LINES, BOX_PRESETS, CORNERS, HELD_REPEAT_MS, SPEED_WINDOW_MS } = req
 const { scriptFiles } = require('../../script-registry.js')
 
 const scriptFile = (name) => `${name}.user.js`
+/** @type {(file: string) => string} */
 export const scriptName = (file) => file.replace(/\.user\.js$/, '')
 const AUTO_RULES_RESIZER = scriptFile('auto-rules-resizer')
 const COLOR_BY_DIGIT = scriptFile('color-by-digit')
@@ -162,6 +163,7 @@ const NOTE_DRAG = [70, 40]
 const ownColor = (rgb) => `#${rgb.toString(16).padStart(6, '0')}`
 
 // The entry a drawn choice names. A choice with no entry is a mistake in a table or a hand-written step: it throws, so the fuzz never reports a step it did not do.
+/** @template T @param {Record<string, T>} table @param {string} choice @param {string} what @returns {T} */
 export function choiceIn (table, choice, what) {
   if (!Object.hasOwn(table, choice)) throw new Error(`no ${what} "${choice}"`)
   return table[choice]
@@ -1272,6 +1274,7 @@ const commandOf = (k, puzzle, arg) => ({
 // How much a focused script's kinds weigh over their own weight: a kind is raised, never silenced, so the others still come up.
 export const FOCUS_FACTOR = 4
 
+/** @param {string[]} [names] @param {string} [flag] */
 export function focusFiles (names = [], flag = '--focus') {
   const files = scriptFiles()
   return names.map((name) => {
@@ -1280,10 +1283,11 @@ export function focusFiles (names = [], flag = '--focus') {
   })
 }
 
+/** @type {(kinds: { kind: string, weight: number, scripts: string[] }[], focus?: string[]) => Record<string, number>} */
 export const kindWeights = (kinds, focus = []) => Object.fromEntries(kinds.map((k) => [k.kind, k.weight * (k.scripts.some((f) => focus.includes(f)) ? FOCUS_FACTOR : 1)]))
 
 function actionArbitrary (puzzle, weights, kinds) {
-  return fc.oneof(...kinds.map((k) => ({ weight: weights[k.kind], arbitrary: k.arg(puzzle).map((arg) => commandOf(k, puzzle, arg)) })))
+  return /** @type {fc.Arbitrary<import('fast-check').Command<any, any>>} */ (fc.oneof(...kinds.map((k) => ({ weight: weights[k.kind], arbitrary: k.arg(puzzle).map((arg) => commandOf(k, puzzle, arg)) }))))
 }
 
 // The most steps a busy start has; its length is drawn up to it, so some starts are short and some are empty.
@@ -1332,6 +1336,18 @@ function withReloads (commands, coins, lead, puzzle, kinds) {
 // `nonEmpty` (#730) refuses a list with no action, which fast-check otherwise draws 1 time in `maxCommands + 1`.
 // `reloadAfterSettings` (#936) puts a reload after about half the settings actions (`SETTINGS_KINDS`), and before the first action when the start saved a setting; the printed list names the reloads that ran,
 // and a replay needs the same option, as with the others, since the coins are part of what the path replays.
+/**
+ * @typedef {object} ListOptions
+ * @property {any[]} [kinds] the action kinds, in the shape of `KINDS`; required
+ * @property {number} [maxCommands]
+ * @property {string} [replayPath]
+ * @property {string[]} [focus]
+ * @property {number[]} [waits]
+ * @property {boolean} [busyStart]
+ * @property {boolean} [nonEmpty]
+ * @property {boolean} [reloadAfterSettings]
+ */
+/** @type {(puzzles: any[], options?: ListOptions) => fc.Arbitrary<any>} */
 export const actionList = (puzzles, { kinds, maxCommands = DEFAULT_MAX_COMMANDS, replayPath, focus = [], waits = [], busyStart = false, nonEmpty = false, reloadAfterSettings = false } = {}) => fc.constantFrom(...puzzles).chain((puzzle) => {
   const weights = kindWeights(kinds, focus)
   const commands = fc.commands([actionArbitrary(puzzle, weights, kinds)], { maxCommands, size: 'max', replayPath })
@@ -1354,6 +1370,7 @@ export const actionList = (puzzles, { kinds, maxCommands = DEFAULT_MAX_COMMANDS,
 })
 
 // A list written out by hand, for a regression that is one known sequence: `steps` are `[kind, arg]` of the kinds above, in the shape fast-check wraps them in.
+/** @param {import('./puzzle-set.mjs').Puzzle} puzzle @param {any[][]} steps each `[kind, arg]` */
 export function scriptedList (puzzle, steps) {
   return steps.map(([kind, arg]) => {
     const k = KINDS.find((x) => x.kind === kind)

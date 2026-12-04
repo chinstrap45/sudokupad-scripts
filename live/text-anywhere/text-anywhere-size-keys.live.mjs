@@ -51,7 +51,7 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
     await typeText(p, A, 'A')
     await clickAt(p, A)
     await p.keyboard.down('+')
-    await p.waitForFunction((id) => Number(document.getElementById(id).value) > 7, SIZE_SLIDER.slice(1))
+    await p.waitForFunction((id) => Number(/** @type {HTMLInputElement} */ (document.getElementById(id)).value) > 7, SIZE_SLIDER.slice(1))
     await p.keyboard.up('+')
     const stopped = await savedSize('A')
     assert.equal(stopped > 22, true, `a held key kept growing: ${stopped}`)
@@ -62,7 +62,7 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
 
   it('holding + with nothing selected keeps stepping the next note\'s size, and the release stops it', async () => {
     await p.keyboard.down('+')
-    await p.waitForFunction((id) => Number(document.getElementById(id).value) > 7, SIZE_SLIDER.slice(1))
+    await p.waitForFunction((id) => Number(/** @type {HTMLInputElement} */ (document.getElementById(id)).value) > 7, SIZE_SLIDER.slice(1))
     await p.keyboard.up('+')
     const stopped = await p.evaluate((k) => Framework.getData(k), WIDTH_KEY)
     assert.equal(stopped > 7, true, `the next-note size kept growing: ${stopped}`)
@@ -74,7 +74,7 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
   it('a held + stops when a dialog opens, and the size stays where it stopped', async () => {
     const width = () => p.evaluate((k) => Framework.getData(k), WIDTH_KEY)
     await p.keyboard.down('+')
-    await p.waitForFunction((id) => Number(document.getElementById(id).value) > 7, SIZE_SLIDER.slice(1))
+    await p.waitForFunction((id) => Number(/** @type {HTMLInputElement} */ (document.getElementById(id)).value) > 7, SIZE_SLIDER.slice(1))
     await p.click(SETTINGS_BUTTON)
     await p.locator(SETTINGS_EDITOR).waitFor({ state: 'visible' })
     const stopped = await width()
@@ -88,11 +88,11 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
   it('pressing - while + is held takes the hold over: the next note\'s size ramps down, and the release of - stops it', async () => {
     const width = () => p.evaluate((k) => Framework.getData(k), WIDTH_KEY)
     await p.keyboard.down('+')
-    await p.waitForFunction((id) => Number(document.getElementById(id).value) > 7, SIZE_SLIDER.slice(1))
+    await p.waitForFunction((id) => Number(/** @type {HTMLInputElement} */ (document.getElementById(id)).value) > 7, SIZE_SLIDER.slice(1))
     await p.keyboard.down('-')
     try {
-      const peak = await p.evaluate((id) => Number(document.getElementById(id).value), SIZE_SLIDER.slice(1))
-      await p.waitForFunction(([id, from]) => Number(document.getElementById(id).value) < from - 1, [SIZE_SLIDER.slice(1), peak])
+      const peak = await p.evaluate((id) => Number(/** @type {HTMLInputElement} */ (document.getElementById(id)).value), SIZE_SLIDER.slice(1))
+      await p.waitForFunction(([id, from]) => Number(/** @type {HTMLInputElement} */ (document.getElementById(id)).value) < from - 1, [SIZE_SLIDER.slice(1), peak])
     } finally {
       await p.keyboard.up('-')
     }
@@ -107,7 +107,7 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
     const width = () => p.evaluate((k) => Framework.getData(k), WIDTH_KEY)
     await p.keyboard.down('Shift')
     await p.keyboard.down('Equal')
-    await p.waitForFunction((id) => Number(document.getElementById(id).value) > 7, SIZE_SLIDER.slice(1))
+    await p.waitForFunction((id) => Number(/** @type {HTMLInputElement} */ (document.getElementById(id)).value) > 7, SIZE_SLIDER.slice(1))
     await p.keyboard.up('Shift')
     await p.keyboard.up('Equal')
     const released = await width()
@@ -116,7 +116,7 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
     assert.equal(await width(), released, 'the release of the key stopped the hold')
     await p.keyboard.press('-')
     await p.keyboard.down('-')
-    await p.waitForFunction(([id, from]) => Number(document.getElementById(id).value) < from - 1, [SIZE_SLIDER.slice(1), released])
+    await p.waitForFunction(([id, from]) => Number(/** @type {HTMLInputElement} */ (document.getElementById(id)).value) < from - 1, [SIZE_SLIDER.slice(1), released])
     await p.evaluate(() => window.dispatchEvent(new Event('blur')))
     const blurred = await width()
     // A "nothing happened in 400 ms" check.

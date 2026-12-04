@@ -9,6 +9,10 @@ const Framework = {}
 const { createGuard } = loadLib(['sudokupad'], ['createGuard'], { Framework })
 
 // The session over a Framework holding `saved`: `fail(call, key)` returns the error a setData or removeData of `key` throws, or nothing.
+/**
+ * @param {Record<string, any>} saved
+ * @param {(call: string, key: string) => Error | null} [fail]
+ */
 function sessionOn (saved, fail = () => null) {
   const thrown = (call, key) => { const error = fail(call, key); if (error) throw error }
   Object.assign(Framework, {

@@ -26,7 +26,7 @@ const darkPage = (p, on) => p.evaluate(([style, media]) => { document.querySelec
 describe('clashes between scripts', { concurrency: 4 }, () => {
   it('57 Dark Page on and off with every script\'s panel and dialog open', () => attack(browser(), async (p) => {
     const close = (editor) => () => closeDialogWith(p, 'Cancel', editor)
-    const SURFACES = [
+    const SURFACES = /** @type {[name: string, open: () => unknown, surface: string, close?: () => unknown][]} */ ([
       ['Pen Tool Extras panel', () => openPenTool(p), '.pen-tool-extras-sliders'],
       ['Text Anywhere panel', () => pickTextAnywhere(p), '.text-anywhere-sliders'],
       ['SudokuPad settings dialog', () => openSettings(p), '.dialog', () => p.keyboard.press('Escape')],
@@ -35,7 +35,7 @@ describe('clashes between scripts', { concurrency: 4 }, () => {
       ['Color by Digit editor', () => openScriptDialog(p, 'Color by Digit', CBD_EDITOR), CBD_EDITOR, close(CBD_EDITOR)],
       ['Dark Page dialog', () => openScriptDialog(p, 'Dark Page', DARK_EDITOR), DARK_EDITOR, close(DARK_EDITOR)],
       ['Auto Rules Resizer dialog', () => openScriptDialog(p, 'Auto Rules Resizer', RULES_EDITOR), RULES_EDITOR, close(RULES_EDITOR)]
-    ]
+    ])
     assert.equal(await settle(() => pageColor(p), BLACK), BLACK, 'the page starts dark')
     for (const [name, open, surface, close = async () => {}] of SURFACES) {
       await open()
@@ -66,10 +66,10 @@ describe('clashes between scripts', { concurrency: 4 }, () => {
 
   it('58 Pen Tool Extras\' and Text Anywhere\'s settings dialogs asked for one after the other, the first still open', () => attack(browser(), async (p) => {
     // The overlay covers the board and the panels, so a second dialog can only be asked for by code: the other tool's gear is clicked as a script would.
-    const PAIRS = [
+    const PAIRS = /** @type {[name: string, pickTool: () => unknown, openFirst: () => unknown, first: string, gear: string, second: string][]} */ ([
       ['Pen Tool Extras then Text Anywhere', () => pickTextAnywhere(p), () => openExtrasEditor(p), EXTRAS_EDITOR, '.text-anywhere-settings', TEXT_EDITOR],
       ['Text Anywhere then Pen Tool Extras', () => openPenTool(p), () => openScriptDialog(p, 'Text Anywhere', TEXT_EDITOR), TEXT_EDITOR, '.pen-tool-extras-settings', EXTRAS_EDITOR]
-    ]
+    ])
     for (const [name, pickTool, openFirst, first, gear, second] of PAIRS) {
       await pickTool()
       await openFirst()

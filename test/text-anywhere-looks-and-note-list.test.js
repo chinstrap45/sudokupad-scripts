@@ -28,7 +28,7 @@ test('the looks table holds every saved look once, and a look added to it reache
 
 test('a skipped notes feature does not throw on a page with no notes layer', () => {
   const saved = globalThis.document
-  globalThis.document = { getElementById: () => null }
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ getElementById: () => null }))
   try {
     assert.doesNotThrow(() => FEATURES.notes.onSkip(), 'a skip with no layer on the page')
   } finally {

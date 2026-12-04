@@ -396,10 +396,10 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       return r ? { w: r.width, h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
     }, selector)
     // [kind of click, clicks to reach it, the mark it draws]
-    const marks = [
+    const marks = /** @type {[kind: 'edge' | 'corner' | 'cell', clicks: number, selector: string][]} */ ([
       ['edge', 1, '#cell-pen .cell-pen.pen-3'], ['edge', 2, '#cell-pen .cell-pen.pen-j'], ['edge', 3, '#cell-pen .cell-pen.pen-h'], ['edge', 4, '#cell-pen .cell-pen.pen-i'],
       ['corner', 1, '#cell-pen .cell-pen.pen-u'], ['corner', 2, '#cell-pen .cell-pen.pen-x'], ['cell', 3, '#cell-pen .cell-pen.pen-z']
-    ]
+    ])
     // The sizes the test's name states, typed out here and not computed from the script's growth formula.
     const WANT_SCALE = { 10: 1.2727, 16: 1.6 }
     const clickOf = { edge: () => clickEdge(3, 3, 'right'), corner: () => clickCorner(3, 3), cell: () => clickCellCentre(3, 3) }
@@ -511,7 +511,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       // Two arcs of one radius r, from the left end of a diameter round to the right end and back: `m -r,0 a r,r 0 1,0 2r,0 a r,r 0 1,0 -2r,0`.
       const isCircle = (d) => {
         const m = /^m -([\d.]+),0 a ([\d.]+),([\d.]+) 0 1,0 ([\d.]+),0 a \2,\3 0 1,0 -\4,0$/.exec(d)
-        return Boolean(m) && m[1] === m[2] && m[2] === m[3] && Math.abs(2 * m[2] - m[4]) < 0.01
+        return Boolean(m) && m[1] === m[2] && m[2] === m[3] && Math.abs(2 * /** @type {number} */ (/** @type {unknown} */ (m[2])) - /** @type {number} */ (/** @type {unknown} */ (m[4]))) < 0.01
       }
       const e = document.querySelector('#cell-pen .cell-pen.pen-j')
       if (!e) return null
@@ -533,7 +533,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       const s = window.getComputedStyle(e)
       const r = e.getBoundingClientRect()
       const cell = Framework.app.puzzle.cells[0].elem.getBoundingClientRect()
-      return { cls: e.getAttribute('class'), fill: s.fill, stroke: s.stroke, across: (r.width + parseFloat(s.strokeWidth) * r.width / e.getBBox().width) / cell.width, centre: [r.x + r.width / 2, r.y + r.height / 2] }
+      return { cls: e.getAttribute('class'), fill: s.fill, stroke: s.stroke, across: (r.width + parseFloat(s.strokeWidth) * r.width / /** @type {SVGGraphicsElement} */ (e).getBBox().width) / cell.width, centre: [r.x + r.width / 2, r.y + r.height / 2] }
     })
     const look = await settle(async () => (await dot())?.fill === PEN_4, true).then(dot)
     assert.equal(look.cls, 'cell-pen pen-z pencolor-4')

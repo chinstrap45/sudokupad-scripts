@@ -27,7 +27,7 @@ describe('a press that slides past SudokuPad\'s click distance steps the cycle a
   })
   after(async () => { await context.close() })
 
-  async function slide (from, [dx, dy]) {
+  async function slide (from, /** @type {number[]} */ [dx, dy]) {
     await p.mouse.move(...from)
     await p.mouse.down()
     await p.mouse.move(from[0] + dx / 2, from[1] + dy / 2)

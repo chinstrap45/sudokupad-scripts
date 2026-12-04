@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { addPage, addScripts, installAtIdle, openWith, reloadWith, PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from './session.mjs'
 
 // A browser, context or page that fails the test if anything is asked of it: a guard must refuse before it opens or loads anything.
-const untouched = new Proxy({}, { get: (_, name) => () => assert.fail(`${String(name)} was called`) })
+const untouched = /** @type {any} */ (new Proxy({}, { get: (_, name) => () => assert.fail(`${String(name)} was called`) }))
 
 describe('PUBLISHED_FILES', () => {
   it('is every script a user installs: SudokuPad\'s, the two Logic Masters scripts, and no handover', () => {
@@ -34,11 +34,11 @@ describe('scriptSource', () => {
 })
 
 describe('the injection mode', () => {
-  for (const [name, call] of [
+  for (const [name, call] of /** @type {[string, () => Promise<unknown>][]} */ ([
     ['openWith', () => openWith(untouched, [], { mode: 'at-noon' })],
     ['addPage', () => addPage(untouched, [], { mode: 'at-noon' })],
     ['reloadWith', () => reloadWith(untouched, [], { mode: 'at-noon' })]
-  ]) {
+  ])) {
     it(`${name} refuses one that is not a MODE, before it opens or loads a page`, async () => {
       await assert.rejects(call(), /no injection mode at-noon/)
     })

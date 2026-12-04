@@ -229,6 +229,10 @@ instead of waiting for Start Puzzle (#1212, `docs/research/sudokupad-already-sol
 (`live/fuzz/`): fast-check generates a list of actions, each list runs on a page of its own with every script installed the way a userscript
 manager does, and the run fails on a crash signal. It runs for 2 minutes. It is not in `npm test`, `npm run test:live` or `land.testcmd`.
 
+The time limit can fire while a list is still running: `fuzz` returns only once that list's page is closed, and a page is
+closed with its routes dropped first (`closeRouted` in `live/cache.mjs`), since a route still in flight would otherwise end
+the process after a pass (#1429; `live/fuzz/close.live.mjs`).
+
 ```
 npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed path>] [--shrink-minutes <m>] [--focus <script> ...] [--coverage] [--config <name>] [--plant <id>] [--plant-escape-error]
 ```

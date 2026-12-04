@@ -129,7 +129,7 @@ const nearIds = (page) => page.evaluate(({ margin, links }) => [...document.quer
   .map((a) => new URL(a.href).searchParams.get('id')), { margin: NEAR_MARGIN, links: PUZZLE_LINKS })
 
 const shown = (page) => page.$$eval('.puzzle-preview img', (imgs) => imgs.filter((i) => i.complete && i.naturalWidth > 0).length)
-const waitForShown = (page, count, timeout) => page.waitForFunction((n) => [...document.querySelectorAll('.puzzle-preview img')].filter((i) => i.complete && i.naturalWidth > 0).length >= n, count, { timeout })
+const waitForShown = (page, count, timeout) => page.waitForFunction((n) => /** @type {HTMLImageElement[]} */ ([...document.querySelectorAll('.puzzle-preview img')]).filter((i) => i.complete && i.naturalWidth > 0).length >= n, count, { timeout })
 const waitForLabels = (page, text, count, timeout) => page.waitForFunction(({ text, count }) => [...document.querySelectorAll('.puzzle-preview div')].filter((d) => d.textContent === text).length === count, { text, count }, { timeout })
 const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySelectorAll('.puzzle-preview')]
   .filter((box) => box.querySelector('div') && box.querySelector('div').textContent === text)
@@ -137,7 +137,7 @@ const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySe
 
 const boxSizes = (page) => page.$$eval('.puzzle-preview', (boxes) => boxes.map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height] }))
 const rowTops = (page) => page.$$eval('body > div', (rows) => rows.map((r) => r.getBoundingClientRect().top))
-const waitForBoxes = (page, count) => page.waitForFunction((n) => [...document.querySelectorAll('.puzzle-preview')].filter((b) => b.offsetHeight).length === n, count, { timeout: 5000 })
+const waitForBoxes = (page, count) => page.waitForFunction((n) => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.puzzle-preview')]).filter((b) => b.offsetHeight).length === n, count, { timeout: 5000 })
 
 // Runs `use`, a page function (or its source) given the script's image store, and answers its request's result once the transaction is done.
 const imageStore = (page, mode, use) => page.evaluate(({ mode, use }) => new Promise((resolve, reject) => {
@@ -200,7 +200,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.deepEqual(await boxSizes(page), Array(3).fill([BOX_PX, BOX_PX]))
   })
 
-  for (const [shape, picture, cachedHeight, firstHeight] of [['wide', WIDE, 25, BOX_PX], ['tall', TALL, 160, 160]]) {
+  for (const [shape, picture, cachedHeight, firstHeight] of /** @type {[string, { width: number, height: number }, number, number][]} */ ([['wide', WIDE, 25, BOX_PX], ['tall', TALL, 160, 160]])) {
     it(`a ${shape} picture is stored with its size, and its box has the picture's height when it comes from the cache`, async () => {
       const profile = join(dir, `${shape}-profile`)
       const first = await session(profile, { links: 3, rowHeight: 0, picture })
@@ -256,7 +256,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   it("each preview picture's alt text names its link's puzzle", async () => {
     const { page } = await session(join(dir, 'alt-profile'))
     await waitForShown(page, LINK_COUNT, 120000)
-    assert.deepEqual(await page.$$eval('.puzzle-preview img', (imgs) => imgs.map((img) => img.alt)),
+    assert.deepEqual(await page.$$eval('.puzzle-preview img', (/** @type {HTMLImageElement[]} */ imgs) => imgs.map((img) => img.alt)),
       Array.from({ length: LINK_COUNT }, (_, i) => `Preview of Puzzle ${i + 1}`))
   })
 

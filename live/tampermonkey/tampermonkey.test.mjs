@@ -55,7 +55,7 @@ test('installScript retries a timed-out wait and then says no install page showe
 
 // A fake install page. Tampermonkey closes the real one as the click lands, so the click rejects the way Playwright's does
 // ("Target page, context or browser has been closed"). With `closes: false` the close wait times out, as Playwright's does.
-const fakeAsk = ({ clickError, closes = true }) => {
+const fakeAsk = (/** @type {{ clickError?: Error, closes?: boolean }} */ { clickError, closes = true }) => {
   const button = {
     waitFor: async () => {},
     getAttribute: async () => 'Install',

@@ -61,7 +61,7 @@ describe('Text Anywhere\'s erasing', { concurrency: false }, () => {
     assert.equal(inside, true, `the ${label} button is over the board`)
     return [x, y]
   }
-  const pressDragRelease = async ([x, y]) => {
+  const pressDragRelease = async (/** @type {number[]} */ [x, y]) => {
     await p.mouse.move(x, y)
     await p.mouse.down()
     await p.mouse.move(...await gridPoint(p, [6.5, 6.5]), { steps: 8 })

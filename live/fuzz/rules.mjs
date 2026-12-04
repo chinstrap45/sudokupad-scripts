@@ -107,10 +107,16 @@ const reloadView = (page, ignorePenColors) => {
 }
 
 // A positive font offset (f+) is a font the player asked for, which the script grows past what the widest pane holds (`fitRulesPane`'s test, "then only the font grows"), so it may scroll.
+/** @param {{ scrollHeight: number, clientHeight: number, fontPx: number, ownFontPx: number, fontOffsetPx: number }} pane */
 export function rulesPaneFits (pane) {
   return pane.scrollHeight - pane.clientHeight <= SCROLL_TOLERANCE_PX || pane.fontPx <= pane.ownFontPx * MIN_FONT_RATIO + FONT_TOLERANCE_PX || pane.fontOffsetPx > 0
 }
 
+/**
+ * What a rule reads, as the header says.
+ * @typedef {{ now: any, before: any, action: string, earlier?: any }} RuleContext
+ */
+/** @type {{ name: string, check: (context: RuleContext) => string[] }[]} */
 export const RULES = [
   {
     name: 'undo-to-start',
@@ -252,4 +258,5 @@ export const RULES = [
   }
 ]
 
+/** @type {(context: RuleContext) => string[]} */
 export const ruleViolations = (context) => RULES.flatMap((rule) => rule.check(context).map((line) => `${rule.name}: ${line}`))

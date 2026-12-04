@@ -9,12 +9,14 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 
 ## Install
 
+**Desktop only.** In Chrome, also turn on Tampermonkey's "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose **Manage Extension** and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of `chrome://extensions` instead.
+
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open a script's install link below. Tampermonkey offers to install it.
 
 | Script | What it does | Install |
 | --- | --- | --- |
-| Pen Tool Extras | Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first. [Details](https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pen-tool-extras.user.js) |
+| Pen Tool Extras | Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on. [Details](https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pen-tool-extras.user.js) |
 | Text Anywhere | Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes. [Details](https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/text-anywhere.user.js) |
 | Color by Digit | Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve. [Details](https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js) |
 | Dark Page | Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/dark-page.user.js) |
@@ -28,11 +30,11 @@ from the start, so the list does not jump while pictures load.
 
 ## Settings
 
-Each SudokuPad script adds an entry to SudokuPad's settings, under the Experimental group, which stays collapsed until you open it. A script's dialog shows its version beside the heading.
+Each SudokuPad script adds an entry to SudokuPad's settings, in the section **ChinStrap's Scripts** at the bottom. The section is open at first and stays collapsed once you collapse it. A script's dialog shows its version beside the heading.
 
 Settings live in the browser's own storage, so another browser profile or device starts with none. Each of those dialogs has **Copy settings** and **Paste settings**, two icons at the right end of the title row: Copy puts that script's settings, as they are now, on the clipboard as one line of JSON, and Paste, in the other browser, saves what the clipboard holds and applies it at once. Paste keeps only that script's own settings, skips any value the script would not accept and says how many, and tells you when the text is not settings. It needs the browser's clipboard permission, which the browser asks for on first use.
 
-If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to report it and a × to dismiss it. The script's dialog lists the same part as off. Under every dialog, **Copy error log** puts the record of each part that has turned off on the clipboard, and **Clear** empties it.
+If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to report it and a × to dismiss it. The script's dialog lists the same part as off. Under every dialog, **All scripts and help** opens the homepage in a new tab. While the error log has entries, **Copy error log** beside it puts the record of each part that has turned off on the clipboard, and **Clear error log** empties it.
 
 ## Questions, bugs and suggestions
 
@@ -61,7 +63,7 @@ Ported from the rules-pane fit of twitch-rules-scroller's stream script, which g
 - In portrait it leaves SudokuPad as it is.
 - f+ and f-, in the pane's top edge at its left corner, clear of the text in any window size and even when the rules scroll, move the font a pixel at a time from the fitted size, between 70% and 150% of SudokuPad's own. f+ also widens the pane when the bigger font would scroll at the current width, only as far as it takes. The two buttons show only while the pointer is over the pane, a corner or the buttons.
 - Two drag corners show while the pointer is over the pane, in its edge clear of the text, each taking a press over 24 px each way. The top right grows the pane right and up, moving the controls up; the bottom left grows it left and down. The pane never grows onto the board, the controls never go off the window, even after the window gets smaller, and a drag never shrinks the pane under 15 × 7 rem. The pane follows the pointer, and the size is saved once, on release; Escape or a lost pointer puts the pane back as it was at the press. A double-click on a corner returns the pane to the automatic fit and keeps the f+ and f- font offset; Reset puzzle size in the dialog clears both.
-- An "Auto Rules Resizer" entry in SudokuPad's settings opens a dialog with a max auto width and a max auto height, in CSS px. An empty box means no limit, and both start empty. The least is 240 px wide and 112 px high: a smaller value is refused with a message, and Paste settings skips one and counts it, while one saved before the least was raised reads as the least. Restore defaults empties both boxes, for Save or Cancel to decide. The limits cap only the automatic fit, so a corner drag can still go past them, and the height limit caps the room the font is fitted to. They are saved in SudokuPad's own storage.
+- An "Auto Rules Resizer" entry in SudokuPad's settings opens a dialog with a max auto width and a max auto height, in CSS px, each with a line under it that says what it limits. An empty box means no limit, and both start empty. The least is 240 px wide and 112 px high: a smaller value is refused with a message, and Paste settings skips one and counts it, while one saved before the least was raised reads as the least. Restore defaults empties both boxes, for Save or Cancel to decide. The limits cap only the automatic fit, so a corner drag can still go past them, and the height limit caps the room the font is fitted to. They are saved in SudokuPad's own storage.
 - A puzzle's text size and pane size, if you change them with f+, f- or the drag corners, are kept per puzzle, for the last 50 puzzles you resized or opened: you get them back when you return to one of them, and every other puzzle starts at the fitted default. Reset puzzle size in the Auto Rules Resizer dialog clears the current puzzle's at once.
 
 ### UI Tweaks
@@ -104,7 +106,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   forgets the puzzle's pick, so 1 returns to SudokuPad's rule. The pick is kept per puzzle, for the last 50 puzzles picked on. While the numbers are
   off, Pick, Reset, Pick range and its Reset are grayed out.
 - **Pick range** leaves rows and columns unlabelled: two clicks, the first and the last labelled cell, and every row and column outside that rectangle gets no number on any side (a 9 by 12 puzzle whose last three columns are a notes area can drop their 10, 11 and 12). The bands stay at the grid's edge. It is kept per puzzle, like the pick, and its **Reset** forgets only the range. Whether the labels before 1 are letters is decided over the whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
-- Its entry in the Experimental group of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 20% to
+- Its entry in the ChinStrap's Scripts section of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 20% to
   120% of Penpa's size, **Color** (the page's text color until you choose one) and **Bold** (on at first). The settings are global, not per
   puzzle, and take effect on Save; the button and the menu's chips save at once. Copy and Paste settings and Restore defaults carry the
   sides and whether the numbers show too. A copy that saved the four sides one by one under an older version is read once as 4

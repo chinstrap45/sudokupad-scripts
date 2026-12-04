@@ -1090,6 +1090,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     }
   })
 
+  /** @type {[name: string, file: string, texts: string[], script: string][]} */
   const TEXT_SCRIPTS = [
     ['Color by Digit', 'color-by-digit.user.js', COLOR_BY_DIGIT_TEXTS, 'color by digit'],
     ['Text Anywhere', 'text-anywhere.user.js', TEXT_ANYWHERE_TEXTS, 'text anywhere'],

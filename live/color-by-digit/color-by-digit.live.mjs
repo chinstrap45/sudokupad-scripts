@@ -489,14 +489,14 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     })
   })
 
-  it('the settings entry sits in the Experimental group under its plain name, and its dialog shows the version from the script header as small text', async () => {
+  it('the settings entry sits in the scripts\' section under its plain name, and its dialog shows the version from the script header as small text', async () => {
     const group = await openSettings(p)
     const entry = group.locator('button').filter({ hasText: 'Color by Digit' })
     assert.equal((await entry.textContent()).trim(), 'Color by Digit')
     await entry.click()
     await editor().waitFor({ state: 'visible' })
     assert.equal((await p.locator('.dialog b').first().textContent()).trim(), 'Color by Digit')
-    assert.equal((await p.locator('.dialog small').textContent()).trim(), `v${headerVersion(script)} by ChinStrap`)
+    assert.equal((await p.locator('.dialog small.cbd-version').textContent()).trim(), `v${headerVersion(script)} by ChinStrap`)
     await closeDialogWith(p, 'Cancel', EDITOR)
   })
 

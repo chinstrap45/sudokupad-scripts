@@ -4,6 +4,9 @@
 
 import { mutantById, mutantPlant } from './mutants.mjs'
 
+/** @typedef {{ id: string, file: string, kind: string, bug: string, find?: string, replace?: string, expect: RegExp, apply?: (code: string) => string, mutant?: import('./mutants.mjs').Mutant }} Plant */
+
+/** @type {Plant[]} */
 export const PLANTS = [
   {
     id: 'tab-turns-pad-to-letters',
@@ -125,6 +128,7 @@ export const PLANTS = [
 ]
 
 // A plant id, or the id of a mutant (`mutants.mjs`, #723), which is found again in the script as it is now.
+/** @param {string} id @returns {Plant} */
 export function plantById (id) {
   if (id.startsWith('mutant:')) return mutantPlant(mutantById(id))
   const plant = PLANTS.find((p) => p.id === id)
@@ -133,6 +137,7 @@ export function plantById (id) {
 }
 
 // A find that matches other than once is an error: a script that changed under the plant must not run unplanted.
+/** @param {Partial<Plant>} plant @param {string} code */
 export function applyPlant (plant, code) {
   if (plant.apply) return plant.apply(code)
   const matches = code.split(plant.find).length - 1
@@ -140,4 +145,5 @@ export function applyPlant (plant, code) {
   return code.replace(plant.find, () => plant.replace)
 }
 
+/** @type {(plant: Partial<Plant>) => (file: string, code: string) => string} */
 export const plantPatch = (plant) => (file, code) => (file === plant.file ? applyPlant(plant, code) : code)

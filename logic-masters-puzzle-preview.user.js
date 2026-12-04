@@ -43,12 +43,19 @@
   const MAX_BUSY_IN_A_ROW = 3
   class BusyError extends Error {}
 
+  /** @typedef {{ rank: number, job: () => Promise<any>, resolve: (response: any) => void, reject: (error: unknown) => void }} Waiting */
+  /** @typedef {{ waiting: Waiting[], running: boolean, busyInARow: number, stopped: boolean }} Queue */
+
   function takeNext (waiting) {
     let best = 0
     waiting.forEach((entry, i) => { if (entry.rank < waiting[best].rank) best = i })
     return waiting.splice(best, 1)[0]
   }
 
+  /**
+   * @param {Queue} queue
+   * @param {(ms: number) => Promise<unknown>} sleep
+   */
   async function runQueue (queue, sleep) {
     queue.running = true
     await sleep(REQUEST_GAP_MS) // cache reads of a page's links finish within this, so the nearest links are queued before the first request
@@ -74,6 +81,11 @@
   }
 
   // ---- freshness ----
+  /**
+   * @param {any} saved
+   * @param {() => Promise<any>} lookUp
+   * @param {(entry: { src: any, checked: number }) => unknown} save
+   */
   async function currentAddress (saved, lookUp, save) {
     const ttl = saved && saved.src ? PAGE_TTL : MISS_TTL
     if (saved && Date.now() - saved.checked < ttl) return saved.src
@@ -90,6 +102,10 @@
 
   // ---- pruning ----
   // `entries` are [image address, time last used] pairs.
+  /**
+   * @param {[any, number][]} entries
+   * @param {number} limit
+   */
   function imagesToDrop (entries, limit) {
     const oldestFirst = [...entries].sort((a, b) => a[1] - b[1])
     return oldestFirst.slice(0, Math.max(0, entries.length - limit)).map(([key]) => key)
@@ -97,6 +113,7 @@
 
   // ---- size ----
   // The height a picture of this size is shown at in the box.
+  /** @param {{ width: number, height: number }} size */
   function previewHeight ({ width, height }) {
     return height * Math.min(PREVIEW_PX, width) / width
   }
@@ -132,7 +149,7 @@
   async function dbPut (store, key, value) {
     const db = await dbReady
     if (!db) return
-    await new Promise((resolve) => {
+    await new Promise((/** @type {(value?: unknown) => void} */ resolve) => {
       try {
         const tx = db.transaction(store, 'readwrite')
         tx.oncomplete = tx.onerror = tx.onabort = resolve
