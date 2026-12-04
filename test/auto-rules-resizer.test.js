@@ -44,7 +44,8 @@ test('rulesContainer: the nearest ancestor that clips or scrolls, else the paren
   const scroller = node('DIV', 'auto', body)
   const plain = node('DIV', 'visible', scroller)
   const rules = node('DIV', 'visible', plain)
-  const style = /** @type {Parameters<typeof rulesContainer>[1]} */ ((el) => /** @type {CSSStyleDeclaration} */ ({ overflowY: /** @type {HTMLElement & { overflowY: string }} */ (el).overflowY }))
+  /** @type {Parameters<typeof rulesContainer>[1]} */
+  const style = (el) => /** @type {CSSStyleDeclaration} */ ({ overflowY: /** @type {HTMLElement & { overflowY: string }} */ (el).overflowY })
   assert.equal(rulesContainer(rules, style), scroller)
   const loose = node('DIV', 'visible', node('DIV', 'visible', body))
   assert.equal(rulesContainer(loose, style), loose.parentElement, 'no clipping ancestor: the direct parent')
@@ -123,14 +124,10 @@ function fakePane (chars, scale = 1, spareRoom = 0, pageSpare = 0, buttonsPx = 0
     style: { translate: '' },
     getBoundingClientRect: () => ({ top: 240 + moved(), right: 1000 + movedX() + Math.max(width() * scale, buttonsPx), bottom: VIEWPORT.height - pageSpare + (height() - ownHeight) * scale + moved() })
   }
-  const fit = (opts = {}) => fitRulesPane({
-    rules: /** @type {HTMLElement} */ (/** @type {unknown} */ (rules)),
-    container: /** @type {Element} */ (/** @type {unknown} */ (container)),
-    controls: /** @type {HTMLElement} */ (/** @type {unknown} */ (controls)),
-    getStyle: /** @type {Parameters<typeof fitRulesPane>[0]['getStyle']} */ (/** @type {unknown} */ (getStyle)),
-    viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), ...opts
-  })
-  return { rules: /** @type {HTMLElement} */ (/** @type {unknown} */ (rules)), container: /** @type {Element} */ (/** @type {unknown} */ (container)), controls: /** @type {HTMLElement} */ (/** @type {unknown} */ (controls)), fit, height }
+  const fit = (opts = {}) => fitRulesPane(/** @type {Parameters<typeof fitRulesPane>[0]} */ (/** @type {unknown} */ ({
+    rules, container, controls, getStyle, viewport: VIEWPORT, pageTop: 240, useSpare: true, boardRight: 900, topClear: 0, bottomClear: 0, fontOffsetPx: 0, box: noRulesDrag(), ...opts
+  })))
+  return /** @type {{ rules: HTMLElement, container: typeof container, controls: HTMLElement, fit: typeof fit, height: typeof height }} */ (/** @type {unknown} */ ({ rules, container, controls, fit, height }))
 }
 
 test('fitRulesPane: rules that fit at SudokuPad\'s width keep that width and take a larger font, and a second fit changes nothing', () => {
@@ -851,9 +848,9 @@ test('without one internal, only the features that need it are lacking: getApp h
   const removals = [
     ['Framework.app.puzzle', (r) => { delete r.Framework.app.puzzle }, ['fit']],
     ['Framework.app.resize', (r) => { delete r.Framework.app.resize }, ['refit']],
-    ...['addSetting', 'showDialog', 'closeDialog'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
+    ...['addSetting', 'showDialog', 'closeDialog'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['sizing', 'savedMaxSize']],
-    ...['setData', 'removeData'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['sizing', 'settings']])
+    ...['setData', 'removeData'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['sizing', 'settings']])
   ]
   for (const [internal, remove, feature] of removals) {
     const roots = completeSudokuPad()

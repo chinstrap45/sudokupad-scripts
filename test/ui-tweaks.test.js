@@ -165,11 +165,11 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
   assert.deepEqual(lackingInternals(FEATURES, completeSudokuPad()), new Map())
   /** @type {Array<[string, (r: ReturnType<typeof completeSudokuPad>) => void, string[]]>} */
   const removals = [
-    ...['addSetting', 'showDialog', 'closeDialog', 'setData', 'removeData'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
+    ...['addSetting', 'showDialog', 'closeDialog', 'setData', 'removeData'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['saved']],
     ['ToolLetter.tool.keyHandlers', (r) => { delete r.ToolLetter.tool.keyHandlers }, ['tab']],
     ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['tab', 'wheel']],
-    ...['handleMousemove', 'handleZoomInOut', 'updateTransform'].map((name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']])
+    ...['handleMousemove', 'handleZoomInOut', 'updateTransform'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']])
   ]
   for (const [internal, remove, features] of removals) {
     const roots = completeSudokuPad()

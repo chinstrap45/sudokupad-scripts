@@ -190,7 +190,7 @@ function runOnBrokenSudokuPad (file, features) {
 }
 
 // SudokuPad's roots and the page's document are stand-ins a test sets any member of.
-/** @typedef {(roots: Record<string, any>, document: any) => void} SetUp */
+/** @typedef {(roots: Record<string, any>, document?: any) => void} SetUp */
 
 // Starts `file`, and hands the listeners it added to `on` (`window` or `document`) at startup, each on a fresh start, an event that
 // throws on any read: SudokuPad keeps working, and it is the listener's own code that fails. `setUp` is handed SudokuPad's roots after
