@@ -5138,10 +5138,10 @@
 
   function selectInRectangle (d, click) {
     const map = boardMap()
-    // A drag by the press that finished a text box touches no note and selects none.
+    // A drag by the press that finished a text box touches no note, so it selects none.
     const touched = d.startsNext ? [] : notesInRectangle(d, map)
     if (touched.length === 0 && isSmallRectangle(d.points)) return click(d)
-    if (!d.startsNext) select(rectangleSelection(d, touched))
+    select(rectangleSelection(d, touched))
   }
 
   const dragDelta = (d, [px, py] = d.points[d.points.length - 1]) => [px - d.points[0][0], py - d.points[0][1]]
