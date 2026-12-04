@@ -3,7 +3,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { setImmediate: nextTurn } = require('node:timers/promises')
-const { runQueue, currentAddress, imagesToDrop } = require('../logic-masters-puzzle-preview.user.js')
+const { runQueue, currentAddress, imagesToDrop, previewHeight } = require('../logic-masters-puzzle-preview.user.js')
 
 // Runs a queue holding one job per `[name, rank, status]` until it is empty. `log` holds each request, its answer a turn later, and each
 // pause's length, in the order they happened; no pause is waited out.
@@ -108,4 +108,11 @@ test('under the limit, or at it, no image is to drop', () => {
 
 test('over the limit, the least recently used images are to drop', () => {
   assert.deepEqual(imagesToDrop(entries(603), 600), ['image0', 'image1', 'image2'])
+})
+
+test('previewHeight: a picture wider than the box is scaled to it, a narrower one keeps its own height', () => {
+  assert.equal(previewHeight({ width: 400, height: 100 }), 25)
+  assert.equal(previewHeight({ width: 800, height: 800 }), 100)
+  assert.equal(previewHeight({ width: 100, height: 160 }), 160)
+  assert.equal(previewHeight({ width: 50, height: 30 }), 30)
 })
