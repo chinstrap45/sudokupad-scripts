@@ -102,7 +102,7 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 
 `npm run lint` runs after the tests in `land.testcmd` and in CI: run it before you hand off a change. It is StandardJS (excluding
-`docs/research/`), then `npm run typecheck` (#1408): `typecheck.js` runs the pinned `tsc` with `checkJs` twice. The first run covers
-`lib/`, `types/` and every published `*.user.js` (`tsconfig.json`, #1409), each copied lib block blanked so it is checked once, in
-`lib/`. The second adds `live/` and `test/`, with Node's types from the pinned `@types/node` (`tsconfig.tools.json`, #1410); what only
-they read is declared in `types/tools/`. Both packages come from `npm ci`.
+`docs/research/`), then `npm run typecheck` (#1408): `typecheck.js` runs the pinned `tsc` with `checkJs` twice. The first run
+covers `lib/`, `types/` and every published `*.user.js` (`tsconfig.json`, #1409), each copied lib block blanked so it is checked
+once, in `lib/`. The second adds `live/` and `test/`, with Node's types from the pinned @types/node devDependency
+(`tsconfig.tools.json`, #1410); what only they read is declared in `types/tools/`. Both packages come from `npm ci`.
