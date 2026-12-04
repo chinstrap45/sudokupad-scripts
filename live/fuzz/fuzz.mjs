@@ -2,6 +2,7 @@
 // DOMContentLoaded of every load, so a reload keeps them), gives the engine (`engine.mjs`) a page of its own for every action list, and reads the crash
 // signals (`signals.mjs`) from it. Each list names its puzzle (`puzzle-set.mjs`, #679). Not a check itself.
 import { setTimeout as sleep } from 'node:timers/promises'
+import { closeRouted } from '../cache.mjs'
 import { ERROR_LOG_KEY, captureConsoleErrors, openPage, restartPuzzle, startPuzzle, START } from '../page.mjs'
 import { NOTICE_BAR } from '../all-scripts.mjs'
 import { cellCentre, finishNote, gridPoint, undoAll } from '../board.mjs'
@@ -548,12 +549,12 @@ export async function openTarget (browser, puzzle, { planted, plant, coverage })
         try {
           await readCoverage()
         } finally {
-          await context.close()
+          await closeRouted(context)
         }
       }
     }
   } catch (error) {
-    await context.close()
+    await closeRouted(context)
     throw error
   }
 }
@@ -579,8 +580,9 @@ export async function fuzz ({ browser, seed, runs, minutes, shrinkMinutes, path,
     focus,
     ...configOptions(config)
   })
-  // The time limit returns while the last list goes on; its page's coverage comes with its close.
-  if (coverage) await tracked.allClosed()
+  // The time limit returns while the last list goes on: closing the browser under it would end the process from a route still in flight (#1429),
+  // and its page's coverage comes with its close.
+  await tracked.allClosed()
   if (!result.failed) return result
   return { ...result, path: `${result.path}@${result.replayPath}`, replayCommand: replayCommand({ seed: result.seed, path: `${result.path}@${result.replayPath}`, planted, plant, focus, config }) }
 }
