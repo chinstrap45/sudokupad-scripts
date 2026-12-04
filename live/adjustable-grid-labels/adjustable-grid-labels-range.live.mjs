@@ -45,7 +45,7 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
   const storedKeys = () => p.evaluate(() => Object.keys(window.localStorage).filter((k) => /AdjustableGridLabels_(range|pick)/.test(k)).sort())
   const setLetters = async (on) => {
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
-    assert.equal(await p.locator(`${DIALOG} label:has([data-setting="letters"])`).innerText(), 'Letters for the labels before 1')
+    assert.equal(await p.locator(`${DIALOG} label:has([data-setting="letters"])`).innerText(), 'Letters for the labels before 1\nRows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.')
     await p.locator(`${DIALOG} [data-setting="letters"]`).setChecked(on)
     await closeDialogWith(p, 'Save', DIALOG)
   }

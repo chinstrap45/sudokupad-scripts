@@ -26,11 +26,13 @@ const fakeSudokuPad = () => {
   const clicks = []
   let options = []
   const dialog = {
+    setAttribute () {},
+    focus () {},
     addEventListener: (type, fn) => { if (type === 'click') clicks.push(fn) },
     querySelector: (selector) => (selector === '[data-role="settings-status"]' ? status : selector === '[data-role="off-note"]' ? {} : selector === '[data-role="error-log"]' ? { addEventListener () {} } : null)
   }
   const body = { closest: (selector) => (selector === '.dialog' ? dialog : null), addEventListener () {} }
-  const doc = { head: { appendChild () {} }, createElement: () => ({}), getElementById: (id) => (id === 'demo-body' ? body : null) }
+  const doc = { addEventListener () {}, head: { appendChild () {} }, createElement: () => ({}), getElementById: (id) => (id === 'demo-body' ? body : null) }
   const win = { addEventListener () {}, removeEventListener () {}, get navigator () { return globalThis.navigator } }
   const dialogs = { showDialog: (config) => { options = config.parts.find((part) => part.tag === 'options').options }, closeDialog () {} }
   const press = (act) => Promise.all(clicks.map((fn) => fn({ target: { closest: () => ({ dataset: { act } }) }, preventDefault () {}, stopPropagation () {} })))

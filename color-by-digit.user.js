@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.41
+// @version      0.27.46
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.41'
+  const VERSION = '0.27.46'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -287,8 +287,11 @@
   const PRIMARY_HELD = 1
   const SECONDARY_HELD = 2
 
-  // The settings dialog's one purple: the Save fill and the color pulldown's arrow. It is a shade lighter than SUDOKUPAD_PURPLE, which the focus rings keep.
+  // The settings dialog's one purple: the Save fill and a dropdown's arrow. It is a shade lighter than SUDOKUPAD_PURPLE, which the focus rings keep.
   const DIALOG_PURPLE = '#6b3fa0'
+
+  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
+  const MIN_TARGET_PX = 24
   /* eslint-enable no-unused-vars */
   // </lib:plain>
   // <lib:store>
@@ -999,6 +1002,8 @@
     }
 
     const dialogsFor = (feature) => ({
+      get settingGroups () { return Framework.settingGroups },
+      addGroup: (group) => Framework.addGroup(group),
       addSetting: (setting) => Framework.addSetting(setting),
       showDialog: (options) => Framework.showDialog(options),
       closeDialog: () => feature.run(() => Framework.closeDialog())
@@ -1278,14 +1283,11 @@
   // <lib:color-block>
   // Generated from lib/color-block.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  // A script that copies in settings-dialog as well has a second `global` naming DIALOG_PURPLE, which the linter calls a redeclaration.
-  /* global escapeHtml, DIALOG_PURPLE */ // eslint-disable-line no-redeclare
+  /* global escapeHtml */
   const SWATCH_PX = 34
   const SWATCH_GAP_PX = 4
   // The grid's three columns; the hold-to-edit pickers (lib/hold-to-edit.js) sit over the panel's buttons in the same three.
   const PICKER_COLUMNS = 3
-  // Percent-encoded; its inner quotes are single, so the url("...") wrapper's double quotes hold it.
-  const CHOICE_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`
 
   // A preset in force that is not among the pickable `presets` (Custom, a page the palette no longer has) is shown first, selected and disabled, so the pulldown says what is in force and
   // every preset stays pickable: picking the option already shown fires no `change`. `labels` names each id.
@@ -1321,7 +1323,7 @@
     return [
       `${at('color-block')} { display: grid; justify-items: start; gap: 6px; margin: 6px 0; }`,
       // As wide as the block, whatever its longest option: a select is otherwise as wide as that, and would widen the dialog's column.
-      `${at('color-choice')} { box-sizing: border-box; width: 0; min-width: 100%; margin: 0; font-size: 1rem; padding: 4px 28px 4px 10px; border: 1px solid #b9b0c9; border-radius: 6px; appearance: none; color: #222; background: #fff ${CHOICE_ARROW} no-repeat right 10px center; }`,
+      `${at('color-choice')} { width: 0; min-width: 100%; }`,
       `${at('color-row')} { display: flex; align-items: flex-start; gap: 12px; }`,
       `${at('swatches')} { display: grid; grid-template-columns: repeat(${PICKER_COLUMNS}, ${SWATCH_PX}px); gap: ${SWATCH_GAP_PX}px; }`,
       // With nothing beside it the grid takes the block's width, so its edges line up with the pulldown's; a block with `beside` content keeps SWATCH_PX swatches, which that content's rows line up with.
@@ -1471,9 +1473,7 @@
   // <lib:arrow-menu>
   // Generated from lib/arrow-menu.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON, SECONDARY_BUTTON, wrapIndex */ // eslint-disable-line no-redeclare
-  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way.
-  const MIN_TARGET_PX = 24
+  /* global SUDOKUPAD_PURPLE, claimPress, dropUntilPressEnds, PRESS_END_EVENTS, trackPointer, PRIMARY_BUTTON, SECONDARY_BUTTON, MIN_TARGET_PX, wrapIndex */ // eslint-disable-line no-redeclare
   const ARROW_BOX_PX = 14
 
   // The corner arrow of a bottom-row button that opens a menu, drawn inside the button's `<div class="icon">`, in SudokuPad's purple.
@@ -1937,8 +1937,9 @@
   // Generated from lib/settings-dialog.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // A script that copies in panel as well has a second `global` naming SUDOKUPAD_PURPLE, which the linter calls a redeclaration.
-  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, RELEASE_EVENTS, dropUntilPressEnds, claimPress */ // eslint-disable-line no-redeclare
-  const SETTINGS_GROUP = 'experimental'
+  /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, MIN_TARGET_PX, RELEASE_EVENTS, dropUntilPressEnds, claimPress */ // eslint-disable-line no-redeclare
+  const SETTINGS_SECTION = { name: 'chinstrapsscripts', label: "ChinStrap's Scripts" }
+  const FALLBACK_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
   const DIALOG_RULE = '#e3dff0'
@@ -1946,11 +1947,21 @@
   const DIALOG_BUTTON_INK = '#333'
   const DIALOG_BUTTON_BORDER = '#cfc9db'
   const DIALOG_SAVE_BORDER = '#5a3489'
+  const DIALOG_SAVE_HOVER = '#4f2d78'
   const DIALOG_TOOLS_HOVER = '#f0edf5'
   // 6.6:1 on the dialog's white, so an error reads apart from the muted gray of a plain message.
   const STATUS_ERROR_COLOR = '#b3261e'
   // SudokuPad pads each text part of a dialog 0 16px, which sets the content column's edges.
   const CONTENT_INSET = '16px'
+  // Percent-encoded; its inner quotes are single, so the url("...") wrapper's double quotes hold it.
+  const DROPDOWN_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`
+  const FIELD_BORDER = '#b9b0c9'
+  const FIELD_FACE = `font-size: 1rem; color: ${DIALOG_BUTTON_INK}; border: 1px solid ${FIELD_BORDER}; border-radius: 6px;`
+  const CHECKBOX_PX = 18
+  const CHECKBOX_GAP_PX = 8
+  // A field under another starts where a checkbox's label does.
+  const FIELD_INDENT_PX = CHECKBOX_PX + CHECKBOX_GAP_PX
+  const FIELD_INDENT_COLOR = '#444'
   // An inset layer darkens whatever fill the control has.
   const PRESS_LAYER = 'box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)'
   const STATUS_ATTRIBUTE = 'data-role="settings-status"'
@@ -2063,13 +2074,33 @@
   // `Framework.getApp` is not among them, so a SudokuPad without it still gets the entry.
   const SETTINGS_DIALOG_NEEDS = { 'Framework.addSetting': 'function', 'Framework.showDialog': 'function', 'Framework.closeDialog': 'function' }
 
+  // The group of SudokuPad's settings the entry goes in: the scripts' own section, which the first script to start adds.
+  // SudokuPad finds a pressed group by its position on the page, and opening its settings appends groups it never draws (`hidden`, one with no name).
+  // So the section goes before those, or its collapsed state is saved under one of their names.
+  function settingsGroup (framework) {
+    const isSection = ({ name }) => name === SETTINGS_SECTION.name
+    try {
+      const groups = framework.settingGroups
+      if (groups.some(isSection)) return SETTINGS_SECTION.name
+      framework.addGroup({ ...SETTINGS_SECTION })
+      const added = groups.findIndex(isSection)
+      if (added === -1) return FALLBACK_GROUP
+      const undrawn = groups.findIndex(({ name }) => name === undefined || name === 'hidden')
+      if (undrawn !== -1 && undrawn < added) groups.splice(undrawn, 0, ...groups.splice(added, 1))
+      return SETTINGS_SECTION.name
+    } catch {
+      // Not the feature's failure: the entry works from Experimental too, so nothing turns off or is logged.
+      return FALLBACK_GROUP
+    }
+  }
+
   // SudokuPad's showDialog does nothing while its settings dialog is open, so that one closes first; `open` then runs after the close has settled.
   // The entry is added, and `open` runs, under `feature` (a guard feature), so a throw from either turns that feature off.
   function addSettingsEntry (framework, feature, { name, content, open }) {
     feature.run(() => framework.addSetting({
       tag: 'button',
       name,
-      group: SETTINGS_GROUP,
+      group: settingsGroup(framework),
       content,
       handler: (press) => {
         closeDialogKeepingGrid(framework, press)
@@ -2099,17 +2130,35 @@
   // SudokuPad styles a dialog's buttons by tag, so a button that is to look like bare text or a bare icon has each of these forced.
   const BARE_BUTTON = 'background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;'
   const ERROR_LOG_ATTRIBUTE = 'data-role="error-log"'
+  const ERROR_LOG_SELECTOR = `[${ERROR_LOG_ATTRIBUTE}]`
+  const HOMEPAGE_URL = 'https://chinstrap45.github.io/sudokupad-scripts/'
 
-  function errorLogCss (prefix) {
+  function bottomRowCss (prefix) {
+    const row = `.${prefix}bottom-row`
+    const look = `font-size: .8rem !important; font-weight: 400 !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
     return [
-      `.${prefix}error-log { display: flex; gap: 12px; margin-top: 10px; }`,
-      `.${prefix}error-log button { ${BARE_BUTTON} padding: 2px 0 !important; font-size: .8rem !important; color: ${TITLE_MUTED} !important; text-decoration: underline; }`,
-      `.${prefix}error-log button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
+      // Its links' click areas are taller than their text; the margins take that height back out of the dialog's.
+      `${row} { display: flex; align-items: baseline; gap: 12px; margin: -5px 0 -4px; }`,
+      `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,
+      `${row} ${ERROR_LOG_SELECTOR}[hidden] { display: none; }`,
+      `${row} a { ${look} line-height: ${MIN_TARGET_PX}px; }`,
+      `${row} button { ${BARE_BUTTON} padding: 0 !important; line-height: ${MIN_TARGET_PX}px !important; ${look} }`,
+      `${row} a:focus-visible, ${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 2px; }`
     ].join('\n')
   }
 
-  function renderErrorLogRow (prefix) {
-    return `<style>${errorLogCss(prefix)}</style><div class="${prefix}error-log" ${ERROR_LOG_ATTRIBUTE}><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear</button></div>`
+  // The error log links start hidden: `showErrorLogLinks` brings them out once the dialog is up.
+  function renderBottomRow (prefix) {
+    return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">` +
+      `<a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">All scripts and help</a>` +
+      `<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span></div>`
+  }
+
+  // A log that cannot be read counts as having entries, since clearing it is the way out.
+  function showErrorLogLinks (dialog, win) {
+    let empty = false
+    try { empty = readErrorLog(win.localStorage).length === 0 } catch {}
+    dialog.querySelector(ERROR_LOG_SELECTOR).hidden = empty
   }
 
   // A reader returns the value to save, or undefined to refuse it. `upgrade` rewrites the parsed object first, for text copied by an older version.
@@ -2161,6 +2210,7 @@
         run: async () => {
           const log = readErrorLog(win.localStorage)
           if (log.length === 0) {
+            showErrorLogLinks(root, win)
             say(formatErrorLog(log))
             return
           }
@@ -2171,11 +2221,11 @@
       'clear-error-log': {
         verb: 'clear the error log',
         run: async () => {
-          // A log that cannot be read is the one Clear is there for, so it is cleared all the same, and said to be.
-          let wasEmpty = false
-          try { wasEmpty = readErrorLog(win.localStorage).length === 0 } catch {}
           clearErrorLog(win.localStorage)
-          say(wasEmpty ? 'The error log was already empty.' : 'Error log cleared.')
+          showErrorLogLinks(root, win)
+          // The pressed link is gone, and the browser would drop its focus onto the page behind.
+          root.focus({ preventScroll: true })
+          say('Error log cleared.')
         }
       }
     }
@@ -2212,6 +2262,22 @@
     ].join('\n')
   }
 
+  // The fields of every script's dialog. A checkbox goes inside its label, which is its click area, and a `small` is the line that explains a label.
+  // SudokuPad styles a dialog's labels by tag, which the body's id outranks. The `:where` parts count for nothing, so a script's own class rule under the same id wins.
+  function dialogFieldsCss (bodyId) {
+    const at = (selector) => `#${bodyId} ${selector}`
+    return [
+      `${at('label')} { margin: 0; }`,
+      `${at('label:where(:has(> input[type=checkbox]))')} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
+      `${at('input:where([type=checkbox])')} { flex: none; width: ${CHECKBOX_PX}px; height: ${CHECKBOX_PX}px; margin: 1px 0 0; cursor: pointer; }`,
+      `${at('input:where([type=range])')} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
+      `${at('input:where([type=color])')} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
+      `${at('input:where([type=number])')} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
+      `${at('select')} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${FIELD_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
+      `${at('small')} { display: block; opacity: .65; }`
+    ].join('\n')
+  }
+
   // Scoped by the body's id, so SudokuPad's other dialogs are left alone. SudokuPad styles a dialog's buttons by tag, so each of those is forced.
   function dialogShellCss (bodyId) {
     const dialog = `.dialog:has(#${bodyId})`
@@ -2219,12 +2285,15 @@
     return [
       // Inherited by every checkbox, slider and other form control in the dialog, in place of the browser's blue.
       `${dialog} { accent-color: ${SUDOKUPAD_PURPLE}; }`,
+      dialogFieldsCss(bodyId),
+      // The dialog takes the focus only to have it inside, so it shows no ring of its own.
+      `${dialog}:focus { outline: none; }`,
       // The row sits on the text parts' box, so their side padding as its margin puts its edges, the top line's included, on the content column's.
       `${row} { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; border-top: 1px solid ${DIALOG_RULE}; margin: 8px ${CONTENT_INSET} 0; padding: 14px 0 2px; box-sizing: border-box; }`,
       `${row} button { background: ${DIALOG_BUTTON_FACE} !important; color: ${DIALOG_BUTTON_INK} !important; border: 1px solid ${DIALOG_BUTTON_BORDER} !important; border-radius: 8px !important; font-size: 1rem !important; padding: 0 22px !important; height: 38px !important; line-height: 36px !important; margin: 0 !important; width: auto !important; min-width: 0 !important; flex: none; cursor: pointer; }`,
       `${row} button[data-role="save"] { background: ${DIALOG_PURPLE} !important; color: #fff !important; border: 1px solid ${DIALOG_SAVE_BORDER} !important; font-weight: 600; }`,
       `${row} button:hover { background: ${CONTROL_HOVER} !important; }`,
-      `${row} button[data-role="save"]:hover { background: ${CONTROL_HOVER} !important; color: ${DIALOG_PURPLE} !important; }`,
+      `${row} button[data-role="save"]:hover { background: ${DIALOG_SAVE_HOVER} !important; color: #fff !important; }`,
       `${row} button:active { ${PRESS_LAYER} !important; }`,
       `${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
     ].join('\n')
@@ -2239,6 +2308,16 @@
   // A script whose dialog can turn a feature off while it is open calls this again after the change.
   function setOffNote (dialog, off) {
     dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(', ')}` : ''
+  }
+
+  // Runs `draw`, which replaces the body's HTML, and puts the focus back on the control that had it, found by its tag and data attributes. Without this the browser drops the focus onto the page behind.
+  function redrawKeepingFocus (body, draw, doc = document) {
+    const focused = body.contains(doc.activeElement) ? doc.activeElement : null
+    draw()
+    if (!focused) return
+    const name = (el) => JSON.stringify([el.tagName, { ...el.dataset }])
+    const successor = [...body.querySelectorAll(TAB_STOPS)].find((el) => name(el) === name(focused))
+    ;(successor ?? body.closest('.dialog')).focus({ preventScroll: true })
   }
 
   // SudokuPad has no close hook, and a dialog also closes on Escape, on a press on its overlay and when another dialog opens, so `onClosed` runs when the body leaves the page, however it got there.
@@ -2256,6 +2335,43 @@
       }
     })
     observer.observe(doc.body, { childList: true, subtree: true })
+  }
+
+  const TAB_STOPS = 'a[href], button, input, select, textarea, [tabindex]'
+
+  // The dialog itself takes the focus, not its first control, so a key still held from opening it presses nothing.
+  // The keys are heard on the document, since the focus is on the page after a redraw removes the focused control. No close of SudokuPad's is announced, so the listener goes at the first key after one.
+  function keepFocusInDialog (dialog, name, doc) {
+    for (const [attribute, value] of [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', name]]) dialog.setAttribute(attribute, value)
+    dialog.tabIndex = -1
+    dialog.focus({ preventScroll: true })
+    const onKey = (event) => {
+      if (!dialog.isConnected) return doc.removeEventListener('keydown', onKey)
+      if (event.defaultPrevented) return
+      // The browser clicks a button again on every repeat of a held Enter.
+      if (event.key === 'Enter' && event.repeat && event.target.closest?.('button')) return event.preventDefault()
+      if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return
+      const stops = [...dialog.querySelectorAll(TAB_STOPS)].filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0)
+      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]]
+      const focused = doc.activeElement
+      if (focused !== end && focused !== dialog && dialog.contains(focused)) return
+      event.preventDefault()
+      start.focus()
+    }
+    doc.addEventListener('keydown', onKey)
+  }
+
+  // SudokuPad runs a dialog button's handler on the press and ignores the click, which is all that Enter and Space make.
+  // A screen reader's click can bring a press with it, so a click is told from a press that has acted by that press, not by its `detail`.
+  function actOnKeyClick (button, handler) {
+    let pressed = false
+    for (const type of ['mousedown', 'touchstart']) button.addEventListener(type, () => { pressed = true })
+    // A press let go off the button makes no click.
+    button.addEventListener('keydown', () => { pressed = false })
+    button.addEventListener('click', () => {
+      if (!pressed) handler()
+      pressed = false
+    })
   }
 
   // Which store a dialog uses (#1109): `save` and the Copy button's `copyPaste.copied` go through the store of the feature that reads the saved data at startup, so a feature turned off by a failed read
@@ -2297,13 +2413,16 @@
         { tag: 'text', innerHTML: `<div id="${bodyId}"></div>` },
         { tag: 'options', options: buttons.map(({ content, handler }) => ({ tag: 'button', content, handler })) },
         // Below the footer, so the script's own layout still runs down to the footer line.
-        { tag: 'text', innerHTML: renderErrorLogRow(prefix) }
+        { tag: 'text', innerHTML: renderBottomRow(prefix) }
       ]
     })
     const body = doc.getElementById(bodyId)
     if (!body) return null
     const dialog = body.closest('.dialog')
     setOffNote(dialog, off)
+    showErrorLogLinks(dialog, win)
+    // A feature that a control's change or a button turned off is logged by the time the event gets here.
+    for (const type of ['change', 'click']) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win))
     keepOverlayPressOffGrid(dialog, win)
     // A press on a button as well as a field's input, since some scripts' controls are buttons (a swatch, a digit key).
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
@@ -2312,7 +2431,13 @@
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win })
     // No selector tells the buttons apart but their text, so the shell marks each with its role for the script's stylesheet.
     const row = dialog?.querySelector('.dialog-options')
-    if (row) row.querySelectorAll('button').forEach((button, index) => { button.dataset.role = buttons[index].role })
+    if (row) {
+      row.querySelectorAll('button').forEach((button, index) => {
+        button.dataset.role = buttons[index].role
+        actOnKeyClick(button, buttons[index].handler)
+      })
+    }
+    keepFocusInDialog(dialog, name, doc)
     return body
   }
   /* eslint-enable no-unused-vars */
@@ -2412,6 +2537,7 @@
     return `<div class="${CLASS_PREFIX}pulldowns">` +
       `<div class="${CLASS_PREFIX}pulldown" role="group" aria-label="Mode"><span>Mode</span><span class="${CLASS_PREFIX}ticks">` +
       Object.entries(MODE_BOXES).map(([box, word]) => `<label><input type="checkbox" data-role="mode-tick" data-box="${box}"${mode[box] ? ' checked' : ''}>${word}</label>`).join('') + '</span></div>' +
+      '<small>Cell colors the cells, Digit the digits in them.</small>' +
       pulldown('cell-profile', 'Cell', named(String(state.active))) +
       pulldown('digit-profile', 'Digit', optionHtml('same', 'Same as cell', digit === 'same') + named(digit)) +
       '</div>'
@@ -2464,8 +2590,6 @@
     [`${EDITOR} .${CLASS_PREFIX}pulldowns`, 'display: grid; gap: 8px; margin: 0 0 10px'],
     [`${EDITOR} .${CLASS_PREFIX}pulldown`, `display: grid; grid-template-columns: ${PULLDOWN_LABEL_WIDTH}px minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; margin: 0; padding: 0; font-weight: 600; text-align: left`],
     [`${EDITOR} .${CLASS_PREFIX}ticks`, 'display: flex; flex-wrap: wrap; gap: 4px 18px; font-weight: 400'],
-    [`${EDITOR} .${CLASS_PREFIX}ticks label`, `display: inline-flex; align-items: center; gap: 6px; min-height: ${MIN_TARGET_PX}px; margin: 0; cursor: pointer`],
-    [`${EDITOR} .${CLASS_PREFIX}ticks input`, 'width: 16px; height: 16px; margin: 0; cursor: pointer'],
     [`${EDITOR} .${CLASS_PREFIX}columns`, `display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(${COLUMN_MIN}px, 1fr))`],
     [`${EDITOR} .${CLASS_PREFIX}column`, 'min-width: 0'],
     [`${EDITOR} .${CLASS_PREFIX}button`, `background: ${DIALOG_BUTTON_FACE}; color: ${DIALOG_BUTTON_INK}; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; font-size: .9rem; font-weight: 500; padding: 0 14px; height: 34px; line-height: 32px; margin: 0; cursor: pointer`],

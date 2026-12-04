@@ -223,7 +223,7 @@ for (const [name, text] of Object.entries(WARNINGS)) {
 }
 
 test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Scripts, then the intro as its subtitle`, () => {
-  const m = read(HOME).match(/<body>\s*<header class="banner">\s*<h1>([^<]*)<\/h1>\s*<p class="lede">([\s\S]*?)<\/p>\s*<\/header>/)
+  const m = read(HOME).match(/<body>\s*<header class="banner">\s*<h1>([^<]*)<\/h1>\s*<p class="lede">([\s\S]*?)<\/p>\s*<p class="needs">[\s\S]*?<\/p>\s*<\/header>/)
   assert.ok(m, `site/${HOME} does not open with a <header class="banner"> holding the <h1> and then the lede`)
   assert.equal(m[1], "ChinStrap's Puzzle Scripts")
   assert.match(plain(m[2]), /\S/)
@@ -239,6 +239,29 @@ test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Script
   assert.match(note[1], backLink)
   assert.match(plain(note[1].replace(backLink, '')), /^\* \S/)
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
+})
+
+// #1470: what the scripts need is read before installing, beside the install steps, so not in the footnote.
+// The switch's wording follows Tampermonkey FAQ Q209 and Chrome's userScripts page (docs/research/tooling/tampermonkey-in-playwright.md).
+const NEEDS = 'Desktop only. In Chrome, also turn on Tampermonkey\'s "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose Manage Extension and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of chrome://extensions instead.'
+const REQUIREMENT = /desktop|Allow User Scripts|Developer mode/i
+
+test(`${HOME} says beside the install steps at the top that the scripts are desktop only and that Chrome needs a switch on`, () => {
+  const header = read(HOME).match(/<header class="banner">([\s\S]*?)<\/header>/)[1]
+  const needs = header.match(/<p class="needs">([\s\S]*?)<\/p>/)
+  assert.ok(needs, `site/${HOME}'s header has no <p class="needs">`)
+  assert.equal(plain(needs[1]), NEEDS)
+})
+
+test(`${HOME}'s footnote does not repeat the requirements`, () => {
+  const note = read(HOME).match(/<p class="footnote" id="install-note">([\s\S]*?)<\/p>/)[1]
+  assert.doesNotMatch(plain(note), REQUIREMENT)
+})
+
+test("the README's Install section says the same two requirements as the homepage", () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
+  const install = readme.match(/^## Install\n([\s\S]*?)^\| Script \|/m)[1]
+  assert.ok(install.replace(/\*\*|`/g, '').replace(/\s+/g, ' ').includes(NEEDS), `the README's Install section says: ${install}`)
 })
 
 // Chris ruled dark mode out of the site (#808): it is light only, whatever the browser asks for.
@@ -831,7 +854,7 @@ test("Pen Tool Extras' README Details link goes to its site page", () => {
   assert.match(README, /^\| Pen Tool Extras \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/pen-tool-extras\.html\)/m)
 })
 
-const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the Experimental group, and every dialog has Restore defaults."
+const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Scripts at the bottom, and every dialog has Restore defaults."
 test(`${HOME} says once where every SudokuPad script's settings are and that every dialog has Restore defaults, and no card repeats Restore defaults`, () => {
   const home = plain(read(HOME))
   assert.equal(home.split(SETTINGS_SENTENCE).length - 1, 1)
