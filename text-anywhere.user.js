@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.123
+// @version      0.46.124
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.123'
+  const VERSION = '0.46.124'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -211,7 +211,8 @@
   // </lib:pen-presets>
   // The page background, as SudokuPad's buttons use it behind their icons. Dark Page leaves it on the board's box and paints the page around it its own color, which it puts in
   // DARK_PAGE_COLOR_VAR (Dark Page's name; test/cross-script-names.test.js checks it against Dark Page's CSS): a note off the board takes that.
-  const PAGE_BACKGROUND = 'var(--body-bg, #fff)'
+  const BODY_BG_VAR = '--body-bg'
+  const PAGE_BACKGROUND = `var(${BODY_BG_VAR}, #fff)`
   const DARK_PAGE_COLOR_VAR = '--dark-page-color'
   const MARGIN_COLOR = `var(${DARK_PAGE_COLOR_VAR}, ${PAGE_BACKGROUND})`
   const PEN_PRESET = 'pen'
@@ -681,6 +682,49 @@
    * @param {Rect} board
    */
   const noteBackdrop = (middle, board) => inBox(middle, board) ? PAGE_BACKGROUND : MARGIN_COLOR
+
+  // WCAG 2.2 SC 1.4.3, the contrast text is read at.
+  const MIN_CONTRAST = 4.5
+  const SHADE_STEPS = 30
+
+  // `own` moved in lightness, its hue kept, until it reads on `behind` at MIN_CONTRAST: toward white or toward black, whichever contrasts more with `behind`,
+  // so one of them always gets there. null where `own` reads already, or either color cannot be read.
+  /**
+   * @param {string} own
+   * @param {string} behind
+   */
+  function readableShade (own, behind) {
+    const [ink, ground] = [own, behind].map(parseColor)
+    if (!ink || !ground || contrastRatio(ink, ground) >= MIN_CONTRAST) return null
+    const lighter = contrastRatio([255, 255, 255], ground) >= contrastRatio([0, 0, 0], ground)
+    const lab = toOklab(ink)
+    const shade = (share) => atLightness(lab, lab[0] + ((lighter ? 1 : 0) - lab[0]) * share)
+    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= MIN_CONTRAST && (wcagLuminance(parseColor(hex)) > wcagLuminance(ground)) === lighter
+    let [short, enough] = [0, 1]
+    for (let i = 0; i < SHADE_STEPS; i++) {
+      const middle = (short + enough) / 2
+      if (reads(shade(middle))) enough = middle
+      else short = middle
+    }
+    return shade(enough)
+  }
+
+  // The color an off-board note's text must read on: Dark Page's color `page`, or its box's. null where the note keeps its own color: with no Dark Page,
+  // and in a White or Yellow box, which the solver picked to read on. `light` is the page background a Tint box is mixed over, `ink` the note's own color.
+  /**
+   * @param {{ bg?: boolean }} note
+   * @param {string} boxColor
+   * @param {{ ink: string, page: string, light: string }} colors
+   */
+  function shadedAgainst ({ bg }, boxColor, { ink, page, light }) {
+    if (!page) return null
+    if (!bg || boxColor === DEFAULT_BOX_COLOR) return page
+    if (boxColor === 'white' || boxColor === 'yellow') return null
+    if (boxColor !== 'tint') return boxColor
+    const [own, ground] = [ink, light].map(parseColor)
+    if (!own || !ground) return null
+    return toHex(own.map((channel, i) => channel * BOX_TINT_PERCENT / 100 + ground[i] * (1 - BOX_TINT_PERCENT / 100)))
+  }
 
   function noteMiddle (note, map, outline) {
     const { left, right, top, bottom } = noteScreenBox(note, map, outline)
@@ -1480,11 +1524,12 @@
   /** @param {number[]} linear */
   const inGamut = (linear) => linear.every((x) => x >= -GAMUT_EDGE && x <= 1 + GAMUT_EDGE)
 
-  // Lowering lightness at fixed chroma can leave sRGB, so chroma is reduced just far enough to fit (a bisection), which keeps the hue.
-  /** @param {Rgb} rgb */
-  function darkenColor (rgb) {
-    const [L, a, b] = toOklab(rgb.map(clamp255))
-    const target = L * LIGHTNESS_FACTOR
+  // Moving lightness at fixed chroma can leave sRGB, so chroma is reduced just far enough to fit (a bisection), which keeps the hue.
+  /**
+   * @param {number[]} lab
+   * @param {number} target
+   */
+  function atLightness ([, a, b], target) {
     let low = 1
     if (!inGamut(fromOklabLinear([target, a, b]))) {
       low = 0
@@ -1497,6 +1542,12 @@
     }
     const out = fromOklabLinear([target, a * low, b * low])
     return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))))
+  }
+
+  /** @param {Rgb} rgb */
+  function darkenColor (rgb) {
+    const lab = toOklab(rgb.map(clamp255))
+    return atLightness(lab, lab[0] * LIGHTNESS_FACTOR)
   }
   /* eslint-enable no-unused-vars */
   // </lib:oklab>
@@ -3403,8 +3454,9 @@
    * @param {number} scale
    * @param {string} backdrop
    * @param {Record<string, any>} look
+   * @param {string} [ink] the color the text is drawn in: the note's own, or a shade of it
    */
-  function noteStyle (note, [x, y], scale, backdrop, look) {
+  function noteStyle (note, [x, y], scale, backdrop, look, ink = noteColorCss(note.color)) {
     const px = (units) => `${roundToTenth(units * scale)}px`
     const [width, height] = note.box ? note.box.map(px) : ['', '']
     const limit = note.box ? 'none' : ''
@@ -3413,16 +3465,16 @@
     return {
       left: `${rem(x - pad[0] * scale)}px`,
       top: `${rem(y - pad[1] * scale)}px`,
-      caretColor: noteColorCss(note.color),
+      caretColor: ink,
       fontSize: px(note.size),
       width,
       height,
       maxWidth: limit,
       maxHeight: limit,
-      color: noteColorCss(note.color),
+      color: ink,
       opacity: String(noteOpacity(note)),
       [NOTE_OPACITY_VAR]: String(noteOpacity(note)),
-      [NOTE_COLOR_VAR]: noteColorCss(note.color),
+      [NOTE_COLOR_VAR]: ink,
       backgroundColor: note.bg ? boxFill(look.boxColor, noteColorCss(note.color), backdrop) : 'transparent',
       boxShadow: note.bg ? frameShadow(look.frame) : 'none',
       textShadow: note.bg ? 'none' : haloShadow(look.outline, backdrop),
@@ -3453,7 +3505,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
+    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
   }
   if (typeof document === 'undefined') return
 
@@ -3528,8 +3580,44 @@
 
   const backdropOf = (note, map) => noteBackdrop(noteMiddle(note, map, look.outline), map.box)
 
+  // Dark Page's page color, '' without Dark Page.
+  const darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
+
+  // The color a note's text is drawn in: its own, or, off the board on Dark Page's color or in a box it does not read on, a shade of it. The saved color number stays.
+  function noteInk (note, backdrop) {
+    const css = noteColorCss(note.color)
+    if (backdrop !== MARGIN_COLOR) return css
+    const page = darkPageColor()
+    if (!page) return css
+    const ink = colorSet ? colorSet.colors[note.color] : readPenColor(note.color)
+    const light = window.getComputedStyle(document.body).getPropertyValue(BODY_BG_VAR).trim() || BOX_WHITE
+    const behind = shadedAgainst(note, look.boxColor, { ink, page, light })
+    return (behind && readableShade(ink, behind)) || css
+  }
+
+  // What the shades are drawn from, so a change of it draws the notes again; '' without Dark Page, where nothing is shaded.
+  function shadeKey () {
+    const page = darkPageColor()
+    if (!page) return ''
+    const root = window.getComputedStyle(document.documentElement)
+    return JSON.stringify([page, colorSet?.colors ?? COLOR_NUMBERS.map((n) => root.getPropertyValue(`--puzzle-pencolor-${n}`))])
+  }
+  let shadedFor = ''
+
+  // Dark Page's color and Text Anywhere's own colors reach the page as style elements, in the head or, from a script run before the head was there, beside it.
+  function watchShades () {
+    const mutations = new window.MutationObserver((records) => {
+      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === 'STYLE' && node.parentNode === document.documentElement) mutations.observe(node, { childList: true })
+      inFrame('shade', () => { if (shadeKey() !== shadedFor) showBoxes() }, boardNotes)
+    })
+    mutations.observe(document.head, { childList: true, subtree: true, characterData: true })
+    mutations.observe(document.documentElement, { childList: true })
+    for (const node of document.documentElement.children) if (node.nodeName === 'STYLE') mutations.observe(node, { childList: true })
+  }
+
   function styleNote (element, note, map) {
-    applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdropOf(note, map), look))
+    const backdrop = backdropOf(note, map)
+    applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, look, noteInk(note, backdrop)))
     element.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg))
   }
 
@@ -4291,11 +4379,11 @@
   }
 
   // A note on the board is placed in board units, in the group that carries the board's transform; a fixed one in screen pixels at the board's scale.
-  function showNote (element, note, map) {
+  function showNote (element, note, map, backdrop = backdropOf(note, map)) {
     const shown = shownNotes.get(element) ?? {}
     if (shown.text !== note.text) element.replaceChildren(...noteContent(note.text))
-    const backdrop = backdropOf(note, map)
-    const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, look) : noteStyle(note, note.at, 1, backdrop, look)
+    const ink = noteInk(note, backdrop)
+    const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, look, ink) : noteStyle(note, note.at, 1, backdrop, look, ink)
     const drawn = JSON.stringify(style)
     if (drawn !== shown.drawn) {
       applyNoteStyle(element, style)
@@ -4349,6 +4437,7 @@
     watchBoard(svg)
     const map = boardMap()
     lastLayout = layoutKey(map)
+    shadedFor = shadeKey()
     const font = noteFontFamily(look.noteFont, window.getComputedStyle(svg).fontFamily)
     if (font !== layerFont) layer.style.fontFamily = layerFont = font
     noteGroups(layer)
@@ -4426,7 +4515,7 @@
   }
 
   function showSelection (map, offset = [0, 0]) {
-    const outlines = textBox ? [{ box: textBox.box, color: noteColorCss(textBox.note.color) }] : (previewed ?? selected).map((index) => ({ box: noteScreenBox(puzzleNotes[index], map, look.outline) }))
+    const outlines = textBox ? [{ box: textBox.box, color: noteInk(textBox.note, backdropOf(textBox.note, map)) }] : (previewed ?? selected).map((index) => ({ box: noteScreenBox(puzzleNotes[index], map, look.outline) }))
     const layer = notesLayer()
     const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)]
     for (const element of shown.slice(outlines.length)) element.remove()
@@ -5189,9 +5278,12 @@
     showHandles(null)
     showSelection(map, [dx, dy])
     showGuides(guides)
+    const dark = darkPageColor() !== ''
     for (const { note } of d.move) {
       const element = note[NOTE_ELEMENT]
       if (!element) continue
+      // On Dark Page the note takes the look of where it is over now: its shade, its halo and a Page box.
+      if (dark) showNote(element, note, map, noteBackdrop(noteMiddle(note, map, look.outline).map((v, i) => v + [dx, dy][i]), map.box))
       const [x, y] = screenPoint(note, map.toScreen)
       const [tx, ty] = note.fixed ? [dx, dy] : map.toBoard([x + dx, y + dy]).map((v, i) => v - note.at[i])
       element.style.translate = `${tx}px ${ty}px`
@@ -5713,6 +5805,7 @@
     })
     addSettingsEntry(dialogs, settingsUi, { name: 'textanywhere', content: SCRIPT_NAME, open: openDialog })
     boardNotes.run(() => {
+      watchShades()
       app.puzzle.on('loaded', boardNotes.bind(showSavedNotes))
       app.on('restarted', boardNotes.bind(restartNotes))
       if (app.puzzle.currentPuzzle) showSavedNotes()

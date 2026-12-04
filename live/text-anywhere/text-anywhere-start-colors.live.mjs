@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog, savedValue } from '../settings.mjs'
-import { gridPoint, typeText } from '../board.mjs'
+import { typeText } from '../board.mjs'
 import { settle } from '../settle.mjs'
 
 const { COLORS_KEY, NINE, OUTLINE_KEY, SCRIPT_FILE, SETTINGS_EDITOR: EDITOR, TEXTS, WIDTH_KEY, pickTextAnywhere } = textAnywhere
@@ -24,7 +24,7 @@ const noteColors = (p) => p.locator(TEXTS).evaluateAll((notes) => notes.map((not
 
 async function firstNote (p) {
   await pickTextAnywhere(p)
-  await typeText(p, await gridPoint(p, EMPTY_CELL), '12')
+  await typeText(p, EMPTY_CELL, '12')
   return settle(() => noteColors(p), [DARK_GRAY])
 }
 

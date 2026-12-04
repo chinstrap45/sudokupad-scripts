@@ -53,6 +53,7 @@ The full reference, with every profile, pulldown and mode, is [docs/color-by-dig
 - Pick a color in the settings dialog, or use Restore defaults to go back to black. The choice is kept and applies without a reload.
 - The page's own text turns dark on a light color.
 - On a dark color, the control buttons go dark gray with light purple icons, and the two tool panels (Pen Tool Extras and Text Anywhere) and the dimmed background behind a dialog go dark too. On a light color, they stay as SudokuPad draws them.
+- A Text Anywhere note beside the board in a color too dark to read on the page is drawn in a lighter shade of it (darker, on a light page color). Its saved color stays.
 - Puzzle colors stay as intended, unlike SudokuPad's dark mode.
 
 ### Auto Rules Resizer

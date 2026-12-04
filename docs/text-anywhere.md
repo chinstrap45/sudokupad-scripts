@@ -148,6 +148,18 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   Paste settings. The first use's save carries `page-1` or, where it copied the pen colors, `pen`. An edit, in the dialog or by hold, makes the set Custom
   with no `preset`, and so are colors an older version saved; Custom shows first and cannot be picked, as in Pen Tool Extras.
 
+## Notes beside the board with Dark Page on
+
+- A note off the board (by its middle, as for the halo) whose color has a contrast under 4.5 to 1 with Dark Page's page color,
+  `--dark-page-color`, is drawn in a shade of it: moved in OKLCH lightness, its hue kept, until it reaches 4.5, toward white or
+  black, whichever contrasts more with the page. Black and grays go toward white on a dark page. Only the drawing changes: the
+  saved color number and the panel's buttons keep the color, and on the board, or without Dark Page, the note is drawn in it.
+- A boxed note is measured against its box: Page is the page color; Own is its color; Tint is the 15% mix over the light page
+  background. A White or Yellow box always keeps the note's own color.
+- The shade is the text's, the caret's and the selection tint's, and the open note's outline. It follows a change of Dark Page's
+  color or of the note colors, a drag on or off the board while the note is held (its halo and Page box with it), and the note
+  open for typing. Opacity is not counted in the contrast.
+
 ## The Background button and the settings dialog
 
 - **Background**: the button between Clear all and the gear, on or off, and a setting for the next text: a text made while it is
