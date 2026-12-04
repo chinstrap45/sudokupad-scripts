@@ -30,7 +30,7 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
   })
   // A red test leaves a screenshot and a trace in LIVE_EVIDENCE_DIR, which the watch sets (#1211).
   afterEach(async (t) => {
-    await finishEvidence(context, p, evidenceDir(), t.name, /** @type {import('node:test').TestContext} */ (t).passed)
+    await finishEvidence(context, p, evidenceDir(), t.name, /** @type {import('node:test').TestContext & { passed: boolean }} */ (t).passed)
     await context?.close()
   })
 
@@ -38,7 +38,7 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
   const penBoxes = () => p.evaluate(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((g) => Object.values(g.getBoundingClientRect().toJSON()).map((v) => Math.round(v * 10) / 10)))
   // Two steps, about 1.3 px a ms at a frame each, past Text Anywhere's SNAP_MAX_SPEED, so the move is never pulled to a grid line: a pull
   // depends on how near a line the note falls, which any change in the board's size moves, and would keep the note from coming back.
-  const dragBetween = async ([x0, y0], [x1, y1]) => {
+  const dragBetween = async (/** @type {number[]} */ [x0, y0], /** @type {number[]} */ [x1, y1]) => {
     await p.mouse.move(x0, y0)
     await p.mouse.down()
     await p.mouse.move(x1, y1, { steps: 2 })

@@ -506,12 +506,12 @@ describe('the mode word on the button, injected after Start Puzzle (#509)', { co
 
 // The starting mode with no mode saved: the mode word saved before the ticks, else Cell unless auto mode was saved off.
 // Digit colors saved off (the Digit pulldown's None) load a saved Digit as Off.
-for (const [what, force, label, colored] of [
+for (const [what, force, label, colored] of /** @type {[what: string, force: Record<string, unknown>, label: string, colored: number][]} */ ([
   ['nothing saved', {}, 'Cell', GIVEN_COUNT],
   ['auto mode saved off', { [AUTO_STORAGE_KEY]: false }, 'Off', 0],
   ['the mode word Digit saved', { [MODE_WORD_STORAGE_KEY]: 'digit' }, 'Digit', 0],
   ['the mode word Digit saved with digit colors off', { [MODE_WORD_STORAGE_KEY]: 'digit', [PROFILES_STORAGE_KEY]: { ...PLANTED_PROFILES, useDigitColors: false } }, 'Off', 0]
-]) {
+])) {
   describe(`the starting mode with ${what}, injected after Start Puzzle`, { concurrency: false }, () => {
     let context, p, errors
 

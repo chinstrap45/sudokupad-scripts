@@ -46,7 +46,7 @@ const stopWatchingCopies = (p) => p.evaluate(() => {
   return window.__added
 })
 
-for (const [name, contextOptions, reduced] of [['', {}, false], [' under reduced motion', { reducedMotion: 'reduce' }, true]]) {
+for (const [name, contextOptions, reduced] of /** @type {[string, import('playwright').BrowserContextOptions, boolean][]} */ ([['', {}, false], [' under reduced motion', { reducedMotion: 'reduce' }, true]])) {
   describe(`Pen Tool Extras${name}`, { concurrency: false }, () => {
     let context, p
     before(async () => {

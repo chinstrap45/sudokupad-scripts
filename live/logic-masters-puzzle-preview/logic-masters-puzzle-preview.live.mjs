@@ -142,7 +142,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   it('stored pictures over 600 are trimmed after a page load, the least recently used first', async () => {
     // No puzzle page answers, so the script stores no picture of its own.
     const { page } = await session(join(dir, 'prune-profile'), { hangPages: Array.from({ length: LINK_COUNT }, (_, i) => String(i + 1)) })
-    await page.evaluate(() => new Promise((resolve, reject) => {
+    await page.evaluate(() => /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
       const open = window.indexedDB.open('lm-puzzle-preview', 1)
       open.onerror = () => reject(open.error)
       open.onsuccess = () => {
@@ -151,7 +151,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
         tx.oncomplete = () => { open.result.close(); resolve() }
         tx.onerror = () => reject(tx.error)
       }
-    }))
+    })))
     await page.reload({ waitUntil: 'domcontentloaded' })
     const stored = () => page.evaluate(() => new Promise((resolve, reject) => {
       const open = window.indexedDB.open('lm-puzzle-preview', 1)

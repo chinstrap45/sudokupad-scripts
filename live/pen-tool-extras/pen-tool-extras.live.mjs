@@ -142,7 +142,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Cancel')
     assert.deepEqual(await saved(), INSTALLED)
     await swatchesAre(PAGE_PENS[0])
-    for (const [id, pens] of [['page-3', PAGE_PENS[2]], ['sudokupad', OWN_PEN_HEX], ['page-1', PAGE_PENS[0]]]) {
+    for (const [id, pens] of /** @type {[id: string, pens: string[]][]} */ ([['page-3', PAGE_PENS[2]], ['sudokupad', OWN_PEN_HEX], ['page-1', PAGE_PENS[0]]])) {
       await openExtrasEditor(p)
       await pickPreset(id)
       await closeExtrasEditorWith(p, 'Save')

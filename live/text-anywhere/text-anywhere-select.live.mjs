@@ -294,10 +294,10 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
   })
 
   // A press on empty space holds no note, but once it drags its rectangle previews a selection by index, and its release on the same spot opens a new note.
-  const deleteUnderEmptyPress = async ([from, to], shift = false) => {
+  const deleteUnderEmptyPress = async (/** @type {number[][]} */ [from, to], shift = false) => {
     await textAnywhere.forgetNotes(p)
     await reload()
-    for (const [text, at] of [['K', NOTES.A], ['L', NOTES.D]]) await typeText(p, at, text)
+    for (const [text, at] of /** @type {[text: string, at: number[]][]} */ ([['K', NOTES.A], ['L', NOTES.D]])) await typeText(p, at, text)
     await clickAt(p, EMPTY)
     await textAnywhere.clickNote(p, NOTES.A)
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['K'])

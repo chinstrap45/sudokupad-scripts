@@ -87,11 +87,11 @@ describe('Text Anywhere\'s undo inside an open note', { concurrency: false }, ()
 
   it('a character typed after the swap, an arrow key or Ctrl+Backspace makes Backspace an ordinary delete', async () => {
     await openNote()
-    const cases = [
+    const cases = /** @type {[name: string, keys: string[], expected: string][]} */ ([
       ['a typed character', ['x', 'Backspace'], '→'],
       ['an arrow key', ['ArrowLeft', 'ArrowRight', 'Backspace'], ''],
       ['Ctrl+Backspace', ['Control+Backspace'], '']
-    ]
+    ])
     for (const [name, keys, expected] of cases) {
       await p.keyboard.type('->')
       for (const key of keys) await (key.length === 1 ? p.keyboard.type(key) : p.keyboard.press(key))

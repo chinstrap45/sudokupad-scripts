@@ -396,10 +396,10 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       return r ? { w: r.width, h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
     }, selector)
     // [kind of click, clicks to reach it, the mark it draws]
-    const marks = [
+    const marks = /** @type {[kind: 'edge' | 'corner' | 'cell', clicks: number, selector: string][]} */ ([
       ['edge', 1, '#cell-pen .cell-pen.pen-3'], ['edge', 2, '#cell-pen .cell-pen.pen-j'], ['edge', 3, '#cell-pen .cell-pen.pen-h'], ['edge', 4, '#cell-pen .cell-pen.pen-i'],
       ['corner', 1, '#cell-pen .cell-pen.pen-u'], ['corner', 2, '#cell-pen .cell-pen.pen-x'], ['cell', 3, '#cell-pen .cell-pen.pen-z']
-    ]
+    ])
     // The sizes the test's name states, typed out here and not computed from the script's growth formula.
     const WANT_SCALE = { 10: 1.2727, 16: 1.6 }
     const clickOf = { edge: () => clickEdge(3, 3, 'right'), corner: () => clickCorner(3, 3), cell: () => clickCellCentre(3, 3) }

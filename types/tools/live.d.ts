@@ -28,6 +28,11 @@ declare const PuzzleTools: any
 declare const Replay: any
 declare const loadFPuzzle: any
 
+// The DOM turns a number into its string, and the checks' planted art passes one.
+interface Element {
+  setAttribute (qualifiedName: string, value: number): void
+}
+
 // What a check's own page code keeps on `window` between two `evaluate` calls.
 interface Window {
   __added: string[]
@@ -38,7 +43,7 @@ interface Window {
   __countReleases: () => void
   __firstColor: string
   __fits: number
-  __frames: number[]
+  __frames: any[] // each check keeps its own kind of sample here
   __fwAtIdle: string
   __getData: SudokuPadFramework['getData']
   __held: Array<[repeat: boolean, defaultPrevented: boolean]>

@@ -248,7 +248,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   it('a circle takes no pointer events: a click at its edge reaches the board', async () => {
     // The circle's right edge, where no digit sits on top of it.
     const hit = await read(([circles]) => {
-      const circle = document.querySelector(circles + ' circle')
+      const circle = /** @type {SVGCircleElement} */ (document.querySelector(circles + ' circle'))
       const edge = new window.DOMPoint(Number(circle.getAttribute('cx')) + 0.9 * Number(circle.getAttribute('r')), Number(circle.getAttribute('cy')))
       const pt = edge.matrixTransform(circle.getScreenCTM())
       const el = document.elementFromPoint(pt.x, pt.y)
