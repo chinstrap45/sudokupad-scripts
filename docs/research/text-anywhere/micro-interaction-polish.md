@@ -45,7 +45,7 @@ The ranking weighs how much the feel improves against the cost. "Today" says wha
 
 Found in the sources and already in Text Anywhere, or filed:
 
-- **A click outside an open note closes it and does nothing else.** tldraw `EditingShape`, Figma. Done: `finishTextOnPress` and `pressFinishedText`.
+- **A click outside an open note closes it and does nothing else.** tldraw `EditingShape`, Figma. Replaced by #1492: a left click on empty space now closes the note and opens the next one there (`finishTextOnPress` and `pressStartsNext`). A click on a control, and a drag from empty space, still only close it.
 - **A click on empty space with notes selected only deselects.** Figma: "Click anywhere on the canvas". Done: `clickNote`.
 - **Escape deselects.** Figma. Done: `handleKeydown`.
 - **An empty note is removed when it closes.** tldraw, Excalidraw. Done for `''`. A note of only spaces is row 5.

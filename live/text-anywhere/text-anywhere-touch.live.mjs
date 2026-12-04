@@ -204,12 +204,13 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
       assert.equal(Math.abs(moved.x - (start.x + 60)) < NEAR_PX && Math.abs(moved.y - (start.y + 40)) < NEAR_PX, true, `BB moved from ${start.x},${start.y} to ${moved.x},${moved.y}`)
     })
 
-    it('still only closes the note when the press is on empty space', async () => {
+    it('closes the note and opens a new one there when the press is on empty space', async () => {
       await p.mouse.click(...middleOf(await noteBox('AA')), { clickCount: 2 })
       await p.locator(TEXT_BOX).waitFor()
       await p.mouse.click(...await gridPoint(p, [8.5, 8.5]))
-      assert.equal(await p.locator(TEXT_BOX).count(), 0)
-      assert.equal(await selectedCount(), 0, 'nothing selected and no note opened')
+      assert.equal(await p.locator(TEXT_BOX).textContent(), '', 'a new empty note is open')
+      assert.equal(await selectedCount(), 0)
+      await p.keyboard.press('Escape')
       assert.deepEqual(await textAnywhere.texts(p), ['AA', 'BB', 'CC'])
     })
   })
