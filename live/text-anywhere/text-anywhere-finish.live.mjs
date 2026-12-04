@@ -120,6 +120,33 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     assert.deepEqual(await texts(), ['A', 'B', 'X'])
   })
 
+  it('a press that only the closed note reaches, its header drawn taller than typed, opens the next note and selects nothing', async () => {
+    await clickAt(p, FREE)
+    await p.keyboard.type('# a\n# b\n# c')
+    const open = await p.locator(TEXT_BOX).boundingBox()
+    await p.mouse.click(open.x + 5, open.y + open.height + 8)
+    assert.equal(await boxOpen(p), true)
+    assert.equal(await p.locator(TEXT_BOX).textContent(), '', 'a new note, not the closed one')
+    await p.keyboard.press('Escape')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), [])
+    assert.equal((await texts()).length, 4)
+    const closed = await p.locator(TEXTS).last().boundingBox()
+    assert.ok(open.y + open.height + 8 < closed.y + closed.height, `the press was on the closed note, which ends at ${closed.y + closed.height}`)
+    await p.mouse.click(closed.x + 5, closed.y + 5)
+    await p.keyboard.press('Delete')
+    assert.deepEqual(await texts(), ['A', 'B', 'X'])
+  })
+
+  it('a press whose release never came leaves the next press as it would be', async () => {
+    await textAnywhere.reopen(p, await gridPoint(p, A_AT))
+    await p.evaluate(([x, y]) => document.elementFromPoint(x, y).dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: x, clientY: y })), await gridPoint(p, EMPTY_TWO))
+    assert.equal(await boxOpen(p), false, 'the lost press closed the note')
+    await textAnywhere.clickNote(p, B_AT)
+    assert.equal(await boxOpen(p), false, 'the next press is on the note, and opens none')
+    assert.deepEqual(await textAnywhere.selectedTexts(p), ['B'])
+    await p.keyboard.press('Escape')
+  })
+
   it('a click on a control with a note open only finishes it', async () => {
     await textAnywhere.reopen(p, await gridPoint(p, A_AT))
     await p.locator('.topbar').click({ position: { x: 5, y: 5 } })
