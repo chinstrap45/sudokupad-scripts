@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.121
+// @version      0.46.122
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.121'
+  const VERSION = '0.46.122'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -4179,8 +4179,10 @@
   // A drag of a resize handle: the note's index in `puzzleNotes`, the note as it was at the press, the corner dragged, the opposite corner on
   // the screen, the dragged corner's offset from the pointer at the press, and the point the last move reached, or null.
   let resizing = null
-  // True from a press that finished a text box until its release, so the press does nothing else on the page.
+  // True from a press that only finished a text box until its release, so the press does nothing else on the page.
   let pressFinishedText = false
+  // True from a left press on empty space that finished a text box until its release: a click then opens the next note there, and a drag does nothing.
+  let pressStartsNext = false
   let endedByEnter = false
   let puzzleNotes = []
   let selected = []
@@ -4993,6 +4995,8 @@
   // SudokuPad's buttons and dialogs stop their mousedown, so a press outside the box finishes it from the window's
   // capture phase, before any of them. A press on a control that works on the open note (isPanelControl) leaves it open.
   function finishTextOnPress (event) {
+    // A press whose release never came leaves nothing for this one.
+    forgetPress()
     if (!textBox || textBox.element.contains(event.target) || isHandle(event.target) || isPanelControl(event.target)) return
     // A left press on another note goes on to select it, and to drag it. So does one on the open note's edge, on the note as it closes: its closed box is not the open one's
     // (trailing blank lines go, and the open one may be shifted clear of the window's edge), so it is not looked for again by position.
@@ -5001,9 +5005,17 @@
     const onOther = left && !onEdge && pressedNote(event)
     // A press that goes on to select or move a note is the tool's own work, so the box's closing no longer goes back to the tool before.
     if (onEdge || onOther) returnTool = null
+    // Closing a box a double click opened in another mode puts that mode back before the mousedown, so no next note opens from there.
+    pressStartsNext = left && !onEdge && !onOther
     const closed = finishText()
     edgeNote = onEdge && closed !== -1 ? puzzleNotes[closed][NOTE_ELEMENT] : null
-    pressFinishedText = !(onOther || edgeNote)
+    pressFinishedText = !(onOther || edgeNote || pressStartsNext)
+  }
+
+  function forgetPress () {
+    pressFinishedText = false
+    pressStartsNext = false
+    edgeNote = null
   }
 
   const isHandle = (target) => handles.some(({ element }) => element === target)
@@ -5126,7 +5138,8 @@
 
   function selectInRectangle (d, click) {
     const map = boardMap()
-    const touched = notesInRectangle(d, map)
+    // A drag by the press that finished a text box touches no note, so it selects none.
+    const touched = d.startsNext ? [] : notesInRectangle(d, map)
     if (touched.length === 0 && isSmallRectangle(d.points)) return click(d)
     select(rectangleSelection(d, touched))
   }
@@ -5205,7 +5218,7 @@
     if (d.move) {
       holdCursor('move')
       showMove(d, map)
-    } else if (d.start === -1) showRectangle(d)
+    } else if (d.start === -1 && !d.startsNext) showRectangle(d)
   }
 
   /**
@@ -5463,7 +5476,7 @@
     name: TOOL_NAME,
     isTool: true,
     // A press that starts a drag returns true, so SudokuPad starts no drag of its own and selects no cell. A press that
-    // finished a text box does nothing else on the page.
+    // only finished a text box does nothing else on the page.
     handleInputdown (event) {
       if (event.type !== 'mousedown' || drag || erasing || overControl(event)) return false
       if (pressFinishedText) return true
@@ -5478,7 +5491,8 @@
         return true
       }
       if (event.button !== PRIMARY_BUTTON) return false
-      const element = edgeNote ?? pressedNote(event)
+      // The press that starts the next note was off every note as they stood; the one it closed may since have moved under it.
+      const element = pressStartsNext ? null : edgeNote ?? pressedNote(event)
       edgeNote = null
       const box = event.target.closest(`.${CHECK_CLASS}`)
       if (element && box) {
@@ -5490,7 +5504,7 @@
       if (start !== -1 && !shift && !selected.includes(start)) select([start])
       if (start !== -1 && !shift) endNudge()
       const move = start === -1 || shift ? null : selected.map((index) => ({ index, note: puzzleNotes[index] }))
-      drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null }
+      drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null, startsNext: pressStartsNext }
       pressHeld = true
       return true
     },
@@ -5634,7 +5648,7 @@
       window.addEventListener('mousedown', textTool.bind(keepNoteFocus), { capture: true })
       // After the slider guards' own release handler, which takes the focus off the slider.
       window.addEventListener('pointerup', textTool.bind(returnFocusToNote), { capture: true })
-      window.addEventListener('pointerup', textTool.bind(() => { pressFinishedText = false; edgeNote = null }), { capture: true })
+      window.addEventListener('pointerup', textTool.bind(forgetPress), { capture: true })
       for (const type of PRESS_END_EVENTS) window.addEventListener(type, textTool.bind(() => { pressHeld = false }), { capture: true })
       window.addEventListener('wheel', textTool.bind(scrollNote), { capture: true, passive: false })
       window.addEventListener('mousemove', textTool.bind(resizeMove), { capture: true })

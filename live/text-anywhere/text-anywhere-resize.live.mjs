@@ -238,10 +238,13 @@ describe('Text Anywhere\'s resize handles', { concurrency: false }, () => {
     assert.equal(await handleCount(), 4, 'the moved note is still the one selected')
   })
 
-  it('a press away from the open note finishes it, and its handles go with it', async () => {
+  it('a press away from the open note finishes it, and the handles move to the new note, then go with it', async () => {
     await textAnywhere.reopen(p, await gridPoint(p, [NOTE_AT[0] + 1, NOTE_AT[1] + 1]))
     assert.equal(await handleCount(), 4)
     await p.mouse.click(...await gridPoint(p, EMPTY_AT))
+    assert.equal(await p.locator(TEXT_BOX).textContent(), '')
+    assert.equal(await handleCount(), 4)
+    await finishNote(p)
     assert.equal(await handleCount(), 0)
   })
 

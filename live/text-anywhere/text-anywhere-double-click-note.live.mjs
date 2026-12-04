@@ -67,6 +67,16 @@ describe('Text Anywhere: a double click on a note opens it from any mode', { con
     await finishNote(p)
   })
 
+  it('a click on empty space while that box is open only closes it, back to Normal', async () => {
+    await pickTool(p, 'normal')
+    await p.mouse.click(...await textAnywhere.middleAt(p, await gridPoint(p, NOTE_CELL)), { clickCount: 2, delay: 0 })
+    assert.equal(await boxOpen(p), true)
+    await clickAt(p, [8.5, 6.5])
+    assert.equal(await boxOpen(p), false, 'no next note')
+    assert.equal(await currentTool(p), 'normal')
+    assert.deepEqual(await textAnywhere.texts(p), ['ab', 'cd'])
+  })
+
   it('a double click on a note under an open dialog opens nothing', async () => {
     await pickTool(p, 'normal')
     await p.evaluate(() => Framework.showDialog({ parts: [{ tag: 'text', content: 'A dialog with no button to press, so a click on it leaves it open.' }], centerOverBoard: true }))
