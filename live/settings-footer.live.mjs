@@ -59,7 +59,7 @@ async function coveredByTabbing (p, key) {
       view.bottom = view.top + dialog.clientHeight
       const under = !row.contains(focused) && box.bottom > row.getBoundingClientRect().top + 0.5 && box.top < row.getBoundingClientRect().bottom - 0.5
       const outside = box.top < view.top - 0.5 || box.bottom > view.bottom + 0.5
-      return under || outside ? `${focused.tagName} ${focused.id || focused.textContent.trim() || focused.type} at ${Math.round(box.top)}..${Math.round(box.bottom)}` : null
+      return under || outside ? `${focused.tagName} ${focused.id || focused.textContent.trim() || focused.getAttribute('type')} at ${Math.round(box.top)}..${Math.round(box.bottom)}` : null
     })
     if (found) covered.push(found)
   }
