@@ -322,7 +322,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       assert.equal(dark, true)
       assert.equal(outline[2], 'none')
     } finally {
-      await read(() => { ;/** @type {HTMLElement} */ (document.activeElement).blur(); document.getElementById('dark-page-live-mouse').remove() })
+      await read(() => { /** @type {HTMLElement} */ (document.activeElement).blur(); document.getElementById('dark-page-live-mouse').remove() })
     }
   })
 
