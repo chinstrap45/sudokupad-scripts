@@ -6,6 +6,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawnSync, execFileSync } = require('node:child_process')
 
+// Blind to real SudokuPad: most members of its globals are `any` in types/sudokupad.d.ts, so a wrong argument to one passes here, and only the live tests run them.
 const ROOT = path.join(__dirname, '..')
 const PLANTED_FILE = 'lib/wrap-index.js'
 const SCRIPT = 'pen-tool-extras.user.js'
