@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { keydownDefaults } from '../input.mjs'
 import { LETTER_MODE_KEY as MODE_KEY, numberPadText } from '../scripts.mjs'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
+import { openSettingsDialog } from '../settings.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
 const DIGITS = '1234567890'
@@ -200,8 +201,7 @@ for (const tabOption of [true, false]) {
 
     it('"/" in a dialog is not prevented, and switches nothing', async () => {
       const { p, pad } = page
-      await p.click('#control-settings')
-      await p.locator('.dialog').waitFor({ state: 'visible' })
+      await openSettingsDialog(p)
       assert.deepEqual(await keydownDefaults(p, '/'), [false])
       assert.equal(await pad(), DIGITS)
       await p.keyboard.press('Escape')
