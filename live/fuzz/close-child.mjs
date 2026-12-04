@@ -10,13 +10,14 @@ import { holdRoute } from './held-route.mjs'
 import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 
 // A page on a local server, one request for `/slow` held by a route on `routed` ('page' or 'context'), then `close(...)` with that request still in flight.
+/** @param {import('playwright').Browser} browser @param {{ routed: string, method?: string, close: Function }} scenario */
 async function inFlight (browser, { routed, method, close }) {
   const hits = []
   const server = createServer((q, r) => { hits.push(q.url); r.end('served') }).listen(0, '127.0.0.1')
   await new Promise((resolve) => server.once('listening', resolve))
   const context = await browser.newContext()
   const page = await context.newPage()
-  await page.goto(`http://127.0.0.1:${server.address().port}/`)
+  await page.goto(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`)
   hits.length = 0
   const held = await holdRoute({ page, context }[routed], '**/slow', method)
   await page.evaluate(() => { window.slow = window.fetch('/slow').then(() => 'answered', () => 'failed') })

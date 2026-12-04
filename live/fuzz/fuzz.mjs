@@ -163,6 +163,7 @@ export const PROFILE_EDITS = {
     if (await clear.isEnabled()) await clear.click()
   }
 }
+/** @param {Partial<import('playwright').Page>} p `actions.test.mjs` passes `{}` for a page that is never reached @param {[op: string, ...numbers: number[]][]} edits */
 export async function makeProfileEdits (p, edits) {
   for (const [op, ...numbers] of edits) await choiceIn(PROFILE_EDITS, op, 'profile edit')(p, ...numbers)
 }
@@ -523,6 +524,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
 }
 
 // `coverage` (`coverage.mjs`'s `createCoverage`) hears the coverage of the scripts on this page: V8 keeps it per script load, so it is read before a reload and at the end.
+/** @param {import('playwright').Browser} browser @param {any} puzzle @param {{ planted?: boolean, plant?: any, coverage?: any }} options */
 export async function openTarget (browser, puzzle, { planted, plant, coverage }) {
   const patch = plant && plantPatch(plant)
   const { context, p, errors } = await openPage(browser, {
@@ -572,6 +574,10 @@ const sortedCells = (cells) => [...cells].sort(([r1, c1], [r2, c2]) => r1 - r2 |
 
 // Fuzzes with `seed` (a number) for `minutes` or `runs` action lists, each on a puzzle of the set that the list names, then shrinks a failure. `path` is a printed replay
 // path, `<fast-check path>@<command path>`, which replays that one failure on its puzzle. `planted` plants the Escape-during-drag page error; `plant` (`plants.mjs`) swaps one script's text for a planted bug. `config` names the generator's configuration (`configs.mjs`). `coverage` is a `createCoverage` that hears the scripts' V8 coverage of every page (`coverage.mjs`). `focus` is script files (`focusFiles` of `actions.mjs`) whose actions come up more often.
+/**
+ * @param {{ browser: import('playwright').Browser, seed: number, runs?: number, minutes?: number, shrinkMinutes?: number, path?: string, planted?: boolean, plant?: any, focus?: string[], config?: string, coverage?: any }} options
+ * @returns {Promise<import('./engine.mjs').FuzzResult>}
+ */
 export async function fuzz ({ browser, seed, runs, minutes, shrinkMinutes, path, planted = false, plant, focus, config = DEFAULT_CONFIG, coverage }) {
   const [fcPath, replayPath] = path == null ? [] : path.split('@')
   const tracked = trackClosing((puzzle) => openTarget(browser, puzzle, { planted, plant, coverage }))
@@ -596,6 +602,7 @@ export async function fuzz ({ browser, seed, runs, minutes, shrinkMinutes, path,
 }
 
 // Runs one list written by hand (`steps`: `[kind, arg]`, `actions.mjs`) on `puzzle` with the checks of every run; resolves to nothing, or throws the failure.
+/** @param {{ browser: import('playwright').Browser, puzzle: import('./puzzle-set.mjs').Puzzle, steps: any[][] }} options */
 export function fuzzScripted ({ browser, puzzle, steps }) {
   return runScript({ openTarget: (p) => openTarget(browser, p, { planted: false }), puzzle, actions: scriptedList(puzzle, steps) })
 }

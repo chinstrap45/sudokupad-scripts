@@ -1,0 +1,55 @@
+// The SudokuPad globals the scripts read, and Tampermonkey's. A member is listed when lib/ or a script reads it, so a misspelt one fails
+// the check, on `Framework` itself and on a parameter or variable typed as one of these; what a member holds is SudokuPad's, and stays `any`.
+
+interface SudokuPadApp {
+  act: any
+  changeTool: any
+  constructor: any
+  deselect: any
+  getToolNames: any
+  grid: any
+  off: any
+  on: any
+  preRestartSavedProgress: any
+  prevTool: any
+  puzzle: any
+  refreshControls: any
+  resize: any
+  select: any
+  svgRenderer: any
+  tool: any
+  tools: any
+  xyToRCExact: any
+}
+
+// An interface so the tools project (types/tools/) can add the members only live/ and test/ reach.
+interface SudokuPadFramework {
+  LocalDataPrefix: any
+  addControlButton: any
+  addGroup: any
+  addSetting: any
+  addTool: any
+  app: SudokuPadApp
+  closeDialog: any
+  features: any
+  getApp (): Promise<SudokuPadApp>
+  getData (key: string): any
+  getSetting: any
+  off: any
+  on: any
+  removeData (key: string): any
+  setData (key: string, value: unknown): any
+  setSetting: any
+  settingGroups: any
+  settingsInitialized: any
+  showDialog: any
+}
+
+declare const Framework: SudokuPadFramework
+
+// SudokuPad's pen and letter tools, which pen-tool-extras and ui-tweaks reach.
+declare const ToolPen: { tool: any }
+declare const ToolLetter: { tool: any }
+
+// Tampermonkey's. Every script is `@grant none` and none reads it: GM_info is absent without Tampermonkey.
+declare const GM_info: any

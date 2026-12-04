@@ -58,7 +58,7 @@ for (const [order, files] of INSTALL_ORDERS) {
     it('setup: a short solve of digits, marks, colors, pen lines and a Text Anywhere note', async () => {
     // digits, which Color by Digit colors in Cell mode
       await pickTool(p, 'normal')
-      for (const [r, c, d] of [[0, 2, '4'], [0, 3, '6'], [1, 1, '7']]) {
+      for (const [r, c, d] of /** @type {[number, number, string][]} */ ([[0, 2, '4'], [0, 3, '6'], [1, 1, '7']])) {
         await clickCell(p, r, c)
         await p.keyboard.press(d)
       }

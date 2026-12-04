@@ -122,6 +122,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       const r = document.querySelector(sel).getBoundingClientRect()
       return [Math.round(r.width), Math.round(r.height)]
     }), selectors)
+    /** @type {[name: string, button: string, selectors: string[]][]} */
     const PANELS = [
       ['Pen Tool Extras', '#control-pen', ['.pen-tool-extras-page', '.pen-tool-extras-sliders']],
       ['Text Anywhere', TOOL_BUTTON, ['.text-anywhere-sliders', '.text-anywhere-settings']]
@@ -207,7 +208,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       await p.click(CBD_BUTTON)
       assert.equal(await settle(() => labelOn(p), 'Cell'), 'Cell', 'Color by Digit turned coloring on')
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
-      assert.deepEqual(await p.locator(`${MAX_WIDTH_INPUT}, ${MAX_HEIGHT_INPUT}`).evaluateAll((boxes) => boxes.map((box) => box.value)), ['', ''], 'Auto Rules Resizer\'s dialog opens with no limits')
+      assert.deepEqual(await p.locator(`${MAX_WIDTH_INPUT}, ${MAX_HEIGHT_INPUT}`).evaluateAll((/** @type {HTMLInputElement[]} */ boxes) => boxes.map((box) => box.value)), ['', ''], 'Auto Rules Resizer\'s dialog opens with no limits')
       assert.deepEqual(errors, [])
     } finally {
       await context.close()

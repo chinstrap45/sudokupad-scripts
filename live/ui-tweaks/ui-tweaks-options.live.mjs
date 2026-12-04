@@ -111,9 +111,9 @@ describe('the options dialog', { concurrency: false }, () => {
 
   it('Wrap buttons still breaks the row after five when something gives it an inline max-width', async () => {
     await chooseAndSave(p, { wrapButtons: true })
-    await p.evaluate(() => { document.querySelector('.controls-aux').style.maxWidth = '482px' })
+    await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.controls-aux')).style.maxWidth = '482px' })
     const wrapped = await settle(() => belowFirst(p), [false, false, false, false, false, true, true])
-    await p.evaluate(() => { document.querySelector('.controls-aux').style.maxWidth = '' })
+    await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.controls-aux')).style.maxWidth = '' })
     assert.deepEqual(wrapped, [false, false, false, false, false, true, true])
     await chooseAndSave(p, { wrapButtons: false })
   })
@@ -204,9 +204,9 @@ describe('with Color by Digit, Pen Tool Extras and Text Anywhere in the row', { 
   })
 
   it('with Color by Digit also capping the row, Wrap buttons on still breaks it after five under an inline max-width', async () => {
-    await p.evaluate(() => { document.querySelector('.controls-aux').style.maxWidth = '482px' })
+    await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.controls-aux')).style.maxWidth = '482px' })
     const buttons = await settle(() => belowFirst(p), [false, false, false, false, false, true, true, true])
-    await p.evaluate(() => { document.querySelector('.controls-aux').style.maxWidth = '' })
+    await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.controls-aux')).style.maxWidth = '' })
     assert.deepEqual(buttons, [false, false, false, false, false, true, true, true])
   })
 

@@ -19,6 +19,14 @@ export const CLICK_TAKES_MS = 300
 // when it never changed, so the caller's assert fails on a page that has stopped, not after `timeoutMs`.
 // `timeoutMs` still ends the wait for a page that keeps moving. A caller that waits for something SudokuPad
 // does late on purpose gives a longer `quietMs`, or `Infinity` to wait out `timeoutMs` whatever the value does.
+/**
+ * @template T
+ * @param {() => T | Promise<T>} read
+ * @param {unknown} expected
+ * @param {number} [timeoutMs]
+ * @param {number} [quietMs]
+ * @returns {Promise<T>}
+ */
 export async function settle (read, expected, timeoutMs = SETTLE_MS, quietMs = STABLE_MS) {
   const want = JSON.stringify(expected)
   const start = Date.now()
@@ -48,6 +56,13 @@ export async function settle (read, expected, timeoutMs = SETTLE_MS, quietMs = S
 // from the end of the read that first returned the value to the start of a later read that returned it again,
 // so a read that itself takes long on a loaded box cannot make two nearby samples pass for a held value.
 // Throws, naming the first 200 characters of the last value as JSON, when it is still changing at `timeoutMs`.
+/**
+ * @template T
+ * @param {() => T | Promise<T>} read
+ * @param {number} [timeoutMs]
+ * @param {(a: T, b: T) => boolean} [equal]
+ * @returns {Promise<T>}
+ */
 export async function stable (read, timeoutMs = SETTLE_MS, equal = (a, b) => JSON.stringify(a) === JSON.stringify(b)) {
   const deadline = Date.now() + timeoutMs
   let value = await read()
@@ -70,6 +85,13 @@ export async function stable (read, timeoutMs = SETTLE_MS, equal = (a, b) => JSO
 // and after a slow capture. The deadline is looked at only after a reading fails, so a slow read that holds is
 // returned however long it took, and a read with deadlines of its own cannot use up this one on a still page.
 // Throws, naming the first 200 characters of the last reading as JSON, when a reading fails past `timeoutMs`.
+/**
+ * @template T
+ * @param {() => T | Promise<T>} read
+ * @param {(reading: T) => unknown} holds
+ * @param {number} [timeoutMs]
+ * @returns {Promise<T>}
+ */
 export async function readUntil (read, holds, timeoutMs = SETTLE_MS) {
   const deadline = Date.now() + timeoutMs
   for (;;) {
@@ -85,6 +107,15 @@ export async function readUntil (read, holds, timeoutMs = SETTLE_MS) {
 // `clickTakesMs`, and stops clicking once `deadlineMs` has passed; returns the last reading. A handler that never binds ends at
 // the deadline with the wrong value, so the caller's assert fails. A button that toggles passes a `clickTakesMs` longer than its
 // effect takes, since a second click undoes the first. `settle`'s FLOOR_MS caps it for a value that does not change.
+/**
+ * @template T
+ * @param {() => unknown} click
+ * @param {() => T | Promise<T>} read
+ * @param {unknown} expected
+ * @param {number} deadlineMs
+ * @param {number} [clickTakesMs]
+ * @returns {Promise<T>}
+ */
 export async function clickUntil (click, read, expected, deadlineMs, clickTakesMs = CLICK_TAKES_MS) {
   const deadline = Date.now() + deadlineMs
   let value

@@ -37,7 +37,7 @@ const open = async (options = {}) => {
 const watchCopies = (p) => p.evaluate(() => {
   window.__added = []
   window.__copyWatch = new window.MutationObserver((records) => {
-    for (const record of records) if (record.target.id !== 'cell-highlights') for (const node of record.addedNodes) if (node instanceof window.SVGElement) window.__added.push(node.localName)
+    for (const record of records) if (/** @type {Element} */ (record.target).id !== 'cell-highlights') for (const node of record.addedNodes) if (node instanceof window.SVGElement) window.__added.push(node.localName)
   })
   window.__copyWatch.observe(document.documentElement, { childList: true, subtree: true })
 })
@@ -46,7 +46,7 @@ const stopWatchingCopies = (p) => p.evaluate(() => {
   return window.__added
 })
 
-for (const [name, contextOptions, reduced] of [['', {}, false], [' under reduced motion', { reducedMotion: 'reduce' }, true]]) {
+for (const [name, contextOptions, reduced] of /** @type {[string, import('playwright').BrowserContextOptions, boolean][]} */ ([['', {}, false], [' under reduced motion', { reducedMotion: 'reduce' }, true]])) {
   describe(`Pen Tool Extras${name}`, { concurrency: false }, () => {
     let context, p
     before(async () => {

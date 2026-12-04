@@ -26,6 +26,7 @@ function enter (file, globals) {
   return { path, warnings, leave }
 }
 
+/** @param {string} file @param {Record<string, any>} globals */
 function startScript (file, globals) {
   const { path, warnings, leave } = enter(file, globals)
   try {
@@ -37,6 +38,7 @@ function startScript (file, globals) {
 }
 
 // Requires the script, then keeps the globals up while `during` runs, for a script that finishes starting after its first tick.
+/** @param {string} file @param {Record<string, any>} globals @param {(context: { warnings: string[] }) => unknown} during */
 async function withScript (file, globals, during) {
   const { path, warnings, leave } = enter(file, globals)
   try {
@@ -48,6 +50,7 @@ async function withScript (file, globals, during) {
 }
 
 // Deletes a dotted SudokuPad path such as `Framework.app.resize` from a stand-in for SudokuPad's globals, and returns it.
+/** @param {Record<string, any>} roots @param {string} internal */
 function withoutPath (roots, internal) {
   const [root, ...keys] = internal.split('.')
   const last = keys.pop()

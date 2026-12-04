@@ -90,7 +90,7 @@ describe('Text Anywhere\'s nudge and bullets', { concurrency: false }, () => {
       const after = await noteBox('E')
       return [after.x - before.x, after.y - before.y]
     }
-    for (const [key, want] of [['ArrowLeft', [-1, 0]], ['ArrowDown', [0, 1]], ['ArrowUp', [0, -1]], ['ArrowRight', [1, 0]]]) {
+    for (const [key, want] of /** @type {[key: string, want: number[]][]} */ ([['ArrowLeft', [-1, 0]], ['ArrowDown', [0, 1]], ['ArrowUp', [0, -1]], ['ArrowRight', [1, 0]]])) {
       const got = await moved(key)
       assert.equal(got.every((v, i) => Math.abs(v - want[i]) <= NEAR_PX), true, `${key} moved the note by ${got}, wanted ${want}`)
     }

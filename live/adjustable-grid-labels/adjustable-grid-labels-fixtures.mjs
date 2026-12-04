@@ -13,9 +13,12 @@ import { GRID_LABELS, GRID_LABELS_BUTTON, GRID_LABELS_DIALOG, GRID_LABELS_MENU, 
 export const { GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, RANGE_PREFIX, SETTING_KEYS } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
 export { GRID_LABELS as LABELS, GRID_LABELS_BUTTON as BUTTON, GRID_LABELS_DIALOG as DIALOG, GRID_LABELS_MENU as MENU, SUDOKUPAD_LABELS }
 
+/** @typedef {import('playwright').Page} Page */
+
 export const PICK_LINE = '#adjustable-grid-labels-pick-line'
 
 // The corner arrow opens the menu; a press on the button's body turns the labels on and off.
+/** @type {(p: Page) => Promise<void>} */
 export const openMenu = async (p) => {
   await p.locator(`${GRID_LABELS_BUTTON} [data-role="menu"]`).click()
   await p.locator(GRID_LABELS_MENU).waitFor({ state: 'visible' })
@@ -24,6 +27,7 @@ export const openMenu = async (p) => {
 export const FILE = 'adjustable-grid-labels.user.js'
 
 // Opens SudokuPad with the script injected and returns `{ context, p, errors }` once its labels are drawn and its button shows.
+/** @param {import('playwright').Browser} browser */
 export async function open (browser) {
   const opened = await openWith(browser, [FILE])
   await opened.p.locator(GRID_LABELS).first().waitFor({ state: 'attached' })
@@ -32,6 +36,7 @@ export async function open (browser) {
 }
 
 // What each test ends with: no page error or skip line, and the context closed either way.
+/** @param {{ context?: import('playwright').BrowserContext, errors: string[] }} opened */
 export async function closeClean ({ context, errors }) {
   try {
     assert.deepEqual(errors, [], 'no page error or skip line')
@@ -41,6 +46,7 @@ export async function closeClean ({ context, errors }) {
 }
 
 // Opens SudokuPad with `code`, the script's text with a failure planted that makes it log `skip`. `oneSkip()` asserts one `skip` line among the script's warnings.
+/** @param {import('playwright').Browser} browser @param {string} code @param {RegExp} skip */
 export async function withPlant (browser, code, skip) {
   const warned = []
   const opened = await openWith(browser, [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
@@ -49,9 +55,11 @@ export async function withPlant (browser, code, skip) {
 }
 
 // The keys of the script's settings that hold a saved value.
+/** @type {(p: Page) => Promise<string[]>} */
 export const savedKeys = (p) => p.evaluate((keys) => keys.filter((key) => Framework.getData(key) !== null), Object.values(SETTING_KEYS))
 
 // The computed font size of the first label.
+/** @type {(p: Page) => Promise<string>} */
 export const fontSize = (p) => p.locator(GRID_LABELS).first().evaluate((text) => window.getComputedStyle(text).fontSize)
 
 // An 11x11 whose regions cover only the inner 9x9, a ring of cells around a sudoku.
@@ -61,10 +69,12 @@ export const RING = puzzleData({ id: 'labels-ring', rows: 11, cols: 11, regions:
 export const RING_CAGE = { ...RING, id: 'labels-ring-cage', metadata: { title: 'labels ring cage' }, cages: [{ cells: [[0, 3], [0, 4]], value: '7' }] }
 export const PLAIN = puzzleData({ id: 'labels-plain', givens: [[0, 0, 1]], metadata: { title: 'labels plain' } })
 
+/** @type {(from: number, to: number) => string[]} */
 const NUMBERS = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i))
 export { NUMBERS }
 
 // The labels a grid of `rows` by `cols` should have on each side with label 1 on row `row` and column `col`, and the r1c1 attributes, as `sidesOf` gives them.
+/** @type {(grid: { rows: number, cols: number, r1c1: number[] }) => { top: string[], bottom: string[], left: string[], right: string[], r1c1: string[] }} */
 export const expectedLabels = ({ rows, cols, r1c1: [row, col] }) => {
   const across = NUMBERS(1 - col, cols - col)
   const down = NUMBERS(1 - row, rows - row)
@@ -72,11 +82,14 @@ export const expectedLabels = ({ rows, cols, r1c1: [row, col] }) => {
 }
 
 // Each side's labels and the r1c1 attributes, out of what `readLabels` read.
+/** @type {(labels: Labels) => Pick<Labels, 'top' | 'bottom' | 'left' | 'right' | 'r1c1'>} */
 export const sidesOf = ({ top, bottom, left, right, r1c1 }) => ({ top, bottom, left, right, r1c1 })
 
 // The script's labels by side, each side's texts in grid order, with whether each one shows inside the board's box and outside the grid, and the group's
 // r1c1 attributes. A side is read off where a label sits against the grid, not off anything the script names it.
-export const readLabels = (p) => p.evaluate(([selector, groupId, rowAttr, colAttr]) => {
+/** @typedef {{ top: string[], bottom: string[], left: string[], right: string[], r1c1: string[], shown: boolean, rows: number, cols: number }} Labels */
+/** @type {(p: Page) => Promise<Labels>} */
+export const readLabels = (p) => /** @type {Promise<Labels>} */ (p.evaluate(([selector, groupId, rowAttr, colAttr]) => {
   const svg = Framework.app.svgRenderer.getElem()
   const size = Framework.app.svgRenderer.constructor.CellSize
   const { rows, cols } = Framework.app.puzzle
@@ -106,11 +119,13 @@ export const readLabels = (p) => p.evaluate(([selector, groupId, rowAttr, colAtt
     rows,
     cols
   }
-}, [GRID_LABELS, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR])
+}, [GRID_LABELS, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR]))
 
 // SudokuPad's own labels, turned on by its setting: each row and column it labels, by its index in the grid, and its text.
+/** @type {(p: Page) => Promise<{ rows: (string | number)[][], cols: (string | number)[][], display: string }>} */
 export const sudokupadLabels = (p) => p.evaluate(async (selector) => {
   Framework.setSetting('labelrowscols', true)
+  /** @type {Element} */
   const group = await new Promise((resolve) => {
     const look = () => document.querySelector(`${selector} text`) ? resolve(document.querySelector(selector)) : window.requestAnimationFrame(look)
     look()

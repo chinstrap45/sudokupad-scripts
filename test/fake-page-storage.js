@@ -4,13 +4,13 @@
 // another storage with the same methods.
 const memoryStorage = () => {
   const held = new Map()
-  return {
+  return /** @type {Storage} */ ({
     getItem: (key) => (held.has(key) ? held.get(key) : null),
     setItem: (key, value) => { held.set(key, String(value)) },
     removeItem: (key) => { held.delete(key) }
-  }
+  })
 }
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: memoryStorage() })
-globalThis.location = { href: 'https://sudokupad.app/test' }
+globalThis.location = /** @type {Location} */ ({ href: 'https://sudokupad.app/test' })
 
 module.exports = { memoryStorage }

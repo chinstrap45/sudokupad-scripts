@@ -11,6 +11,7 @@ const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
 const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
+/** @typedef {Parameters<typeof steppedNote>[0]} TextNote */
 
 // The parts of an Event toolNamesFor reads: eventPhase is 0 once the browser has finished dispatching it.
 const keydown = (eventPhase) => ({ type: 'keydown', eventPhase })
@@ -26,7 +27,7 @@ test('toolNamesFor keeps Text Anywhere for anything else: a keydown already disp
   assert.deepEqual(toolNamesFor(NAMES, undefined), NAMES)
 })
 
-const TKEY = { key: 't', ctrlKey: false, altKey: false, metaKey: false, isComposing: false }
+const TKEY = /** @type {KeyboardEvent} */ (/** @type {unknown} */ ({ key: 't', ctrlKey: false, altKey: false, metaKey: false, isComposing: false }))
 const PLAIN = { tool: 'normal', letterMode: false, dialogOpen: false, inField: false }
 
 test('wantsTextTool: T, with or without Shift, makes Text Anywhere current from another tool', () => {
@@ -39,7 +40,7 @@ test('wantsTextTool: not for another key, a Ctrl, Alt or Meta chord, or composin
   assert.equal(wantsTextTool({ ...TKEY, key: 'z' }, PLAIN), false)
   for (const mod of ['ctrlKey', 'altKey', 'metaKey']) assert.equal(wantsTextTool({ ...TKEY, [mod]: true }, PLAIN), false, mod)
   assert.equal(wantsTextTool({ ...TKEY, isComposing: true }, PLAIN), false)
-  assert.equal(wantsTextTool({}, PLAIN), false, 'a keydown with no key')
+  assert.equal(wantsTextTool(/** @type {KeyboardEvent} */ ({}), PLAIN), false, 'a keydown with no key')
 })
 
 test('wantsTextTool: not with the Letter tool on, Text Anywhere already current, a dialog open or focus in a field', () => {
@@ -70,6 +71,7 @@ test('saving notes for a 51st puzzle drops the oldest puzzle and keeps the other
 })
 
 test('saving notes for a 51st puzzle keeps the notes of the 50 newest and removes the oldest one', () => {
+  /** @type {Record<string, unknown>} */
   const saved = { [INDEX_KEY]: puzzles(50) }
   for (const key of puzzles(50)) saved[NOTES_PREFIX + key] = [line]
   saveNotesTo(fakeStore(saved), 'p51', [line])
@@ -78,6 +80,7 @@ test('saving notes for a 51st puzzle keeps the notes of the 50 newest and remove
 })
 
 test('a save whose write throws loses no saved notes and leaves the index as it was', () => {
+  /** @type {Record<string, unknown>} */
   const saved = { [INDEX_KEY]: puzzles(50) }
   for (const key of puzzles(50)) saved[NOTES_PREFIX + key] = [line]
   const before = structuredClone(saved)
@@ -111,6 +114,7 @@ test('saving no notes removes the puzzle\'s saved notes and takes it out of the 
 })
 
 test('keeping a Restart\'s notes for a 51st puzzle removes the oldest puzzle\'s saved and kept notes', () => {
+  /** @type {Record<string, unknown>} */
   const saved = { [INDEX_KEY]: puzzles(50) }
   for (const key of puzzles(50)) {
     saved[NOTES_PREFIX + key] = [line]
@@ -181,6 +185,7 @@ function writesDuring (saved, run) {
 }
 
 test('note session: opening a puzzle with notes makes it the newest in the index and writes only the index', () => {
+  /** @type {Record<string, unknown>} */
   const saved = { [INDEX_KEY]: puzzles(50) }
   for (const key of puzzles(50)) saved[NOTES_PREFIX + key] = { v: 0, data: [line] }
   const { writes, reports } = writesDuring(saved, (session) => assert.deepEqual(session.load('p1'), [line]))
@@ -200,6 +205,7 @@ test('note session: opening a puzzle whose notes are mixed with kept entries, or
 })
 
 test('note session: opening a puzzle with notes keeps it when 49 other puzzles then get notes, and the 50th drops the oldest', () => {
+  /** @type {Record<string, unknown>} */
   const saved = { [INDEX_KEY]: puzzles(50) }
   for (const key of puzzles(50)) saved[NOTES_PREFIX + key] = { v: 0, data: [line] }
   const { session } = sessionOver(saved)
@@ -249,6 +255,7 @@ test('note session: a remove that throws past the store is caught by the session
 })
 
 const fiftyPuzzles = () => {
+  /** @type {Record<string, unknown>} */
   const saved = { [INDEX_KEY]: puzzles(50) }
   for (const key of puzzles(50)) {
     saved[NOTES_PREFIX + key] = [line]
@@ -557,11 +564,11 @@ test('a saved width reads back for any slider value, and a missing or bad one re
 })
 
 test('steppedNote steps a note from its own size and stops at the slider\'s ends', () => {
-  assert.equal(steppedNote({ size: textSizeFor(6) }, 1).size, textSizeFor(6.5))
-  assert.equal(steppedNote({ size: textSizeFor(12) }, -1).size, textSizeFor(11.5))
-  assert.equal(steppedNote({ size: textSizeFor(MAX_WIDTH) }, 1).size, textSizeFor(MAX_WIDTH))
-  assert.equal(steppedNote({ size: textSizeFor(MIN_WIDTH) }, -1).size, textSizeFor(MIN_WIDTH))
-  assert.equal(steppedNote({ size: textSizeFor(6), text: 'a' }, 1).text, 'a')
+  assert.equal(steppedNote(/** @type {TextNote} */ ({ size: textSizeFor(6) }), 1).size, textSizeFor(6.5))
+  assert.equal(steppedNote(/** @type {TextNote} */ ({ size: textSizeFor(12) }), -1).size, textSizeFor(11.5))
+  assert.equal(steppedNote(/** @type {TextNote} */ ({ size: textSizeFor(MAX_WIDTH) }), 1).size, textSizeFor(MAX_WIDTH))
+  assert.equal(steppedNote(/** @type {TextNote} */ ({ size: textSizeFor(MIN_WIDTH) }), -1).size, textSizeFor(MIN_WIDTH))
+  assert.equal(steppedNote(/** @type {TextNote} */ ({ size: textSizeFor(6), text: 'a' }), 1).text, 'a')
 })
 
 test('sizeStep moves the width one slider step and stops at the slider\'s ends', () => {
@@ -1027,7 +1034,7 @@ test('a note\'s own outline field is ignored: it loads, stays as saved and is no
   assert.deepEqual(readNoteList([{ ...red20, outline: 'none' }]), [{ ...red20, outline: 'none' }])
   assert.deepEqual(readNoteList([{ ...red20, outline: 'huge' }]), [{ ...red20, outline: 'huge' }])
   const map = { scale: 1, toScreen: (p) => p, toBoard: (p) => p }
-  assert.deepEqual(noteScreenBox({ ...red20, outline: 'none' }, map, 'medium'), noteScreenBox(red20, map, 'medium'))
+  assert.deepEqual(noteScreenBox(/** @type {TextNote} */ ({ ...red20, outline: 'none' }), map, 'medium'), noteScreenBox(red20, map, 'medium'))
 })
 
 test('a halo is a ring of sixteen zero-blur shadows, whose radius is the outline\'s reach and grows from thin to medium; none has no shadow', () => {
@@ -1516,6 +1523,7 @@ test('a SudokuPad holding every internal FEATURES names lacks none of them', () 
 })
 
 test('without one internal, only the features that need it are lacking', () => {
+  /** @type {Array<[internal: string, features: string[]]>} */
   const cases = [
     ['Framework.addTool', ['tool']], ['app.getToolNames', ['tool']],
     ['Framework.showDialog', ['tool', 'settings']],
@@ -1873,9 +1881,9 @@ test('followKept: no open note or resize stays none, and the state given is not 
 })
 
 test('notesAfterClose: empty text removes the note, -1 appends, otherwise the text replaces; the index left follows', () => {
-  const a = { text: 'a', x: 1 }
-  const b = { text: 'b', x: 2 }
-  const note = { text: 'ignored', x: 9 }
+  const a = /** @type {TextNote} */ (/** @type {unknown} */ ({ text: 'a', x: 1 }))
+  const b = /** @type {TextNote} */ (/** @type {unknown} */ ({ text: 'b', x: 2 }))
+  const note = /** @type {TextNote} */ (/** @type {unknown} */ ({ text: 'ignored', x: 9 }))
   const notes = [a, b]
   assert.deepEqual(notesAfterClose(notes, 0, note, ''), { notes: [b], index: -1 })
   assert.deepEqual(notesAfterClose(notes, -1, note, 'new'), { notes: [a, b, { text: 'new', x: 9 }], index: 2 })

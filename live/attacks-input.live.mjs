@@ -57,7 +57,7 @@ describe('attacks on input', { concurrency: false }, () => {
     // The note move: a drag from a note's middle by two cells with the interruption at one cell.
     await pickTool(p, 'textanywhere')
     const [, , size] = await cellCentre(p, 0, 0)
-    const notes = [['11', 1.5], ['22', 3.5], ['33', 5.5], ['44', 7.5]]
+    const notes = /** @type {[text: string, row: number][]} */ ([['11', 1.5], ['22', 3.5], ['33', 5.5], ['44', 7.5]])
     for (const [text, row] of notes) await typeText(p, [row, 1.5], text)
     const moveNote = async ([text, row], interrupt) => {
       const [x, y] = await textAnywhere.middleAt(p, await gridPoint(p, [row, 1.5]))

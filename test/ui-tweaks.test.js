@@ -107,7 +107,7 @@ const letterHandlers = () => [
 
 function pressed (options, key, { letterMode = false, field = false } = {}) {
   const seen = { toggled: false, prevented: false }
-  const given = [{ key: '/', handler: () => { seen.toggled = true } }]
+  const given = /** @type {{ key: any, handler: Function }[]} */ ([{ key: '/', handler: () => { seen.toggled = true } }])
   given.push({ key: 'Tab', handler: given[0].handler }, { key: catchAll, handler: typeLetter })
   const entry = letterKeyHandlers(given, options).find((e) => e.key === key)
   entry.handler.call({ letterMode }, { preventDefault: () => { seen.prevented = true }, target: field ? { closest: () => ({}) } : null })
@@ -197,7 +197,7 @@ test('withInertTab returns null for no list, an empty list, or something else', 
 
 test('ignoreKey stops the key\'s default and nothing else', () => {
   const calls = []
-  const result = ignoreKey({ preventDefault: () => calls.push('preventDefault'), stopPropagation: () => calls.push('stopPropagation') })
+  const result = ignoreKey(/** @type {Event} */ (/** @type {unknown} */ ({ preventDefault: () => calls.push('preventDefault'), stopPropagation: () => calls.push('stopPropagation') })))
   assert.deepEqual(calls, ['preventDefault'])
   assert.equal(result, undefined, 'a truthy return would tell SudokuPad the key is handled')
 })
@@ -218,13 +218,14 @@ const completeSudokuPad = () => ({
 
 test('a complete SudokuPad lacks nothing, and without one internal only the features that need it are lacking', () => {
   assert.deepEqual(lackingInternals(FEATURES, completeSudokuPad()), new Map())
+  /** @type {Array<[string, (r: ReturnType<typeof completeSudokuPad>) => void, string[]]>} */
   const removals = [
-    ...['addSetting', 'showDialog', 'closeDialog', 'setData', 'removeData'].map((name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
+    ...['addSetting', 'showDialog', 'closeDialog', 'setData', 'removeData'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['saved']],
     ['ToolLetter.tool.keyHandlers', (r) => { delete r.ToolLetter.tool.keyHandlers }, ['letterKeys']],
     ['ToolLetter.tool.setLetterMode', (r) => { delete r.ToolLetter.tool.setLetterMode }, ['letterKeys']],
     ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['letterKeys', 'wheel']],
-    ...['handleMousemove', 'handleZoomInOut', 'updateTransform'].map((name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']])
+    ...['handleMousemove', 'handleZoomInOut', 'updateTransform'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']])
   ]
   for (const [internal, remove, features] of removals) {
     const roots = completeSudokuPad()

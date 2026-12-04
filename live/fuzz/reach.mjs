@@ -2,6 +2,8 @@
 // Loads no Playwright, so `reach.test.mjs` runs it on a fake page in `npm test`.
 import { noteDrop } from './note-drop.mjs'
 
+/** @typedef {[x: number, y: number]} Point */
+
 export const MOVE_TRIES = 4
 // How long an act's result is looked for before the target's place is read again.
 export const MOVE_LOOK_MS = 500
@@ -73,6 +75,7 @@ const inTime = (waiting) => waiting.then(() => true, (error) => {
 })
 
 // `layer` is the selector of the element Text Anywhere draws in, and `notes` of its notes.
+/** @param {import('playwright').Page} p @param {{ layer: string, notes: string }} selectors */
 export function reachFor (p, { layer, notes }) {
   const found = (target) => p.locator(target).first()
   const read = async (target) => await p.locator(target).count() === 0 ? null : found(target).evaluate(READ_TARGET, [FRACTIONS, layer])
@@ -83,7 +86,7 @@ export function reachFor (p, { layer, notes }) {
   async function pointAt (target, { orMiddle = false } = {}) {
     const place = async () => {
       const now = await read(target)
-      return now && (now.point ?? (orMiddle ? now.middle : null))
+      return /** @type {Point | null} */ (now && (now.point ?? (orMiddle ? now.middle : null)))
     }
     let at = await place()
     for (let tries = 1; at; tries++) {
@@ -112,7 +115,7 @@ export function reachFor (p, { layer, notes }) {
   }
 
   // Moves the pointer onto the target, until `shows` shows when it is given; false when the target is not on the page or nothing of it can be pointed at, a note over it most likely (#1187).
-  const hover = async (target, { shows } = {}) => shows
+  const hover = async (target, /** @type {{ shows?: string }} */ { shows } = {}) => shows
     ? actUntil(target, async () => {}, { shows, finalMs: HOVER_SHOWS_MS, press: false })
     : await pointAt(target) !== null
 
@@ -132,9 +135,9 @@ export function reachFor (p, { layer, notes }) {
 
     // A real press, which waits for nothing about the target's state: a button that cannot be pressed now (Undo with nothing to undo) is pressed like a user presses it, and nothing happens.
     // A target that is not there is a crash: a script lost its control. With `shows`, the press is made until that shows.
-    async press (target, { shows } = {}) {
+    async press (target, /** @type {{ shows?: string }} */ { shows } = {}) {
       await found(target).waitFor({ state: 'attached', timeout: ATTACHED_MS })
-      const click = (at) => p.mouse.click(...at)
+      const click = (/** @type {Point} */ at) => p.mouse.click(...at)
       let pressed
       if (shows) {
         pressed = await actUntil(target, click, { shows, finalMs: DIALOG_OPENS_MS, press: true })
@@ -179,8 +182,9 @@ export function reachFor (p, { layer, notes }) {
         if (!covered) return i > 0
         if (!covered.point) throw new Error(`${covered.button} is covered by a Text Anywhere element that belongs to no note`)
         if (i === CLEAR_TRIES) throw new Error(`${covered.button} is still covered by a note after ${CLEAR_TRIES} drags off it`)
-        const to = noteDrop(await boardMiddle(), covered, await p.evaluate(() => [window.innerWidth, window.innerHeight]))
-        await p.mouse.move(...covered.point)
+        const coveredPoint = /** @type {Point} */ (covered.point)
+        const to = /** @type {Point} */ (noteDrop(await boardMiddle(), /** @type {Parameters<typeof noteDrop>[1]} */ (covered), await p.evaluate(() => [window.innerWidth, window.innerHeight])))
+        await p.mouse.move(...coveredPoint)
         await p.mouse.down()
         await p.mouse.move(...to, { steps: 6 })
         await p.mouse.up()

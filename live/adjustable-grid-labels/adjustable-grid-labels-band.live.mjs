@@ -148,7 +148,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
     assert.deepEqual(await settle(() => holeBox(p), wanted), wanted)
     const held = () => p.evaluate(() => {
       const view = Framework.app.svgRenderer.getElem().viewBox.baseVal
-      const hole = document.getElementById('adjustable-grid-labels-frame').getBBox()
+      const hole = /** @type {SVGGraphicsElement} */ (/** @type {unknown} */ (document.getElementById('adjustable-grid-labels-frame'))).getBBox()
       return hole.x >= view.x && hole.y >= view.y && hole.x + hole.width <= view.x + view.width && hole.y + hole.height <= view.y + view.height
     })
     assert.equal(await settle(held, true), true, 'the viewBox holds the hole')
@@ -231,7 +231,7 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     await closeDialogWith(p, 'Save', DIALOG)
     assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_frame').data), 'light')
     await clickCell(p, 4, 4)
-    const fills = await readUntil(() => p.evaluate(() => [...document.querySelectorAll('#adjustable-grid-labels rect.adjustable-grid-labels-band')].map((rect) => rect.style.fill)), (found) => found.length > 0)
+    const fills = await readUntil(() => p.evaluate(() => /** @type {SVGRectElement[]} */ ([...document.querySelectorAll('#adjustable-grid-labels rect.adjustable-grid-labels-band')]).map((rect) => rect.style.fill)), (found) => found.length > 0)
     assert.deepEqual([...new Set(fills)], ['rgb(169, 212, 245)'], 'every highlight square is the chosen color, opaque')
     await reloadWith(p, FILES)
     await p.locator(LABELS).first().waitFor({ state: 'attached' })

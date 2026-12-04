@@ -98,7 +98,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(errors, [])
   })
 
-  for (const [how, close] of [
+  for (const [how, close] of /** @type {[how: string, close: (page: import('playwright').Page) => unknown][]} */ ([
     ['a second click', (page) => page.click('#lm-list-tools-button')],
     ['Escape', (page) => page.keyboard.press('Escape')],
     ['a click elsewhere', (page) => page.click('body', { position: { x: 5, y: 5 } })],
@@ -108,7 +108,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     }],
     ['Escape, on a page that stops the key,', async (page) => { await stopAtBody(page, 'keydown'); await page.keyboard.press('Escape') }],
     ['a click elsewhere, on a page that stops the click,', async (page) => { await stopAtBody(page, 'click'); await page.click('body', { position: { x: 5, y: 5 } }) }]
-  ]) {
+  ])) {
     it(`${how} closes the menu`, async () => {
       const { page } = await session(join(dir, `close-${how}`))
       await openMenu(page)
@@ -249,7 +249,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await openMenu(page)
     await entry(page, 'Unobserve all solveds').click()
     assert.equal(await asked, 'Remove 1 solved puzzle from your observation list?')
-    await page.waitForFunction(() => !document.querySelector('.lm-list-tools-unobserve').disabled) // the run is over, and a request would have been answered before it
+    await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('.lm-list-tools-unobserve'))).disabled) // the run is over, and a request would have been answered before it
     assert.deepEqual(hits.actions, [])
   })
 

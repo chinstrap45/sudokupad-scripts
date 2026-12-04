@@ -14,7 +14,7 @@ const FAR_CORNER = [4.4, 4.4]
 const EMPTY = [6.2, 1.5]
 // The group move takes A, B and C this many (rows, columns).
 const MOVE_BY = [2, 3]
-const shifted = ([r, c]) => [r + MOVE_BY[0], c + MOVE_BY[1]]
+const shifted = (/** @type {number[]} */ [r, c]) => [r + MOVE_BY[0], c + MOVE_BY[1]]
 // SudokuPad's board draws a cell 64 units wide; a real mouse lands on whole page pixels and a drag is pulled up to the snap's 4 px onto the grid and the other notes,
 // so places are checked to within 4 units, a fraction of a cell.
 const CELL = 64
@@ -47,7 +47,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     await mouseDrag(p, moved ? [shifted(CORNER), shifted(FAR_CORNER)] : [CORNER, [3, 3], FAR_CORNER])
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['A', 'B', 'C'])
   }
-  const markedColor = () => p.evaluate((keypad) => document.querySelector(`${keypad} button.digit.current`)?.dataset.key ?? null, KEYPAD)
+  const markedColor = () => p.evaluate((keypad) => /** @type {HTMLElement} */ (document.querySelector(`${keypad} button.digit.current`))?.dataset.key ?? null, KEYPAD)
   const backgroundPressed = () => p.locator(BACKGROUND_BUTTON).getAttribute('aria-pressed')
   const reload = () => textAnywhere.reloadOnTextAnywhere(p)
 
@@ -312,10 +312,10 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
   })
 
   // A press on empty space holds no note, but once it drags its rectangle previews a selection by index, and its release on the same spot opens a new note.
-  const deleteUnderEmptyPress = async ([from, to], shift = false) => {
+  const deleteUnderEmptyPress = async (/** @type {number[][]} */ [from, to], shift = false) => {
     await textAnywhere.forgetNotes(p)
     await reload()
-    for (const [text, at] of [['K', NOTES.A], ['L', NOTES.D]]) await typeText(p, at, text)
+    for (const [text, at] of /** @type {[text: string, at: number[]][]} */ ([['K', NOTES.A], ['L', NOTES.D]])) await typeText(p, at, text)
     await clickAt(p, EMPTY)
     await textAnywhere.clickNote(p, NOTES.A)
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['K'])

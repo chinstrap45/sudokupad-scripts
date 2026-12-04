@@ -135,7 +135,7 @@ describe('Pen Tool Extras: the pen tool message', { concurrency: 4 }, () => {
 
   for (const key of ['Enter', 'Space']) {
     it(`${key} presses each button and does nothing else in the puzzle`, async () => {
-      for (const [button, on] of [[turnOn, true], [dismiss, false]]) {
+      for (const [button, on] of /** @type {[typeof turnOn, boolean][]} */ ([[turnOn, true], [dismiss, false]])) {
         await withPage({}, async (p) => {
           await button(p).waitFor({ state: 'visible' })
           await clickCell(p, 3, 3)

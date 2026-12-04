@@ -98,10 +98,10 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
   const pickDigit = () => clickUntil(() => p.click(DIGIT_BUTTON), tool, 'normal', SETTLE_MS)
   const reload = () => textAnywhere.reload(p)
   const keypad = () => read(() => [...document.querySelectorAll('.controls-input button.digit')]
-    .filter((b) => b.dataset.key !== '0')
+    .filter((b) => /** @type {HTMLElement} */ (b).dataset.key !== '0')
     .map((b) => {
       const after = window.getComputedStyle(b, '::after')
-      return { key: b.dataset.key, current: b.classList.contains('current'), label: after.content, swatch: after.color, text: window.getComputedStyle(b).color }
+      return { key: /** @type {HTMLElement} */ (b).dataset.key, current: b.classList.contains('current'), label: after.content, swatch: after.color, text: window.getComputedStyle(b).color }
     }))
   const currentKey = async () => (await keypad()).filter((b) => b.current).map((b) => b.key)
   const savedColors = () => savedValue(p, COLORS_KEY)

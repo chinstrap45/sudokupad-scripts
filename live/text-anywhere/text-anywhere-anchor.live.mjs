@@ -22,8 +22,8 @@ describe('Text Anywhere\'s open note', { concurrency: false }, () => {
     const walker = document.createTreeWalker(element, window.NodeFilter.SHOW_TEXT)
     let left = i
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (left >= node.length) {
-        left -= node.length
+      if (left >= /** @type {Text} */ (node).length) {
+        left -= /** @type {Text} */ (node).length
         continue
       }
       const range = document.createRange()
@@ -134,7 +134,7 @@ describe('Text Anywhere\'s open note', { concurrency: false }, () => {
     await p.keyboard.press('Control+A')
     assert.equal(await selectionTint(), await tinted(await textAnywhere.penColor(p, RED)))
     // A selection's computed text-shadow reads none whatever the rule says, so the rule itself is read.
-    const shadows = await p.evaluate(() => [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule.selectorText?.includes('.text-anywhere-textbox::selection')).map((rule) => rule.style.textShadow))
+    const shadows = await p.evaluate(() => [...document.styleSheets].flatMap((sheet) => /** @type {CSSStyleRule[]} */ ([...sheet.cssRules])).filter((rule) => rule.selectorText?.includes('.text-anywhere-textbox::selection')).map((rule) => rule.style.textShadow))
     assert.deepEqual(shadows, ['none'])
     await finishNote(p)
   })

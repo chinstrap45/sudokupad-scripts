@@ -2,6 +2,7 @@
 
 // The pixels of `png`, a screenshot's bytes: { width, height, data } with `data` the RGBA bytes. `p` is the page that decodes it. The bytes are carried
 // out of the page as base64 because a plain array of them is slow to serialize.
+/** @param {import('playwright').Page} p @param {Buffer} png */
 export const decode = async (p, png) => {
   const image = await p.evaluate(async (base64) => {
     const bitmap = await window.createImageBitmap(await (await fetch('data:image/png;base64,' + base64)).blob())

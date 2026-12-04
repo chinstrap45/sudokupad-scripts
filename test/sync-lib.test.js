@@ -138,7 +138,7 @@ test('every form of the global comment is read, and a name with a regex characte
 })
 
 // The command run on a copy of itself and the header reader it loads, beside its own lib/ and scripts, so the repo's files are not touched.
-function runCommand (scripts, libFiles = { plain: modules.plain }) {
+function runCommand (scripts, /** @type {Record<string, string>} */ libFiles = { plain: modules.plain }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-lib-'))
   try {
     for (const tool of ['sync-lib.js', 'script-registry.js', 'userscript-header.js']) fs.copyFileSync(path.join(__dirname, '..', tool), path.join(dir, tool))

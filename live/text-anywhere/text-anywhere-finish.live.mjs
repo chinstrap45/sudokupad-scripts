@@ -179,7 +179,7 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
     await p.mouse.move(x + 200, y + 100, { steps: 5 })
     await p.mouse.up()
     assert.deepEqual(await textAnywhere.selectedTexts(p), ['Az', 'S'], 'the selection stays')
-    for (const [text, was] of [['Az', az], ['S', s]]) {
+    for (const [text, was] of /** @type {[text: string, was: number[]][]} */ ([['Az', az], ['S', s]])) {
       const now = await textAnywhere.noteInCells(p, text)
       assert.ok(near(now[0], was[0]) && near(now[1], was[1]), `${text} stayed at ${was}, now ${now}`)
     }

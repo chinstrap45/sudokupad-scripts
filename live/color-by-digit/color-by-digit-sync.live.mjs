@@ -30,7 +30,7 @@ const tools = (p) => {
   const { read, label, coloredCount, getState, undo } = pageTools(p)
   const cells = () => read(() => [[0, 0], [1, 0]].map(([r, c]) => [...(Framework.app.grid.getCell(r, c).colours || [])]))
   const icon = () => p.$$eval(`${BUTTON} svg text`, (es) => es.map((e) => e.textContent))
-  const shownCircles = () => read((sel) => [...document.querySelectorAll(sel + ' circle')].filter((c) => window.getComputedStyle(c.parentNode).display !== 'none').length, CIRCLES)
+  const shownCircles = () => read((sel) => [...document.querySelectorAll(sel + ' circle')].filter((c) => window.getComputedStyle(/** @type {Element} */ (c.parentNode)).display !== 'none').length, CIRCLES)
   const redo = () => p.click('#control-redo')
   const closeMenu = async () => {
     await p.keyboard.press('Escape')

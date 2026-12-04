@@ -12,6 +12,7 @@ function fakeClaimDocument () {
   }
 }
 
+/** @type {(over?: Record<string, unknown>) => { clientX: number, clientY: number, propagationStopped: boolean, stopPropagation: () => void } & Record<string, any>} */
 const fakePress = (over = {}) => ({ clientX: 100, clientY: 100, propagationStopped: false, stopPropagation () { this.propagationStopped = true }, ...over })
 
 module.exports = { fakeClaimDocument, fakePress }

@@ -82,7 +82,7 @@ const withRoot = (files, run) => {
     return run(root)
   } finally { fs.rmSync(root, { recursive: true, force: true }) }
 }
-const listing = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter(f => fs.statSync(path.join(dir, f)).isFile()).sort() : []
+const listing = dir => fs.existsSync(dir) ? /** @type {string[]} */ (fs.readdirSync(dir, { recursive: true })).filter(f => fs.statSync(path.join(dir, f)).isFile()).sort() : []
 
 test('copyPictures writes each picture to pictures/<tag>/<file> with its bytes, and removes every copy no address names', () => {
   withRoot({ 'docs/research/a.png': 'new A', 'docs/research/b.gif': 'B', 'pictures/old0000/docs/research/a.png': 'old A', 'pictures/old0000/docs/research/gone.png': 'gone' }, root => {

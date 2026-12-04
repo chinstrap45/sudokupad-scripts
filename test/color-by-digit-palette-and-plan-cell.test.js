@@ -5,19 +5,21 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
 const { fakeStore } = require('./fake-store.js')
+// SudokuPad's `Framework` is the one global these tests stand in for.
+const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
 
 const colorByDigit = require(join(__dirname, '..', 'color-by-digit.user.js'))
 
 const withFramework = (Framework, run) => {
-  const was = global.Framework
+  const was = pageGlobals.Framework
   const warn = console.warn
   const warnings = []
-  global.Framework = Framework
+  pageGlobals.Framework = Framework
   console.warn = (...args) => warnings.push(args.join(' '))
   try {
     return run(warnings)
   } finally {
-    global.Framework = was
+    pageGlobals.Framework = was
     console.warn = warn
   }
 }

@@ -14,7 +14,7 @@ describe('the settings button in the pen panel', { concurrency: false }, () => {
   let context, p
 
   const selectedId = () => p.evaluate(() => (document.querySelector('.controls-tool .selected, .controls-tool [aria-pressed=true], .controls-tool .active') || {}).id || null)
-  const currentPen = () => p.evaluate(() => document.querySelector('.tool-pen button.current')?.dataset.key)
+  const currentPen = () => p.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.tool-pen button.current'))?.dataset.key)
   const closeDialog = async () => {
     // SudokuPad ignores a key until the zero-delay timer of showDialog has fired; a timer set after it fires after it.
     await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))

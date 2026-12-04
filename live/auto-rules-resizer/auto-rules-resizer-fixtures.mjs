@@ -5,6 +5,7 @@ export const STYLE = AUTO_RULES_RESIZER_STYLE
 export const RULES_PANE = '.puzzle-rules'
 // The f+ and f- bar and the two drag corners (`ur` and `dl`) show only while the pointer is over the pane.
 export const FONT_BAR = '#auto-rules-resizer-font'
+/** @type {(corner: 'ur' | 'dl' | (string & {})) => string} */
 export const CORNER = (corner) => `#auto-rules-resizer-drag-${corner}`
 export const MAX_WIDTH_INPUT = '#auto-rules-resizer-max-width'
 export const MAX_HEIGHT_INPUT = '#auto-rules-resizer-max-height'

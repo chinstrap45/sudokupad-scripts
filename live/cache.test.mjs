@@ -217,7 +217,7 @@ describe('writeRecording', () => {
 })
 
 describe('cleanHar', () => {
-  const entry = (url, { status = 200, mimeType = 'text/css', text = 'x', encoding, method = 'GET', postData } = {}) => ({
+  const entry = (/** @type {string} */ url, /** @type {{ status?: number, mimeType?: string, text?: string, encoding?: string, method?: string, postData?: string }} */ { status = 200, mimeType = 'text/css', text = 'x', encoding, method = 'GET', postData } = {}) => ({
     request: { method, url, ...(postData ? { postData: { text: postData } } : {}) },
     response: { status, content: { mimeType, text, ...(encoding ? { encoding } : {}) } }
   })

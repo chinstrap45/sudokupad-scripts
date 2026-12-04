@@ -75,7 +75,7 @@ describe('the fuzz on SudokuPad', () => {
         return context
       }
     }
-    await assert.rejects(openTarget(holding, { ...FUZZ_PUZZLES[0], free: [] }, {}), /free cells/)
+    await assert.rejects(openTarget(/** @type {import('playwright').Browser} */ (/** @type {unknown} */ (holding)), { ...FUZZ_PUZZLES[0], free: [] }, {}), /free cells/)
     assert.equal(browser().contexts().length, 0)
     held.release()
     await setTimeout(500) // nothing may reject while the released handler runs

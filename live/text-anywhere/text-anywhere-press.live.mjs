@@ -7,7 +7,7 @@ const BUTTONS = { 'a color button': `${textAnywhere.KEYPAD} button.digit[data-ke
 
 const browser = useBrowser()
 
-for (const [name, contextOptions, scale] of [['a press', {}, 0.97], ['a press under reduced motion', { reducedMotion: 'reduce' }, 1]]) {
+for (const [name, contextOptions, scale] of /** @type {[string, import('playwright').BrowserContextOptions, number][]} */ ([['a press', {}, 0.97], ['a press under reduced motion', { reducedMotion: 'reduce' }, 1]])) {
   describe(`Text Anywhere's panel: ${name}`, { concurrency: false }, () => {
     let context, p
     before(async () => {

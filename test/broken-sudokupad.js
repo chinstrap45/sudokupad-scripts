@@ -176,6 +176,7 @@ function startOnStandInPage (file, features, depthLimit = DEPTH) {
 // Returns `startupEscaped` and `escaped`, each throw that left the script before and after the change, as `{ where, on, error }`;
 // `startupWarnings`, what the script warned before the change;
 // `taken`, how many ways back in were taken; and `warnings`, what the script warned in the console after the change.
+/** @param {string} file @param {string[]} features */
 function runOnBrokenSudokuPad (file, features) {
   const { escaped, added, take, warnings, startupWarnings, broken } = startOnStandInPage(file, features)
   const startupEscaped = escaped.splice(0)
@@ -189,11 +190,14 @@ function runOnBrokenSudokuPad (file, features) {
   return { startupEscaped, startupWarnings, escaped, taken, warnings }
 }
 
+// SudokuPad's roots and the page's document are stand-ins a test sets any member of.
+/** @typedef {(roots: Record<string, any>, document?: any) => void} SetUp */
+
 // Starts `file`, and hands the listeners it added to `on` (`window` or `document`) at startup, each on a fresh start, an event that
 // throws on any read: SudokuPad keeps working, and it is the listener's own code that fails. `setUp` is handed SudokuPad's roots after
 // startup, to put SudokuPad in the state a listener acts in. Returns, for each one, its `where`, the throws that left the script
 // (`escaped`) and the script's warnings after it.
-function failEachListener (file, features, on, setUp = () => {}) {
+function failEachListener (file, features, on, /** @type {SetUp} */ setUp = () => {}) {
   const count = startOnStandInPage(file, features).added.filter((entry) => entry.listener && entry.on === on).length
   return Array.from({ length: count }, (_, index) => {
     const { escaped, added, take, warnings, roots } = startOnStandInPage(file, features)
@@ -225,7 +229,7 @@ const DIALOG_DEPTH = 24
 // showDialog; `closes()`, how often the script has closed a dialog since; `opened`, whether the entry's handler was there to press; and the
 // rest as `startOnStandInPage` has it. `setUp` is handed SudokuPad's roots and the page's document first.
 // Blind to a dialog the script opens some other way than through its settings entry, and to a listener that a press in the dialog adds.
-function openSettingsDialog (file, features, setUp = () => {}) {
+function openSettingsDialog (file, features, /** @type {SetUp} */ setUp = () => {}) {
   const page = startOnStandInPage(file, features, DIALOG_DEPTH)
   let buttons = []
   let closes = 0
@@ -248,7 +252,7 @@ function openSettingsDialog (file, features, setUp = () => {}) {
 // For each listener the script added to its settings dialog, on a fresh start with the dialog open: an event that throws on any read, so
 // it is the listener's own code that fails. Returns, for each one, its `where`, the throws that left the script (`escaped`), the
 // script's warnings after the dialog opened and how often it closed the dialog (`closes`).
-function failEachDialogListener (file, features, setUp = () => {}) {
+function failEachDialogListener (file, features, /** @type {SetUp} */ setUp = () => {}) {
   const count = openSettingsDialog(file, features, setUp).dialog.length
   return Array.from({ length: count }, (_, index) => {
     const { escaped, take, warnings, dialog, closes } = openSettingsDialog(file, features, setUp)
@@ -261,7 +265,7 @@ function failEachDialogListener (file, features, setUp = () => {}) {
 
 // Each of the `count` listeners the script added to its settings dialog fails alone: the throw stays in the script, its one warning matches
 // `warning`, so only the settings are off, and the dialog closes.
-function assertDialogListenersGuarded (file, features, { count, warning, setUp }) {
+function assertDialogListenersGuarded (file, features, /** @type {{ count: number, warning: RegExp, setUp?: SetUp }} */ { count, warning, setUp }) {
   const runs = failEachDialogListener(file, features, setUp)
   assert.equal(runs.length, count, runs.map(({ where }) => where).join(', '))
   for (const { where, escaped, warnings, closes } of runs) {
