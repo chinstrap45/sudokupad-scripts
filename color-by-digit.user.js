@@ -3274,7 +3274,6 @@
         'app.puzzle.createState': 'function',
         'app.puzzle.logReplayAct': 'function',
         'app.puzzle.replayPlay': 'function',
-        'app.puzzle.saveProgress': 'function',
         'app.puzzle.on': 'function'
       }
     },
@@ -3687,7 +3686,6 @@
   // The first move puts them back in front of itself, so the saved progress and a replay hold the coloring the later actions build on.
   function createOpening (app) {
     let held = null
-    let coloringNow = false
     const putBack = () => {
       if (!held) return
       app.puzzle.replayStack.unshift(...held)
@@ -3695,7 +3693,6 @@
     }
     opening.run(() => {
       const { puzzle } = app
-      opening.wrap(puzzle, 'saveProgress', function (stock, force) { if (!coloringNow) return stock(force) })
       opening.wrap(puzzle, 'logReplayAct', function (stock, act, elapsed) {
         if (!isSelectionEntry(String(act))) putBack()
         return stock(act, elapsed)
@@ -3716,12 +3713,8 @@
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isSelectionEntry) && app.puzzle.redoStack.length === 0, () => false)
       if (!unplayed) return colorEnteredCells(app)
       const logged = app.puzzle.replayStack.length
-      coloringNow = true
-      try {
-        colorEnteredCells(app)
-      } finally {
-        coloringNow = false
-      }
+      colorEnteredCells(app)
+      // SudokuPad saves a moment after an action (`throttleFunc`, utilities.js v0.616.0), so the save the coloring asked for reads the replay with it held off.
       opening.run(() => {
         const { puzzle } = app
         if (puzzle.replayStack.length === logged) return
