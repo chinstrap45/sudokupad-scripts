@@ -25,8 +25,10 @@ const IDLE = /^\/\/ @run-at\s+document-idle$/m
 // The scripts a manager injects at document-idle: every SudokuPad script but Dark Page, which runs at document-start.
 export const idleScripts = () => SCRIPTS.filter((script) => IDLE.test(scriptSource(script.file)))
 
+/** @param {number} ms */
 export const rounded = (ms) => Math.round(ms) / 1000
 
+/** @param {number[]} list */
 export function median (list) {
   if (list.length === 0) throw new Error('no runs to take a median of')
   const sorted = list.slice().sort((a, b) => a - b)
@@ -35,6 +37,7 @@ export function median (list) {
 }
 
 // How many runs `TIME_RUNS` asks for; anything but a whole number of 1 or more is refused.
+/** @param {Record<string, string | undefined>} env */
 export function runsFrom (env) {
   const text = env.TIME_RUNS ?? String(DEFAULT_RUNS)
   const runs = Number(text)

@@ -89,6 +89,7 @@ export const pickTextAnywhere = (p) => pickTool(p, 'textanywhere')
 export { currentTool as tool, noteStart, NOTES_PREFIX, plantNotes, puzzleKey, SELECTED, TEXT_BOX, TEXTS, texts }
 
 // The notes saved for the puzzle on the page: the list inside the `{ v, data }` the store saves (or a planted list, not yet saved over), or null when nothing is saved.
+/** @param {any} value the saved value, as the page's storage holds it */
 export const notesOf = (value) => {
   if (value === null || value === undefined) return null
   if (Array.isArray(value)) return value

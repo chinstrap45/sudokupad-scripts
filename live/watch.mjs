@@ -15,23 +15,27 @@ import { fileIssue, issueTrailer, REPO, run } from './issues.mjs'
 
 // Playwright looks for its browsers in `<cache home>/ms-playwright` on Linux, so moving the harness cache with
 // XDG_CACHE_HOME (live/cache.mjs) would move that lookup too. The pin is the folder it would use with XDG_CACHE_HOME unset.
+/** @param {NodeJS.ProcessEnv} env @param {string} home @param {NodeJS.Platform} [platform] */
 export const suiteEnv = (env, home, platform = process.platform) => platform === 'linux' && env.XDG_CACHE_HOME && !env.PLAYWRIGHT_BROWSERS_PATH && !env.npm_config_playwright_browsers_path
   ? { ...env, PLAYWRIGHT_BROWSERS_PATH: join(cacheHome({}, home), 'ms-playwright') }
   : env
 
 // What `npm run test:live` runs with under the watch. LIVE_TIMING=1 makes attack 78's time budget count (live/attacks-display.live.mjs).
+/** @param {NodeJS.ProcessEnv} env @param {string} home @param {NodeJS.Platform} [platform] */
 export const suiteRunEnv = (env, home, platform) => ({ ...suiteEnv(env, home, platform), LIVE_REFRESH: '1', LIVE_TIMING: '1', NODE_OPTIONS: '--test-reporter=tap' })
 
 // GitHub starts a scheduled run late, sometimes by hours: 36 hours between two runs of a nightly schedule means one was skipped.
 export const MISSED_NIGHT_MS = 36 * 60 * 60 * 1000
 
 // The summary line of `node --test --test-reporter=tap`, 0 when there is none: a run that crashed before any test, or was given no file, prints no summary.
+/** @param {string} tap */
 export const testsRan = (tap) => Number(/^# tests (\d+)$/m.exec(tap)?.[1] ?? 0)
 
 // What failed in `node --test --test-reporter=tap` output. `checks` are tests that ran and failed or hit the test time limit. `unrun` are
 // what never got to run: a file that failed to load (a failure at the top level) and a test cancelled by a
 // failing `before` hook, which is how a missing Chromium or a failed recording shows. A parent suite fails only
 // because something inside it did, so it is neither. A failing `# TODO` test does not fail the run.
+/** @param {string} tap @returns {{ checks: string[], unrun: string[] }} */
 export function failedChecks (tap) {
   const lines = tap.split('\n')
   const checks = []
@@ -61,6 +65,7 @@ const day = (now) => new Date(now).toISOString().slice(0, 10)
 // One title whatever the version, and `once`: a night that is red while the issue is open posts `comment` on it instead of filing another, so the one issue names the
 // failing tests of every night it stayed open, and the SudokuPad version each ran against.
 export const LIVE_ISSUE_TITLE = 'Live tests fail: the nightly full suite is red'
+/** @param {string} version @param {{ checks: string[], unrun: string[] }} failed @param {{ now?: number }} [when] */
 export const issueFor = (version, failed, { now = Date.now() } = {}) => ({
   title: LIVE_ISSUE_TITLE,
   once: true,
@@ -76,6 +81,7 @@ export const issueFor = (version, failed, { now = Date.now() } = {}) => ({
 
 // The fixed title is the dedupe key: `fileIssue` files an `once` issue only when no open issue has its title, and posts `comment` on the open one, so a second cause on a
 // night that already filed it (a skipped night, then a suite that would not start) is not lost.
+/** @param {string} version @param {string} why @param {{ now?: number }} [when] */
 export const didNotRunIssue = (version, why, { now = Date.now() } = {}) => ({
   title: 'Watch did not run: the live suite could not be checked',
   once: true,
@@ -91,6 +97,10 @@ export const didNotRunIssue = (version, why, { now = Date.now() } = {}) => ({
 
 // A suite that could not get to its checks (or a version that could not be read) files the did-not-run issue: a bug for it would blame SudokuPad, which may or may
 // not be at fault. A suite that exited 0 having run no tests is the same, never a green night. A missed night files the same issue and still runs the suite.
+/**
+ * @param {{ liveVersion: () => Promise<string>, now: () => number, previousRunAt: () => Promise<number | null>, runSuite: () => Promise<{ ok: boolean, output: string }>, fileIssue: (issue: ReturnType<typeof issueFor>) => Promise<unknown> }} seams
+ * @returns {Promise<string>} 'green', 'red', 'did-not-run' or 'missed-night'
+ */
 export async function watch ({ liveVersion, now, previousRunAt, runSuite, fileIssue }) {
   let version = 'unknown'
   const didNotRun = async (why) => {
@@ -123,10 +133,12 @@ export async function watch ({ liveVersion, now, previousRunAt, runSuite, fileIs
   return flagged ?? 'green'
 }
 
+/** @param {string} outcome */
 export const exitCodeFor = (outcome) => outcome === 'green' ? 0 : 1
 
 // When the run of the watch before this one started, or null when there is none or this is not a GitHub Actions run (a hand run has nothing to compare with).
 // A run that GitHub never started leaves no record, so the gap between two records is how a skipped night shows. gh failing is an error, not "no earlier run".
+/** @param {Record<string, string | undefined>} env @param {typeof run} [runGh] */
 export async function previousRunAt (env, runGh = run) {
   if (env.GITHUB_ACTIONS !== 'true') return null
   const list = await runGh('gh', ['run', 'list', '--repo', REPO, '--workflow', 'watch.yml', '--limit', '20', '--json', 'databaseId,createdAt', '--jq', '.[] | "\\(.databaseId)\t\\(.createdAt)"'])

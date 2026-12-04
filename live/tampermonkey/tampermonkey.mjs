@@ -24,8 +24,14 @@ const ASK_MS = 5000
 const ASK_TRIES = 6
 const PAGE_MS = 30000
 
+/** @typedef {{ context: import('playwright').BrowserContext, id: string }} Tampermonkey the browser with Tampermonkey in it, and the extension's id */
+
+/** @typedef {{ goto: (url: string) => Promise<unknown>, isClosed: () => boolean, close: () => Promise<unknown> }} OpenerTab a tab, as far as `installScript` uses the one it opens a URL in */
+/** @typedef {{ waitForEvent: (event: 'page', options: { predicate: (page: import('playwright').Page) => boolean, timeout: number }) => Promise<import('playwright').Page>, newPage: () => Promise<OpenerTab> }} Opener a context, as far as `installScript` reads one: a test's stand-in has only this */
+
 // The zip inside a CRX3 file: a CRX3 is `Cr24`, version 3 and a header length, all little-endian 32-bit, then
 // that many bytes of signed header, then the zip. Throws on anything else, such as an error page.
+/** @param {Buffer} bytes */
 export function crxZip (bytes) {
   if (bytes.length < 12 || bytes.toString('latin1', 0, 4) !== 'Cr24') throw new Error('not a CRX file: no Cr24 magic')
   const version = bytes.readUInt32LE(4)
@@ -81,6 +87,7 @@ async function ensureTampermonkey () {
 
 // Serves `files` (a name -> text map) on 127.0.0.1 as text/plain, as raw.githubusercontent.com serves a script.
 // Resolves to the base URL and a `close()`.
+/** @param {Record<string, string>} files */
 export async function serveFiles (files) {
   const server = createServer((req, res) => {
     const text = files[decodeURIComponent(new URL(req.url, 'http://x').pathname.slice(1))]
@@ -124,10 +131,12 @@ const isAsk = (id) => (p) => p.url().startsWith(`chrome-extension://${id}/ask.ht
 // button's label: "Install" for a script Tampermonkey does not have, another ("Update", "Reinstall") for one it does.
 // Tampermonkey shows no install page for a URL opened while it is still starting, and nothing marks when it is
 // ready, so the URL is opened again until the page shows.
+/** @param {{ context: Opener, id: string }} tampermonkey @param {string} url */
 export async function installScript ({ context, id }, url) {
   let ask
   for (let i = 0; i < ASK_TRIES && !ask; i++) {
     // Only the wait running out means no page showed (`page: null`); any other failure is thrown, after the opener is closed.
+    /** @type {Promise<{ page?: import('playwright').Page | null, error?: unknown }>} */
     const shown = context.waitForEvent('page', { predicate: isAsk(id), timeout: ASK_MS })
       .then((page) => ({ page }), (error) => { if (error instanceof errors.TimeoutError) return { page: null }; return { error } })
     const opener = await context.newPage()
@@ -165,6 +174,7 @@ const CHECK_FOR_UPDATE = 'tr.scripttr span.script_update .clickable[title="Check
 // Clicks "Check for updates" on the dashboard's one installed script, as a user does, and clicks the action of the
 // install page Tampermonkey opens for an update whose @updateURL changed. An update that keeps its address installs
 // with no page, and so does none at all, so the caller reads the dashboard for the version it expects.
+/** @param {Pick<Tampermonkey, 'context' | 'id'>} tampermonkey */
 export async function checkForUpdate ({ context, id }) {
   const page = await context.newPage()
   try {
@@ -182,6 +192,7 @@ export async function checkForUpdate ({ context, id }) {
   }
 }
 
+/** @param {Pick<Tampermonkey, 'context' | 'id'>} tampermonkey */
 export async function installedScripts ({ context, id }) {
   const page = await context.newPage()
   try {

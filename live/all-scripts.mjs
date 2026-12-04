@@ -81,7 +81,7 @@ export async function attack (browser, body) {
   }
 }
 
-/** @param {string[]} state */
+/** @param {unknown[]} state */
 export const emptyCells = (state) => state.flatMap((c, i) => c === '' ? [i] : [])
 
 /** @type {(i: number) => [row: number, col: number]} */

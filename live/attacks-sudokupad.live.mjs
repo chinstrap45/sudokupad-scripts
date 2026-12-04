@@ -122,6 +122,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       const r = document.querySelector(sel).getBoundingClientRect()
       return [Math.round(r.width), Math.round(r.height)]
     }), selectors)
+    /** @type {[name: string, button: string, selectors: string[]][]} */
     const PANELS = [
       ['Pen Tool Extras', '#control-pen', ['.pen-tool-extras-page', '.pen-tool-extras-sliders']],
       ['Text Anywhere', TOOL_BUTTON, ['.text-anywhere-sliders', '.text-anywhere-settings']]
