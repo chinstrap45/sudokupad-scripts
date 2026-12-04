@@ -54,8 +54,8 @@ What SudokuPad itself does: `docs/research/`.
 
 - **bottom row** — SudokuPad's `.controls-aux`, the row of buttons under the number pad: undo, redo, check, the Select button
   (`data-control="select"`) and the buttons other scripts add.
-- **letter mode** — whether the number pad types letters (`ABCDEFGHIO`) or digits, toggled by the **letter tool**'s button and `/`
-  (`docs/research/sudokupad-letter-tool.md`).
+- **letter mode** — whether the number pad types letters (`ABCDEFGHIO`) or digits, toggled by the **letter tool**'s button, `/` and Tab,
+  and by a held Alt or Shift for as long as it is held (`docs/research/sudokupad-letter-tool.md`).
 - **letter tool** — SudokuPad's tool, switched on by its "Enable Letter Tool" setting, that adds a toggle button before the delete
   button and lets the number pad type letters.
 - **line mode** — SudokuPad's pen setting for where a dragged line snaps: center and edge, center only, or edge only, saved under
@@ -223,8 +223,9 @@ Behavior: the README's script notes.
 - **Large Puzzle UI** — SudokuPad's experimental setting "Test Large Puzzle UI" (`Framework.features.largepuzzle`): the wheel zooms a puzzle scaled down to fit and a
   right-drag pans it (`docs/research/large-puzzle-ui-right-drag.md`).
 - **options** — see **UI Tweaks**.
-- **UI Tweaks** — the script `ui-tweaks.user.js`. Six **options** in one dialog: Tab never switches to letters, Hide the Select
-  button, Wrap buttons, Right-drag pans only when zoomed in (about **Large Puzzle UI**), Mouse wheel changes mode and the **Digit pad size**.
+- **UI Tweaks** — the script `ui-tweaks.user.js`. Seven **options** in one dialog: Tab never switches to letters, Only the
+  letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in (about **Large
+  Puzzle UI**), Mouse wheel changes mode and the **Digit pad size**.
 
 ## Adjustable Grid Labels
 
