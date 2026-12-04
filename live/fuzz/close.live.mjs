@@ -1,10 +1,12 @@
 // The fuzz's closing path (#1429). The route checks run in a process of their own, since what a late route callback does is end the process; they
-// load a local server and no SudokuPad. The last check runs the real fuzz.
+// load a local server and no SudokuPad. The last checks run the real fuzz.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { describe, it } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 import { useBrowser } from '../session.mjs'
-import { fuzz } from './fuzz.mjs'
+import { fuzz, openTarget } from './fuzz.mjs'
+import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 
 // A page whose request for `/slow` sits in a route handler until `release()`; `hits` is every path the server was asked for.
 const IN_FLIGHT = `
@@ -87,8 +89,22 @@ describe('closing a context with a route in flight', () => {
   })
 })
 
-describe('a fuzz the time limit cuts off', () => {
+describe('the fuzz on SudokuPad', () => {
   const browser = useBrowser()
+
+  it('closes a page with a route in flight and no error follows', async () => {
+    const target = await openTarget(browser(), FUZZ_PUZZLES[0], {})
+    const [page] = browser().contexts()[0].pages()
+    let release, entered
+    const released = new Promise((resolve) => { release = resolve })
+    const inFlight = new Promise((resolve) => { entered = resolve })
+    await page.route('**/late', async (route) => { entered(); await released; await route.request().headersArray(); await route.abort() })
+    await page.evaluate(() => { window.fetch('/late').catch(() => {}) })
+    await inFlight
+    await target.close()
+    release()
+    await setTimeout(500) // nothing may reject while the released handler runs
+  })
 
   // A list still running when `fuzz` returns has routes in flight when the caller closes the browser.
   it('returns only once every page it opened is closed', async () => {
