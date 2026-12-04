@@ -1,6 +1,6 @@
 // In a window too short for a script's whole settings dialog, the row with Save, Cancel and Restore defaults stays at the bottom while the
 // content above it scrolls (#1495).
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { closeDialogWith } from './settings.mjs'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
@@ -75,6 +75,8 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
         ;({ context, p, errors } = await openWith(browser(), files, { contextOptions: { viewport: SCROLLING } }))
       })
       after(async () => { await context?.close() })
+      // Here and not at each test's end, so a failed test leaves no dialog for the next one to wait on.
+      afterEach(async () => { if (await p.locator(editor).count() > 0) await closeDialogWith(p, 'Cancel', editor) })
 
       const openAt = async (viewport) => {
         await p.setViewportSize(viewport)
@@ -94,14 +96,12 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
             assert.deepEqual(buttons.slice(0, 3).map((b) => b.text), ['Save', 'Cancel', 'Restore defaults'])
             assert.deepEqual(buttons.filter((b) => !b.hit || b.top < view.top || b.bottom > view.bottom), [], `scrolled ${share} of the way, view ${view.top}..${view.bottom}`)
           }
-          await closeDialogWith(p, 'Cancel', editor)
         })
 
         it(`at ${size} no control reached with Tab or Shift+Tab is behind the row`, async () => {
           await openAt(viewport)
           assert.deepEqual(await coveredByTabbing(p, 'Tab'), [])
           assert.deepEqual(await coveredByTabbing(p, 'Shift+Tab'), [])
-          await closeDialogWith(p, 'Cancel', editor)
         })
       }
 
@@ -120,7 +120,6 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
           await hidden.evaluate((el) => el.remove())
           assert.ok(over.equals(bare), `scrolled ${share} of the way, the row looks different with the content under it hidden`)
         }
-        await closeDialogWith(p, 'Cancel', editor)
       })
 
       it('the page raised no error', () => {
