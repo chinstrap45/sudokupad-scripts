@@ -9,10 +9,9 @@ import { gridPoint, typeText } from '../board.mjs'
 import { slideTo } from '../slider.mjs'
 import { savedValue } from '../settings.mjs'
 
-const { BACKGROUND_BUTTON, BACKGROUND_KEY, CLEAR_BUTTON, COLOR_KEY, COLORS_KEY, DIGIT_BUTTON, NEAR_PX, NINE, PICKER, SETTINGS_BUTTON, SIZE_SLIDER, OPACITY_SLIDER, SLIDERS, TEXTS, WIDTH_KEY, valueOf } = textAnywhere
+const { BACKGROUND_BUTTON, BACKGROUND_KEY, CLEAR_BUTTON, COLOR_KEY, COLORS_KEY, DIGIT_BUTTON, NEAR_PX, NINE, PICKER, SETTINGS_BUTTON, SIZE_SLIDER, OPACITY_SLIDER, SLIDERS, TEXTS, WIDTH_KEY, rgb, valueOf } = textAnywhere
 // r1c3 of the recorded puzzle, empty.
 const EMPTY_CELL = [0, 2]
-const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
 
 const browser = useBrowser()
 
@@ -137,7 +136,7 @@ describe('Text Anywhere\'s colors and size', { concurrency: false }, () => {
     await pickTextAnywhere()
     const colors = await savedColors()
     assert.equal(colors.preset, 'page-1')
-    assert.equal(rgb(colors[2]), 'rgb(82, 82, 82)')
+    assert.equal(rgb(colors[2]), textAnywhere.DARK_GRAY)
   })
 
   it('with Text Anywhere current the keypad shows Aa in each color, digits hidden, with color 2 marked, the default size, Clear all, Background off and the gear', async () => {

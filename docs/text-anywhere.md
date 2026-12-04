@@ -145,8 +145,8 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   or an erase, when they are ignored. A color button shows "Aa" in its color.
 - The settings dialog's color pulldown (a color block) opens on the preset the colors came from, `pen` (Pen colors), `page-1` to
   `page-3` or `sudokupad`, saved as `preset` beside the colors as Pen Tool Extras' pen color preset is, and carried by Copy and
-  Paste settings. The first use's save carries `page-1` or, where it copied the pen colors, `pen`. An edit, in the dialog or by hold, makes the set Custom
-  with no `preset`, and so are colors an older version saved; Custom shows first and cannot be picked, as in Pen Tool Extras.
+  Paste settings. The first use's save carries `page-1` or, where it copied the pen colors, `pen`. An edit, in the dialog or by
+  hold, makes the set Custom with no `preset`, and so are colors an older version saved; Custom shows first and cannot be picked, as in Pen Tool Extras.
 
 ## Notes beside the board with Dark Page on
 

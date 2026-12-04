@@ -3,15 +3,13 @@ import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { openWith, useBrowser } from '../session.mjs'
-import { closeDialogWith, openScriptDialog, savedValue } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, paste, savedValue } from '../settings.mjs'
 import { typeText } from '../board.mjs'
 import { settle } from '../settle.mjs'
 
-const { COLORS_KEY, NINE, OUTLINE_KEY, SCRIPT_FILE, SETTINGS_EDITOR: EDITOR, TEXTS, WIDTH_KEY, pickTextAnywhere } = textAnywhere
-const DARK_GRAY = 'rgb(82, 82, 82)'
+const { COLORS_KEY, DARK_GRAY, NINE, OUTLINE_KEY, SCRIPT_FILE, SETTINGS_EDITOR: EDITOR, TEXTS, WIDTH_KEY, pickTextAnywhere, rgb } = textAnywhere
 // r1c3 of the recorded puzzle, empty.
 const EMPTY_CELL = [0, 2]
-const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
 
 const browser = useBrowser()
 
@@ -31,7 +29,7 @@ async function firstNote (p) {
 describe('Text Anywhere\'s starting colors', { concurrency: false }, () => {
   let context, p, errors
   const open = async (scripts = [SCRIPT_FILE]) => {
-    ;({ context, p, errors } = await openWith(browser(), scripts, { contextOptions: { viewport: { width: 1200, height: 900 } } }))
+    ;({ context, p, errors } = await openWith(browser(), scripts, { contextOptions: { viewport: { width: 1200, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] } }))
     await p.locator(textAnywhere.TOOL_BUTTON).waitFor({ state: 'visible' })
   }
   afterEach(async () => {
@@ -73,6 +71,17 @@ describe('Text Anywhere\'s starting colors', { concurrency: false }, () => {
     await p.locator(`${EDITOR} button[data-role="outline-pick"][data-value="none"]`).click()
     await closeDialogWith(p, 'Save', EDITOR)
     assert.equal(await savedValue(p, OUTLINE_KEY), 'none')
+    await textAnywhere.reload(p)
+    assert.deepEqual(await firstNote(p), [DARK_GRAY])
+    assert.equal((await saved(p)).preset, 'page-1')
+  })
+
+  it('so does a fresh install that pastes looks with no colors', async () => {
+    await open()
+    await openScriptDialog(p, 'Text Anywhere', EDITOR)
+    assert.match(await paste(p, JSON.stringify({ [OUTLINE_KEY]: 'none' })), /Pasted 1 setting\./)
+    assert.equal(await savedValue(p, OUTLINE_KEY), 'none')
+    await closeDialogWith(p, 'Cancel', EDITOR)
     await textAnywhere.reload(p)
     assert.deepEqual(await firstNote(p), [DARK_GRAY])
     assert.equal((await saved(p)).preset, 'page-1')

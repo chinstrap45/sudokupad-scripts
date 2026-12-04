@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.124
+// @version      0.46.125
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.124'
+  const VERSION = '0.46.125'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -699,7 +699,7 @@
     const lighter = contrastRatio([255, 255, 255], ground) >= contrastRatio([0, 0, 0], ground)
     const lab = toOklab(ink)
     const shade = (share) => atLightness(lab, lab[0] + ((lighter ? 1 : 0) - lab[0]) * share)
-    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= MIN_CONTRAST && (wcagLuminance(parseColor(hex)) > wcagLuminance(ground)) === lighter
+    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= MIN_CONTRAST
     let [short, enough] = [0, 1]
     for (let i = 0; i < SHADE_STEPS; i++) {
       const middle = (short + enough) / 2
@@ -1838,7 +1838,7 @@
     return rgb ? toHex(rgb) : undefined
   }
 
-  // null when no key 1 to 9 holds a #rrggbb color: nothing is saved, so the install save (Text Anywhere's first use's copy) is still owed and may replace
+  // null when no key 1 to 9 holds a #rrggbb color: nothing is saved, so the install save (Text Anywhere's first use's save) is still owed and may replace
   // what is there. A bad entry beside a usable one shows SudokuPad's own color.
   /**
    * @param {any} data
@@ -1936,7 +1936,7 @@
   // The dialog names a set's missing pens until the page reloads: a saved set has none.
   /** @param {(pen: number) => string} readPen */
   const penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null })
-  // null when nothing usable is saved, which means the first-use copy of the pen colors is still owed.
+  // null when nothing usable is saved, which means the first use's save is still owed.
   /** @param {any} saved */
   const readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS)
 
@@ -1954,7 +1954,8 @@
    */
   const noteColorSet = (preset, pages, readCell, readPen) => preset === PEN_PRESET ? { ...penColorSet(readPen), fromPreset: PEN_PRESET } : presetColorSet(preset, pages, readCell)
 
-  // The same nine colors whatever the pen colors are; with no palette page to darken, the pen colors.
+  // The same nine colors whatever the pen colors are. With no palette page to darken, the pen colors, which Text Anywhere shows with none saved; Pen Tool
+  // Extras' Restore defaults gives SudokuPad's own there instead, since its set is the pen colors themselves.
   /**
    * @param {unknown[][]} pages
    * @param {(key: any) => string} readCell
@@ -3578,7 +3579,8 @@
     }
   }
 
-  const backdropOf = (note, map) => noteBackdrop(noteMiddle(note, map, look.outline), map.box)
+  // `offset` is how far on screen a move has the note from where it is saved.
+  const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, look.outline).map((v, i) => v + offset[i]), map.box)
 
   // Dark Page's page color, '' without Dark Page.
   const darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
@@ -3599,8 +3601,7 @@
   function shadeKey () {
     const page = darkPageColor()
     if (!page) return ''
-    const root = window.getComputedStyle(document.documentElement)
-    return JSON.stringify([page, colorSet?.colors ?? COLOR_NUMBERS.map((n) => root.getPropertyValue(`--puzzle-pencolor-${n}`))])
+    return JSON.stringify([page, colorSet?.colors ?? COLOR_NUMBERS.map(readPenColor)])
   }
   let shadedFor = ''
 
@@ -4031,12 +4032,12 @@
     `#${DIALOG_ID} .${CLASS_PREFIX}color-block { justify-content: start; gap: 4px; margin: 4px 0; }`
   ].join('\n')
 
-  // A pasted value is saved and shown at once, whether or not Text Anywhere is current.
   const startingColors = (pages = dialogPalette(presets.off).pages) => startColorSet(pages, readCellColor, readPenColor)
   const firstColors = (pages) => freshInstall ? startingColors(pages) : penColorSet(readPenColor)
   // A look saved on a fresh install would make it read as an older one at the next load, so its colors are saved with it.
   const keepStartingColors = () => { if (!colorSet && freshInstall) saveColors(startingColors()) }
 
+  // A pasted value is saved and shown at once, whether or not Text Anywhere is current.
   function applyPasted (values) {
     if (COLORS_KEY in values) saveColors(readNoteColorSet(values[COLORS_KEY]))
     else if (LOOKS.some(({ key }) => key in values)) keepStartingColors()
@@ -5283,7 +5284,7 @@
       const element = note[NOTE_ELEMENT]
       if (!element) continue
       // On Dark Page the note takes the look of where it is over now: its shade, its halo and a Page box.
-      if (dark) showNote(element, note, map, noteBackdrop(noteMiddle(note, map, look.outline).map((v, i) => v + [dx, dy][i]), map.box))
+      if (dark) showNote(element, note, map, backdropOf(note, map, [dx, dy]))
       const [x, y] = screenPoint(note, map.toScreen)
       const [tx, ty] = note.fixed ? [dx, dy] : map.toBoard([x + dx, y + dy]).map((v, i) => v - note.at[i])
       element.style.translate = `${tx}px ${ty}px`

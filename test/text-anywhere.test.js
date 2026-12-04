@@ -540,7 +540,7 @@ test('a saved color reads back, and a missing or bad one reads as note color 2',
   for (const saved of [null, undefined, 0, 12, 'red', '', {}]) assert.equal(readColor(saved), DEFAULT_COLOR, JSON.stringify(saved))
 })
 
-test('nothing usable saved reads as no note colors, so the first-use copy of the pen colors is owed and may replace it', () => {
+test('nothing usable saved reads as no note colors, so the first use\'s save is owed and may replace it', () => {
   for (const saved of [null, undefined, 'red', [], ['#000000'], {}, { 1: 'red', 2: 5 }]) assert.equal(readNoteColorSet(saved), null, JSON.stringify(saved))
 })
 

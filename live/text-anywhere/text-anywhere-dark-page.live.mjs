@@ -9,12 +9,11 @@ import { finishNote, gridPoint } from '../board.mjs'
 import { DARK_PAGE_STYLE, scriptRecord } from '../scripts.mjs'
 import { settle } from '../settle.mjs'
 
-const { BOX_KEY, COLORS_KEY, SCRIPT_FILE, SETTINGS_EDITOR: EDITOR, SELECTION, TEXT_BOX, TEXTS, TOOL_BUTTON, pickTextAnywhere, frames, noteAt } = textAnywhere
+const { BOX_KEY, COLORS_KEY, DARK_GRAY: OWN, DARK_GRAY_HEX, SCRIPT_FILE, SETTINGS_EDITOR: EDITOR, SELECTION, TEXT_BOX, TEXTS, TOOL_BUTTON, pickTextAnywhere, frames, noteAt } = textAnywhere
 const { contrastRatio, parseColor } = createRequire(import.meta.url)('../../test/load-lib.js').loadLib(['color-math'], ['contrastRatio', 'parseColor'])
 const SCRIPTS = ['dark-page.user.js', SCRIPT_FILE]
 const DARK_PAGE_EDITOR = scriptRecord('dark-page.user.js').dialog.editor
-// Darker page 1's color 2, which every note here is in.
-const OWN = 'rgb(82, 82, 82)'
+// Every note here is in OWN, the dark gray a fresh install starts on.
 // Cell spots: in the margin right of the board, left of it, and r1c3, empty.
 const MARGIN = [1.5, 9.4]
 const ON_BOARD = [0.5, 2.3]
@@ -60,7 +59,7 @@ describe('Text Anywhere beside the board with Dark Page on', { concurrency: fals
     assert.equal(await colorOf('board'), OWN)
     assert.deepEqual((await textAnywhere.saved(p)).map((note) => note.color), [2, 2])
     assert.equal(await p.locator('.controls-input button[data-key="2"]').evaluate((b) => window.getComputedStyle(b, '::after').color), OWN)
-    assert.equal((await savedValue(p, COLORS_KEY))[2], '#525252')
+    assert.equal((await savedValue(p, COLORS_KEY))[2], DARK_GRAY_HEX)
   })
 
   it('the shade follows the note while it is open for typing, its caret and its outline with it', async () => {
@@ -98,9 +97,9 @@ describe('Text Anywhere beside the board with Dark Page on', { concurrency: fals
   it('the shade follows a change of Dark Page\'s color: a white page leaves the dark gray as it is, and a gray one near it moves it', async () => {
     await dark('#ffffff')
     assert.equal(await settle(() => colorOf('margin'), OWN), OWN)
-    await dark('#525252')
-    const shade = await settle(async () => reads(await colorOf('margin'), '#525252'), true)
-    assert.equal(shade, true, await colorOf('margin'))
+    await dark(DARK_GRAY_HEX)
+    const readable = await settle(async () => reads(await colorOf('margin'), DARK_GRAY_HEX), true)
+    assert.equal(readable, true, await colorOf('margin'))
     await dark('#000000')
   })
 
