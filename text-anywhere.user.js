@@ -5003,8 +5003,8 @@
     const onOther = left && !onEdge && pressedNote(event)
     // A press that goes on to select or move a note is the tool's own work, so the box's closing no longer goes back to the tool before.
     if (onEdge || onOther) returnTool = null
-    // A box a double click opened in another mode only closes, back into that mode: the solver is not in the tool to type the next note.
-    pressStartsNext = left && !onEdge && !onOther && !returnTool
+    // Closing a box a double click opened in another mode puts that mode back before the mousedown, so no next note opens from there.
+    pressStartsNext = left && !onEdge && !onOther
     const closed = finishText()
     edgeNote = onEdge && closed !== -1 ? puzzleNotes[closed][NOTE_ELEMENT] : null
     pressFinishedText = !(onOther || edgeNote || pressStartsNext)
