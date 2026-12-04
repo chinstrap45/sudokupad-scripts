@@ -107,7 +107,7 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     sliders.forEach((slider, i) => near(slider.left, sliders[0].left, `${SLIDERS[i]} left`))
     sliders.forEach((slider, i) => near(slider.width, 96, `${SLIDERS[i]} width`))
     for (const [key, next] of [['thickness', 'opacity'], ['opacity', 'dash']]) {
-      const sub = editor().locator(`.pen-tool-extras-sub:has(input[data-box="show.${key}"])`)
+      const sub = editor().locator(`.pen-tool-extras-under:has(input[data-box="show.${key}"])`)
       assert.equal((await sub.textContent()).trim(), 'Slider in panel')
       assert.equal(await sub.evaluate((el) => window.getComputedStyle(el).color), 'rgb(68, 68, 68)')
       const subTop = (await sub.boundingBox()).y
@@ -122,9 +122,10 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await openSettledEditor(p)
     for (const [path, text] of [['lineStyles.dashed', 'Dashed lines'], ['lineStyles.arrows', 'Directional arrow lines'], ['outline', 'White outlines'], ['eraseClicks', 'Right click erase']]) {
       const box = editor().locator(`input[data-box="${path}"]`)
-      const label = editor().locator(`label[for="${await box.getAttribute('id')}"]`)
+      const label = editor().locator(`label:has(input[data-box="${path}"])`)
       assert.equal((await label.textContent()).trim(), text)
-      assert.equal((await box.boundingBox()).x < (await label.boundingBox()).x, true, `${text}: box first`)
+      const textLeft = await label.evaluate((el) => { const range = document.createRange(); range.selectNode(el.lastChild); return range.getBoundingClientRect().left })
+      assert.equal((await box.boundingBox()).x < textLeft, true, `${text}: box first`)
     }
     assert.equal(await editor().getByText('Enable', { exact: true }).count(), 0)
     await closeExtrasEditorWith(p, 'Cancel')
@@ -227,8 +228,7 @@ describe('the settings dialog layout', { concurrency: false }, () => {
   it('Dash length, Arrow spacing and Outline width are hidden by the stylesheet while their own box is unticked (Dash length and Arrow spacing indented under their style names)', async () => {
     await openSettledEditor(p)
     const label = (key) => editor().locator(`[data-row="${key}"] label`)
-    assert.equal(await label('dash').evaluate((el) => parseFloat(window.getComputedStyle(el).paddingLeft)) > 0, true)
-    assert.equal(await left(editor().locator('input[data-box="lineStyles.dashed"]')) <= await left(label('dash')), true)
+    assert.equal(await left(editor().locator('input[data-box="lineStyles.dashed"]')) < await left(label('dash')), true)
     for (const [style, row] of [['lineStyles.dashed', 'dash'], ['lineStyles.arrows', 'arrowSpacing'], ['outline', 'outlineWidth']]) {
       await editor().locator(`input[data-box="${style}"]`).uncheck()
       assert.equal(await editor().locator(`[data-row="${row}"]`).isVisible(), false, `${row} hidden`)

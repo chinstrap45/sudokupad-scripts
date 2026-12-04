@@ -24,6 +24,7 @@
   .banner { position: relative; z-index: 2; display: inline-block; max-width: 46rem; margin: .5rem 0 14px calc(var(--title-ring-width) - var(--warn-ring-width)); padding: .7rem 1.4rem .8rem; transform: rotate(-1deg); }
   .banner h1 { margin: 0 0 .25rem; }
   .banner .lede { margin: 0; font-size: 1.05rem; }
+  .banner .needs { margin: .5rem 0 0; font-size: .95rem; }
   .footnote-ref { color: inherit; font-weight: 700; padding: 0 .15rem; }
   /* A sticker like the Discord one below it (blue, tilted the other way), so the small text never sits on the stripes. */
   .footnote { max-width: 46rem; margin: calc(var(--ring-gap) + var(--card-ring-width)) 0 0 .5rem; padding: .5rem 1.1rem; background: #fff; border: 6px solid var(--blue); border-radius: 18px; box-shadow: 0 0 0 var(--warn-ring-width) #fff, 0 4px 10px rgba(0,0,0,.12); transform: rotate(-.75deg); font-size: .9rem; color: #555; }
@@ -44,6 +45,7 @@
   <header class="banner">
     <h1>ChinStrap's Puzzle Scripts</h1>
     <p class="lede">Small userscripts for <a href="https://sudokupad.app">SudokuPad</a> and for other puzzle sites. Install <a href="https://www.tampermonkey.net/">Tampermonkey</a>, click a script's Install button, and Tampermonkey asks if you want it.<sup><a class="footnote-ref" id="install-note-ref" href="#install-note">*</a></sup></p>
+    <p class="needs"><strong>Desktop only.</strong> In Chrome, also turn on Tampermonkey's "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose Manage Extension and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of <code>chrome://extensions</code> instead.</p>
   </header>
   <p class="warning">These scripts can break at any time, and there are no guarantees. They rely on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break them without notice. They aren't made or supported by SudokuPad.</p>
   <div class="rows">
@@ -78,7 +80,7 @@
           <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/5f46d8b/docs/research/pen-tool-extras/pen-tool-extras-slide-12-erase.webp">
           <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/85c9907/docs/research/pen-tool-extras/pen-tool-extras-slide-12-erase.png" alt="A red ring on the first line, where a right press is held, then the board with that whole line gone and every other line and mark still there" width="684" height="430">
         </picture>
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/c297bf3/docs/research/pen-tool-extras/pen-tool-extras-slide-13-settings.png" alt="A red ring on the settings button in the pen panel, beside the Pen Tool Extras settings dialog it opens: pen color presets, Thickness and Opacity, line styles, the marks each click cycles through, White outlines, and Save, Cancel and Restore defaults" width="684" height="430">
+        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/32843c6/docs/research/pen-tool-extras/pen-tool-extras-slide-13-settings.png" alt="A red ring on the settings button in the pen panel, beside the Pen Tool Extras settings dialog it opens: pen color presets, Thickness and Opacity, line styles, the marks each click cycles through, White outlines, and Save, Cancel and Restore defaults" width="684" height="430">
       </div>
       <div class="slide-bar" data-name="Pen Tool Extras">
         <div class="slide-captions">
@@ -100,7 +102,7 @@
     <!-- /slideshow:pen-tool-extras -->
     <div class="row-text">
       <h2>Pen Tool Extras</h2>
-      <p>Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad's settings first.</p>
+      <p>Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.</p>
       <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pen-tool-extras.user.js">Install<span class="visually-hidden"> Pen Tool Extras</span></a><a href="pen-tool-extras.html">Details &rarr;</a></p>
     </div>
   </section>
@@ -131,7 +133,7 @@
           <source media="(prefers-reduced-motion: no-preference)" srcset="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/e592707/docs/research/text-anywhere/text-anywhere-slide-8-erase.webp">
           <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/88076f3/docs/research/text-anywhere/text-anywhere-slide-8-erase.png" alt="A red ring on a green note above the grid reading A=B+5, where a right click lands, then the board with the note gone" width="800" height="500">
         </picture>
-        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/884ff57/docs/research/text-anywhere/text-anywhere-slide-9-settings.png" alt="Two green notes on the board in a fixed-width font, r4: 2,7 with a thick white halo over a grid line and A=B+5 in a yellow box, beside the settings dialog's Font, Halo, Box color and Box border rows with Fixed width, Thick and Yellow picked" width="800" height="500">
+        <img class="slide" src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/68bd750/docs/research/text-anywhere/text-anywhere-slide-9-settings.png" alt="Two green notes on the board in a fixed-width font, r4: 2,7 with a thick white halo over a grid line and A=B+5 in a yellow box, beside the settings dialog's Font, Halo, Box color and Box border rows with Fixed width, Thick and Yellow picked" width="800" height="500">
       </div>
       <div class="slide-bar" data-name="Text Anywhere">
         <div class="slide-captions">
@@ -213,13 +215,13 @@
   </section>
   <section class="row">
     <div>
-      <div class="slide-frame"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/026cb7d/docs/research/ui-tweaks/ui-tweaks.png" alt="The UI Tweaks settings dialog with its six options, beside SudokuPad's controls with the bottom row of buttons wrapped onto a second line after five" width="1000" height="520"></div>
+      <div class="slide-frame"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/45ac074/docs/research/ui-tweaks/ui-tweaks.png" alt="The UI Tweaks settings dialog with its seven options, beside SudokuPad's controls with the bottom row of buttons wrapped onto a second line after five" width="1000" height="600"></div>
     </div>
     <div class="row-text">
       <h2>UI Tweaks</h2>
       <p>Small changes to SudokuPad, each chosen in a settings dialog.</p>
       <ul>
-        <li><strong>Tab never switches to letters</strong>: a stray Tab keeps the number pad on digits.</li>
+        <li><strong>Tab never switches to letters</strong>: a stray Tab, a pressed Alt or an Alt+Tab leaves the number pad as it was.</li>
         <li><strong>Digit pad size</strong>: smaller or larger digit buttons.</li>
         <li><strong>Mouse wheel changes mode</strong>: the wheel steps through the tool buttons.</li>
       </ul>
@@ -276,7 +278,7 @@
     </div>
   </section>
   </div>
-  <p class="footnote" id="install-note">* If Tampermonkey stops on its "Script installation" page instead, check that Tampermonkey is switched on in its toolbar menu; if it is, copy the Install link and paste it into Tampermonkey's dashboard → Utilities → Import from URL. Each SudokuPad script's settings are in SudokuPad's settings, in the Experimental group, and every dialog has Restore defaults. <a href="#install-note-ref" aria-label="Back to the intro">&#8617;</a></p>
+  <p class="footnote" id="install-note">* If Tampermonkey stops on its "Script installation" page instead, check that Tampermonkey is switched on in its toolbar menu; if it is, copy the Install link and paste it into Tampermonkey's dashboard → Utilities → Import from URL. Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Scripts at the bottom, and every dialog has Restore defaults. <a href="#install-note-ref" aria-label="Back to the intro">&#8617;</a></p>
   <p class="sticker">Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></p>
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a></footer>
   <script src="slides.js"></script>

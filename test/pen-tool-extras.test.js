@@ -23,7 +23,7 @@ const {
   LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, arrowLine,
   ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave,
   linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX,
-  lackingInternals, FEATURES, arrowHeads,
+  lackingInternals, showsPenMessage, FEATURES, arrowHeads,
   addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo
 } = require('../pen-tool-extras.user.js')
 const readPaste = (text) => pastedSettings(text, READERS)
@@ -944,7 +944,7 @@ test('every pen button swatch is the page\'s pageSwatch at angle 0, on every pag
 
 const rowOf = (html, key) => new RegExp(`<div data-row="${key}"[^>]*>[\\s\\S]*?</div>`).exec(html)[0]
 
-const subLineOf = (html, key) => new RegExp(`<div class="pen-tool-extras-check-row pen-tool-extras-sub"><input type="checkbox" id="pen-tool-extras-box-show-${key}" data-box="show.${key}"( checked)? title="[^"]+" class="pen-tool-extras-check"><label for="pen-tool-extras-box-show-${key}" class="pen-tool-extras-label">Slider in panel</label></div>`).exec(html)
+const subLineOf = (html, key) => new RegExp(`<label class="pen-tool-extras-under" title="[^"]+"><input type="checkbox" data-box="show.${key}"( checked)?>Slider in panel</label>`).exec(html)
 
 test('Line settings: Thickness and Opacity each have a "Slider in panel" sub-line, its box ticked as saved', () => {
   const both = renderEditor(editorState())
@@ -957,7 +957,7 @@ test('Line settings: Thickness and Opacity each have a "Slider in panel" sub-lin
 
 test('Line settings: each sub-line follows its own row, and a slider whose box is unticked is still in the dialog', () => {
   const both = renderEditor(editorState())
-  assert.match(both, /data-row="thickness"[\s\S]*?<\/div><div class="pen-tool-extras-check-row pen-tool-extras-sub">[\s\S]*data-row="opacity"[\s\S]*?<\/div><div class="pen-tool-extras-check-row pen-tool-extras-sub">/)
+  assert.match(both, /data-row="thickness"[\s\S]*?<\/div><label class="pen-tool-extras-under"[\s\S]*data-row="opacity"[\s\S]*?<\/div><label class="pen-tool-extras-under"/)
   assert.equal((both.match(/>Slider in panel</g) || []).length, 2)
   assert.match(renderEditor(editorState({ show: { thickness: false, opacity: true } })), /data-setting="thickness"/)
 })
@@ -970,7 +970,7 @@ test('a slider row is its label, then the slider, then the value', () => {
 })
 
 test('a Slider in panel sub-line is indented', () => {
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-sub \{[^}]*padding-left: 1\.2em;/)
+  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{[^}]*margin-left: 26px;/)
 })
 
 test('the dialog always holds the thickness, opacity, dash, arrow spacing and outline width sliders, at the values in force, whether or not the panel shows them', () => {
@@ -1039,13 +1039,13 @@ test('Line styles: each style\'s box sits before its label, with no Enable capti
   const html = renderEditor(editorState())
   assert.match(html, />Line styles</)
   assert.doesNotMatch(html, />Enable</)
-  const dashed = /<input type="checkbox" id="pen-tool-extras-box-lineStyles-dashed" data-box="lineStyles.dashed"( checked)?[^>]*>\s*<label for="pen-tool-extras-box-lineStyles-dashed"[^>]*>Dashed lines<\/label>/.exec(html)
-  const arrows = /<input type="checkbox" id="pen-tool-extras-box-lineStyles-arrows" data-box="lineStyles.arrows"( checked)?[^>]*>\s*<label for="pen-tool-extras-box-lineStyles-arrows"[^>]*>Directional arrow lines<\/label>/.exec(html)
+  const dashed = /<input type="checkbox" data-box="lineStyles.dashed"( checked)?[^>]*>Dashed lines<\/label>/.exec(html)
+  const arrows = /<input type="checkbox" data-box="lineStyles.arrows"( checked)?[^>]*>Directional arrow lines<\/label>/.exec(html)
   assert.equal(Boolean(dashed[1]) && Boolean(arrows[1]), true)
   assert.match(html, />Dashed lines<[\s\S]*>Dash length<[\s\S]*>Directional arrow lines<[\s\S]*>Arrow spacing</)
-  assert.match(rowOf(html, 'dash'), /<label [^>]*class="pen-tool-extras-label pen-tool-extras-under"/)
-  assert.match(rowOf(html, 'arrowSpacing'), /<label [^>]*class="pen-tool-extras-label pen-tool-extras-under"/)
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-label\.pen-tool-extras-under \{ padding-left: 1\.2em;/, 'the indent')
+  assert.match(rowOf(html, 'dash'), /<label [^>]*class="pen-tool-extras-under"/)
+  assert.match(rowOf(html, 'arrowSpacing'), /<label [^>]*class="pen-tool-extras-under"/)
+  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{ margin-left: 26px;/, 'the indent')
   assert.doesNotMatch(html, /display:none/)
 })
 
@@ -1062,7 +1062,7 @@ test('Marks to cycle is one 3 by 4 table: headings X, circle, an up arrow head a
   assert.match(html, />Marks to cycle</)
   assert.doesNotMatch(html, /Marks a click cycles through|X Mark<|>Circle<|>Directions</)
   assert.match(html, /<div class="pen-tool-extras-mark-head">[\s\S]*<div class="pen-tool-extras-mark-head">[\s\S]*<div class="pen-tool-extras-mark-head">[\s\S]*<div class="pen-tool-extras-mark-head">[\s\S]*>Edge<[\s\S]*data-box="marks.x"[\s\S]*data-box="marks.circle"[\s\S]*data-box="marks.directions"[\s\S]*>Corner<[\s\S]*data-box="marks.cornerX"[\s\S]*data-box="marks.cornerCircle"[\s\S]*>Cell<[\s\S]*data-box="marks.cellCross"[\s\S]*data-box="marks.cellCircle"[\s\S]*data-box="marks.cellDot"/)
-  const boxes = [...html.matchAll(/<input type="checkbox" id="pen-tool-extras-box-marks-(\w+)" data-box="marks\.\w+" aria-label="([^"]+)" title="([^"]+)"( checked)?>/g)]
+  const boxes = [...html.matchAll(/<input type="checkbox" data-box="marks\.(\w+)" aria-label="([^"]+)" title="([^"]+)"( checked)?>/g)]
   assert.deepEqual(boxes.map((m) => [m[1], m[2], m[3]]), [
     ['x', 'Edge X Mark', 'Edge X Mark'], ['circle', 'Edge Circle', 'Edge Circle'], ['directions', 'Edge Directions', 'Edge Directions'],
     ['cornerX', 'Corner X Mark', 'Corner X Mark'], ['cornerCircle', 'Corner Circle', 'Corner Circle'],
@@ -1083,7 +1083,7 @@ test('the marks table has the label left and a rule between cells and rows', () 
 
 test('the marks table shows pictures only in its headings, in #444 at stroke 2.6: Directions is an up arrow head and a down arrow head, just ^ and v, and the cells hold plain boxes', () => {
   const html = renderEditor(editorState())
-  assert.doesNotMatch(html, /<label for="pen-tool-extras-box-marks-/)
+  assert.doesNotMatch(html, /<label for=[^>]*><input/)
   const heads = [...html.matchAll(/<div class="pen-tool-extras-mark-head">(.*?)<\/div>/g)].map((m) => m[1])
   assert.equal(heads.length, 4)
   assert.match(heads[3], /<circle [^>]*fill="currentColor"/, 'the dot heading is filled')
@@ -1098,10 +1098,10 @@ test('the marks table shows pictures only in its headings, in #444 at stroke 2.6
 test('Other: the White outlines box has its own line with Outline width under it, hidden while the box is unticked, and the right click erase box follows', () => {
   const html = renderEditor(editorState())
   assert.match(html, />Other</)
-  assert.match(html, /<input type="checkbox" id="pen-tool-extras-box-outline" data-box="outline" checked[^>]*>\s*<label for="pen-tool-extras-box-outline"[^>]*>White outlines<\/label>/)
+  assert.match(html, /<input type="checkbox" data-box="outline" checked[^>]*>White outlines<\/label>/)
   assert.equal(html.indexOf('data-box="outline"') < html.indexOf('data-setting="outlineWidth"') && html.indexOf('data-setting="outlineWidth"') < html.indexOf('data-box="eraseClicks"'), true)
-  assert.match(rowOf(html, 'outlineWidth'), /class="pen-tool-extras-label pen-tool-extras-under"/)
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-label\.pen-tool-extras-under \{ padding-left: 1\.2em;/, 'the indent')
+  assert.match(rowOf(html, 'outlineWidth'), /class="pen-tool-extras-under"/)
+  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{ margin-left: 26px;/, 'the indent')
   assert.match(rowOf(html, 'outlineWidth'), /<label for="pen-tool-extras-setting-outlineWidth"[^>]*>Outline width<\/label>/)
   assert.match(DIALOG_CSS, /#pen-tool-extras-editor:not\(:has\(input\[data-box="outline"\]:checked\)\) \[data-row="outlineWidth"\] \{ visibility: hidden; \}/)
   const off = renderEditor(editorState({ outline: false, outlineWidth: 3.5 }))
@@ -1110,7 +1110,7 @@ test('Other: the White outlines box has its own line with Outline width under it
 })
 
 test('the right click erase box is ticked unless the setting is off', () => {
-  const box = (html) => /<input type="checkbox" id="pen-tool-extras-box-eraseClicks" data-box="eraseClicks"( checked)?[^>]*>\s*<label for="pen-tool-extras-box-eraseClicks"[^>]*>Right click erase<\/label>/.exec(html)
+  const box = (html) => /<input type="checkbox" data-box="eraseClicks"( checked)?[^>]*>Right click erase<\/label>/.exec(html)
   assert.equal(box(renderEditor(editorState()))[1], ' checked')
   assert.equal(box(renderEditor(editorState({ eraseClicks: false })))[1], undefined)
 })
@@ -1216,7 +1216,7 @@ const HEADER = fs.readFileSync(path.join(__dirname, '..', 'pen-tool-extras.user.
 const headerField = (name) => (new RegExp(`^// @${name}\\s+(.+)$`, 'm').exec(HEADER) || [])[1]
 
 test('the header describes the script in Chris\'s approved intro and links its details page', () => {
-  assert.equal(headerField('description'), 'Adds to SudokuPad\'s pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. Turn the pen tool on in SudokuPad\'s settings first.')
+  assert.equal(headerField('description'), 'Adds to SudokuPad\'s pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad\'s pen tool is off, the script offers once to turn it on.')
   assert.equal(headerField('homepageURL'), 'https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html')
 })
 
@@ -1943,7 +1943,7 @@ test('lineSegmentsOf lists the line values of every cell with their color, and l
   assert.deepEqual(lineSegmentsOf(cells), [{ value: line, row: 1, col: 2, color: 'x' }])
 })
 
-const FRAMEWORK_FNS = ['getApp', 'getData', 'setData', 'removeData', 'addSetting', 'showDialog', 'closeDialog']
+const FRAMEWORK_FNS = ['getApp', 'getData', 'setData', 'removeData', 'addSetting', 'showDialog', 'closeDialog', 'getSetting', 'setSetting', 'on', 'off']
 const TOOL_FNS = ['actStart', 'actAdd', 'actSend', 'clickCell', 'getInputRc', 'setSelectedColor', 'handleToolEnter', 'handleToolExit', 'drawLineHint']
 const completeSudokuPad = () => {
   class Renderer {
@@ -1992,11 +1992,12 @@ const LACKING_ALONE = [
   ['Framework.app.svgRenderer.renderPart', (s) => { delete s.Framework.app.svgRenderer.renderPart }, ['arrowLines']],
   ['Framework.app.xyToRCExact', (s) => { delete s.Framework.app.xyToRCExact }, ['marks', 'penErase']],
   ['Framework.app.tools.colour', (s) => { delete s.Framework.app.tools.colour }, ['colors']],
-  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'dragHint', 'marks', 'penPanel', 'penErase']],
+  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'dragHint', 'marks', 'penPanel', 'penErase', 'penMessage']],
   ...['getData', 'removeData'].map((name) => [`Framework.${name}`, (s) => { delete s.Framework[name] }, ['saved']]),
   // The install save writes the colors with setData.
   ['Framework.setData', (s) => { delete s.Framework.setData }, ['saved', 'colorSave']],
   ...['addSetting', 'closeDialog'].map((name) => [`Framework.${name}`, (s) => { delete s.Framework[name] }, ['settings']]),
+  ...['getSetting', 'setSetting', 'on', 'off'].map((name) => [`Framework.${name}`, (s) => { delete s.Framework[name] }, ['penMessage']]),
   ['Framework.showDialog', (s) => { delete s.Framework.showDialog }, ['settings']]
 ]
 for (const [internal, remove, featureNames] of LACKING_ALONE) {
@@ -2045,10 +2046,18 @@ test('a Framework with no getApp turns every install step off in one warning nam
   delete framework.getApp
   const entries = []
   framework.addSetting = (setting) => entries.push(setting.name)
-  const steps = ['colors', 'color save', 'pen pages', 'arrow lines', 'line preview', 'marks', 'pen panel', 'pen erase']
+  const steps = ['colors', 'color save', 'pen pages', 'arrow lines', 'line preview', 'marks', 'pen panel', 'pen erase', 'pen tool message']
   const warnings = withPage(() => loadWithFramework(framework))
   assert.deepEqual(warnings, [`pen-tool-extras: ${steps.join(', ')} skipped because SudokuPad has no Framework.getApp`])
   assert.deepEqual(entries, ['pentoolextras'])
+})
+
+test('the pen tool message shows only with the pen tool off, no answer saved and a place to save one', () => {
+  const fresh = { penOn: false, answered: false, canSave: true }
+  assert.equal(showsPenMessage(fresh), true)
+  assert.equal(showsPenMessage({ ...fresh, penOn: true }), false)
+  assert.equal(showsPenMessage({ ...fresh, answered: true }), false)
+  assert.equal(showsPenMessage({ ...fresh, canSave: false }), false)
 })
 
 test('copiedSettings: every setting at the value in force, the pen colors once saved, and no key it does not own', () => {

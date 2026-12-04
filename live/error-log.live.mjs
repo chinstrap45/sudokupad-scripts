@@ -6,6 +6,8 @@ import { openWith, reloadWith, scriptSource, useBrowser } from './session.mjs'
 
 const SCRIPT_FILE = 'dark-page.user.js'
 const EDITOR = '#dark-page-input'
+const HOMEPAGE = 'https://chinstrap45.github.io/sudokupad-scripts/'
+const homepageLink = (p) => p.locator('.dialog a', { hasText: 'All scripts and help' })
 // The planted failure: Framework.getData throws while the script starts, which is inside the script's saved color feature, so the guard
 // turns it off on a real throw, and it is put back once that task ends. A call from SudokuPad's own settings save gets the real one,
 // because that save can run inside the same task and would meet the throw as a page error nobody planted (#1218).
@@ -45,22 +47,67 @@ describe('the error log', { concurrency: false }, () => {
     assert.match(copied, /dark-page@\d+\.\d+\.\d+ on SudokuPad \d+(\.\d+)+: saved color\n {2}https:\/\/sudokupad\.app\/\S*\n {2}TypeError: planted failure\n {6}at /)
   })
 
-  it('Clear empties the log, and Copy error log then says so', async () => {
+  it('the bottom row is the homepage link beside both error log links, in one line under the footer', async () => {
     await reloadWith(p, [SCRIPT_FILE])
     await openScriptDialog(p, 'Dark Page', EDITOR)
+    const row = [homepageLink(p), actButton(p, 'copy-error-log'), actButton(p, 'clear-error-log')]
+    assert.deepEqual(await Promise.all(row.map((control) => control.innerText())), ['All scripts and help', 'Copy error log', 'Clear error log'])
+    const [link, copy, clear] = await Promise.all(row.map((control) => control.boundingBox()))
+    const footer = await p.locator('.dialog .dialog-options').boundingBox()
+    assert.ok(link.y >= footer.y + footer.height, 'below the footer')
+    assert.ok(link.x + link.width < copy.x && copy.x + copy.width < clear.x, 'left to right')
+    for (const other of [copy, clear]) assert.ok(Math.abs((other.y + other.height / 2) - (link.y + link.height / 2)) <= 3, 'on one line')
+    const [weight, ...others] = await Promise.all(row.map((control) => control.evaluate((el) => window.getComputedStyle(el).fontWeight)))
+    assert.deepEqual(others, [weight, weight], 'one weight across the row')
+  })
+
+  it('Clear error log empties the log, says so, and takes both error log links away', async () => {
     await actButton(p, 'clear-error-log').click()
     await p.locator(STATUS).filter({ hasText: 'Error log cleared.' }).waitFor()
     assert.equal(await p.evaluate((key) => window.localStorage.getItem(key), LOG_KEY), null)
-    await actButton(p, 'copy-error-log').click()
-    await p.locator(STATUS).filter({ hasText: 'The error log is empty.' }).waitFor()
+    await actButton(p, 'copy-error-log').waitFor({ state: 'hidden' })
+    await actButton(p, 'clear-error-log').waitFor({ state: 'hidden' })
+    assert.equal(await p.evaluate(() => document.activeElement.matches('.dialog')), true, 'the focus stays in the dialog')
   })
 
-  it('Clear on a log that is already empty says so', async () => {
-    await p.evaluate((key) => window.localStorage.removeItem(key), LOG_KEY)
+  it('an entry logged while the dialog is open brings the links at the next change of a control', async () => {
     await reloadWith(p, [SCRIPT_FILE])
     await openScriptDialog(p, 'Dark Page', EDITOR)
+    assert.equal(await actButton(p, 'copy-error-log').isVisible(), false)
+    await p.evaluate(([key, record]) => window.localStorage.setItem(key, JSON.stringify([record])), [LOG_KEY, { time: '2026-12-03T00:00:00.000Z', script: 'dark-page', version: '1.0.0', sudokupad: '0.616.0', feature: 'planted', url: 'https://sudokupad.app/', message: 'planted', stack: '' }])
+    await p.locator(EDITOR).fill('#123456')
+    await actButton(p, 'copy-error-log').waitFor({ state: 'visible' })
     await actButton(p, 'clear-error-log').click()
-    await p.locator(STATUS).filter({ hasText: 'The error log was already empty.' }).waitFor()
+    await actButton(p, 'clear-error-log').waitFor({ state: 'hidden' })
+  })
+
+  it('with an empty log a dialog shows the homepage link alone, which opens the homepage in a new tab', async () => {
+    await reloadWith(p, [SCRIPT_FILE])
+    await openScriptDialog(p, 'Dark Page', EDITOR)
+    assert.equal(await actButton(p, 'copy-error-log').isVisible(), false)
+    assert.equal(await actButton(p, 'clear-error-log').isVisible(), false)
+    await context.route(`${HOMEPAGE}**`, (route) => route.fulfill({ contentType: 'text/html', body: '<title>stub homepage</title>' }))
+    const opened = context.waitForEvent('page')
+    await homepageLink(p).click()
+    const tab = await opened
+    await tab.waitForURL(HOMEPAGE)
+    await tab.close()
+    assert.equal(await p.locator(EDITOR).isVisible(), true, 'the dialog stays open behind')
+    // The link is a Tab stop like the buttons, and Enter follows it too.
+    await homepageLink(p).focus()
+    const again = context.waitForEvent('page')
+    await p.keyboard.press('Enter')
+    await (await again).close()
+  })
+
+  it('a log that cannot be read shows both links, and Clear error log removes it', async () => {
+    await p.evaluate((key) => window.localStorage.setItem(key, '{not json'), LOG_KEY)
+    await reloadWith(p, [SCRIPT_FILE])
+    await openScriptDialog(p, 'Dark Page', EDITOR)
+    assert.equal(await actButton(p, 'copy-error-log').isVisible(), true)
+    await actButton(p, 'clear-error-log').click()
+    await p.locator(STATUS).filter({ hasText: 'Error log cleared.' }).waitFor()
+    assert.equal(await p.evaluate((key) => window.localStorage.getItem(key), LOG_KEY), null)
   })
 
   it('the page raised no error', () => {

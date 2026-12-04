@@ -26,6 +26,7 @@ interface SudokuPadApp {
 declare const Framework: {
   LocalDataPrefix: any
   addControlButton: any
+  addGroup: any
   addSetting: any
   addTool: any
   app: SudokuPadApp
@@ -33,8 +34,14 @@ declare const Framework: {
   features: any
   getApp (): Promise<SudokuPadApp>
   getData (key: string): any
+  getSetting: any
+  off: any
+  on: any
   removeData (key: string): any
   setData (key: string, value: unknown): any
+  setSetting: any
+  settingGroups: any
+  settingsInitialized: any
   showDialog: any
 }
 

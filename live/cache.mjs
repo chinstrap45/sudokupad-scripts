@@ -25,7 +25,7 @@ import { mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, r
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { openSettings } from './settings.mjs'
+import { openSettingsDialog } from './settings.mjs'
 
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000
 export const LOCK_STALE_MS = 10 * 60 * 1000
@@ -219,7 +219,7 @@ async function record (file) {
     await start.waitFor({ state: 'visible' })
     await start.click()
     await p.locator('#control-undo').waitFor({ state: 'visible' })
-    await openSettings(p)
+    await openSettingsDialog(p)
     // Test Markup loads fabric.js only once it is turned on, and Text Anywhere's live check turns it on.
     await p.evaluate(() => Framework.setSetting('markup', true))
     // Idle can come before the load has started, so wait for what the loaded file builds.
@@ -318,4 +318,16 @@ export async function routeSudokuPad (target) {
     ? route.fallback({ url: puzzleUrl() })
     : route.fallback())
   await routeStubs(target)
+}
+
+// Closes a context whose routes may still be in flight. A route callback that asks a closed page for something (Playwright's recording router reads the
+// request's headers) rejects with nobody waiting, which ends the process (#1429), so the routes are dropped first, their later errors ignored. Offline
+// before that: a request whose route is dropped would otherwise go out to the live site.
+export async function closeRouted (context) {
+  try {
+    await context.setOffline(true)
+    await Promise.all([context, ...context.pages()].map((target) => target.unrouteAll({ behavior: 'ignoreErrors' })))
+  } finally {
+    await context.close()
+  }
 }

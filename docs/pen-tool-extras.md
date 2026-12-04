@@ -5,11 +5,17 @@
 
 The full reference. For a quick look, see the [details page](https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html).
 
-Turn the pen tool on in SudokuPad's settings first.
+SudokuPad's pen tool is off until you turn it on. See [The pen tool message](#the-pen-tool-message).
 
 Lines drawn with a page 2 or page 3 pen (dashed and arrow lines) are invisible to anyone without this script. SudokuPad stores them and shares them in the replay, but without the script's CSS it draws them with no color. The edge arrows, edge circles, grid-corner marks and cell dots the script adds draw as nothing without it too, on any page.
 
 A replay played with SudokuPad's own pen tool setting off draws page 1 and page 2 marks in pen color 1, with or without the script: a page 2 dashed line comes out solid, and edge and corner marks lose their colors. Page 3 lines keep their colors and arrows. Turn the pen tool on before playing a replay. See `docs/research/sudokupad-replay-files.md`.
+
+## The pen tool message
+
+When the script starts with SudokuPad's pen tool off, a message at the bottom of the page says so, with a "Turn on pen tool" button and a × that dismisses it. The button turns on SudokuPad's own Enable Pen Tool setting, and the pen button appears with no reload.
+
+The message shows until it is answered, and once only. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle. Either button saves the answer under `PenColor_penmessage`, and so does turning the pen tool on in SudokuPad's settings while the message is up. After that it never comes back, even with the pen tool turned off later. With the pen tool already on, or with the saved settings off (§ If SudokuPad changes), it doesn't show. Copy settings leaves the answer out.
 
 ## The pen panel
 
@@ -29,7 +35,7 @@ Pen Tool Extras in SudokuPad's settings, or the settings button in the pen panel
 
 1. **Pen colors** (left), with the preset pulldown above a 3 by 3 grid of square color inputs.
 2. **Line settings** (right, top): Thickness and Opacity, each with a "Slider in panel" box on a line under it. Under a divider, **Line styles**: a box before each of Dashed lines and Directional arrow lines, with a slider under it.
-3. **Marks to cycle** (left, below): one table, rows Edge, Corner and Cell, columns X, circle, up and down arrow heads (Directions) and a filled dot.
+3. **Marks to cycle** (left, below): a line saying they are what clicks step through, then one table, rows Edge, Corner and Cell, columns X, circle, up and down arrow heads (Directions) and a filled dot.
 4. **Other** (right, below): White outlines (with Outline width under it) and Right click erase.
 
 The title row ends with two icon buttons, Copy settings (two overlapping squares) and Paste settings (a clipboard); their status message shows to their left. Under the grid, one row of buttons at the right, the same row in every script's dialog: Save (filled purple), Cancel, then Restore defaults, the last two plain. Every slider and box in it is a draft that takes effect on Save, and Cancel leaves what was in force. All five sliders start at the same x and are 96px long. On a screen too narrow for two columns, the sections stack in one column in the same order.
@@ -268,5 +274,6 @@ The settings dialog names the skipped steps in one line under its title (every s
 | marks | the pen tool's `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the renderer's `renderPen`, `rcToPathData` or `CellSize`, the grid's `getCell`, `rows` or `cols`, or the app's `xyToRCExact` or `puzzle.cells` | A click on an edge or a corner is SudokuPad's own edge click (its X), and a click in a cell's middle is SudokuPad's own circle and cross. The arrows, circles, corner marks and dots you drew stay stored in the puzzle and its replay, and draw as nothing |
 | pen panel | the pen tool (`ToolPen.tool`), or the `.penlinemode` element in its panel (checked a second after the panel shows) | SudokuPad's own line mode pulldown stays in the panel, and the sliders, the tray and the three control buttons (line mode, line type and settings), which would take its rows, are left out. Tab still turns pages |
 | pen erase | the pen tool's `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the app's `xyToRCExact` or `puzzle.cells`, the grid's `getCell`, `rows` or `cols` | A right click is SudokuPad's own click, and the browser's menu opens |
+| pen tool message | Framework's `getSetting`, `setSetting`, `on` or `off`; also skipped when SudokuPad has not read its settings within 10 seconds | No message offers to turn the pen tool on. Turn it on in SudokuPad's settings |
 | saved settings | Framework's `getData`, `setData` or `removeData` | The settings and pen colors start from their defaults, and nothing is kept |
 | settings | Framework's `addSetting`, `showDialog` or `closeDialog` | SudokuPad's settings menu has no Pen Tool Extras entry, and the pen panel has no settings button |

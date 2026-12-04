@@ -33,6 +33,8 @@ label before 1, 0 included, is a letter, the lowest being A: a ring of -1 and 0 
 spreadsheet's columns do (AA). Labels past the far end (10, 11, 12) stay numbers, and the corner name follows the labels as drawn
 (`rAc5`, not `r0c5`) (Chris, 2026-12-01).
 
+In the dialog, a line of small text under Frame under Dark Page, Highlight color and Letters for the labels before 1 says what each does.
+
 ## How the labels are drawn
 
 - **Where**: in `<g id="adjustable-grid-labels">`, the **label group**, the last child of the board SVG (`#svgrenderer`), on the
@@ -44,10 +46,13 @@ spreadsheet's columns do (AA). Labels past the far end (10, 11, 12) stay numbers
   in its computed font with a canvas (`measureText`'s `actualBoundingBox*`) and draws it from its start on its baseline
   (`text-anchor: start`, `dominant-baseline: alphabetic`). The canvas has no tabular numerals, so the ink is measured with proportional
   ones, which differ by under a unit.
-- **Outside the puzzle's art**: a side's labels (its band included) sit just outside the furthest thing SudokuPad draws on that side, with the band between the two and no gap. The script reads the bounding box of each of SudokuPad's layers in the board SVG (`#underlay`,
+- **Outside the puzzle's art**: a side's labels (its band included) sit outside everything SudokuPad draws on that side: on the side of
+  a pair that is drawn further past, just outside the drawing, with the band between the two and no gap. The script reads the bounding box of each of SudokuPad's layers in the board SVG (`#underlay`,
   `#overlay`, the arrows, cages and the rest, never the solver's own marks (pen strokes, highlights, errors, pencil marks, candidates, values), its own label group or SudokuPad's hidden `#labels-rowcol`) at every redraw,
-  and a side's whole line moves out together by how far the drawing goes past the grid's edge there. A side where nothing is drawn
-  past the grid keeps its place, and so does a puzzle with nothing drawn outside the grid. There is no limit on how far a side moves.
+  and each side's whole line moves out together. Opposite sides take the same distance, the larger of the two: left and right the
+  further of the drawing's reach past the grid on the left and on the right, top and bottom likewise, whichever sides are switched
+  on (Chris, 2026-12-03). A pair where neither side is drawn past keeps its place, and so does a puzzle with nothing drawn outside
+  the grid. There is no limit on how far a side moves.
 - **Look**: the labels' default look is Penpa's (`.ui-grid-coordinate`): bold, tabular numerals, and a size of 19px against its default
   38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`. The Font size setting is a percent of that. The
   numbers are `fill: currentColor`, the board's text color, until a color is chosen. On a normal page the bands are `#e4e1d8`, Penpa's light
@@ -70,11 +75,13 @@ spreadsheet's columns do (AA). Labels past the far end (10, 11, 12) stay numbers
   fit leaves, and on a
   side that is off too. Where the board stays light, a `<rect id="adjustable-grid-labels-frame">` in `var(--body-bg)` is the box's
   first child, under
-  everything the puzzle draws: the grid and whatever the puzzle draws past it (the same reach the bands start from), so art
-  outside the grid stays on white.
+  everything the puzzle draws: the grid, out to the reach the bands start from, so whatever the puzzle draws past the grid stays on
+  white and the white area is the same distance out on opposite sides.
   It is a hole in the background and not a shape reaching past the board because SudokuPad fits the board to everything its SVG
   draws: a frame past the
-  board's edge shrank the board to a dot. The rect lies inside the extent the fit already reads. A normal page has no frame.
+  board's edge shrank the board to a dot. With 4 sides the rect lies inside
+  the extent the labels and bands already give the fit; with 2 sides its right or bottom edge can be the furthest thing there: it
+  moves only when the top or left band does, and the fit that move asks for (below) takes the rect in too. A normal page has no frame.
   **A Light frame** (the Frame under Dark Page setting) draws no frame: no rect, no box background rule, so the box stays the light color Dark Page
   leaves it, the bands take the Band color, the numbers are `#222222` (Dark Page's own dark text; the body's text is light there, so `currentColor` would not do)
   unless a Color is chosen, and the selection highlight is its light form. A change of Dark Page or of this setting redraws.
@@ -161,7 +168,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 ## Settings
 
-The entry **Adjustable Grid Labels** in the Experimental group of SudokuPad's settings opens the script's dialog, the shared
+The entry **Adjustable Grid Labels** in the ChinStrap's Scripts section of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
 **Font size**, **Color**, **Bold**, **Frame under Dark Page**, **Band color**, **Highlight selected rows and columns**, **Highlight color**, **Name selected cells in the top-left corner** and **Letters for the labels before 1**. The size and the color are also in the menu's Look section, and both places read and write the
 same saved keys. The saved settings are:

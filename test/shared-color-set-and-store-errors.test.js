@@ -5,7 +5,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
+const { fakeClaimDocument } = require('./fake-press.js')
 const { loadLib } = require('./load-lib.js')
+const { SETTINGS_DIALOG_MODULES } = require('./settings-dialog-modules.js')
 const { fakeStore } = require('./fake-store.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 
@@ -16,7 +18,7 @@ const textAnywhere = script('text-anywhere.user.js')
 const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.user.js', 'color-by-digit.user.js', 'dark-page.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', 'ui-tweaks.user.js']
 
 const Framework = {}
-const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(['plain', 'sudokupad', 'write-style', 'press-end', 'settings-dialog'], ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework })
+const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(SETTINGS_DIALOG_MODULES, ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework, document: fakeClaimDocument() })
 const { editedColorSet } = loadLib(['color-math', 'oklab', 'plain', 'pen-presets', 'color-set'], ['editedColorSet'])
 const { escapeHtml } = loadLib(['plain'], ['escapeHtml'])
 
@@ -62,7 +64,7 @@ test('in each script with a settings dialog, Copy\'s read of a blocked storage i
 test('the one title-row handler says Copy could not read, and Clear empties the log through clearErrorLog', async () => {
   const status = { textContent: '', dataset: {} }
   let click
-  const root = { querySelector: () => status, addEventListener: (type, fn) => { click = fn } }
+  const root = { querySelector: () => status, addEventListener: (type, fn) => { click = fn }, focus () {} }
   const press = (act) => click({ target: { closest: () => ({ dataset: { act } }) }, preventDefault () {}, stopPropagation () {} })
   const localStorage = memoryStorage()
   localStorage.setItem(ERROR_LOG_KEY, '[]')
@@ -72,7 +74,7 @@ test('the one title-row handler says Copy could not read, and Clear empties the 
   assert.deepEqual([status.textContent, status.dataset.tone], ['Could not copy: storage blocked', 'error'])
   await press('clear-error-log')
   assert.equal(localStorage.getItem(ERROR_LOG_KEY), null)
-  assert.equal(status.textContent, 'The error log was already empty.')
+  assert.equal(status.textContent, 'Error log cleared.')
 })
 
 test('a refused saved row reads as its fallback, and a refused pasted one is skipped', () => {

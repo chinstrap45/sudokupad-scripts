@@ -49,8 +49,8 @@ const clip = await page.evaluate(() => {
 const controlsShot = await page.screenshot({ clip })
 
 // Side by side in one picture.
-const compose = await (await browser.newContext({ viewport: { width: 1000, height: 520 } })).newPage()
+const compose = await (await browser.newContext({ viewport: { width: 1000, height: 600 } })).newPage()
 const uri = (png) => `data:image/png;base64,${png.toString('base64')}`
-await compose.setContent(`<body style="margin:0;background:#fff;display:flex;gap:24px;align-items:center;justify-content:center;height:520px"><img src="${uri(dialogShot)}"><img src="${uri(controlsShot)}" style="border:1px solid #ccc"></body>`)
+await compose.setContent(`<body style="margin:0;background:#fff;display:flex;gap:24px;align-items:center;justify-content:center;height:600px"><img src="${uri(dialogShot)}"><img src="${uri(controlsShot)}" style="border:1px solid #ccc"></body>`)
 await compose.screenshot({ path: out })
 await browser.close()

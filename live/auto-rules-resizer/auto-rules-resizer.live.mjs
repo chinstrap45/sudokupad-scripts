@@ -8,7 +8,7 @@ import { loadInPlace } from '../puzzles.mjs'
 import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, stable } from '../settle.mjs'
-import { closeDialogWith, dialogButton, openScriptDialog, openSettings, STATUS } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, openSettings, openSettingsDialog, STATUS } from '../settings.mjs'
 import { CORNER, FONT_BAR, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
@@ -716,7 +716,7 @@ describe('the max auto width and height', { concurrency: false }, () => {
       assert.equal((await p.locator('.dialog b').first().textContent()).trim(), 'Auto Rules Resizer')
       assert.equal(await p.inputValue(MAX_WIDTH_INPUT), '')
       assert.equal(await p.inputValue(MAX_HEIGHT_INPUT), '')
-      assert.equal((await p.locator('.dialog small').textContent()).trim(), `v${headerVersion(script)} by ChinStrap`)
+      assert.equal((await p.locator('.dialog small.rules-resizer-version').textContent()).trim(), `v${headerVersion(script)} by ChinStrap`)
       const depthBefore = await undoDepth(p)
       await p.locator(MAX_WIDTH_INPUT).click()
       await p.keyboard.type('500')
@@ -1140,8 +1140,8 @@ for (const kase of MISSING) {
       assert.equal(await settle(async () => (await fontPx(p)) > SUDOKUPAD_FONT_PX, true), true, 'fitted')
       await hoverPane(p)
       assert.equal(await settle(() => p.locator(FONT_BAR).isVisible(), true), true, 'font buttons')
-      const group = await openSettings(p)
-      assert.equal(await group.locator('button, [role=button]').filter({ hasText: /^\s*Auto Rules Resizer\s*$/ }).count(), kase.entry ? 1 : 0, 'the Auto Rules Resizer entry')
+      const dialog = await openSettingsDialog(p)
+      assert.equal(await dialog.locator('button, [role=button]').filter({ hasText: /^\s*Auto Rules Resizer\s*$/ }).count(), kase.entry ? 1 : 0, 'the Auto Rules Resizer entry')
     })
 
     it('the page raised no error, and no further warning came', () => {
