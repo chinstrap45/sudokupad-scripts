@@ -4482,7 +4482,7 @@
   // A drag of a resize handle: the note's index in `puzzleNotes`, the note as it was at the press, the corner dragged, the opposite corner on
   // the screen, the dragged corner's offset from the pointer at the press, and the point the last move reached, or null.
   let resizing = null
-  // True from a press that finished a text box until its release, so the press does nothing else on the page.
+  // True from a press that only finished a text box until its release, so the press does nothing else on the page.
   let pressFinishedText = false
   let endedByEnter = false
   let puzzleNotes = []
