@@ -1,5 +1,5 @@
 'use strict'
-// Color by Digit and Auto Rules Resizer stand in as the scripts that hand the dialog a restore and a refusing save.
+// Color by Digit stands in as a script that hands the dialog a restore.
 // Blind to real SudokuPad: rendering (the dialog fitting at 1280x720) and the Framework calls. `npm run test:live` covers them on sudokupad.app.
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -10,7 +10,6 @@ const { fakeClaimDocument, fakePress } = require('./fake-press.js')
 
 const ROOT = join(__dirname, '..')
 const colorByDigit = require(join(ROOT, 'color-by-digit.user.js'))
-const rulesResizer = require(join(ROOT, 'auto-rules-resizer.user.js'))
 const { showSettingsDialog } = loadLib(SETTINGS_DIALOG_MODULES, ['showSettingsDialog'], { Framework: {}, document: fakeClaimDocument() })
 
 // The shared dialog, with SudokuPad's showDialog and the page faked: Save, Cancel and the extra buttons are the options showDialog is given.
@@ -44,7 +43,7 @@ function fakeDialog ({ save, restore }) {
     extraButtons: [{ content: 'Reset puzzle size', role: 'reset-size', handler () {} }]
   }, { doc, win })
   const press = (label) => options.find((option) => option.content === label).handler(fakePress())
-  const input = () => listeners.filter((l) => l.type === 'input').forEach((l) => l.fn({ type: 'input', target: {} }))
+  const input = () => listeners.filter((l) => l.type === 'input').forEach((l) => l.fn({ type: 'input', target: { hasAttribute: () => false } }))
   return { status, press, input, closed: () => closed }
 }
 
@@ -66,12 +65,12 @@ test('Restore defaults changes only the draft, so Cancel undoes it and Save appl
   assert.deepEqual([writes, savedDialog.closed()], [['draft', 'save'], 1])
 })
 
-test('a refused Save keeps the dialog open with an error in the status line, which the next edit clears and Reset puzzle size does not', () => {
-  const save = () => rulesResizer.limitFromBox('50', rulesResizer.LIMITS.find(({ name }) => name === 'maxHeight'))
+test('a Save that fails with no field to blame keeps the dialog open with an error in the status line, which the next edit clears and Reset puzzle size does not', () => {
+  const save = () => { throw new Error('storage is full') }
   const dialog = fakeDialog({ save, restore () {} })
   dialog.press('Save')
   assert.equal(dialog.closed(), 0)
-  assert.match(dialog.status.textContent, /^Not saved: Max auto height must be a whole number of pixels, 112 or more$/)
+  assert.match(dialog.status.textContent, /^Not saved: storage is full$/)
   assert.equal(dialog.status.dataset.tone, 'error')
   dialog.press('Reset puzzle size')
   assert.equal(dialog.status.dataset.tone, 'error')
