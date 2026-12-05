@@ -509,6 +509,13 @@
     return Math.min(ownPx * MAX_FONT_RATIO, Math.max(ownPx * MIN_FONT_RATIO, autoPx + fontOffsetPx))
   }
 
+  // Within a hundredth of a px: the floor and cap are products that a font reached by adding px misses by a rounding error.
+  /**
+   * @param {number} fontPx
+   * @param {number} ownPx
+   */
+  const fontEndsAt = (fontPx, ownPx) => ({ smaller: fontPx - ownPx * MIN_FONT_RATIO < 0.01, larger: ownPx * MAX_FONT_RATIO - fontPx < 0.01 })
+
   // The pane's max-height is the room or a drag's, so a size fits when the rules take no more than the room.
   const fitsRoom = (rules, room) => rules.scrollHeight <= Math.min(room, rules.clientHeight)
 
@@ -517,7 +524,10 @@
       rules.style.fontSize = `${n}px`
       return fitsRoom(rules, room)
     }
-    rules.style.fontSize = `${offsetFontPx(autoFontPx(fits, ownPx), fontOffsetPx, ownPx)}px`
+    const autoPx = autoFontPx(fits, ownPx)
+    const fontPx = offsetFontPx(autoPx, fontOffsetPx, ownPx)
+    rules.style.fontSize = `${fontPx}px`
+    return { fontPx, fontOffsetPx: fontPx - autoPx }
   }
 
   // The pane has all the height already; `fits(width, font)` is true from some width up. The order is width first, at
@@ -717,7 +727,7 @@
   }
 
   // Fits the pane to the room below it and the page's spare height, at SudokuPad's width, widening only as the rules need,
-  // and returns the font offset and the drag it applied. The spare height is what the controls column, as SudokuPad laid it out, has above it
+  // and returns the font offset and the drag it applied, and the ends the shown font is at. The spare height is what the controls column, as SudokuPad laid it out, has above it
   // down to `pageTop` and below it to the window's bottom: a taller pane lifts the column by what would run off the window.
   // Without `useSpare` (the refit is off, so SudokuPad would measure the taller pane) the pane keeps its room. `limits` cap the automatic fit, never a drag.
   // The rules' first line starts at least `topClear` visual px below the pane's top, and the last ends at least `bottomClear` above its bottom. Returns null when the
@@ -811,11 +821,15 @@
     if (dragging) rules.style.maxHeight = `${sized.room}px`
     if (applied.x || applied.y || lift) controls.style.translate = `${applied.x}px ${applied.y - lift}px`
     setPaneWidth(rules, sized.width, natural)
-    if (dragging) fitRulesFont(rules, sized.room, ownPx, fontOffsetPx)
-    else rules.style.fontSize = `${fontPx}px`
-    // The text may shrink to the held height, never grow into it.
+    // The shown font and the offset that gave it: a dragged pane's own, unless a sideways drag holds it to the fitted one.
+    let shown = { fontPx, fontOffsetPx: appliedOffset }
+    if (dragging) {
+      const dragged = fitRulesFont(rules, sized.room, ownPx, fontOffsetPx)
+      // The text may shrink to the held height, never grow into it.
+      if (!sideways || dragged.fontPx <= fontPx) shown = dragged
+    }
+    rules.style.fontSize = `${shown.fontPx}px`
     if (sideways) {
-      if (parseFloat(rules.style.fontSize) > fontPx) rules.style.fontSize = `${fontPx}px`
       // A wider pane reflows to fewer lines; the height stays, with blank space below the text (Chris, 2026-11-08).
       rules.style.minHeight = `${startRoom}px`
       rules.style.minHeight = `${startRoom - (rules.offsetHeight - startRoom)}px`
@@ -823,7 +837,7 @@
     // SudokuPad sets `overflow-y: scroll`, which draws an empty track beside rules that fit.
     if (rules.scrollHeight <= rules.clientHeight) rules.style.overflowY = 'auto'
     holdPadding(rules, padding)
-    return { fontOffsetPx: appliedOffset, box: applied }
+    return { fontOffsetPx: shown.fontOffsetPx, box: applied, fontEnds: fontEndsAt(shown.fontPx, ownPx) }
   }
 
   /**

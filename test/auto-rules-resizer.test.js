@@ -362,6 +362,33 @@ test('fitRulesPane: a dragged pane\'s font stays between 70% and 150% of SudokuP
   assert.equal(long.rules.style.fontSize, `${FLOOR_17_6}px`)
 })
 
+// Short rules fit at 26 px, the largest whole px under 150% of SudokuPad's 17.6; one press more reaches 26.4.
+test('fitRulesPane: reports no end at a font between the two, and the 150% end only once the shown font is there', () => {
+  assert.deepEqual(fakePane(800).fit().fontEnds, { smaller: false, larger: false })
+  const { rules, fit } = fakePane(26, 1, 300)
+  assert.deepEqual(fit().fontEnds, { smaller: false, larger: false })
+  assert.equal(rules.style.fontSize, '26px')
+  assert.deepEqual(fit({ fontOffsetPx: 1 }).fontEnds, { smaller: false, larger: true })
+})
+
+test('fitRulesPane: reports the 70% end for rules that scroll, and not once the font is raised off it', () => {
+  const { fit } = fakePane(8000)
+  assert.deepEqual(fit().fontEnds, { smaller: true, larger: false })
+  assert.deepEqual(fit({ fontOffsetPx: 1 }).fontEnds, { smaller: false, larger: false })
+})
+
+test('fitRulesPane: in a pane dragged shorter, the offset and the end are those of the shown font, not of the undragged pane\'s', () => {
+  const box = { w: 0, h: -100, x: 0, y: 100 }
+  const { rules, fit } = fakePane(230, 1, 300)
+  const dragged = fit({ box })
+  const font = parseFloat(rules.style.fontSize)
+  assert.equal(font < 17.6 * 1.5 - 1, true, `the shorter pane holds a smaller font: ${font}`)
+  assert.equal(dragged.fontEnds.larger, false)
+  const pressed = fit({ box, fontOffsetPx: 1 })
+  assert.equal(parseFloat(rules.style.fontSize), font + 1)
+  assert.equal(pressed.fontOffsetPx, 1, 'the press is kept, though the undragged pane\'s font was at 150% already')
+})
+
 test('fitRulesPane: the room is read in the pane\'s own css px, so a scaled pane does not outgrow it', () => {
   const { rules, fit } = fakePane(5000, 1.25, 0, 50)
   fit({ pageTop: 200 }) // 40 px above the column and 50 below: 90 visual px spare, 72 css px
