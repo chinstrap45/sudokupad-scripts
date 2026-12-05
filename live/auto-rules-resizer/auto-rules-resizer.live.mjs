@@ -108,8 +108,8 @@ async function clickFont (p, step) {
   await p.locator(FONT_BUTTON(step)).click()
 }
 
-// A press where a grayed button is, as a hand makes it: Playwright's own click waits for the button to be enabled.
-async function pressGrayed (p, step) {
+// A press where the button is, grayed or not, as a hand makes it: Playwright's own click waits for the button to be enabled.
+async function pressFont (p, step) {
   await hoverPane(p)
   await p.locator(FONT_BAR).waitFor({ state: 'visible' })
   const box = await p.locator(FONT_BUTTON(step)).boundingBox()
@@ -275,7 +275,7 @@ describe('a ur corner drag that shrinks a pane, then the small A, with Color by 
       await inject(p, [SCRIPT_FILE, 'color-by-digit.user.js'])
       await settle(async () => (await fontPx(p)) > 0, true)
       await dragCorner(p, 'ur', 0, 241)
-      for (let i = 0; i < 3; i++) await clickFont(p, -1)
+      for (let i = 0; i < 3; i++) await pressFont(p, -1) // the font reaches its floor on the way, where the button grays
       const bottom = await stable(() => column(p).then((c) => c.bottom))
       assert.equal(bottom <= window.height, true, `the controls column ends at ${bottom} px of a ${window.height} px window`)
       await p.click('#control-colorbydigit [data-role="menu"]', { timeout: 2000 })
@@ -420,7 +420,7 @@ describe('the font bar\'s two buttons', { concurrency: false }, () => {
       assert.equal(large.opacity < 0.6 && small.opacity === 1, true, `opacity ${small.opacity} and ${large.opacity}`)
       assert.equal(large.cursor, 'default')
       const before = { font: await fontPx(p), saved: await saved(p), depth: await undoDepth(p) }
-      await pressGrayed(p, 1)
+      await pressFont(p, 1)
       assert.deepEqual({ font: await fontPx(p), saved: await saved(p), depth: await undoDepth(p) }, before)
       await clickFont(p, -1)
       assert.deepEqual(await settle(() => grayed(p), [false, false]), [false, false], 'off the cap, the large A is back')
@@ -435,7 +435,7 @@ describe('the font bar\'s two buttons', { concurrency: false }, () => {
     try {
       await inject(p)
       assert.deepEqual(await settle(() => grayed(p), [true, false]), [true, false])
-      await pressGrayed(p, -1)
+      await pressFont(p, -1)
       assert.deepEqual(await saved(p), [])
       await clickFont(p, 1)
       assert.deepEqual(await settle(() => grayed(p), [false, false]), [false, false])
@@ -1016,7 +1016,7 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
   })
 
   it('the small A goes no lower and the large A keeps them at 90 characters a line or fewer: the width follows the larger font', async () => {
-    for (let i = 0; i < 3; i++) await pressGrayed(p, -1) // at the floor already: these presses do nothing
+    for (let i = 0; i < 3; i++) await pressFont(p, -1) // at the floor already: these presses do nothing
     for (let i = 0; i < 3; i++) await clickFont(p, 1)
     assert.equal(await settle(() => fontPx(p), MIN_FONT_PX + 3), MIN_FONT_PX + 3, 'large A three times')
     const { charsPerLine } = await lineStats(p)
@@ -1075,8 +1075,15 @@ describe('rules with blank lines (SudokuPad sets each newline as a break)', { co
     }
     assert.equal((await pane(p)).scrolls, true, 'the blank lines scroll')
     await p.evaluate(() => {
-      const rules = document.querySelector('.puzzle-rules')
+      const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
       rules.scrollTop = (rules.scrollHeight - rules.clientHeight) * 0.5
+      // Then the middle of that break's line comes under the probe: between two lines the probe could answer either.
+      const style = window.getComputedStyle(rules)
+      const box = rules.getBoundingClientRect()
+      const probe = box.top + rules.clientTop + parseFloat(style.paddingTop) + 2
+      const at = document.caretPositionFromPoint(box.left + parseFloat(style.paddingLeft) + 2, probe)
+      const line = /** @type {Element} */ (at.offsetNode.childNodes[at.offset]).getBoundingClientRect()
+      rules.scrollTop += (line.top + line.height / 2 - probe) / (box.height / rules.offsetHeight)
     })
     const held = await topIndex()
     assert.deepEqual(held.inRules, true, 'the top of the pane is on a break of the pane itself')
