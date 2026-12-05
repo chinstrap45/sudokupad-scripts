@@ -11,7 +11,7 @@ const { parseColor, contrastRatio, toOklab } = loadLib(['color-math', 'oklab'], 
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY } = require('../text-anywhere.user.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, heldDelete, restoreDeleted, deletedMessage, barSpot } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 /** @typedef {Parameters<typeof steppedNote>[0]} TextNote */
 
@@ -2214,4 +2214,56 @@ test('the dialog\'s box sample has the padding and corners a note\'s background 
   assert.match(sample, /padding: 0\.15em 0\.35em; border-radius: 0\.3em;/)
   const box = styled({ bg: true })
   assert.deepEqual([box.padding, box.borderRadius], ['6px 14px', '12px'], 'the same shares of a size 20 note at scale 2')
+})
+
+const byId = (/** @type {any} */ note) => note.id
+const ids = (/** @type {any[]} */ notes) => notes.map(byId)
+const listOf = (...names) => names.map((id) => ({ id }))
+
+test('restoreDeleted puts a delete of several notes back in their old order', () => {
+  const [a, b, c, d] = listOf('a', 'b', 'c', 'd')
+  assert.deepEqual(ids(restoreDeleted([b, d], heldDelete([a, b, c, d], [b, d], byId), byId)), ['a', 'b', 'c', 'd'])
+})
+
+test('restoreDeleted keeps a note made since the delete above the notes it brings back', () => {
+  const [a, b, c, made] = listOf('a', 'b', 'c', 'made')
+  assert.deepEqual(ids(restoreDeleted([a, c, made], heldDelete([a, b, c], [a, c], byId), byId)), ['a', 'b', 'c', 'made'])
+})
+
+test('restoreDeleted keeps the order when an older note has gone since the delete', () => {
+  const [a, b, c, d] = listOf('a', 'b', 'c', 'd')
+  assert.deepEqual(ids(restoreDeleted([b, d], heldDelete([a, b, c, d], [a, b, d], byId), byId)), ['b', 'c', 'd'])
+})
+
+test('restoreDeleted follows a surviving note that was edited since the delete', () => {
+  const [a, b] = listOf('a', 'b')
+  const moved = { id: 'a', at: [1, 1] }
+  assert.deepEqual(restoreDeleted([moved], heldDelete([a, b], [a], byId), byId), [moved, b])
+})
+
+test('heldDelete holds nothing when no note went', () => {
+  const notes = listOf('a')
+  assert.equal(heldDelete(notes, notes.slice(), byId), null)
+})
+
+test('deletedMessage counts the notes of one delete', () => {
+  assert.equal(deletedMessage(1), 'Note deleted.')
+  assert.equal(deletedMessage(3), '3 notes deleted.')
+})
+
+// The page as measured at 1280x720: the top bar 40 high, the board on the left and the controls on the right.
+const LANDSCAPE = { window: { width: 1280, height: 720 }, topbar: 40, board: { left: 17, top: 57, right: 663, bottom: 703 }, controls: { left: 697, top: 193, right: 1046, bottom: 703 } }
+const PORTRAIT = { window: { width: 700, height: 900 }, topbar: 40, board: { left: 66, top: 33, right: 634, bottom: 601 }, controls: { left: 116, top: 616, right: 582, bottom: 898 } }
+
+test('barSpot puts the bar just above the controls where there is room, centered on them', () => {
+  assert.deepEqual(barSpot([250, 40], LANDSCAPE), { left: 747, top: 145 })
+})
+
+test('barSpot goes beside the board and controls when there is no room above them', () => {
+  const page = { ...LANDSCAPE, controls: { left: 697, top: 60, right: 1046, bottom: 703 } }
+  assert.deepEqual(barSpot([200, 40], page), { left: 1054, top: 672 })
+})
+
+test('barSpot lies over the top bar when neither the board nor the controls leave it room', () => {
+  assert.deepEqual(barSpot([250, 40], PORTRAIT), { left: 225, top: 0 })
 })
