@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.92
+// @version      0.7.93
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.92'
+  const VERSION = '0.7.93'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -45,7 +45,7 @@
   const TRAYS = [PEN_TOOL_EXTRAS_TRAY_CLASS, TEXT_ANYWHERE_TRAY_CLASS].map((tray) => `.${tray}`)
   const TRAY_PANELS = TRAYS.map((tray) => `.controls-input:has(${tray})`)
   const TRAY_BUTTON = 'button:not([data-key])'
-  // Auto Rules Resizer's f+ and f- bar, on the page's body beside the rules pane, wears SudokuPad's button face, so it goes dark with SudokuPad's buttons.
+  // Auto Rules Resizer's font bar, on the page's body beside the rules pane, wears SudokuPad's button face, so it goes dark with SudokuPad's buttons.
   const RULES_FONT_BAR_ID = 'auto-rules-resizer-font'
   const SCRIPT_BUTTONS = [`#${RULES_FONT_BAR_ID} button`]
   // A step above a black page and below BUTTON_BG, as the light tray sits between SudokuPad's white page and its white buttons.

@@ -69,9 +69,10 @@ What SudokuPad itself does: `docs/research/`.
 
 Behavior: `docs/auto-rules-resizer.md` and the README's script notes.
 
+- **A buttons** — the rules pane's small A and large A, which make its font smaller and larger.
 - **Auto Rules Resizer** — the script `auto-rules-resizer.user.js`. In landscape it makes the rules pane use the room the page has
   to spare before it shrinks the text, and lets the solver resize it by hand.
-- **font offset** — the px Auto Rules Resizer's f+ and f- add to or take from the automatic font size. Not Text Anywhere's **nudge**.
+- **font offset** — the px Auto Rules Resizer's two **A buttons** add to or take from the automatic font size. Not Text Anywhere's **nudge**.
 - **sizing** — a puzzle's own size of the rules pane: its **font offset** and its dragged box, saved per puzzle.
 - **sizings** — see **sizing**.
 

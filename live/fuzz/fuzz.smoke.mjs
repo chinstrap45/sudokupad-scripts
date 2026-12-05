@@ -56,14 +56,14 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('cages 9x9, long rules'), steps })
   })
 
-  it('a bottom-left rules drag after a top-right shrink and f+ keeps the Color by Digit arrow in the window, so the pad menu opens (#1189)', async () => {
-    // Seed 1446087884's shrink: the shrink moved the column down, f+ lifted it to the window's bottom, and the grow left it 27 px below the window.
+  it('a bottom-left rules drag after a top-right shrink and the large A keeps the Color by Digit arrow in the window, so the pad menu opens (#1189)', async () => {
+    // Seed 1446087884's shrink: the shrink moved the column down, the large A lifted it to the window's bottom, and the grow left it 27 px below the window.
     const steps = [['rules drag', ['ur', 0, 27]], ['rules font', [1, 3]], ['rules drag', ['dl', 146, 44]], ['profile switch', 0]]
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
   })
 
   it('a top-right shrink then a bottom-left grow of the rules box leave the pen panel\'s settings button where a click opens the settings dialog (#1213)', async () => {
-    // Seed 510345747's list 134, shrunk by hand: the same column below the window as #1189, which hid the button; no f+ is needed.
+    // Seed 510345747's list 134, shrunk by hand: the same column below the window as #1189, which hid the button; no font press is needed.
     const steps = [['rules drag', ['ur', 496, 242]], ['rules drag', ['dl', 279, 356]], ['pen dialog from settings button', true]]
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
   })
@@ -505,14 +505,14 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
       assert.ok(right.w > 0 && right.x === 0, `ur right: ${JSON.stringify(right)}`)
     })
 
-    it('f+ saves a font offset of the number of presses, f- the same below zero', async () => {
+    it('the large A saves a font offset of the number of presses, the small A the same below zero', async () => {
       const offset = (...steps) => afterSteps(puzzle, steps, async (p) => (await sizing(p)).nudgePx)
       assert.equal(await offset(['rules font', [1, 2]]), 2)
       assert.equal(await offset(['rules font', [-1, 2]]), -2)
       assert.equal(await offset(['rules font', [1, 3]], ['rules font', [-1, 1]]), 2)
     })
 
-    it('the page state carries the font offset f+ and f- saved, 0 for a puzzle never resized, and one f+ on the 16x16 puzzle passes every rule (#828)', async () => {
+    it('the page state carries the font offset the A buttons saved, 0 for a puzzle never resized, and one large-A press on the 16x16 puzzle passes every rule (#828)', async () => {
       const offsetOf = (p) => readPageState(p, { expectRules: true }).then((page) => page.rulesPane.fontOffsetPx)
       assert.equal(await afterSteps(puzzle, [], offsetOf), 0)
       assert.equal(await afterSteps(puzzle, [['rules font', [1, 2]]], offsetOf), 2)
@@ -534,8 +534,8 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
       const shrink = ['rules drag', ['dl', 0, -500]]
       assert.ok(await afterSteps(puzzle, [shrink, ['rules wheel', 400]], scrolled) > 0, 'scrolled down')
       assert.equal(await afterSteps(puzzle, [shrink, ['rules wheel', -400]], still), 0, 'up from the top stays')
-      // The refit of an f+ keeps the reading place, so the box is still scrolled after it.
-      assert.ok(await afterSteps(puzzle, [shrink, ['rules wheel', 400], ['rules font', [1, 1]]], scrolled) > 0, 'scrolled still after f+')
+      // The refit of a large-A press keeps the reading place, so the box is still scrolled after it.
+      assert.ok(await afterSteps(puzzle, [shrink, ['rules wheel', 400], ['rules font', [1, 1]]], scrolled) > 0, 'scrolled still after the large A')
       assert.equal(await afterSteps(puzzleByName('cages 9x9'), [['rules wheel', 400]], still), 0, 'rules that fit do not scroll')
       assert.equal(await afterSteps(puzzleByName('4x4'), [['rules wheel', 400]], (p) => p.locator('.puzzle-rules').isVisible()), false, 'no rules box to turn')
     })
@@ -549,7 +549,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
 
     // #1188: after a restart the script's refit changes the pane a moment after the pointer reached it, and the pointer is then off the pane, so the bar hides. Here the bar shakes for 100 ms,
     // then a square covers the pointer's spot; the press has to go back over the pane at a spot that is not covered.
-    it('f+ is pressed after a new hover when the pointer is taken off the pane before the press (#1188)', async () => {
+    it('the large A is pressed after a new hover when the pointer is taken off the pane before the press (#1188)', async () => {
       const target = await openTarget(browser(), puzzle, {})
       try {
         const page = target.env.page

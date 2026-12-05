@@ -310,7 +310,7 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
 - **A failure** is shrunk (for 10 minutes at most) and printed with the seed, the shortest list that still fails as numbered steps, the one command that
   replays it (`npm run test:fuzz -- --seed <n> --path <path>`, which runs that one list and does not shrink) and the newest records of the shared error log
   (kept in the page's `localStorage` by the scripts' guard), or a line saying the log could not be read. The exit is 1.
-- **Reaching a target** (`reach.mjs`, #1378): a button an action presses with a plain click, the pen panel's settings button, the rules box's corners, f+ and f-, and the note handle a double-click resets are all reached through one module, so a fix for one covers the others.
+- **Reaching a target** (`reach.mjs`, #1378): a button an action presses with a plain click, the pen panel's settings button, the rules box's corners and A buttons, and the note handle a double-click resets are all reached through one module, so a fix for one covers the others.
   It points at the part of the target that lies in the window and that nothing covers, nearest its middle (#1002, #1187), and points again when the target moved as the pointer came.
   When the press or hover is to show something and nothing shows, it is made again where the target is now, only if that place changed (#1067, #1068, #1188). A target that did not move and showed nothing still fails after the full wait.
   Before every action a note that covers a button is dragged off it (#880, #944, #1054, #1060; `note-drop.mjs` picks the place). The color button holds, the sliders and the drags of a note do not go through it.
