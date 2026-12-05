@@ -72,7 +72,7 @@ export const plantPictureSettings = (target) => target.addInitScript((picture) =
 const QUIET_MS = 5000
 
 // Quiets a page for a picture: nothing selected, no focus, the mouse off every control (so nothing is hovered and no tooltip shows),
-// and every running animation and transition finished. Unless `keepDialog`, a dialog is closed with Escape and one that survives it throws;
+// every running animation and transition finished, and SudokuPad's header timer held at 00:00. Unless `keepDialog`, a dialog is closed with Escape and one that survives it throws;
 // with it the dialog stays, for a picture of the dialog itself.
 /** @param {Page} p @param {{ keepDialog?: boolean }} [options] */
 export async function readyForPicture (p, { keepDialog = false } = {}) {
@@ -86,6 +86,12 @@ export async function readyForPicture (p, { keepDialog = false } = {}) {
     .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
     .map((a) => a.finished.catch(() => {}))).then(() => true), null, { timeout: QUIET_MS })
   if (!keepDialog) assert.equal(await p.locator('.dialog').count(), 0, 'a dialog is still open: close it before the picture')
+  // Last, since Escape on SudokuPad's pause dialog resumes the timer. `Timer.stop` would redraw the header button as paused, so only the redraw interval is cleared.
+  await p.evaluate(() => {
+    const { timer } = Framework.app
+    clearInterval(timer.intervalId)
+    timer.getTimerElem().textContent = '00:00'
+  })
 }
 
 // The picture of `p`, or of the first element `selector` matches, written to `path`, once the page is quiet (`readyForPicture`, which `keepDialog` passes on).
