@@ -5118,12 +5118,10 @@
     redraw()
   }
 
-  // With the focus on the bar, Enter and Space press its button and Tab and Shift+Tab move along it, so none is SudokuPad's, which would take Shift+Tab. The Enter that
-  // closes the bar is released after it is gone, and is swallowed as the one that closes a note is.
+  // With the focus on the bar, Enter and Space press its button and Tab and Shift+Tab move along it, so none is SudokuPad's, which would take Shift+Tab.
   function keepDeletedBarKeys (event) {
     if (!(event.target instanceof window.Element) || !event.target.closest(`.${DELETED_CLASS}`)) return
     if (!DELETED_BAR_KEYS.includes(event.key)) return
-    if (event.type === 'keydown' && event.key === 'Enter') endedByEnter = true
     event.stopImmediatePropagation()
   }
 

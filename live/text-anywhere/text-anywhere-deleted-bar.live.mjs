@@ -249,7 +249,7 @@ describe('Text Anywhere\'s bar after a delete', { concurrency: false }, () => {
     assert.equal(await p.locator(TEXT_BOX).count(), 0)
   })
 
-  it('Enter on Undo keeps the notes that were selected: its release, after the bar has gone, is not SudokuPad\'s', async () => {
+  it('Enter on Undo keeps the notes that were selected', async () => {
     await fresh()
     await select(ONE)
     await rightClick(THREE)
