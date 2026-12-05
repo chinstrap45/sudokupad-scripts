@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.92
+// @version      0.7.93
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.92'
+  const VERSION = '0.7.93'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -468,6 +468,8 @@
   const PRESS_LAYER = 'box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)'
   const STATUS_ATTRIBUTE = 'data-role="settings-status"'
   const STATUS_SELECTOR = `[${STATUS_ATTRIBUTE}]`
+  const REFUSAL_ATTRIBUTE = 'data-role="refusal"'
+  const refusalId = (fieldId) => `${fieldId}-refusal`
 
   /**
    * @param {Element} dialog
@@ -488,6 +490,42 @@
   function clearDialogError (dialog) {
     if (/** @type {HTMLElement} */ (dialog.querySelector(STATUS_SELECTOR)).dataset.tone === 'error') setDialogStatus(dialog, '')
   }
+
+  // A typed value Save refuses is explained under its field, which is marked until it is edited; an error that belongs to no field goes to the status line.
+  // The script puts a slot for the message where "under its field" is in its layout, with the inline style that places it there.
+  /**
+   * @param {string} fieldId
+   * @param {string} [style]
+   */
+  const refusalSlot = (fieldId, style = '') => `<div id="${refusalId(fieldId)}" ${REFUSAL_ATTRIBUTE} role="alert" style="${style}"></div>`
+
+  // What a dialog's `changed` or `save` throws to refuse typed values.
+  /** @param {{ fieldId: string, message: string }[]} refusals */
+  const refusedValues = (refusals) => Object.assign(new Error(refusals.map(({ message }) => message).join('; ')), { refusals })
+
+  // An empty message takes the mark off.
+  /**
+   * @param {Element} field
+   * @param {string} message
+   */
+  function setRefusal (field, message) {
+    const slot = field.ownerDocument.getElementById(refusalId(field.id))
+    slot.textContent = message
+    if (message) {
+      field.setAttribute('aria-invalid', 'true')
+      field.setAttribute('aria-describedby', slot.id)
+    } else {
+      field.removeAttribute('aria-invalid')
+      field.removeAttribute('aria-describedby')
+    }
+  }
+
+  // For a script that sets a refused field itself (Restore defaults, a paste), which fires no `input`.
+  /** @param {Element} field */
+  function clearRefusal (field) {
+    if (field.hasAttribute('aria-invalid')) setRefusal(field, '')
+  }
+
   // Every key is written back even when one throws, and only the first throw goes on; the rest are dropped. The stored values are
   // held by reference, so a script's save must replace a value and never edit one in place.
   /**
@@ -871,7 +909,10 @@
       `${at('input:where([type=color])')} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
       `${at('input:where([type=number])')} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
       `${at('select')} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${FIELD_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
-      `${at('small')} { display: block; opacity: .65; }`
+      `${at('small')} { display: block; opacity: .65; }`,
+      `${at('[aria-invalid="true"]')} { border-color: ${STATUS_ERROR_COLOR}; }`,
+      `${at(`[${REFUSAL_ATTRIBUTE}]`)} { font-size: .8rem; font-weight: 600; color: ${STATUS_ERROR_COLOR}; }`,
+      `${at(`[${REFUSAL_ATTRIBUTE}]:empty`)} { display: none; }`
     ].join('\n')
   }
 
@@ -1025,12 +1066,17 @@
       } catch (error) {
         failed = true
         // The dialog stays open so the failure is read and the choices are kept.
-        setDialogStatus(doc.getElementById(bodyId).closest('.dialog'), `Not saved: ${errorText(error)}`, { error: true })
+        showSaveFailure(error)
         return
       }
       close(press)
     }
     const clearError = () => clearDialogError(doc.getElementById(bodyId).closest('.dialog'))
+    const showSaveFailure = (error) => {
+      if (!error?.refusals) return setDialogStatus(doc.getElementById(bodyId).closest('.dialog'), `Not saved: ${errorText(error)}`, { error: true })
+      clearError()
+      for (const { fieldId, message } of error.refusals) setRefusal(doc.getElementById(fieldId), `Not saved: ${message}`)
+    }
     const buttons = [
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
       { content: CANCEL_LABEL, role: 'cancel', handler: close },
@@ -1060,6 +1106,7 @@
     // A press on a button as well as a field's input, since some scripts' controls are buttons (a swatch, a digit key).
     const clearOnEdit = (event) => { if (event.type !== 'click' || event.target?.closest?.('button')) clearError() }
     for (const type of ['input', 'click']) body.addEventListener(type, clearOnEdit)
+    body.addEventListener('input', (event) => clearRefusal(/** @type {Element} */ (event.target)))
     wireActs(dialog, { ...copyPaste, snapshot, feature }, win)
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win })
     // No selector tells the buttons apart but their text, so the shell marks each with its role for the script's stylesheet.
