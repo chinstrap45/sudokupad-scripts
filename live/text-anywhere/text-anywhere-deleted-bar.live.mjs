@@ -243,13 +243,22 @@ describe('Text Anywhere\'s bar after a delete', { concurrency: false }, () => {
     await p.keyboard.press('Tab')
     assert.equal(await p.evaluate(() => document.activeElement.getAttribute('data-role')), 'close')
     await p.keyboard.press('Shift+Tab')
-    await selectCell(p, 8, 8)
+    await p.keyboard.press('Enter')
+    assert.deepEqual(await texts(), ['one', 'two', 'three'])
+    assert.equal(await textAnywhere.tool(p), 'textanywhere')
+    assert.equal(await p.locator(TEXT_BOX).count(), 0)
+  })
+
+  it('Enter on Undo keeps the notes that were selected: its release, after the bar has gone, is not SudokuPad\'s', async () => {
+    await fresh()
+    await select(ONE)
+    await rightClick(THREE)
+    assert.equal(await p.locator(SELECTED).count(), 1)
     await p.locator(UNDO).focus()
     await p.keyboard.press('Enter')
     assert.deepEqual(await texts(), ['one', 'two', 'three'])
-    assert.equal(await p.evaluate(() => Framework.app.puzzle.selectedCells.length), 1, 'the Enter\'s release did not reach SudokuPad')
-    assert.equal(await textAnywhere.tool(p), 'textanywhere')
-    assert.equal(await p.locator(TEXT_BOX).count(), 0)
+    await textAnywhere.frames(p)
+    assert.equal(await p.locator(SELECTED).count(), 1)
   })
 
   it('Space on the focused close button closes the bar and enters nothing', async () => {
