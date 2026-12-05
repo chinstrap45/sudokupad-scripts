@@ -11,11 +11,11 @@ const HANDOVERS = { 'draw-tool.user.js': 'text-anywhere.user.js' }
 // The repo's raw address under its first owner. raw.githubusercontent.com still serves it, and the frozen handover and every
 // copy installed from it check it for updates, so no repo of that owner and name may ever be made again.
 const CANEFF_RAW = 'https://raw.githubusercontent.com/caneff/sudokupad-scripts/main/'
-// Scripts for another site than SudokuPad: published like the others (install link on the homepage, or on site/dev.html for a DEV_SCRIPTS one; @version raised on a change) but
+// Scripts for another site than SudokuPad: published like the others (install link on the homepage; @version raised on a change) but
 // with no Framework, guard, lib blocks or settings dialog, so every loop over SudokuPad's scripts (scriptFiles) leaves them out.
 const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js']
-// Scripts still in development (#1348): installable from the unlisted site/dev.html only, never offered on the homepage or in the README's table.
-// They keep their root path and @updateURL, so copies already installed still update.
+// Scripts not in prod yet (#1348): build-site.js leaves their homepage entry off the prod site and keeps it on the dev site, and the
+// README's table never lists them. They keep their root path and @updateURL, so copies already installed still update.
 const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
 const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))

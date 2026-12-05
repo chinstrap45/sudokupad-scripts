@@ -7,9 +7,14 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
 - **Pages**: `site/` is the static homepage and one details page per script that has one. GitHub Pages serves it from `main`
   (`.github/workflows/pages.yml`, at `https://chinstrap45.github.io/sudokupad-scripts/`).
 - **Only host**: GitHub Pages is the site's only host (Chris, 2026-12-02).
-- **The dev page** (#1348): `site/dev.html` holds the entries of the scripts in `DEV_SCRIPTS` (`script-registry.js`), installable from there only. No page of the
-  site links to it, and neither the homepage nor the README's table lists them (`test/site.test.js` checks both). A script leaves the list by moving its
-  entry to the homepage and its row to the README.
+- **The site builder** (#1530): `node build-site.js <prod checkout> <dev checkout> <out folder>` writes the two-site folder (spec #1529): prod's
+  `site/` at the root, and under `/dev/` dev's `site/`, marked noindex, its pictures from `dev` and its install links naming a dev copy of every
+  published script. A dev copy has " (dev)" on its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID`, `@namespace` and
+  `@version` stay, so both copies share saved settings (Chris, 2026-12-05). The builder stops at a script lacking a line to rewrite, and refuses an out
+  folder that holds files. `.github/workflows/pages.yml` does not run it yet.
+- **A script not in prod yet** (#1348): its entry sits on `site/index.html` like any other, and `DEV_SCRIPTS` (`script-registry.js`) lists it: the builder
+  leaves that entry off the prod site and stops if another prod page names the script. The README's table does not list it (`test/site.test.js`). A script
+  leaves the list by gaining its README row.
 
 ## A change to what a script shows
 
