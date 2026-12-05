@@ -2248,6 +2248,7 @@ test('heldDelete holds nothing when no note went', () => {
 
 test('deletedMessage counts the notes of one delete', () => {
   assert.equal(deletedMessage(1), 'Note deleted.')
+  assert.equal(deletedMessage(2), '2 notes deleted.')
   assert.equal(deletedMessage(3), '3 notes deleted.')
 })
 
@@ -2266,4 +2267,9 @@ test('barSpot goes beside the board and controls when there is no room above the
 
 test('barSpot lies over the top bar, clear of a board that reaches into it, when neither the board nor the controls leave it room', () => {
   assert.deepEqual(barSpot([250, 30], PORTRAIT), { left: 225, top: 1 })
+})
+
+test('barSpot raises the bar past the window\'s edge rather than cover a board that reaches higher than the bar is tall', () => {
+  const page = { ...PORTRAIT, board: { ...PORTRAIT.board, top: 25 } }
+  assert.deepEqual(barSpot([250, 32], page), { left: 225, top: -7 })
 })

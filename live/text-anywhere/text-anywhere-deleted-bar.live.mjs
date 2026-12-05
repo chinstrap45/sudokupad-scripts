@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { CLEAR_BUTTON, DIALOG, DIGIT_BUTTON, HIDE_BUTTON, SELECTED, TEXT_BOX } from './text-anywhere-fixtures.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
-import { useBrowser } from '../session.mjs'
+import { openWith, useBrowser } from '../session.mjs'
 import { clickAt, finishNote, gridPoint, mouseDrag, restart, selectCell, typeText, undoDepth } from '../board.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 
@@ -222,7 +222,9 @@ describe('Text Anywhere\'s bar after a delete', { concurrency: false }, () => {
     await p.waitForTimeout(DELETED_BAR_MS + PAST_MS)
     assert.equal(await barShown(), true, 'it stays under the pointer')
     await park()
-    assert.equal(await barShown(), true, 'it has its time again once the pointer leaves')
+    // A "still there N ms after the pointer left" check: its time started over.
+    await p.waitForTimeout(DELETED_BAR_MS / 2)
+    assert.equal(await barShown(), true, 'it has time left half way through')
     await p.locator(BAR).waitFor({ state: 'hidden', timeout: DELETED_BAR_MS + SETTLE_MS })
     assert.deepEqual(await texts(), ['one', 'three'])
   })
@@ -235,13 +237,17 @@ describe('Text Anywhere\'s bar after a delete', { concurrency: false }, () => {
     // The pointer coming and going leaves the focused bar where it is.
     await p.hover(`${BAR} span`)
     await park()
+    // A "nothing happened past the bar's own time" check.
     await p.waitForTimeout(DELETED_BAR_MS + PAST_MS)
     assert.equal(await barShown(), true)
     await p.keyboard.press('Tab')
     assert.equal(await p.evaluate(() => document.activeElement.getAttribute('data-role')), 'close')
     await p.keyboard.press('Shift+Tab')
+    await selectCell(p, 8, 8)
+    await p.locator(UNDO).focus()
     await p.keyboard.press('Enter')
     assert.deepEqual(await texts(), ['one', 'two', 'three'])
+    assert.equal(await p.evaluate(() => Framework.app.puzzle.selectedCells.length), 1, 'the Enter\'s release did not reach SudokuPad')
     assert.equal(await textAnywhere.tool(p), 'textanywhere')
     assert.equal(await p.locator(TEXT_BOX).count(), 0)
   })
@@ -301,9 +307,14 @@ describe('Text Anywhere\'s bar after a delete', { concurrency: false }, () => {
     await p.mouse.click(...middle)
     await p.locator(TEXT_BOX).waitFor({ state: 'detached' })
     assert.equal(await settle(() => textAnywhere.tool(p), 'normal'), 'normal')
+    // From the other mode a double click on the bar opens no note under it.
+    await p.mouse.dblclick(...middle)
+    await textAnywhere.frames(p)
+    assert.equal(await p.locator(TEXT_BOX).count(), 0)
+    assert.equal(await textAnywhere.tool(p), 'normal')
   })
 
-  for (const viewport of [{ width: 1280, height: 720 }, { width: 800, height: 600 }, { width: 1920, height: 1080 }, { width: 700, height: 900 }]) {
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 800, height: 600 }, { width: 1920, height: 1080 }, { width: 700, height: 900 }, { width: 1000, height: 1100 }, { width: 500, height: 800 }]) {
     it(`at ${viewport.width}x${viewport.height} the bar is in the window and covers neither the board nor the controls`, async () => {
       await p.setViewportSize({ width: 1280, height: 720 })
       await fresh()
@@ -312,14 +323,38 @@ describe('Text Anywhere\'s bar after a delete', { concurrency: false }, () => {
       const read = () => p.evaluate((selector) => {
         const bar = document.querySelector(selector).getBoundingClientRect()
         const covers = (of) => { const b = document.querySelector(of).getBoundingClientRect(); return bar.left < b.right && bar.right > b.left && bar.top < b.bottom && bar.bottom > b.top }
-        return { inside: bar.left >= 0 && bar.top >= 0 && bar.right <= window.innerWidth && bar.bottom <= window.innerHeight, board: covers('#svgrenderer'), controls: covers('#controls') }
+        // A board that reaches higher than the bar is tall raises it past the window's top by the difference, a few pixels.
+        const inside = bar.left >= 0 && bar.top >= -4 && bar.right <= window.innerWidth && bar.bottom <= window.innerHeight
+        return { inside, board: covers('#svgrenderer'), controls: covers('#controls'), menu: covers('.topbar button'), timer: covers('.topbar .timer, .topbar .game-clock') }
       }, BAR)
-      const clear = { inside: true, board: false, controls: false }
+      const clear = { inside: true, board: false, controls: false, menu: false, timer: false }
       assert.deepEqual(await settle(read, clear), clear)
     })
   }
 
   it('opens no page error', () => {
+    assert.deepEqual(errors, [])
+  })
+})
+
+describe('Text Anywhere\'s bar after a delete, with Dark Page on', { concurrency: false }, () => {
+  let context, p, errors
+
+  before(async () => {
+    ;({ context, p, errors } = await openWith(browser(), [textAnywhere.SCRIPT_FILE, 'dark-page.user.js']))
+    await textAnywhere.pickTextAnywhere(p)
+  })
+  after(async () => { await context.close() })
+
+  it('keeps its own colors, so its message and buttons read', async () => {
+    await typeText(p, ONE, 'one')
+    await p.mouse.click(...await gridPoint(p, ONE), { button: 'right' })
+    const looks = await p.evaluate((selector) => [selector, `${selector} span`, `${selector} button[data-role="undo"]`, `${selector} button[data-role="close"]`].map((s) => {
+      const style = window.getComputedStyle(document.querySelector(s))
+      return [style.color, style.backgroundColor, style.filter]
+    }), BAR)
+    const [white, purple, clear] = ['rgb(255, 255, 255)', 'rgb(106, 27, 154)', 'rgba(0, 0, 0, 0)']
+    assert.deepEqual(looks, [[white, purple, 'none'], [white, clear, 'none'], [purple, white, 'none'], [white, clear, 'none']])
     assert.deepEqual(errors, [])
   })
 })

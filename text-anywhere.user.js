@@ -961,7 +961,7 @@
   /** @param {{ cancelled?: boolean } | null} drag */
   const pressCancelledByDelete = (drag) => drag !== null && !drag.cancelled
 
-  // What one delete took from the list `before` to leave `after`, or null when nothing went. `keyOf` names a note across the copies an edit makes of it.
+  // `keyOf` names a note across the copies an edit makes of it.
   /**
    * @template T
    * @param {T[]} before
@@ -995,8 +995,8 @@
   /** @param {number} count */
   const deletedMessage = (count) => count === 1 ? 'Note deleted.' : `${count} notes deleted.`
 
-  // Where a bar of `size` goes so that it covers neither the board nor the controls: above the controls, then under them or the board, beside both, or above the
-  // board. A window with room in none of those gets it over the top bar.
+  // A window with no room clear of the board and the controls gets the bar over the top bar, raised past the window's edge where the board reaches higher than
+  // the bar is tall.
   /**
    * @param {number[]} size
    * @param {{ window: { width: number, height: number }, topbar: number, board: Rect, controls: Rect }} page
@@ -1016,7 +1016,8 @@
     ]
     const covers = (left, top, box) => left < box.right && left + width > box.left && top < box.bottom && top + height > box.top
     const fits = ([left, top]) => left >= 0 && left + width <= wide && top >= topbar && top + height <= high && !covers(left, top, board) && !covers(left, top, controls)
-    const [left, top] = spots.find(fits) ?? [inside((wide - width) / 2), Math.max(0, Math.floor((Math.min(topbar, board.top) - height) / 2))]
+    const room = Math.min(topbar, board.top)
+    const [left, top] = spots.find(fits) ?? [inside((wide - width) / 2), room < height ? room - height : Math.floor((room - height) / 2)]
     return { left: Math.round(left), top: Math.round(top) }
   }
 
@@ -3668,7 +3669,7 @@
 
   const boardSvg = () => Framework.app.svgRenderer.getElem()
 
-  // What is drawn above the notes' layer: an open dialog, the menu drawer, any script's popup menu (a role="menu" element on the page) and the deleted-notes bar.
+  // What is drawn above the notes' layer: an open dialog, the menu drawer, any script's popup menu (a role="menu" element on the page) and the deleted bar.
   const ABOVE_NOTES = `.dialog-overlay, #appmenu, [role="menu"], .${DELETED_CLASS}`
 
   const CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`
@@ -4020,11 +4021,12 @@
   }
 
   const PANEL_CSS = [
-    `.${DELETED_CLASS} { position: fixed; z-index: ${DELETED_Z}; display: flex; align-items: center; gap: 10px; box-sizing: border-box; padding: 3px 6px 3px 14px; border: 1px solid #fff; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / .3); }`,
+    // The notice bar's look, slimmer to fit above a board that reaches high, with an edge that shows on a dark page.
+    `.${DELETED_CLASS} { ${NOTICE_BAR_CSS} position: fixed; z-index: ${DELETED_Z}; box-sizing: border-box; padding-block: 3px; border: 1px solid #fff; white-space: nowrap; }`,
     `.${DELETED_CLASS}[hidden] { display: none; }`,
     `.${DELETED_CLASS} button { min-width: ${MIN_TARGET_PX}px; min-height: ${MIN_TARGET_PX}px; width: auto; height: auto; margin: 0; padding: 2px 10px; border: 0; border-radius: 4px; font: inherit; line-height: 1.3; cursor: pointer; }`,
     `.${DELETED_CLASS} button[data-role="undo"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; font-weight: bold; }`,
-    `.${DELETED_CLASS} button[data-role="close"] { background: transparent; color: #fff; font-size: 18px; line-height: 1; padding: 0 4px; }`,
+    `.${DELETED_CLASS} button[data-role="close"] { ${NOTICE_DISMISS_CSS} }`,
     `.${DELETED_CLASS} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`,
     `.${DELETED_SAID_CLASS} { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }`,
     ...panelCss({ panel: PANEL, colorButton: 'button.digit', controlButtons, pressButtons: HIDE_ALL, tray: TRAY_CLASS, sliders: SLIDERS_CLASS, sliderRow: SLIDER_ROW_CLASS, picker: `${CLASS_PREFIX}picker`, wedgeSlider: SIZE_SLIDER, fadeSlider: OPACITY_SLIDER }),
@@ -4893,7 +4895,7 @@
   const noteOf = (event) => event.target instanceof window.Element ? event.target.closest(`#${LAYER_ID} .${TEXT_CLASS}`) : null
 
   // The note the wheel is over. Under another tool the notes take no pointer, so the topmost drawn note whose box holds the point answers, unless a
-  // dialog, the menu drawer or a script's popup menu, which sit above the notes, is the wheel's target.
+  // dialog, the menu drawer, a script's popup menu or the deleted bar, which sit above the notes, is the wheel's target.
   function wheelNote (event) {
     if (notesLayer().classList.contains(ACTIVE_CLASS)) return noteOf(event)
     if (!(event.target instanceof window.Element) || event.target.closest(ABOVE_NOTES)) return null
@@ -5072,7 +5074,7 @@
     countDownDeleted()
   }
 
-  // The bar stays while the pointer or the keyboard focus is on it, and its time starts over once both have left.
+  // Its time starts over once the pointer and the keyboard focus have both left it.
   function countDownDeleted () {
     clearTimeout(deletedTimer)
     const bar = deletedBar()
@@ -5413,7 +5415,7 @@
     // (trailing blank lines go, and the open one may be shifted clear of the window's edge), so it is not looked for again by position.
     const left = event.button === PRIMARY_BUTTON
     const onEdge = left && onOpenEdge(eventPoint(event))
-    // A note under the deleted-notes bar is not what was pressed.
+    // A note under the deleted bar is not what was pressed.
     const onBar = event.target instanceof window.Element && event.target.closest(`.${DELETED_CLASS}`) !== null
     const onOther = left && !onEdge && !onBar && pressedNote(event)
     // A press that goes on to select or move a note is the tool's own work, so the box's closing no longer goes back to the tool before.
