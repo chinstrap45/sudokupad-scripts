@@ -224,8 +224,8 @@
       },
       {
         "picture": "adjustable-grid-labels-slide-3-pick.png",
-        "alt": "The 11 by 11 grid with a ring after a pick: the cell in the third row of the grid and its fourth column is row 1, column 1, so the numbers along the top read -2 to 8 and those down the left -1 to 9",
-        "caption": "Pick any cell as row 1, column 1"
+        "alt": "The 11 by 11 grid with a ring while picking: the cell under the pointer, in the third row of the grid and its fourth column, is filled purple, the numbers along the top already read -2 to 8 and those down the left -1 to 9 as if it were row 1, column 1, and a pale yellow line on top of the board reads Click the cell that is row 1, column 1. Esc or a click elsewhere cancels.",
+        "caption": "Pick any cell as row 1, column 1: the numbers follow the pointer"
       },
       {
         "picture": "adjustable-grid-labels-slide-4-dark.png",

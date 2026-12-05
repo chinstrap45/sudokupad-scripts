@@ -8,11 +8,12 @@ import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.m
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
-import { closeClean, expectedLabels, FILE as GRID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, expectedLabels, FILE as GRID, GROUP_ID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
 const LINE_MODE_BUTTON = '.pen-tool-extras-mode'
+const SHADE = '.adjustable-grid-labels-shade'
 const PEN = 'pen-tool-extras.user.js'
 const browser = useBrowser()
 
@@ -28,6 +29,22 @@ const startPick = async (p) => {
 }
 const pickModeEnded = (p) => p.locator(PICK_LINE).waitFor({ state: 'detached' })
 const pressCell = async (p, row, col, options) => p.mouse.click(...await gridPoint(p, [row + 0.5, col + 0.5]), options)
+const hoverCell = async (p, row, col) => p.mouse.move(...await gridPoint(p, [row + 0.5, col + 0.5]))
+// The pick's shade in cells: `[row, col, rows, cols]`, or null with none on the board.
+const shaded = (p) => p.evaluate((selector) => {
+  const size = Framework.app.svgRenderer.constructor.CellSize
+  const rects = [...document.querySelectorAll(selector)]
+  if (rects.length > 1) return rects.length
+  return rects[0] ? ['y', 'x', 'height', 'width'].map((name) => Number(rects[0].getAttribute(name)) / size) : null
+}, SHADE)
+const shadeIs = async (p, want) => assert.deepEqual(await settle(() => shaded(p), want), want)
+// The line's box against the labels' on screen, and how light its fill is (0 to 255).
+const linePlace = (p) => p.evaluate(([lineSelector, groupId]) => {
+  const line = document.querySelector(lineSelector)
+  const [box, board] = [line, document.getElementById(groupId)].map((e) => e.getBoundingClientRect())
+  const [r, g, b] = window.getComputedStyle(line).backgroundColor.match(/\d+/g).map(Number)
+  return { gap: Math.round(board.top - box.bottom), offCentre: Math.round((box.left + box.right) / 2 - (board.left + board.right) / 2), light: (r + g + b) / 3 }
+}, [PICK_LINE, GROUP_ID])
 const board = (p) => p.evaluate(() => JSON.stringify({
   cells: Framework.app.puzzle.cells.map((c) => [c.value ?? null, c.pencilmarks, c.colours, c.pen]),
   selected: Framework.app.puzzle.selectedCells.map((c) => `${c.row},${c.col}`)
@@ -72,6 +89,67 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.notEqual(await cursorOnBoard(p), 'crosshair')
     assert.equal(await claimed(p), false, 'the shared marker is released')
     assert.deepEqual((await storedKeys(p)).length, 2, 'the pick and the index are saved')
+  })
+
+  it('while picking, the cell under the pointer is filled and the labels count from it, with nothing saved; off the board and after Escape they are back', async () => {
+    await open(RING)
+    await startPick(p)
+    assert.equal(await shaded(p), null, 'nothing is filled before the pointer is on a cell')
+    await hoverCell(p, 3, 2)
+    await shadeIs(p, [3, 2, 1, 1])
+    assert.deepEqual(await p.locator(SHADE).evaluate((rect) => { const { fill, fillOpacity } = window.getComputedStyle(rect); return [fill, fillOpacity] }), ['rgb(106, 27, 154)', '0.3'], 'the bands\' own fill does not take the shade\'s')
+    assert.deepEqual(await labelsAre(p, { ...expectedFor([3, 2]), r1c1: ['1', '1'] }), { ...expectedFor([3, 2]), r1c1: ['1', '1'] }, 'the numbers follow; the r1c1 attributes stay on what is picked')
+    await hoverCell(p, 6, 7)
+    await shadeIs(p, [6, 7, 1, 1])
+    assert.deepEqual(await labelsAre(p, { ...expectedFor([6, 7]), r1c1: ['1', '1'] }), { ...expectedFor([6, 7]), r1c1: ['1', '1'] })
+    assert.deepEqual(await storedKeys(p), [])
+    await p.mouse.move(600, 880)
+    await shadeIs(p, null)
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]), 'off the board')
+    await hoverCell(p, 3, 2)
+    await shadeIs(p, [3, 2, 1, 1])
+    await p.keyboard.press('Escape')
+    await pickModeEnded(p)
+    await shadeIs(p, null)
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]), 'after Escape')
+  })
+
+  it('a pick leaves no fill behind', async () => {
+    await open(RING)
+    await startPick(p)
+    await pressCell(p, 3, 2)
+    assert.deepEqual(await labelsAre(p, expectedFor([3, 2])), expectedFor([3, 2]))
+    assert.equal(await shaded(p), null)
+  })
+
+  it('Pick range fills the cell under the pointer, keeps the first cell marked, and shades the rectangle from it to the pointer, with the labels unchanged', async () => {
+    await open(RING)
+    await openMenu(p)
+    await p.locator(`${MENU} [data-act="pick-range"]`).click()
+    await p.locator(PICK_LINE).waitFor({ state: 'visible' })
+    await hoverCell(p, 6, 7)
+    await shadeIs(p, [6, 7, 1, 1])
+    await pressCell(p, 6, 7)
+    await shadeIs(p, [6, 7, 1, 1])
+    await hoverCell(p, 2, 9)
+    await shadeIs(p, [2, 7, 5, 3])
+    assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
+    await p.mouse.move(600, 880)
+    await shadeIs(p, [6, 7, 1, 1])
+    await pressCell(p, 2, 9)
+    await pickModeEnded(p)
+    await shadeIs(p, null)
+  })
+
+  it('the line of pick mode is light and sits on the top of the board, centred on it, also after the window changes size', async () => {
+    await open(RING)
+    await startPick(p)
+    for (const size of [null, { width: 1600, height: 1100 }]) {
+      if (size) await p.setViewportSize(size)
+      const placed = await settle(async () => { const { gap, offCentre } = await linePlace(p); return Math.abs(gap) <= 1 && Math.abs(offCentre) <= 1 }, true)
+      assert.equal(placed, true, JSON.stringify(await linePlace(p)))
+      assert.ok((await linePlace(p)).light > 200, JSON.stringify(await linePlace(p)))
+    }
   })
 
   it('the pick survives a reload and a visit to another puzzle and back; another puzzle has none', async () => {

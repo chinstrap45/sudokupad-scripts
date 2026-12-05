@@ -229,8 +229,11 @@ open puzzle, and are no part of the settings dialog's draft.
   any press ends edit mode in the scripts with a panel; that press does nothing else either. No other key ends it.
 - **Off while Show labels is**: with the saved Show labels off, or the `pick` feature off, Pick and Reset are disabled.
 - **Reset** forgets the puzzle's pick, so label 1 returns to `getMinMaxRC()`'s rule, and removes its saved row.
-- **Pick mode shows**: `crosshair` over the board (`html.adjustable-grid-labels-picking #svgrenderer`) and a line of text,
-  `#adjustable-grid-labels-pick-line`, at the top of the page. Both are gone when pick mode ends.
+- **Pick mode shows** (#1515): `crosshair` over the board (`html.adjustable-grid-labels-picking #svgrenderer`); a line of text,
+  `#adjustable-grid-labels-pick-line`, dark on pale yellow, centred on top of the labels (at the top of the window where there is no
+  room above them); a purple fill, `.adjustable-grid-labels-shade`, on the cell under the pointer; and the numbers counted as if that
+  cell were the r1c1 cell. Off the grid the fill goes and the numbers count from what is picked. Nothing is saved by pointing, and the
+  r1c1 attributes stay on what is picked. All of it is gone when pick mode ends.
 - **The pick press only picks**: a capture-phase `pointerdown` on the window, stopped and default-prevented, which also stops its
   `mousedown` and `mouseup`, so no digit, selection, pen mark or pen erase results. The `click` that follows that press is dropped
   too (Pen Tool Extras' panel buttons act on a click), and only that one: the drop ends once the press's release has been handled, so a
@@ -253,7 +256,8 @@ its columns 10 to 12 are a notes area: with a range of r1c1 to r9c9 they get no 
 
 - **Pick range** closes the menu and turns pick mode on for two presses, the first labelled cell and then the last, in either
   order, with pick mode's crosshair and a line of text that
-  asks for each press (see "The pick"). Rows and columns outside that rectangle get no label on any side. Escape, or a press that
+  asks for each press (see "The pick"). The cell under the pointer is filled; after the first press that cell stays filled, and the fill
+  is the rectangle from it to the pointer. The numbers do not move while it is picked. Rows and columns outside that rectangle get no label on any side. Escape, or a press that
   is not on a cell, ends it with nothing saved.
 - **Reset** (Labelled cells) forgets only the range. The range and the r1c1 pick are separate, since label 1 can sit inside the
   range, such as after a lettered ring, and Reset under Row 1, column 1 forgets only the pick.
