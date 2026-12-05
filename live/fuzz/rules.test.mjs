@@ -42,6 +42,21 @@ describe('the rules', () => {
       const colored = colorByDigit('Cell', [[''], ['', ['5']]])
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, colorByDigit: colored }), ['the undo stack is empty but cell 1 is still colored 5'])
     })
+    it("allows the givens' opening colors in Cell and Both, which are the board Undo rebuilds from", () => {
+      for (const mode of ['Cell', 'Both']) {
+        assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///59', '', ''], colorByDigit: colorByDigit(mode, [['5', ['5', '9'], true], [''], ['']]) }), [], mode)
+      }
+    })
+    it('fails for a colored given in Off or Digit mode', () => {
+      for (const mode of ['Off', 'Digit']) {
+        assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///5', '', ''], colorByDigit: colorByDigit(mode, [['5', ['5'], true], [''], ['']]) }),
+          ['the undo stack is empty but cell 0 still holds "///5"', 'the undo stack is empty but cell 0 is still colored 5'], mode)
+      }
+    })
+    it('fails for a colored given that holds anything besides its colors', () => {
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///5//12', '', ''], colorByDigit: colorByDigit('Cell', [['5', ['5'], true], [''], ['']]) }),
+        ['the undo stack is empty but cell 0 still holds "///5//12"', 'the undo stack is empty but cell 0 is still colored 5'])
+    })
     it('leaves the notes alone, which do not ride the undo stack', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, notesSaved: [{ kind: 'text', text: '15' }], notesDrawn: ['15'], notesSeen: ['15'] }), [])
     })
