@@ -10,7 +10,7 @@ import { scriptSource, useBrowser } from '../session.mjs'
 import { decode } from '../pixels.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
-const { shadeOf, shadeOn } = shadeReaders(createRequire(import.meta.url)('../../color-by-digit.user.js'))
+const { shadeOf, shadeOn, shadeInCell } = shadeReaders(createRequire(import.meta.url)('../../color-by-digit.user.js'))
 
 // SudokuPad's own color for a given, read off the page with no script installed.
 const GIVEN_FILL = 'rgb(0, 0, 0)'
@@ -388,9 +388,10 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
     assert.equal(await settle(count('4'), 1), 1)
   })
 
-  const expectShadesAfterEntry = async () => {
-    assert.deepEqual(await settle(allFills('entered', '4'), [SHADE[4]]), [SHADE[4]])
-    assert.deepEqual(await allFills('entered', '9')(), [SHADE[6]])
+  // `shade` holds the shades of keys 4 and 6 on the entered digits' own cells, which Both colors; no mark's cell here is colored.
+  const expectShadesAfterEntry = async (shade = SHADE) => {
+    assert.deepEqual(await settle(allFills('entered', '4'), [shade[4]]), [shade[4]])
+    assert.deepEqual(await allFills('entered', '9')(), [shade[6]])
     assert.deepEqual(await allFills('corner', '8')(), [SHADE[6]])
     assert.deepEqual(await allFills('centre', '8')(), [SHADE[6]])
     assert.deepEqual(await allFills('corner', '6')(), [DEFAULT_FILL])
@@ -470,7 +471,7 @@ describe('digit colors, saved in Digit, injected after Start Puzzle', { concurre
   it('ticking Cell as well turns Digit into Both: cells take their group colors and the digits keep their shades and circles', async () => {
     await modeTo(p, 'Both')
     assert.equal(await settle(givensColored, GROUPED_GIVENS), GROUPED_GIVENS)
-    await expectShadesAfterEntry()
+    await expectShadesAfterEntry({ 4: await shadeInCell(p, '4', '4'), 6: await shadeInCell(p, '6', '6') })
   })
 
   it('a press turns Both off: the cells\' group colors come off, the digits take SudokuPad\'s color, and no circle shows', async () => {

@@ -18,8 +18,9 @@ choose what it colors (a line under them in the dialog says which is which). You
   same groups or the twenty profiles are taken; delete one and it stays deleted. The button's icon shows the active profile as
   **chips**: a run of joined board cells, one per group color (the first three, so Each digit's is no wider than the others), in
   one outline with single dividers and no gaps or rounded corners. A profile with no groups draws three blank dashed cells. The
-  profile menu and the dialog's profile list show every profile as the same run, drawn as Cell mode draws it; the button draws it
-  in the mode's look. Each cell carries the group's shown digit: with 0 left out, the lowest if every digit is below 5, the
+  profile menu and the dialog's profile list show every profile as the same run, drawn as Cell mode draws it, except that in Both
+  the menu draws each row as the board would look with that profile on the cells: its fills, with the digits in the shades they
+  take on them (the digit profile's colors, or the row's own while Digit says Same as cell). The button draws it in the mode's look. Each cell carries the group's shown digit: with 0 left out, the lowest if every digit is below 5, the
   highest if every digit is above 5, else the middle (the lower middle on an even count), so Low/5/High shows 1, 5 and 9. A group
   of only 0 shows 0. With a separate digit profile the button's chips in Digit and Both can show other digits (see the Cell and
   Digit pulldowns). Groups you saved before profiles existed become the active profile: the preload they match, else a new first
@@ -113,7 +114,9 @@ choose what it colors (a line under them in the dialog says which is which). You
 - With the Multi-color setting off, SudokuPad replaces a cell's color when a group color is added, so a color in no group stays only with Multi-color on.
 - In Digit and Both, entered digits, corner marks and center marks take a darker shade of their group's color, as the palette the
   puzzle shows has it, the way Pen Tool Extras darkens cell colors for its pens (the OKLCH lightness times 0.75), so a puzzle's
-  own palette gets its own shades. Givens, digits in no group, and digits in a group whose color cannot be read keep SudokuPad's
+  own palette gets its own shades. In Both, a digit or mark on a cell that holds a color of the cell profile is darkened further, in
+  the same hue, until it has a contrast of at least 4.5 to 1 with that color as the board draws it; on a cell color so dark that
+  black falls short of that, it is lightened instead. Givens, digits in no group, and digits in a group whose color cannot be read keep SudokuPad's
   own color. A mark that conflicts keeps its shade and gets a small red circle behind it, while SudokuPad shows conflicts; a
   conflicting mark of a digit on SudokuPad's own color stays SudokuPad's red and gets the circle too. The shades are a stylesheet,
   not part of the puzzle, so they are never an undo step; a profile switch or a mode change shows them at once.
