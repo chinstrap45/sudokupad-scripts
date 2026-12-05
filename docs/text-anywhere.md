@@ -23,10 +23,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   the box and goes back to that mode when the box closes (unless a press on another note, or on the open note's edge, closes it
   into a selection or a move, which stays in the tool). The note takes the double click, so SudokuPad's select-matching-digits
   double click does not happen there; a double-click on the rest of the cell is SudokuPad's.
-- **The next note**: with a text open and Text Anywhere the solver's own tool, a left click on empty space where a text can start
-  closes it and opens the next one there; one left empty leaves nothing. A left drag from empty space only closes the open text. So
-  does a click on a control, and a click away from a box a double click opened from another mode, which goes back to that mode.
-  Escape and Ctrl+Enter finish with no new text.
+- **A click away**: with a text open, a press outside it finishes it (saved as typed; one left empty leaves nothing) and opens no
+  other, so the next click starts a new one, and digits typed before that pick colors as with no text open (Chris, 2026-12-05). A
+  left press on another note, or on the open note's edge, goes on to select or move it; a panel control that works on the open
+  text leaves it open.
 - **Pinned and fixed**: a text put on the board is pinned to its cells (stored in board units under `at`); one put off the board
   is fixed on the screen (stored in screen pixels under `fixed`, which no version before 0.18.0 reads). When the window puts a
   fixed text's box partly past its edge, the text is drawn at the nearest point wholly inside the window, and its saved point
