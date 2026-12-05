@@ -23,10 +23,10 @@
 > | 3.2 The last tick of Cell and Digit stays | none: ruled so in #1214 |
 > | 3.3 In Both, a digit is hard to read on its cell | #1498 (landed) |
 > | 1.9 The grid labels are the loudest thing on a fresh page | none: Chris's to rule (new defaults change what existing users see) |
-> | 1.10 The pen page button shows the next page | none: Chris's to rule (a three-part switch in place of paging) |
-> | 2.2 Dark Page leaves menus and dialogs white | none: Chris's to rule (widens what Dark Page promises) |
+> | 1.10 The pen page button shows the next page | none: Chris ruled no, the panel has no room for it (2026-12-05) |
+> | 2.2 Dark Page leaves menus and dialogs white | none: Chris ruled no (2026-12-05) |
 > | 2.3 Picking a cell shows nothing on the board | #1515 |
-> | 2.7 Two pixel limits, refused far from the box | #1513 for where the refusal shows; removing the boxes is Chris's to rule |
+> | 2.7 Two pixel limits, refused far from the box | #1513 for where the refusal shows; the boxes stay (Chris, 2026-12-05) |
 > | 2.8 Dark Page's dialog shows its color three times | none: Chris's to rule |
 > | 3.1 The homepage's first pictures are weak | #1516 |
 > | 3.4 The label dialog's nine questions, some untrue | #1511 for the untrue swatch and the Dark Page row; the three looks are Chris's to rule |
