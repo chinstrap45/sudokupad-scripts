@@ -33,7 +33,7 @@ label before 1, 0 included, is a letter, the lowest being A: a ring of -1 and 0 
 spreadsheet's columns do (AA). Labels past the far end (10, 11, 12) stay numbers, and the corner name follows the labels as drawn
 (`rAc5`, not `r0c5`) (Chris, 2026-12-01).
 
-In the dialog, a line of small text under Frame under Dark Page, Highlight color and Letters for the labels before 1 says what each does.
+In the dialog, a line of small text under Frame under Dark Page (there only while Dark Page is on the page), Highlight color and Letters for the labels before 1 says what each does.
 
 ## How the labels are drawn
 
@@ -199,9 +199,10 @@ same saved keys. The saved settings are:
   Save to keep. The button and the menu save at once instead.
 - **Color** is a color input; with none chosen it shows the page's text color and reads "page text color", and **Default color** unsets
   a chosen one. A color input has no empty value, so that button is the one way back.
-- **Band color** and **Highlight color** are color inputs like Color, each with its own button (**Default**) that puts the setting back; an unset Highlight color
-  shows the tint's base (`#111827` on a light band, `#ffffff` on the dark frame) and reads "band tint". **Frame under Dark Page** is a drop-down; changing it also
-  changes what the unset Color and Highlight color show.
+- **Band color** and **Highlight color** are color inputs like Color, each with its own button (**Default**) that puts the setting back; an unset Highlight color's
+  swatch shows the highlight as it is drawn, the tint mixed with what is under it (the Band color, or Dark Page's page color on the dark frame), and reads "band tint".
+  Nothing is saved for it, and a color picked there fills the highlight opaque. **Frame under Dark Page** is a drop-down, there only while Dark Page is on the page
+  (its `--dark-page-color` is on the body when the dialog opens); changing it also changes what the unset Color and Highlight color show.
 - **Show labels off** removes the label group and the rule that hides SudokuPad's labels, so SudokuPad's own show again if its
   Show Row/Col Labels is on, and a reader of the r1c1 attributes falls back to SudokuPad's rule. On again draws them and hides
   SudokuPad's.

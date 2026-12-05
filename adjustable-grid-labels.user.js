@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.34
+// @version      0.8.35
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.34'
+  const VERSION = '0.8.35'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -2543,16 +2543,31 @@
    * @param {boolean} darkPageOn
    */
   const fixedNumbers = (settings, darkPageOn) => (darkFrame(settings, darkPageOn) ? NUMBERS_ON_DARK : darkPageOn ? NUMBERS_ON_LIGHT_FRAME : null)
-  // The highlight's tint on a light band and on the dark frame, and the colors the tints are made of, which the dialog's swatch shows while none is chosen.
-  const SELECTION_INK = '#111827'
-  const SELECTION_INK_DARK_PAGE = '#ffffff'
-  const SELECTION_FILL = 'rgba(17, 24, 39, 0.08)'
-  const SELECTION_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.15)'
+  // The highlight's tint on a light band and on the dark frame.
+  const SELECTION_TINT = { ink: [17, 24, 39], alpha: 0.08 }
+  const SELECTION_TINT_DARK_PAGE = { ink: [255, 255, 255], alpha: 0.15 }
+  const tintFill = ({ ink, alpha }) => `rgba(${ink.join(', ')}, ${alpha})`
+  const SELECTION_FILL = tintFill(SELECTION_TINT)
+  const SELECTION_FILL_DARK_PAGE = tintFill(SELECTION_TINT_DARK_PAGE)
   /**
    * @param {Record<string, any>} settings
    * @param {boolean} darkPageOn
    */
   const highlightFill = (settings, darkPageOn) => settings.highlightColor || (darkFrame(settings, darkPageOn) ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL)
+  // The highlight as it looks on the band, one opaque color, which the dialog's swatch shows: a chosen color, else the tint over the band's color, or over
+  // `pageColor`, Dark Page's, on the dark frame.
+  /**
+   * @param {Record<string, any>} settings
+   * @param {boolean} darkPageOn
+   * @param {string} [pageColor]
+   */
+  function shownHighlight (settings, darkPageOn, pageColor = '') {
+    if (settings.highlightColor) return settings.highlightColor
+    const onDarkFrame = darkFrame(settings, darkPageOn)
+    const under = parseColor(onDarkFrame ? pageColor : settings.band)
+    const { ink, alpha } = onDarkFrame ? SELECTION_TINT_DARK_PAGE : SELECTION_TINT
+    return toHex(under.map((channel, i) => channel + (ink[i] - channel) * alpha))
+  }
   // The numbers take no stroke, whatever SudokuPad's own rule gives board text: its Outlines on digits setting strokes every `#svgrenderer text` white (`--text-stroke-width: 2px`), docs/research/sudokupad-text-stroke.md.
   /**
    * @param {Record<string, any>} settings
@@ -2729,7 +2744,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, shownHighlight, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -2746,9 +2761,12 @@
   // The labels as last drawn (`sideLabels`' output), which the corner name and the selection highlight read, so they follow the letters and the range.
   let drawnLabels = { rows: [], cols: [] }
 
+  // Dark Page's page color, or an empty string while Dark Page is not on the page.
+  const darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
+
   // A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
   function darkPage () {
-    const color = window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
+    const color = darkPageColor()
     return color !== '' && parseColor(color) !== null && textColorFor(color) === LIGHT_TEXT
   }
 
@@ -3155,7 +3173,8 @@
   })
 
   const checkbox = (name, text, hint = '') => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}${hint && `<small>${hint}</small>`}</span></label>`
-  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, 'color', 'Color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + frameRow(FRAME_SELECT_ID) +
+  // The frame is a choice about Dark Page's look, so its row is there only while Dark Page is.
+  const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, 'color', 'Color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : '') +
     colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the band, the strip the numbers are on.') +
     checkbox('nameSelected', OPTION_NAMES.nameSelected) + checkbox('letters', OPTION_NAMES.letters, 'Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.')
 
@@ -3202,16 +3221,18 @@
       }
     })
     if (!body) return
-    body.innerHTML = DIALOG_BODY
+    body.innerHTML = dialogBody(darkPageColor() !== '')
     const previewDraft = () => previewSettings({ ...draft })
     const drawDraft = {
       size: () => drawControl(body, 'size', draft),
       color: () => drawControl(body, 'color', draft),
-      band: () => drawControl(body, 'band', draft),
+      // The unset highlight's swatch is its tint over the band.
+      band: () => { drawControl(body, 'band', draft); drawDraft.highlightColor() },
       highlightColor: () => drawControl(body, 'highlightColor', draft),
       // The frame sets what the unset color and the unset highlight color show.
       frame: () => {
-        ;/** @type {HTMLInputElement} */ (body.querySelector('[data-setting="frame"]')).value = draft.frame
+        const choice = /** @type {HTMLSelectElement | null} */ (body.querySelector('[data-setting="frame"]'))
+        if (choice) choice.value = draft.frame
         drawDraft.color()
         drawDraft.highlightColor()
       },
@@ -3239,11 +3260,11 @@
   }
 
   // What a control shows for `values`; the menu's Color has no readout and no Default button. A color's input shows the color the board has, which an unset one
-  // takes from the page (the numbers) or the band under it (the highlight).
+  // takes from the page (the numbers) or mixes with the band under it (the highlight).
   const COLOR_SHOWN = {
     color: (values) => ({ value: values.color || pageTextColor(values), readout: values.color || 'page text color', unset: !values.color }),
     band: (values) => ({ value: values.band, readout: values.band, unset: values.band === DEFAULT_SETTINGS.band }),
-    highlightColor: (values) => ({ value: values.highlightColor || (darkFrame(values, darkPage()) ? SELECTION_INK_DARK_PAGE : SELECTION_INK), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
+    highlightColor: (values) => ({ value: shownHighlight(values, darkPage(), darkPageColor()), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
   }
   function drawControl (root, name, values) {
     const field = root.querySelector(`[data-setting="${name}"]`)

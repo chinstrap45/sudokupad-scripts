@@ -245,6 +245,27 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
   })
 })
 
+describe('Adjustable Grid Labels\' dialog under Dark Page', { concurrency: false }, () => {
+  let context
+  afterEach(async () => { await context?.close() })
+
+  it('has the Frame under Dark Page row, and the unset highlight\'s swatch shows white at 15% over Dark Page\'s page color, or the band tint with a Light frame', async () => {
+    const opened = await openWith(browser(), FILES, { mode: 'after-start' })
+    context = opened.context
+    const { p } = opened
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+    const swatch = p.locator(`${DIALOG} [data-setting="highlightColor"]`)
+    assert.equal(await p.locator(`${DIALOG} [data-setting="frame"]`).isVisible(), true)
+    // 15% white over Dark Page's own default page color, black.
+    assert.equal(await swatch.inputValue(), '#262626')
+    await p.locator(`${DIALOG} [data-setting="frame"]`).selectOption('light')
+    assert.equal(await swatch.inputValue(), '#d3d1ca')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.deepEqual(opened.errors, [])
+  })
+})
+
 describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false }, () => {
   let context
   afterEach(async () => { await context?.close() })

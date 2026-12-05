@@ -35,6 +35,21 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
+  it('without Dark Page there is no Frame under Dark Page row, and the unset highlight\'s swatch shows its tint over the band, following the band color', async () => {
+    await openDialog(p)
+    assert.equal(await field(p, 'frame').count(), 0)
+    assert.doesNotMatch(await p.locator(DIALOG).textContent(), /Dark Page/)
+    // 8% of #111827 over Penpa's gutter, then over white.
+    assert.equal(await field(p, 'highlightColor').inputValue(), '#d3d1ca')
+    assert.equal(await p.locator(`${DIALOG} [data-readout="highlightColor"]`).textContent(), 'band tint')
+    await field(p, 'band').fill('#ffffff')
+    assert.equal(await field(p, 'highlightColor').inputValue(), '#ecedee')
+    await p.locator(`${DIALOG} [data-act="default-band"]`).click()
+    assert.equal(await field(p, 'highlightColor').inputValue(), '#d3d1ca')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.deepEqual(await savedKeys(p), [])
+  })
+
   it('a new font size shows on the board after Save, every label shows at 100% and 20%, and survives a reload', async () => {
     assert.equal(await fontSize(p), PENPA_SIZE)
     assert.equal(await settle(async () => (await readLabels(p)).shown, true), true, 'every label shows at 100%')

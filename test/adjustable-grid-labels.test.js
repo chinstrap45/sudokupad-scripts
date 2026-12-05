@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, shownHighlight } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
@@ -430,6 +430,15 @@ test('highlightFill: unset is the light band\'s or the dark frame\'s own tint, a
   assert.equal(highlightFill({ ...DEFAULT_SETTINGS, frame: 'light' }, true), 'rgba(17, 24, 39, 0.08)')
   for (const dark of [false, true]) assert.equal(highlightFill({ ...DEFAULT_SETTINGS, highlightColor: '#a9d4f5' }, dark), '#a9d4f5')
   assert.equal(highlightFill({ ...DEFAULT_SETTINGS, frame: 'light', highlightColor: '#a9d4f5' }, true), '#a9d4f5')
+})
+
+test('shownHighlight: an unset highlight shows as its tint over the band it is drawn on, a chosen color as itself', () => {
+  // rgb(17, 24, 39) at 8% over Penpa's gutter #e4e1d8 and over white, and white at 15% over a dark page color #223344.
+  assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, band: '#e4e1d8' }, false), '#d3d1ca')
+  assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, band: '#ffffff' }, false), '#ecedee')
+  assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff' }, true, '#223344'), '#ecedee')
+  assert.equal(shownHighlight(DEFAULT_SETTINGS, true, '#223344'), '#435260')
+  assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, highlightColor: '#a9d4f5' }, true, '#223344'), '#a9d4f5')
 })
 
 test('fixedNumbers: the dark frame is Penpa\'s light numbers, a Light frame under Dark Page the dark text, a normal page none (the page\'s own)', () => {
