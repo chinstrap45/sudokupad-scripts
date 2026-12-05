@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.56
+// @version      0.27.57
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.56'
+  const VERSION = '0.27.57'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1706,6 +1706,13 @@
 
   // An entered digit's text element carries no digit attribute, so the script adds this one.
   const DIGIT_ATTR = 'data-color-by-digit'
+  // In Both, on the digits and marks of a cell holding a cell-profile color: that group's place in the profile (a palette key may hold a quote),
+  // the first in profile order on a cell painted by hand with two.
+  const ON_ATTR = 'data-color-by-digit-on'
+  // WCAG's ratio for small text.
+  const BOARD_CONTRAST = 4.5
+  const SHADE_STEPS = 200
+  const VALUE_SELECTOR = '#cell-values .cell-value'
   // Corner marks are `text`; centre marks are `tspan` inside one `text`.
   const MARK_SELECTORS = ['#cell-pencilmarks .cell-pencilmark', '#cell-candidates tspan']
 
@@ -1715,19 +1722,47 @@
     return DIGITS.includes(t) ? t : null
   }
 
+  // SudokuPad draws a cell color at `CELL_COLOR_OPACITY` over its white board.
+  const overWhite = (rgb, opacity) => rgb.map((c) => opacity * c + (1 - opacity) * 255)
+
+  // `shade` darkened in its own hue until it reads on a cell of the color `under`. Under a color too dark for black to read, it is lightened
+  // instead: one of black and white always reaches the ratio. `chipInk` instead mixes toward black in RGB at a chip's lower 3:1: it also moves
+  // SudokuPad's own blue on a chip, which the board leaves alone, so only this one has to keep a shade's hue.
+  /**
+   * @param {string} shade
+   * @param {Rgb} under
+   */
+  function shadeOnCell (shade, under) {
+    const board = overWhite(under, CELL_COLOR_OPACITY).map(Math.round)
+    const reads = (hex) => contrastRatio(parseColor(hex), board) >= BOARD_CONTRAST
+    if (reads(shade)) return shade
+    const lab = toOklab(parseColor(shade))
+    for (const end of [0, 1]) {
+      for (let step = 1; step <= SHADE_STEPS; step++) {
+        const moved = atLightness(lab, lab[0] + (end - lab[0]) * step / SHADE_STEPS)
+        if (reads(moved)) return moved
+      }
+    }
+    throw new Error(`color-by-digit: no shade of ${shade} reads on rgb(${board.join(', ')})`)
+  }
+
   // The `#svgrenderer` prefix outranks SudokuPad's red rule for a conflicting mark. Marks carry their digit in
-  // `data-val`; givens sit in `#cell-givens`, which no rule names.
+  // `data-val`; givens sit in `#cell-givens`, which no rule names. `cellGroups` is the cell profile's groups while
+  // the cells are colored too, else none.
   /**
    * @param {Group[]} groups
    * @param {(key: string) => string} colorOf
+   * @param {Group[]} [cellGroups]
    */
-  function buildDigitCss (groups, colorOf) {
+  function buildDigitCss (groups, colorOf, cellGroups = []) {
     const keyOfDigit = keyOfDigitMap(groups)
+    const cellColors = cellGroups.map((g) => parseColor(colorOf(g.key)))
     return DIGITS.flatMap((digit) => {
       const rgb = keyOfDigit[digit] === undefined ? null : parseColor(colorOf(keyOfDigit[digit]))
       if (!rgb) return []
       const shade = darkenColor(rgb)
-      return [`#cell-values [${DIGIT_ATTR}="${digit}"] { fill: ${shade} }`, ...MARK_SELECTORS.map((selector) => `#svgrenderer ${selector}[data-val="${digit}"] { fill: ${shade} }`)]
+      const rules = (on, fill) => [`#cell-values [${DIGIT_ATTR}="${digit}"]${on} { fill: ${fill} }`, ...MARK_SELECTORS.map((selector) => `#svgrenderer ${selector}[data-val="${digit}"]${on} { fill: ${fill} }`)]
+      return [...rules('', shade), ...cellColors.flatMap((under, i) => under ? rules(`[${ON_ATTR}="${i}"]`, shadeOnCell(shade, under)) : [])]
     }).join('\n')
   }
 
@@ -2310,7 +2345,7 @@
     const under = parseColor(fill)
     const rgb = parseColor(ink)
     if (!under || !rgb) return ink
-    const shown = under.map((c) => opacity * c + (1 - opacity) * 255)
+    const shown = overWhite(under, opacity)
     const ratio = (text) => contrastRatio(shown, text)
     const toward = (target) => {
       let moved = rgb
@@ -2321,6 +2356,19 @@
     const darker = toward(0)
     const moved = ratio(darker) >= CHIP_INK_CONTRAST ? darker : toward(255)
     return `rgb(${moved.join(', ')})`
+  }
+  // The shade the board shows in Both, on a cell of `cellColor` or on a white one (`undefined`). Null where the board shows no shade of ours,
+  // or on a cell color that cannot be read.
+  /**
+   * @param {string} digitColor
+   * @param {string | undefined} cellColor
+   */
+  function bothShade (digitColor, cellColor) {
+    const rgb = parseColor(digitColor)
+    if (!rgb) return null
+    if (cellColor === undefined) return darkenColor(rgb)
+    const under = parseColor(cellColor)
+    return under ? shadeOnCell(darkenColor(rgb), under) : null
   }
   const STROKE = 'stroke-width="1" vector-effect="non-scaling-stroke" shape-rendering="crispEdges"'
 
@@ -2357,7 +2405,9 @@
       const tinted = tints && cellKey !== undefined
       const fill = tinted ? colorOf(cellKey) || UNREADABLE_FILL : '#fff'
       const tint = tinted ? ` fill-opacity="${CELL_COLOR_OPACITY}"` : ''
-      const ink = chipInk(inkOn(digitProfileKey === undefined ? '' : colorOf(digitProfileKey)), fill, tinted ? CELL_COLOR_OPACITY : 1)
+      const digitColor = digitProfileKey === undefined ? '' : colorOf(digitProfileKey)
+      const onBoard = style === 'both' ? bothShade(digitColor, tinted ? colorOf(cellKey) : undefined) : null
+      const ink = onBoard ?? chipInk(inkOn(digitColor), fill, tinted ? CELL_COLOR_OPACITY : 1)
       // A tinted chip sits on white, so its digit reads against the same color on a dark button.
       const base = tint ? `<rect data-role="chip-base" x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="#fff"/>` : ''
       return `<g data-role="chip" data-key="${escapeHtml(key ?? '')}">${base}<rect x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="${escapeHtml(fill)}"${tint}/>` +
@@ -3052,8 +3102,8 @@
   const MENU_RING_PX = 3
   const MENU_ROWS_ROLE = 'menu-rows'
   const MENU_ROWS = `[data-role="${MENU_ROWS_ROLE}"]`
-  const chipColumn = (groups, colorOf) =>
-    `<span data-role="chip-column" style="display:flex;flex:none;width:${CHIP_COLUMN_PX}px">${renderChips(cellChips(groups), colorOf, { size: CHIP_PX })}</span>`
+  const chipColumn = (chips, colorOf, style) =>
+    `<span data-role="chip-column" style="display:flex;flex:none;width:${CHIP_COLUMN_PX}px">${renderChips(chips, colorOf, { size: CHIP_PX, style })}</span>`
   // The column also shrinks in a narrow window, so the dots stay on screen.
   const menuName = (name) => `<span data-role="name" title="${escapeHtml(name)}" style="flex:0 1 auto;width:${MENU_NAME_EM}em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}</span>`
   const dotColumn = (role, html, align, attributes = '') => `<span data-role="${role}" style="flex:none;width:${MENU_DOT_COLUMN}px;${align}"${attributes}>${html}</span>`
@@ -3082,13 +3132,18 @@
    */
   function renderMenu (state, colorOf, mode) {
     const split = !isSynced(state)
+    const both = modeWord(mode) === 'both'
     const head = split
       ? `<div data-role="tick-row" style="${MENU_ROW};height:auto;padding-bottom:4px"><span style="flex:1"></span>` +
         Object.values(TARGET_BOXES).map((box) => dotColumn('column-head', menuTick(box, mode, true), `display:flex;justify-content:center;font:600 11px/1 sans-serif;color:${MUTED}`)).join('') + '</div>'
       : `<div data-role="tick-row" style="${MENU_ROW};gap:16px;font:600 12px/1 sans-serif;color:${MUTED}">` +
         Object.values(TARGET_BOXES).map((box) => menuTick(box, mode, false)).join('') + '</div>'
     const rows = state.profiles.map((profile, i) => {
-      const cells = chipColumn(profile.groups, colorOf) + menuName(profile.name)
+      // In Both a row shows the board with its profile on the cells.
+      const chips = both
+        ? chipColumn(shownChips('both', profile.groups, split ? digitGroups(state) : profile.groups), colorOf, 'both')
+        : chipColumn(cellChips(profile.groups), colorOf, 'cell')
+      const cells = chips + menuName(profile.name)
       const picked = { cells: state.active, digits: state.digitActive }
       if (split) return `<div data-role="menu-row" style="${MENU_ROW}">${cells}${Object.keys(TARGET_BOXES).map((target) => menuDot(target, i, picked[target], profile.name)).join('')}</div>`
       const active = i === state.active
@@ -3319,7 +3374,7 @@
     },
     // Only the dialog's palette: with the color tool gone the dialog still opens, says there are no palette colors, and paints no digits.
     palette: { label: 'palette', needs: { 'Framework.app.tools.colour': 'object' } },
-    // Only the page's own markup is read and styled, so there is no internal to name; a throw from a changed page still turns it off.
+    // The page's own markup is read and styled, and in Both each cell's colors and elements, which no startup check can name; a throw from a changed page still turns it off.
     digits: {
       label: 'digit colors',
       needs: {},
@@ -3328,7 +3383,7 @@
         style?.remove()
         const circles = document.getElementById(CIRCLES_ID)
         circles?.remove()
-        document.querySelectorAll(`[${DIGIT_ATTR}]`).forEach((el) => el.removeAttribute(DIGIT_ATTR))
+        for (const attribute of [DIGIT_ATTR, ON_ATTR]) document.querySelectorAll(`[${attribute}]`).forEach((el) => el.removeAttribute(attribute))
       }
     },
     // The mode button's icon, the digit shades and the cell colors wait for the puzzle's progress, which resets the board, to load.
@@ -3362,7 +3417,7 @@
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
   const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, shadeOnCell, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -3515,7 +3570,7 @@
   const SVG_NS = 'http://www.w3.org/2000/svg'
 
   function stampEnteredDigits () {
-    document.querySelectorAll('#cell-values .cell-value').forEach((el) => {
+    document.querySelectorAll(VALUE_SELECTOR).forEach((el) => {
       const digit = digitOfText(el.textContent)
       if (digit === null) el.removeAttribute(DIGIT_ATTR)
       else if (el.getAttribute(DIGIT_ATTR) !== digit) el.setAttribute(DIGIT_ATTR, digit)
@@ -3605,8 +3660,26 @@
     ;[...group.children].filter((circle) => !wanted.has(circle)).forEach((circle) => circle.remove())
   }
 
+  /** The elements of `cell`'s entered digit, corner marks and centre marks, which sit among its `childElems` or, as `tspan`s, inside one. */
+  const digitElements = (cell) => Object.values(cell.childElems)
+    .flatMap((element) => [element, ...element.querySelectorAll('tspan')])
+    .filter((element) => element.matches([VALUE_SELECTOR, ...MARK_SELECTORS].join(',')))
+
+  function stampCellColors () {
+    if (!colorsCells(mode)) return
+    const groups = loadGroups()
+    allCells(Framework.app).forEach((cell) => {
+      const on = groups.findIndex((g) => (cell.colours || []).includes(g.key))
+      digitElements(cell).forEach((el) => {
+        if (on < 0) el.removeAttribute(ON_ATTR)
+        else if (el.getAttribute(ON_ATTR) !== String(on)) el.setAttribute(ON_ATTR, String(on))
+      })
+    })
+  }
+
   function syncDigits () {
     stampEnteredDigits()
+    stampCellColors()
     syncCircles()
   }
 
@@ -3629,7 +3702,8 @@
 
   // Digit colors are a stylesheet, not SudokuPad state, so they are never an undo step.
   function showDigitColors () {
-    writeStyle(DIGIT_STYLE_ID, colorsDigits(mode) ? `${buildDigitCss(digitGroups(loadState()), paletteKeyColor)}\n${CIRCLE_CSS}` : '')
+    const state = loadState()
+    writeStyle(DIGIT_STYLE_ID, colorsDigits(mode) ? `${buildDigitCss(digitGroups(state), paletteKeyColor, colorsCells(mode) ? activeGroups(state) : [])}\n${CIRCLE_CSS}` : '')
     syncDigits()
   }
 

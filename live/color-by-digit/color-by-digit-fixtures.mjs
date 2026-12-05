@@ -263,13 +263,17 @@ export const paletteColorOn = (p, key) => p.evaluate((key) => {
   probe.remove()
   return color
 }, key)
-// The shade a digit of a group on a color shows (`shadeOf`), and on palette key `key` (`shadeOn`). The shade's math is the
-// unit tests'; the caller passes the script's own `darkenColor` and `parseColor`, since these fixtures import nothing
-// from the script (ADR 0001).
-/** @param {{ darkenColor: (rgb: any) => string, parseColor: (color: string) => any }} script */
-export function shadeReaders ({ darkenColor, parseColor }) {
+// The shade a digit of a group on a color shows (`shadeOf`), on palette key `key` (`shadeOn`), and in Both on a cell of palette key
+// `cellKey` (`shadeInCell`). The shade's math is the unit tests'; the caller passes the script's own exports, since these fixtures
+// import nothing from the script (ADR 0001).
+/** @param {{ darkenColor: (rgb: any) => string, parseColor: (color: string) => any, shadeOnCell?: (shade: string, under: any) => string }} script */
+export function shadeReaders ({ darkenColor, parseColor, shadeOnCell }) {
   const shadeOf = (color) => rgbOf(darkenColor(parseColor(color)))
-  return { shadeOf, shadeOn: async (p, key) => shadeOf(await paletteColorOn(p, key)) }
+  return {
+    shadeOf,
+    shadeOn: async (p, key) => shadeOf(await paletteColorOn(p, key)),
+    shadeInCell: async (p, key, cellKey) => rgbOf(shadeOnCell(darkenColor(parseColor(await paletteColorOn(p, key))), parseColor(await paletteColorOn(p, cellKey))))
+  }
 }
 
 // `conflict` picks marks in SudokuPad's conflict state; entered digits never get one.

@@ -8,7 +8,7 @@ import { settle } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
-const { shadeOn } = shadeReaders(createRequire(import.meta.url)('../../color-by-digit.user.js'))
+const { shadeOn, shadeInCell } = shadeReaders(createRequire(import.meta.url)('../../color-by-digit.user.js'))
 
 const CIRCLES = '#color-by-digit-circles'
 const DIGIT_SELECT = `${EDITOR} select[data-role="digit-profile"]`
@@ -61,12 +61,15 @@ const tools = (p) => {
 describe('the digit profile unsynced, saved synced in Both, injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, t
   const SHADE = {}
+  // In Both, the shade on a colored cell, by the digit's key and then the cell's.
+  const ON = {}
   const fill = (digit) => allFillsOn(p, 'entered', digit)
 
   before(async () => {
     ;({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles({ profiles: TWO, active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Both } }))
     t = tools(p)
     for (const key of ['1', '2', '4']) SHADE[key] = await shadeOn(p, key)
+    for (const pair of ['44', '42', '24']) ON[pair] = await shadeInCell(p, pair[0], pair[1])
     await enter(p, 0, 2, '4')
   })
   after(async () => { await context.close() })
@@ -81,13 +84,13 @@ describe('the digit profile unsynced, saved synced in Both, injected after Start
 
   it('picking the cell profile in Digit and saving changes no color on the board, and the menu shows a Cell dot and a Digit dot on each row, each picking Split', async () => {
     assert.deepEqual(await settle(t.cells, SPLIT_CELLS), SPLIT_CELLS)
-    assert.deepEqual(await settle(fill('4'), [SHADE[4]]), [SHADE[4]])
+    assert.deepEqual(await settle(fill('4'), [ON[44]]), [ON[44]])
     await openEditorOn(p)
     await t.chooseDigit('0')
     await t.save()
     assert.equal((await t.getState()).digitActive, 0)
     assert.deepEqual(await watch(t.cells), [SPLIT_CELLS])
-    assert.deepEqual(await watch(fill('4')), [[SHADE[4]]])
+    assert.deepEqual(await watch(fill('4')), [[ON[44]]])
     assert.deepEqual(await t.menu(), { rows: ['cells0*', 'cells1', 'digits0*', 'digits1'], heads: ['Cell', 'Digit'] })
   })
 
@@ -96,7 +99,7 @@ describe('the digit profile unsynced, saved synced in Both, injected after Start
     await t.menu()
     await t.pick('cells', 1)
     assert.deepEqual(await settle(t.cells, ODD_EVEN_CELLS), ODD_EVEN_CELLS)
-    assert.deepEqual(await watch(fill('4')), [[SHADE[4]]])
+    assert.deepEqual(await watch(fill('4')), [[ON[42]]])
     await t.undo()
     assert.deepEqual(await settle(t.cells, SPLIT_CELLS), SPLIT_CELLS)
     await t.redo()
@@ -109,7 +112,7 @@ describe('the digit profile unsynced, saved synced in Both, injected after Start
     assert.deepEqual(await settle(t.cells, SPLIT_CELLS), SPLIT_CELLS)
     const steps = await undoDepth(p)
     await t.pick('digits', 1)
-    assert.deepEqual(await settle(fill('4'), [SHADE[2]]), [SHADE[2]])
+    assert.deepEqual(await settle(fill('4'), [ON[24]]), [ON[24]])
     assert.deepEqual(await watch(t.cells), [SPLIT_CELLS])
     assert.equal(await undoDepth(p), steps)
   })
@@ -130,7 +133,7 @@ describe('the digit profile unsynced, saved synced in Both, injected after Start
     const redo = await redoSteps()
     assert.ok(redo > 0)
     await t.pick('digits', 0)
-    assert.deepEqual(await settle(fill('4'), [SHADE[4]]), [SHADE[4]])
+    assert.deepEqual(await settle(fill('4'), [ON[44]]), [ON[44]])
     assert.deepEqual(await watch(handColors), [[['4'], []]])
     assert.equal(await redoSteps(), redo)
     await t.redo()
@@ -145,7 +148,7 @@ describe('the digit profile unsynced, saved synced in Both, injected after Start
   it('in Both, cells on Split and digits on Odd/Even, the icon shows the pair of digits reaching most groups', async () => {
     assert.equal(await t.label(), 'Both')
     assert.deepEqual(await t.cells(), SPLIT_CELLS)
-    assert.deepEqual(await fill('4')(), [SHADE[2]])
+    assert.deepEqual(await fill('4')(), [ON[24]])
     assert.deepEqual(await t.icon(), BOTH_ICON)
   })
 
@@ -186,6 +189,8 @@ describe('the digit profile unsynced, saved synced in Both, injected after Start
 describe('the dialog\'s Cell and Digit pulldowns, saved synced in Both, injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, t
   const SHADE = {}
+  // In Both, the shade on a colored cell, by the digit's key and then the cell's.
+  const ON = {}
   const fill = (digit) => allFillsOn(p, 'entered', digit)
   const ROW = (index) => `${EDITOR} [data-role=profile-row][data-index="${index}"]`
 
@@ -193,12 +198,13 @@ describe('the dialog\'s Cell and Digit pulldowns, saved synced in Both, injected
     ;({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles({ profiles: TWO, active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Both } }))
     t = tools(p)
     for (const key of ['1', '2', '4']) SHADE[key] = await shadeOn(p, key)
+    for (const pair of ['44', '24']) ON[pair] = await shadeInCell(p, pair[0], pair[1])
     await enter(p, 0, 2, '4')
   })
   after(async () => { await context.close() })
 
   it('selecting a row changes no color and saves no pick, and a row has no tag', async () => {
-    assert.deepEqual(await settle(fill('4'), [SHADE[4]]), [SHADE[4]])
+    assert.deepEqual(await settle(fill('4'), [ON[44]]), [ON[44]])
     await openEditorOn(p)
     await t.chooseDigit('0')
     assert.equal(await p.locator(`${ROW(1)} button:not([data-act=delete])`).count(), 0)
@@ -209,7 +215,7 @@ describe('the dialog\'s Cell and Digit pulldowns, saved synced in Both, injected
     await t.save()
     assert.deepEqual(await t.getState().then((s) => [s.active, s.digitActive]), [0, 0])
     assert.deepEqual(await watch(t.cells), [SPLIT_CELLS])
-    assert.deepEqual(await watch(fill('4')), [[SHADE[4]]])
+    assert.deepEqual(await watch(fill('4')), [[ON[44]]])
   })
 
   it('choosing a separate digit profile and saving colors the digits from it and no cell', async () => {
@@ -218,7 +224,7 @@ describe('the dialog\'s Cell and Digit pulldowns, saved synced in Both, injected
     assert.equal(await p.locator(CELL_SELECT).inputValue(), '0')
     await t.save()
     assert.deepEqual(await t.getState().then((s) => [s.active, s.digitActive]), [0, 1])
-    assert.deepEqual(await settle(fill('4'), [SHADE[2]]), [SHADE[2]])
+    assert.deepEqual(await settle(fill('4'), [ON[24]]), [ON[24]])
     assert.deepEqual(await watch(t.cells), [SPLIT_CELLS])
   })
 
@@ -249,13 +255,15 @@ describe('the dialog\'s Cell and Digit pulldowns, saved synced in Both, injected
 
 describe('the Digit tick off and back, saved unsynced in Both, injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, t
-  const SHADE = {}
+  // Key 2's digit: its shade in Digit, and in Both on key 4's cell.
+  let plain, onCell
   const fill = (digit) => allFillsOn(p, 'entered', digit)
 
   before(async () => {
     ;({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles({ profiles: TWO, active: 0, digitActive: 1 }), [MODE_STORAGE_KEY]: SAVED_MODE.Both } }))
     t = tools(p)
-    for (const key of ['1', '2']) SHADE[key] = await shadeOn(p, key)
+    plain = await shadeOn(p, '2')
+    onCell = await shadeInCell(p, '2', '4')
     await enter(p, 0, 2, '4')
     // A corner 5 beside the given 5 in row 1: a mark in SudokuPad's conflict state.
     await p.click('#control-corner')
@@ -265,7 +273,7 @@ describe('the Digit tick off and back, saved unsynced in Both, injected after St
   after(async () => { await context.close() })
 
   it('on, in Both: digits on Odd/Even and the conflicting mark circled', async () => {
-    assert.deepEqual(await settle(fill('4'), [SHADE[2]]), [SHADE[2]])
+    assert.deepEqual(await settle(fill('4'), [onCell]), [onCell])
     assert.equal(await settle(t.shownCircles, 1), 1)
   })
 
@@ -306,14 +314,14 @@ describe('the Digit tick off and back, saved unsynced in Both, injected after St
     assert.equal(await p.locator(CELL_SELECT).inputValue(), '0')
     await t.save()
     assert.equal(await settle(t.label, 'Both'), 'Both')
-    assert.deepEqual(await settle(fill('4'), [SHADE[2]]), [SHADE[2]])
+    assert.deepEqual(await settle(fill('4'), [onCell]), [onCell])
     assert.equal(await settle(t.shownCircles, 1), 1)
   })
 
   it('Cell unticked leaves Digit alone: the cells lose their colors and the digits keep their shades', async () => {
     await modeTo(p, 'Digit')
     assert.equal(await settle(t.coloredCount, 0), 0)
-    assert.deepEqual(await settle(fill('4'), [SHADE[2]]), [SHADE[2]])
+    assert.deepEqual(await settle(fill('4'), [plain]), [plain])
     assert.equal(await settle(t.shownCircles, 1), 1)
   })
 

@@ -81,13 +81,15 @@ Behavior: `docs/color-by-digit.md`.
 - **Cell strip** — the **chips** the button shows in Cell and Off: one cell per group of the cell profile, each with its **shown
   digit**. Which digits Both shows instead is under the Cell and Digit pulldowns in `docs/color-by-digit.md`.
 - **chips** — a profile's colors drawn as a run of joined square board cells, three at most, each with a digit. The button draws
-  them in the **mode**'s look; the profile menu and the dialog draw them as Cell does.
+  them in the **mode**'s look; the profile menu and the dialog draw them as Cell does, but in Both the menu draws a row as the
+  board would look with that profile on the cells.
 - **Color by Digit** — the script `color-by-digit.user.js`. It colors cells, or the digits and marks in them, by digit, with the
   colors of the **groups** of a **profile**, and keeps the colors in step as the puzzle is solved.
 - **conflict circle** — the small pale red circle drawn behind a corner or centre mark in SudokuPad's `conflict` state, in Digit
   and Both.
 - **digit color** — the darker shade of a digit's group color in the **digit profile**, which fills entered digits, corner marks
-  and centre marks in Digit and Both.
+  and centre marks in Digit and Both. In Both, on a cell holding a color of the cell profile, it is darkened until it reads at
+  4.5 to 1 there (lightened on a color too dark for that).
 - **digit key** — one of the ten buttons in the dialog's pad (1 to 9, then 0 under 7), filled with its digit's group color.
 - **digit profile** — the profile whose groups give the **digit colors**: the active profile while the Digit pulldown says Same as
   cell, else a second pick.
