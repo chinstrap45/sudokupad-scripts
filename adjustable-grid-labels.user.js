@@ -2522,12 +2522,11 @@
   /** @param {Store} store */
   function upgradeSaved (store) {
     const holds = (key) => store.getData(key) != null
-    const first = !holds(LOOK_KEY)
-    const earlier = first && EARLIER_KEYS.some(holds)
+    // Asked before `migrateSides`, which removes the old side keys; once the mark is there, nothing is an earlier install.
+    const earlier = !holds(LOOK_KEY) && EARLIER_KEYS.some(holds)
     // `migrateSides` saves the old side keys' choice itself, as no key when it is the default.
     const hadOldSides = OLD_SIDE_KEYS.some(holds)
     migrateSides(store)
-    if (!first) return
     if (earlier) {
       const kept = SETTING_ROWS.filter((row) => row.name in EARLIER_LOOK && !holds(row.key) && !(hadOldSides && row.name === 'sides'))
       kept.forEach((row) => saveRow(store, row, EARLIER_LOOK[row.name]))
