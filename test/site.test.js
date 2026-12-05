@@ -399,7 +399,7 @@ test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and
 })
 
 // Each slideshow's pictures, alt text and captions live once, in site/slideshows.json; `node sync-slides.js` writes them into the pages.
-const { SHOWS: SOURCE, syncText, escape: escapeHtml } = require('../sync-slides.js')
+const { SHOWS: SOURCE, slidesOn, syncText, escape: escapeHtml } = require('../sync-slides.js')
 const SHOWS = [
   { heading: 'Color by Digit', page: CBD, id: 'color-by-digit' },
   { heading: 'Pen Tool Extras', page: DETAILS, id: 'pen-tool-extras' },
@@ -419,20 +419,21 @@ test('slideshows.json names exactly the slideshows the site shows', () => {
 
 for (const { heading, page: file, id } of SHOWS) {
   const { dir, slides } = SOURCE[id]
-  test(`slideshows.json's ${heading} is ${slides.length} slides, each a picture of a file that exists with alt text and a caption`, () => {
-    for (const [i, { picture, alt, caption }] of slides.entries()) {
-      assert.ok(fs.existsSync(path.join(ROOT, dir, picture)), `slide ${i + 1}: ${dir}${picture} is missing`)
-      assert.match(alt, /\S/, `slide ${i + 1} has no alt text`)
-      assert.match(caption, /\S/, `slide ${i + 1} has no caption`)
+  const lead = SOURCE[id].lead ? ' and a lead' : ''
+  test(`slideshows.json's ${heading} is ${slides.length} slides${lead}, each a picture of a file that exists with alt text and a caption`, () => {
+    for (const { picture, alt, caption } of slidesOn(SOURCE[id], HOME)) {
+      assert.ok(fs.existsSync(path.join(ROOT, dir, picture)), `${dir}${picture} is missing`)
+      assert.match(alt, /\S/, `${picture} has no alt text`)
+      assert.match(caption, /\S/, `${picture} has no caption`)
     }
-    assert.doesNotMatch(plain(slides.map(s => s.caption).join(' ')), /middle/i)
+    assert.doesNotMatch(plain(slidesOn(SOURCE[id], HOME).map(s => s.caption).join(' ')), /middle/i)
   })
 
   for (const page of [HOME, file]) {
     test(`${page} shows ${heading} as slideshows.json says: node sync-slides.js has been run`, () => {
       const raw = fs.readFileSync(path.join(SITE_DIR, page), 'utf8')
       assert.match(raw, new RegExp(`<!-- slideshow:${id} -->`), `${page} has no <!-- slideshow:${id} --> block`)
-      assert.deepEqual(syncText(raw), { text: raw, problems: [] })
+      assert.deepEqual(syncText(raw, page), { text: raw, problems: [] })
     })
   }
 
@@ -456,7 +457,10 @@ for (const { heading, page: file, id } of SHOWS) {
   }
 
   test(`${HOME}'s ${heading} slides each declare the size of their file`, () => {
-    imgs(homeShow(heading)).forEach((img, i) => assertDeclaredAtFileShape(img, `${dir}${slides[i].picture}`, `slide ${i + 1}`))
+    const onHome = slidesOn(SOURCE[id], HOME)
+    const shown = imgs(homeShow(heading))
+    assert.equal(shown.length, onHome.length)
+    shown.forEach((img, i) => assertDeclaredAtFileShape(img, `${dir}${onHome[i].picture}`, onHome[i].picture))
   })
 }
 
@@ -681,8 +685,7 @@ test("Color by Digit's slide 5 says three marks repeat the given 2, and the boar
   // A mark that shares only the 3x3 box with the given goes red, and one that shares nothing does not.
   assert.equal(repeatsGiven([1, 1, '2'], given), true)
   assert.equal(repeatsGiven([1, 4, '2'], given), false)
-  const alts = homeShow('Color by Digit').match(/\balt="[^"]*"/g)
-  assert.match(alts[4], /three marks that repeat the given 2/)
+  assert.match(SOURCE['color-by-digit'].slides[4].alt, /three marks that repeat the given 2/)
 })
 
 // Chris's ruling on #317: the slides' pen colors are far from SudokuPad's nine, so they show colors its own pen cannot draw.
@@ -744,7 +747,7 @@ test(`${DRAW} shows the Text Anywhere panel as an intro and one annotated pictur
 test(`${DRAW} shows one note, every style, as a two-slide slideshow: the note open for typing, then the finished note`, () => {
   const raw = fs.readFileSync(path.join(SITE_DIR, DRAW), 'utf8')
   assert.match(raw, new RegExp(`<h2>One note, every style</h2>\\s*<!-- slideshow:${FORMATTING} -->`), `site/${DRAW} has no <!-- slideshow:${FORMATTING} --> block under <h2>One note, every style</h2>`)
-  assert.deepEqual(syncText(raw), { text: raw, problems: [] })
+  assert.deepEqual(syncText(raw, DRAW), { text: raw, problems: [] })
   const { dir, slides } = SOURCE[FORMATTING]
   assert.equal(dir, 'docs/research/text-anywhere/')
   assert.deepEqual(slides.map(({ picture, caption }) => [picture, caption]), [
@@ -772,7 +775,7 @@ shared({
   script: 'text-anywhere',
   name: 'Text Anywhere',
   summary: DRAW_SUMMARY,
-  homePicture: 'text-anywhere-slide-1-type.png'
+  homePicture: 'text-anywhere-lead.png'
 })
 
 shared({
@@ -780,8 +783,28 @@ shared({
   script: 'color-by-digit',
   name: 'Color by Digit',
   summary: CBD_SUMMARY,
-  homePicture: 'color-by-digit-slide-1-start.png'
+  homePicture: 'color-by-digit-lead.png'
 })
+
+// #1516: a card's first picture is the script's result, in the 16:10 of the homepage's slide frame, so it fills the frame.
+const RESULTS = [
+  ['Pen Tool Extras', 'pen-tool-extras/pen-tool-extras-lead.png'],
+  ['Text Anywhere', 'text-anywhere/text-anywhere-lead.png'],
+  ['Color by Digit', 'color-by-digit/color-by-digit-lead.png'],
+  ['Dark Page', 'dark-page/dark-page-split.png'],
+  ['UI Tweaks', 'ui-tweaks/ui-tweaks.png'],
+  ['Auto Rules Resizer', 'auto-rules-resizer/auto-rules-resizer.png'],
+  ['Adjustable Grid Labels', 'adjustable-grid-labels/adjustable-grid-labels-lead.png']
+]
+for (const [name, picture] of RESULTS) {
+  test(`${HOME}'s ${name} card opens on its result picture, which fills the 16:10 frame`, () => {
+    const [first] = imgs(rowsOf(read(HOME)).find(r => r.includes(`<h2>${name}</h2>`)))
+    const file = `docs/research/${picture}`
+    assert.deepEqual(screenshots(first), [file])
+    const [width, height] = assertDeclaredAtFileShape(first, file, name)
+    assert.equal(width / height, 16 / 10, `${file} is ${width} by ${height}`)
+  })
+}
 
 // The details-page frame is as tall as its tallest slide, so a slideshow whose slides differ in shape leaves empty bands; the live test checks the fit itself.
 for (const { heading, page: file } of SHOWS) {

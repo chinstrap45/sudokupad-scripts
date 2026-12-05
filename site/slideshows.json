@@ -4,6 +4,13 @@
     "dir": "docs/research/pen-tool-extras/",
     "width": 684,
     "height": 430,
+    "lead": {
+      "picture": "pen-tool-extras-lead.png",
+      "alt": "A grid drawn on with Pen Tool Extras: a solid blue line, a solid green line, a dashed red line and a purple arrow line, with a circle, a cross and a dot in three cells, an X and a circle on two cell edges, and a circle and an X on two grid corners",
+      "caption": "Colored, dashed and arrow lines, and marks",
+      "width": 960,
+      "height": 600
+    },
     "slides": [
       {
         "picture": "pen-tool-extras-slide-1-color.png",
@@ -77,6 +84,13 @@
     "dir": "docs/research/color-by-digit/",
     "width": 900,
     "height": 375,
+    "lead": {
+      "picture": "color-by-digit-lead.png",
+      "alt": "A sudoku with its digits colored by digit: the cells of the low digits red, of 4, 5 and 6 green and of 7, 8 and 9 yellow, the empty cells white",
+      "caption": "A board colored by digit",
+      "width": 960,
+      "height": 600
+    },
     "slides": [
       {
         "picture": "color-by-digit-slide-1-start.png",
@@ -135,6 +149,13 @@
     "dir": "docs/research/text-anywhere/",
     "width": 800,
     "height": 500,
+    "lead": {
+      "picture": "text-anywhere-lead.png",
+      "alt": "Typed notes on and beside a sudoku: X+Y=2Z in blue and r1: 4,6 in green above the grid, A=B+5, A+B=11 and B=3, A=8 in brown in the margin, a red header X-wing with a ticked box 3 and an unticked box 9 under it, and a bold red A+B=11 in a box on a cell edge",
+      "caption": "Typed notes on the board and beside it",
+      "width": 960,
+      "height": 600
+    },
     "slides": [
       {
         "picture": "text-anywhere-slide-1-type.png",
@@ -211,6 +232,13 @@
     "dir": "docs/research/adjustable-grid-labels/",
     "width": 680,
     "height": 680,
+    "lead": {
+      "picture": "adjustable-grid-labels-lead.png",
+      "alt": "A 9x9 sudoku numbered 1 to 9 in bold along the top and down the left, on light tan bands joined at the corner, its upper rows filling the picture; the cell r3c5 is selected, the bands behind row 3 and column 5 are shaded darker and the corner reads r3c5",
+      "caption": "Row and column numbers on the grid",
+      "width": 960,
+      "height": 600
+    },
     "slides": [
       {
         "picture": "adjustable-grid-labels-slide-1-plain.png",
