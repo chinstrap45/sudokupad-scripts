@@ -72,7 +72,7 @@ describe('Text Anywhere: a double click on a note opens it from any mode', { con
     await p.mouse.click(...await textAnywhere.middleAt(p, await gridPoint(p, NOTE_CELL)), { clickCount: 2, delay: 0 })
     assert.equal(await boxOpen(p), true)
     await clickAt(p, [8.5, 6.5])
-    assert.equal(await boxOpen(p), false, 'no next note')
+    assert.equal(await boxOpen(p), false, 'no new note')
     assert.equal(await currentTool(p), 'normal')
     assert.deepEqual(await textAnywhere.texts(p), ['ab', 'cd'])
   })

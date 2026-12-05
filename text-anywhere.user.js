@@ -4508,8 +4508,6 @@
   let resizing = null
   // True from a press that only finished a text box until its release, so the press does nothing else on the page.
   let pressFinishedText = false
-  // True from a left press on empty space that finished a text box until its release: a click then opens the next note there, and a drag does nothing.
-  let pressStartsNext = false
   let endedByEnter = false
   let puzzleNotes = []
   let selected = []
@@ -5442,16 +5440,13 @@
     const onOther = left && !onEdge && !onBar && pressedNote(event)
     // A press that goes on to select or move a note is the tool's own work, so the box's closing no longer goes back to the tool before.
     if (onEdge || onOther) returnTool = null
-    // Closing a box a double click opened in another mode puts that mode back before the mousedown, so no next note opens from there.
-    pressStartsNext = left && !onEdge && !onOther
     const closed = finishText()
     edgeNote = onEdge && closed !== -1 ? puzzleNotes[closed][NOTE_ELEMENT] : null
-    pressFinishedText = !(onOther || edgeNote || pressStartsNext)
+    pressFinishedText = !(onOther || edgeNote)
   }
 
   function forgetPress () {
     pressFinishedText = false
-    pressStartsNext = false
     edgeNote = null
   }
 
@@ -5575,8 +5570,7 @@
 
   function selectInRectangle (d, click) {
     const map = boardMap()
-    // A drag by the press that finished a text box touches no note, so it selects none.
-    const touched = d.startsNext ? [] : notesInRectangle(d, map)
+    const touched = notesInRectangle(d, map)
     if (touched.length === 0 && isSmallRectangle(d.points)) return click(d)
     select(rectangleSelection(d, touched))
   }
@@ -5658,7 +5652,7 @@
     if (d.move) {
       holdCursor('move')
       showMove(d, map)
-    } else if (d.start === -1 && !d.startsNext) showRectangle(d)
+    } else if (d.start === -1) showRectangle(d)
   }
 
   /**
@@ -5933,8 +5927,7 @@
         return true
       }
       if (event.button !== PRIMARY_BUTTON) return false
-      // The press that starts the next note was off every note as they stood; the one it closed may since have moved under it.
-      const element = pressStartsNext ? null : edgeNote ?? pressedNote(event)
+      const element = edgeNote ?? pressedNote(event)
       edgeNote = null
       const box = event.target.closest(`.${CHECK_CLASS}`)
       if (element && box) {
@@ -5946,7 +5939,7 @@
       if (start !== -1 && !shift && !selected.includes(start)) select([start])
       if (start !== -1 && !shift) endNudge()
       const move = start === -1 || shift ? null : selected.map((index) => ({ index, note: puzzleNotes[index] }))
-      drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null, startsNext: pressStartsNext }
+      drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null }
       pressHeld = true
       return true
     },
