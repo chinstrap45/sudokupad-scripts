@@ -1,10 +1,10 @@
-// The page's raw.githubusercontent.com pictures are served from this checkout, since a branch is not on main yet.
+// The slideshows on the homepage and the details pages of site/.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { useBrowser } from './session.mjs'
+import { openSitePage, siteAddress } from './site-page.mjs'
 
-import { RAW, pictureFile } from '../tag-pictures.js'
 const ROOT = new URL('../', import.meta.url)
 // The slideshows: the homepage row heading and its place among the rows (none for a slideshow the homepage does not show), the details page, the
 // slideshow's place on it (the main one follows the Install button), and its id in site/slideshows.json, which holds the slide count and each picture and caption.
@@ -25,13 +25,13 @@ const SHOWS = [
   beforeLast: slideOf(SOURCE[show.id], -2)
 }))
 
+const DEFAULT_VIEWPORT = { width: 1280, height: 720 }
 const browser = useBrowser()
 let page, made
 // The one page every check uses, made by the first suite's `before`. A `before` at the top of the file would not wait for
 // useBrowser's: node:test starts a file's top-level hooks together, and the browser would not exist yet.
 const sitePage = () => (made ??= (async () => {
-  page = await (await browser().newContext()).newPage()
-  await page.route(RAW + '**', (r) => r.fulfill({ body: readFileSync(new URL(pictureFile(r.request().url()), ROOT)), contentType: 'image/png' }))
+  ({ p: page } = await openSitePage(browser(), 'index.html', { viewport: DEFAULT_VIEWPORT }))
 })())
 
 const shown = (root) => page.evaluate((root) => {
@@ -67,11 +67,10 @@ const sizes = (root) => page.evaluate((root) => {
     inset: 0.6 * parseFloat(window.getComputedStyle(document.documentElement).fontSize)
   }
 }, root)
-const DEFAULT_VIEWPORT = { width: 1280, height: 720 }
 const openDetails = async (show, width, height) => {
   await sitePage()
   await page.setViewportSize({ width, height })
-  await page.goto(new URL(`site/${show.details}`, ROOT).href, { waitUntil: 'load' })
+  await page.goto(siteAddress(show.details), { waitUntil: 'load' })
   await page.waitForFunction(() => [...document.images].every((i) => i.complete))
 }
 
@@ -107,7 +106,7 @@ for (const [where, file] of PAGES) {
     describe(`${where} ${show.heading} slideshow`, { concurrency: false }, () => {
       before(async () => {
         await sitePage()
-        await page.goto(new URL(`site/${file}`, ROOT).href, { waitUntil: 'load' })
+        await page.goto(siteAddress(file), { waitUntil: 'load' })
       })
 
       it('starts on slide 1 with its caption, the buttons are labelled with the slideshow name and a step announces its caption', async () => {
