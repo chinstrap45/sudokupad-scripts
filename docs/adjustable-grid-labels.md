@@ -230,8 +230,8 @@ open puzzle, and are no part of the settings dialog's draft.
 - **Off while Show labels is**: with the saved Show labels off, or the `pick` feature off, Pick and Reset are disabled.
 - **Reset** forgets the puzzle's pick, so label 1 returns to `getMinMaxRC()`'s rule, and removes its saved row.
 - **Pick mode shows** (#1515): `crosshair` over the board (`html.adjustable-grid-labels-picking #svgrenderer`); a line of text,
-  `#adjustable-grid-labels-pick-line`, dark on pale yellow, centred on top of the labels (at the top of the window where there is no
-  room above them); a purple fill, `.adjustable-grid-labels-shade`, on the cell under the pointer; and the numbers counted as if that
+  `#adjustable-grid-labels-pick-line`, dark on pale yellow, centred on top of the labels and held inside the window's left and top
+  edges; a purple fill, `.adjustable-grid-labels-shade`, on the cell under the pointer; and the numbers counted as if that
   cell were the r1c1 cell. Off the grid the fill goes and the numbers count from what is picked. Nothing is saved by pointing, and the
   r1c1 attributes stay on what is picked. All of it is gone when pick mode ends.
 - **The pick press only picks**: a capture-phase `pointerdown` on the window, stopped and default-prevented, which also stops its
