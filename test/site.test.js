@@ -300,6 +300,11 @@ const section = (file, heading) => {
 }
 const leadIn = li => (li.match(/^<strong>([^<]*)<\/strong>/) || [])[1]
 const leadIns = page => items(page).map(leadIn).filter(Boolean)
+const featureGrid = name => {
+  const grid = read(name).match(/<ul class="features">([\s\S]*?)<\/ul>/)
+  assert.ok(grid, `site/${name} has no <ul class="features">`)
+  return grid[1]
+}
 
 const altOf = img => (img.match(/alt="([^"]*)"/) || [])[1] || ''
 const imgs = html => [...html.matchAll(/<img\b[^>]*>/g)].map(m => m[0])
@@ -497,11 +502,11 @@ const DETAIL_CONTENT = [
       'Formatting Discord-style bold, italic, underline, strikethrough, headers, subtext, bullets, numbered and checklist items, and code, and ->, != or sum typed as → ≠ Σ. One note below shows every style, and the text that made it.',
       'Long notes Wraps and scrolls; drag a corner to resize.',
       'Readable over digits A halo round the letters, and an optional box behind them. With Dark Page on, a note beside the board in a color too dark to read there is drawn lighter.',
-      'Colors, size and opacity Nine colors of its own (keys 1-9), and Size and Opacity sliders. The + and - keys make each selected note, or the next note, one Size step bigger or smaller than it is, and holding one keeps going, faster the longer you hold. New notes start in a dark gray (color 2) at a size that fits the grid; a color you pick stays your default. A color, size, opacity or Background you set on a note also becomes the setting for the next note.',
+      'Colors, size and opacity Nine colors of its own (keys 1-9), plus Size and Opacity sliders, and + and - keys that step the size. What you set on a note also becomes the setting for the next one.',
       'Select and move Click a note or drag a box round several; drag to move, arrow keys nudge.',
       'Key to switch on Press T to pick the Text Anywhere tool (not while you are typing in a note, a dialog or the Letter tool).',
       'Hide all notes The eye beside the sliders hides every note to show the board, and shows them again. Placing a note shows them too, and a reload does.',
-      'Erase Right-click a note, or drag with the right button across several; they erase when you let go. Or press Delete. For a few seconds a bar offers Undo, which brings them back.',
+      'Erase Right-click a note, or drag with the right button across several, or press Delete on selected ones. For a few seconds a bar offers Undo, which brings them back.',
       'Kept per puzzle Notes survive a reload, for the last 50 puzzles you opened or noted on.',
       'Settings Color presets, Size and Opacity (each with a box to keep its slider out of the panel), font (proportional or fixed width), halo, box color and border by sample; Copy and Paste to another browser.'
     ],
@@ -511,11 +516,11 @@ const DETAIL_CONTENT = [
     file: CBD,
     sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>The settings dialog</h2>', '<h2>Good to know</h2>'],
     features: [
-      'On and off Coloring starts off, so installing the script changes nothing on the board until your first press. A press of the button turns coloring on or off. The Cell and Digit checkboxes at the top of the profile menu choose what it colors, cells, digits or both, and the word above the chips names it: Cell, Digit, Both, or Off. With only Digit ticked, a press leaves the colors you painted yourself alone.',
+      'On and off Coloring starts off, and a press of the button turns it on or off. The Cell and Digit checkboxes in the profile menu choose what it colors: cells, digits or both.',
       'Updates as you solve A cell takes its group\'s color when its digit, or every one of its center marks, is in that group. The color goes when that stops being true.',
-      'Colored digits In Digit and Both, digits and marks take a darker shade of their group\'s color, and in Both a digit on a colored cell is darkened until it is easy to read there. A mark that conflicts gets a red circle.',
+      'Colored digits In Digit and Both, digits and marks take a darker shade of their group\'s color, adjusted in Both to stay readable on a colored cell. A mark that conflicts gets a red circle.',
       'Profiles A profile splits the digits into groups and gives each a color. Five come built in (Low/5/High, Odd/Even, Entropic, Modular and Each digit), and you can keep up to twenty.',
-      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick applies at once, and the Cell and Digit checkboxes above it apply at once too and keep the list open. From the keyboard, press Enter on the arrow, move with the arrow keys, and tick or pick with Enter or Space.',
+      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick there applies at once.',
       'A separate digit profile Digits can follow the cell profile or use another profile.'
     ],
     leadIns: ['On and off', 'Updates as you solve', 'Colored digits', 'Profiles', 'Quick switching', 'A separate digit profile']
@@ -525,12 +530,12 @@ const DETAIL_CONTENT = [
     sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>Good to know</h2>'],
     features: [
       'The button A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and the right, column numbers along the top and the bottom.',
-      'Sides The small arrow on the button\'s corner opens a menu, and so does a right click on the button or a hold on it. Its 2 sides chip puts the numbers on the top and the left only, and 4 sides on all four, at once. From the keyboard, press Enter on the arrow and move with the arrow keys.',
-      'Pick row 1, column 1 Press Pick in the menu: the cell under the pointer fills and the numbers count from it. Click it, and it becomes row 1, column 1, with 0, -1 and so on before it. On a puzzle with a ring of clue cells round the sudoku, the ring reads 0 before 1 and 10 after 9, unless a cage or a solution digit reaches it. Esc or a click elsewhere cancels. Reset puts 1 back where SudokuPad does.',
-      'Letters Tick Letters for the labels before 1 in the dialog and a ring deeper than one row reads A, B, C instead of -2, -1, 0, the lowest being A. A ring of just 0 stays 0, and the numbers past the far end stay numbers. The corner name follows, rAc5.',
-      'Leave some unlabelled Pick range in the menu takes two clicks, the first labelled cell and the last, and shades the rectangle from the first to the pointer. Rows and columns outside that rectangle get no number, so a notes area at the side of the grid stays clear. It is saved per puzzle, and its own Reset clears only the range.',
-      'How they look The menu\'s Look section has a size slider and a color swatch, and the numbers follow the slider as you drag it. More settings in the menu opens a dialog for Font size, Color, Bold, Frame under Dark Page, Band color, Highlight selected rows and columns, Highlight color, Name selected cells in the top-left corner and Letters for the labels before 1. The numbers sit on a light band whose sides join at the corners, or, on Dark Page, on one frame in the page\'s own color. Set the frame to Light to keep Dark Page without that frame.',
-      'Selected rows and columns A soft band sits behind the row and column numbers of every selected cell, on every side that shows them, and it never follows the mouse. With the pen, which selects nothing, it marks the last cell you pressed, both cells of an edge or the four of a corner. The dialog\'s Highlight selected rows and columns turns it off. Tick Name selected cells in the top-left corner and the empty square where the top and left numbers meet names the same cells, counted from row 1, column 1: r3c5 for one cell, r3c567 for a run in a row, r357c5 for a run in a column, else 6 cells. It is small, bold and in the numbers\' color, and off until you tick it.'
+      'Sides The arrow on the button\'s corner opens a menu, as does a right click or a hold on the button. Its 2 sides chip puts the numbers on the top and left only, and 4 sides on all four.',
+      'Pick row 1, column 1 Press Pick in the menu and click any cell: it becomes row 1, column 1, with 0, -1 and so on before it. Reset puts 1 back where SudokuPad does.',
+      'Letters Tick Letters for the labels before 1 in the dialog, and a ring deeper than one row reads A, B, C instead of -2, -1, 0.',
+      'Leave some unlabelled Pick range in the menu takes two clicks, the first labelled cell and the last. Rows and columns outside that rectangle get no number, so a notes area stays clear.',
+      'How they look The menu\'s Look section sets size and color, and More settings opens a dialog for the rest. The numbers sit on a light band, or under Dark Page on a dark frame.',
+      'Selected rows and columns A soft band marks the numbers of every selected cell\'s row and column, or of the last cell pressed with the pen. The dialog can also name those cells in the top-left corner, such as r3c5.'
     ],
     leadIns: ['The button', 'Sides', 'Pick row 1, column 1', 'Letters', 'Leave some unlabelled', 'How they look', 'Selected rows and columns']
   }
@@ -543,11 +548,26 @@ for (const { file, sections, features, leadIns: expectedLeadIns } of DETAIL_CONT
 
   test(`${file} lists what the script adds as a grid of short items, one per feature`, () => {
     assert.deepEqual(section(file, 'What it adds'), features)
-    const grid = read(file).match(/<ul class="features">([\s\S]*?)<\/ul>/)
-    assert.ok(grid, `site/${file} has no <ul class="features">`)
-    assert.deepEqual(leadIns(grid[1]), expectedLeadIns)
+    const grid = featureGrid(file)
+    assert.deepEqual(leadIns(grid), expectedLeadIns)
   })
 }
+
+// #1517: a card sits in a narrow column, so what takes longer is on the script's reference page.
+const CARD_SENTENCES = 2
+const CARD_WORDS = 40
+test(`every details page card is at most ${CARD_SENTENCES} sentences and ${CARD_WORDS} words under its lead-in`, () => {
+  const long = []
+  for (const page of PAGES.filter(name => read(name).includes('<ul class="features">'))) {
+    for (const li of items(featureGrid(page))) {
+      const body = plain(li.replace(/^<strong>[^<]*<\/strong>/, ''))
+      const sentences = body.split(/(?<=[.!?])\s+/).length
+      const words = body.split(' ').length
+      if (sentences > CARD_SENTENCES || words > CARD_WORDS) long.push(`${page} "${leadIn(li)}": ${sentences} sentences, ${words} words`)
+    }
+  }
+  assert.deepEqual(long, [])
+})
 
 test(`${DETAILS} never mentions the middle button`, () => {
   assert.doesNotMatch(read(DETAILS), /middle/i, `site/${DETAILS} mentions the middle button`)
@@ -593,9 +613,8 @@ const shared = ({ page, script, name, summary, homePicture }) => {
   })
 
   test(`${page} has no picture inside its feature grid`, () => {
-    const grid = read(page).match(/<ul class="features">([\s\S]*?)<\/ul>/)
-    assert.ok(grid, `site/${page} has no <ul class="features">`)
-    assert.deepEqual(imgs(grid[1]), [])
+    const grid = featureGrid(page)
+    assert.deepEqual(imgs(grid), [])
   })
 
   // A script in docs/research/ takes a picture when its header names the picture's file.
