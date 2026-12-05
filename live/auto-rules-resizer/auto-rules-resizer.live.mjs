@@ -1455,6 +1455,9 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.equal(now.left >= Math.floor(await boardRight(opened.p)), true, `the drag stopped at the board: pane left ${now.left}`)
       assert.equal(Math.abs(now.font - MAX_FONT_PX) < 0.01, true, `the font stopped at the cap: ${now.font}`)
       assert.deepEqual(await savedSizing(opened.p), saved)
+      // The large A is grayed here, and its press must not save the capped offset over the saved one.
+      await pressFont(opened.p, 1)
+      assert.deepEqual(await savedSizing(opened.p), saved, 'after a press on the grayed large A')
       assert.deepEqual(opened.errors, [])
     } finally {
       await opened.context.close()
