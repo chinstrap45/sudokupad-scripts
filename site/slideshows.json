@@ -178,8 +178,8 @@
       {
         "picture": "text-anywhere-slide-8-erase.png",
         "animation": "text-anywhere-slide-8-erase.webp",
-        "alt": "A red ring on a green note above the grid reading A=B+5, where a right click lands, then the board with the note gone",
-        "caption": "Erase: right-click a note"
+        "alt": "A red ring on a green note above the grid reading A=B+5, where a right click lands, then the board with the note gone beside a bar reading Note deleted. with an Undo button",
+        "caption": "Erase: right-click a note, with Undo"
       },
       {
         "picture": "text-anywhere-slide-9-settings.png",

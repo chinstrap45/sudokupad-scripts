@@ -1016,7 +1016,7 @@
     ]
     const covers = (left, top, box) => left < box.right && left + width > box.left && top < box.bottom && top + height > box.top
     const fits = ([left, top]) => left >= 0 && left + width <= wide && top >= topbar && top + height <= high && !covers(left, top, board) && !covers(left, top, controls)
-    const [left, top] = spots.find(fits) ?? [inside((wide - width) / 2), Math.max(0, (topbar - height) / 2)]
+    const [left, top] = spots.find(fits) ?? [inside((wide - width) / 2), Math.max(0, Math.floor((Math.min(topbar, board.top) - height) / 2))]
     return { left: Math.round(left), top: Math.round(top) }
   }
 
@@ -4020,7 +4020,7 @@
   }
 
   const PANEL_CSS = [
-    `.${DELETED_CLASS} { position: fixed; z-index: ${DELETED_Z}; display: flex; align-items: center; gap: 10px; box-sizing: border-box; padding: 6px 6px 6px 14px; border: 1px solid #fff; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / .3); }`,
+    `.${DELETED_CLASS} { position: fixed; z-index: ${DELETED_Z}; display: flex; align-items: center; gap: 10px; box-sizing: border-box; padding: 3px 6px 3px 14px; border: 1px solid #fff; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / .3); }`,
     `.${DELETED_CLASS}[hidden] { display: none; }`,
     `.${DELETED_CLASS} button { min-width: ${MIN_TARGET_PX}px; min-height: ${MIN_TARGET_PX}px; width: auto; height: auto; margin: 0; padding: 2px 10px; border: 0; border-radius: 4px; font: inherit; line-height: 1.3; cursor: pointer; }`,
     `.${DELETED_CLASS} button[data-role="undo"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; font-weight: bold; }`,
@@ -5032,6 +5032,7 @@
     return true
   }
 
+  const DELETED_BAR_KEYS = ['Enter', ' ', 'Tab', 'Shift']
   const deletedBar = () => /** @type {HTMLElement | null} */ (document.querySelector(`.${DELETED_CLASS}`))
 
   // The announcing region is on the page before the first delete: a screen reader misses text that arrives with its region.
@@ -5115,11 +5116,11 @@
     redraw()
   }
 
-  // Enter and Space press the bar's focused button, and are not SudokuPad's. The Enter that closes the bar is released after it is gone, and is swallowed as the
-  // one that closes a note is.
+  // With the focus on the bar, Enter and Space press its button and Tab and Shift+Tab move along it, so none is SudokuPad's, which would take Shift+Tab. The Enter that
+  // closes the bar is released after it is gone, and is swallowed as the one that closes a note is.
   function keepDeletedBarKeys (event) {
     if (!(event.target instanceof window.Element) || !event.target.closest(`.${DELETED_CLASS}`)) return
-    if (event.key !== 'Enter' && event.key !== ' ') return
+    if (!DELETED_BAR_KEYS.includes(event.key)) return
     if (event.type === 'keydown' && event.key === 'Enter') endedByEnter = true
     event.stopImmediatePropagation()
   }

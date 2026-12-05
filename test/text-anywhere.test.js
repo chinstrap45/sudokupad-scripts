@@ -2264,6 +2264,6 @@ test('barSpot goes beside the board and controls when there is no room above the
   assert.deepEqual(barSpot([200, 40], page), { left: 1054, top: 672 })
 })
 
-test('barSpot lies over the top bar when neither the board nor the controls leave it room', () => {
-  assert.deepEqual(barSpot([250, 40], PORTRAIT), { left: 225, top: 0 })
+test('barSpot lies over the top bar, clear of a board that reaches into it, when neither the board nor the controls leave it room', () => {
+  assert.deepEqual(barSpot([250, 30], PORTRAIT), { left: 225, top: 1 })
 })

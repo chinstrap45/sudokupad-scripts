@@ -11,5 +11,8 @@ Why (Chris's ruling): putting notes on SudokuPad's undo stack would put them in 
 SudokuPad's must catch every Undo first, which risks digit Undo for a small gain. A bug in the interleaving would damage the
 solver's digits, the part of SudokuPad that must not break.
 
+The "Note deleted. Undo" bar (#1500; Chris, 2026-12-04) is not a history: it holds the last delete only, for a few seconds, has its
+own button, and SudokuPad's Undo, Redo, Ctrl+Z and Ctrl+Y do not reach it.
+
 No ticket proposes either direction. The idea "Ctrl+Z undoes note changes, one gesture at a time" is item 19 of
 `docs/research/text-anywhere/micro-interaction-polish.md`, and this record is why it is not built.
