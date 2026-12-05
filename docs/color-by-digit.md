@@ -19,8 +19,9 @@ choose what it colors (a line under them in the dialog says which is which). You
   active profile as **chips**: a run of joined board cells, one per group color (the first three, so Each digit's is no wider
   than the others), in one outline with single dividers and no gaps or rounded corners. A profile with no groups draws three
   blank dashed cells. The profile menu and the dialog's profile list show every profile as the same run, drawn as Cell mode
-  draws it, except that in Both the menu draws each row as the board would look with that profile on the cells: its fills, with
-  the digits in the shades they take on them (the digit profile's colors, or the row's own while Digit says Same as cell). The
+  draws it, except that in Digit and Both the menu takes the mode's look. In Digit each row is that profile on the digits: its
+  digit shades on white. In Both each row is the board with that profile on the cells: its fills, with the digits in the shades
+  they take on them (the digit profile's colors, or the row's own while Digit says Same as cell). The
   button draws it in the mode's look. Each cell carries the group's shown digit: with 0 left out, the lowest if every digit is
   below 5, the highest if every digit is above 5, else the middle (the lower middle on an even count), so Low/5/High shows 1, 5
   and 9. A group of only 0 shows 0. With a separate digit profile the button's chips in Digit and Both can show other digits

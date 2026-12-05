@@ -3189,17 +3189,16 @@
    */
   function renderMenu (state, colorOf, mode, { edit = true } = {}) {
     const split = !isSynced(state)
-    const both = modeWord(mode) === 'both'
+    const word = modeWord(mode)
     const head = split
       ? `<div data-role="tick-row" style="${MENU_ROW};height:auto;padding-bottom:4px"><span style="flex:1"></span>` +
         Object.values(TARGET_BOXES).map((box) => dotColumn('column-head', menuTick(box, mode, true), `display:flex;justify-content:center;font:600 11px/1 sans-serif;color:${MUTED}`)).join('') + '</div>'
       : `<div data-role="tick-row" style="${MENU_ROW};gap:16px;font:600 12px/1 sans-serif;color:${MUTED}">` +
         Object.values(TARGET_BOXES).map((box) => menuTick(box, mode, false)).join('') + '</div>'
     const rows = state.profiles.map((profile, i) => {
-      // In Both a row shows the board with its profile on the cells.
-      const chips = both
-        ? chipColumn(shownChips('both', profile.groups, split ? digitGroups(state) : profile.groups), colorOf, 'both')
-        : chipColumn(cellChips(profile.groups), colorOf, 'cell')
+      // In Both a row shows the board with its profile on the cells, in Digit with its profile on the digits.
+      const look = word === 'both' || word === 'digit' ? word : 'cell'
+      const chips = chipColumn(shownChips(look, profile.groups, look === 'both' && split ? digitGroups(state) : profile.groups), colorOf, look)
       const cells = chips + menuName(profile.name)
       const picked = { cells: state.active, digits: state.digitActive }
       if (split) return `<div data-role="menu-row" style="${MENU_ROW}">${cells}${Object.keys(TARGET_BOXES).map((target) => menuDot(target, i, picked[target], profile.name)).join('')}</div>`
