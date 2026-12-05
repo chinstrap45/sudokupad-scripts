@@ -313,7 +313,7 @@ describe('the button with Dark Page installed', { concurrency: false }, () => {
 
 const LONG_NAME = 'Mmmmmmmmmmmmmmmmmmmmmmmm'
 const LONG = { profiles: [{ name: 'Odd/Even', groups: PLANTED_PROFILES.profiles[0].groups }, { name: LONG_NAME, groups: PLANTED_PROFILES.profiles[1].groups }], active: 0, digitActive: 0 }
-const SIX_PROFILES = { ...LONG, profiles: Array.from({ length: 6 }, (_, i) => ({ name: `P${i}`, groups: PLANTED_PROFILES.profiles[i % 2].groups })) }
+const TWENTY_PROFILES = { ...LONG, profiles: Array.from({ length: 20 }, (_, i) => ({ name: `P${i}`, groups: PLANTED_PROFILES.profiles[i % 2].groups })) }
 // The longest name a fresh install shows: the menu's normal width is the one it has with it.
 const SHORT_NAME = 'Low/5/High'
 
@@ -397,10 +397,10 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
   })
 })
 
-describe('+ New profile at six profiles', { concurrency: false }, () => {
+describe('+ New profile at twenty profiles', { concurrency: false }, () => {
   let context, p
   before(async () => {
-    ({ context, p } = await openSession(browser(), script, { saved: savedProfiles(SIX_PROFILES) }))
+    ({ context, p } = await openSession(browser(), script, { saved: savedProfiles(TWENTY_PROFILES) }))
     await openEditorOn(p)
   })
   after(async () => { await context?.close() })
@@ -408,7 +408,7 @@ describe('+ New profile at six profiles', { concurrency: false }, () => {
   it('is disabled and says why, in a tooltip and in the dialog', async () => {
     const button = p.locator(`${EDITOR} button[data-act=new-profile]`)
     assert.equal(await button.isDisabled(), true)
-    assert.match(await button.getAttribute('title'), /6 profiles/)
+    assert.match(await button.getAttribute('title'), /20 profiles/)
     assert.match(await p.locator(`${EDITOR} [data-role=full-note]`).innerText(), /Delete one/)
   })
 })

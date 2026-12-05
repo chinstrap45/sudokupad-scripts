@@ -25,7 +25,7 @@ const openProfiles = (saved, contextOptions = {}) => openSession(browser(), scri
 const savedOff = (saved) => ({ ...saved, [MODE_STORAGE_KEY]: SAVED_MODE.Off })
 
 const tools = (p) => {
-  const { read, label, cellsState, coloredCount, getState, undo } = pageTools(p)
+  const { read, label, cellsState, coloredCount, getState, undo, rowNames, selectedRow } = pageTools(p)
   const coloursOf = async () => JSON.stringify((await cellsState()).map((x) => x.colours))
   const wrongCount = (groups) => wrongCountOn(p, groups)
   const names = async () => (await getState()).profiles.map((x) => x.name)
@@ -34,8 +34,6 @@ const tools = (p) => {
   const menuRows = () => p.$$eval(`${MENU} [data-act=pick]`, (es) => es.map((e) => ({ name: e.querySelector('[data-role=name]').textContent, active: e.getAttribute('aria-checked') === 'true' })))
   const iconShownDigits = () => p.$$eval(`${BUTTON} svg text`, (es) => es.map((e) => e.textContent))
   const editor = () => p.locator(EDITOR)
-  const rowNames = () => p.$$eval(PROFILE_ROWS, (rows) => rows.map((r) => r.getAttribute('aria-label')))
-  const selectedRow = () => p.$$eval(PROFILE_ROWS, (es) => es.findIndex((e) => e.getAttribute('aria-checked') === 'true'))
   const cellProfile = () => p.locator(`${EDITOR} select[data-role=cell-profile]`).inputValue()
   const pulldownNames = (role) => p.$$eval(`${EDITOR} select[data-role=${role}] option`, (es) => es.map((e) => e.textContent))
   const pick = async (name) => {
@@ -130,10 +128,10 @@ describe('the one-time adds of Entropic and Modular, then Each digit, to an inst
     })
   })
 
-  it('an install with Custom and a fourth profile of its own gets Entropic and Modular added after them, to six, and no room is left for Each digit', async () => {
+  it('an install with Custom and a fourth profile of its own gets Entropic, Modular and Each digit added after them', async () => {
     const custom = { profiles: [{ name: 'Custom', groups: [group('3', ['2'])] }, ...OLD_TWO.profiles, { name: 'Four', groups: FOUR }], active: 0 }
     await open({ [PROFILES_STORAGE_KEY]: custom }, async (p, t) => {
-      assert.deepEqual(await t.names(), ['Custom', 'Low/5/High', 'Odd/Even', 'Four', 'Entropic', 'Modular'])
+      assert.deepEqual(await t.names(), ['Custom', 'Low/5/High', 'Odd/Even', 'Four', 'Entropic', 'Modular', 'Each digit'])
       assert.equal((await t.getState()).active, 0)
     })
   })
@@ -660,7 +658,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await touch(cdp, 'touchEnd', x, y)
   }
 
-  it('the dialog lists each profile with its colors and shown digits (three at most), a count and the selected radio, with no tag, and the pulldowns name the same profiles', async () => {
+  it('the dialog lists each profile with its colors and shown digits (three at most) and the selected radio, no count, with no tag, and the pulldowns name the same profiles', async () => {
     await openEditorOn(p)
     assert.deepEqual(await t.rowNames(), ['Odd/Even', 'Low/5/High', 'Four'])
     assert.equal(await t.selectedRow(), 0)
@@ -668,7 +666,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.equal(await p.locator(`${PROFILE_ROWS} button:not([data-act=delete])`).count(), 0)
     assert.deepEqual(await t.pulldownNames('cell-profile'), ['Odd/Even', 'Low/5/High', 'Four'])
     assert.deepEqual(await t.pulldownNames('digit-profile'), ['Same as cell', 'Odd/Even', 'Low/5/High', 'Four'])
-    assert.match(await heading(), /3 of 6/)
+    assert.doesNotMatch(await heading(), /\d+ of \d+/)
     assert.equal(await p.inputValue(NAME_FIELD), 'Odd/Even')
     assert.deepEqual(await p.$$eval(`${PROFILE_ROWS} [data-role=chip]`, (es) => es.map((e) => e.textContent)), ['5', '4', '1', '5', '9', '1', '3', '5'])
   })
@@ -814,7 +812,6 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.equal(await t.selectedRow(), 3)
     assert.equal(await t.cellProfile(), '1')
     assert.deepEqual(await t.pulldownNames('cell-profile'), ['Four', 'Odd/Even', 'Low/5/High', 'Odd/Even copy'])
-    assert.match(await heading(), /4 of 6/)
     assert.equal(await p.inputValue(NAME_FIELD), 'Odd/Even copy')
     assert.equal(await p.evaluate(() => document.activeElement.getAttribute('data-role')), 'profile-name')
     // A copy of Odd/Even: its shown digits are 5 and 4.
@@ -844,7 +841,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.deepEqual(await t.names(), ['Four', 'Odd/Even', 'Low/5/High'])
   })
 
-  it('+ New profile is disabled at six profiles', async () => {
+  it('+ New profile adds past five profiles', async () => {
     await openEditorOn(p)
     assert.equal(await count(), 3)
     for (const name of ['Mine', 'Second', 'Third']) {
@@ -852,8 +849,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
       await typeName(name)
     }
     assert.equal(await count(), 6)
-    assert.match(await heading(), /6 of 6/)
-    assert.equal(await p.locator(`${EDITOR} button[data-act=new-profile]`).isDisabled(), true)
+    assert.equal(await p.locator(`${EDITOR} button[data-act=new-profile]`).isDisabled(), false)
   })
 
   it('Save keeps the six profiles with their new names, the new ones last, and a reload keeps them', async () => {

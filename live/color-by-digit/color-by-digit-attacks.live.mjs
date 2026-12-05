@@ -4,14 +4,14 @@ import assert from 'node:assert/strict'
 import { captureConsoleErrors, restartPuzzle } from '../page.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
 import { settle } from '../settle.mjs'
-import { ARROW, buttonPoint, coloredCountOn, deleteProfileRow, dragProfileRow, EDITOR, group, labelOn, MENU, ODD_EVEN, openSession, paintedKeys, PROFILE_ROWS, PROFILES_KEY, MODE_KEY, pressTo, ROW_CORNER, PLANTED_PROFILES, typeProfileName, wrongCountOn, reloadSession, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { ARROW, buttonPoint, coloredCountOn, deleteProfileRow, dragProfileRowToEnd, EDITOR, group, labelOn, MENU, ODD_EVEN, openSession, paintedKeys, PROFILE_ROWS, PROFILES_KEY, MODE_KEY, pressTo, ROW_CORNER, PLANTED_PROFILES, typeProfileName, wrongCountOn, reloadSession, openEditorOn } from './color-by-digit-fixtures.mjs'
 import { enter, undoDepth } from '../board.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
 
 const NEW_PROFILE = `${EDITOR} button[data-act=new-profile]`
-const MAX_PROFILES = 6
+const MAX_PROFILES = 20
 const MAX_NAME_LENGTH = 24
 // Row 9 of the puzzle; no row has more empty cells.
 const ROW = 8
@@ -157,7 +157,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
     assert.deepEqual(after.profiles.map((x) => [x.name, x.groups]), [['Low/5/High', lowFiveHigh]])
   })
 
-  it('attack 46: in the editor add, rename, copy, move and delete profiles up to six', async () => {
+  it('attack 46: in the editor add, rename, copy, move and delete profiles up to twenty', async () => {
     await openEditorOn(p)
     assert.deepEqual(await rowNames(), ['Odd/Even', 'Low/5/High'])
     await p.click(`${PROFILE_ROWS}:nth-child(1)`, ROW_CORNER)
@@ -177,14 +177,14 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
     const copyName = (await rowNames())[2]
     assert.ok(copyName.length <= MAX_NAME_LENGTH, `the copy's name is within the limit: ${copyName.length} characters`)
     while ((await rowNames()).length < MAX_PROFILES) await p.click(NEW_PROFILE)
-    assert.match(await editor().innerText(), new RegExp(`${MAX_PROFILES} of ${MAX_PROFILES}`))
-    assert.equal(await p.locator(NEW_PROFILE).isDisabled(), true, '+ New profile is off at six')
+    assert.match(await editor().innerText(), new RegExp(`${MAX_PROFILES} profiles is the most`))
+    assert.equal(await p.locator(NEW_PROFILE).isDisabled(), true, '+ New profile is off at twenty')
     // Move: the last row up to the first, then the first down to the end.
     const names = await rowNames()
     const last = MAX_PROFILES - 1
-    await dragProfileRow(p, last, 0)
+    await dragProfileRowToEnd(p, last, 'top')
     assert.deepEqual(await settle(rowNames, [names[last], ...names.slice(0, last)]), [names[last], ...names.slice(0, last)], 'the last row moved to the top')
-    await dragProfileRow(p, 0, last)
+    await dragProfileRowToEnd(p, 0, 'bottom')
     assert.deepEqual(await settle(rowNames, names), names, 'and back to the end')
     await closeEditor('Save')
     assert.deepEqual((await getState()).profiles.map((x) => x.name), names)

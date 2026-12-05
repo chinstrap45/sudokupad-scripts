@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.55
+// @version      0.27.56
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.55'
+  const VERSION = '0.27.56'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -32,7 +32,7 @@
   // Profiles saved before the Digit tick may hold `useDigitColors: false`, the Digit pulldown's None: read when no mode is saved, to choose the starting
   // mode and to put the digit profile back on Same as cell, and in a pasted text without the ticks.
   const PROFILES_KEY = 'ColorByDigit_profiles'
-  const MAX_PROFILES = 6
+  const MAX_PROFILES = 20
   const MAX_NAME_LENGTH = 24
   const CUSTOM_NAME = 'Custom'
   const MODE_KEY = 'ColorByDigit_ticks'
@@ -3011,6 +3011,12 @@
   const ACTIVE_INK = '#5b2a9a'
   const HOVER_FILL = '#f6f3f9'
   const NAME_PAD = 6
+  const ROW_PX = 30
+  const ROW_GAP_PX = 2
+  // The dialog's list is as tall as this many rows and scrolls past them, so the dialog does not grow with the profiles.
+  const LIST_ROWS = 6
+  // The room a row's focus ring takes around it, which a list that scrolls would otherwise cut off.
+  const RING_PX = 4
   const FULL_NOTE = `${MAX_PROFILES} profiles is the most. Delete one to add another.`
   /**
    * @param {ProfileState} state
@@ -3029,8 +3035,8 @@
     }).join('')
     const full = state.profiles.length >= MAX_PROFILES
     const move = (way, step, atEnd) => `<button type="button" class="${CLASS_PREFIX}text-button" data-act="move" data-step="${step}"${atEnd ? ' disabled' : ''}>Move ${way}</button>`
-    return heading('Profiles', `<span class="${CLASS_PREFIX}count">${state.profiles.length} of ${MAX_PROFILES}</span>`) +
-      `<div role="radiogroup" aria-label="Profile to edit">${rows}</div>` +
+    return heading('Profiles') +
+      `<div class="${CLASS_PREFIX}list" data-role="profile-list" role="radiogroup" aria-label="Profile to edit">${rows}</div>` +
       `<div class="${CLASS_PREFIX}list-buttons"><button type="button" class="${CLASS_PREFIX}text-button" data-act="new-profile"${full ? ` disabled title="${FULL_NOTE}"` : ''}>+ New profile</button>` +
       `<span>${move('up', -1, selected === 0)}${move('down', 1, selected === state.profiles.length - 1)}</span></div>` +
       (full ? `<div class="${CLASS_PREFIX}note" data-role="full-note">${FULL_NOTE}</div>` : '')
@@ -3042,6 +3048,10 @@
   // and a longer name is cut with an ellipsis, so no name changes the menu's width.
   const MENU_NAME_EM = 10
   const DOT_RING = '#cfc7da'
+  // The menu box's own padding and its margin from the window's edges (lib/arrow-menu.js), above and below together.
+  const MENU_CHROME_PX = 20
+  // The room a menu row's focus ring takes around it, which the rows' scroll area would otherwise cut off.
+  const MENU_RING_PX = 3
   const chipColumn = (groups, colorOf) =>
     `<span data-role="chip-column" style="display:flex;flex:none;width:${CHIP_COLUMN_PX}px">${renderChips(cellChips(groups), colorOf, { size: CHIP_PX })}</span>`
   // The column also shrinks in a narrow window, so the dots stay on screen.
@@ -3085,9 +3095,23 @@
       return `<div data-role="menu-row" data-act="pick" data-target="cells" data-index="${i}" aria-checked="${active}" style="${MENU_ROW};cursor:pointer` +
         `${active ? `;background:${ACTIVE_FILL};color:${ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio" tabindex="0">${cells}</div>`
     }).join('')
-    return `${head}${rows}` +
-      '<div style="height:1px;background:#ece8f2;margin:4px"></div>' +
-      '<div role="menuitem" tabindex="0" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div>'
+    // In a window too short for the menu the profile rows alone scroll, so the ticks above them and Edit profiles… below stay in view.
+    return `<div style="display:flex;flex-direction:column;max-height:calc(100vh - ${MENU_CHROME_PX}px)">${head}` +
+      `<div data-role="menu-rows" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` +
+      '<div data-role="menu-foot"><div style="height:1px;background:#ece8f2;margin:4px"></div>' +
+      '<div role="menuitem" tabindex="0" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div></div></div>'
+  }
+
+  // A redraw of the open menu (a tick, a pick of a dot) keeps its rows scrolled where they were. A scrollbar that takes width narrows the rows,
+  // so the ticks' row gives up the same, and the column heads stay over their dots.
+  /** @param {HTMLElement} element */
+  function drawMenu (element, html) {
+    const scrolled = element.querySelector('[data-role="menu-rows"]')?.scrollTop ?? 0
+    element.innerHTML = html
+    const rows = /** @type {HTMLElement} */ (element.querySelector('[data-role="menu-rows"]'))
+    rows.scrollTop = scrolled
+    const scrollbar = rows.offsetWidth - rows.clientWidth
+    if (scrollbar > 0) /** @type {HTMLElement} */ (element.querySelector('[data-role="tick-row"]')).style.marginRight = `${scrollbar}px`
   }
 
   const optionHtml = (value, label, selected, index) =>
@@ -3153,7 +3177,6 @@
 
   const STYLE_CSS = [
     [`${EDITOR} .${CLASS_PREFIX}heading`, 'display: flex; align-items: center; justify-content: space-between; font-weight: 600; margin: 0 0 6px; height: 34px'],
-    [`${EDITOR} .${CLASS_PREFIX}count`, 'font-weight: 400; font-size: .8rem; color: #666'],
     [DIALOG, `width: ${DIALOG_WIDTH}px; max-width: calc(100vw - 16px); box-sizing: border-box`],
     [`${EDITOR} .${CLASS_PREFIX}divider`, `border-top: 1px solid ${DIALOG_RULE}; margin: 12px 0 0; padding-top: 10px`],
     [`${EDITOR} .${CLASS_PREFIX}note`, 'margin: 6px 0'],
@@ -3170,8 +3193,8 @@
     [`${EDITOR} [data-act="digit"]`, `box-sizing: border-box; display: block; width: ${KEY_SIZE}; height: ${KEY_SIZE}; margin: 0; padding: 0; border-radius: 0; border: 1px solid #000; background: #fff; color: #999; font-size: 1rem; font-weight: 700; cursor: pointer`],
     [`${EDITOR} [data-act="digit"]:not([data-key=""])`, `color: ${ENTERED_DIGIT_BLUE}`],
     [`${EDITOR} .${CLASS_PREFIX}unset`, 'border-style: dashed'],
-    [`${EDITOR} [role="radiogroup"]`, 'display: flex; flex-direction: column; gap: 2px'],
-    [`${EDITOR} .${CLASS_PREFIX}profile`, 'cursor: pointer; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px; border-radius: 6px'],
+    [`${EDITOR} .${CLASS_PREFIX}list`, `display: flex; flex-direction: column; gap: ${ROW_GAP_PX}px; overflow-y: auto; overscroll-behavior: contain; max-height: ${LIST_ROWS * ROW_PX + (LIST_ROWS - 1) * ROW_GAP_PX + 2 * RING_PX}px; padding: ${RING_PX}px; margin: -${RING_PX}px`],
+    [`${EDITOR} .${CLASS_PREFIX}profile`, `cursor: pointer; display: flex; flex: none; align-items: center; gap: 6px; height: ${ROW_PX}px; padding: 0 4px; border-radius: 6px`],
     [`${EDITOR} .${CLASS_PREFIX}profile:hover`, `background: ${HOVER_FILL}`],
     [`${EDITOR} .${CLASS_PREFIX}profile[aria-checked="true"]`, `background: ${ACTIVE_FILL}`],
     // Hidden, not removed, so every row keeps its layout.
@@ -3320,6 +3343,14 @@
   const DRAGGING_CLASS = `${CLASS_PREFIX}dragging`
   // A slot that is no button is an empty cell of the layout.
   const PAINT_GRIDS = `[data-role="paint"], .${CLASS_PREFIX}swatches`
+  const PROFILE_LIST = '[data-role="profile-list"]'
+  const EDGE_SCROLL_ZONE_PX = 10
+  const EDGE_SCROLL_PX = 6
+  // How far a list of `rect` scrolls in one frame of a drag whose pointer is at `y`.
+  const edgeScroll = (y, rect) => {
+    if (y < rect.top + EDGE_SCROLL_ZONE_PX) return -EDGE_SCROLL_PX
+    return y > rect.bottom - EDGE_SCROLL_ZONE_PX ? EDGE_SCROLL_PX : 0
+  }
   const FOCUSABLE_SLOT = 'button'
   // The pressed look is a class, set on pointerdown: the button's `mousedown` is cancelled, and an engine may then drop `:active`.
   const BUTTON_CSS = [
@@ -3900,7 +3931,7 @@
         redraw()
         writeStyle(STYLE_ID, STYLE_CSS)
       },
-      draw: (element) => { element.innerHTML = renderMenu(loadState(), paletteKeyColor, mode) },
+      draw: (element) => drawMenu(element, renderMenu(loadState(), paletteKeyColor, mode)),
       act (row) {
         if (row.dataset.act === 'edit') {
           closeMenu()
@@ -3962,7 +3993,7 @@
           saveDialog(app, savedState, values[PROFILES_KEY] ?? savedState, values[MODE_KEY] ?? mode)
           savedState = loadState()
           edit({ type: 'paste', ...(PROFILES_KEY in values ? { state: savedState } : {}), ...(MODE_KEY in values ? { mode: values[MODE_KEY] } : {}) })
-          draw()
+          drawAtSelected()
         }
       },
       restore: () => restoreDefaults()
@@ -3978,13 +4009,27 @@
         return
       }
       edit({ type: 'restore' })
-      draw()
+      drawAtSelected()
     }
     const setStop = (grid, stop) => grid.querySelectorAll('button').forEach((button) => { button.tabIndex = button === stop ? 0 : -1 })
     const draw = () => {
       const { state, mode: draftMode, selected, pages, page, brush } = draft
+      const scrolled = box.querySelector(PROFILE_LIST)?.scrollTop ?? 0
       box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state, draftMode), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' })
+      box.querySelector(PROFILE_LIST).scrollTop = scrolled
       box.querySelectorAll(PAINT_GRIDS).forEach((grid) => setStop(grid, grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')))
+    }
+    // Scrolls the profile list alone, as far as it takes to show a row whole: `scrollIntoView` would move the dialog and the page with it.
+    const revealRow = (index) => {
+      const list = box.querySelector(PROFILE_LIST)
+      const outer = list.getBoundingClientRect()
+      const row = box.querySelectorAll('[data-role="profile-row"]')[index].getBoundingClientRect()
+      list.scrollTop += Math.min(0, row.top - outer.top - RING_PX) + Math.max(0, row.bottom - outer.bottom + RING_PX)
+    }
+    // A draw that may have moved the selection: its row is shown.
+    const drawAtSelected = () => {
+      draw()
+      revealRow(draft.selected)
     }
     box.addEventListener('focusin', editor.bind((event) => {
       const grid = event.target.closest(PAINT_GRIDS)
@@ -4000,7 +4045,7 @@
       edit({ type: 'paint', digit })
       if (draft.state.profiles[draft.selected].groups !== groups) draw()
     }
-    draw()
+    drawAtSelected()
     // Typing renames the draft, its row and the pulldowns' options in place, so the name field keeps the focus.
     box.addEventListener('input', editor.bind((event) => {
       if (!event.target.matches('[data-role="profile-name"]')) return
@@ -4057,31 +4102,55 @@
       if (!handle || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
       event.preventDefault()
       const from = Number(handle.dataset.index)
+      const list = /** @type {HTMLElement} */ (box.querySelector(PROFILE_LIST))
       const rows = /** @type {HTMLElement[]} */ ([...box.querySelectorAll('[data-role="profile-row"]')])
+      // The rows' middles as they stood at the press, with the list scrolled as it was then.
       const mids = rows.map((row) => { const r = row.getBoundingClientRect(); return r.top + r.height / 2 })
+      const startScroll = list.scrollTop
       let to = from
+      let pointerY = event.clientY
+      let frame = null
       const step = rows.length > 1 ? mids[1] - mids[0] : 0
       Object.assign(rows[from].style, { opacity: '0.5', transition: 'none', position: 'relative', zIndex: '1' })
       box.classList.add(DRAGGING_CLASS)
       handle.setPointerCapture(event.pointerId)
+      const follow = editor.bind(() => {
+        const moved = pointerY - event.clientY + list.scrollTop - startScroll
+        to = dropIndex(mids, from, event.clientY + moved)
+        // The dragged row stays between the first place and the last: past them it would stretch the list's scroll area, which would then scroll on without end.
+        const held = Math.min(Math.max(moved, mids[0] - mids[from]), mids[mids.length - 1] - mids[from])
+        rows.forEach((row, i) => {
+          const shift = i === from ? held : asideOf(from, to, step, i)
+          row.style.transform = shift ? `translateY(${shift}px)` : ''
+        })
+      })
+      // The list scrolls under a pointer held at or past its top or bottom, so a row can be dragged to a place that is out of view.
+      const scrollAtEdge = editor.bind(() => {
+        if (!list.isConnected) return
+        list.scrollTop += edgeScroll(pointerY, list.getBoundingClientRect())
+        frame = window.requestAnimationFrame(scrollAtEdge)
+      })
+      // The edge scroll and the wheel both move the rows under a still pointer.
+      list.addEventListener('scroll', follow)
       trackPointer(handle, {
         move: editor.bind((e) => {
-          to = dropIndex(mids, from, e.clientY)
-          rows.forEach((row, i) => {
-            const shift = i === from ? e.clientY - event.clientY : asideOf(from, to, step, i)
-            row.style.transform = shift ? `translateY(${shift}px)` : ''
-          })
+          pointerY = e.clientY
+          follow()
+          frame ??= window.requestAnimationFrame(scrollAtEdge)
         }),
         end: editor.bind((e) => {
+          window.cancelAnimationFrame(frame)
           box.classList.remove(DRAGGING_CLASS)
-          if (e.type === 'pointerup') edit({ type: 'move', from, to })
+          const dropped = e.type === 'pointerup'
+          if (dropped) edit({ type: 'move', from, to })
           draw()
+          revealRow(dropped ? to : from)
         })
       })
     }))
     const selectRow = (index, refocus) => {
       edit({ type: 'select', index })
-      draw()
+      drawAtSelected()
       if (refocus) /** @type {HTMLElement} */ (box.querySelector(`[data-act="select"][data-index="${index}"]`)).focus()
     }
     const focusDigitKey = (digit) => /** @type {HTMLElement | null} */ (box.querySelector(`[data-act="digit"][data-digit="${digit}"]`))?.focus()
@@ -4139,13 +4208,14 @@
       if (act === 'restore-keep' || act === 'restore-go') {
         confirming = false
         if (act === 'restore-go') edit({ type: 'restore' })
-        draw()
+        if (act === 'restore-go') drawAtSelected()
+        else draw()
         ;/** @type {HTMLElement} */ (box.closest('.dialog').querySelector('[data-role="restore"]')).focus()
         return
       }
       if (act === 'new-profile') {
         if (!edit({ type: 'new-profile' })) return
-        draw()
+        drawAtSelected()
         const nameBox = /** @type {HTMLInputElement} */ (box.querySelector('[data-role="profile-name"]'))
         nameBox.focus()
         nameBox.select()
@@ -4161,7 +4231,8 @@
         // A mouse or touch press has already painted on pointerdown; only a keyboard click, which has no pointer, lands here.
         edit({ type: 'key-paint', digit: el.dataset.digit })
       }
-      draw()
+      if (act === 'move') drawAtSelected()
+      else draw()
       // The redraw replaced the button; a keyboard user keeps the focus on its successor.
       if (event.detail !== 0) return
       if (act === 'digit') focusDigitKey(el.dataset.digit)
