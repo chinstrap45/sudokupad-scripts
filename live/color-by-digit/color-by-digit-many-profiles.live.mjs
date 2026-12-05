@@ -95,7 +95,10 @@ describe('the dialog with more profiles than its list shows', { concurrency: fal
   it('a drag held below the list scrolls it, and drops the first row in the last place, in view', async () => {
     await openEditorOn(p)
     await setListTop(p, 0)
-    await dragProfileRowToEnd(p, 0, 'bottom')
+    const { full } = await listOn(p)
+    await dragProfileRowToEnd(p, 0, 'bottom', { release: false })
+    assert.equal((await listOn(p)).full, full, 'the held row adds nothing to scroll to')
+    await p.mouse.up()
     const moved = [...names(MOST - 1).slice(1), 'P0']
     assert.deepEqual(await settle(t.rowNames, moved), moved)
     assert.equal(await rowShown(p, MOST - 2), true)
@@ -171,6 +174,23 @@ for (const [kind, digitActive] of [['one pick a row', undefined], ['a Cell and a
       await p.click(menuTick('digit'))
       assert.deepEqual(await menuOn(p), { menu: true, menuScrolls: false, ticks: true, edit: true, top: 100, rowsScroll: true })
     })
+
+    if (digitActive !== undefined) {
+      // Headless Chromium hides scrollbars, so a border stands in for one: it too takes its width off the rows.
+      it('with a scrollbar that takes width, the column heads stay over their dots', async () => {
+        await p.keyboard.press('Escape')
+        await p.addStyleTag({ content: `${MENU} [data-role=menu-rows] { border-right: 15px solid transparent !important }` })
+        await openMenuOn(p)
+        const off = await p.locator(MENU).evaluate((menu) => {
+          const middle = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2 }
+          const rows = /** @type {HTMLElement} */ (menu.querySelector('[data-role="menu-rows"]'))
+          const dots = [...rows.querySelector('[data-role="menu-row"]').querySelectorAll('[data-role="dot-column"]')]
+          return { scrollbar: rows.offsetWidth - rows.clientWidth, apart: [...menu.querySelectorAll('[data-role="column-head"]')].map((head, i) => Math.abs(middle(head) - middle(dots[i]))) }
+        })
+        assert.equal(off.scrollbar, 15)
+        assert.ok(off.apart.every((px) => px < 1), JSON.stringify(off.apart))
+      })
+    }
 
     it('the last profile is picked from the scrolled rows', async () => {
       const last = p.locator(digitActive === undefined ? `${MENU} [data-role=menu-row]` : `${MENU} [data-target=cells]`).nth(MOST - 1)
