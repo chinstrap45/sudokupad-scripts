@@ -6,8 +6,8 @@
 The full reference. What a solver sees is in the README's script notes; this page adds how it does it. What every script shares,
 the guard and its notice bar, is in [What every script shares](shared.md).
 
-Adjustable Grid Labels draws a number beside every row and column of the grid, on all four sides, in a group of its own in the
-board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its button in SudokuPad's
+Adjustable Grid Labels draws a number beside every row and column of the grid, on the top and the left or on all four sides, in a
+group of its own in the board SVG. It never changes SudokuPad's own labels or their setting; it hides them while its labels show. Its button in SudokuPad's
 bottom row turns the labels on and off, and its corner arrow opens a menu that picks the sides and moves label 1 to a cell of the
 solver's choice, and whose Look section sets the size (the dialog's Font size) and the color (see "The button and its menu" and "The pick"). Its settings dialog holds the rest of how the labels look, the selection highlight and the corner name.
 
@@ -53,14 +53,14 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   further of the drawing's reach past the grid on the left and on the right, top and bottom likewise, whichever sides are switched
   on (Chris, 2026-12-03). A pair where neither side is drawn past keeps its place, and so does a puzzle with nothing drawn outside
   the grid. There is no limit on how far a side moves.
-- **Look**: the labels' default look is Penpa's (`.ui-grid-coordinate`): bold, tabular numerals, and a size of 19px against its default
-  38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`. The Font size setting is a percent of that. The
-  numbers are `fill: currentColor`, the board's text color, until a color is chosen. On a normal page the bands are `#e4e1d8`, Penpa's light
-  gutter (`.ui-coordinates-on`, at penpa-edit 9a565b8e). A band runs on past the grid's end into the corner it shares with a
+- **Look**: the Font size setting is a percent of Penpa's coordinate size (`.ui-grid-coordinate`): 19px against its default
+  38px cell, half a cell, which is 32 units on SudokuPad's cell of 64 and so `2rem`; the numerals are tabular. A new install is quiet (#1519, Chris,
+  2026-12-05): the top and the left only, 60%, not bold, the numbers `#8a8a8a`, and bands in the page's own white, so there is no band to see. An
+  install from before keeps Penpa's look (see "Settings"). A band runs on past the grid's end into the corner it shares with a
   neighbouring side that is on, out to that
   side's outer edge, so the bands join into one piece with no white corner. With 2 sides, each band also runs on past the grid's far end to the edge of the board's box, so no white is left at the right of the top band or below the left band (docs/research/adjustable-grid-labels/box-and-bands.md).
   While **Dark Page** is on
-  (its `--dark-page-color` on the body is a color that takes light text) and the Frame under Dark Page setting is Dark (the default), the numbers are `#f3f4f6`, as on Penpa's dark desk, and
+  (its `--dark-page-color` on the body is a color that takes light text) and the Frame under Dark Page setting is Dark (the default), the numbers of an unchosen color are white (`#f3f4f6`, as on Penpa's dark desk), and
   the **frame** is drawn
   (see "The frame under Dark Page"). A chosen Color sets the numbers on either; the Band color setting sets every light band (a normal page's and a Light frame's), and the dark frame is always Dark Page's color. A change of Dark Page
   while the page is open
@@ -83,8 +83,8 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
   the extent the labels and bands already give the fit; with 2 sides its right or bottom edge can be the furthest thing there: it
   moves only when the top or left band does, and the fit that move asks for (below) takes the rect in too. A normal page has no frame.
   **A Light frame** (the Frame under Dark Page setting) draws no frame: no rect, no box background rule, so the box stays the light color Dark Page
-  leaves it, the bands take the Band color, the numbers are `#222222` (Dark Page's own dark text; the body's text is light there, so `currentColor` would not do)
-  unless a Color is chosen, and the selection highlight is its light form. A change of Dark Page or of this setting redraws.
+  leaves it, the bands take the Band color, the numbers are the default gray `#8a8a8a` unless a Color is chosen (an install that keeps the page's text color gets
+  `#222222`, Dark Page's own dark text, since the body's text is light there), and the selection highlight is its light form. A change of Dark Page or of this setting redraws.
 - **Selection highlight** (#1326): a square band sits behind the row and column numbers of every row and column that holds a selected
   cell, each once, on every side that is on: `rgba(17, 24, 39, .08)` on the light band, `rgba(255, 255, 255, .15)` on the dark frame
   (Dark Page, by the test the frame uses). A chosen **Highlight color** fills it opaque on every band, light or dark, and the numbers keep their color on it. It is the whole cell along the side (a column's width on the top and bottom, a row's height on
@@ -119,7 +119,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
 - **The board's size**: SudokuPad fits the board to what it draws, in steps of a quarter cell (16 units), as it makes room above
   for its own labels. With 4 sides at 100% the band is 50.5 units and the viewBox is `-64 -64 704 704` on a 9x9 (SudokuPad's own,
   with no labels, is
-  `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 20%, 100% or 120%, the smallest size the slider offers, the default and the largest
+  `-16 -16 608 608`), so the grid is about 15% smaller; no label is clipped at 20%, 100% or 120%, the smallest size the slider offers, Penpa's own and the largest
   (`live/adjustable-grid-labels/adjustable-grid-labels-reach.live.mjs`). With 2 sides there is no label and no room on the
   bottom or the right, and the two bands run on to the box's edge there. SudokuPad fits on its own resize, which follows every puzzle load. A redraw that changes the labels' extent
   (the band included) sends a
@@ -178,27 +178,27 @@ same saved keys. The saved settings are:
 | Setting | Key | Default | Values | Where |
 | --- | --- | --- | --- | --- |
 | Show labels | `AdjustableGridLabels_show` | on | on or off | the button |
-| Sides | `AdjustableGridLabels_sides` | 4 | 2 (top and left) or 4 | the menu |
-| Font size | `AdjustableGridLabels_fontSize` | 100 | 20 to 120, in steps of 5: a percent of Penpa's size, `2rem`; a size saved above 120 (the range was 50 to 200) loads as 120 | the menu and the dialog |
-| Color | `AdjustableGridLabels_color` | none: the page's text color | `#rrggbb` | the menu and the dialog |
-| Bold | `AdjustableGridLabels_bold` | on | on or off | the dialog |
+| Sides | `AdjustableGridLabels_sides` | 2 | 2 (top and left) or 4 | the menu |
+| Font size | `AdjustableGridLabels_fontSize` | 60 | 20 to 120, in steps of 5: a percent of Penpa's size, `2rem`; a size saved above 120 (the range was 50 to 200) loads as 120 | the menu and the dialog |
+| Color | `AdjustableGridLabels_color` | `quiet`: `#8a8a8a`, and white on Dark Page's dark frame | `quiet`, `#rrggbb`, or the empty string: the page's text color, the default before #1519 | the menu and the dialog |
+| Bold | `AdjustableGridLabels_bold` | off | on or off | the dialog |
 | Highlight selected rows and columns | `AdjustableGridLabels_highlight` | on | on or off: off draws no selection highlight and attaches none of its listeners. The key is the one Highlight on hover saved, so a saved choice carries over | the dialog |
 | Frame under Dark Page | `AdjustableGridLabels_frame` | Dark | `Dark` or `Light`: Light draws the normal page's look while Dark Page is on (see "The frame under Dark Page") | the dialog |
-| Band color | `AdjustableGridLabels_bandColor` | `#e4e1d8` (Penpa's gutter) | `#rrggbb`: colors the bands wherever they are light, a normal page and Dark Page with a Light frame; a Default button puts it back | the dialog |
+| Band color | `AdjustableGridLabels_bandColor` | `#ffffff`, the page's white (Penpa's gutter is `#e4e1d8`) | `#rrggbb`: colors the bands wherever they are light, a normal page and Dark Page with a Light frame; a Default button puts it back | the dialog |
 | Letters for the labels before 1 | `AdjustableGridLabels_letters` | off | on or off: on draws the labels before label 1 as letters when the ring is deeper than 0 (see "Where label 1 sits") | the dialog |
 | Highlight color | `AdjustableGridLabels_highlightColor` | none: the band's tint | `#rrggbb`: fills the selection highlight opaque on every band, light or dark; a Default button unsets it | the dialog |
 | Name selected cells in the top-left corner | `AdjustableGridLabels_nameSelected` | off | on or off: on writes the name of the highlighted cells in the corner where the top and left bands meet (see "Corner name"); it works with the highlight off | the dialog |
 
 - **Global**: one value for every puzzle, saved through SudokuPad's store in a `{ v, data }` envelope (ADR 0008). A value at its
-  default is saved as no key, and Copy settings writes each one by its key, defaults included (an unset Color as the empty string, which
-  Paste takes as unset). Copy, Paste and Restore defaults work on the saved keys, so they carry Show labels and the sides though the
+  default is saved as no key, and Copy settings writes each one by its key, defaults included (an unset Highlight color as the empty
+  string, which Paste takes as unset). Copy, Paste and Restore defaults work on the saved keys, so they carry Show labels and the sides though the
   dialog shows no field for them.
 - **Applied on Save**: the dialog edits a draft; Save writes it. The labels and the selection highlight follow the draft as it
   changes, whichever setting or Restore defaults changed it, and Cancel, Escape or any close that is not a Save draws the saved
   look again and saves nothing. Restore defaults puts the draft back to every default, the sides and Show labels included, for
   Save to keep. The button and the menu save at once instead.
-- **Color** is a color input; with none chosen it shows the page's text color and reads "page text color", and **Default color** unsets
-  a chosen one. A color input has no empty value, so that button is the one way back.
+- **Color** is a color input; with none chosen it shows the numbers' color and reads "default" (or "page text color" where an install from
+  before #1519 keeps that), and **Default color** puts the default back. A color input has no empty value, so that button is the one way back.
 - **Band color** and **Highlight color** are color inputs like Color, each with its own button (**Default**) that puts the setting back; an unset Highlight color's
   swatch shows the highlight as it is drawn, the tint mixed with what is under it (the Band color, or Dark Page's page color on the dark frame), and reads "band tint".
   Nothing is saved for it, and a color picked there fills the highlight opaque. **Frame under Dark Page** is a drop-down, there only while Dark Page is on the page
@@ -210,6 +210,11 @@ same saved keys. The saved settings are:
   reads as its
   default; the value is kept under `<key>_unreadable` and a console warning names it, as every script's settings do (ADR 0008). The other
   settings stand.
+- **An install from before the quiet look** (#1519): on the first run of that version, a browser that holds any earlier key of the script
+  (a setting, an `_unreadable` copy of one, an old side key, or the pick's or the range's index) has the earlier defaults saved for each of
+  these it never saved: 4 sides, 100%, the page's text color, bold and the band `#e4e1d8`. A browser with none is a new install, which
+  includes an older one where nothing was ever saved. The run is marked under `AdjustableGridLabels_quietDefaults`, so it happens once; a
+  write the browser refuses leaves the mark off and the next load tries again. Restore defaults gives the quiet look.
 - **Older copies**: before the choice, each side had a key of its own (`AdjustableGridLabels_top`, `_bottom`, `_left`, `_right`).
   At startup a copy that holds
   any of them is read once: all four on, or none saved (a side that is on is saved as no key), is 4 sides, and any other

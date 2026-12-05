@@ -8,7 +8,7 @@ import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.m
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
-import { closeClean, expectedLabels, FILE as GRID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, expectedLabels, FILE as GRID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
@@ -48,6 +48,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
   const open = async (data, /** @type {{ first?: string, patch?: Parameters<typeof installAll>[1], expectedSkips?: RegExp[], warned?: string[] }} */ { first = GRID, patch, expectedSkips, warned = [] } = {}) => {
     const seed = async (page) => {
       collectWarnings(page, warned, /^adjustable-grid-labels: /)
+      await plantEarlierInstall(page)
       await installAll(page, patch, { first })
     }
     ;({ context, p, errors } = await openPage(browser(), { expectedSkips, seed }))

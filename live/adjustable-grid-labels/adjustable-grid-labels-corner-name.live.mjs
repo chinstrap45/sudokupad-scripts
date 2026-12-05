@@ -6,7 +6,7 @@ import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
-import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, open, openMenu } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, open, openMenu, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const BAND = `#${GROUP_ID} rect.adjustable-grid-labels-band`
@@ -15,7 +15,7 @@ const browser = useBrowser()
 describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
   let context, p, errors
 
-  beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  beforeEach(async () => { ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall })) })
   afterEach(() => closeClean({ context, errors }))
 
   const box = () => p.locator(`${DIALOG} [data-setting="nameSelected"]`)

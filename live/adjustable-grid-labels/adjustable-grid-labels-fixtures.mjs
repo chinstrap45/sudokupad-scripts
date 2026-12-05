@@ -26,10 +26,19 @@ export const openMenu = async (p) => {
 
 export const FILE = 'adjustable-grid-labels.user.js'
 
+// A browser that already held an Adjustable Grid Labels key when this version first ran, so the script keeps the look it had before the quiet one (#1519):
+// all four sides at 100%, bold, in the page's text color, on Penpa's bands. A suite about drawing, picking or the highlight opens on it. A reload keeps
+// whatever the test saved since.
+/** @type {(p: Page) => Promise<unknown>} */
+export const plantEarlierInstall = (p) => p.addInitScript(() => {
+  if (window.localStorage.getItem('svencodes_AdjustableGridLabels_quietDefaults') !== null) return
+  window.localStorage.setItem('svencodes_AdjustableGridLabels_show', JSON.stringify({ v: 0, data: true }))
+})
+
 // Opens SudokuPad with the script injected and returns `{ context, p, errors }` once its labels are drawn and its button shows.
-/** @param {import('playwright').Browser} browser */
-export async function open (browser) {
-  const opened = await openWith(browser, [FILE])
+/** @param {import('playwright').Browser} browser @param {{ seed?: (p: Page) => Promise<unknown> }} [options] */
+export async function open (browser, options = {}) {
+  const opened = await openWith(browser, [FILE], options)
   await opened.p.locator(GRID_LABELS).first().waitFor({ state: 'attached' })
   await opened.p.locator(GRID_LABELS_BUTTON).waitFor({ state: 'visible' })
   return opened
@@ -46,10 +55,16 @@ export async function closeClean ({ context, errors }) {
 }
 
 // Opens SudokuPad with `code`, the script's text with a failure planted that makes it log `skip`. `oneSkip()` asserts one `skip` line among the script's warnings.
-/** @param {import('playwright').Browser} browser @param {string} code @param {RegExp} skip */
-export async function withPlant (browser, code, skip) {
+/** @param {import('playwright').Browser} browser @param {string} code @param {RegExp} skip @param {{ seed?: (p: Page) => Promise<unknown> }} [options] */
+export async function withPlant (browser, code, skip, { seed } = {}) {
   const warned = []
-  const opened = await openWith(browser, [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+  const opened = await openWith(browser, [{ code }], {
+    expectedSkips: [skip],
+    seed: async (page) => {
+      collectWarnings(page, warned, /^adjustable-grid-labels: /)
+      await seed?.(page)
+    }
+  })
   const oneSkip = async () => assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
   return { ...opened, oneSkip }
 }

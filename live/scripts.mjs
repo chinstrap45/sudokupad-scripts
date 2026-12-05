@@ -187,15 +187,15 @@ export const SCRIPTS = [
     file: 'adjustable-grid-labels.user.js',
     button: GRID_LABELS_BUTTON,
     style: GRID_LABELS_STYLE,
-    dialog: { owns: /^AdjustableGridLabels_/, editor: GRID_LABELS_DIALOG, key: 'AdjustableGridLabels_fontSize', saved: 110, enveloped: true, asDefault: 100, badKey: 'AdjustableGridLabels_sides', bad: 'yes' },
+    dialog: { owns: /^AdjustableGridLabels_/, editor: GRID_LABELS_DIALOG, key: 'AdjustableGridLabels_fontSize', saved: 110, enveloped: true, asDefault: 60, badKey: 'AdjustableGridLabels_sides', bad: 'yes' },
     ready: (p) => p.locator(GRID_LABELS).first().waitFor({ state: 'attached' }),
     control: (p) => settingsEntry(p, /^\s*Adjustable Grid Labels\s*$/),
-    // The recorded 9x9 is numbered 1 to 9 on each of the four sides, and SudokuPad's own labels, turned on, stay hidden.
+    // The recorded 9x9 is numbered 1 to 9 on the top and the left, a new install's sides, and SudokuPad's own labels, turned on, stay hidden.
     act: async (p) => {
       const nine = DIGITS.slice(0, 9).split('')
-      assert.equal(await settle(() => p.locator(GRID_LABELS).count(), 36), 36, 'nine labels on each of four sides')
+      assert.equal(await settle(() => p.locator(GRID_LABELS).count(), 18), 18, 'nine labels on each of two sides')
       const all = await p.locator(GRID_LABELS).allTextContents()
-      for (let side = 0; side < 4; side++) assert.deepEqual(all.slice(side * 9, side * 9 + 9), nine, `side ${side}`)
+      for (let side = 0; side < 2; side++) assert.deepEqual(all.slice(side * 9, side * 9 + 9), nine, `side ${side}`)
       await p.evaluate(() => Framework.setSetting('labelrowscols', true))
       await p.locator(`${SUDOKUPAD_LABELS} text`).first().waitFor({ state: 'attached' })
       assert.equal(await p.locator(SUDOKUPAD_LABELS).evaluate((g) => window.getComputedStyle(g).display), 'none', 'SudokuPad\'s labels are hidden')
