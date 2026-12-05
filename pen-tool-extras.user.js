@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.116
+// @version      1.32.117
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.116'
+  const VERSION = '1.32.117'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1095,7 +1095,7 @@
   const keyStart = (key) => key.slice(0, key.indexOf('_') + 1)
 
   // A reader returns the value to save, or undefined to refuse it. `upgrade` rewrites the parsed object first, for text copied by an older version.
-  // `from` names the other script a copy came from, when it holds none of the keys read.
+  // `from` names the other script a copy came from, when no pasted key starts as a key read does.
   /**
    * @param {string} text
    * @param {Record<string, Reader>} readers
@@ -1121,7 +1121,7 @@
     }
     const own = new Set(Object.keys(readers).map(keyStart))
     const starts = Object.keys(data).map(keyStart)
-    if (Object.keys(values).length > 0 || skipped > 0 || starts.some((start) => own.has(start))) return { values, skipped }
+    if (starts.some((start) => own.has(start))) return { values, skipped }
     const other = starts.find((start) => Object.hasOwn(COPY_OWNERS, start))
     return other ? { values, skipped, from: COPY_OWNERS[other] } : { values, skipped }
   }
@@ -1132,7 +1132,7 @@
    * @param {string} [from]
    */
   function pasteReport (applied, skipped, from) {
-    if (from) return `Nothing to paste: that copy is from ${from}.`
+    if (from) return `Nothing to paste: that copy is from ${from}. Paste it there.`
     if (applied === 0 && skipped === 0) return 'Nothing to paste: the text holds none of this script\'s settings.'
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }

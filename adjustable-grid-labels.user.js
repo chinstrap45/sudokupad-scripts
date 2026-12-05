@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.36
+// @version      0.8.37
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.36'
+  const VERSION = '0.8.37'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -1263,7 +1263,7 @@
   const keyStart = (key) => key.slice(0, key.indexOf('_') + 1)
 
   // A reader returns the value to save, or undefined to refuse it. `upgrade` rewrites the parsed object first, for text copied by an older version.
-  // `from` names the other script a copy came from, when it holds none of the keys read.
+  // `from` names the other script a copy came from, when no pasted key starts as a key read does.
   /**
    * @param {string} text
    * @param {Record<string, Reader>} readers
@@ -1289,7 +1289,7 @@
     }
     const own = new Set(Object.keys(readers).map(keyStart))
     const starts = Object.keys(data).map(keyStart)
-    if (Object.keys(values).length > 0 || skipped > 0 || starts.some((start) => own.has(start))) return { values, skipped }
+    if (starts.some((start) => own.has(start))) return { values, skipped }
     const other = starts.find((start) => Object.hasOwn(COPY_OWNERS, start))
     return other ? { values, skipped, from: COPY_OWNERS[other] } : { values, skipped }
   }
@@ -1300,7 +1300,7 @@
    * @param {string} [from]
    */
   function pasteReport (applied, skipped, from) {
-    if (from) return `Nothing to paste: that copy is from ${from}.`
+    if (from) return `Nothing to paste: that copy is from ${from}. Paste it there.`
     if (applied === 0 && skipped === 0) return 'Nothing to paste: the text holds none of this script\'s settings.'
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }
