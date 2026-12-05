@@ -300,6 +300,11 @@ const section = (file, heading) => {
 }
 const leadIn = li => (li.match(/^<strong>([^<]*)<\/strong>/) || [])[1]
 const leadIns = page => items(page).map(leadIn).filter(Boolean)
+const featureGrid = name => {
+  const grid = read(name).match(/<ul class="features">([\s\S]*?)<\/ul>/)
+  assert.ok(grid, `site/${name} has no <ul class="features">`)
+  return grid[1]
+}
 
 const altOf = img => (img.match(/alt="([^"]*)"/) || [])[1] || ''
 const imgs = html => [...html.matchAll(/<img\b[^>]*>/g)].map(m => m[0])
@@ -543,9 +548,8 @@ for (const { file, sections, features, leadIns: expectedLeadIns } of DETAIL_CONT
 
   test(`${file} lists what the script adds as a grid of short items, one per feature`, () => {
     assert.deepEqual(section(file, 'What it adds'), features)
-    const grid = read(file).match(/<ul class="features">([\s\S]*?)<\/ul>/)
-    assert.ok(grid, `site/${file} has no <ul class="features">`)
-    assert.deepEqual(leadIns(grid[1]), expectedLeadIns)
+    const grid = featureGrid(file)
+    assert.deepEqual(leadIns(grid), expectedLeadIns)
   })
 }
 
@@ -555,7 +559,7 @@ const CARD_WORDS = 40
 test(`every details page card is at most ${CARD_SENTENCES} sentences and ${CARD_WORDS} words under its lead-in`, () => {
   const long = []
   for (const page of PAGES.filter(name => read(name).includes('<ul class="features">'))) {
-    for (const li of items(read(page).match(/<ul class="features">([\s\S]*?)<\/ul>/)[1])) {
+    for (const li of items(featureGrid(page))) {
       const body = plain(li.replace(/^<strong>[^<]*<\/strong>/, ''))
       const sentences = body.split(/(?<=[.!?])\s+/).length
       const words = body.split(' ').length
@@ -609,9 +613,8 @@ const shared = ({ page, script, name, summary, homePicture }) => {
   })
 
   test(`${page} has no picture inside its feature grid`, () => {
-    const grid = read(page).match(/<ul class="features">([\s\S]*?)<\/ul>/)
-    assert.ok(grid, `site/${page} has no <ul class="features">`)
-    assert.deepEqual(imgs(grid[1]), [])
+    const grid = featureGrid(page)
+    assert.deepEqual(imgs(grid), [])
   })
 
   // A script in docs/research/ takes a picture when its header names the picture's file.

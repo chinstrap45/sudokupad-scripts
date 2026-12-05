@@ -121,8 +121,9 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - **Size**: the first slider, under the controls row, drawn as the wedge (thin to thick) of the shared panel (`lib/slider-row.js`, as
   Pen Tool Extras' Thickness). It runs over widths 1 to 16 in steps of 0.5 (text size = 2 x width + 8, default width 6, size 20)
   and sets the next text's size, saved under `TextAnywhere_width` as the width and kept as it is, off any fixed list of sizes.
-  The saved width is a 9x9's: a new note on a bigger grid, whose cells are smaller on screen, starts with the width scaled up by
-  the grid's longer side over 9 (and down on a smaller grid), to the nearest step, so a new note's size fits the grid.
+  The saved width is a 9x9's: on a bigger grid, whose cells are smaller on screen, a new note's text size (not its width) is the
+  saved one's times the grid's longer side over 9 (smaller on a smaller grid), taken back to the nearest width step within 1 to
+  16, so a new note's size fits the grid. A size set on a note is scaled back to a 9x9's, the same way, before it is saved.
 - It never changes a text already made, except the open note and the selected ones: while texts are selected it shows the first
   one's size and a move sets all of theirs. Any move, on the open note or on selected ones too, is also the next text's size, and
   merely selecting or opening a note changes nothing.
