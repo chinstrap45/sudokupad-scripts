@@ -964,7 +964,7 @@ describe('focusing the actions on a script (#724)', () => {
       assert.throws(() => drag('ul'), /no corner/)
     })
 
-    it('a font action presses f+ or f- one to three times', async () => {
+    it('a font action presses the large or the small A one to three times', async () => {
       const seen = new Set()
       for (const a of kindOf('rules font')) {
         const [, step, times] = calls((await runOn(a)).log, 'rulesFont')[0]
@@ -974,8 +974,8 @@ describe('focusing the actions on a script (#724)', () => {
       }
       assert.equal(seen.size, 6)
       const step = (arg) => String(scriptedList(puzzleByName('4x4'), [['rules font', arg]])[0])
-      assert.equal(step([1, 2]), 'press f+ on the rules box 2 times')
-      assert.equal(step([-1, 1]), 'press f- on the rules box 1 time')
+      assert.equal(step([1, 2]), 'press the large A on the rules box 2 times')
+      assert.equal(step([-1, 1]), 'press the small A on the rules box 1 time')
     })
 
     it('a wheel action turns the rules box by a signed number of pixels, up and down, and says so (#932)', async () => {
@@ -1434,10 +1434,10 @@ describe('a reload drawn after the settings actions (#936)', () => {
     assert.ok(afterOthers(drawn) < 0.15, `rate ${afterOthers(drawn)}`)
   })
 
-  it('without the option the lists are the ones origin/main drew (the digests were taken there)', () => {
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), 'e641203926b58e9f8d3bc412249597244753d7b8')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '8507756869c27e724cd1e8e8884b60b7db860397')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), 'e641203926b58e9f8d3bc412249597244753d7b8')
+  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514)', () => {
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), 'b870c90db0f87846e645e9c2e895fd72989d41aa')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '949ebba1eac9ea29d150df238712843f48b43320')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), 'b870c90db0f87846e645e9c2e895fd72989d41aa')
   })
 
   it('without the option a failure shrinks along the path it did on origin/main, so a printed path still replays', () => {

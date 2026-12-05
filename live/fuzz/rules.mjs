@@ -108,7 +108,7 @@ const reloadView = (page, ignorePenColors) => {
   return colorsCells(mode) ? base : { ...base, cells: shown.cells, colours: cells.map((cell) => cell.colours) }
 }
 
-// A positive font offset (f+) is a font the player asked for, which the script grows past what the widest pane holds (`fitRulesPane`'s test, "then only the font grows"), so it may scroll.
+// A positive font offset (the large A) is a font the player asked for, which the script grows past what the widest pane holds (`fitRulesPane`'s test, "then only the font grows"), so it may scroll.
 /** @param {{ scrollHeight: number, clientHeight: number, fontPx: number, ownFontPx: number, fontOffsetPx: number }} pane */
 export function rulesPaneFits (pane) {
   return pane.scrollHeight - pane.clientHeight <= SCROLL_TOLERANCE_PX || pane.fontPx <= pane.ownFontPx * MIN_FONT_RATIO + FONT_TOLERANCE_PX || pane.fontOffsetPx > 0

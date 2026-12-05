@@ -198,7 +198,7 @@ test('fitRulesPane: with room below the pane\'s own max-height the pane takes it
   assert.equal(rules.scrollHeight <= rules.clientHeight, true, 'shown whole')
 })
 
-test('fitRulesPane: f+ widens the pane when the bigger font would scroll, up to the max auto width, then only the font grows', () => {
+test('fitRulesPane: the large A widens the pane when the bigger font would scroll, up to the max auto width, then only the font grows', () => {
   const free = fakePane(140)
   free.fit({ fontOffsetPx: 1 })
   const bigger = parseFloat(free.rules.style.fontSize)
@@ -210,11 +210,11 @@ test('fitRulesPane: f+ widens the pane when the bigger font would scroll, up to 
   assert.equal(capped.rules.style.fontSize, `${bigger}px`, 'the font grows as it does without a cap')
   const atNatural = fakePane(140)
   atNatural.fit({ fontOffsetPx: 1, limits: { maxWidth: 480, maxHeight: null } })
-  assert.equal(atNatural.rules.style.width, '', 'a max at SudokuPad\'s width: f+ is as it was')
+  assert.equal(atNatural.rules.style.width, '', 'a max at SudokuPad\'s width: the large A is as it was')
   assert.equal(atNatural.rules.style.fontSize, `${bigger}px`)
 })
 
-test('fitRulesPane: f- leaves the width where the fit put it', () => {
+test('fitRulesPane: the small A leaves the width where the fit put it', () => {
   const { rules, fit } = fakePane(800)
   fit()
   const width = rules.style.width
@@ -346,7 +346,7 @@ test('fitRulesPane: rules that scroll even when widened and shrunk end at 70% of
   assert.equal(rules.style.fontSize, `${FLOOR_17_6}px`)
 })
 
-test('fitRulesPane: returns the font offset that took effect, which f- cannot take under 70% of SudokuPad\'s font', () => {
+test('fitRulesPane: returns the font offset that took effect, which the small A cannot take under 70% of SudokuPad\'s font', () => {
   const { rules, fit } = fakePane(8000)
   const { fontOffsetPx } = fit({ fontOffsetPx: -5 })
   assert.equal(rules.style.fontSize, `${FLOOR_17_6}px`)
@@ -758,7 +758,7 @@ test('saveSizing: a sizing already saved as it is, or a default with no key, wri
 })
 
 test('saveSizing and loadSizing: a font offset stopped at the floor or cap, a fraction of a px, survives a reload', () => {
-  // Rules that fit at 12 px and below, at SudokuPad's 16 px, at any width: the floor is 11.2, so one f- from 12 takes 0.8 px.
+  // Rules that fit at 12 px and below, at SudokuPad's 16 px, at any width: the floor is 11.2, so one small-A press from 12 takes 0.8 px.
   const fit = autoPaneFit({ natural: 300, widthLimit: 300, ownPx: 16, fontOffsetPx: -1, fits: (w, f) => f <= 12 })
   assert.equal(Number.isInteger(fit.fontOffsetPx), false, `offset ${fit.fontOffsetPx}`)
   const store = fakeStore()
