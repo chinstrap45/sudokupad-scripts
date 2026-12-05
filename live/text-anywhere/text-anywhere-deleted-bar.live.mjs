@@ -232,6 +232,9 @@ describe('Text Anywhere\'s bar after a delete', { concurrency: false }, () => {
     await rightClick(TWO)
     await park()
     await p.locator(UNDO).focus()
+    // The pointer coming and going leaves the focused bar where it is.
+    await p.hover(`${BAR} span`)
+    await park()
     await p.waitForTimeout(DELETED_BAR_MS + PAST_MS)
     assert.equal(await barShown(), true)
     await p.keyboard.press('Tab')
