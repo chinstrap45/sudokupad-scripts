@@ -3224,7 +3224,6 @@
     window.addEventListener('keydown', onKey, true)
     endPick = finish
     resized.observe(Framework.app.svgRenderer.getElem())
-    resized.observe(document.documentElement)
   }
 
   const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
