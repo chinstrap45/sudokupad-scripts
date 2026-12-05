@@ -1706,11 +1706,13 @@
 
   // An entered digit's text element carries no digit attribute, so the script adds this one.
   const DIGIT_ATTR = 'data-color-by-digit'
-  // In Both, on the digits and marks of a cell holding a cell-profile color: that group's place in the profile (a palette key may hold a quote).
+  // In Both, on the digits and marks of a cell holding a cell-profile color: that group's place in the profile (a palette key may hold a quote),
+  // the first in profile order on a cell painted by hand with two.
   const ON_ATTR = 'data-color-by-digit-on'
   // WCAG's ratio for small text.
   const BOARD_CONTRAST = 4.5
   const SHADE_STEPS = 200
+  const VALUE_SELECTOR = '#cell-values .cell-value'
   // Corner marks are `text`; centre marks are `tspan` inside one `text`.
   const MARK_SELECTORS = ['#cell-pencilmarks .cell-pencilmark', '#cell-candidates tspan']
 
@@ -1724,7 +1726,8 @@
   const overWhite = (rgb, opacity) => rgb.map((c) => opacity * c + (1 - opacity) * 255)
 
   // `shade` darkened in its own hue until it reads on a cell of the color `under`. Under a color too dark for black to read, it is lightened
-  // instead: one of black and white always reaches the ratio.
+  // instead: one of black and white always reaches the ratio. `chipInk` instead mixes toward black in RGB at a chip's lower 3:1: it also moves
+  // SudokuPad's own blue on a chip, which the board leaves alone, so only this one has to keep a shade's hue.
   /**
    * @param {string} shade
    * @param {Rgb} under
@@ -3414,7 +3417,7 @@
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
   const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, shadeOnCell, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, ON_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, shadeOnCell, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -3567,7 +3570,7 @@
   const SVG_NS = 'http://www.w3.org/2000/svg'
 
   function stampEnteredDigits () {
-    document.querySelectorAll('#cell-values .cell-value').forEach((el) => {
+    document.querySelectorAll(VALUE_SELECTOR).forEach((el) => {
       const digit = digitOfText(el.textContent)
       if (digit === null) el.removeAttribute(DIGIT_ATTR)
       else if (el.getAttribute(DIGIT_ATTR) !== digit) el.setAttribute(DIGIT_ATTR, digit)
@@ -3657,11 +3660,10 @@
     ;[...group.children].filter((circle) => !wanted.has(circle)).forEach((circle) => circle.remove())
   }
 
-  /** The elements of `cell`'s entered digit, corner marks and centre marks. */
-  const digitElements = (cell) => Object.entries(cell.childElems).flatMap(([name, element]) => {
-    if (name === 'cell-candidate') return [...element.querySelectorAll('tspan')]
-    return name === 'cell-value' || name.startsWith('cell-pencilmark') ? [element] : []
-  })
+  /** The elements of `cell`'s entered digit, corner marks and centre marks, which sit among its `childElems` or, as `tspan`s, inside one. */
+  const digitElements = (cell) => Object.values(cell.childElems)
+    .flatMap((element) => [element, ...element.querySelectorAll('tspan')])
+    .filter((element) => element.matches([VALUE_SELECTOR, ...MARK_SELECTORS].join(',')))
 
   function stampCellColors () {
     if (!colorsCells(mode)) return

@@ -255,13 +255,14 @@ describe('the dialog\'s Cell and Digit pulldowns, saved synced in Both, injected
 
 describe('the Digit tick off and back, saved unsynced in Both, injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, t
-  // In Both, the shade of key 2's digit on key 4's cell.
-  let onCell
+  // Key 2's digit: its shade in Digit, and in Both on key 4's cell.
+  let plain, onCell
   const fill = (digit) => allFillsOn(p, 'entered', digit)
 
   before(async () => {
     ;({ context, p, errors } = await openSession(browser(), script, { saved: { ...savedProfiles({ profiles: TWO, active: 0, digitActive: 1 }), [MODE_STORAGE_KEY]: SAVED_MODE.Both } }))
     t = tools(p)
+    plain = await shadeOn(p, '2')
     onCell = await shadeInCell(p, '2', '4')
     await enter(p, 0, 2, '4')
     // A corner 5 beside the given 5 in row 1: a mark in SudokuPad's conflict state.
@@ -320,7 +321,7 @@ describe('the Digit tick off and back, saved unsynced in Both, injected after St
   it('Cell unticked leaves Digit alone: the cells lose their colors and the digits keep their shades', async () => {
     await modeTo(p, 'Digit')
     assert.equal(await settle(t.coloredCount, 0), 0)
-    assert.deepEqual(await settle(fill('4'), [onCell]), [onCell])
+    assert.deepEqual(await settle(fill('4'), [plain]), [plain])
     assert.equal(await settle(t.shownCircles, 1), 1)
   })
 

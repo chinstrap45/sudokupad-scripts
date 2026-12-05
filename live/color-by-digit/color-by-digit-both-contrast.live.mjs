@@ -72,23 +72,23 @@ for (const { name, state, fours } of [{ name: 'one profile', state: SYNCED, four
     })
 
     it('the button\'s chips and the active menu row show the shades the board shows', async () => {
-      const inks = (selector) => p.locator(selector).first().evaluate((run) => [...run.querySelectorAll('[data-role="chip"] text')].map((t) => [t.textContent, window.getComputedStyle(t).fill]))
+      const inks = (run) => run.evaluate((run) => [...run.querySelectorAll('[data-role="chip"] text')].map((t) => [t.textContent, window.getComputedStyle(t).fill]))
       await p.click(ARROW)
-      const shown = [['button', await inks(BUTTON_CHIPS)], ['active menu row', await inks(`${MENU} [data-role="menu-row"] svg[data-role="chips"]`)]]
+      const activeRow = p.locator(`${MENU} [data-role="menu-row"]`).nth(state.active)
+      const shown = [['button', await inks(p.locator(BUTTON_CHIPS))], ['active menu row', await inks(activeRow.locator('svg[data-role="chips"]'))]]
       await p.keyboard.press('Escape')
       // Each chip's digit is typed into an empty cell, so the board has the shade to compare with.
       const digits = [...new Set(shown.flatMap(([, chips]) => chips.map(([digit]) => digit)))]
       const empty = await p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => !c.given && !c.value && !c.candidates.length).map((c) => [c.row, c.col]))
       for (const [i, digit] of digits.entries()) await enter(p, empty[i][0], empty[i][1], digit)
       const onBoard = async () => new Map((await readings(p)).filter((r) => r.place === 'entered' && r.on).map((r) => [r.digit, `rgb(${r.fill.join(', ')})`]))
-      const want = shown.map(([name, chips]) => [name, chips])
-      assert.deepEqual(await settle(async () => { const board = await onBoard(); return shown.map(([name, chips]) => [name, chips.map(([digit]) => [digit, board.get(digit)])]) }, want), want)
+      assert.deepEqual(await settle(async () => { const board = await onBoard(); return shown.map(([name, chips]) => [name, chips.map(([digit]) => [digit, board.get(digit)])]) }, shown), shown)
     })
 
-    it('in Digit the digits are back on today\'s shades, and Both darkens them again', async () => {
+    it('in Digit the digits take the plain shades, and Both darkens them again', async () => {
       await modeTo(p, 'Digit')
-      const today = [await shadeOn(p, fours)]
-      assert.deepEqual(await settle(allFillsOn(p, 'entered', '4'), today), today)
+      const plain = [await shadeOn(p, fours)]
+      assert.deepEqual(await settle(allFillsOn(p, 'entered', '4'), plain), plain)
       await modeTo(p, 'Both')
       assert.deepEqual(await settle(() => unreadable(p), ALL_READ), ALL_READ)
     })

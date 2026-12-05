@@ -25,7 +25,7 @@ const PALETTE = {
 }
 const colorOf = (key) => PALETTE[key] ?? ''
 
-// A cell color as the board shows it: 60% of it over white.
+// A cell color as the board shows it: 60% of it over white, typed out here and not read from the script, as the independent source.
 const onBoard = (color) => color.match(/-?\d+/g).map((c) => Math.round(0.6 * Math.max(0, Number(c)) + 0.4 * 255))
 const reads = (ink, cellColor) => contrastRatio(hexChannels(ink), onBoard(cellColor))
 const fillOf = (css, selector) => (new RegExp(`(?:^|\\n)${selector.replace(/[[\]().*]/g, '\\$&')} { fill: (#[0-9a-f]{6}) }`).exec(css) || [])[1]
@@ -74,7 +74,7 @@ test('on a cell too dark for black to reach 4.5:1, the shade is lightened until 
   checkPairs([{ key: '3', digits: ['1'] }], [{ key: '9', digits: ['1'] }], colorOf, 'black cell')
 })
 
-test('buildDigitCss with no cell groups, as Digit has it, keeps today\'s shades alone', () => {
+test('buildDigitCss with no cell groups, as Digit has it, keeps the plain shades alone', () => {
   const css = buildDigitCss(PRELOADS['Low/5/High'], colorOf)
   assert.equal(css.includes('data-color-by-digit-on'), false)
   assert.equal(fillOf(css, entered('1')), darkenColor(parseColor(PALETTE[6])))
