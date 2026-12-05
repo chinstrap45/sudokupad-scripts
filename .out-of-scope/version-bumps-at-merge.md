@@ -5,7 +5,7 @@ every script whose copy of a `lib/` module it rewrote, and the PR carries that r
 
 ## Why this is out of scope
 
-Two PRs that both change `lib/` therefore conflict on the scripts' version lines, and the second one merges main again and keeps
+Two PRs that both change `lib/` therefore conflict on the scripts' version lines, and the second one merges `dev` again and keeps
 the higher version. That happened at least five times (#549/#551, #555/#557, #556 twice, #551/#559, and spec #832's merge of
 #829 on 2026-11-14). Chris ruled on 2026-11-15 to keep it:
 
@@ -15,7 +15,7 @@ the higher version. That happened at least five times (#549/#551, #555/#557, #55
 - Raising versions at merge time would change the merge steps shared by every repo (the agent-skills `implement` merge), for a
   conflict that costs seconds.
 
-The cost accepted: now and then a worker merges main again to settle a version line.
+The cost accepted: now and then a worker merges `dev` again to settle a version line.
 
 ## Prior requests
 

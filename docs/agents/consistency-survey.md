@@ -10,7 +10,7 @@ as one read-only Opus subagent with the prompt below, then puts the findings to 
 ## The prompt
 
 > Find user-facing behavior inconsistencies in the seven SudokuPad userscripts in /home/caneff/src/sudokupad-scripts
-> (read-only; change nothing, file nothing, commit nothing). Work on `main` as it is now (`git log -1` to note the sha).
+> (read-only; change nothing, file nothing, commit nothing). Work on `dev` as it is now (`git log -1` to note the sha).
 >
 > What counts: two places where a solver would expect the same rule but gets different behavior. For example:
 > - within one script: the same kind of control behaving differently (panel vs settings dialog, slider vs keyboard key,

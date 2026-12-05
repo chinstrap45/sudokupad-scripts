@@ -4,14 +4,19 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
 
 ## Hosting
 
-- **Pages**: `site/` is the static homepage and one details page per script that has one. GitHub Pages serves it from `main`
-  (`.github/workflows/pages.yml`, at `https://chinstrap45.github.io/sudokupad-scripts/`).
+- **Pages**: `site/` is the static homepage and one details page per script that has one. GitHub Pages serves one site from two
+  branches (#1531, at `https://chinstrap45.github.io/sudokupad-scripts/`): prod, from `main`, at the root, and dev, from `dev`, under
+  `/dev/`. `.github/workflows/pages.yml` runs on a push to either branch and by hand, checks out both and deploys what the site builder
+  writes. Work lands on `dev`; `main` moves only on a promotion (`docs/agents/promotion.md`).
+- **The Pages environment**: the repo's `github-pages` environment lists the branches that may deploy, and must list both `main` and
+  `dev`, or a push to the missing one builds and then fails to deploy. A GitHub setting, which no check reads.
 - **Only host**: GitHub Pages is the site's only host (Chris, 2026-12-02).
 - **The site builder** (#1530): `node build-site.js <prod checkout> <dev checkout> <out folder>` writes the two-site folder (spec #1529): prod's
   `site/` at the root, and under `/dev/` dev's `site/`, marked noindex, its pictures from `dev` and its install links naming a dev copy of every
-  published script. A dev copy has " (dev)" on its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID`, `@namespace` and
+  published script. The dev homepage has no warning box and has one sentence under its title instead (`DEV_NOTE` in `build-site.js`); the
+  builder stops at a dev homepage with no box or no title. A dev copy has " (dev)" on its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID`, `@namespace` and
   `@version` stay, so both copies share saved settings (Chris, 2026-12-05). The builder stops at a script lacking a line to rewrite, and refuses an out
-  folder that holds files. `.github/workflows/pages.yml` does not run it yet.
+  folder that holds files.
 - **A script not in prod yet** (#1348): its entry sits on `site/index.html` like any other, and `DEV_SCRIPTS` (`script-registry.js`) lists it: the builder
   leaves that entry off the prod site and stops if another prod page names the script. The README's table does not list it (`test/site.test.js`). A script
   leaves the list by gaining its README row.
@@ -26,8 +31,8 @@ The rule is `AGENTS.md`'s (Chris, 2026-11-06). The pictures it retakes are the s
   `pictures/<tag>/<file>` (the old copy goes). `test/site.test.js` fails until you do. README pictures, if added, follow the same rule.
   Why a path and not `?v=<tag>`: raw.githubusercontent.com ignores the query when it caches, serving the old bytes under the new
   address for up to 5 minutes after a push (#1183), and Discord kept the old link-preview card. A path nobody has asked for yet
-  has no cached copy. Two costs follow. raw caches a 404 too, so open the new addresses in a real browser only after the merge
-  lands, never from the PR's branch. And a retake deletes the old `pictures/<old tag>/` copy, so an address already handed out
+  has no cached copy. Two costs follow. raw caches a 404 too, so open the new `dev` addresses in a real browser only after the merge
+  lands, never from the PR's branch, and the `main` ones only after the promotion. And a retake deletes the old `pictures/<old tag>/` copy, so an address already handed out
   (a cached page, a posted preview card) stops serving once it is fetched again. Pinning to a commit sha was weighed and dropped:
   the tag is written before the commit exists, and the squash merge's own sha is not known until after it. Never edit `pictures/`:
   it is generated, and git stores each picture once.

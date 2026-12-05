@@ -73,6 +73,10 @@ module.exports = {
 }
 `
 
+const WARNING = '  <p class="warning">These can break, and there are no guarantees.</p>\n'
+const DEV_NOTE = '<p class="lede" style="margin-bottom:.5rem">Not on the homepage yet: these can change or break without notice.</p>'
+const BANNER = '  <header class="banner">\n    <h1>Scripts</h1>\n  </header>\n'
+
 // One checkout: a SudokuPad script, a script still in development, and the pages that list them.
 const checkout = (t, label, extra = {}) => {
   const dir = tempDir(t)
@@ -80,7 +84,7 @@ const checkout = (t, label, extra = {}) => {
     'script-registry.js': REGISTRY(['one.user.js', 'new.user.js'], { dev: ['new.user.js'], otherSite: ['new.user.js'] }),
     'one.user.js': script('one.user.js', `SudokuPad One ${label}`, { constant: 'One' }),
     'new.user.js': script('new.user.js', 'New Thing', { constant: null }),
-    'site/index.html': page(`${label} home`, row('one.user.js', 'One') + row('new.user.js', 'New Thing') + row('last.user.js', 'Last')),
+    'site/index.html': page(`${label} home`, BANNER + WARNING + row('one.user.js', 'One') + row('new.user.js', 'New Thing') + row('last.user.js', 'Last')),
     'site/one.html': page(`${label} one`, `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`),
     'site/style.css': `/* ${label} */\n`,
     ...extra
@@ -125,9 +129,33 @@ test('every dev page carries noindex, links the dev copies and loads its picture
 
 test('a DEV_SCRIPTS entry is left off the prod homepage, its neighbours kept, and is on the dev homepage', (t) => {
   const read = sample(t)
-  assert.equal(read('index.html'), page('prod home', row('one.user.js', 'One') + row('last.user.js', 'Last')))
+  assert.equal(read('index.html'), page('prod home', BANNER + WARNING + row('one.user.js', 'One') + row('last.user.js', 'Last')))
   assert.match(read('dev/index.html'), /<h2>New Thing<\/h2>\s*<a class="install" href="new\.user\.js">/)
 })
+
+test('the dev homepage says one sentence in place of the warning box, under its own title, and prod keeps the box (#1531)', (t) => {
+  const read = sample(t)
+  assert.ok(read('dev/index.html').includes(`    <h1>Scripts</h1>\n    ${DEV_NOTE}\n  </header>\n  <section`), 'the sentence is not under the title, or something is left where the box was')
+  assert.doesNotMatch(read('dev/index.html'), /class="warning"/)
+  assert.match(read('dev/index.html'), /<title>dev home<\/title>/)
+  assert.ok(read('index.html').includes(WARNING), 'prod lost its warning box')
+  assert.ok(!read('index.html').includes(DEV_NOTE))
+})
+
+test('the warning box of any other dev page is left as it is', (t) => {
+  const dev = checkout(t, 'dev', { 'site/one.html': page('dev one', WARNING) })
+  const read = build(t, checkout(t, 'prod'), dev)
+  assert.ok(read('dev/one.html').includes(WARNING))
+})
+
+for (const [what, body] of [['warning box', BANNER], ['title', WARNING]]) {
+  test(`a dev homepage with no ${what} stops the build, naming the page`, (t) => {
+    const dev = checkout(t, 'dev', { 'site/index.html': page('dev home', body + row('one.user.js', 'One')) })
+    const result = run(checkout(t, 'prod'), dev, path.join(tempDir(t), 'out'))
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, new RegExp(`index\\.html.*${what}`))
+  })
+}
 
 test('a prod page that names a DEV_SCRIPTS script outside a homepage entry stops the build, naming the page', (t) => {
   const prod = checkout(t, 'prod', { 'site/one.html': page('one', `  <a href="${MAIN}new.user.js">New</a>\n`) })
@@ -185,6 +213,9 @@ test('an output folder that already holds files is refused and left as it was', 
 test("the repo's own tree, as both checkouts, builds a dev copy of every published script", (t) => {
   const read = build(t, ROOT, ROOT)
   const kept = (source) => source.split('\n').filter((line) => /^\/\/ @(namespace|version) |^ *const SCRIPT_ID = /.test(line))
+  assert.ok(read('dev/index.html').includes(DEV_NOTE), 'the dev homepage has no dev sentence')
+  assert.doesNotMatch(read('dev/index.html'), /class="warning"/)
+  assert.match(read('index.html'), /<p class="warning">/)
   for (const file of publishedScriptFiles()) {
     const source = fs.readFileSync(path.join(ROOT, file), 'utf8')
     const copy = read(`dev/${file}`)

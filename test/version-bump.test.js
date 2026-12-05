@@ -6,9 +6,10 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { compareVersions, headerVersion } = require('../userscript-header.js')
 const { publishedScriptFiles } = require('../script-registry.js')
+const { landingRef } = require('../landing-ref.js')
 
 const ROOT = path.join(__dirname, '..')
-const BASE_REF = 'origin/main'
+const BASE_REF = landingRef(ROOT)
 
 // One message per script this branch changed since the merge base whose @version is not above the one on `baseRef`.
 // `current`, `mergeBase` and `tip` each take a file name and return its text there, or null when the file does not exist there.
@@ -70,7 +71,7 @@ function fileAt (rev, file) {
   return git('ls-tree', rev, '--', file) === '' ? null : git('show', `${rev}:${file}`)
 }
 
-describe('this checkout against origin/main', () => {
+describe(`this checkout against ${BASE_REF}`, () => {
   it('raises the @version of every *.user.js it changed', (t) => {
     const hasBase = spawnSync('git', ['rev-parse', '--verify', '-q', BASE_REF], { cwd: ROOT }).status === 0
     if (!hasBase) {
