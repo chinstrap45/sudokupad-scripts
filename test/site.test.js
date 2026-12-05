@@ -199,7 +199,7 @@ for (const { page: file, script, name } of DETAIL_PAGES) {
 const WARNING = /<\/h1>\s*<p class="warning">([\s\S]*?)<\/p>/
 const HOME_WARNING = /<\/header>\s*<p class="warning">([\s\S]*?)<\/p>/
 // Every script runs on the shared SudokuPad guard (lib/sudokupad.js), whose bar each details page names.
-const DETAILS_WARNING = "This script can break at any time. It relies on SudokuPad's internals, which any update can change, and it isn't made or supported by SudokuPad. When an update breaks one part, only that part turns off, and a bar at the bottom of the page names it, with links to check for an update and to report it."
+const DETAILS_WARNING = "This script can break at any time. It relies on SudokuPad's internals, which any update can change, and it isn't made or supported by SudokuPad. When an update breaks one part, only that part turns off, and a bar at the bottom of the page names it, with links to check for an update and to report it. A button that runs only that part turns gray."
 const WARNINGS = {
   [HOME]: "These scripts can break at any time, and there are no guarantees. They rely on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break them without notice. They aren't made or supported by SudokuPad.",
   [DETAILS]: DETAILS_WARNING,

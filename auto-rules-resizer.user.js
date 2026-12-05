@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.90
+// @version      0.7.91
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.90'
+  const VERSION = '0.7.91'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -2062,12 +2062,15 @@
       closeDialog: () => feature.run(() => Framework.closeDialog())
     })
 
-    // For a button that runs `runs`: the notice bar's sentence when every one of them is off, else null.
+    // A button that runs several features still works while one of them is on, and one that runs none is not off.
     /** @param {Feature[]} runs */
-    const offNote = (runs) => (runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
-    // `listener` runs after each feature that turns off; the caller binds it to a feature, so it throws nothing here.
-    /** @param {() => void} listener */
-    const onOff = (listener) => { offListeners.push(listener) }
+    const offNote = (runs) => (runs.length > 0 && runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
+    // Bound here, so a listener that throws turns `owner` off instead of escaping the skip that called it.
+    /**
+     * @param {Feature} owner
+     * @param {() => void} listener
+     */
+    const onOff = (owner, listener) => { offListeners.push(owner.bind(listener)) }
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor }
   }

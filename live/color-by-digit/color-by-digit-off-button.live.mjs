@@ -2,17 +2,15 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, coloredCountOn, labelOn, menuTick, MENU, MODE_STORAGE_KEY, openMenuOn, openSession, PLANTED_OFF, SAVED_MODE, tickMenuOn } from './color-by-digit-fixtures.mjs'
-import { middleOf } from '../input.mjs'
 import { settle } from '../settle.mjs'
 import { missingBefore, scriptSource, useBrowser } from '../session.mjs'
-import { buttonLook } from '../off-button.mjs'
+import { buttonLook, pressMiddle } from '../off-button.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
 const SKIPS = [/^color-by-digit: cell coloring skipped /]
 const NOTE = 'Color by Digit: cell coloring is off because SudokuPad changed.'
 const savedMode = (p) => p.evaluate((key) => window.localStorage.getItem(key), MODE_STORAGE_KEY)
-// A real press on the button's middle: Playwright's own click waits for an `aria-disabled` button to be enabled.
-const press = async (p) => p.mouse.click(...middleOf(await p.locator(BUTTON).boundingBox()))
+const press = (p) => pressMiddle(p, BUTTON)
 
 const browser = useBrowser()
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.113
+// @version      1.32.114
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.113'
+  const VERSION = '1.32.114'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -741,12 +741,15 @@
       closeDialog: () => feature.run(() => Framework.closeDialog())
     })
 
-    // For a button that runs `runs`: the notice bar's sentence when every one of them is off, else null.
+    // A button that runs several features still works while one of them is on, and one that runs none is not off.
     /** @param {Feature[]} runs */
-    const offNote = (runs) => (runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
-    // `listener` runs after each feature that turns off; the caller binds it to a feature, so it throws nothing here.
-    /** @param {() => void} listener */
-    const onOff = (listener) => { offListeners.push(listener) }
+    const offNote = (runs) => (runs.length > 0 && runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
+    // Bound here, so a listener that throws turns `owner` off instead of escaping the skip that called it.
+    /**
+     * @param {Feature} owner
+     * @param {() => void} listener
+     */
+    const onOff = (owner, listener) => { offListeners.push(owner.bind(listener)) }
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor }
   }

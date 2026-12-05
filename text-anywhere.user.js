@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.129
+// @version      0.46.130
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.129'
+  const VERSION = '0.46.130'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -1089,7 +1089,6 @@
     `${OFF_BUTTON} .icon > :not([data-role="menu"]) { filter: grayscale(1); opacity: .35; }`
   ].join('\n')
 
-  // Names a tool button `label`, or, with the guard's `offNote` of what it runs, grays it and names it that.
   /**
    * @param {HTMLElement} button
    * @param {string} label
@@ -3350,12 +3349,15 @@
       closeDialog: () => feature.run(() => Framework.closeDialog())
     })
 
-    // For a button that runs `runs`: the notice bar's sentence when every one of them is off, else null.
+    // A button that runs several features still works while one of them is on, and one that runs none is not off.
     /** @param {Feature[]} runs */
-    const offNote = (runs) => (runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
-    // `listener` runs after each feature that turns off; the caller binds it to a feature, so it throws nothing here.
-    /** @param {() => void} listener */
-    const onOff = (listener) => { offListeners.push(listener) }
+    const offNote = (runs) => (runs.length > 0 && runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
+    // Bound here, so a listener that throws turns `owner` off instead of escaping the skip that called it.
+    /**
+     * @param {Feature} owner
+     * @param {() => void} listener
+     */
+    const onOff = (owner, listener) => { offListeners.push(owner.bind(listener)) }
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor }
   }

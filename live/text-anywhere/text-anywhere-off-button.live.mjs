@@ -2,8 +2,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { middleOf } from '../input.mjs'
-import { buttonLook } from '../off-button.mjs'
+import { buttonLook, pressMiddle } from '../off-button.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 
@@ -37,7 +36,7 @@ describe('Text Anywhere\'s button when the tool turns off', { concurrency: false
   it('a press, by mouse or touch, leaves the tool in use', async () => {
     await p.locator(DIGIT_BUTTON).click()
     assert.equal(await settle(() => tool(p), 'normal'), 'normal')
-    await p.mouse.click(...middleOf(await p.locator(TOOL_BUTTON).boundingBox()))
+    await pressMiddle(p, TOOL_BUTTON)
     assert.equal(await tool(p), 'normal')
     await p.locator(TOOL_BUTTON).dispatchEvent('touchstart')
     assert.equal(await tool(p), 'normal')

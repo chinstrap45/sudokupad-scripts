@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.33
+// @version      0.8.34
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.33'
+  const VERSION = '0.8.34'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -532,7 +532,6 @@
     `${OFF_BUTTON} .icon > :not([data-role="menu"]) { filter: grayscale(1); opacity: .35; }`
   ].join('\n')
 
-  // Names a tool button `label`, or, with the guard's `offNote` of what it runs, grays it and names it that.
   /**
    * @param {HTMLElement} button
    * @param {string} label
@@ -2021,12 +2020,15 @@
       closeDialog: () => feature.run(() => Framework.closeDialog())
     })
 
-    // For a button that runs `runs`: the notice bar's sentence when every one of them is off, else null.
+    // A button that runs several features still works while one of them is on, and one that runs none is not off.
     /** @param {Feature[]} runs */
-    const offNote = (runs) => (runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
-    // `listener` runs after each feature that turns off; the caller binds it to a feature, so it throws nothing here.
-    /** @param {() => void} listener */
-    const onOff = (listener) => { offListeners.push(listener) }
+    const offNote = (runs) => (runs.length > 0 && runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
+    // Bound here, so a listener that throws turns `owner` off instead of escaping the skip that called it.
+    /**
+     * @param {Feature} owner
+     * @param {() => void} listener
+     */
+    const onOff = (owner, listener) => { offListeners.push(owner.bind(listener)) }
 
     return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor }
   }
@@ -3295,10 +3297,12 @@
     `${MENU_BUTTON}.${CLASS_PREFIX}more { display: block; margin-top: 8px; min-height: 24px; padding: 0; border: none; background: none; color: ${DIALOG_PURPLE}; text-decoration: underline; }`
   ].join('\n')
 
+  const buttonOffNote = () => guard.offNote([labels])
+
   const showButtonState = () => {
     const element = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))
     if (!element) return
-    const offNote = guard.offNote([labels])
+    const offNote = buttonOffNote()
     element.classList.toggle(ON_CLASS, offNote === null && Boolean(settings.show))
     if (offNote === null) element.setAttribute('aria-pressed', String(settings.show))
     else element.removeAttribute('aria-pressed')
@@ -3338,7 +3342,7 @@
     arrow: ARROW,
     menu: MENU,
     pressedClass: PRESSED_CLASS,
-    press: () => { if (!labels.off) changeSettings({ show: !savedSettings.show }) },
+    press: () => { if (buttonOffNote() === null) changeSettings({ show: !savedSettings.show }) },
     draw: drawMenu,
     act: menuAct
   })
@@ -3398,7 +3402,7 @@
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })
     button.run(() => {
       installButton(); buttonMenu.listen(); listenForMenuControls()
-      guard.onOff(button.bind(() => { showButtonState(); buttonMenu.redraw() }))
+      guard.onOff(button, () => { showButtonState(); buttonMenu.redraw() })
       // The icon's ink follows Dark Page too, whether or not the labels feature runs.
       let inkWasDark = darkPage()
       new window.MutationObserver(button.bind(() => {

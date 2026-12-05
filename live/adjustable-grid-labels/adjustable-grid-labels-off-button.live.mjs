@@ -2,15 +2,13 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, FILE, GROUP_ID, MENU, openMenu, savedKeys, withPlant } from './adjustable-grid-labels-fixtures.mjs'
-import { middleOf } from '../input.mjs'
-import { buttonLook } from '../off-button.mjs'
+import { buttonLook, pressMiddle } from '../off-button.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 
 const NOTE = 'Adjustable Grid Labels: labels is off because SudokuPad changed.'
 const OFF = { title: NOTE, label: NOTE, disabled: 'true', grayed: true }
-// A real press on the button's middle: Playwright's own click waits for an `aria-disabled` button to be enabled.
-const press = async (p) => p.mouse.click(...middleOf(await p.locator(BUTTON).boundingBox()))
+const press = (p) => pressMiddle(p, BUTTON)
 
 const browser = useBrowser()
 
@@ -27,6 +25,8 @@ describe('Adjustable Grid Labels\' button with the labels off', { concurrency: f
   it('is grayed, not shown as on, and says why in its tooltip and accessible name', async () => {
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
     assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), null)
+    // Show labels is saved on, so only the labels being off keeps the lit look away.
+    assert.equal(await p.locator(`${BUTTON}.adjustable-grid-labels-on`).count(), 0)
   })
 
   it('a press saves nothing and changes nothing', async () => {
