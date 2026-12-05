@@ -32,8 +32,9 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   rule for profiles and mode is on its page. Text that is no copy of settings, a copy cut off part way included, is refused as
   "not a copy of these settings", and a copy of another script's settings is answered with that script's name.
 - **A failed Save, Copy or Paste**: any throw in a dialog's Save, Copy or Paste, whether a write or the script's own step, leaves
-  its feature on. The dialog stays open and its status line names the failure, after a Save or Paste has put every key back. A typed value that
-  Save refuses is no failure of that kind: it is explained under its own box, which has a red border until it is edited.
+  its feature on. The dialog stays open and its status line names the failure, after a Save or Paste has put every key back.
+  A typed value that Save refuses is no failure of that kind: it is explained under its own box, which has a red border until it
+  is edited.
 - **The off line**: every dialog names its script's features that are off in one line under its title, "Off because SudokuPad
   changed: …", and shows nothing when all is well.
 - **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A checkbox is 18 px and

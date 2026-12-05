@@ -9,5 +9,7 @@ export const FONT_BAR = '#auto-rules-resizer-font'
 export const CORNER = (corner) => `#auto-rules-resizer-drag-${corner}`
 export const MAX_WIDTH_INPUT = '#auto-rules-resizer-max-width'
 export const MAX_HEIGHT_INPUT = '#auto-rules-resizer-max-height'
-// The message under a box whose typed value Save refused.
+// The message under a box whose typed value Save refused: any box's, and one box's.
 export const REFUSAL = '.dialog [data-role="refusal"]'
+/** @type {(box: string) => string} */
+export const refusalUnder = (box) => `${box}-refusal`

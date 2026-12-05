@@ -2517,39 +2517,36 @@
     if (/** @type {HTMLElement} */ (dialog.querySelector(STATUS_SELECTOR)).dataset.tone === 'error') setDialogStatus(dialog, '')
   }
 
-  // A typed value Save refuses is explained under its field, which is marked until it is edited; an error that belongs to no field goes to the status line.
-  // The script puts a slot for the message where "under its field" is in its layout, with the inline style that places it there.
+  // A refused typed value is explained under its field, not up in the title row, so the explanation is by the thing it is about (#1513).
+  // The script places the slot, since only it knows where "under its field" is in its layout.
   /**
    * @param {string} fieldId
-   * @param {string} [style]
+   * @param {string} style
    */
-  const refusalSlot = (fieldId, style = '') => `<div id="${refusalId(fieldId)}" ${REFUSAL_ATTRIBUTE} role="alert" style="${style}"></div>`
+  const refusalSlot = (fieldId, style) => `<div id="${refusalId(fieldId)}" ${REFUSAL_ATTRIBUTE} role="alert" style="${style}"></div>`
 
   // What a dialog's `changed` or `save` throws to refuse typed values.
   /** @param {{ fieldId: string, message: string }[]} refusals */
   const refusedValues = (refusals) => Object.assign(new Error(refusals.map(({ message }) => message).join('; ')), { refusals })
 
-  // An empty message takes the mark off.
   /**
    * @param {Element} field
+   * @param {Element} slot
    * @param {string} message
    */
-  function setRefusal (field, message) {
-    const slot = field.ownerDocument.getElementById(refusalId(field.id))
+  function markRefused (field, slot, message) {
     slot.textContent = message
-    if (message) {
-      field.setAttribute('aria-invalid', 'true')
-      field.setAttribute('aria-describedby', slot.id)
-    } else {
-      field.removeAttribute('aria-invalid')
-      field.removeAttribute('aria-describedby')
-    }
+    field.setAttribute('aria-invalid', 'true')
+    field.setAttribute('aria-describedby', slot.id)
   }
 
   // For a script that sets a refused field itself (Restore defaults, a paste), which fires no `input`.
   /** @param {Element} field */
   function clearRefusal (field) {
-    if (field.hasAttribute('aria-invalid')) setRefusal(field, '')
+    if (!field.hasAttribute('aria-invalid')) return
+    field.ownerDocument.getElementById(refusalId(field.id)).textContent = ''
+    field.removeAttribute('aria-invalid')
+    field.removeAttribute('aria-describedby')
   }
 
   // Every key is written back even when one throws, and only the first throw goes on; the rest are dropped. The stored values are
@@ -3099,9 +3096,11 @@
     }
     const clearError = () => clearDialogError(doc.getElementById(bodyId).closest('.dialog'))
     const showSaveFailure = (error) => {
-      if (!error?.refusals) return setDialogStatus(doc.getElementById(bodyId).closest('.dialog'), `Not saved: ${errorText(error)}`, { error: true })
+      const placed = (error?.refusals ?? []).map(({ fieldId, message }) => ({ field: doc.getElementById(fieldId), slot: doc.getElementById(refusalId(fieldId)), message }))
+      // A refusal with nowhere to go is said in the status line, so a refused Save never looks like one that did nothing.
+      if (placed.length === 0 || placed.some(({ field, slot }) => !field || !slot)) return setDialogStatus(doc.getElementById(bodyId).closest('.dialog'), `Not saved: ${errorText(error)}`, { error: true })
       clearError()
-      for (const { fieldId, message } of error.refusals) setRefusal(doc.getElementById(fieldId), `Not saved: ${message}`)
+      for (const { field, slot, message } of placed) markRefused(field, slot, `Not saved: ${message}`)
     }
     const buttons = [
       { content: SAVE_LABEL, role: 'save', handler: saveAndClose },
