@@ -76,13 +76,11 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     assert.deepEqual(await textStyle('15'), { color: await textAnywhere.noteColor(p, 2), size: 20 })
   })
 
-  it('a click elsewhere saves the box and opens the next, which leaves nothing when finished empty', async () => {
+  it('a click elsewhere finishes the box as Escape does, and opens no second box', async () => {
     await clickAt(p, THIRD_AT)
     await p.keyboard.type('7')
     await clickAt(p, EMPTY_AT)
     assert.deepEqual(await texts(), ['15', 'Zx CZ', '7'])
-    assert.equal(await boxOpen(p), true)
-    await finishNote(p)
     assert.equal(await boxOpen(p), false)
     assert.deepEqual((await saved()).map((note) => note.text), ['15', 'Zx CZ', '7'])
   })
