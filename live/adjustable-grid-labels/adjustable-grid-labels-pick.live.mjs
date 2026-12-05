@@ -8,12 +8,14 @@ import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.m
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
-import { closeClean, expectedLabels, FILE as GRID, GROUP_ID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
 const LINE_MODE_BUTTON = '.pen-tool-extras-mode'
 const SHADE = '.adjustable-grid-labels-shade'
+// A point on the bottom bar, off the board.
+const OFF_BOARD = /** @type {[number, number]} */ ([600, 880])
 const PEN = 'pen-tool-extras.user.js'
 const browser = useBrowser()
 
@@ -38,12 +40,12 @@ const shaded = (p) => p.evaluate((selector) => {
   return rects[0] ? ['y', 'x', 'height', 'width'].map((name) => Number(rects[0].getAttribute(name)) / size) : null
 }, SHADE)
 const shadeIs = async (p, want) => assert.deepEqual(await settle(() => shaded(p), want), want)
-// The line's box against the labels' on screen, and how light its fill is (0 to 255).
-const linePlace = (p) => p.evaluate(([lineSelector, groupId]) => {
+// The line's box against the labels' on screen, its own left edge, and how light its fill is (0 to 255).
+const linePlacement = (p) => p.evaluate(([lineSelector, groupId]) => {
   const line = document.querySelector(lineSelector)
-  const [box, board] = [line, document.getElementById(groupId)].map((e) => e.getBoundingClientRect())
+  const [box, labels] = [line, document.getElementById(groupId)].map((e) => e.getBoundingClientRect())
   const [r, g, b] = window.getComputedStyle(line).backgroundColor.match(/\d+/g).map(Number)
-  return { gap: Math.round(board.top - box.bottom), offCentre: Math.round((box.left + box.right) / 2 - (board.left + board.right) / 2), light: (r + g + b) / 3 }
+  return { gap: Math.round(labels.top - box.bottom), offCentre: Math.round((box.left + box.right) / 2 - (labels.left + labels.right) / 2), left: Math.round(box.left), light: (r + g + b) / 3 }
 }, [PICK_LINE, GROUP_ID])
 const board = (p) => p.evaluate(() => JSON.stringify({
   cells: Framework.app.puzzle.cells.map((c) => [c.value ?? null, c.pencilmarks, c.colours, c.pen]),
@@ -103,7 +105,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await shadeIs(p, [6, 7, 1, 1])
     assert.deepEqual(await labelsAre(p, { ...expectedFor([6, 7]), r1c1: ['1', '1'] }), { ...expectedFor([6, 7]), r1c1: ['1', '1'] })
     assert.deepEqual(await storedKeys(p), [])
-    await p.mouse.move(600, 880)
+    await p.mouse.move(...OFF_BOARD)
     await shadeIs(p, null)
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]), 'off the board')
     await hoverCell(p, 3, 2)
@@ -134,7 +136,13 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await hoverCell(p, 2, 9)
     await shadeIs(p, [2, 7, 5, 3])
     assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
-    await p.mouse.move(600, 880)
+    // Dark Page's page color turning up redraws the labels in the middle of the range pick.
+    await hoverCell(p, 2, 9)
+    await p.evaluate((name) => document.head.insertAdjacentHTML('beforeend', `<style id="dark-probe">body { ${name}: #000 }</style>`), DARK_PAGE_COLOR_VAR)
+    assert.equal(await settle(() => p.locator(`#${FRAME_ID}`).count(), 1), 1, 'the labels were redrawn')
+    await shadeIs(p, [2, 7, 5, 3])
+    assert.deepEqual(await sidesNow(p), expectedFor([1, 1]), 'a redraw leaves the numbers on what is picked')
+    await p.mouse.move(...OFF_BOARD)
     await shadeIs(p, [6, 7, 1, 1])
     await pressCell(p, 2, 9)
     await pickModeEnded(p)
@@ -152,10 +160,17 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
         await p.setViewportSize(size)
         assert.equal(await settle(async () => await boardTop() !== was, true), true, 'the board moved')
       }
-      const placed = await settle(async () => { const { gap, offCentre } = await linePlace(p); return Math.abs(gap) <= 1 && Math.abs(offCentre) <= 1 }, true)
-      assert.equal(placed, true, JSON.stringify(await linePlace(p)))
-      assert.ok((await linePlace(p)).light > 200, JSON.stringify(await linePlace(p)))
+      const placed = await settle(async () => { const { gap, offCentre } = await linePlacement(p); return Math.abs(gap) <= 1 && Math.abs(offCentre) <= 1 }, true)
+      assert.equal(placed, true, JSON.stringify(await linePlacement(p)))
+      assert.ok((await linePlacement(p)).light > 200, JSON.stringify(await linePlacement(p)))
     }
+  })
+
+  it('in a window where the line is wider than twice the board\'s centre, the line starts at the window\'s left edge', async () => {
+    await open(RING)
+    await startPick(p)
+    await p.setViewportSize({ width: 600, height: 500 })
+    assert.equal(await settle(async () => (await linePlacement(p)).left, 0), 0, JSON.stringify(await linePlacement(p)))
   })
 
   it('the pick survives a reload and a visit to another puzzle and back; another puzzle has none', async () => {
@@ -242,8 +257,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     const before = await board(p)
     const depth = await undoDepth(p)
     await startPick(p)
-    // The bottom bar, off the board.
-    await p.mouse.click(600, 880)
+    await p.mouse.click(...OFF_BOARD)
     await pickModeEnded(p)
     assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
     assert.deepEqual(await storedKeys(p), [])

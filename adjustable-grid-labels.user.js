@@ -3102,6 +3102,7 @@
   const PICK_LINE_ID = `${CLASS_PREFIX}pick-line`
   const PICK_STYLE_ID = `${CLASS_PREFIX}pick-style`
   const SHADE_CLASS = `${CLASS_PREFIX}shade`
+  const INK = '#1d1b26'
   const CANCEL_NOTE = 'Esc or a click elsewhere cancels.'
   const PICKS = {
     pick: { renumbers: true, asks: [`Click the cell that is row 1, column 1. ${CANCEL_NOTE}`], save: ([cell]) => savePick(pickStore, currentPuzzleKey(), cell) },
@@ -3112,7 +3113,7 @@
   }
   const PICK_CSS = [
     `html.${PICK_CLASS} ${BOARD_SELECTOR}, html.${PICK_CLASS} ${BOARD_SELECTOR} * { cursor: crosshair !important; }`,
-    `#${PICK_LINE_ID} { ${NOTICE_BAR_CSS} background: #fff3bf; color: #1d1b26; position: fixed; top: 8px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 100vw; box-sizing: border-box; z-index: 10000; pointer-events: none; padding: 6px 14px; }`,
+    `#${PICK_LINE_ID} { ${NOTICE_BAR_CSS} background: #fff3bf; color: ${INK}; position: fixed; top: 8px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 100vw; box-sizing: border-box; z-index: 10000; pointer-events: none; padding: 6px 14px; }`,
     // The group's id outranks the bands' fill, a rule on every rect in it.
     `#${GROUP_ID} .${SHADE_CLASS} { fill: ${SUDOKUPAD_PURPLE}; fill-opacity: .3; stroke: ${SUDOKUPAD_PURPLE}; stroke-width: 3px; pointer-events: none; }`
   ].join('\n')
@@ -3123,17 +3124,17 @@
   }
 
   let endPick = null
-  // Pick mode's state, null outside it: the cells pressed so far, the cell under the pointer, and its line.
+  // Null outside pick mode.
   /** @type {{ renumbers?: boolean, cells: Cell[], hover: Cell | null, line: HTMLElement } | null} */
   let picking = null
 
-  // The line sits on the top of the labels, where there is room above them, else at the top of the window.
+  // The line sits centred on top of the labels, held inside the window's left and top edges.
   function placeLine () {
-    const board = document.getElementById(GROUP_ID)?.getBoundingClientRect()
-    if (!picking || !board) return
+    const labelBox = document.getElementById(GROUP_ID)?.getBoundingClientRect()
+    if (!picking || !labelBox) return
     const { line } = picking
-    line.style.left = `${board.left + board.width / 2}px`
-    line.style.top = `${Math.max(0, board.top - line.offsetHeight)}px`
+    line.style.left = `${Math.max(line.offsetWidth / 2, labelBox.left + labelBox.width / 2)}px`
+    line.style.top = `${Math.max(0, labelBox.top - line.offsetHeight)}px`
   }
 
   // The fill of the cell under the pointer, or of the rectangle from the first cell pressed to it, in the labels' group, which a draw empties.
@@ -3198,22 +3199,20 @@
       event.preventDefault()
       event.stopImmediatePropagation()
       // The press is dropped and pick mode over even when the pick fails; a press that is no cell ends it with nothing saved.
-      let cell = null
+      let over = true
       try {
-        if (event.button === PRIMARY_BUTTON) cell = cellUnder(event)
+        const cell = event.button === PRIMARY_BUTTON ? cellUnder(event) : null
+        if (!cell) return
+        cells.push(cell)
+        over = cells.length === asks.length
+        if (over) save(cells)
+        else line.textContent = asks[cells.length]
       } finally {
-        if (!cell || cells.length + 1 === asks.length) finish()
+        // After the save, so the one draw that ends pick mode has it.
+        if (over) finish()
         // A prevented `pointerdown` stops the press's `mousedown` and `mouseup` but not its `click`, which Pen Tool Extras' panel buttons act on.
         dropUntilPressEnds(['click'])
       }
-      if (!cell) return
-      cells.push(cell)
-      if (cells.length < asks.length) {
-        line.textContent = asks[cells.length]
-        return
-      }
-      save(cells)
-      labels.run(draw)
     }, () => { finish() })
     const onKey = (event) => {
       if (event.key !== 'Escape') return
@@ -3380,7 +3379,7 @@
     `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; white-space: nowrap; }`,
     `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 36px; height: 26px; margin: 0; padding: 0; cursor: pointer; }`,
     `${MENU} .${CLASS_PREFIX}chips, ${MENU} .${CLASS_PREFIX}pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }`,
-    `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: #1d1b26; font: inherit; cursor: pointer; }`,
+    `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: ${INK}; font: inherit; cursor: pointer; }`,
     `${MENU_BUTTON}[aria-pressed="true"] { border-color: ${DIALOG_SAVE_BORDER}; background: ${DIALOG_PURPLE}; color: #fff; }`,
     `${MENU_BUTTON}:disabled { opacity: .45; cursor: default; }`,
     `${MENU_BUTTON}.${CLASS_PREFIX}more { display: block; margin-top: 8px; min-height: 24px; padding: 0; border: none; background: none; color: ${DIALOG_PURPLE}; text-decoration: underline; }`
