@@ -7,6 +7,8 @@ export const RULES_PANE = '.puzzle-rules'
 export const FONT_BAR = '#auto-rules-resizer-font'
 /** @type {(step: number) => string} The large A for a positive step, else the small one. */
 export const FONT_BUTTON = (step) => `${FONT_BAR} button[aria-label="${step > 0 ? 'Larger' : 'Smaller'} rules font"]`
+/** @type {(p: import('../session.mjs').Page, selector: string) => Promise<boolean>} Whether an A button is grayed, at its end. */
+export const isGrayed = (p, selector) => p.evaluate((selector) => document.querySelector(selector)?.getAttribute('aria-disabled') === 'true', selector)
 /** @type {(corner: 'ur' | 'dl' | (string & {})) => string} */
 export const CORNER = (corner) => `#auto-rules-resizer-drag-${corner}`
 export const MAX_WIDTH_INPUT = '#auto-rules-resizer-max-width'

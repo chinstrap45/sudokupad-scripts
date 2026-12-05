@@ -380,13 +380,30 @@ test('fitRulesPane: reports the 70% end for rules that scroll, and not once the 
 test('fitRulesPane: in a pane dragged shorter, the offset and the end are those of the shown font, not of the undragged pane\'s', () => {
   const box = { w: 0, h: -100, x: 0, y: 100 }
   const { rules, fit } = fakePane(230, 1, 300)
-  const dragged = fit({ box })
+  fit({ box })
   const font = parseFloat(rules.style.fontSize)
   assert.equal(font < 17.6 * 1.5 - 1, true, `the shorter pane holds a smaller font: ${font}`)
-  assert.equal(dragged.fontEnds.larger, false)
   const pressed = fit({ box, fontOffsetPx: 1 })
   assert.equal(parseFloat(rules.style.fontSize), font + 1)
   assert.equal(pressed.fontOffsetPx, 1, 'the press is kept, though the undragged pane\'s font was at 150% already')
+  assert.deepEqual(pressed.fontEnds, { smaller: false, larger: false }, 'nor is the shown font at the end the undragged one reached')
+  const past = fit({ box, fontOffsetPx: 40 })
+  assert.equal(past.fontOffsetPx, parseFloat(rules.style.fontSize) - font, 'an offset past 150% comes back as the part that took effect')
+  assert.equal(past.fontEnds.larger, true)
+})
+
+test('fitRulesPane: a font a rounding error short of 150% is at that end', () => {
+  const { fit } = fakePane(26, 1, 300)
+  assert.equal(fit({ fontOffsetPx: 0.4 - 1e-9 }).fontEnds.larger, true)
+})
+
+test('fitRulesPane: a pane dragged taller grows its font past the fitted one', () => {
+  const { rules, fit } = fakePane(26)
+  const limits = { maxWidth: null, maxHeight: 60 }
+  fit({ limits })
+  const fitted = parseFloat(rules.style.fontSize)
+  fit({ limits, box: { w: 0, h: 100, x: 0, y: -100 } })
+  assert.equal(parseFloat(rules.style.fontSize) > fitted, true, `${rules.style.fontSize}, was ${fitted}px`)
 })
 
 test('fitRulesPane: the room is read in the pane\'s own css px, so a scaled pane does not outgrow it', () => {

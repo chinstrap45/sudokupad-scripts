@@ -9,7 +9,7 @@ import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, stable } from '../settle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, openSettings, openSettingsDialog, STATUS } from '../settings.mjs'
-import { CORNER, FONT_BAR, FONT_BUTTON, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, STYLE } from './auto-rules-resizer-fixtures.mjs'
+import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
 
@@ -116,7 +116,7 @@ async function pressFont (p, step) {
   await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
 }
 
-const grayed = (p) => p.evaluate((buttons) => buttons.map((selector) => document.querySelector(selector).getAttribute('aria-disabled') === 'true'), [FONT_BUTTON(-1), FONT_BUTTON(1)])
+const grayed = (p) => Promise.all([-1, 1].map((step) => isGrayed(p, FONT_BUTTON(step))))
 
 // Drags `corner` by (dx, dy) in steps, the way a hand does: over the pane first, so the corner shows.
 // `midDrag()` runs once the pointer has made the move, before the release.
@@ -380,7 +380,7 @@ describe('the font bar and the first line of the rules, at each scale of the con
   }
 })
 
-describe('the font bar\'s two buttons', { concurrency: false }, () => {
+describe('the two A buttons', { concurrency: false }, () => {
   const look = (p) => p.evaluate((buttons) => buttons.map((selector) => {
     const el = /** @type {HTMLElement} */ (document.querySelector(selector))
     const r = el.getBoundingClientRect()
@@ -408,7 +408,7 @@ describe('the font bar\'s two buttons', { concurrency: false }, () => {
     }
   })
 
-  it('on short rules the large A grays once the font is at 150%, and a press on it changes and saves nothing', async () => {
+  it('on short rules the large A grays once the font is at 150%, and a press on it leaves the page as it was', async () => {
     const { context, p, errors } = await rulesPage(LANDSCAPE)
     try {
       await inject(p)

@@ -10,7 +10,7 @@ import { goToPenPage, openPenTool, PAGE_BUTTON, PAGE_THREE } from '../pen.mjs'
 import { holdUntil, middleOf, setInputValue } from '../input.mjs'
 import { actButton, animationsDone, closeDialogWith, dialogButton, paste, STATUS } from '../settings.mjs'
 import { closeExtrasEditorWith, COLOR_BY_DIGIT_DIALOG, EXTRAS_EDITOR, openExtrasEditor, SETTINGS_SCRIPTS, settingsScript } from '../scripts.mjs'
-import { CORNER, FONT_BUTTON, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, RULES_PANE } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
+import { CORNER, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, RULES_PANE } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { HOLD_WAIT_MS } from '../pen-tool-extras/pen-tool-extras-fixtures.mjs'
 import { BACKGROUND_BUTTON, BOX_CUSTOM_INPUT, BOX_PICKS, CHECK_BOXES, CLEAR_BUTTON, DIALOG, HANDLES, HIDE_BUTTON, KEYPAD, PICKER_BOX, OPACITY_SLIDER as NOTE_OPACITY_SLIDER, SELECTED, SETTINGS_BUTTON, SETTINGS_EDITOR, SIZE_SLIDER as NOTE_SIZE_SLIDER, pickTextAnywhere, TEXT_BOX, TEXTS, tool as noteTool } from '../text-anywhere/text-anywhere-fixtures.mjs'
 import { ARROW, BUTTON as COLOR_BUTTON, buttonPoint, deleteProfileRow, dragProfileRow, EDITOR as PROFILE_EDITOR, MENU as PROFILE_MENU, PROFILE_ROWS, ROW_CORNER, typeProfileName } from '../color-by-digit/color-by-digit-fixtures.mjs'
@@ -410,9 +410,9 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       // Each press refits the pane and moves the bar, so each goes over the pane first.
       const button = FONT_BUTTON(step)
       for (let i = 0; i < times; i++) {
-        // A grayed button is at its end, where a press does nothing.
-        if (await p.evaluate((selector) => document.querySelector(selector)?.getAttribute('aria-disabled') === 'true', button)) return
-        if (!await reach.pressOver(RULES_PANE, button)) return
+        // Playwright's click waits for a grayed button to be enabled, so it is pressed as a hand does: a drag of no distance.
+        const pressed = await isGrayed(p, button) ? reach.dragOver(RULES_PANE, button, [0, 0]) : reach.pressOver(RULES_PANE, button)
+        if (!await pressed) return
       }
     },
     async scrollRules (dy) {

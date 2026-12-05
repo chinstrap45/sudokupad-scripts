@@ -509,12 +509,14 @@
     return Math.min(ownPx * MAX_FONT_RATIO, Math.max(ownPx * MIN_FONT_RATIO, autoPx + fontOffsetPx))
   }
 
-  // Within a hundredth of a px: the floor and cap are products that a font reached by adding px misses by a rounding error.
+  // The floor and cap are products, which a font reached by adding a saved offset can miss by a rounding error.
+  const FONT_END_SLACK_PX = 0.01
+
   /**
    * @param {number} fontPx
    * @param {number} ownPx
    */
-  const fontEndsAt = (fontPx, ownPx) => ({ smaller: fontPx - ownPx * MIN_FONT_RATIO < 0.01, larger: ownPx * MAX_FONT_RATIO - fontPx < 0.01 })
+  const fontEndsAt = (fontPx, ownPx) => ({ smaller: fontPx - ownPx * MIN_FONT_RATIO < FONT_END_SLACK_PX, larger: ownPx * MAX_FONT_RATIO - fontPx < FONT_END_SLACK_PX })
 
   // The pane's max-height is the room or a drag's, so a size fits when the rules take no more than the room.
   const fitsRoom = (rules, room) => rules.scrollHeight <= Math.min(room, rules.clientHeight)
@@ -2199,7 +2201,7 @@
   const PANE_PADDING_PX = 16
   const FONT_BAR_GAP_PX = 1 // between the font bar and the rules' first line
   const CORNER_PX = PANE_PADDING_PX
-  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way. The font buttons are this tall and at least this wide. A corner's hit area reaches past it, outward from the pane and along
+  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way. The A buttons are this tall and at least this wide. A corner's hit area reaches past it, outward from the pane and along
   // its side padding, so it covers neither the text nor the title ribbon above the pane.
   const TARGET_PX = 24
   const CORNER_CURSOR = { ur: 'ne-resize', dl: 'sw-resize' }
@@ -2214,16 +2216,16 @@
   // way. They sit in the pane's padding, so the pointer never leaves the pane on its way to them.
   const SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, :has(.puzzle-rules:hover, .${CORNER_CLASS}:hover, #${FONT_BAR_ID}:hover))`
 
-  // The font buttons are SudokuPad's own buttons in small: its light gray face, gray border, purple label and hover tint.
-  // The small A is first. A grayed one is faded by opacity, which holds on Dark Page's button colors too.
+  // The A buttons are SudokuPad's own buttons in small: its light gray face, gray border, purple label and hover tint.
+  // A grayed one is faded by opacity, which holds on Dark Page's button colors too.
   const STYLE = `
     #${FONT_BAR_ID} { position: fixed; z-index: 99999; display: none; visibility: hidden; gap: 4px; height: ${TARGET_PX}px; }
     #${FONT_BAR_ID} button { all: unset; box-sizing: border-box; height: 100%; min-width: ${TARGET_PX}px; padding: 0 4px; text-align: center;
       border: 1px solid #ccc; border-radius: 4px; cursor: pointer; background: #eee; color: ${SUDOKUPAD_PURPLE};
       font: 500 12px/${TARGET_PX - 2}px Roboto, Arial, sans-serif; }
-    #${FONT_BAR_ID} button:last-child { font-size: 19px; }
-    #${FONT_BAR_ID} button:hover { background: ${CONTROL_HOVER}; }
-    #${FONT_BAR_ID} button[aria-disabled="true"] { opacity: .45; cursor: default; background: #eee; }
+    #${FONT_BAR_ID} button[data-step="1"] { font-size: 19px; }
+    #${FONT_BAR_ID} button:hover:not([aria-disabled="true"]) { background: ${CONTROL_HOVER}; }
+    #${FONT_BAR_ID} button[aria-disabled="true"] { opacity: .45; cursor: default; }
     .${CORNER_CLASS} { position: fixed; z-index: 99999; display: none; width: ${CORNER_PX}px; height: ${CORNER_PX}px;
       box-sizing: border-box; border-radius: 8px; background: rgba(85, 255, 255, .4); border: 1px dotted rgba(85, 255, 255, .8);
       touch-action: none; }
@@ -2288,6 +2290,7 @@
       const button = document.createElement('button')
       button.type = 'button'
       button.textContent = 'A'
+      button.setAttribute('data-step', String(step))
       button.title = step > 0 ? 'Larger rules font' : 'Smaller rules font'
       button.setAttribute('aria-label', button.title)
       // A grayed button is not `disabled`, which could let its press through to the board; the step is skipped here, or it would save over an offset a roomier window can apply.
@@ -2303,9 +2306,9 @@
 
   /** @param {{ smaller: boolean, larger: boolean }} ends */
   function grayFontButtons (ends) {
-    const [smaller, larger] = document.getElementById(FONT_BAR_ID).children
-    smaller.setAttribute('aria-disabled', String(ends.smaller))
-    larger.setAttribute('aria-disabled', String(ends.larger))
+    for (const button of /** @type {HTMLCollectionOf<HTMLElement>} */ (document.getElementById(FONT_BAR_ID).children)) {
+      button.setAttribute('aria-disabled', String(button.getAttribute('data-step') === '1' ? ends.larger : ends.smaller))
+    }
   }
 
   function installCorner (corner) {
