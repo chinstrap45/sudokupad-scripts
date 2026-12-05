@@ -3048,10 +3048,10 @@
   // and a longer name is cut with an ellipsis, so no name changes the menu's width.
   const MENU_NAME_EM = 10
   const DOT_RING = '#cfc7da'
-  // The menu box's own padding and its margin from the window's edges (lib/arrow-menu.js), above and below together.
-  const MENU_CHROME_PX = 20
   // The room a menu row's focus ring takes around it, which the rows' scroll area would otherwise cut off.
   const MENU_RING_PX = 3
+  const MENU_ROWS_ROLE = 'menu-rows'
+  const MENU_ROWS = `[data-role="${MENU_ROWS_ROLE}"]`
   const chipColumn = (groups, colorOf) =>
     `<span data-role="chip-column" style="display:flex;flex:none;width:${CHIP_COLUMN_PX}px">${renderChips(cellChips(groups), colorOf, { size: CHIP_PX })}</span>`
   // The column also shrinks in a narrow window, so the dots stay on screen.
@@ -3095,20 +3095,21 @@
       return `<div data-role="menu-row" data-act="pick" data-target="cells" data-index="${i}" aria-checked="${active}" style="${MENU_ROW};cursor:pointer` +
         `${active ? `;background:${ACTIVE_FILL};color:${ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio" tabindex="0">${cells}</div>`
     }).join('')
-    // In a window too short for the menu the profile rows alone scroll, so the ticks above them and Edit profiles… below stay in view.
-    return `<div style="display:flex;flex-direction:column;max-height:calc(100vh - ${MENU_CHROME_PX}px)">${head}` +
-      `<div data-role="menu-rows" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` +
+    // In a window too short for the menu the profile rows alone scroll (`drawMenu` makes the menu a column that they give way in),
+    // so the ticks above them and Edit profiles… below stay in view.
+    return `${head}<div data-role="${MENU_ROWS_ROLE}" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` +
       '<div data-role="menu-foot"><div style="height:1px;background:#ece8f2;margin:4px"></div>' +
-      '<div role="menuitem" tabindex="0" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div></div></div>'
+      '<div role="menuitem" tabindex="0" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div></div>'
   }
 
   // A redraw of the open menu (a tick, a pick of a dot) keeps its rows scrolled where they were. A scrollbar that takes width narrows the rows,
   // so the ticks' row gives up the same, and the column heads stay over their dots.
   /** @param {HTMLElement} element */
   function drawMenu (element, html) {
-    const scrolled = element.querySelector('[data-role="menu-rows"]')?.scrollTop ?? 0
+    const scrolled = element.querySelector(MENU_ROWS)?.scrollTop ?? 0
+    Object.assign(element.style, { display: 'flex', flexDirection: 'column' })
     element.innerHTML = html
-    const rows = /** @type {HTMLElement} */ (element.querySelector('[data-role="menu-rows"]'))
+    const rows = /** @type {HTMLElement} */ (element.querySelector(MENU_ROWS))
     rows.scrollTop = scrolled
     const scrollbar = rows.offsetWidth - rows.clientWidth
     if (scrollbar > 0) /** @type {HTMLElement} */ (element.querySelector('[data-role="tick-row"]')).style.marginRight = `${scrollbar}px`
@@ -4207,9 +4208,10 @@
       const act = el.dataset.act
       if (act === 'restore-keep' || act === 'restore-go') {
         confirming = false
-        if (act === 'restore-go') edit({ type: 'restore' })
-        if (act === 'restore-go') drawAtSelected()
-        else draw()
+        if (act === 'restore-go') {
+          edit({ type: 'restore' })
+          drawAtSelected()
+        } else draw()
         ;/** @type {HTMLElement} */ (box.closest('.dialog').querySelector('[data-role="restore"]')).focus()
         return
       }

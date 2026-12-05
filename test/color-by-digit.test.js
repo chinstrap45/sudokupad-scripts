@@ -933,6 +933,7 @@ test('renderMenu keeps the ticks and Edit profiles outside the area its profile 
     assert.ok(rows > html.indexOf('data-role="tick-row"'))
     assert.ok(rows < html.indexOf('data-role="menu-row"'))
     assert.match(html, /<\/div><\/div><div data-role="menu-foot"[^>]*>.*data-act="edit"/)
+    assert.ok(html.indexOf('data-role="menu-foot"') > html.lastIndexOf('data-role="menu-row"'))
   }
 })
 

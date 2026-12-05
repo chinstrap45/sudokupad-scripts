@@ -338,6 +338,8 @@ export async function dragProfileRow (p, from, to) {
   await p.mouse.up()
 }
 
+// The most profiles Color by Digit holds.
+export const MAX_PROFILES = 20
 export const PROFILE_LIST = `${EDITOR} [data-role=profile-list]`
 // Past the list's edge, where a held drag scrolls it.
 const PAST_EDGE_PX = 20

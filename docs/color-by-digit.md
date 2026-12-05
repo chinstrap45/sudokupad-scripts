@@ -10,7 +10,7 @@ and keeps it in step as you solve. In Digit mode the digits themselves take it i
 button turns coloring on and off, and the Cell and Digit checkboxes at the top of its profile menu, and in the settings dialog,
 choose what it colors (a line under them in the dialog says which is which). You set the groups in the settings dialog.
 
-- **Profiles** are named lists of groups, one to twenty of them, with exactly one active. A fresh install has five preloads:
+- **Profiles** are named lists of groups. There are one to twenty of them, with exactly one active. A fresh install has five preloads:
   Low/5/High (active), Odd/Even, Entropic (0-3, 4-6, 7-9), Modular (1/4/7, 2/5/8, 0/3/6/9) and Each digit (1 to 9 each on its own
   color, 0 in no group: 5 to 9 on their own keys of the first palette page, and 1 to 4 on purple, pink and brown from the second
   page and green from the third, keys j, e, h and m of pages 2 and 3, so no digit's shade is black or gray like a given). An

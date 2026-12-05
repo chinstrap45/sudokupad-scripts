@@ -3,7 +3,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, allFillsOn, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './color-by-digit-fixtures.mjs'
+import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, MAX_PROFILES, allFillsOn, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './color-by-digit-fixtures.mjs'
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton, savedState } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
@@ -313,7 +313,7 @@ describe('the button with Dark Page installed', { concurrency: false }, () => {
 
 const LONG_NAME = 'Mmmmmmmmmmmmmmmmmmmmmmmm'
 const LONG = { profiles: [{ name: 'Odd/Even', groups: PLANTED_PROFILES.profiles[0].groups }, { name: LONG_NAME, groups: PLANTED_PROFILES.profiles[1].groups }], active: 0, digitActive: 0 }
-const TWENTY_PROFILES = { ...LONG, profiles: Array.from({ length: 20 }, (_, i) => ({ name: `P${i}`, groups: PLANTED_PROFILES.profiles[i % 2].groups })) }
+const TWENTY_PROFILES = { ...LONG, profiles: Array.from({ length: MAX_PROFILES }, (_, i) => ({ name: `P${i}`, groups: PLANTED_PROFILES.profiles[i % 2].groups })) }
 // The longest name a fresh install shows: the menu's normal width is the one it has with it.
 const SHORT_NAME = 'Low/5/High'
 
@@ -408,7 +408,7 @@ describe('+ New profile at twenty profiles', { concurrency: false }, () => {
   it('is disabled and says why, in a tooltip and in the dialog', async () => {
     const button = p.locator(`${EDITOR} button[data-act=new-profile]`)
     assert.equal(await button.isDisabled(), true)
-    assert.match(await button.getAttribute('title'), /20 profiles/)
+    assert.match(await button.getAttribute('title'), new RegExp(`${MAX_PROFILES} profiles`))
     assert.match(await p.locator(`${EDITOR} [data-role=full-note]`).innerText(), /Delete one/)
   })
 })
