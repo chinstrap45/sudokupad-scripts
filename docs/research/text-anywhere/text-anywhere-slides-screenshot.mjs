@@ -9,7 +9,7 @@
 //   text-anywhere-slide-5-select.png      three margin notes selected by a drag on empty space, outlined, and recolored together from the panel
 //   text-anywhere-slide-6-long.png        a four-line note open for typing, made two lines tall with its bottom right handle of four, so it scrolls to its last two lines, its scroll bar visible
 //   text-anywhere-slide-7-hide.png        the board with every note hidden, beside the panel with a ring on the pressed eye button
-//   text-anywhere-slide-8-erase.png       the pointer on a note with a red ring round it, where a right click erases it, then the board after the click (which must erase the note)
+//   text-anywhere-slide-8-erase.png       the pointer on a note with a red ring round it, where a right click erases it, then the board after the click (which must erase the note) beside the bar that offers it back
 //   text-anywhere-slide-9-settings.png    notes drawn with Fixed width, a Thick halo and a Yellow box, beside the settings dialog that set them
 // Five slides are also an animated WebP (docs/research/site/slide-animation.py): a before and an after, or the steps of one action, each held, with a crossfade to the next and from the last back to the first.
 // The PNG is the last picture, the still a visitor who prefers reduced motion sees:
@@ -17,7 +17,7 @@
 //   text-anywhere-slide-5-select.webp   the steps of the drag: three brown notes and no box, the box growing from its corner over none, one, two, then all three notes (each outlined as the box reaches it), then the notes recolored blue
 //   text-anywhere-slide-6-long.webp     the steps of the resize: the four-line note with a ring on its corner handle, the handle dragged partway up and in, then the two-line note scrolled to its end
 //   text-anywhere-slide-7-hide.webp     the notes shown with the eye up, then hidden with the eye pressed
-//   text-anywhere-slide-8-erase.webp    the ring on the note, then the note gone
+//   text-anywhere-slide-8-erase.webp    the ring on the note, then the note gone and the bar beside the board
 // Every note is typed with real clicks and keys. It fails when a step does not land; each slide is written as soon as it is taken, so a failed run leaves the earlier slides replaced.
 // Run from the repo root with Playwright's Chromium installed:
 //   node docs/research/text-anywhere/text-anywhere-slides-screenshot.mjs
@@ -358,14 +358,21 @@ const SETTINGS_DIALOG = '#text-anywhere-dialog'
   await s.join('7-hide', (path) => s.p.locator(PANEL).screenshot({ path }))
 }
 
-// 8: the pointer on a note with a ring round it, where a right click lands. The click itself follows the shot and must erase the note.
+// 8: the pointer on a note with a ring round it, where a right click lands. The click itself follows the shot, must erase the note and brings up the bar,
+// which is shown beside the board. The bar sits above the controls, so a first erase, undone, finds the room it takes: the before picture shows that room empty.
 {
-  const s = await scene([-1.25, 1])
+  const s = await scene([-1.25, 1], 6.2)
   await s.pick(GREEN, 32)
   await s.note(ABOVE_COL_5, 'A=B+5')
   const box = await s.p.locator(NOTES).boundingBox()
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
+  const bar = s.p.locator('.text-anywhere-deleted')
+  await s.p.mouse.click(x, y, { button: 'right' })
+  await bar.waitFor({ state: 'visible' })
+  const room = await bar.boundingBox()
+  await bar.locator('button[data-role="undo"]').click()
+  await s.p.waitForFunction((selector) => document.querySelector(selector), NOTES, { timeout: 2000 })
   await addRing(s.p, [x, y], 60)
   await s.p.evaluate(([px, py, marker]) => {
     const dot = document.createElement('div')
@@ -374,14 +381,15 @@ const SETTINGS_DIALOG = '#text-anywhere-dialog'
     document.body.appendChild(dot)
   }, [x, y, MARKER])
   await s.p.mouse.move(x, y)
-  await s.shoot('8-erase', { step: true })
+  await s.join('8-erase', (path) => s.p.screenshot({ path, clip: room }), { step: true })
   await s.p.mouse.click(x, y, { button: 'right' })
   // The erase redraws on the next frame, so wait for the note to go; a wait that times out fails the run.
   await s.p.waitForFunction((selector) => !document.querySelector(selector), NOTES, { timeout: 2000 })
   if ((await s.items()) !== 0) throw new Error('the right click did not erase the note')
   await clearMarkers(s.p)
   await s.p.mouse.move(0, 0)
-  await s.shoot('8-erase')
+  if (!await bar.isVisible()) throw new Error('the erase showed no bar')
+  await s.join('8-erase', (path) => bar.screenshot({ path }))
 }
 
 // 9: Fixed width, a Thick halo and a Yellow box saved in the settings, notes drawn with them, beside the dialog opened again to show what set them.

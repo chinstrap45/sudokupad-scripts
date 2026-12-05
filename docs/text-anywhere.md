@@ -99,6 +99,16 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   SudokuPad's own right click on the pen, and Text Anywhere's tool is the script's own, with no SudokuPad right click to hand back.
 - **Clear all** (the trash button) erases every note, after asking, while nothing is selected; while texts are selected it deletes
   only them, without asking, as the Delete and Backspace keys do.
+- **The deleted bar**: every delete of finished notes (an erase, the trash button on a selection, Delete or Backspace) shows a bar
+  reading "Note deleted." or "3 notes deleted.", with Undo and a close button, one bar and one Undo a gesture. Undo puts the notes
+  back as they were (text, place, size, color, look and order) and saves them, and shows them if they are hidden. Text Anywhere
+  holds the last delete only, in memory: a new delete replaces it, and Clear all, Restart, loading a puzzle and a reload drop it.
+  It is no SudokuPad undo step and never in the replay, and SudokuPad's Undo, Redo, Ctrl+Z and Ctrl+Y do not touch it
+  (`docs/adr/0004-text-anywhere-notes-stay-off-the-undo-stack.md`). The bar goes after 6 seconds, counted again from when the
+  pointer and the keyboard focus have both left it. It is announced to a screen reader and takes no focus; Tab reaches its
+  buttons, and a press on it reaches no note and no cell. It sits above the controls, else wherever it covers neither them nor the
+  board; a window with no such room (a narrow upright one) gets it over the top bar. An empty note that vanishes when it is
+  finished shows no bar.
 - **Hide all notes**: the eye button at the right end of the sliders block (class `text-anywhere-hide-all`), level with both
   sliders, which take the rest of the width. A click hides every note in the layer, pinned and fixed (`visibility: hidden` on the
   layer, so the notes keep their layout and no pointer reaches one), ends the selection, and shows a closed eye

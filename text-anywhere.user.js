@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.130
+// @version      0.46.131
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.130'
+  const VERSION = '0.46.131'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -287,6 +287,13 @@
   const PIXEL_VAR = '--text-anywhere-px'
   const SCROLLS_CLASS = `${CLASS_PREFIX}scrolls`
   const ACTIVE_CLASS = `${CLASS_PREFIX}active`
+  // The bar that offers the last delete back, and the region a screen reader hears it from.
+  const DELETED_CLASS = `${CLASS_PREFIX}deleted`
+  const DELETED_SAID_CLASS = `${CLASS_PREFIX}deleted-said`
+  const DELETED_BAR_MS = 6000
+  const DELETED_GAP_PX = 8
+  // Under SudokuPad's dialogs and menu drawer (1000).
+  const DELETED_Z = 999
   const HANDLE_CLASS = `${CLASS_PREFIX}resize`
   const SELECTION_CLASS = `${CLASS_PREFIX}selection`
   const NUDGING_CLASS = `${CLASS_PREFIX}nudging`
@@ -953,6 +960,66 @@
   // the ones it moves, or the ones its selection rectangle covers.
   /** @param {{ cancelled?: boolean } | null} drag */
   const pressCancelledByDelete = (drag) => drag !== null && !drag.cancelled
+
+  // `keyOf` names a note across the copies an edit makes of it.
+  /**
+   * @template T
+   * @param {T[]} before
+   * @param {T[]} after
+   * @param {(note: T) => unknown} keyOf
+   */
+  function heldDelete (before, after, keyOf) {
+    const left = new Set(after.map(keyOf))
+    const gone = before.flatMap((note, index) => left.has(keyOf(note)) ? [] : [{ note, index }])
+    return gone.length === 0 ? null : { order: before.map(keyOf), gone }
+  }
+
+  // The list with a held delete's notes back, each above the last note still there of those that were under it, so notes made or removed since do not shift them.
+  /**
+   * @template T
+   * @param {T[]} notes
+   * @param {{ order: unknown[], gone: { note: T, index: number }[] }} held
+   * @param {(note: T) => unknown} keyOf
+   */
+  function restoreDeleted (notes, { order, gone }, keyOf) {
+    const restored = notes.slice()
+    for (const { note, index } of gone) {
+      const under = new Set(order.slice(0, index))
+      let at = restored.length
+      while (at > 0 && !under.has(keyOf(restored[at - 1]))) at--
+      restored.splice(at, 0, note)
+    }
+    return restored
+  }
+
+  /** @param {number} count */
+  const deletedMessage = (count) => count === 1 ? 'Note deleted.' : `${count} notes deleted.`
+
+  // A window with no room clear of the board and the controls gets the bar over the top bar, raised past the window's edge where the board reaches higher than
+  // the bar is tall.
+  /**
+   * @param {number[]} size
+   * @param {{ window: { width: number, height: number }, topbar: number, board: Rect, controls: Rect }} page
+   */
+  function barSpot ([width, height], { window: { width: wide, height: high }, topbar, board, controls }) {
+    const gap = DELETED_GAP_PX
+    const inside = (left) => Math.max(gap, Math.min(left, wide - width - gap))
+    const over = (box) => inside((box.left + box.right - width) / 2)
+    const foot = high - height - gap
+    const spots = [
+      [over(controls), controls.top - gap - height],
+      [over(controls), controls.bottom + gap],
+      [over(board), board.bottom + gap],
+      [Math.max(board.right, controls.right) + gap, foot],
+      [Math.min(board.left, controls.left) - gap - width, foot],
+      [over(board), board.top - gap - height]
+    ]
+    const covers = (left, top, box) => left < box.right && left + width > box.left && top < box.bottom && top + height > box.top
+    const fits = ([left, top]) => left >= 0 && left + width <= wide && top >= topbar && top + height <= high && !covers(left, top, board) && !covers(left, top, controls)
+    const room = Math.min(topbar, board.top)
+    const [left, top] = spots.find(fits) ?? [inside((wide - width) / 2), room < height ? room - height : Math.floor((room - height) / 2)]
+    return { left: Math.round(left), top: Math.round(top) }
+  }
 
   /**
    * @param {unknown} textBox
@@ -3419,6 +3486,7 @@
         grayToolButton()
         document.getElementById(LAYER_ID)?.classList.remove(ACTIVE_CLASS)
         document.getElementById(PANEL_STYLE_ID)?.remove()
+        for (const part of document.querySelectorAll(`.${DELETED_CLASS}, .${DELETED_SAID_CLASS}`)) part.remove()
         hidePanel()
       }
     },
@@ -3586,7 +3654,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
+    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, heldDelete, restoreDeleted, deletedMessage, barSpot, DELETED_BAR_MS, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
   }
   if (typeof document === 'undefined') return
 
@@ -3601,8 +3669,8 @@
 
   const boardSvg = () => Framework.app.svgRenderer.getElem()
 
-  // What is drawn above the notes' layer: an open dialog, the menu drawer and any script's popup menu (a role="menu" element on the page).
-  const ABOVE_NOTES = '.dialog-overlay, #appmenu, [role="menu"]'
+  // What is drawn above the notes' layer: an open dialog, the menu drawer, any script's popup menu (a role="menu" element on the page) and the deleted bar.
+  const ABOVE_NOTES = `.dialog-overlay, #appmenu, [role="menu"], .${DELETED_CLASS}`
 
   const CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`
   // The control panel's box is larger than what is drawn in it: a div with no text, fill or picture of its own is only layout.
@@ -3953,6 +4021,14 @@
   }
 
   const PANEL_CSS = [
+    // The notice bar's look, slimmer to fit above a board that reaches high, with an edge that shows on a dark page.
+    `.${DELETED_CLASS} { ${NOTICE_BAR_CSS} position: fixed; z-index: ${DELETED_Z}; box-sizing: border-box; padding-block: 3px; border: 1px solid #fff; white-space: nowrap; }`,
+    `.${DELETED_CLASS}[hidden] { display: none; }`,
+    `.${DELETED_CLASS} button { min-width: ${MIN_TARGET_PX}px; min-height: ${MIN_TARGET_PX}px; width: auto; height: auto; margin: 0; padding: 2px 10px; border: 0; border-radius: 4px; font: inherit; line-height: 1.3; cursor: pointer; }`,
+    `.${DELETED_CLASS} button[data-role="undo"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; font-weight: bold; }`,
+    `.${DELETED_CLASS} button[data-role="close"] { ${NOTICE_DISMISS_CSS} }`,
+    `.${DELETED_CLASS} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`,
+    `.${DELETED_SAID_CLASS} { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }`,
     ...panelCss({ panel: PANEL, colorButton: 'button.digit', controlButtons, pressButtons: HIDE_ALL, tray: TRAY_CLASS, sliders: SLIDERS_CLASS, sliderRow: SLIDER_ROW_CLASS, picker: `${CLASS_PREFIX}picker`, wedgeSlider: SIZE_SLIDER, fadeSlider: OPACITY_SLIDER }),
     `${PANEL} button.digit { text-indent: -999em; overflow: hidden; color: transparent; }`,
     `${PANEL} button.digit:not(.current) { background-color: var(--body-bg); }`,
@@ -4567,6 +4643,7 @@
     else showHandles(drag?.move ? null : selectedBox(map))
     if (!drag?.move) showSelection(map)
     if (hoverPoint) showHover()
+    placeDeletedBar()
   }
 
   // A fixed note the window or the layout has put out of reach is drawn at the nearest point inside the window, and its stored
@@ -4818,7 +4895,7 @@
   const noteOf = (event) => event.target instanceof window.Element ? event.target.closest(`#${LAYER_ID} .${TEXT_CLASS}`) : null
 
   // The note the wheel is over. Under another tool the notes take no pointer, so the topmost drawn note whose box holds the point answers, unless a
-  // dialog, the menu drawer or a script's popup menu, which sit above the notes, is the wheel's target.
+  // dialog, the menu drawer, a script's popup menu or the deleted bar, which sit above the notes, is the wheel's target.
   function wheelNote (event) {
     if (notesLayer().classList.contains(ACTIVE_CLASS)) return noteOf(event)
     if (!(event.target instanceof window.Element) || event.target.closest(ABOVE_NOTES)) return null
@@ -4936,10 +5013,116 @@
   function deleteSelected () {
     // Cancelled before the notes go, while its indexes still hold, so its release does nothing.
     if (pressCancelledByDelete(drag)) cancelDrag()
+    // A resize in progress is put back first, so Undo returns the note as it was at the press.
+    if (resizing && !resizing.cancelled) cancelResize()
     const gone = selected
-    keepNotes((_, i) => !gone.includes(i))
+    deleteNotes((_, i) => !gone.includes(i))
     saveNotes()
     redraw()
+  }
+
+  // The last delete, held for its bar's Undo; null once undone, closed, timed out or dropped. It is never saved and never a SudokuPad undo step.
+  let deleted = null
+  let deletedTimer
+  const noteKey = (note) => note[NOTE_ELEMENT]
+
+  function deleteNotes (keep) {
+    const before = puzzleNotes
+    if (!keepNotes(keep)) return false
+    deleted = heldDelete(before, puzzleNotes, noteKey)
+    showDeletedBar()
+    return true
+  }
+
+  const DELETED_BAR_KEYS = ['Enter', ' ', 'Tab', 'Shift']
+  const deletedBar = () => /** @type {HTMLElement | null} */ (document.querySelector(`.${DELETED_CLASS}`))
+
+  // The announcing region is on the page before the first delete: a screen reader misses text that arrives with its region.
+  function buildDeletedBar () {
+    const bar = Object.assign(document.createElement('div'), { className: DELETED_CLASS, hidden: true })
+    bar.setAttribute('role', 'group')
+    bar.setAttribute('aria-label', 'Deleted notes')
+    const message = document.createElement('span')
+    const button = (role, content, press) => {
+      const made = Object.assign(document.createElement('button'), { type: 'button', textContent: content })
+      made.dataset.role = role
+      made.addEventListener('click', textTool.bind(press))
+      return made
+    }
+    const close = button('close', '×', dropDeleted)
+    close.title = 'Close'
+    close.setAttribute('aria-label', 'Close')
+    bar.append(message, button('undo', 'Undo', undoDelete), close)
+    // As SudokuPad's own buttons do: a press on the bar is the bar's, and reaches no tool and no cell.
+    for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick']) bar.addEventListener(type, (event) => event.stopPropagation())
+    for (const type of ['pointerenter', 'focusin']) bar.addEventListener(type, () => clearTimeout(deletedTimer))
+    bar.addEventListener('pointerleave', textTool.bind(countDownDeleted))
+    bar.addEventListener('focusout', textTool.bind((event) => { if (!bar.contains(event.relatedTarget)) countDownDeleted() }))
+    const said = Object.assign(document.createElement('div'), { className: DELETED_SAID_CLASS })
+    said.setAttribute('role', 'status')
+    document.body.append(said, bar)
+  }
+
+  function showDeletedBar () {
+    const bar = deletedBar()
+    if (!bar) return
+    const message = deletedMessage(deleted.gone.length)
+    bar.querySelector('span').textContent = message
+    bar.hidden = false
+    document.querySelector(`.${DELETED_SAID_CLASS}`).textContent = message
+    placeDeletedBar()
+    countDownDeleted()
+  }
+
+  // Its time starts over once the pointer and the keyboard focus have both left it.
+  function countDownDeleted () {
+    clearTimeout(deletedTimer)
+    const bar = deletedBar()
+    if (!deleted || !bar || bar.matches(':hover') || bar.matches(':focus-within')) return
+    deletedTimer = setTimeout(textTool.bind(dropDeleted), DELETED_BAR_MS)
+  }
+
+  function dropDeleted () {
+    deleted = null
+    clearTimeout(deletedTimer)
+    const bar = deletedBar()
+    if (!bar) return
+    bar.hidden = true
+    document.querySelector(`.${DELETED_SAID_CLASS}`).textContent = ''
+  }
+
+  function placeDeletedBar () {
+    const bar = deletedBar()
+    if (!deleted || !bar) return
+    const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect() ?? new window.DOMRect()
+    // Measured at the window's left, so no edge squeezes it.
+    bar.style.left = bar.style.top = '0'
+    const { width, height } = bar.getBoundingClientRect()
+    const { left, top } = barSpot([width, height], { window: { width: window.innerWidth, height: window.innerHeight }, topbar: rect('.topbar').bottom, board: boardSvg().getBoundingClientRect(), controls: rect(CONTROLS_BOX) })
+    bar.style.left = `${left}px`
+    bar.style.top = `${top}px`
+  }
+
+  function undoDelete () {
+    if (!deleted) return
+    // A gesture or an open note holds indexes the returning notes would shift.
+    endGesture()
+    if (textBox) finishText()
+    const held = deleted
+    dropDeleted()
+    setNotesHidden(false)
+    const chosen = selectedNotes()
+    puzzleNotes = restoreDeleted(puzzleNotes, held, noteKey)
+    selected = chosen.map((note) => puzzleNotes.indexOf(note))
+    saveNotes()
+    redraw()
+  }
+
+  // With the focus on the bar, Enter and Space press its button and Tab and Shift+Tab move along it, so none is SudokuPad's, which would take Shift+Tab.
+  function keepDeletedBarKeys (event) {
+    if (!(event.target instanceof window.Element) || !event.target.closest(`.${DELETED_CLASS}`)) return
+    if (!DELETED_BAR_KEYS.includes(event.key)) return
+    event.stopImmediatePropagation()
   }
 
   // A new note starts at screen point `point`: its first line's middle is on the point, so its stored point is a half line up. Whether it is pinned to the board or fixed on the
@@ -5230,7 +5413,9 @@
     // (trailing blank lines go, and the open one may be shifted clear of the window's edge), so it is not looked for again by position.
     const left = event.button === PRIMARY_BUTTON
     const onEdge = left && onOpenEdge(eventPoint(event))
-    const onOther = left && !onEdge && pressedNote(event)
+    // A note under the deleted bar is not what was pressed.
+    const onBar = event.target instanceof window.Element && event.target.closest(`.${DELETED_CLASS}`) !== null
+    const onOther = left && !onEdge && !onBar && pressedNote(event)
     // A press that goes on to select or move a note is the tool's own work, so the box's closing no longer goes back to the tool before.
     if (onEdge || onOther) returnTool = null
     // Closing a box a double click opened in another mode puts that mode back before the mousedown, so no next note opens from there.
@@ -5603,7 +5788,7 @@
   function endErase () {
     const { touched } = erasing
     erasing = null
-    if (!keepNotes((note) => !touched.has(note))) return
+    if (!deleteNotes((note) => !touched.has(note))) return
     saveNotes()
     redraw()
   }
@@ -5625,6 +5810,7 @@
 
   function showSavedNotes () {
     cancelInput()
+    dropDeleted()
     puzzleNotes = []
     setNotesHidden(false)
     puzzleNotes = savedNotes.load(currentPuzzleKey())
@@ -5636,6 +5822,7 @@
   function clearNotes () {
     puzzleNotes = []
     cancelInput()
+    dropDeleted()
     savedNotes.replaceUnreadable()
   }
 
@@ -5866,6 +6053,7 @@
     // The features are independent: one that fails to install costs the others nothing.
     textTool.run(() => {
       writeStyle(PANEL_STYLE_ID, PANEL_CSS)
+      buildDeletedBar()
       textTool.wrap(app, 'getToolNames', function (stock) { return toolNamesFor(stock(), this.currentEvent) })
       Framework.addTool({
         button: { name: TOOL_NAME, title: SCRIPT_NAME, content: `<div class="icon">${BUTTON_ICON}</div>Text` },
@@ -5897,6 +6085,7 @@
       }), { capture: true })
       window.addEventListener('mouseup', textTool.bind(endResize), { capture: true })
       for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(keepBoxKeys), { capture: true })
+      for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(keepDeletedBarKeys), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopCellCopy), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopUndoInGesture), { capture: true })
       window.addEventListener('keydown', textTool.bind(switchOnT), { capture: true })

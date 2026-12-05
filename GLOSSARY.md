@@ -191,6 +191,8 @@ Behavior: `docs/text-anywhere.md`.
 - **bullet** (a note's) — a line of a note that starts with `- ` or `* `, drawn with a `•` in a hanging indent. A **numbered
   item** is the same with its number.
 - **checklist item** (a note's) — a line of a note that starts with `[ ]` or `[x]`, drawn as a box a click ticks.
+- **deleted bar** — the bar Text Anywhere shows for a few seconds after a delete, whose Undo brings the deleted texts back. Not the
+  **notice bar**.
 - **erase** — Text Anywhere's right click or drag, which removes whole texts.
 - **font setting** — the settings dialog's Font pulldown, Proportional or Fixed width, for every note.
 - **frame** — the settings dialog's Box border row: a thin gray ring round every note's box, or none.
