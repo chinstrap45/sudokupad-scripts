@@ -242,8 +242,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 ## Designer audit
 
 - `docs/research/designer-audit/designer-audit.md` — What a designer would change before calling the scripts ready (2026-12-03): 29 opinions
-  from one run of `/polish-audit designer`, with pictures in `docs/research/designer-audit/pics/`. Five have a ticket or part of one; the other 24 wait to be
-  reproduced and ruled on.
+  from one run of `/polish-audit designer`, with pictures in `docs/research/designer-audit/pics/`. Every finding has a ticket or a ruling (2026-12-05); the
+  status table at its top says which.
 
 ## Tooling
 
