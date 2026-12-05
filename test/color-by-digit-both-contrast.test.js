@@ -121,11 +121,18 @@ test('in Both, each menu row\'s chips show the shades the board shows with that 
   checkRows({ profiles: NAMED, active: 0, digitActive: 1 }, () => PRELOADS['Odd/Even'])
 })
 
-test('outside Both, the menu\'s chips keep the Cell look', () => {
+test('in Digit, each menu row\'s chips show its profile in the Digit look, whatever the separate digit profile is', () => {
+  const digitLook = NAMED.map(({ groups }) => chipsIn(renderChips(shownChips('digit', groups, groups), colorOf, { size: 16, style: 'digit' })))
+  for (const state of [{ profiles: NAMED, active: 0 }, { profiles: NAMED, active: 0, digitActive: 1 }]) {
+    assert.deepEqual(rowsOf(renderMenu(state, colorOf, { on: true, cell: false, digit: true })), digitLook, JSON.stringify(state.digitActive))
+  }
+})
+
+test('in Cell and while coloring is off, the menu\'s chips keep the Cell look', () => {
   const groups = PRELOADS['Low/5/High']
   const state = { profiles: [{ name: 'Low/5/High', groups }], active: 0 }
   const cellLook = chipsIn(renderChips(shownChips('cell', groups, groups), colorOf, { size: 16 }))
-  for (const mode of [{ on: true, cell: false, digit: true }, { on: false, cell: true, digit: true }, { on: true, cell: true, digit: false }]) {
+  for (const mode of [{ on: false, cell: false, digit: true }, { on: false, cell: true, digit: true }, { on: true, cell: true, digit: false }]) {
     assert.deepEqual(rowsOf(renderMenu(state, colorOf, mode)), [cellLook], JSON.stringify(mode))
   }
 })

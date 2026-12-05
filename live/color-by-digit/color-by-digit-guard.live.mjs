@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUTTON, coloredCountOn, EDITOR, GIVEN_COUNT, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, savedProfiles, PLANTED_OFF, openEditorOn } from './color-by-digit-fixtures.mjs'
+import { BUTTON, coloredCountOn, EDITOR, GIVEN_COUNT, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, savedProfiles, PLANTED_OFF, openEditorOn, openMenuOn, MENU } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { missingBefore, scriptSource, useBrowser } from '../session.mjs'
 import { collectWarnings } from '../page.mjs'
@@ -30,6 +30,20 @@ const CASES = [
       assert.equal(await settle(async () => (await css()).length > 0, true), true, 'the digit colors are written')
       await openEditorOn(p)
       assert.equal(await p.locator(EDITOR).isVisible(), true)
+    }
+  },
+  {
+    internal: 'Framework.addSetting',
+    owner: 'Framework',
+    name: 'addSetting',
+    off: 'settings',
+    saved: { ...savedProfiles({ profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Cell },
+    buttonExpected: true,
+    // The dialog is off, so the profile menu lists the ticks and profiles with no Edit profiles….
+    works: async (p) => {
+      await openMenuOn(p)
+      assert.equal(await p.locator(`${MENU} [data-act="pick"]`).count(), 1, 'the profiles are listed')
+      assert.equal(await p.locator(`${MENU} [data-act="edit"]`).count(), 0, 'no Edit profiles…')
     }
   },
   {

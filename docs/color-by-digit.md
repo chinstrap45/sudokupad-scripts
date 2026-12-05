@@ -19,8 +19,9 @@ choose what it colors (a line under them in the dialog says which is which). You
   active profile as **chips**: a run of joined board cells, one per group color (the first three, so Each digit's is no wider
   than the others), in one outline with single dividers and no gaps or rounded corners. A profile with no groups draws three
   blank dashed cells. The profile menu and the dialog's profile list show every profile as the same run, drawn as Cell mode
-  draws it, except that in Both the menu draws each row as the board would look with that profile on the cells: its fills, with
-  the digits in the shades they take on them (the digit profile's colors, or the row's own while Digit says Same as cell). The
+  draws it, except that in Digit and Both the menu takes the mode's look. In Digit each row is that profile on the digits: its
+  digit shades on white. In Both each row is the board with that profile on the cells: its fills, with the digits in the shades
+  they take on them (the digit profile's colors, or the row's own while Digit says Same as cell). The
   button draws it in the mode's look. Each cell carries the group's shown digit: with 0 left out, the lowest if every digit is
   below 5, the highest if every digit is above 5, else the middle (the lower middle on an even count), so Low/5/High shows 1, 5
   and 9. A group of only 0 shows 0. With a separate digit profile the button's chips in Digit and Both can show other digits
@@ -41,23 +42,23 @@ choose what it colors (a line under them in the dialog says which is which). You
   see below, each row instead ends in a Cell dot and a Digit dot, and the Cell and Digit checkboxes head those columns). In Cell
   and Both the old profile's group colors come off every cell and every cell that holds one group's digit (or has only that
   group's center marks) gets its new color, as one undo step, which Undo and Redo also take the active profile back and forward
-  with; in Digit and Both the digits take their new shades. Edit profiles… opens the settings dialog, where you reorder profiles
-  by dragging the handle or, for the selected one, with **Move up** and **Move down** under the list, delete one with ×,
-  and click a row to select it (a row's handle and × show while the pointer is over it, and always on the selected row): the
-  selected row's name is a field you can rename it in (an empty box keeps the old name), and
-  the right column edits its groups by painting. A page pulldown sits above one grid: the palette's swatches on the left and a pad
-  of ten digit keys (1 to 9, 0 under 7) on the right, each digit key filled with its digit's color and blank when the digit is in
-  no group. Click a swatch to make that color the brush (it starts as the color of the selected profile's lowest group, else the
-  first visible color of the current page), then click digit keys to paint them; a click on a digit already in the brush color
-  clears it. You can also press on a digit and drag across others to paint them all, or start the drag on a digit already in the
-  brush color to clear instead. A group is the digits that share a color, so a color with no digits is no group, and the groups
-  run in order of their lowest digit, with 0 after 9. Clear all clears every digit. Groups saved with two entries in one color,
-  which the old group editor allowed, are merged into one when the dialog opens. Selecting a row changes no color and sets no
-  profile: the list is only for editing, and the mode's checkboxes and the two pulldowns at the top of the dialog do the
-  picking. + New profile, under the list, adds a copy of the selected profile named after it with " copy", selects it and puts
-  the cursor in its name; it is disabled at twenty profiles, with a line under the list that says so. The list is as tall as six
-  rows and scrolls past them: a new, selected or dragged row is scrolled into view, and a drag held at or past the list's top or
-  bottom scrolls it. Save applies every change at once; Cancel drops them.
+  with; in Digit and Both the digits take their new shades. Edit profiles… (left out while the settings dialog is off because
+  SudokuPad changed) opens the settings dialog, where you reorder profiles by dragging the handle or, for the selected one, with
+  **Move up** and **Move down** under the list, delete one with ×, and click a row to select it (a row's handle and × show while
+  the pointer is over it, and always on the selected row): the selected row's name is a field you can rename it in (an empty box
+  keeps the old name), and the right column edits its groups by painting. A page pulldown sits above one grid: the palette's
+  swatches on the left and a pad of ten digit keys (1 to 9, 0 under 7) on the right, each digit key filled with its digit's
+  color and blank when the digit is in no group. Click a swatch to make that color the brush (it starts as the color of the
+  selected profile's lowest group, else the first visible color of the current page), then click digit keys to paint them; a
+  click on a digit already in the brush color clears it. You can also press on a digit and drag across others to paint them all,
+  or start the drag on a digit already in the brush color to clear instead. A group is the digits that share a color, so a color
+  with no digits is no group, and the groups run in order of their lowest digit, with 0 after 9. Clear all clears every digit.
+  Groups saved with two entries in one color, which the old group editor allowed, are merged into one when the dialog opens.
+  Selecting a row changes no color and sets no profile: the list is only for editing, and the mode's checkboxes and the two
+  pulldowns at the top of the dialog do the picking. + New profile, under the list, adds a copy of the selected profile named
+  after it with " copy", selects it and puts the cursor in its name; it is disabled at twenty profiles, with a line under the
+  list that says so. The list is as tall as six rows and scrolls past them: a new, selected or dragged row is scrolled into
+  view, and a drag held at or past the list's top or bottom scrolls it. Save applies every change at once; Cancel drops them.
 - **Restore defaults**, in the settings dialog's button row, brings back the five preloads and the Cell and Digit pulldowns'
   starting picks, and ticks Cell and unticks On and Digit, as a draft that Cancel drops. It asks first when the profiles in the
   dialog include one of your own.
