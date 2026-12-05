@@ -880,8 +880,8 @@ test('Paste settings returns the outline, and an invalid one reads as Thick with
 test('Paste settings fills a missing color with SudokuPad\'s and refuses text that is not settings', () => {
   const { values } = readPaste(JSON.stringify({ [COLORS_KEY]: { 1: '#010203' } }))
   assert.deepEqual(values[COLORS_KEY], { ...SUDOKUPAD_PEN_COLORS, 1: '#010203' })
-  assert.throws(() => readPaste('hello'), /not JSON/)
-  assert.throws(() => readPaste('[1]'), /not a settings object/)
+  assert.throws(() => readPaste('hello'), /not a copy of these settings/)
+  assert.throws(() => readPaste('[1]'), /not a copy of these settings/)
 })
 
 test('a text note holds its kind, color number, text size, full opacity, text and its point rounded to a tenth, and a background only when it is made with one', () => {

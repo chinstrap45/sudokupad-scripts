@@ -74,6 +74,9 @@ saving SudokuPad's settings first (#1269). A script's own fixtures wrap them wit
 and Pen Tool Extras' (`live/pen-tool-extras/pen-tool-extras-fixtures.mjs`, which also turns the pen tool on and opens it) `open` and `reload` do. `live/board.mjs` holds what every suite does to the board: where a cell is, a click and a drag there,
 Undo back to the start, Restart, and a Text Anywhere note typed (`typeText`) or placed with the tool picked first (`placeNote`).
 `live/pixels.mjs` reads a screenshot back as pixels (`decode`).
+Two openers serve audits and mock-ups. `openFresh(browser(), scripts, options)` (`live/session.mjs`) is `openWith` at `document-idle`
+with no script setting saved and no `ready` step: the page a new user meets right after install (peeking Sven stays off, § Peeking Sven). `openSitePage(browser(), file, { viewport })`
+(`live/site-page.mjs`) opens a page of `site/` from disk, light, at device scale 1, with its tagged pictures served from `pictures/`.
 The settings dialogs' buttons are `live/settings.mjs`'s (`STATUS`, `actButton`). Each script with a dialog has one record in `live/scripts.mjs`
 (`SETTINGS_SCRIPTS`: entry, editor, owned-key pattern, typed-out keys, `open`), which the settings-shell, copy-paste and storage suites loop over;
 `live/scripts.test.mjs` fails when a script that copies in `lib:settings-dialog` has none.
@@ -307,7 +310,7 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
 - **A failure** is shrunk (for 10 minutes at most) and printed with the seed, the shortest list that still fails as numbered steps, the one command that
   replays it (`npm run test:fuzz -- --seed <n> --path <path>`, which runs that one list and does not shrink) and the newest records of the shared error log
   (kept in the page's `localStorage` by the scripts' guard), or a line saying the log could not be read. The exit is 1.
-- **Reaching a target** (`reach.mjs`, #1378): a button an action presses with a plain click, the pen panel's settings button, the rules box's corners, f+ and f-, and the note handle a double-click resets are all reached through one module, so a fix for one covers the others.
+- **Reaching a target** (`reach.mjs`, #1378): a button an action presses with a plain click, the pen panel's settings button, the rules box's corners and A buttons, and the note handle a double-click resets are all reached through one module, so a fix for one covers the others.
   It points at the part of the target that lies in the window and that nothing covers, nearest its middle (#1002, #1187), and points again when the target moved as the pointer came.
   When the press or hover is to show something and nothing shows, it is made again where the target is now, only if that place changed (#1067, #1068, #1188). A target that did not move and showed nothing still fails after the full wait.
   Before every action a note that covers a button is dragged off it (#880, #944, #1054, #1060; `note-drop.mjs` picks the place), a handle a nudge still hides included. The color button holds, the sliders and the drags of a note do not go through it.

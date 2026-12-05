@@ -12,7 +12,7 @@
 > | 1.4 Settings are buried in Experimental | #1469 (landed), with the group at the bottom (Chris, 2026-12-03) |
 > | 1.8 No dialog leads to help | #1471 (landed), with one homepage link in the bottom row (Chris, 2026-12-03) |
 > | 1.5 Text Anywhere alone writes in pale pink | #1493 (landed) |
-> | 1.6 The second note takes two clicks | #1492 (landed) |
+> | 1.6 The second note takes two clicks | #1492 (landed), its click half reversed by #1536 (Chris, 2026-12-05) |
 > | 1.7 A right click deletes a note for good | #1500 (landed): a "Note deleted. Undo" bar, which leaves ADR 0004 as it is (Chris, 2026-12-04) |
 > | 2.1 A note beside the board is dark gray on black | #1494 (landed) |
 > | 2.4 Color by Digit's button has a word, chips and an arrow | none: Chris asked for the word and the chips (#509) |

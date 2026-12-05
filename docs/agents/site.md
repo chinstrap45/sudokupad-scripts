@@ -35,3 +35,10 @@ The rule is `AGENTS.md`'s (Chris, 2026-11-06). The pictures it retakes are the s
 `site/slideshows.json` is the one source of every slideshow's pictures, `alt` text and captions. After editing it, or retaking a
 slide picture, run `node sync-slides.js`: it rewrites each `<!-- slideshow:id -->` block on every page in `site/`, picture tags
 included. Never edit inside a block; `test/site.test.js` fails until you run it.
+
+A card's first picture on the homepage is the script's result at full frame (#1516): 960 x 600, the 16:10 of the slide frame. A
+slideshow names it as its `lead`, which only the homepage shows, before the steps; a card with one picture has it in
+`site/index.html`. The scripts that take them are `docs/research/<script name>/<script name>-lead-screenshot.mjs`,
+`docs/research/dark-page/dark-page-split-screenshot.mjs`, `docs/research/ui-tweaks/ui-tweaks-screenshot.mjs`,
+`docs/research/auto-rules-resizer/auto-rules-resizer-screenshot.mjs` and, for Adjustable Grid Labels, its slides' own
+`docs/research/adjustable-grid-labels/adjustable-grid-labels-screenshot.mjs`, with `docs/research/site/lead-picture.mjs` shared.

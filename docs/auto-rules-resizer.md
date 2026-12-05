@@ -3,14 +3,15 @@
 > [!WARNING]
 > **This script can break at any time, and there are no guarantees.** It relies on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break it without notice.
 
-The full reference. How the pane fits, the f+ and f- buttons, the drag corners and the dialog's two limits are in the README's
+The full reference. How the pane fits, the small A and large A buttons, the drag corners and the dialog's two limits are in the README's
 script notes; this page adds what is saved. What every script shares, the settings dialog and the guard, is in [What every script
 shares](shared.md).
 
 ## The font offset
 
-The px f+ and f- add to or take from the automatic font size, one a press, the font kept between 70% and 150% of SudokuPad's own.
-A press the floor or the cap cancels is not kept, so an offset stopped at either can be a fraction of a px.
+The px the A buttons add to or take from the automatic font size, one a press, the font kept between 70% and 150% of SudokuPad's own.
+A button whose end the font is at is grayed, and a press on it does nothing. The last press before an end can move the font by
+a fraction of a px, so an offset stopped at either can be one.
 
 ## A puzzle's sizing
 
@@ -19,7 +20,7 @@ shrank the pane, and moved the controls column).
 
 - It is saved under `AutoRulesResizer_sizing_<puzzle>` (the puzzle's id, else its page URL) as `{ nudgePx, box }`, `nudgePx` being
   the font offset's stored name.
-- Only f+, f-, a corner drag, a double-click on a corner or Reset puzzle size changes it. A corner drag fits on each move but
+- Only the A buttons, a corner drag, a double-click on a corner or Reset puzzle size changes it. A corner drag fits on each move but
   saves once, on release; Escape or a lost pointer restores the box as it was at the press and saves nothing, and a press with
   no move saves nothing. A double-click on a corner clears the box only (the pane returns to the automatic fit, inside the
   limits) and keeps the font offset. A window too small for all of it, or an automatic size already at

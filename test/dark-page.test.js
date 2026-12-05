@@ -85,7 +85,7 @@ const buttonRules = (color) => buildCss(color).split('\n').filter((line) => /but
 const scoped = (selectors) => selectors.map((selector) => `${PAGE} ${selector}`).join(', ')
 const GROUPS = ['.controls-app', '.controls-tool', '.controls-aux']
 const trayButton = (state) => TRAY_PANELS.map((panel) => `${panel} button:not([data-key])${state}`)
-// Auto Rules Resizer's f+ and f- buttons wear SudokuPad's button face, so they go dark with SudokuPad's.
+// Auto Rules Resizer's A buttons wear SudokuPad's button face, so they go dark with SudokuPad's.
 const fontBar = (state) => [`#auto-rules-resizer-font button${state}`]
 
 test('on a dark page color the control buttons go dark gray with light purple text, and a button that is on keeps its own fill and gets a purple border', () => {

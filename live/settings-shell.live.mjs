@@ -65,7 +65,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
       await actButton(p, 'copy-settings').click()
       await p.locator(STATUS).filter({ hasText: 'Settings copied.' }).waitFor()
       const success = await look()
-      assert.equal(await paste(p, 'not json'), 'Could not paste: the clipboard text is not JSON')
+      assert.equal(await paste(p, 'not json'), 'Could not paste: that is not a copy of these settings. Copy them again in the other browser.')
       const error = await look()
       assert.notEqual(error.color, success.color, `error ${JSON.stringify(error)}, success ${JSON.stringify(success)}`)
       await editFirstControl(p, editor)
