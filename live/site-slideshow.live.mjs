@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { useBrowser } from './session.mjs'
-import { openSitePage } from './site-page.mjs'
+import { openSitePage, siteAddress } from './site-page.mjs'
 
 const ROOT = new URL('../', import.meta.url)
 // The slideshows: the homepage row heading and its place among the rows (none for a slideshow the homepage does not show), the details page, the
@@ -70,7 +70,7 @@ const sizes = (root) => page.evaluate((root) => {
 const openDetails = async (show, width, height) => {
   await sitePage()
   await page.setViewportSize({ width, height })
-  await page.goto(new URL(`site/${show.details}`, ROOT).href, { waitUntil: 'load' })
+  await page.goto(siteAddress(show.details), { waitUntil: 'load' })
   await page.waitForFunction(() => [...document.images].every((i) => i.complete))
 }
 
@@ -106,7 +106,7 @@ for (const [where, file] of PAGES) {
     describe(`${where} ${show.heading} slideshow`, { concurrency: false }, () => {
       before(async () => {
         await sitePage()
-        await page.goto(new URL(`site/${file}`, ROOT).href, { waitUntil: 'load' })
+        await page.goto(siteAddress(file), { waitUntil: 'load' })
       })
 
       it('starts on slide 1 with its caption, the buttons are labelled with the slideshow name and a step announces its caption', async () => {
