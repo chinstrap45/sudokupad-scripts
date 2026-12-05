@@ -3151,7 +3151,6 @@
       for (const [name, value] of Object.entries({ x: col1 * size, y: row1 * size, width: (col2 - col1 + 1) * size, height: (row2 - row1 + 1) * size })) rect.setAttribute(name, String(value))
       group.append(rect)
     }
-    placeLine()
   }
 
   function startPick (act) {
@@ -3167,13 +3166,16 @@
     line.textContent = asks[0]
     document.body.appendChild(line)
     picking = { renumbers, cells, hover: null, line }
-    placeLine()
-    // SudokuPad fits the board some time after the window's resize, which the board's own size follows.
-    const resized = new window.ResizeObserver(pick.bind(() => placeLine(), () => finish()))
+    // Each frame: SudokuPad fits the board some time after a resize, and can move it without resizing it, which no observer reports.
+    let frame = 0
+    const follow = pick.bind(() => {
+      placeLine()
+      frame = window.requestAnimationFrame(follow)
+    }, () => finish())
     const finish = () => {
       if (!picking) return
       picking = null
-      resized.disconnect()
+      window.cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', onMove, true)
       window.removeEventListener('pointerdown', onPress, true)
       window.removeEventListener('keydown', onKey, true)
@@ -3223,7 +3225,7 @@
     window.addEventListener('pointerdown', onPress, true)
     window.addEventListener('keydown', onKey, true)
     endPick = finish
-    resized.observe(Framework.app.svgRenderer.getElem())
+    follow()
   }
 
   const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
