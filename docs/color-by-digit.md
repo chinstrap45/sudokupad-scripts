@@ -41,7 +41,7 @@ choose what it colors (a line under them in the dialog says which is which). You
   see below, each row instead ends in a Cell dot and a Digit dot, and the Cell and Digit checkboxes head those columns). In Cell
   and Both the old profile's group colors come off every cell and every cell that holds one group's digit (or has only that
   group's center marks) gets its new color, as one undo step, which Undo and Redo also take the active profile back and forward
-  with; in Digit and Both the digits take their new shades. Edit profiles… opens the settings dialog, where you reorder profiles
+  with; in Digit and Both the digits take their new shades. Edit profiles… (left out while the settings dialog is off because SudokuPad changed) opens the settings dialog, where you reorder profiles
   by dragging the handle or, for the selected one, with **Move up** and **Move down** under the list, delete one with ×,
   and click a row to select it (a row's handle and × show while the pointer is over it, and always on the selected row): the
   selected row's name is a field you can rename it in (an empty box keeps the old name), and

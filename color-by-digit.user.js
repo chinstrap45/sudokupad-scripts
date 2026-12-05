@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.64
+// @version      0.27.65
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.64'
+  const VERSION = '0.27.65'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -3185,8 +3185,9 @@
    * @param {ProfileState} state
    * @param {(key: string) => string} colorOf
    * @param {Mode} mode
+   * @param {{ edit?: boolean }} [options] `edit: false` leaves out Edit profiles…, whose dialog is off.
    */
-  function renderMenu (state, colorOf, mode) {
+  function renderMenu (state, colorOf, mode, { edit = true } = {}) {
     const split = !isSynced(state)
     const both = modeWord(mode) === 'both'
     const head = split
@@ -3208,9 +3209,10 @@
     }).join('')
     // In a window too short for the menu the profile rows alone scroll (`drawMenu` makes the menu a column that they give way in),
     // so the ticks above them and Edit profiles… below stay in view.
-    return `${head}<div data-role="${MENU_ROWS_ROLE}" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` +
-      '<div data-role="menu-foot"><div style="height:1px;background:#ece8f2;margin:4px"></div>' +
+    const foot = '<div data-role="menu-foot"><div style="height:1px;background:#ece8f2;margin:4px"></div>' +
       '<div role="menuitem" tabindex="0" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div></div>'
+    return `${head}<div data-role="${MENU_ROWS_ROLE}" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` +
+      (edit ? foot : '')
   }
 
   // A redraw of the open menu (a tick, a pick of a dot) keeps its rows scrolled where they were. A scrollbar that takes width narrows the rows,
@@ -4099,7 +4101,7 @@
         redraw()
         writeStyle(STYLE_ID, STYLE_CSS)
       },
-      draw: (element) => drawMenu(element, renderMenu(loadState(), paletteKeyColor, mode)),
+      draw: (element) => drawMenu(element, renderMenu(loadState(), paletteKeyColor, mode, { edit: !editor.off })),
       act (row) {
         if (row.dataset.act === 'edit') {
           closeMenu()

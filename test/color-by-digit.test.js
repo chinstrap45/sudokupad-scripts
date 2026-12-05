@@ -937,6 +937,12 @@ test('renderMenu keeps the ticks and Edit profiles outside the area its profile 
   }
 })
 
+test('renderMenu with the settings dialog off draws no Edit profiles, nor the divider above it', () => {
+  const html = renderMenu(profileState, colorFor, CELL_ON, { edit: false })
+  assert.doesNotMatch(html, /data-act="edit"|Edit profiles|data-role="menu-foot"/)
+  assert.equal(count(html, /data-role="menu-row"/g), 2)
+})
+
 test('the button, renderProfiles and renderMenu all show a profile of six groups as a run of three cells', () => {
   const each = { profiles: [{ name: 'Each', groups: Array.from({ length: 6 }, (_, i) => ({ key: 'k' + i, digits: [String(i + 1)] })) }], active: 0 }
   for (const html of [renderProfiles(each, colorFor, 0), renderMenu(each, colorFor, CELL_ON), iconHtml('cell', chipsOf(each.profiles[0].groups), colorFor)]) {
