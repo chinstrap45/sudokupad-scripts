@@ -53,12 +53,12 @@ describe('Adjustable Grid Labels\' button when the labels turn off at a press', 
   })
   after(async () => { await context.close() })
 
-  it('is grayed as soon as the labels are off', async () => {
-    // Off, then on again, so the next draw is the press's own.
-    await press(p)
-    await p.locator(`#${GROUP_ID}`).waitFor({ state: 'detached' })
-    await p.evaluate(() => { Framework.app.svgRenderer.getElem = () => { throw new Error('planted') } })
-    await press(p)
+  it('is grayed as soon as the labels are off, with no press or setting change', async () => {
+    await p.evaluate(() => {
+      Framework.app.svgRenderer.getElem = () => { throw new Error('planted') }
+      // The redraw a loaded puzzle asks for, which changes no setting.
+      Framework.app.puzzle.dispatchEvent(new window.CustomEvent('progressloaded'))
+    })
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
     assert.deepEqual(errors, [])
   })

@@ -3932,7 +3932,8 @@
     // The tool bar is a grid and stock buttons have order 0, so Text Anywhere's stays last whenever another is added.
     `.controls-tool #control-${TOOL_NAME} { order: 1; }`
   ].join('\n')
-  const PRESS_TYPES = ['pointerdown', 'mousedown', 'touchstart', 'click']
+  // What SudokuPad's tool buttons act on (docs/research/sudokupad-custom-tool.md § The right button).
+  const PRESS_TYPES = ['mousedown', 'touchstart']
 
   // The button of a tool that failed stays, grayed. SudokuPad still has the tool and its handlers on the button, so a press is stopped before them.
   function grayToolButton () {

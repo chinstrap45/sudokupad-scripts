@@ -34,12 +34,12 @@ describe('Text Anywhere\'s button when the tool turns off', { concurrency: false
     assert.deepEqual(await settle(() => buttonLook(p, TOOL_BUTTON), OFF), OFF)
   })
 
-  it('a press, or a bare click such as assistive technology sends, leaves the tool in use', async () => {
+  it('a press, by mouse or touch, leaves the tool in use', async () => {
     await p.locator(DIGIT_BUTTON).click()
     assert.equal(await settle(() => tool(p), 'normal'), 'normal')
     await p.mouse.click(...middleOf(await p.locator(TOOL_BUTTON).boundingBox()))
     assert.equal(await tool(p), 'normal')
-    await p.locator(TOOL_BUTTON).evaluate((/** @type {HTMLElement} */ button) => button.click())
+    await p.locator(TOOL_BUTTON).dispatchEvent('touchstart')
     assert.equal(await tool(p), 'normal')
     assert.deepEqual(errors, [])
   })
