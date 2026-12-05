@@ -419,11 +419,12 @@ test('slideshows.json names exactly the slideshows the site shows', () => {
 
 for (const { heading, page: file, id } of SHOWS) {
   const { dir, slides } = SOURCE[id]
-  test(`slideshows.json's ${heading} is ${slides.length} slides, each a picture of a file that exists with alt text and a caption`, () => {
-    for (const [i, { picture, alt, caption }] of slidesOn(SOURCE[id], HOME).entries()) {
-      assert.ok(fs.existsSync(path.join(ROOT, dir, picture)), `slide ${i + 1}: ${dir}${picture} is missing`)
-      assert.match(alt, /\S/, `slide ${i + 1} has no alt text`)
-      assert.match(caption, /\S/, `slide ${i + 1} has no caption`)
+  const lead = SOURCE[id].lead ? ' and a lead' : ''
+  test(`slideshows.json's ${heading} is ${slides.length} slides${lead}, each a picture of a file that exists with alt text and a caption`, () => {
+    for (const { picture, alt, caption } of slidesOn(SOURCE[id], HOME)) {
+      assert.ok(fs.existsSync(path.join(ROOT, dir, picture)), `${dir}${picture} is missing`)
+      assert.match(alt, /\S/, `${picture} has no alt text`)
+      assert.match(caption, /\S/, `${picture} has no caption`)
     }
     assert.doesNotMatch(plain(slidesOn(SOURCE[id], HOME).map(s => s.caption).join(' ')), /middle/i)
   })
@@ -432,7 +433,7 @@ for (const { heading, page: file, id } of SHOWS) {
     test(`${page} shows ${heading} as slideshows.json says: node sync-slides.js has been run`, () => {
       const raw = fs.readFileSync(path.join(SITE_DIR, page), 'utf8')
       assert.match(raw, new RegExp(`<!-- slideshow:${id} -->`), `${page} has no <!-- slideshow:${id} --> block`)
-      assert.deepEqual(syncText(raw, undefined, undefined, page), { text: raw, problems: [] })
+      assert.deepEqual(syncText(raw, page), { text: raw, problems: [] })
     })
   }
 
@@ -459,7 +460,7 @@ for (const { heading, page: file, id } of SHOWS) {
     const onHome = slidesOn(SOURCE[id], HOME)
     const shown = imgs(homeShow(heading))
     assert.equal(shown.length, onHome.length)
-    shown.forEach((img, i) => assertDeclaredAtFileShape(img, `${dir}${onHome[i].picture}`, `slide ${i + 1}`))
+    shown.forEach((img, i) => assertDeclaredAtFileShape(img, `${dir}${onHome[i].picture}`, onHome[i].picture))
   })
 }
 
@@ -746,7 +747,7 @@ test(`${DRAW} shows the Text Anywhere panel as an intro and one annotated pictur
 test(`${DRAW} shows one note, every style, as a two-slide slideshow: the note open for typing, then the finished note`, () => {
   const raw = fs.readFileSync(path.join(SITE_DIR, DRAW), 'utf8')
   assert.match(raw, new RegExp(`<h2>One note, every style</h2>\\s*<!-- slideshow:${FORMATTING} -->`), `site/${DRAW} has no <!-- slideshow:${FORMATTING} --> block under <h2>One note, every style</h2>`)
-  assert.deepEqual(syncText(raw, undefined, undefined, DRAW), { text: raw, problems: [] })
+  assert.deepEqual(syncText(raw, DRAW), { text: raw, problems: [] })
   const { dir, slides } = SOURCE[FORMATTING]
   assert.equal(dir, 'docs/research/text-anywhere/')
   assert.deepEqual(slides.map(({ picture, caption }) => [picture, caption]), [
@@ -791,7 +792,9 @@ const RESULTS = [
   ['Text Anywhere', 'text-anywhere/text-anywhere-lead.png'],
   ['Color by Digit', 'color-by-digit/color-by-digit-lead.png'],
   ['Dark Page', 'dark-page/dark-page-split.png'],
-  ['UI Tweaks', 'ui-tweaks/ui-tweaks.png']
+  ['UI Tweaks', 'ui-tweaks/ui-tweaks.png'],
+  ['Auto Rules Resizer', 'auto-rules-resizer/auto-rules-resizer.png'],
+  ['Adjustable Grid Labels', 'adjustable-grid-labels/adjustable-grid-labels-lead.png']
 ]
 for (const [name, picture] of RESULTS) {
   test(`${HOME}'s ${name} card opens on its result picture, which fills the 16:10 frame`, () => {

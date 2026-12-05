@@ -1,11 +1,12 @@
 // Takes docs/research/auto-rules-resizer/auto-rules-resizer.png, the homepage's picture of Auto Rules Resizer: the rules pane of
 // one puzzle in a 1920x1080 window once the script has fitted it, with the pointer over the pane so the drag corners
-// and the small A and large A buttons show. The recorded puzzle has no rules, so they are shown through SudokuPad's own
+// and the small A and large A buttons show, and as much of the board beside it as makes the picture 16:10 (#1516). The recorded puzzle has no rules, so they are shown through SudokuPad's own
 // showMetaInfoUI, as in live/auto-rules-resizer/auto-rules-resizer.live.mjs. Run from the repo root:
 // node docs/research/auto-rules-resizer/auto-rules-resizer-screenshot.mjs
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
 import { openPage, startPuzzle } from '../../../live/page.mjs'
+import { LEAD, LEAD_SCALE, writeLead } from '../site/lead-picture.mjs'
 
 const script = readFileSync(new URL('../../../auto-rules-resizer.user.js', import.meta.url), 'utf8')
 const out = new URL('./auto-rules-resizer.png', import.meta.url).pathname
@@ -20,7 +21,7 @@ const RULES = 'Normal sudoku rules apply. Digits along an arrow sum to the digit
 const MARGIN = 12
 
 const browser = await chromium.launch()
-const { p } = await openPage(browser, { contextOptions: { viewport: { width: 1920, height: 1080 } } })
+const { p } = await openPage(browser, { contextOptions: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: LEAD_SCALE } })
 await startPuzzle(p)
 await p.addStyleTag({ content: '#svenpeek { display: none !important }' })
 await p.evaluate((rules) => {
@@ -38,13 +39,8 @@ const area = await p.evaluate(() => {
 })
 await p.mouse.move(area.centerX, area.centerY) // over the pane, so the drag corners and the A buttons show
 await p.locator('#auto-rules-resizer-font').waitFor({ state: 'visible' }) // the bar and the corners show on the same hover rule
-await p.screenshot({
-  path: out,
-  clip: {
-    x: Math.floor(area.left - MARGIN),
-    y: Math.floor(area.top - MARGIN),
-    width: Math.ceil(area.right - area.left + 2 * MARGIN),
-    height: Math.ceil(area.bottom - area.top + MARGIN + 4)
-  }
-})
+const height = Math.ceil(area.bottom - area.top + MARGIN + 4)
+const width = height * LEAD[0] / LEAD[1]
+const right = Math.ceil(area.right + MARGIN)
+writeLead(await p.screenshot({ clip: { x: right - width, y: Math.floor(area.top - MARGIN), width, height } }), out)
 await browser.close()

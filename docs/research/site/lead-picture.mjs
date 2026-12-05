@@ -6,6 +6,8 @@ import { gridPoint } from '../../../live/board.mjs'
 export const LEAD = [960, 600]
 // The pixel density the crops are shot at, so each is shrunk to LEAD, never grown.
 export const LEAD_SCALE = 3
+// The crop of a card whose result is the grid itself: its top left eight columns by five rows, whole cells, as boardClip's arguments.
+export const GRID_CROP = /** @type {const} */ ([[-0.05, -0.05], 8.1])
 const RESIZE = `
 import io, sys
 from PIL import Image

@@ -286,6 +286,7 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 The site and the README link these by raw GitHub address on `main`, so a moved picture breaks a page.
 Every path:
 
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-lead.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-menu.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-pick.png`

@@ -7,13 +7,10 @@ import { readFileSync } from 'node:fs'
 import { openPage, startPuzzle } from '../../../live/page.mjs'
 import { cellCentre, gridPoint, mouseDrag } from '../../../live/board.mjs'
 import { openPenTool, PAGE_BUTTON } from '../../../live/pen.mjs'
-import { boardClip, LEAD_SCALE, writeLead } from '../site/lead-picture.mjs'
+import { boardClip, GRID_CROP, LEAD_SCALE, writeLead } from '../site/lead-picture.mjs'
 
 const script = readFileSync(new URL('../../../pen-tool-extras.user.js', import.meta.url), 'utf8')
 const out = new URL('./pen-tool-extras-lead.png', import.meta.url).pathname
-// The crop: the grid's top left eight columns by five rows, whole cells, with a little room round them.
-const CROP_AT = [-0.05, -0.05]
-const CROP_COLS = 8.1
 // Pen keys of SudokuPad's color buttons.
 const [GREEN, PURPLE, ORANGE, RED, BLUE] = [4, 5, 6, 7, 9]
 const EDGE_INSET_PX = 2
@@ -70,5 +67,5 @@ await pick(RED)
 for (const [at, times] of [[[3, 5], 2], [[3, 6], 1]]) await click(`the corner mark ${at}`, await gridPoint(p, at), times)
 
 await p.waitForTimeout(500)
-writeLead(await p.screenshot({ clip: await boardClip(p, CROP_AT, CROP_COLS) }), out)
+writeLead(await p.screenshot({ clip: await boardClip(p, ...GRID_CROP) }), out)
 await browser.close()

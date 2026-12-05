@@ -1,4 +1,5 @@
-// Takes the site's five slides of Adjustable Grid Labels:
+// Takes the site's five slides of Adjustable Grid Labels, and the first picture of its homepage card:
+// - adjustable-grid-labels-lead.png: slide 1's board at full frame (#1516), its top rows with the labels, in the 16:10 of the site's slide frame;
 // - adjustable-grid-labels-slide-1-plain.png: the classic 9x9 with the cell r3c5 selected, so the bands behind row 3 and column 5 show the selection
 //   highlight (the 2 sides choice saved for the menu slide stays on, so only the top and left bands show), and Name selected cells in the top-left corner on, so the corner of the bands reads r3c5;
 // - adjustable-grid-labels-slide-2-menu.png: the button's menu open over the 9x9, the 2 sides chip chosen so the board shows the bottom and right gone;
@@ -17,6 +18,7 @@ import { CLASSIC_GIVENS, puzzleData, puzzleIdFor } from '../../../live/puzzles.m
 import { BUTTON, DIALOG, MENU, openMenu, RING, LABELS } from '../../../live/adjustable-grid-labels/adjustable-grid-labels-fixtures.mjs'
 import { gridPoint } from '../../../live/board.mjs'
 import { closeDialogWith, openScriptDialog } from '../../../live/settings.mjs'
+import { boardClip, LEAD_SCALE, writeLead } from '../site/lead-picture.mjs'
 
 const slide = (name) => new URL(`./adjustable-grid-labels-slide-${name}.png`, import.meta.url).pathname
 // A few givens in the sudoku, and clue digits in the ring, as a puzzle with an outer ring has.
@@ -49,6 +51,16 @@ async function openPuzzle (p, data) {
   await startPuzzle(p)
   await p.locator(LABELS).first().waitFor({ state: 'visible' })
   await p.evaluate(() => { Framework.setSetting('hidesvenpeek', true); Framework.app.deselect() })
+}
+
+// Turns Name selected cells on and selects r3c5, so the bands shade its row and column and the corner names it.
+async function nameAndSelect (p) {
+  await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+  await p.locator(`${DIALOG} [data-setting="nameSelected"]`).check()
+  await closeDialogWith(p, 'Save', DIALOG)
+  await p.mouse.click(...await gridPoint(p, [2.5, 4.5]))
+  await p.waitForFunction(() => document.querySelector('#adjustable-grid-labels text.adjustable-grid-labels-name')?.textContent === 'r3c5')
+  await p.mouse.move(0, 0)
 }
 
 const browser = await chromium.launch()
@@ -95,13 +107,23 @@ try {
   await shoot(p, '5-letters')
   // The plain 9x9 with the corner name on and r3c5 selected: the bands behind row 3 and column 5 show the highlight.
   await openPuzzle(p, PLAIN)
-  await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
-  await p.locator(`${DIALOG} [data-setting="nameSelected"]`).check()
-  await closeDialogWith(p, 'Save', DIALOG)
-  await p.mouse.click(...await gridPoint(p, [2.5, 4.5]))
-  await p.waitForFunction(() => document.querySelector('#adjustable-grid-labels text.adjustable-grid-labels-name')?.textContent === 'r3c5')
-  await p.mouse.move(0, 0)
+  await nameAndSelect(p)
   await shoot(p, '1-plain')
+  // The lead: the same state in a page of its own, shot denser.
+  const leadContext = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: LEAD_SCALE })
+  const lead = await newPage(leadContext)
+  await lead.p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
+  await installAtIdle(lead.p, ['adjustable-grid-labels.user.js'])
+  await gotoPuzzle(lead.p)
+  await openPuzzle(lead.p, PLAIN)
+  await openMenu(lead.p)
+  await lead.p.locator(`${MENU} [data-sides="2"]`).click()
+  await lead.p.keyboard.press('Escape')
+  await lead.p.locator(MENU).waitFor({ state: 'detached' })
+  await nameAndSelect(lead.p)
+  // The label bands and the grid's top six rows, the nine columns centred.
+  writeLead(await lead.p.screenshot({ clip: await boardClip(lead.p, [-0.9, -1.38], 11) }), new URL('./adjustable-grid-labels-lead.png', import.meta.url).pathname)
+  errors.push(...lead.errors)
   // Dark Page on: a page of its own, since the frame follows it.
   const darkContext = await browser.newContext({ viewport: VIEWPORT })
   const dark = await newPage(darkContext)

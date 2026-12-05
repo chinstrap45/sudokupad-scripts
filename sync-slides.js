@@ -18,7 +18,7 @@ const slidesOn = ({ lead, slides }, page) => lead && page === HOME_PAGE ? [lead,
 
 const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-const renderShow = (show, indent, hashOf = tagOf, page = '') => {
+const renderShow = (show, indent, page, hashOf = tagOf) => {
   const { name, dir, width, height } = show
   const slides = slidesOn(show, page)
   const at = n => ' '.repeat(indent + n)
@@ -44,7 +44,9 @@ const renderShow = (show, indent, hashOf = tagOf, page = '') => {
   ].join('\n')
 }
 
-const syncText = (text, shows = SHOWS, hashOf = tagOf, page = '') => {
+const syncText = (text, page, shows = SHOWS, hashOf = tagOf) => {
+  // Without the page's name the homepage would read as a details page and lose every lead.
+  if (typeof page !== 'string' || !page) throw new TypeError('syncText needs the page\'s file name')
   const problems = []
   if (text.includes('\r')) return { text, problems: ['has Windows line endings, which the slideshow blocks do not match'] }
   let blocks = 0
@@ -53,7 +55,7 @@ const syncText = (text, shows = SHOWS, hashOf = tagOf, page = '') => {
     // The name is each pager button's accessible name, so a show without one would read "Previous: undefined".
     if (typeof shows[id].name !== 'string' || !shows[id].name) { problems.push(`slideshow ${id} in slideshows.json has no "name"`); return block }
     blocks++
-    return `${space}<!-- slideshow:${id} -->\n${renderShow(shows[id], space.length, hashOf, page)}\n${space}<!-- /slideshow:${id} -->`
+    return `${space}<!-- slideshow:${id} -->\n${renderShow(shows[id], space.length, page, hashOf)}\n${space}<!-- /slideshow:${id} -->`
   })
   const openings = [...text.matchAll(OPENING)].length
   if (openings !== blocks + problems.length) problems.push(`${openings - blocks - problems.length} <!-- slideshow:id --> marker(s) with no closing marker, or not on a line of their own`)
@@ -61,7 +63,7 @@ const syncText = (text, shows = SHOWS, hashOf = tagOf, page = '') => {
 }
 
 if (require.main === module) {
-  runOnSite((html, page) => syncText(html, SHOWS, tagOf, page))
+  runOnSite(syncText)
   syncPictureCopies()
 }
 
