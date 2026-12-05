@@ -6,11 +6,11 @@ import { settle } from '../settle.mjs'
 import { BUTTON, closeClean, DIALOG, expectedLabels, FILE, GROUP_ID, MENU, open, openMenu, readLabels, savedKeys, sidesOf, SUDOKUPAD_LABELS, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
+// What a new install shows: the top and the left.
+const TWO_SIDES = { ...ALL_SIDES, bottom: [], right: [] }
 const browser = useBrowser()
 
 const sidesSettle = (p, want) => settle(async () => sidesOf(await readLabels(p)), want)
-// The viewBox SudokuPad fits to with the labels on the top and the left only.
-const TWO_SIDES_VIEW_BOX = [-64, -64, 656, 656]
 const chip = (p, count) => p.locator(`${MENU} [data-sides="${count}"]`)
 const viewBox = (p) => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox').split(' ').map(Number))
 
@@ -55,7 +55,7 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), 'false', 'off after a reload')
     assert.equal(await p.locator(`#${GROUP_ID}`).count(), 0)
     await p.locator(BUTTON).click()
-    assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES)
     assert.equal(await settle(theirs, 'none'), 'none', 'SudokuPad\'s labels are hidden again')
     assert.deepEqual(await savedKeys(p), [])
   })
@@ -86,26 +86,26 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     assert.deepEqual(await p.evaluate(() => window.cancelled), [false], 'the press\'s own click never reached the body; the later one did, uncancelled')
   })
 
-  it('the 2 sides chip draws the top and left only at once, saves it, and refits the board; the choice survives a reload, and 4 sides brings the rest back', async () => {
+  it('the 4 sides chip draws all four at once, saves it, and refits the board; the choice survives a reload, and 2 sides takes the two away again', async () => {
+    const fitted = await settle(() => viewBox(p), await viewBox(p))
     await openMenu(p)
-    assert.equal(await chip(p, 4).getAttribute('aria-pressed'), 'true')
-    assert.equal(await chip(p, 2).getAttribute('aria-pressed'), 'false')
-    await chip(p, 2).click()
-    const twoSides = { ...ALL_SIDES, bottom: [], right: [] }
-    assert.deepEqual(await sidesSettle(p, twoSides), twoSides)
     assert.equal(await chip(p, 2).getAttribute('aria-pressed'), 'true')
     assert.equal(await chip(p, 4).getAttribute('aria-pressed'), 'false')
-    assert.equal(await p.locator(MENU).count(), 1, 'the menu stays open')
-    const [x, y, width, height] = await settle(() => viewBox(p), TWO_SIDES_VIEW_BOX)
-    assert.deepEqual([x, y, width, height], TWO_SIDES_VIEW_BOX, 'the board refitted with no room below or right')
-    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_sides'])
-    await reloadWith(p, [FILE])
-    assert.deepEqual(await sidesSettle(p, twoSides), twoSides)
-    await p.locator(BUTTON).waitFor({ state: 'visible' })
-    await openMenu(p)
-    assert.equal(await chip(p, 2).getAttribute('aria-pressed'), 'true')
     await chip(p, 4).click()
     assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    assert.equal(await chip(p, 4).getAttribute('aria-pressed'), 'true')
+    assert.equal(await chip(p, 2).getAttribute('aria-pressed'), 'false')
+    assert.equal(await p.locator(MENU).count(), 1, 'the menu stays open')
+    assert.notDeepEqual(await settle(() => viewBox(p), await viewBox(p)), fitted, 'the board refitted with room below and right')
+    assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_sides'])
+    await reloadWith(p, [FILE])
+    assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+    await openMenu(p)
+    assert.equal(await chip(p, 4).getAttribute('aria-pressed'), 'true')
+    await chip(p, 2).click()
+    assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES)
+    assert.deepEqual(await settle(() => viewBox(p), fitted), fitted, 'the board refitted with no room below or right')
     assert.deepEqual(await savedKeys(p), [])
   })
 
@@ -133,7 +133,7 @@ describe('Adjustable Grid Labels with a failing menu', () => {
       await p.locator(`${BUTTON} [data-role="menu"]`).click()
       await oneSkip()
       assert.deepEqual(errors, [])
-      assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+      assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES)
     } finally {
       await context.close()
     }
@@ -150,7 +150,7 @@ describe('Adjustable Grid Labels with a failing button', () => {
       await oneSkip()
       assert.equal(await p.locator(BUTTON).count(), 0)
       assert.deepEqual(errors, [])
-      assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+      assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES)
     } finally {
       await context.close()
     }
@@ -164,7 +164,7 @@ describe('Adjustable Grid Labels with a failing button', () => {
       await oneSkip()
       assert.equal(await p.locator(BUTTON).count(), 0)
       assert.deepEqual(errors, [])
-      assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+      assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES)
     } finally {
       await context.close()
     }

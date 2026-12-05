@@ -7,7 +7,7 @@ import { installAll, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mj
 import { reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
-import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = `#${GROUP_ID} text.adjustable-grid-labels-name`
 const browser = useBrowser()
@@ -20,7 +20,7 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
   afterEach(() => closeClean({ context, errors }))
 
   const open = async (data, tops) => {
-    ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page, undefined, { first: FILE }) }))
+    ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await plantEarlierInstall(page); await installAll(page, undefined, { first: FILE }) } }))
     await openPuzzleId(p, await puzzleIdFor(p, data))
     await settle(async () => (await readLabels(p)).top.length, tops)
   }

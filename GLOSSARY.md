@@ -241,13 +241,14 @@ Behavior: the README's script notes.
 Behavior: `docs/adjustable-grid-labels.md`.
 
 - **Adjustable Grid Labels** — the script `adjustable-grid-labels.user.js`, which draws the **labels**.
-- **band** — the rectangle behind one side's **labels**, drawn in the **label group**: Penpa's gutter, `#e4e1d8` on a normal page,
+- **band** — the rectangle behind one side's **labels**, drawn in the **label group**: the page's own white on a normal page unless a **band color** is chosen,
   `30/19` of the label's font size thick, and moved out with its side's labels past the puzzle's art. It runs on into the corner
   it shares with a neighbouring side that is on, so the bands join. Its color on a light band is the **band color** setting; on the dark **frame** it is Dark Page's page color.
-- **band color** — the dialog's setting for a light **band**'s color (default Penpa's `#e4e1d8`), key `AdjustableGridLabels_bandColor`.
+- **band color** — the dialog's setting for a light **band**'s color (default `#ffffff`, which shows no band; Penpa's gutter is `#e4e1d8`), key `AdjustableGridLabels_bandColor`.
 - **corner name** — Adjustable Grid Labels' optional name of the cells the **selection highlight** marks (`r3c5`, `r3c567`, `r357c5`, else `6 cells`),
   counted from the **r1c1 cell**, in the square where the top and left bands meet. Off by default; the dialog's checkbox is **Name selected
   cells in the top-left corner**, key `AdjustableGridLabels_nameSelected`.
+- **earlier install** — a browser that held an Adjustable Grid Labels key when the **quiet look** first ran: it keeps the look it had.
 - **frame** — with Dark Page on and the **frame setting** at Dark (the default), the board's box (`#svgrenderer`) in Dark Page's page color round a light hole
   (`#adjustable-grid-labels-frame`) that is the grid out to where the bands start, the same distance out on opposite sides, holding the art drawn past it, so the dark area is one piece to the box's edge. With the frame setting at Light there is no frame: the page looks as a normal page does.
 - **frame setting** — the dialog's Frame under Dark Page choice, `Dark` (default) or `Light`, key `AdjustableGridLabels_frame`.
@@ -272,6 +273,8 @@ Behavior: `docs/adjustable-grid-labels.md`.
   grid, and forgotten by Reset. **Pick mode** is the time between Pick and the next press, or Escape, in which a crosshair, a line
   of text and a fill on the cell under the pointer show (Pick range: on the rectangle from the first cell pressed) and that press
   only picks.
+- **quiet look** — a new install's look (#1519): **labels** on the top and the left, 60%, not bold, in the default color (the saved value `quiet`: gray
+  `#8a8a8a`, white on Dark Page's **frame**), on a **band** in the page's white.
 - **r1c1 cell** — the cell whose row and column are labelled 1. Without a **pick** it is where **SudokuPad's labels** put 1: the first
   row and column of `getMinMaxRC()`.
 - **selection highlight** — Adjustable Grid Labels' band behind the row and column labels of every selected cell, or, with

@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { MODES } from '../page.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { FILE, GROUP_ID } from './adjustable-grid-labels-fixtures.mjs'
+import { FILE, GROUP_ID, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const DARK_PAGE = 'dark-page.user.js'
 const browser = useBrowser()
@@ -47,7 +47,7 @@ describe('Adjustable Grid Labels refit the board after a redraw', { concurrency:
     for (const mode of MODES) {
       it(`${mode}${scripts.length > 1 ? ' with Dark Page' : ''}: art past the grid leaves the labels inside the board's viewBox, with one fit`, async () => {
         let p, errors
-        ;({ context, p, errors } = await openWith(browser(), scripts, { mode }))
+        ;({ context, p, errors } = await openWith(browser(), scripts, { seed: plantEarlierInstall, mode }))
         await plant(p, 48)
         const after = await settle(async () => (await extents(p)).inside, true)
         assert.equal(after, true, JSON.stringify(await extents(p)))
@@ -60,7 +60,7 @@ describe('Adjustable Grid Labels refit the board after a redraw', { concurrency:
 
   it('art the box already holds moves the labels and asks for no fit', async () => {
     let p
-    ;({ context, p } = await openWith(browser(), [FILE]))
+    ;({ context, p } = await openWith(browser(), [FILE], { seed: plantEarlierInstall }))
     await plant(p, 8)
     await quiet()
     assert.equal((await extents(p)).inside, true, 'the labels still sit inside the box')
@@ -69,7 +69,7 @@ describe('Adjustable Grid Labels refit the board after a redraw', { concurrency:
 
   it('a redraw that changes nothing asks for no fit, even when the fit did not hold the labels', async () => {
     let p
-    ;({ context, p } = await openWith(browser(), [FILE]))
+    ;({ context, p } = await openWith(browser(), [FILE], { seed: plantEarlierInstall }))
     // A board that keeps its box whatever SudokuPad's fit asks: the fit does not hold the labels.
     await p.evaluate(() => {
       const board = Framework.app.svgRenderer.getElem()
@@ -87,7 +87,7 @@ describe('Adjustable Grid Labels refit the board after a redraw', { concurrency:
 
   it('labels taking less room than before refit the board', async () => {
     let p
-    ;({ context, p } = await openWith(browser(), [FILE]))
+    ;({ context, p } = await openWith(browser(), [FILE], { seed: plantEarlierInstall }))
     await plant(p, 48)
     await settle(async () => (await extents(p)).inside, true)
     await p.evaluate(() => document.getElementById('overlay').lastElementChild.remove())

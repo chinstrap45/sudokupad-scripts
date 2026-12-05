@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { BUTTON, closeClean, GROUP_ID, MENU, open, openMenu } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, GROUP_ID, MENU, open, openMenu, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const browser = useBrowser()
 const SIZE = `${MENU} [data-setting="size"]`
@@ -12,7 +12,7 @@ const labelsDrawn = (p) => p.locator(`#${GROUP_ID}`).count()
 describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s', { concurrency: false }, () => {
   let context, p, errors
 
-  beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  beforeEach(async () => { ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall })) })
   afterEach(() => closeClean({ context, errors }))
 
   it('a hold on the button opens the menu, and letting go does not also turn the labels off', async () => {

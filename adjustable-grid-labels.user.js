@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.38
+// @version      0.8.39
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.38'
+  const VERSION = '0.8.39'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -2481,15 +2481,24 @@
   // which is 32 units on SudokuPad's cell of 64 and so `2rem`, the board SVG's user unit being its CSS pixel.
   const PENPA_LABEL_REM = 2
   const SIZE_RANGE = { min: 20, max: 120, step: 5 }
-  const DEFAULT_SIZE = 100
+  const DEFAULT_SIZE = 60
   // The slider once ran 50 to 200 by 10, so only a multiple of 10 up to 200 was ever saved above the new maximum; such a size loads as the maximum.
   // Any other value above it is no size this script saved, and is set aside as unreadable like every other bad value (ADR 0008).
   const OLD_MAX_SIZE = 200
   const savedOldSize = (data) => Number.isInteger(data) && data > SIZE_RANGE.max && data <= OLD_MAX_SIZE && data % 10 === 0
   const savedInRange = (data) => Number.isInteger(data) && data >= SIZE_RANGE.min && data <= SIZE_RANGE.max && (data - SIZE_RANGE.min) % SIZE_RANGE.step === 0
   const savedSize = (data) => (savedOldSize(data) ? SIZE_RANGE.max : savedInRange(data) ? data : undefined)
-  // An unset color follows the page, which Dark Page changes (the text color, or for the highlight its band's tint): it is saved as no key, and pasted as an empty string.
+  // The empty string is a color not chosen, which follows the page that Dark Page changes: for the numbers the page's text color, for the highlight its band's tint,
+  // which is the highlight's default and so saved as no key.
   const savedColor = (data) => (data === '' ? '' : savedHex(data))
+  // The numbers' default (#1519) is a third thing a color can be, gray on a light page and white on Dark Page's frame; the empty string is the page's text color,
+  // the default before it, which an install from then keeps.
+  const QUIET_COLOR = 'quiet'
+  const QUIET_GRAY = '#8a8a8a'
+  /** @param {unknown} data */
+  const savedLabelColor = (data) => (data === QUIET_COLOR ? QUIET_COLOR : savedColor(data))
+  // The hex a color setting names, or undefined for one that names none: the default, or the page's text color.
+  const chosenHex = (color) => savedHex(color)
   const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
   const SIDE_CHOICES = [2, 4]
   const savedSides = (data) => (SIDE_CHOICES.includes(data) ? data : undefined)
@@ -2498,20 +2507,20 @@
   const SIDES_KEY = `${KEY_PREFIX}sides`
   const FRAME_CHOICES = ['dark', 'light']
   const savedFrame = (data) => (FRAME_CHOICES.includes(data) ? data : undefined)
-  // Penpa's gutter, the band's default on every light band.
-  const BAND_LIGHT = '#e4e1d8'
+  // A light band's default is the page's own white, so there is no band to see (#1519).
+  const BAND_BLENDED = '#ffffff'
   const SETTING_ROWS = [
     { name: 'show', key: `${KEY_PREFIX}show`, read: savedBoolean, fallback: true },
-    { name: 'sides', key: SIDES_KEY, read: savedSides, fallback: 4 },
+    { name: 'sides', key: SIDES_KEY, read: savedSides, fallback: 2 },
     { name: 'size', key: `${KEY_PREFIX}fontSize`, read: savedSize, fallback: DEFAULT_SIZE },
-    { name: 'color', key: `${KEY_PREFIX}color`, read: savedColor, fallback: '' },
-    { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: true },
+    { name: 'color', key: `${KEY_PREFIX}color`, read: savedLabelColor, fallback: QUIET_COLOR },
+    { name: 'bold', key: `${KEY_PREFIX}bold`, read: savedBoolean, fallback: false },
     // The selection highlight's key is the one Highlight on hover saved under, so a solver's saved choice carries over.
     { name: 'highlight', key: `${KEY_PREFIX}highlight`, read: savedBoolean, fallback: true },
     { name: 'nameSelected', key: `${KEY_PREFIX}nameSelected`, read: savedBoolean, fallback: false },
     { name: 'letters', key: `${KEY_PREFIX}letters`, read: savedBoolean, fallback: false },
     { name: 'frame', key: `${KEY_PREFIX}frame`, read: savedFrame, fallback: 'dark' },
-    { name: 'band', key: `${KEY_PREFIX}bandColor`, read: savedHex, fallback: BAND_LIGHT },
+    { name: 'band', key: `${KEY_PREFIX}bandColor`, read: savedHex, fallback: BAND_BLENDED },
     { name: 'highlightColor', key: `${KEY_PREFIX}highlightColor`, read: savedColor, fallback: '' }
   ].map((row) => ({ ...row, envelope: ENVELOPE }))
   const OPTION_NAMES = { bold: 'Bold', highlight: 'Highlight selected rows and columns', nameSelected: 'Name selected cells in the top-left corner', letters: 'Letters for the labels before 1' }
@@ -2539,6 +2548,38 @@
     OLD_SIDE_KEYS.forEach((key) => store.removeData(key))
   }
 
+  // A new install's look is quiet (#1519), and an install from before it keeps the one it had: on the first run of that version, a browser that holds any
+  // earlier key of the script has the earlier defaults (Penpa's look, on all four sides) written for each of them it never saved. The mark says the run is done.
+  const LOOK_KEY = `${KEY_PREFIX}quietDefaults`
+  const EARLIER_LOOK = { sides: 4, size: 100, color: '', bold: true, band: '#e4e1d8' }
+  const EARLIER_KEYS = [...tableKeys(SETTING_ROWS).flatMap((key) => [key, `${key}_unreadable`]), ...OLD_SIDE_KEYS, PICK_INDEX_KEY, RANGE_INDEX_KEY]
+  // A row with no saved value, or one that cannot be read, which the earlier version showed as its own default: its copy is set aside first (ADR 0008), and a
+  // value whose copy the browser refused stays where it is.
+  /**
+   * @param {Store} store
+   * @param {SettingsRow} row
+   */
+  function neverChosen (store, row) {
+    const { value, unreadable, slot } = loadEnveloped(store, row)
+    return value === undefined && (unreadable === undefined || slot !== undefined)
+  }
+  /** @param {Store} store */
+  function upgradeSaved (store) {
+    const holds = (key) => store.getData(key) != null
+    // Asked before `migrateSides`, which removes the old side keys; once the mark is there, nothing is an earlier install.
+    const earlier = !holds(LOOK_KEY) && EARLIER_KEYS.some(holds)
+    // `migrateSides` saves the old side keys' choice itself, as no key when it is the default.
+    const hadOldSides = OLD_SIDE_KEYS.some(holds)
+    migrateSides(store)
+    if (earlier) {
+      const rows = SETTING_ROWS.filter((row) => row.name in EARLIER_LOOK && !(hadOldSides && row.name === 'sides'))
+      rows.filter((row) => neverChosen(store, row)).forEach((row) => saveRow(store, row, EARLIER_LOOK[row.name]))
+      // A write or a copy the browser refused leaves a row with nothing to read, and the mark off, so the next load tries it again.
+      if (!rows.every((row) => loadEnveloped(store, row).value !== undefined)) return
+    }
+    saveEnveloped(store, LOOK_KEY, true)
+  }
+
   // The same rule for pasted text, whose old keys hold plain values.
   /** @param {Record<string, any>} data */
   function upgradedSides (data) {
@@ -2553,7 +2594,7 @@
   const copiedSettings = (store) => JSON.stringify(copiedTable(SETTING_ROWS, store))
 
   // SVG text fills black unless told, so `currentColor` makes the labels the board's text color, which is what SudokuPad's labels
-  // compute to. One rule hides SudokuPad's labels while these show; its setting is never changed.
+  // compute to, when that is the color chosen. One rule hides SudokuPad's labels while these show; its setting is never changed.
   // Penpa's gutter behind its coordinates (penpa-edit docs/ui/desk.css, `.ui-coordinates-on` and `.ui-dark`): `#e4e1d8` on a normal page, and on its dark desk numbers `#f3f4f6`
   // (the desk itself is Dark Page's page color here, see `buildCss`). A chosen color sets the numbers on either.
   const RUN_CLASS = `${CLASS_PREFIX}run`
@@ -2573,17 +2614,32 @@
    * @param {Record<string, any>} settings
    * @param {boolean} darkPageOn
    */
-  const fixedNumbers = (settings, darkPageOn) => (darkFrame(settings, darkPageOn) ? NUMBERS_ON_DARK : darkPageOn ? NUMBERS_ON_LIGHT_FRAME : null)
-  // The highlight's tint on a light band and on the dark frame, and the colors the tints are made of, which the dialog's swatch shows while none is chosen.
-  const SELECTION_INK = '#111827'
-  const SELECTION_INK_DARK_PAGE = '#ffffff'
-  const SELECTION_FILL = 'rgba(17, 24, 39, 0.08)'
-  const SELECTION_FILL_DARK_PAGE = 'rgba(255, 255, 255, 0.15)'
+  const fixedNumbers = (settings, darkPageOn) => (darkFrame(settings, darkPageOn) ? NUMBERS_ON_DARK : settings.color === QUIET_COLOR ? QUIET_GRAY : darkPageOn ? NUMBERS_ON_LIGHT_FRAME : null)
+  // The highlight's tint on a light band and on the dark frame.
+  const SELECTION_TINT = { ink: [17, 24, 39], alpha: 0.08 }
+  const SELECTION_TINT_DARK_PAGE = { ink: [255, 255, 255], alpha: 0.15 }
+  const tintFill = ({ ink, alpha }) => `rgba(${ink.join(', ')}, ${alpha})`
+  const SELECTION_FILL = tintFill(SELECTION_TINT)
+  const SELECTION_FILL_DARK_PAGE = tintFill(SELECTION_TINT_DARK_PAGE)
   /**
    * @param {Record<string, any>} settings
    * @param {boolean} darkPageOn
    */
   const highlightFill = (settings, darkPageOn) => settings.highlightColor || (darkFrame(settings, darkPageOn) ? SELECTION_FILL_DARK_PAGE : SELECTION_FILL)
+  // The highlight as it looks on the band, one opaque color, which the dialog's swatch shows: a chosen color, else the tint over the band's color, or over
+  // `pageColor`, Dark Page's, on the dark frame.
+  /**
+   * @param {Record<string, any>} settings
+   * @param {boolean} darkPageOn
+   * @param {string} [pageColor]
+   */
+  function shownHighlight (settings, darkPageOn, pageColor = '') {
+    if (settings.highlightColor) return settings.highlightColor
+    const onDarkFrame = darkFrame(settings, darkPageOn)
+    const under = parseColor(onDarkFrame ? pageColor : settings.band)
+    const { ink, alpha } = onDarkFrame ? SELECTION_TINT_DARK_PAGE : SELECTION_TINT
+    return toHex(under.map((channel, i) => channel + (ink[i] - channel) * alpha))
+  }
   // The numbers take no stroke, whatever SudokuPad's own rule gives board text: its Outlines on digits setting strokes every `#svgrenderer text` white (`--text-stroke-width: 2px`), docs/research/sudokupad-text-stroke.md.
   /**
    * @param {Record<string, any>} settings
@@ -2593,7 +2649,7 @@
     const { size, color, bold, band } = settings
     const onDarkFrame = darkFrame(settings, darkPageOn)
     return [
-      `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${color || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
+      `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       `#${GROUP_ID} stop { stop-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
@@ -2760,7 +2816,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -2777,9 +2833,12 @@
   // The labels as last drawn (`sideLabels`' output), which the corner name and the selection highlight read, so they follow the letters and the range.
   let drawnLabels = { rows: [], cols: [] }
 
+  // Dark Page's page color, or an empty string while Dark Page is not on the page.
+  const darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
+
   // A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
   function darkPage () {
-    const color = window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
+    const color = darkPageColor()
     return color !== '' && parseColor(color) !== null && textColorFor(color) === LIGHT_TEXT
   }
 
@@ -3243,8 +3302,10 @@
   })
 
   const checkbox = (name, text, hint = '') => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}${hint && `<small>${hint}</small>`}</span></label>`
-  const DIALOG_BODY = sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, 'color', 'Color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + frameRow(FRAME_SELECT_ID) +
-    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the band, the strip the numbers are on.') +
+  // The frame is a choice about Dark Page's look, so its row is there only while Dark Page is: with any page color, not only a dark one, since the saved choice
+  // applies as soon as a dark one is picked.
+  const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, 'color', 'Color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : '') +
+    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the strip the numbers are on, the band.') +
     checkbox('nameSelected', OPTION_NAMES.nameSelected) + checkbox('letters', OPTION_NAMES.letters, 'Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.')
 
   function saveAndApply (next) {
@@ -3290,16 +3351,18 @@
       }
     })
     if (!body) return
-    body.innerHTML = DIALOG_BODY
+    body.innerHTML = dialogBody(darkPageColor() !== '')
     const previewDraft = () => previewSettings({ ...draft })
     const drawDraft = {
       size: () => drawControl(body, 'size', draft),
       color: () => drawControl(body, 'color', draft),
-      band: () => drawControl(body, 'band', draft),
+      // The unset highlight's swatch is its tint over the band.
+      band: () => { drawControl(body, 'band', draft); drawDraft.highlightColor() },
       highlightColor: () => drawControl(body, 'highlightColor', draft),
       // The frame sets what the unset color and the unset highlight color show.
       frame: () => {
-        ;/** @type {HTMLInputElement} */ (body.querySelector('[data-setting="frame"]')).value = draft.frame
+        const choice = /** @type {HTMLSelectElement | null} */ (body.querySelector('[data-setting="frame"]'))
+        if (choice) choice.value = draft.frame
         drawDraft.color()
         drawDraft.highlightColor()
       },
@@ -3326,12 +3389,12 @@
     }))
   }
 
-  // What a control shows for `values`; the menu's Color has no readout and no Default button. A color's input shows the color the board has, which an unset one
-  // takes from the page (the numbers) or the band under it (the highlight).
+  // What a control shows for `values`; the menu's Color has no readout and no Default button. A color's input shows the color the board has, which one with no
+  // hex of its own takes from the default or the page (the numbers) or mixes with the band under it (the highlight).
   const COLOR_SHOWN = {
-    color: (values) => ({ value: values.color || pageTextColor(values), readout: values.color || 'page text color', unset: !values.color }),
+    color: (values) => ({ value: chosenHex(values.color) || unchosenColor(values), readout: chosenHex(values.color) || (values.color === QUIET_COLOR ? 'default' : 'page text color'), unset: values.color === DEFAULT_SETTINGS.color }),
     band: (values) => ({ value: values.band, readout: values.band, unset: values.band === DEFAULT_SETTINGS.band }),
-    highlightColor: (values) => ({ value: values.highlightColor || (darkFrame(values, darkPage()) ? SELECTION_INK_DARK_PAGE : SELECTION_INK), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
+    highlightColor: (values) => ({ value: shownHighlight(values, darkPage(), darkPageColor()), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
   }
   function drawControl (root, name, values) {
     const field = root.querySelector(`[data-setting="${name}"]`)
@@ -3349,9 +3412,9 @@
   }
   const controlValue = (target) => (target.dataset.setting === 'size' ? Number(target.value) : target.type === 'checkbox' ? target.checked : target.value)
 
-  // The color input shows the numbers' color while none is chosen: what the labels compute to.
+  // The numbers' color while no hex is chosen, as the labels compute it: the default's own, else the page's text color.
   // A body color that does not parse reads as black, the browser's own default.
-  const pageTextColor = (values) => {
+  const unchosenColor = (values) => {
     const fixed = fixedNumbers(values, darkPage())
     if (fixed) return fixed
     const rgb = parseColor(window.getComputedStyle(document.body).color)
@@ -3461,7 +3524,8 @@
   const start = (startedApp) => {
     app = startedApp
     const read = saved.run(() => {
-      migrateSides(savedStore)
+      // The upgrade writes; a SudokuPad that cannot still has its saved settings read.
+      if (typeof Framework.setData === 'function' && typeof Framework.removeData === 'function') upgradeSaved(savedStore)
       return readSettings(savedStore)
     }, () => DEFAULT_SETTINGS)
     labels.run(() => {

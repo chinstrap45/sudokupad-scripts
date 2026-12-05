@@ -83,11 +83,11 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 
 ### Adjustable Grid Labels
 
-- Numbers every row on the left and the right of the grid and every column along the top and the bottom, the bottom matching the
-  top and the right the left. Each side sits on a band, as Penpa's coordinates do: a light one, the bands joined at the corners
-  into one frame, or, while Dark Page is
-  on, white numbers on one frame in Dark Page's own page color that runs round the grid out to the edge of the board's box. The
-  numbers are bold, in Penpa's size, and take the board's text color unless you choose one. When a puzzle draws past the grid,
+- Numbers every row down the left of the grid and every column along the top, or, with 4 sides, on the right and the bottom too,
+  the bottom matching the top and the right the left. A new install is quiet: small gray numbers, not bold, with no band to see, or,
+  while Dark Page is on, white numbers on one frame in Dark Page's own page color that runs round the grid out to the edge of the
+  board's box. An install from before keeps what it had: bold numbers in the board's text color, on all four sides, each side on a
+  light band as Penpa's coordinates are. When a puzzle draws past the grid,
   the bands and numbers sit outside that drawing, the left and right ones the same distance from the grid, and so the top and
   bottom ones.
 - Row and column 1 are where SudokuPad's own labels would put them, read from SudokuPad each time the labels are drawn. On a puzzle
@@ -100,7 +100,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
 - A **button** in SudokuPad's bottom row, under the number pad, turns the numbers on and off with a click and is lit while they show.
   The small arrow in its corner opens a menu, as does a right click on the button or a hold on it, or Enter on the arrow from the keyboard,
   where the arrow keys move between its buttons: **Sides** has two chips,
-  **2 sides** (the top and the left) and **4 sides** (the default); a click applies at once, **Look** has a size slider and a color swatch (the numbers follow the slider as you drag it, and it is saved when you let go), **Row 1, column 1** has **Pick** and **Reset**, **Labelled cells** has **Pick range** and its own **Reset**, and **More settings…** opens the dialog, which also has Bold, **Frame under Dark Page** (**Dark**, the default, or **Light**: with Dark Page on, the normal page's light look, the board's own white box and dark numbers), **Band color** (Penpa's `#e4e1d8` unless you choose one; it colors every light band, a normal page's and a Light frame's), **Highlight selected rows and columns**: a soft band behind the row and column numbers of every selected cell, or under the pen, which selects nothing, of the last cell pressed (both cells of an edge, the four of a corner); it never follows the mouse, in a soft tint unless you choose a **Highlight color**, which fills it opaque. **Name selected cells in the top-left corner** (off by default) writes their name, such as `r3c5`, `r3c567`, `r357c5` or `6 cells`, counted from row 1, column 1, in the square where the top and left numbers meet. **Letters for the labels before 1** (off by default) draws them as letters, A the lowest, on a puzzle whose ring is deeper than one row: a ring of -1 and 0 reads A, B, while a lone 0 stays 0; rows and columns are decided apart, and labels past the far end stay numbers.
+  **2 sides** (the top and the left, the default) and **4 sides**; a click applies at once, **Look** has a size slider and a color swatch (the numbers follow the slider as you drag it, and it is saved when you let go), **Row 1, column 1** has **Pick** and **Reset**, **Labelled cells** has **Pick range** and its own **Reset**, and **More settings…** opens the dialog, which also has Bold, **Frame under Dark Page** (**Dark**, the default, or **Light**: with Dark Page on, the normal page's light look, the board's own white box and dark numbers), **Band color** (the page's white unless you choose one, so no band shows; it colors every light band, a normal page's and a Light frame's), **Highlight selected rows and columns**: a soft band behind the row and column numbers of every selected cell, or under the pen, which selects nothing, of the last cell pressed (both cells of an edge, the four of a corner); it never follows the mouse, in a soft tint unless you choose a **Highlight color**, which fills it opaque. **Name selected cells in the top-left corner** (off by default) writes their name, such as `r3c5`, `r3c567`, `r357c5` or `6 cells`, counted from row 1, column 1, in the square where the top and left numbers meet. **Letters for the labels before 1** (off by default) draws them as letters, A the lowest, on a puzzle whose ring is deeper than one row: a ring of -1 and 0 reads A, B, while a lone 0 stays 0; rows and columns are decided apart, and labels past the far end stay numbers.
 - **Pick** closes the menu and starts pick mode (a crosshair over the board and a line of text on top of it): the cell under the pointer
   fills and the numbers count from it, and the next click on a cell makes it row 1, column 1, with 0, -1 and so on before it. The click only picks: it selects nothing, enters nothing and draws
   nothing, with Pen Tool Extras loaded in any order. Esc, a click that is not on a cell, or a right click, ends pick mode and changes nothing. **Reset**
@@ -108,9 +108,9 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   off, Pick, Reset, Pick range and its Reset are grayed out.
 - **Pick range** leaves rows and columns unlabelled: two clicks, the first and the last labelled cell (the rectangle from the first to the pointer is shaded), and every row and column outside that rectangle gets no number on any side (a 9 by 12 puzzle whose last three columns are a notes area can drop their 10, 11 and 12). The bands stay at the grid's edge. It is kept per puzzle, like the pick, and its **Reset** forgets only the range. Whether the labels before 1 are letters is decided over the whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
 - Its entry in the ChinStrap's Scripts section of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 20% to
-  120% of Penpa's size, **Color** (the page's text color until you choose one) and **Bold** (on at first). The settings are global, not per
+  120% of Penpa's size (60% at first), **Color** (gray, or white on Dark Page's frame, until you choose one) and **Bold** (off at first). The settings are global, not per
   puzzle, and take effect on Save; the button and the menu's chips save at once. Copy and Paste settings and Restore defaults carry the
-  sides and whether the numbers show too. A copy that saved the four sides one by one under an older version is read once as 4
+  sides and whether the numbers show too, and Restore defaults gives the quiet look. A copy that saved the four sides one by one under an older version is read once as 4
   sides, or as 2 sides when any was off.
 
 The full reference, with the page attributes that name the r1c1 cell, is [docs/adjustable-grid-labels.md](docs/adjustable-grid-labels.md).

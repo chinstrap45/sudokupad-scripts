@@ -41,7 +41,12 @@ const READ_TARGET = (el, [fractions, layer]) => {
 }
 
 // Runs in the page. The first button a note (or its handle) covers at a point an action presses, and that note's place; null when none is covered.
-const COVERED_BUTTON_NOTE = ([layer, notes, pressPoints]) => {
+// `nudged` are the handles a nudge hides: the pointer's next move brings them back, so one over a button covers it for the press that is coming.
+const COVERED_BUTTON_NOTE = ([layer, notes, pressPoints, nudged]) => {
+  const hiddenAt = (x, y) => [...document.querySelectorAll(nudged)].find((handle) => {
+    const b = handle.getBoundingClientRect()
+    return x >= b.left && x < b.right && y >= b.top && y < b.bottom
+  })
   // The points an action presses on each button: its centre, and the Color by Digit hold's (`buttonPoint`), which a note over it only takes (#1015).
   const buttons = [...document.querySelectorAll('button, [id^="control-"]')].flatMap((button) => {
     const box = button.getBoundingClientRect()
@@ -51,7 +56,7 @@ const COVERED_BUTTON_NOTE = ([layer, notes, pressPoints]) => {
   const avoid = buttons.flatMap(({ points }) => points)
   for (const { button, points } of buttons) {
     const [x, y, top] = points
-      .map(([px, py]) => [px, py, document.elementFromPoint(px, py)])
+      .map(([px, py]) => [px, py, hiddenAt(px, py) ?? document.elementFromPoint(px, py)])
       .find(([, , hit]) => hit && hit !== button && !button.contains(hit) && hit.closest(layer)) ?? []
     if (!top) continue
     // A handle sits on its note's corner, so the note is the one whose box, grown by the handle's own size, holds the point.
@@ -74,9 +79,9 @@ const inTime = (waiting) => waiting.then(() => true, (error) => {
   return false
 })
 
-// `layer` is the selector of the element Text Anywhere draws in, and `notes` of its notes.
-/** @param {import('playwright').Page} p @param {{ layer: string, notes: string }} selectors */
-export function reachFor (p, { layer, notes }) {
+// `layer` is the selector of the element Text Anywhere draws in, `notes` of its notes, and `nudged` of the handles it hides while arrow keys nudge.
+/** @param {import('playwright').Page} p @param {{ layer: string, notes: string, nudged: string }} selectors */
+export function reachFor (p, { layer, notes, nudged }) {
   const found = (target) => p.locator(target).first()
   const read = async (target) => await p.locator(target).count() === 0 ? null : found(target).evaluate(READ_TARGET, [FRACTIONS, layer])
   const visiblePoint = async (target) => (await read(target))?.point ?? null
@@ -178,7 +183,7 @@ export function reachFor (p, { layer, notes }) {
     // What a player does when a Text Anywhere note (or its handle) covers a button: drags the note off, to the place `noteDrop` finds from the board's middle (`boardMiddle()`). Says whether it dragged one.
     async clearButtons (boardMiddle) {
       for (let i = 0; i <= CLEAR_TRIES; i++) {
-        const covered = await p.evaluate(COVERED_BUTTON_NOTE, [layer, notes, PRESS_POINTS])
+        const covered = await p.evaluate(COVERED_BUTTON_NOTE, [layer, notes, PRESS_POINTS, nudged])
         if (!covered) return i > 0
         if (!covered.point) throw new Error(`${covered.button} is covered by a Text Anywhere element that belongs to no note`)
         if (i === CLEAR_TRIES) throw new Error(`${covered.button} is still covered by a note after ${CLEAR_TRIES} drags off it`)

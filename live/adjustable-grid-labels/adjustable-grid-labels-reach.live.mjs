@@ -7,7 +7,7 @@ import { installAll, loadInPlace, openPuzzleId, puzzleData, puzzleIdFor } from '
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { closeClean, DIALOG, LABELS, PLAIN } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, LABELS, PLAIN, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
 const browser = useBrowser()
@@ -36,7 +36,7 @@ const plant = (p, layer = 'overlay') => p.evaluate((layerId) => {
 describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: false }, () => {
   let context, p, errors
 
-  beforeEach(async () => { ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page) })) })
+  beforeEach(async () => { ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await plantEarlierInstall(page); await installAll(page) } })) })
   afterEach(() => closeClean({ context, errors }))
 
   const open = async () => openPuzzleId(p, await puzzleIdFor(p, PLAIN))
