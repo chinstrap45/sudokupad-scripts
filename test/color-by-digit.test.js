@@ -1746,7 +1746,7 @@ test('pastedSettings: digit colors copied off with no mode word upgrade the mode
 
 test('pastedSettings: text with none of this script\'s keys pastes and skips nothing', () => {
   assert.deepEqual(readPaste('{}'), { values: {}, skipped: 0 })
-  assert.deepEqual(readPaste(JSON.stringify({ DarkPage_color: '#ffffff' })), { values: {}, skipped: 0 })
+  assert.deepEqual(readPaste(JSON.stringify({ DarkPage_color: '#ffffff' })), { values: {}, skipped: 0, from: 'Dark Page' })
 })
 
 // The palette the puzzle shows, as paletteKeyColor resolves it: key b unreadable.

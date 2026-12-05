@@ -286,6 +286,7 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 The site and the README link these by raw GitHub address on `main`, so a moved picture breaks a page.
 Every path:
 
+- `docs/research/adjustable-grid-labels/adjustable-grid-labels-lead.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-1-plain.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-2-menu.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-3-pick.png`
@@ -293,6 +294,7 @@ Every path:
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-letters.png`
 - `docs/research/auto-rules-resizer/auto-rules-resizer.png`
 - `docs/research/color-by-digit/color-by-digit-dialog-annotated.png`
+- `docs/research/color-by-digit/color-by-digit-lead.png`
 - `docs/research/color-by-digit/color-by-digit-slide-1-start.png`
 - `docs/research/color-by-digit/color-by-digit-slide-10-split.png`
 - `docs/research/color-by-digit/color-by-digit-slide-2-type.png`
@@ -303,10 +305,11 @@ Every path:
 - `docs/research/color-by-digit/color-by-digit-slide-7-off.png`
 - `docs/research/color-by-digit/color-by-digit-slide-8-menu.png`
 - `docs/research/color-by-digit/color-by-digit-slide-9-modular.png`
-- `docs/research/dark-page/dark-page.png`
+- `docs/research/dark-page/dark-page-split.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
 - `docs/research/penpa-redirect/penpa-redirect.png`
+- `docs/research/pen-tool-extras/pen-tool-extras-lead.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.webp`
@@ -328,6 +331,7 @@ Every path:
 - `docs/research/site/site-preview-card.png`
 - `docs/research/text-anywhere/text-anywhere-formatting-raw.png`
 - `docs/research/text-anywhere/text-anywhere-formatting.png`
+- `docs/research/text-anywhere/text-anywhere-lead.png`
 - `docs/research/text-anywhere/text-anywhere-panel-annotated.png`
 - `docs/research/text-anywhere/text-anywhere-slide-1-type.png`
 - `docs/research/text-anywhere/text-anywhere-slide-2-format.png`

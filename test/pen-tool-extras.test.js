@@ -2114,7 +2114,7 @@ test('pastedSettings: pen colors are kept in the saved form, a table with a bad 
 
 test('pastedSettings: text with none of this script\'s keys pastes and skips nothing', () => {
   assert.deepEqual(readPaste('{}'), { values: {}, skipped: 0 })
-  assert.deepEqual(readPaste(JSON.stringify({ DarkPage_color: '#ffffff' })), { values: {}, skipped: 0 })
+  assert.deepEqual(readPaste(JSON.stringify({ DarkPage_color: '#ffffff' })), { values: {}, skipped: 0, from: 'Dark Page' })
 })
 
 test('digitKeyPen: a bare digit 1 to 9 picks that pen on the page showing, and nothing else does', () => {

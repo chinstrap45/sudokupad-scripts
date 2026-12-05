@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.91
+// @version      0.7.95
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.91'
+  const VERSION = '0.7.95'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -509,6 +509,15 @@
     return Math.min(ownPx * MAX_FONT_RATIO, Math.max(ownPx * MIN_FONT_RATIO, autoPx + fontOffsetPx))
   }
 
+  // The floor and cap are products, which a font reached by adding a saved offset can miss by a rounding error.
+  const FONT_END_SLACK_PX = 0.01
+
+  /**
+   * @param {number} fontPx
+   * @param {number} ownPx
+   */
+  const fontEndsAt = (fontPx, ownPx) => ({ smaller: fontPx - ownPx * MIN_FONT_RATIO < FONT_END_SLACK_PX, larger: ownPx * MAX_FONT_RATIO - fontPx < FONT_END_SLACK_PX })
+
   // The pane's max-height is the room or a drag's, so a size fits when the rules take no more than the room.
   const fitsRoom = (rules, room) => rules.scrollHeight <= Math.min(room, rules.clientHeight)
 
@@ -517,12 +526,15 @@
       rules.style.fontSize = `${n}px`
       return fitsRoom(rules, room)
     }
-    rules.style.fontSize = `${offsetFontPx(autoFontPx(fits, ownPx), fontOffsetPx, ownPx)}px`
+    const autoPx = autoFontPx(fits, ownPx)
+    const fontPx = offsetFontPx(autoPx, fontOffsetPx, ownPx)
+    rules.style.fontSize = `${fontPx}px`
+    return { fontPx, fontOffsetPx: fontPx - autoPx }
   }
 
   // The pane has all the height already; `fits(width, font)` is true from some width up. The order is width first, at
   // SudokuPad's font, then a smaller font at the widest width, then the scroll. Rules that fit at SudokuPad's font may
-  // grow it, and f+ then widens for the bigger font. Rules that scroll even at 70% get only the `readable(font)` width,
+  // grow it, and the large A then widens for the bigger font. Rules that scroll even at 70% get only the `readable(font)` width,
   // because a wider pane would shorten the scroll and lengthen every line.
   /** @param {{ natural: number, widthLimit: number, ownPx: number, fontOffsetPx: number, fits: (width: number, fontPx: number) => boolean, readable?: (fontPx: number) => number }} pane */
   function autoPaneFit ({ natural, widthLimit: limit, ownPx, fontOffsetPx, fits, readable = () => Infinity }) {
@@ -717,7 +729,7 @@
   }
 
   // Fits the pane to the room below it and the page's spare height, at SudokuPad's width, widening only as the rules need,
-  // and returns the font offset and the drag it applied. The spare height is what the controls column, as SudokuPad laid it out, has above it
+  // and returns the font offset and the drag it applied, and the ends the shown font is at. The spare height is what the controls column, as SudokuPad laid it out, has above it
   // down to `pageTop` and below it to the window's bottom: a taller pane lifts the column by what would run off the window.
   // Without `useSpare` (the refit is off, so SudokuPad would measure the taller pane) the pane keeps its room. `limits` cap the automatic fit, never a drag.
   // The rules' first line starts at least `topClear` visual px below the pane's top, and the last ends at least `bottomClear` above its bottom. Returns null when the
@@ -805,17 +817,21 @@
     const sideways = Boolean(applied.w && !applied.h)
     const startRoom = dragging ? rules.offsetHeight : autoRoom
     const sized = draggedPane({ width, room: startRoom, box: applied, scale })
-    // The floor holds the pane taller than a stored shrink asks once a smaller font (f-) has shortened the fitted pane the shrink is taken from; the column moves only by what the pane gave up, or it ends below the window's bottom (#1015).
+    // The floor holds the pane taller than a stored shrink asks once a smaller font (the small A) has shortened the fitted pane the shrink is taken from; the column moves only by what the pane gave up, or it ends below the window's bottom (#1015).
     const held = Math.max(0, Math.round((sized.room - startRoom) * scale - applied.h))
     if (applied.h < 0 && held) applied = { ...applied, h: applied.h + held, y: applied.y - Math.min(held, Math.max(0, applied.y)) }
     if (dragging) rules.style.maxHeight = `${sized.room}px`
     if (applied.x || applied.y || lift) controls.style.translate = `${applied.x}px ${applied.y - lift}px`
     setPaneWidth(rules, sized.width, natural)
-    if (dragging) fitRulesFont(rules, sized.room, ownPx, fontOffsetPx)
-    else rules.style.fontSize = `${fontPx}px`
-    // The text may shrink to the held height, never grow into it.
+    // The shown font and the offset that gave it: a dragged pane's own, unless a sideways drag holds it to the fitted one.
+    let shown = { fontPx, fontOffsetPx: appliedOffset }
+    if (dragging) {
+      const dragged = fitRulesFont(rules, sized.room, ownPx, fontOffsetPx)
+      // The text may shrink to the held height, never grow into it.
+      if (!sideways || dragged.fontPx <= fontPx) shown = dragged
+    }
+    rules.style.fontSize = `${shown.fontPx}px`
     if (sideways) {
-      if (parseFloat(rules.style.fontSize) > fontPx) rules.style.fontSize = `${fontPx}px`
       // A wider pane reflows to fewer lines; the height stays, with blank space below the text (Chris, 2026-11-08).
       rules.style.minHeight = `${startRoom}px`
       rules.style.minHeight = `${startRoom - (rules.offsetHeight - startRoom)}px`
@@ -823,7 +839,7 @@
     // SudokuPad sets `overflow-y: scroll`, which draws an empty track beside rules that fit.
     if (rules.scrollHeight <= rules.clientHeight) rules.style.overflowY = 'auto'
     holdPadding(rules, padding)
-    return { fontOffsetPx: appliedOffset, box: applied }
+    return { fontOffsetPx: shown.fontOffsetPx, box: applied, fontEnds: fontEndsAt(shown.fontPx, ownPx) }
   }
 
   /**
@@ -1261,20 +1277,38 @@
     /** @type {HTMLElement} */ (dialog.querySelector(ERROR_LOG_SELECTOR)).hidden = empty
   }
 
+  const NOT_A_COPY = 'that is not a copy of these settings. Copy them again in the other browser.'
+  // The start of every saved key a script's Copy writes, or wrote in an older version, to the script's name.
+  const COPY_OWNERS = {
+    AdjustableGridLabels_: 'Adjustable Grid Labels',
+    AutoRulesResizer_: 'Auto Rules Resizer',
+    ColorByDigit_: 'Color by Digit',
+    DarkPage_: 'Dark Page',
+    PenColor_: 'Pen Tool Extras',
+    EdgeMarks_: 'Pen Tool Extras',
+    TextAnywhere_: 'Text Anywhere',
+    DrawTool_: 'Text Anywhere',
+    UiTweaks_: 'UI Tweaks'
+  }
+  /** @param {string} key */
+  const keyStart = (key) => key.slice(0, key.indexOf('_') + 1)
+
   // A reader returns the value to save, or undefined to refuse it. `upgrade` rewrites the parsed object first, for text copied by an older version.
+  // `from` names the other script a copy came from, when no pasted key starts as a key read does.
   /**
    * @param {string} text
    * @param {Record<string, Reader>} readers
    * @param {(data: any) => any} [upgrade]
+   * @returns {{ values: Record<string, any>, skipped: number, from?: string }}
    */
   function pastedSettings (text, readers, upgrade = (data) => data) {
     let data
     try {
       data = JSON.parse(text)
     } catch (error) {
-      throw new Error('the clipboard text is not JSON', { cause: error })
+      throw new Error(NOT_A_COPY, { cause: error })
     }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the clipboard text is not a settings object')
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(NOT_A_COPY)
     data = upgrade(data)
     const values = {}
     let skipped = 0
@@ -1284,14 +1318,20 @@
       if (value === undefined) skipped++
       else values[key] = value
     }
-    return { values, skipped }
+    const own = new Set(Object.keys(readers).map(keyStart))
+    const starts = Object.keys(data).map(keyStart)
+    if (starts.some((start) => own.has(start))) return { values, skipped }
+    const other = starts.find((start) => Object.hasOwn(COPY_OWNERS, start))
+    return other ? { values, skipped, from: COPY_OWNERS[other] } : { values, skipped }
   }
 
   /**
    * @param {number} applied
    * @param {number} skipped
+   * @param {string} [from]
    */
-  function pasteReport (applied, skipped) {
+  function pasteReport (applied, skipped, from) {
+    if (from) return `Nothing to paste: that copy is from ${from}. Paste it there.`
     if (applied === 0 && skipped === 0) return 'Nothing to paste: the text holds none of this script\'s settings.'
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }
@@ -1314,9 +1354,9 @@
       'paste-settings': {
         verb: 'paste',
         run: async () => {
-          const { values, skipped } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade)
+          const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade)
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)))
-          say(pasteReport(Object.keys(values).length, skipped))
+          say(pasteReport(Object.keys(values).length, skipped, from))
         }
       },
       'copy-error-log': {
@@ -2157,11 +2197,11 @@
   const CORNER_CLASS = `${CLASS_PREFIX}corner`
   const SHOWN_CLASS = `${CLASS_PREFIX}shown`
   const DRAG_CLASS = `${CLASS_PREFIX}dragging`
-  // SudokuPad's rules pane pads its text by 16px, scaled with the controls column: the fit keeps the top and bottom at least this wide, so a corner this size and the font bar sit in them.
+  // SudokuPad's rules pane pads its text by 16px, scaled with the controls column: the fit keeps the bottom at least this wide, so a corner this size sits in it, and the top wide enough for the font bar.
   const PANE_PADDING_PX = 16
   const FONT_BAR_GAP_PX = 1 // between the font bar and the rules' first line
   const CORNER_PX = PANE_PADDING_PX
-  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way. A corner's hit area reaches past it, outward from the pane and along
+  // WCAG 2.2 SC 2.5.8: a target is at least this many px each way. The A buttons are this tall and at least this wide. A corner's hit area reaches past it, outward from the pane and along
   // its side padding, so it covers neither the text nor the title ribbon above the pane.
   const TARGET_PX = 24
   const CORNER_CURSOR = { ur: 'ne-resize', dl: 'sw-resize' }
@@ -2176,13 +2216,16 @@
   // way. They sit in the pane's padding, so the pointer never leaves the pane on its way to them.
   const SHOW_WHEN = `body.${SHOWN_CLASS}:is(.${DRAG_CLASS}, :has(.puzzle-rules:hover, .${CORNER_CLASS}:hover, #${FONT_BAR_ID}:hover))`
 
-  // The font buttons are SudokuPad's own buttons in small: its light gray face, gray border, purple label and hover tint.
+  // The A buttons are SudokuPad's own buttons in small: its light gray face, gray border, purple label and hover tint.
+  // A grayed one is faded by opacity, which holds on Dark Page's button colors too.
   const STYLE = `
-    #${FONT_BAR_ID} { position: fixed; z-index: 99999; display: none; visibility: hidden; gap: 4px; height: ${PANE_PADDING_PX}px; }
+    #${FONT_BAR_ID} { position: fixed; z-index: 99999; display: none; visibility: hidden; gap: 4px; height: ${TARGET_PX}px; }
     #${FONT_BAR_ID} button { all: unset; box-sizing: border-box; height: 100%; min-width: ${TARGET_PX}px; padding: 0 4px; text-align: center;
       border: 1px solid #ccc; border-radius: 4px; cursor: pointer; background: #eee; color: ${SUDOKUPAD_PURPLE};
-      font: 500 11px/${PANE_PADDING_PX - 2}px Roboto, Arial, sans-serif; }
-    #${FONT_BAR_ID} button:hover { background: ${CONTROL_HOVER}; }
+      font: 500 12px/${TARGET_PX - 2}px Roboto, Arial, sans-serif; }
+    #${FONT_BAR_ID} button[data-step="1"] { font-size: 19px; }
+    #${FONT_BAR_ID} button:hover:not([aria-disabled="true"]) { background: ${CONTROL_HOVER}; }
+    #${FONT_BAR_ID} button[aria-disabled="true"] { opacity: .45; cursor: default; }
     .${CORNER_CLASS} { position: fixed; z-index: 99999; display: none; width: ${CORNER_PX}px; height: ${CORNER_PX}px;
       box-sizing: border-box; border-radius: 8px; background: rgba(85, 255, 255, .4); border: 1px dotted rgba(85, 255, 255, .8);
       touch-action: none; }
@@ -2223,7 +2266,7 @@
     return sizing
   }
 
-  // f+ and f-, a corner drag, a double click on a corner and Reset puzzle size are the only changes to a saved sizing. `change` takes the `part` the last fit applied
+  // The A buttons, a corner drag, a double click on a corner and Reset puzzle size are the only changes to a saved sizing. `change` takes the `part` the last fit applied
   // (`fontOffsetPx` or `box`), so a step starts from what is on the page.
   function changeSizing (part, change, save = true) {
     const now = currentSizing()
@@ -2243,17 +2286,29 @@
   function installFontBar () {
     const bar = document.createElement('div')
     bar.id = FONT_BAR_ID
-    for (const [label, step] of /** @type {[string, number][]} */ ([['f+', 1], ['f-', -1]])) {
+    for (const step of [-1, 1]) {
       const button = document.createElement('button')
       button.type = 'button'
-      button.textContent = label
+      button.textContent = 'A'
+      button.setAttribute('data-step', String(step))
       button.title = step > 0 ? 'Larger rules font' : 'Smaller rules font'
-      button.addEventListener('click', () => rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step)))
+      button.setAttribute('aria-label', button.title)
+      // A grayed button is not `disabled`, which could let its press through to the board; the step is skipped here, or it would save over an offset a roomier window can apply.
+      button.addEventListener('click', () => {
+        if (button.getAttribute('aria-disabled') !== 'true') rulesFit.run(() => changeSizing('fontOffsetPx', (px) => px + step))
+      })
       bar.appendChild(button)
     }
     // SudokuPad stops `mousedown` on the buttons it knew at startup; this bar comes later and sits within a cell of the grid, so a press would reach its board.
     bar.addEventListener('mousedown', (event) => event.stopPropagation())
     document.body.appendChild(bar)
+  }
+
+  /** @param {{ smaller: boolean, larger: boolean }} ends */
+  function grayFontButtons (ends) {
+    for (const button of /** @type {HTMLCollectionOf<HTMLElement>} */ (document.getElementById(FONT_BAR_ID).children)) {
+      button.setAttribute('aria-disabled', String(button.getAttribute('data-step') === '1' ? ends.larger : ends.smaller))
+    }
   }
 
   function installCorner (corner) {
@@ -2394,14 +2449,17 @@
         pageTop: game.getBoundingClientRect().top,
         useSpare: !rulesRefit.off,
         boardRight: board ? board.getBoundingClientRect().right : 0,
-        topClear: PANE_PADDING_PX + FONT_BAR_GAP_PX,
+        topClear: TARGET_PX + FONT_BAR_GAP_PX,
         bottomClear: CORNER_PX,
         fontOffsetPx: now.wanted.fontOffsetPx,
         box: now.wanted.box,
         limits,
         readable: (fontPx) => readableWidth(rules, fontPx)
       })
-      if (applied) fitted = now.applied = applied
+      if (applied) {
+        fitted = now.applied = applied
+        grayFontButtons(applied.fontEnds)
+      }
       keepReadingPlace(rules, place)
       rulesRefit.run(() => watchText(rules))
       showControls(Boolean(applied))

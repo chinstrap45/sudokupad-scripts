@@ -55,7 +55,7 @@ for (const script of SETTINGS_SCRIPTS) {
     it('reports text that is not settings, and saves nothing', async () => {
       await p.evaluate(([key, value]) => Framework.setData(key, value), [script.key, script.saved])
       const before = await ownedSettings(p, script)
-      assert.equal(await paste(p, 'not json'), 'Could not paste: the clipboard text is not JSON')
+      assert.equal(await paste(p, 'not json'), 'Could not paste: that is not a copy of these settings. Copy them again in the other browser.')
       assert.deepEqual(await ownedSettings(p, script), before)
     })
 

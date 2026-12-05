@@ -9,7 +9,7 @@ import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, stable } from '../settle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, openSettings, openSettingsDialog, STATUS } from '../settings.mjs'
-import { CORNER, FONT_BAR, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, STYLE } from './auto-rules-resizer-fixtures.mjs'
+import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
 
@@ -64,14 +64,20 @@ const inject = async (p, /** @type {import('../session.mjs').Script[]} */ script
 }
 
 // What text is under the rules pane's top-left content corner: its offset in its node, whether that node is the pane itself (a break between
-// blank lines) and whether it is inside the pane at all.
-const topOffset = (p) => p.evaluate(() => {
-  const rules = document.querySelector('.puzzle-rules')
+// blank lines) and whether it is inside the pane at all. `middle` then scrolls that break's line until its middle is under the probe:
+// between two lines the probe could answer either.
+const topOffset = (p, { middle = false } = {}) => p.evaluate((middle) => {
+  const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
   const r = rules.getBoundingClientRect()
   const style = window.getComputedStyle(rules)
-  const at = document.caretPositionFromPoint(r.left + parseFloat(style.paddingLeft) + 2, r.top + rules.clientTop + parseFloat(style.paddingTop) + 2)
+  const probe = r.top + rules.clientTop + parseFloat(style.paddingTop) + 2
+  const at = document.caretPositionFromPoint(r.left + parseFloat(style.paddingLeft) + 2, probe)
+  if (middle) {
+    const line = /** @type {Element} */ (at.offsetNode.childNodes[at.offset]).getBoundingClientRect()
+    rules.scrollTop += (line.top + line.height / 2 - probe) / (r.height / rules.offsetHeight)
+  }
   return { offset: at.offset, onPane: at.offsetNode === rules, inPane: rules.contains(at.offsetNode) }
-})
+}, middle)
 
 const pane = (p) => p.evaluate(() => {
   const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
@@ -101,12 +107,22 @@ const hoverPane = async (p) => {
   const now = await pane(p)
   await p.mouse.move((now.left + now.right) / 2, (now.top + now.bottom) / 2)
 }
-// Hovers the pane first: the font bar shows only then.
-async function clickFont (p, label) {
+// Hovers the pane first: the font bar shows only then. `step` is 1 for the large A, -1 for the small one.
+async function clickFont (p, step) {
   await hoverPane(p)
   await p.locator(FONT_BAR).waitFor({ state: 'visible' })
-  await p.locator(`${FONT_BAR} button`, { hasText: label }).click()
+  await p.locator(FONT_BUTTON(step)).click()
 }
+
+// A press where the button is, grayed or not, as a hand makes it: Playwright's own click waits for the button to be enabled.
+async function pressFont (p, step) {
+  await hoverPane(p)
+  await p.locator(FONT_BAR).waitFor({ state: 'visible' })
+  const box = await p.locator(FONT_BUTTON(step)).boundingBox()
+  await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+}
+
+const grayed = (p) => Promise.all([-1, 1].map((step) => isGrayed(p, FONT_BUTTON(step))))
 
 // Drags `corner` by (dx, dy) in steps, the way a hand does: over the pane first, so the corner shows.
 // `midDrag()` runs once the pointer has made the move, before the release.
@@ -192,12 +208,12 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
       }
     }
   }
-  it('dl wider after an f- press still holds the smaller font\'s pane height and font', async () => {
+  it('dl wider after a small-A press still holds the smaller font\'s pane height and font', async () => {
     const { context, p, errors } = await rulesPage(LANDSCAPE)
     try {
       await inject(p)
       await settle(async () => (await fontPx(p)) > 0, true)
-      await clickFont(p, 'f-')
+      await clickFont(p, -1)
       const start = await stable(() => pane(p))
       await dragCorner(p, 'dl', -200, 0)
       const now = await stable(() => pane(p))
@@ -254,10 +270,10 @@ describe('a dl corner drag that shrinks a pane at the window\'s edge', { concurr
   }
 })
 
-// The fuzz's seed 1198984770 (#1015): the fuzz's long rules in a 1200 x 900 window, the ur corner dragged 241 px down and f- pressed 3 times. Each f- shortens the fitted pane the
+// The fuzz's seed 1198984770 (#1015): the fuzz's long rules in a 1200 x 900 window, the ur corner dragged 241 px down and the small A pressed 3 times. Each press shortens the fitted pane the
 // shrink is taken from, until the pane's floor holds it taller than the shrink asks; the column kept the whole move, ended below the window's bottom and the button's pad-menu arrow
 // had no press point, so its menu never opened.
-describe('a ur corner drag that shrinks a pane, then f-, with Color by Digit\'s button in the column', { concurrency: false }, () => {
+describe('a ur corner drag that shrinks a pane, then the small A, with Color by Digit\'s button in the column', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   it('keeps the column inside the window, and the button\'s arrow opens the menu', async () => {
     const { context, p, errors } = await rulesPage(window, undefined, RULES_TEXT)
@@ -265,7 +281,7 @@ describe('a ur corner drag that shrinks a pane, then f-, with Color by Digit\'s 
       await inject(p, [SCRIPT_FILE, 'color-by-digit.user.js'])
       await settle(async () => (await fontPx(p)) > 0, true)
       await dragCorner(p, 'ur', 0, 241)
-      for (let i = 0; i < 3; i++) await clickFont(p, 'f-')
+      for (let i = 0; i < 3; i++) await pressFont(p, -1) // the font reaches its floor on the way, where the button grays
       const bottom = await stable(() => column(p).then((c) => c.bottom))
       assert.equal(bottom <= window.height, true, `the controls column ends at ${bottom} px of a ${window.height} px window`)
       await p.click('#control-colorbydigit [data-role="menu"]', { timeout: 2000 })
@@ -295,7 +311,7 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
     assert.deepEqual(lines.filter((l) => overlap(l, ur) || overlap(l, dl)), [], `corners ${JSON.stringify({ ur, dl })}`)
   })
 
-  it('the f+ and f- bar overlaps neither the title ribbon nor a line of the rules', async () => {
+  it('the font bar overlaps neither the title ribbon nor a line of the rules', async () => {
     const { lines, bar, header } = await controlBoxes(p)
     assert.equal(overlap(bar, header), false, JSON.stringify({ bar, header }))
     assert.deepEqual(lines.filter((l) => overlap(l, bar)), [], JSON.stringify(bar))
@@ -311,7 +327,7 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
     }
   })
 
-  it('f+ and f- are styled as SudokuPad\'s buttons: its face, border and purple label', async () => {
+  it('the A buttons are styled as SudokuPad\'s buttons: its face, border and purple label', async () => {
     const looks = await p.evaluate((bar) => [...document.querySelectorAll(`${bar} button`)].map((button) => {
       const s = window.getComputedStyle(button)
       return { color: s.color, border: `${s.borderTopWidth} ${s.borderTopStyle} ${s.borderTopColor}`, background: s.backgroundColor }
@@ -345,7 +361,7 @@ describe('a landscape window, long rules: what the pane\'s controls cover and ho
 })
 
 // SudokuPad scales the controls column, the pane's padding with it, to the window: about 1.05, 0.73 and 0.56 here. The bar keeps its size.
-describe('the f+ and f- bar and the first line of the rules, at each scale of the controls column', { concurrency: false }, () => {
+describe('the font bar and the first line of the rules, at each scale of the controls column', { concurrency: false }, () => {
   for (const viewport of [LANDSCAPE, { width: 1366, height: 768 }, { width: 1000, height: 600 }]) {
     for (const [kind, rules, scrolls] of /** @type {[kind: string, rules: string, scrolls: boolean][]} */ ([['rules that fit', LONG_RULES, false], ['rules that scroll', VERY_LONG_RULES, true]])) {
       it(`${viewport.width} x ${viewport.height}, ${kind}: a gap of 1 px or more, the bar clear of the title ribbon, and the drag corners clear of every line`, async () => {
@@ -370,6 +386,72 @@ describe('the f+ and f- bar and the first line of the rules, at each scale of th
   }
 })
 
+describe('the two A buttons', { concurrency: false }, () => {
+  const look = (p) => p.evaluate((buttons) => buttons.map((selector) => {
+    const el = /** @type {HTMLElement} */ (document.querySelector(selector))
+    const r = el.getBoundingClientRect()
+    const style = window.getComputedStyle(el)
+    return { text: el.textContent, left: r.left, width: r.width, height: r.height, type: parseFloat(style.fontSize), opacity: parseFloat(style.opacity), cursor: style.cursor }
+  }), [FONT_BUTTON(-1), FONT_BUTTON(1)])
+  const saved = (p) => p.evaluate(() => Object.keys(window.localStorage).filter((key) => key.includes('AutoRulesResizer_sizing_')).map((key) => window.localStorage.getItem(key)))
+
+  it('read as a small A and a large A, the small one first, each at least 24 px each way', async () => {
+    const { context, p, errors } = await rulesPage(LANDSCAPE, null, FILLING_RULES)
+    try {
+      await inject(p)
+      await stable(() => pane(p))
+      await hoverPane(p)
+      await p.locator(FONT_BAR).waitFor({ state: 'visible' })
+      const [small, large] = await look(p)
+      assert.deepEqual([small.text, large.text], ['A', 'A'])
+      assert.equal(small.left < large.left, true, `small at ${small.left}, large at ${large.left}`)
+      assert.equal(large.type >= small.type + 4, true, `type ${small.type} and ${large.type} px`)
+      for (const button of [small, large]) assert.equal(button.width >= 24 && button.height >= 24, true, `${button.width} x ${button.height} px`)
+      assert.deepEqual(await grayed(p), [false, false], 'between the floor and the cap neither is grayed')
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('on short rules the large A grays once the font is at 150%, and a press on it leaves the page as it was', async () => {
+    const { context, p, errors } = await rulesPage(LANDSCAPE)
+    try {
+      await inject(p)
+      await stable(() => pane(p))
+      await clickFont(p, 1)
+      assert.deepEqual(await settle(() => grayed(p), [false, true]), [false, true])
+      assert.equal(Math.abs(await fontPx(p) - MAX_FONT_PX) < 0.01, true, `font ${await fontPx(p)}`)
+      const [small, large] = await look(p)
+      assert.equal(large.opacity < 0.6 && small.opacity === 1, true, `opacity ${small.opacity} and ${large.opacity}`)
+      assert.equal(large.cursor, 'default')
+      const before = { font: await fontPx(p), saved: await saved(p), depth: await undoDepth(p) }
+      await pressFont(p, 1)
+      assert.deepEqual({ font: await fontPx(p), saved: await saved(p), depth: await undoDepth(p) }, before)
+      await clickFont(p, -1)
+      assert.deepEqual(await settle(() => grayed(p), [false, false]), [false, false], 'off the cap, the large A is back')
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+
+  it('on rules that scroll the small A is grayed from the start, and a larger font brings it back', async () => {
+    const { context, p, errors } = await rulesPage(LANDSCAPE, null, VERY_LONG_RULES)
+    try {
+      await inject(p)
+      assert.deepEqual(await settle(() => grayed(p), [true, false]), [true, false])
+      await pressFont(p, -1)
+      assert.deepEqual(await saved(p), [])
+      await clickFont(p, 1)
+      assert.deepEqual(await settle(() => grayed(p), [false, false]), [false, false])
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
+  })
+})
+
 describe('a pane that scrolls, scrolled partway: what the pane\'s controls cover', { concurrency: false }, () => {
   let context, p, errors
 
@@ -387,7 +469,7 @@ describe('a pane that scrolls, scrolled partway: what the pane\'s controls cover
   })
   after(async () => { await context.close() })
 
-  it('no shown line of the rules passes under the f+ and f- bar, a drag corner or a corner\'s hit area', async () => {
+  it('no shown line of the rules passes under the font bar, a drag corner or a corner\'s hit area', async () => {
     const { lines, bar, ur, dl } = await controlBoxes(p)
     assert.equal(lines.length > 3, true, `${lines.length} line boxes`)
     const controls = { bar, ur, dl, urHit: await hitArea(p, 'ur'), dlHit: await hitArea(p, 'dl') }
@@ -451,31 +533,31 @@ describe('a landscape window, rules that fill the pane at SudokuPad\'s width', {
     assert.equal(now.scrolls, false)
   })
 
-  it('f+ widens the pane when the bigger font would scroll, and f- back to the fit narrows it again', async () => {
+  it('the large A widens the pane when the bigger font would scroll, and the small A back to the fit narrows it again', async () => {
     const auto = await fontPx(p)
-    await clickFont(p, 'f+')
-    assert.equal(await settle(() => fontPx(p), auto + 1), auto + 1, 'f+')
+    await clickFont(p, 1)
+    assert.equal(await settle(() => fontPx(p), auto + 1), auto + 1, 'large A')
     const wider = await pane(p)
     assert.equal(wider.width > own.width, true, `width ${own.width} -> ${wider.width}`)
     assert.equal(wider.scrolls, false)
     assert.equal(await p.locator(FONT_BAR).isVisible(), true, 'the bar stays under the pointer while the pane widens')
-    await clickFont(p, 'f-')
-    await clickFont(p, 'f-')
-    assert.equal(await settle(() => fontPx(p), auto - 1), auto - 1, 'f- twice')
+    await clickFont(p, -1)
+    await clickFont(p, -1)
+    assert.equal(await settle(() => fontPx(p), auto - 1), auto - 1, 'small A twice')
     assert.equal(await settle(async () => (await pane(p)).width, own.width), own.width, 'no longer wider than SudokuPad\'s own')
-    await clickFont(p, 'f+')
+    await clickFont(p, 1)
   })
 
-  it('f+ and f- move the font one px a press from the automatic size, and f- goes below SudokuPad\'s own', async () => {
+  it('the A buttons move the font one px a press from the automatic size, and the small A goes below SudokuPad\'s own', async () => {
     const auto = await fontPx(p)
-    await clickFont(p, 'f+')
-    assert.equal(await settle(() => fontPx(p), auto + 1), auto + 1, 'f+')
+    await clickFont(p, 1)
+    assert.equal(await settle(() => fontPx(p), auto + 1), auto + 1, 'large A')
     const downs = Math.ceil(auto - own.font) + 2
-    for (let i = 0; i < downs; i++) await clickFont(p, 'f-')
+    for (let i = 0; i < downs; i++) await clickFont(p, -1)
     const low = auto + 1 - downs
-    assert.equal(await settle(() => fontPx(p), low), low, `f- ${downs} times`)
+    assert.equal(await settle(() => fontPx(p), low), low, `small A ${downs} times`)
     assert.equal(low < own.font, true, `${low} is below SudokuPad's ${own.font}`)
-    for (let i = 0; i < downs - 1; i++) await clickFont(p, 'f+')
+    for (let i = 0; i < downs - 1; i++) await clickFont(p, 1)
     assert.equal(await settle(() => fontPx(p), auto), auto, 'back to the automatic size')
   })
 
@@ -869,7 +951,7 @@ describe('the text of the fitted pane', { concurrency: false }, () => {
 
   it('leaves a reader\'s own line height the last word, and the fit follows it', async () => {
     await p.addStyleTag({ content: '.puzzle-rules { line-height: 1.5 !important }' })
-    await clickFont(p, 'f-')
+    await clickFont(p, -1)
     const spacing = await settle(async () => {
       const { lineHeight, font } = await lineStats(p)
       return Math.round((lineHeight / font) * 100) / 100
@@ -939,15 +1021,15 @@ describe('very long rules (about 5,600 characters)', { concurrency: false }, () 
     assert.equal(charsPerLine > READABLE_CHARS - 20, true, `${charsPerLine} characters a line: widened to the measure, not left narrow`)
   })
 
-  it('f- goes no lower and f+ keeps them at 90 characters a line or fewer: the width follows the larger font', async () => {
-    for (let i = 0; i < 3; i++) await clickFont(p, 'f-') // at the floor already: these presses are not kept
-    for (let i = 0; i < 3; i++) await clickFont(p, 'f+')
-    assert.equal(await settle(() => fontPx(p), MIN_FONT_PX + 3), MIN_FONT_PX + 3, 'f+ three times')
+  it('the small A goes no lower and the large A keeps them at 90 characters a line or fewer: the width follows the larger font', async () => {
+    for (let i = 0; i < 3; i++) await pressFont(p, -1) // at the floor already: these presses do nothing
+    for (let i = 0; i < 3; i++) await clickFont(p, 1)
+    assert.equal(await settle(() => fontPx(p), MIN_FONT_PX + 3), MIN_FONT_PX + 3, 'large A three times')
     const { charsPerLine } = await lineStats(p)
     assert.equal(charsPerLine <= READABLE_CHARS, true, `${charsPerLine} characters a line at ${await fontPx(p)} px`)
     assert.equal(charsPerLine > READABLE_CHARS - 20, true, `${charsPerLine} characters a line: widened with the font`)
-    for (let i = 0; i < 3; i++) await clickFont(p, 'f-')
-    assert.equal(await settle(() => fontPx(p), MIN_FONT_PX), MIN_FONT_PX, 'f- back')
+    for (let i = 0; i < 3; i++) await clickFont(p, -1)
+    assert.equal(await settle(() => fontPx(p), MIN_FONT_PX), MIN_FONT_PX, 'back down')
   })
 
   it('keep the line at the top at the top after a resize', async () => {
@@ -1002,11 +1084,12 @@ describe('rules with blank lines (SudokuPad sets each newline as a break)', { co
       const rules = document.querySelector('.puzzle-rules')
       rules.scrollTop = (rules.scrollHeight - rules.clientHeight) * 0.5
     })
+    await topOffset(p, { middle: true })
     const held = await topIndex()
     assert.deepEqual(held.inRules, true, 'the top of the pane is on a break of the pane itself')
     // A bigger font moves every blank line, so a kept pixel offset would put another one at the top.
     for (let i = 0; i < 4; i++) {
-      await clickFont(p, 'f+')
+      await clickFont(p, 1)
       await stable(topIndex)
     }
     assert.deepEqual(await topIndex(), held, 'the same blank line is at the top after four larger fonts')
@@ -1298,12 +1381,12 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
   }
   const geometry = ({ left, right, top, bottom, font }) => ({ left, right, top, bottom, font })
 
-  it('f+ saves the font offset under the puzzle\'s key, and a page that starts with it saved fits one px larger', async () => {
+  it('the large A saves the font offset under the puzzle\'s key, and a page that starts with it saved fits one px larger', async () => {
     const plain = await startedFont(null)
     try {
       assert.equal(await savedSizing(plain.p), null, 'a puzzle never resized saves nothing')
-      await clickFont(plain.p, 'f+')
-      assert.equal(await settle(() => fontPx(plain.p), plain.font + 1), plain.font + 1, 'f+')
+      await clickFont(plain.p, 1)
+      assert.equal(await settle(() => fontPx(plain.p), plain.font + 1), plain.font + 1, 'large A')
       const saved = await savedSizing(plain.p)
       assert.equal(saved.data.nudgePx, 1, 'the font offset is saved')
       const again = await startedFont(plantSizing(saved))
@@ -1344,18 +1427,17 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
 
   // Saved as in the test below, so the fit applies less than was saved; a hidden pane has no width, so the next fit bails, and the button's
   // own click handler still runs. Before #980 the step saved the last fit's smaller sizing over the saved one.
-  it('an f+ while the fit bails saves nothing over the saved sizing', async () => {
+  it('a small-A press while the fit bails saves nothing over the saved sizing', async () => {
     const saved = { v: 0, data: { nudgePx: 2, box: { w: 900, h: 0, x: -900, y: 0 } } }
     const opened = await startedFont(plantSizing(saved), RULES)
     try {
       await stable(() => pane(opened.p))
       await hoverPane(opened.p)
       await opened.p.locator(FONT_BAR).waitFor({ state: 'visible' })
-      await opened.p.evaluate((bar) => {
-        const plus = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${bar} button`)]).find((button) => button.textContent.includes('f+'))
+      await opened.p.evaluate((button) => {
         ;/** @type {HTMLElement} */ (document.querySelector('.puzzle-rules')).style.display = 'none'
-        plus.click()
-      }, FONT_BAR)
+        ;/** @type {HTMLElement} */ (document.querySelector(button)).click()
+      }, FONT_BUTTON(-1))
       assert.deepEqual(await savedSizing(opened.p), saved)
       assert.deepEqual(opened.errors, [])
     } finally {
@@ -1373,6 +1455,9 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
       assert.equal(now.left >= Math.floor(await boardRight(opened.p)), true, `the drag stopped at the board: pane left ${now.left}`)
       assert.equal(Math.abs(now.font - MAX_FONT_PX) < 0.01, true, `the font stopped at the cap: ${now.font}`)
       assert.deepEqual(await savedSizing(opened.p), saved)
+      // The large A is grayed here, and its press must not save the capped offset over the saved one.
+      await pressFont(opened.p, 1)
+      assert.deepEqual(await savedSizing(opened.p), saved, 'after a press on the grayed large A')
       assert.deepEqual(opened.errors, [])
     } finally {
       await opened.context.close()
@@ -1385,8 +1470,8 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     try {
       const source = new URL(p.url()).pathname.slice(1)
       const fitted = await openInPlace(p, source, 'resizer-sizing-a')
-      await clickFont(p, 'f+')
-      assert.equal(await settle(() => fontPx(p), fitted.font + 1), fitted.font + 1, 'f+ on A')
+      await clickFont(p, 1)
+      assert.equal(await settle(() => fontPx(p), fitted.font + 1), fitted.font + 1, 'large A on puzzle A')
       await dragCorner(p, 'dl', -120, 0)
       const resized = await stable(() => pane(p))
       assert.equal(resized.left < fitted.left, true, `A dragged wider: left ${fitted.left} -> ${resized.left}`)
@@ -1417,7 +1502,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     const opened = await startedFont(null)
     const { p } = opened
     try {
-      await clickFont(p, 'f+')
+      await clickFont(p, 1)
       await settle(async () => (await savedSizing(p)) !== null, true)
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
       await p.getByRole('button', { name: 'Restore defaults' }).click()
@@ -1473,7 +1558,7 @@ describe('sizing kept per puzzle', { concurrency: false }, () => {
     const opened = await startedFont(null)
     const { p } = opened
     try {
-      await clickFont(p, 'f+')
+      await clickFont(p, 1)
       const fitted = await width(p)
       await dragCorner(p, 'ur', 100, 0)
       await settle(async () => (await savedSizing(p))?.data?.box?.w > 0, true)

@@ -23,10 +23,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   the box and goes back to that mode when the box closes (unless a press on another note, or on the open note's edge, closes it
   into a selection or a move, which stays in the tool). The note takes the double click, so SudokuPad's select-matching-digits
   double click does not happen there; a double-click on the rest of the cell is SudokuPad's.
-- **The next note**: with a text open and Text Anywhere the solver's own tool, a left click on empty space where a text can start
-  closes it and opens the next one there; one left empty leaves nothing. A left drag from empty space only closes the open text. So
-  does a click on a control, and a click away from a box a double click opened from another mode, which goes back to that mode.
-  Escape and Ctrl+Enter finish with no new text.
+- **A click away**: with a text open, a press outside it finishes it (saved as typed; one left empty leaves nothing) and opens no
+  other, so the next click starts a new one, and digits typed before that pick colors as with no text open (Chris, 2026-12-05). A
+  left press on another note, or on the open note's edge, goes on to select or move it; a panel control that works on the open
+  text leaves it open.
 - **Pinned and fixed**: a text put on the board is pinned to its cells (stored in board units under `at`); one put off the board
   is fixed on the screen (stored in screen pixels under `fixed`, which no version before 0.18.0 reads). When the window puts a
   fixed text's box partly past its edge, the text is drawn at the nearest point wholly inside the window, and its saved point
@@ -121,6 +121,9 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 - **Size**: the first slider, under the controls row, drawn as the wedge (thin to thick) of the shared panel (`lib/slider-row.js`, as
   Pen Tool Extras' Thickness). It runs over widths 1 to 16 in steps of 0.5 (text size = 2 x width + 8, default width 6, size 20)
   and sets the next text's size, saved under `TextAnywhere_width` as the width and kept as it is, off any fixed list of sizes.
+  The saved width is a 9x9's: on a bigger grid, whose cells are smaller on screen, a new note's text size (not its width) is the
+  saved one's times the grid's longer side over 9 (smaller on a smaller grid), taken back to the nearest width step within 1 to
+  16, so a new note's size fits the grid. A size set on a note is scaled back to a 9x9's, the same way, before it is saved.
 - It never changes a text already made, except the open note and the selected ones: while texts are selected it shows the first
   one's size and a move sets all of theirs. Any move, on the open note or on selected ones too, is also the next text's size, and
   merely selecting or opening a note changes nothing.
@@ -144,6 +147,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 
 ## Colors
 
+- The color picked is the next text's, saved under `TextAnywhere_color`; with none saved it is color 2.
 - Nine note colors, numbered 1 to 9, saved under `TextAnywhere_colors`. With none saved, they are saved once, when the tool is
   first made current; after that they follow neither the pen colors nor the cell colors. On a fresh install (no note, color
   choice or look saved when the page loaded) they are Darker page 1, whose color 2 is a dark gray, with or without Pen Tool

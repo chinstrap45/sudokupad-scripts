@@ -189,8 +189,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     await clickAt(p, SPOT)
     assert.equal(await boxOpen(p), true, 'an empty note is open')
     await clickAt(p, [7.5, 1.5])
-    // The click that ended the empty note may open another empty one; Escape ends it.
-    if (await boxOpen(p)) await finishNote(p)
+    assert.equal(await boxOpen(p), false)
     assert.deepEqual(await shown(), ['stay'], 'the empty note left nothing')
     assert.deepEqual(await savedTexts(), ['stay'])
     await undoButton()

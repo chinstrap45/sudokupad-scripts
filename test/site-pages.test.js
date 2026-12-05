@@ -23,3 +23,14 @@ test('rewritePages writes back only a page whose text changed, skips other files
     fs.rmSync(dir, { recursive: true })
   }
 })
+
+test("rewritePages hands each page's file name to the rewrite", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-pages-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'index.html'), 'x')
+    rewritePages(dir, (html, name) => ({ text: name, problems: [] }))
+    assert.equal(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), 'index.html')
+  } finally {
+    fs.rmSync(dir, { recursive: true })
+  }
+})

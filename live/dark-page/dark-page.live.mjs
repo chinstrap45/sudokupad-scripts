@@ -761,7 +761,7 @@ describe('with every script installed', { concurrency: false }, () => {
     assert.equal(await read(() => window.getComputedStyle(document.querySelector('.controls-input'), '::after').borderTopColor), BUTTON_BORDER)
   })
 
-  it('Auto Rules Resizer\'s f+ and f- buttons go dark as SudokuPad\'s own buttons do', async () => {
+  it('Auto Rules Resizer\'s A buttons go dark as SudokuPad\'s own buttons do', async () => {
     const looks = await read((bar) => [...document.querySelectorAll(`${bar} button`)].map((button) => {
       const c = window.getComputedStyle(button)
       return { bg: c.backgroundColor, fg: c.color, border: c.borderTopColor }

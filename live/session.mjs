@@ -147,6 +147,15 @@ export async function openWith (browser, scripts, { contextOptions = {}, ...opti
   return { context, ...await addPage(context, scripts, options) }
 }
 
+// `openWith` as a new user meets SudokuPad right after install: `scripts` at `document-idle`, no script setting saved (the harness still
+// plants SudokuPad's own picture settings, and a caller's `seed` plants what it says), no `ready` step.
+/**
+ * @param {Browser} browser
+ * @param {Script[]} scripts
+ * @param {Omit<OpenOptions, 'mode'>} [options]
+ */
+export const openFresh = (browser, scripts, options = {}) => openWith(browser, scripts, { ...options, mode: 'document-idle' })
+
 // Reloads the page and gets it past Start Puzzle with `scripts` injected at `mode` again. A script injected at `document-idle`
 // stays registered for every later load of its page, so a page opened that way reloads with no scripts named.
 // SudokuPad saves its settings 500 ms after the last change, and a reload sooner loses the change (#1269), so the save is forced first:
