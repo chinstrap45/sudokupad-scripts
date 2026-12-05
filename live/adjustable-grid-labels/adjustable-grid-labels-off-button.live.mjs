@@ -1,0 +1,65 @@
+/* global Framework */
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { BUTTON, FILE, GROUP_ID, MENU, openMenu, savedKeys, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { middleOf } from '../input.mjs'
+import { buttonLook } from '../off-button.mjs'
+import { scriptSource, useBrowser } from '../session.mjs'
+import { settle } from '../settle.mjs'
+
+const NOTE = 'Adjustable Grid Labels: labels is off because SudokuPad changed.'
+const OFF = { title: NOTE, label: NOTE, disabled: 'true', grayed: true }
+// A real press on the button's middle: Playwright's own click waits for an `aria-disabled` button to be enabled.
+const press = async (p) => p.mouse.click(...middleOf(await p.locator(BUTTON).boundingBox()))
+
+const browser = useBrowser()
+
+describe('Adjustable Grid Labels\' button with the labels off', { concurrency: false }, () => {
+  let context, p, errors
+
+  before(async () => {
+    const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
+    ;({ context, p, errors } = await withPlant(browser(), `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`, skip))
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+  })
+  after(async () => { await context.close() })
+
+  it('is grayed, not shown as on, and says why in its tooltip and accessible name', async () => {
+    assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
+    assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), null)
+  })
+
+  it('a press saves nothing and changes nothing', async () => {
+    await press(p)
+    assert.deepEqual(await savedKeys(p), [])
+    assert.deepEqual(await buttonLook(p, BUTTON), OFF)
+  })
+
+  it('its menu still opens with More settings, and Pick is off', async () => {
+    await openMenu(p)
+    assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)
+    await p.locator(`${MENU} [data-act="more"]`).click()
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    assert.deepEqual(errors, [])
+  })
+})
+
+describe('Adjustable Grid Labels\' button when the labels turn off at a press', { concurrency: false }, () => {
+  let context, p, errors
+
+  before(async () => {
+    ;({ context, p, errors } = await withPlant(browser(), scriptSource(FILE), /^adjustable-grid-labels: labels skipped because SudokuPad changed:/))
+    await p.locator(`#${GROUP_ID}`).waitFor({ state: 'attached' })
+  })
+  after(async () => { await context.close() })
+
+  it('is grayed as soon as the labels are off', async () => {
+    // Off, then on again, so the next draw is the press's own.
+    await press(p)
+    await p.locator(`#${GROUP_ID}`).waitFor({ state: 'detached' })
+    await p.evaluate(() => { Framework.app.svgRenderer.getElem = () => { throw new Error('planted') } })
+    await press(p)
+    assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
+    assert.deepEqual(errors, [])
+  })
+})

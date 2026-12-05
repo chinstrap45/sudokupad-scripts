@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.30
+// @version      0.8.32
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.30'
+  const VERSION = '0.8.32'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -518,6 +518,43 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:write-style>
+
+  // <lib:off-button>
+  // Generated from lib/off-button.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global writeStyle */ // eslint-disable-line no-redeclare
+  const OFF_BUTTON_CLASS = 'sudokupad-scripts-off'
+  const OFF_BUTTON_STYLE_ID = 'sudokupad-scripts-off-button'
+  // The `:not(#…)` gives the rules an id's weight, to outrank a script's own `#control-…` pressed look. The corner arrow stays as it was: its menu still opens.
+  const OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`
+  const OFF_BUTTON_CSS = [
+    `${OFF_BUTTON} { color: #8a8a8a !important; cursor: default !important; box-shadow: none !important; }`,
+    `${OFF_BUTTON} .icon > :not([data-role="menu"]) { filter: grayscale(1); opacity: .35; }`
+  ].join('\n')
+
+  // Names a tool button `label`, or, with the guard's `offNote` of what it runs, grays it and names it that.
+  /**
+   * @param {HTMLElement} button
+   * @param {string} label
+   * @param {string | null} offNote
+   */
+  function nameToolButton (button, label, offNote) {
+    const off = offNote !== null
+    if (off) writeStyle(OFF_BUTTON_STYLE_ID, OFF_BUTTON_CSS, button.ownerDocument)
+    const name = off ? offNote : label
+    button.title = name
+    button.setAttribute('aria-label', name)
+    button.classList.toggle(OFF_BUTTON_CLASS, off)
+    // Not `disabled`, which would also swallow the tooltip and a click on the corner arrow inside the button.
+    if (off) button.setAttribute('aria-disabled', 'true')
+    else button.removeAttribute('aria-disabled')
+    // The arrow inside would otherwise read as disabled with the button, and its menu still opens.
+    const arrow = button.querySelector('[data-role="menu"]')
+    if (off) arrow?.setAttribute('aria-disabled', 'false')
+    else arrow?.removeAttribute('aria-disabled')
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:off-button>
   // <lib:press-claim>
   // Generated from lib/press-claim.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1551,6 +1588,14 @@
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
   const REPORT_URL = 'https://github.com/chinstrap45/sudokupad-scripts/issues/new'
+  // A script's install address, its header's `@downloadURL`: every script's id is its file's name.
+  /** @param {string} script */
+  const installUrl = (script) => `https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/${script}.user.js`
+  /**
+   * @param {string} name
+   * @param {string[]} labels
+   */
+  const offSentence = (name, labels) => `${name}: ${labels.join(', ')} ${labels.length === 1 ? 'is' : 'are'} off because SudokuPad changed.`
   // The page's assets carry SudokuPad's version as `?v=` (docs/research/sudokupad-version-signal.md); live/cache.mjs reads it the same way.
   const PAGE_VERSION = /\?v=(\d+(?:\.\d+)+)/
   const INTERNAL_KINDS = {
@@ -1680,6 +1725,21 @@
     return dismiss
   }
 
+  /**
+   * @param {Document} doc
+   * @param {string} text
+   * @param {string} href
+   */
+  function noticeLink (doc, text, href) {
+    const link = doc.createElement('a')
+    link.href = href
+    link.target = '_blank'
+    link.rel = 'noopener'
+    link.textContent = text
+    link.style.cssText = NOTICE_LINK_CSS
+    return link
+  }
+
   // SudokuPad loads some features (`Framework.features.largepuzzle`) as separate files, which may arrive after `Framework.getApp` resolves.
   const LATE_WAIT_MS = 5000
   const LATE_POLL_MS = 50
@@ -1747,20 +1807,16 @@
       bar.setAttribute('data-script', script)
       bar.style.cssText = NOTICE_BAR_CSS
       const text = doc.createElement('span')
-      text.textContent = `${name}: ${shown.map((reason) => reason.label).join(', ')} ${shown.length === 1 ? 'is' : 'are'} off because SudokuPad changed.`
-      const link = doc.createElement('a')
-      link.href = reportUrl({ name, version, sudokupad: page.sudokupad, off: shown })
-      link.target = '_blank'
-      link.rel = 'noopener'
-      link.textContent = 'Report'
-      link.style.cssText = NOTICE_LINK_CSS
+      text.textContent = offSentence(name, shown.map((reason) => reason.label))
+      const update = noticeLink(doc, 'Check for an update', installUrl(script))
+      const report = noticeLink(doc, 'Report', reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }))
       const dismiss = dismissButton(doc)
       dismiss.addEventListener('click', () => {
         dismissedHere.push(...shown.map((reason) => reason.name))
         if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }))
         showNotice()
       })
-      bar.append(text, link, dismiss)
+      bar.append(text, update, report, dismiss)
       host.append(bar)
     }
 
@@ -1780,6 +1836,8 @@
       message.append(span, dismiss)
       host.append(message)
     }
+
+    const offListeners = []
 
     // While a dialog action (`runInDialog`) runs, a store write that throws goes on, marked here, through every `run` to the caller.
     let dialogActions = 0
@@ -1805,6 +1863,7 @@
             }
           }
           if (page) showNotice()
+          offListeners.forEach((listener) => listener())
         },
         // For a `late` feature: runs `fn` once its internals are there; if LATE_WAIT_MS passes without them, turns the feature off. Poll on a
         // timer, since SudokuPad announces no event when a feature file has loaded.
@@ -1962,7 +2021,14 @@
       closeDialog: () => feature.run(() => Framework.closeDialog())
     })
 
-    return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
+    // For a button that runs `runs`: the notice bar's sentence when every one of them is off, else null.
+    /** @param {Feature[]} runs */
+    const offNote = (runs) => (runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
+    // `listener` runs after each feature that turns off; the caller binds it to a feature, so it throws nothing here.
+    /** @param {() => void} listener */
+    const onOff = (listener) => { offListeners.push(listener) }
+
+    return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor }
   }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
@@ -3232,14 +3298,15 @@
   const showButtonState = () => {
     const element = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))
     if (!element) return
-    element.classList.toggle(ON_CLASS, Boolean(settings.show))
-    element.setAttribute('aria-pressed', String(settings.show))
-    element.title = buttonLabel(settings.show)
-    element.setAttribute('aria-label', buttonLabel(settings.show))
+    const offNote = guard.offNote([labels])
+    element.classList.toggle(ON_CLASS, offNote === null && Boolean(settings.show))
+    if (offNote === null) element.setAttribute('aria-pressed', String(settings.show))
+    else element.removeAttribute('aria-pressed')
+    nameToolButton(element, buttonLabel(settings.show), offNote)
     element.style.setProperty(ICON_INK_VAR, darkPage() ? ICON_INK_ON_DARK : ICON_INK)
   }
 
-  const menuMarkup = () => renderMenu(savedSettings, { pickOff: pick.off, more: !settingsEntry.off })
+  const menuMarkup = () => renderMenu(savedSettings, { pickOff: pick.off || labels.off, more: !settingsEntry.off })
 
   // The Look controls are drawn from the saved values. A key step on the slider saves, and the redraw keeps its focus for the next step.
   function drawMenu (menu) {
@@ -3271,7 +3338,7 @@
     arrow: ARROW,
     menu: MENU,
     pressedClass: PRESSED_CLASS,
-    press: () => changeSettings({ show: !savedSettings.show }),
+    press: () => { if (!labels.off) changeSettings({ show: !savedSettings.show }) },
     draw: drawMenu,
     act: menuAct
   })
@@ -3331,6 +3398,7 @@
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })
     button.run(() => {
       installButton(); buttonMenu.listen(); listenForMenuControls()
+      guard.onOff(button.bind(() => { showButtonState(); buttonMenu.redraw() }))
       // The icon's ink follows Dark Page too, whether or not the labels feature runs.
       let inkWasDark = darkPage()
       new window.MutationObserver(button.bind(() => {

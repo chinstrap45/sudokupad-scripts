@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.88
+// @version      0.1.89
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.88'
+  const VERSION = '0.1.89'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -1092,6 +1092,14 @@
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
   const REPORT_URL = 'https://github.com/chinstrap45/sudokupad-scripts/issues/new'
+  // A script's install address, its header's `@downloadURL`: every script's id is its file's name.
+  /** @param {string} script */
+  const installUrl = (script) => `https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/${script}.user.js`
+  /**
+   * @param {string} name
+   * @param {string[]} labels
+   */
+  const offSentence = (name, labels) => `${name}: ${labels.join(', ')} ${labels.length === 1 ? 'is' : 'are'} off because SudokuPad changed.`
   // The page's assets carry SudokuPad's version as `?v=` (docs/research/sudokupad-version-signal.md); live/cache.mjs reads it the same way.
   const PAGE_VERSION = /\?v=(\d+(?:\.\d+)+)/
   const INTERNAL_KINDS = {
@@ -1221,6 +1229,21 @@
     return dismiss
   }
 
+  /**
+   * @param {Document} doc
+   * @param {string} text
+   * @param {string} href
+   */
+  function noticeLink (doc, text, href) {
+    const link = doc.createElement('a')
+    link.href = href
+    link.target = '_blank'
+    link.rel = 'noopener'
+    link.textContent = text
+    link.style.cssText = NOTICE_LINK_CSS
+    return link
+  }
+
   // SudokuPad loads some features (`Framework.features.largepuzzle`) as separate files, which may arrive after `Framework.getApp` resolves.
   const LATE_WAIT_MS = 5000
   const LATE_POLL_MS = 50
@@ -1288,20 +1311,16 @@
       bar.setAttribute('data-script', script)
       bar.style.cssText = NOTICE_BAR_CSS
       const text = doc.createElement('span')
-      text.textContent = `${name}: ${shown.map((reason) => reason.label).join(', ')} ${shown.length === 1 ? 'is' : 'are'} off because SudokuPad changed.`
-      const link = doc.createElement('a')
-      link.href = reportUrl({ name, version, sudokupad: page.sudokupad, off: shown })
-      link.target = '_blank'
-      link.rel = 'noopener'
-      link.textContent = 'Report'
-      link.style.cssText = NOTICE_LINK_CSS
+      text.textContent = offSentence(name, shown.map((reason) => reason.label))
+      const update = noticeLink(doc, 'Check for an update', installUrl(script))
+      const report = noticeLink(doc, 'Report', reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }))
       const dismiss = dismissButton(doc)
       dismiss.addEventListener('click', () => {
         dismissedHere.push(...shown.map((reason) => reason.name))
         if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }))
         showNotice()
       })
-      bar.append(text, link, dismiss)
+      bar.append(text, update, report, dismiss)
       host.append(bar)
     }
 
@@ -1321,6 +1340,8 @@
       message.append(span, dismiss)
       host.append(message)
     }
+
+    const offListeners = []
 
     // While a dialog action (`runInDialog`) runs, a store write that throws goes on, marked here, through every `run` to the caller.
     let dialogActions = 0
@@ -1346,6 +1367,7 @@
             }
           }
           if (page) showNotice()
+          offListeners.forEach((listener) => listener())
         },
         // For a `late` feature: runs `fn` once its internals are there; if LATE_WAIT_MS passes without them, turns the feature off. Poll on a
         // timer, since SudokuPad announces no event when a feature file has loaded.
@@ -1503,7 +1525,14 @@
       closeDialog: () => feature.run(() => Framework.closeDialog())
     })
 
-    return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
+    // For a button that runs `runs`: the notice bar's sentence when every one of them is off, else null.
+    /** @param {Feature[]} runs */
+    const offNote = (runs) => (runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
+    // `listener` runs after each feature that turns off; the caller binds it to a feature, so it throws nothing here.
+    /** @param {() => void} listener */
+    const onOff = (listener) => { offListeners.push(listener) }
+
+    return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor }
   }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
