@@ -64,14 +64,20 @@ const inject = async (p, /** @type {import('../session.mjs').Script[]} */ script
 }
 
 // What text is under the rules pane's top-left content corner: its offset in its node, whether that node is the pane itself (a break between
-// blank lines) and whether it is inside the pane at all.
-const topOffset = (p) => p.evaluate(() => {
-  const rules = document.querySelector('.puzzle-rules')
+// blank lines) and whether it is inside the pane at all. `middle` then scrolls that break's line until its middle is under the probe:
+// between two lines the probe could answer either.
+const topOffset = (p, { middle = false } = {}) => p.evaluate((middle) => {
+  const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
   const r = rules.getBoundingClientRect()
   const style = window.getComputedStyle(rules)
-  const at = document.caretPositionFromPoint(r.left + parseFloat(style.paddingLeft) + 2, r.top + rules.clientTop + parseFloat(style.paddingTop) + 2)
+  const probe = r.top + rules.clientTop + parseFloat(style.paddingTop) + 2
+  const at = document.caretPositionFromPoint(r.left + parseFloat(style.paddingLeft) + 2, probe)
+  if (middle) {
+    const line = /** @type {Element} */ (at.offsetNode.childNodes[at.offset]).getBoundingClientRect()
+    rules.scrollTop += (line.top + line.height / 2 - probe) / (r.height / rules.offsetHeight)
+  }
   return { offset: at.offset, onPane: at.offsetNode === rules, inPane: rules.contains(at.offsetNode) }
-})
+}, middle)
 
 const pane = (p) => p.evaluate(() => {
   const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
@@ -1075,16 +1081,10 @@ describe('rules with blank lines (SudokuPad sets each newline as a break)', { co
     }
     assert.equal((await pane(p)).scrolls, true, 'the blank lines scroll')
     await p.evaluate(() => {
-      const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
+      const rules = document.querySelector('.puzzle-rules')
       rules.scrollTop = (rules.scrollHeight - rules.clientHeight) * 0.5
-      // Then the middle of that break's line comes under the probe: between two lines the probe could answer either.
-      const style = window.getComputedStyle(rules)
-      const box = rules.getBoundingClientRect()
-      const probe = box.top + rules.clientTop + parseFloat(style.paddingTop) + 2
-      const at = document.caretPositionFromPoint(box.left + parseFloat(style.paddingLeft) + 2, probe)
-      const line = /** @type {Element} */ (at.offsetNode.childNodes[at.offset]).getBoundingClientRect()
-      rules.scrollTop += (line.top + line.height / 2 - probe) / (box.height / rules.offsetHeight)
     })
+    await topOffset(p, { middle: true })
     const held = await topIndex()
     assert.deepEqual(held.inRules, true, 'the top of the pane is on a break of the pane itself')
     // A bigger font moves every blank line, so a kept pixel offset would put another one at the top.
