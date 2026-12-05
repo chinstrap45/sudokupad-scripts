@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.62
+// @version      0.27.63
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.62'
+  const VERSION = '0.27.63'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -2798,7 +2798,7 @@
    * @param {string} [from]
    */
   function pasteReport (applied, skipped, from) {
-    if (from) return `Nothing to paste: that is a copy of ${from}'s settings. Paste it in ${from}'s settings.`
+    if (from) return `Nothing to paste: that copy is from ${from}.`
     if (applied === 0 && skipped === 0) return 'Nothing to paste: the text holds none of this script\'s settings.'
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }
