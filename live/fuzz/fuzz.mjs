@@ -89,7 +89,7 @@ async function pickPreset (p, selector, pick) {
   await p.locator(selector).selectOption(values[pick % values.length])
 }
 
-const reachOn = (p) => reachFor(p, { layer: '#text-anywhere-layer', notes: TEXTS })
+const reachOn = (p) => reachFor(p, { layer: '#text-anywhere-layer', notes: TEXTS, nudged: '.text-anywhere-nudging .text-anywhere-resize' })
 
 async function openPadMenu (p) {
   await reachOn(p).press(ARROW)

@@ -74,6 +74,14 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps })
   })
 
+  it('a note\'s handle over a button is cleared while a nudge still hides it, since the pointer on its way to the button brings it back', async () => {
+    // Seed 392530422's shrink: the nudged note's handle came back over the middle of the Settings button as Dark Page's dialog was opened.
+    const puzzle = puzzleByName('4x4')
+    const at = puzzle.cells.findIndex(([row, col]) => row === 0 && col === 3)
+    const steps = [['boxed note', [1, at]], ['move note', null], ['note nudge', [[0, 0], 1, true, 4]], ['dark page settings text', ['{"DarkPage_color":"#000000","Other_key":1}', false]]]
+    await fuzzScripted({ browser: browser(), puzzle, steps })
+  })
+
   it('the clear says it dragged a note off a button, and says it did not when none covers one (#1006)', async () => {
     const puzzle = puzzleByName('4x4')
     const target = await openTarget(browser(), puzzle, {})
