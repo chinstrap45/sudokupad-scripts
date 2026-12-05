@@ -45,7 +45,7 @@
   const TRAYS = [PEN_TOOL_EXTRAS_TRAY_CLASS, TEXT_ANYWHERE_TRAY_CLASS].map((tray) => `.${tray}`)
   const TRAY_PANELS = TRAYS.map((tray) => `.controls-input:has(${tray})`)
   const TRAY_BUTTON = 'button:not([data-key])'
-  // Auto Rules Resizer's f+ and f- bar, on the page's body beside the rules pane, wears SudokuPad's button face, so it goes dark with SudokuPad's buttons.
+  // Auto Rules Resizer's font bar, on the page's body beside the rules pane, wears SudokuPad's button face, so it goes dark with SudokuPad's buttons.
   const RULES_FONT_BAR_ID = 'auto-rules-resizer-font'
   const SCRIPT_BUTTONS = [`#${RULES_FONT_BAR_ID} button`]
   // A step above a black page and below BUTTON_BG, as the light tray sits between SudokuPad's white page and its white buttons.

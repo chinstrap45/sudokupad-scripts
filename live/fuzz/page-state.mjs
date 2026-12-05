@@ -54,7 +54,7 @@ const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, pro
     ownFontPx = parseFloat(window.getComputedStyle(bare).fontSize)
     bare.remove()
   }
-  // The puzzle's saved sizing (`{ v, data: { nudgePx } }`, under a key of the puzzle's own), whose `nudgePx` is the font offset f+ and f- keep; none saved is 0.
+  // The puzzle's saved sizing (`{ v, data: { nudgePx } }`, under a key of the puzzle's own), whose `nudgePx` is the font offset the A buttons keep; none saved is 0.
   const sizingKey = Object.keys(window.localStorage).find((k) => k.replace(/^svencodes_/, '').startsWith(sizingKeyPrefix))
   const fontOffsetPx = sizingKey ? JSON.parse(window.localStorage.getItem(sizingKey)).data.nudgePx : 0
   return {

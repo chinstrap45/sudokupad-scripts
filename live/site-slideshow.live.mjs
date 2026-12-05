@@ -4,26 +4,25 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { useBrowser } from './session.mjs'
 import { openSitePage, siteAddress } from './site-page.mjs'
+import { slidesOn } from '../sync-slides.js'
 
 const ROOT = new URL('../', import.meta.url)
 // The slideshows: the homepage row heading and its place among the rows (none for a slideshow the homepage does not show), the details page, the
 // slideshow's place on it (the main one follows the Install button), and its id in site/slideshows.json, which holds the slide count and each picture and caption.
 const SOURCE = JSON.parse(readFileSync(new URL('site/slideshows.json', ROOT), 'utf8'))
-const slideOf = ({ slides }, i) => [slides.at(i).picture, slides.at(i).caption]
+const slideOf = (slides, i) => [slides.at(i).picture, slides.at(i).caption]
+// The checks' view of the slideshow `id` as the page `file` shows it.
+const showOn = (id, file) => {
+  const slides = slidesOn(SOURCE[id], file)
+  return { slides: slides.length, first: slideOf(slides, 0), second: slideOf(slides, 1), last: slideOf(slides, -1), beforeLast: slideOf(slides, -2) }
+}
 const SHOWS = [
   { heading: 'Color by Digit', row: 3, details: 'color-by-digit.html', at: '.actions + .slideshow', id: 'color-by-digit' },
   { heading: 'Pen Tool Extras', row: 1, details: 'pen-tool-extras.html', at: '.actions + .slideshow', id: 'pen-tool-extras' },
   { heading: 'Text Anywhere', row: 2, details: 'text-anywhere.html', at: '.actions + .slideshow', id: 'text-anywhere' },
   { heading: 'Adjustable Grid Labels', row: 7, details: 'adjustable-grid-labels.html', at: '.actions + .slideshow', id: 'adjustable-grid-labels' },
   { heading: 'Text Anywhere formatting', details: 'text-anywhere.html', at: 'h2 + .slideshow', id: 'text-anywhere-formatting' }
-].map((show) => ({
-  ...show,
-  slides: SOURCE[show.id].slides.length,
-  first: slideOf(SOURCE[show.id], 0),
-  second: slideOf(SOURCE[show.id], 1),
-  last: slideOf(SOURCE[show.id], -1),
-  beforeLast: slideOf(SOURCE[show.id], -2)
-}))
+]
 
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 }
 const browser = useBrowser()
@@ -82,7 +81,7 @@ for (const show of SHOWS) {
       it('every slide fills its frame to the inset on each side', async () => {
         await openDetails(show, width, height)
         const { inset, gaps: all } = await gaps(show.at)
-        assert.equal(all.length, show.slides)
+        assert.equal(all.length, showOn(show.id, show.details).slides)
         for (const g of all) for (const side of ['left', 'right', 'top', 'bottom']) assert.ok(Math.abs(g[side] - inset) <= 1, `${side} gap ${g[side]} px, want ${inset} px: ${JSON.stringify(g)}`)
       })
       it('no slide is shown wider than its own width, and the frame is no wider than its widest slide and sits left-aligned with the text', async () => {
@@ -103,6 +102,7 @@ for (const [where, file] of PAGES) {
   const onPage = SHOWS.filter((show) => file === 'index.html' ? show.row : file === show.details)
   for (const show of onPage) {
     const root = file === 'index.html' ? `section.row:nth-of-type(${show.row}) .slideshow` : show.at
+    const here = showOn(show.id, file)
     describe(`${where} ${show.heading} slideshow`, { concurrency: false }, () => {
       before(async () => {
         await sitePage()
@@ -110,25 +110,25 @@ for (const [where, file] of PAGES) {
       })
 
       it('starts on slide 1 with its caption, the buttons are labelled with the slideshow name and a step announces its caption', async () => {
-        assert.deepEqual(await shown(root), at(1, show.first, show.slides))
+        assert.deepEqual(await shown(root), at(1, here.first, here.slides))
         assert.equal(await page.locator(`${root} button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).join()), `Previous: ${show.heading},Next: ${show.heading}`)
         assert.equal(await page.locator(`${root} .slide-captions`).getAttribute('aria-live'), 'polite')
       })
 
       it('Next steps picture, caption and counter forward, and wraps from the last slide to the first', async () => {
         await page.click(`${root} .next`)
-        assert.deepEqual(await shown(root), at(2, show.second, show.slides))
-        for (let i = 3; i <= show.slides; i++) await page.click(`${root} .next`)
-        assert.deepEqual(await shown(root), at(show.slides, show.last, show.slides))
+        assert.deepEqual(await shown(root), at(2, here.second, here.slides))
+        for (let i = 3; i <= here.slides; i++) await page.click(`${root} .next`)
+        assert.deepEqual(await shown(root), at(here.slides, here.last, here.slides))
         await page.click(`${root} .next`)
-        assert.deepEqual(await shown(root), at(1, show.first, show.slides))
+        assert.deepEqual(await shown(root), at(1, here.first, here.slides))
       })
 
       it('Previous wraps from the first slide to the last, and steps back from there', async () => {
         await page.click(`${root} .prev`)
-        assert.deepEqual(await shown(root), at(show.slides, show.last, show.slides))
+        assert.deepEqual(await shown(root), at(here.slides, here.last, here.slides))
         await page.click(`${root} .prev`)
-        assert.deepEqual(await shown(root), at(show.slides - 1, show.beforeLast, show.slides))
+        assert.deepEqual(await shown(root), at(here.slides - 1, here.beforeLast, here.slides))
       })
 
       it('has a pager on each slideshow of the page', async () => {
