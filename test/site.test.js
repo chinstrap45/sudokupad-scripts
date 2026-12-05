@@ -719,6 +719,7 @@ test(`${CBD} shows the settings dialog as one annotated picture whose alt text n
 test(`${CBD} good to know gives the undo behavior, the Multi-color caveat and where the button is`, () => {
   assert.deepEqual(section(CBD, 'Good to know'), [
     'A digit or center mark change and its color change are one undo step. Undo, redo and replays never color, but undoing or redoing a press or a Save that colored or cleared cells moves the button and its checkboxes back to what they were then, and undoing or redoing a profile switch or a Save that recolored the cells moves the active profile too, and the groups the Save changed.',
+    'Coloring a puzzle you have not played yet is not a move: there is nothing to undo, and it still opens with Start Puzzle. After a reload, an Undo that takes the colors off the givens also moves the button off Cell.',
     "With SudokuPad's Multi-color setting off, a cell holds one color, so a group's color replaces any other color the cell had.",
     'The button sits in the bottom row with Undo, Redo, Check and Select. That row holds five buttons, and any more, from this script or another, wrap onto a second row under it.'
   ])

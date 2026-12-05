@@ -3264,7 +3264,7 @@
     },
     // Without these the coloring of an unplayed puzzle is an ordinary undo step, saved with the progress.
     opening: {
-      label: 'opening coloring outside Undo',
+      label: 'opening coloring outside undo',
       needs: {
         'Framework.getApp': 'function',
         'app.puzzle.undoStack': 'array',

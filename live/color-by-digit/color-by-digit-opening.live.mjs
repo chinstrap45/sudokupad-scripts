@@ -4,7 +4,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { GIVEN_COUNT, givensColoredOn, labelOn, MODE_STORAGE_KEY, openSession, pressTo, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
-import { undoDepth } from '../board.mjs'
+import { enter, undoDepth } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
@@ -17,7 +17,7 @@ const CELL_ON = { ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_
 const AT_IDLE = { saved: CELL_ON, mode: 'document-idle' }
 
 const digitAt = (p) => p.evaluate(() => Framework.app.grid.getCell(0, 2).propGet('normal') ?? null)
-const enter = (p, digit) => p.evaluate((arg) => { const a = Framework.app; a.deselect(); a.select(a.grid.getCell(0, 2)); a.act({ type: 'value', arg }) }, digit)
+const typeDigit = (p, digit) => enter(p, 0, 2, digit)
 const savedProgress = (p) => p.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('progress_')).length)
 const undo = (p) => p.click('#control-undo')
 const redo = (p) => p.click('#control-redo')
@@ -54,7 +54,7 @@ describe('An unplayed puzzle opened with Cell on', { concurrency: false }, () =>
   }))
 
   it('keeps the givens colored when the Undos go back past the first digit, and no digit is lost', () => withPage({ saved: CELL_ON }, async (p) => {
-    await enter(p, '4')
+    await typeDigit(p, '4')
     await undo(p)
     assert.equal(await settle(() => digitAt(p), null), null)
     await undo(p)
@@ -83,7 +83,24 @@ describe('An unplayed puzzle opened with Cell on', { concurrency: false }, () =>
     assert.equal(await undoDepth(p), 0)
   }))
 
-  it('is cleared, coloring and all, before a replay plays', () => withPage({ saved: CELL_ON }, async (p) => {
+  // SudokuPad's first Undo after a Restart loads the board from before it, the Restart's clears at its end, and the second takes those back.
+  it('gets a digit back by Undo after a Restart, and still takes it back after that', () => withPage({ saved: CELL_ON }, async (p) => {
+    await typeDigit(p, '4')
+    await flushSave(p)
+    await p.evaluate(() => Framework.app.restartPuzzle())
+    assert.equal(await settle(() => digitAt(p), null), null)
+    await undo(p)
+    assert.equal(await settle(() => p.evaluate(() => Framework.app.preRestartSavedProgress === undefined && Framework.app.puzzle.undoStack.length > 0), true), true)
+    await undo(p)
+    assert.equal(await settle(() => digitAt(p), '4'), '4')
+    assert.equal(await givensColoredOn(p), GIVEN_COUNT)
+    await undo(p)
+    assert.equal(await settle(() => digitAt(p), null), null)
+    assert.equal(await labelOn(p), 'Cell')
+    assert.equal(await givensColoredOn(p), GIVEN_COUNT)
+  }))
+
+  it('is cleared, coloring and all, before a replay plays',() => withPage({ saved: CELL_ON }, async (p) => {
     await p.evaluate(() => Framework.app.puzzle.replayPlay({ actions: [] }, { speed: -1 }))
     assert.equal(await givensColoredOn(p), 0)
   }))
@@ -99,7 +116,7 @@ describe('A played puzzle, resumed with Cell on', { concurrency: false }, () => 
   before(async () => {
     ({ context, p } = await openSession(browser(), script, { saved: CELL_ON }))
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
-    await enter(p, '4')
+    await typeDigit(p, '4')
     await flushSave(p)
   })
   after(async () => { await context.close() })
@@ -131,7 +148,7 @@ describe('A puzzle played with coloring off, resumed with Cell on', { concurrenc
   it('turns coloring off on the Undo that takes back the load coloring', async () => {
     const { context, p } = await openSession(browser(), script)
     try {
-      await enter(p, '4')
+      await typeDigit(p, '4')
       await flushSave(p)
       await p.evaluate(([key, value]) => window.localStorage.setItem(key, value), [MODE_STORAGE_KEY, JSON.stringify(SAVED_MODE.Cell)])
       await reloadSession(p, script)
