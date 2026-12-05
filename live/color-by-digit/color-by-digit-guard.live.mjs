@@ -42,7 +42,7 @@ const CASES = [
     // The dialog is off, so the profile menu lists the ticks and profiles with no Edit profiles….
     works: async (p) => {
       await openMenuOn(p)
-      assert.equal(await p.locator(`${MENU} [data-act="pick"]`).count() > 0, true, 'the profiles are listed')
+      assert.equal(await p.locator(`${MENU} [data-act="pick"]`).count(), 1, 'the profiles are listed')
       assert.equal(await p.locator(`${MENU} [data-act="edit"]`).count(), 0, 'no Edit profiles…')
     }
   },
