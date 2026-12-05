@@ -81,6 +81,17 @@ describe('a picture is taken on a quiet page', () => {
     assert.equal(await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations !== Infinity).length), 0)
   }))
 
+  it('has the header timer held at 00:00, with its button still showing a running timer', () => onPage(async (p) => {
+    await p.waitForFunction(() => document.querySelector('.timer').textContent !== '00:00')
+    await readyForPicture(p)
+    // A "nothing happened" window of two of SudokuPad's 250 ms redraws.
+    await p.waitForTimeout(600)
+    assert.deepEqual(await p.evaluate(() => {
+      const timer = document.querySelector('.timer')
+      return [timer.textContent, timer.parentElement.getAttribute('title')]
+    }), ['00:00', 'Timer Running'])
+  }))
+
   it('writes the picture', () => onPage(async (p) => {
     const path = join(pictures, 'page.png')
     await pictureOf(p, { path })

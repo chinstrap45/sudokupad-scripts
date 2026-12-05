@@ -140,6 +140,7 @@ are the set; `npm run look` applies it with no flag. `live/page.test.mjs` fails 
 - one viewport, 1200x900 (`VIEWPORT`), at a device scale of 1;
 - every other SudokuPad setting at the default a fresh context holds, and SudokuPad's own dark mode off: its `darkmode` setting is never saved on, and the context's color scheme is light (`PICTURE_CONTEXT`);
 - nothing selected, hovered or focused, and no dialog or tooltip left over: `readyForPicture` (which `pictureOf` runs) presses Escape, deselects, blurs, moves the mouse to the corner and throws while a `.dialog` is open; `--keep-dialog` (`keepDialog`) is for a picture of a dialog itself;
+- SudokuPad's timer in the header held at 00:00: `readyForPicture` clears its redraw interval and writes the text, so the header reads 00:00 on that page until the timer is paused and resumed; the button beside it stays as it was;
 - running animations and transitions finished before the picture (`readyForPicture` waits for them; a paused or endless one is not waited on), then the screenshot is taken with `animations: 'disabled'`;
 - the recorded puzzle, unless `--url` gives one.
 
