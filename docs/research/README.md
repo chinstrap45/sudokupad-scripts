@@ -305,7 +305,6 @@ Every path:
 - `docs/research/color-by-digit/color-by-digit-slide-7-off.png`
 - `docs/research/color-by-digit/color-by-digit-slide-8-menu.png`
 - `docs/research/color-by-digit/color-by-digit-slide-9-modular.png`
-- `docs/research/dark-page/dark-page.png`
 - `docs/research/dark-page/dark-page-split.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
