@@ -1,4 +1,4 @@
-// Takes docs/research/dark-page/dark-page.png, the homepage's picture of Dark Page: the sample puzzle
+// Takes docs/research/dark-page/dark-page.png, which the research notes sample, of Dark Page: the sample puzzle
 // as it opens, 1200x900 viewport, mascot hidden. Run from the repo root:
 // node docs/research/dark-page/dark-page-screenshot.mjs
 import { chromium } from 'playwright'

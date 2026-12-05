@@ -1,56 +1,56 @@
-// Takes docs/research/ui-tweaks/ui-tweaks.png, the homepage's picture of UI Tweaks: its dialog beside the bottom row of
-// buttons wrapped after five by the Wrap buttons option alone (Color by Digit caps the row itself, so it is left out; three buttons
-// stand in for the ones other scripts add). 1200x900 viewport, mascot hidden. Run from the repo root:
-// node docs/research/ui-tweaks/ui-tweaks-screenshot.mjs
+// Takes docs/research/ui-tweaks/ui-tweaks.png, the homepage's picture of UI Tweaks (#1516): the same controls without the script and
+// with it, side by side and labelled. With it: Digit pad size Largest and Wrap buttons, both from saved settings. Color by Digit
+// caps the bottom row itself, so it is left out; three buttons stand in for the ones other scripts add. 1200x900 viewport, mascot
+// hidden. Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-screenshot.mjs
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
+import { openPage, startPuzzle } from '../../../live/page.mjs'
+import { LEAD, LEAD_SCALE, writeLead } from '../site/lead-picture.mjs'
 
 const read = (file) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8')
-const url = read('live/puzzle-url.txt').trim()
 const out = new URL('./ui-tweaks.png', import.meta.url).pathname
+const SAVED = { UiTweaks_wrapButtons: true, UiTweaks_digitPad: 150 }
+const STAND_INS = ['more1', 'more2', 'more3']
+// Room round the controls in each crop, in page pixels: small, so the credit line below stays out.
+const MARGIN = 5
 
 const browser = await chromium.launch()
-const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage()
-await page.route(/cookiebot|googletagmanager|plausible/, (r) => r.abort())
-await page.goto(url, { waitUntil: 'load' })
-await page.waitForFunction(() => Framework.app && Framework.app.puzzle && Framework.app.puzzle.cells && Framework.app.puzzle.cells.length > 0)
-await page.getByRole('button', { name: /Start Puzzle|Continue|Resume/i }).first().click()
-await page.locator('#control-undo').waitFor()
-await page.addStyleTag({ content: '#svenpeek { display: none !important }' })
-for (const file of ['pen-tool-extras', 'text-anywhere', 'ui-tweaks']) await page.addScriptTag({ content: read(`${file}.user.js`) })
-await page.evaluate(() => {
-  Framework.setSetting('toolpen', true)
-  for (const name of ['more1', 'more2', 'more3']) Framework.addControlButton({ parent: '.controls-aux', name, title: name, content: '<div class="icon">+</div>', onClick () {} })
-  Framework.app.refreshControls()
-})
-await page.locator('#control-more3').waitFor({ state: 'visible' })
+// The controls, from the settings button's row to the lowest button, with the other scripts' buttons in, and UI Tweaks when `tweaked`.
+async function controls (tweaked) {
+  const { context, p } = await openPage(browser, { contextOptions: { deviceScaleFactor: LEAD_SCALE } })
+  await startPuzzle(p)
+  await p.evaluate((saved) => Object.entries(saved).forEach(([key, value]) => Framework.setData(key, value)), SAVED)
+  await p.addStyleTag({ content: '#svenpeek { display: none !important }' })
+  for (const file of ['pen-tool-extras', 'text-anywhere', ...(tweaked ? ['ui-tweaks'] : [])]) await p.addScriptTag({ content: read(`${file}.user.js`) })
+  await p.evaluate((names) => {
+    Framework.setSetting('toolpen', true)
+    for (const name of names) Framework.addControlButton({ parent: '.controls-aux', name, title: name, content: '<span style="font:bold 30px sans-serif;color:#6a1b9a">+</span>', onClick () {} })
+    Framework.app.refreshControls()
+  }, STAND_INS)
+  await p.locator(`#control-${STAND_INS.at(-1)}`).waitFor({ state: 'visible' })
+  if (tweaked) await p.locator('#ui-tweaks-style').waitFor({ state: 'attached' })
+  await p.evaluate(() => Framework.app.resize())
+  await p.mouse.move(0, 0)
+  await p.waitForTimeout(500)
+  const { wrapped, clip } = await p.evaluate(([last, margin]) => {
+    const [top, undo, end] = ['#control-settings', '#control-undo', last].map((s) => document.querySelector(s).getBoundingClientRect())
+    const buttons = [...document.querySelectorAll('.controls-buttons button')].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0)
+    const edge = (side, pick) => pick(...buttons.map((r) => r[side]))
+    return {
+      wrapped: end.y > undo.y,
+      clip: { x: edge('left', Math.min) - margin, y: top.y - 1, width: edge('right', Math.max) - edge('left', Math.min) + 2 * margin, height: edge('bottom', Math.max) - top.y + 1 + margin }
+    }
+  }, [`#control-${STAND_INS.at(-1)}`, MARGIN])
+  if (wrapped !== tweaked) throw new Error(`the bottom row ${wrapped ? 'wrapped' : 'did not wrap'} ${tweaked ? 'with' : 'without'} UI Tweaks`)
+  const shot = await p.screenshot({ clip })
+  await context.close()
+  return shot
+}
 
-// The dialog, with the Wrap buttons choice made, cropped to itself.
-await page.click('#control-settings')
-const group = page.locator('.dialog .setting-group').filter({ has: page.locator('label', { hasText: 'Experimental' }) })
-await group.waitFor({ state: 'visible' })
-if (await page.locator('.dialog .setting-group:not(.closed)').filter({ has: page.locator('label', { hasText: 'Experimental' }) }).count() === 0) await group.locator('label').first().click()
-await page.locator('.dialog button, .dialog [role=button]').filter({ hasText: 'UI Tweaks' }).first().click()
-const body = page.locator('#ui-tweaks-dialog')
-await body.waitFor({ state: 'visible' })
-await body.locator('input[data-option="wrapButtons"]').check()
-await body.evaluate((el) => Promise.all([el.closest('.dialog'), el.closest('.dialog-overlay')].flatMap((e) => e.getAnimations()).map((a) => a.finished)))
-const dialogShot = await page.locator('.dialog').screenshot()
-await page.locator('.dialog button').filter({ hasText: /^\s*Save\s*$/ }).click()
-await body.waitFor({ state: 'detached' })
-
-// The controls with the row wrapped: from the settings button down to the last row, with a margin.
-await page.waitForFunction(() => document.querySelector('#control-more3').getBoundingClientRect().y > document.querySelector('#control-undo').getBoundingClientRect().y)
-const clip = await page.evaluate(() => {
-  const [top, bottom] = ['#control-settings', '#control-more3'].map((s) => document.querySelector(s).getBoundingClientRect())
-  const controls = document.querySelector('.controls-buttons').getBoundingClientRect()
-  return { x: controls.x - 12, y: top.y - 12, width: controls.width + 24, height: bottom.bottom - top.y + 24 }
-})
-const controlsShot = await page.screenshot({ clip })
-
-// Side by side in one picture.
-const compose = await (await browser.newContext({ viewport: { width: 1000, height: 600 } })).newPage()
-const uri = (png) => `data:image/png;base64,${png.toString('base64')}`
-await compose.setContent(`<body style="margin:0;background:#fff;display:flex;gap:24px;align-items:center;justify-content:center;height:600px"><img src="${uri(dialogShot)}"><img src="${uri(controlsShot)}" style="border:1px solid #ccc"></body>`)
-await compose.screenshot({ path: out })
+const shots = [['SudokuPad', await controls(false)], ['With UI Tweaks', await controls(true)]]
+// Side by side in a window of LEAD's shape, each as tall as the room under its label allows.
+const compose = await (await browser.newContext({ viewport: { width: LEAD[0], height: LEAD[1] }, deviceScaleFactor: 1 })).newPage()
+const figure = ([label, png]) => `<figure style="margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;min-height:0"><figcaption style="font:bold 30px sans-serif">${label}</figcaption><img src="data:image/png;base64,${png.toString('base64')}" style="max-width:440px;max-height:530px;border:1px solid #ccc"></figure>`
+await compose.setContent(`<body style="margin:0;background:#fff;display:flex;gap:32px;align-items:flex-start;padding-top:12px;box-sizing:border-box;justify-content:center;height:${LEAD[1]}px">${shots.map(figure).join('')}</body>`)
+writeLead(await compose.screenshot(), out)
 await browser.close()

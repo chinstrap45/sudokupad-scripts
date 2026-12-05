@@ -43,13 +43,14 @@ const COLS = 6
 // Opens the live page, at `DEVICE_SCALE`, on the example puzzle with Color by Digit installed in Cell mode on the demo profile, the entries in, the mascot hidden.
 // `leave` is a list of [row, column] cells whose entries are left out, for a picture that fills them in itself.
 // `split` starts from saved settings that give the digits another profile than the cells, in Both mode, instead of Cell mode on the demo profile.
-export async function openExample (browser, { leave = [], split = false } = {}) {
+// `givens`, a compact classic puzzle, is loaded in place of the example, and no entry is typed.
+export async function openExample (browser, { leave = [], split = false, givens } = {}) {
   const { p } = await openPage(browser, {
     contextOptions: { deviceScaleFactor: DEVICE_SCALE },
     seed: (page) => page.addInitScript((saved) => Object.entries(saved).forEach(([key, value]) => window.localStorage.setItem(key, JSON.stringify(value))), split ? SPLIT_SAVED : SAVED)
   })
   await startPuzzle(p)
-  await p.evaluate((given) => Framework.app.loadCompactClassicSudoku(given + '0'.repeat(80)), GIVEN)
+  await p.evaluate((puzzle) => Framework.app.loadCompactClassicSudoku(puzzle), givens ?? GIVEN + '0'.repeat(80))
   await p.waitForFunction(() => Framework.app.grid.getCell(0, 0).given)
   await p.addStyleTag({ content: '#svenpeek { display: none !important }' })
   await p.addScriptTag({ content: script })
@@ -57,9 +58,11 @@ export async function openExample (browser, { leave = [], split = false } = {}) 
   const enter = async (tool, list) => {
     for (const [row, col, digits] of list.filter(([row, col]) => !leave.some(([r, c]) => r === row && c === col))) await typeInto(p, tool, row, col, digits)
   }
-  await enter('#control-normal', DIGITS)
-  await enter('#control-corner', CORNER)
-  await enter('#control-centre', CENTRE)
+  if (!givens) {
+    await enter('#control-normal', DIGITS)
+    await enter('#control-corner', CORNER)
+    await enter('#control-centre', CENTRE)
+  }
   await p.click('#control-normal')
   await p.evaluate(() => Framework.app.deselect())
   return p

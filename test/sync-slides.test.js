@@ -74,12 +74,22 @@ test('a page with Windows line endings is a problem, not a page already in sync'
   assert.equal(syncText(crlf, { x: show }, hashOf).text, crlf)
 })
 
+const led = { ...show, lead: { picture: 'b.png', alt: 'The result', caption: 'Result', width: 16, height: 10 } }
+
+test("a show's lead is the homepage's first slide, at its own size, and no other page shows it", () => {
+  const home = syncText(page('  old'), { x: led }, hashOf, 'index.html').text.split('\n')
+  assert.equal(home[4].trim(), `<img class="slide current" src="${RAW}pictures/bbbbbbb/docs/research/x/b.png" alt="The result" width="16" height="10">`)
+  assert.equal(home[5].trim(), `<img class="slide" src="${RAW}pictures/aaaaaaa/docs/research/x/a.png" alt="A &quot;one&quot; &amp; &lt;more&gt;" width="10" height="5">`)
+  assert.deepEqual(home.filter(line => line.includes('slide-caption current')).map(line => line.trim()), ['<p class="slide-caption current">Result</p>'])
+  assert.equal(syncText(page('  old'), { x: led }, hashOf, 'x.html').text, page(renderShow(show, 2, hashOf)))
+})
+
 test('syncText over a directory rewrites each page and names the page of every problem', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-slides-'))
   try {
     fs.writeFileSync(path.join(dir, 'a.html'), page('old'))
     fs.writeFileSync(path.join(dir, 'b.html'), '<!-- slideshow:y -->\nbody')
-    assert.deepEqual(rewritePages(dir, html => syncText(html, { x: show }, hashOf)).map(p => p.slice(0, 7)), ['b.html:'])
+    assert.deepEqual(rewritePages(dir, (html, name) => syncText(html, { x: show }, hashOf, name)).map(p => p.slice(0, 7)), ['b.html:'])
     assert.equal(fs.readFileSync(path.join(dir, 'a.html'), 'utf8'), page(renderShow(show, 2, hashOf)))
   } finally { fs.rmSync(dir, { recursive: true }) }
 })
