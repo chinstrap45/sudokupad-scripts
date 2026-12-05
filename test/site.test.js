@@ -509,7 +509,7 @@ const DETAIL_CONTENT = [
     features: [
       'On and off Coloring starts off, so installing the script changes nothing on the board until your first press. A press of the button turns coloring on or off. The Cell and Digit checkboxes at the top of the profile menu choose what it colors, cells, digits or both, and the word above the chips names it: Cell, Digit, Both, or Off. With only Digit ticked, a press leaves the colors you painted yourself alone.',
       'Updates as you solve A cell takes its group\'s color when its digit, or every one of its center marks, is in that group. The color goes when that stops being true.',
-      'Colored digits In Digit and Both, digits and marks take a darker shade of their group\'s color. A mark that conflicts gets a red circle.',
+      'Colored digits In Digit and Both, digits and marks take a darker shade of their group\'s color, and in Both a digit on a colored cell is darkened until it is easy to read there. A mark that conflicts gets a red circle.',
       'Profiles A profile splits the digits into groups and gives each a color. Five come built in (Low/5/High, Odd/Even, Entropic, Modular and Each digit), and you can keep up to twenty.',
       'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick applies at once, and the Cell and Digit checkboxes above it apply at once too and keep the list open. From the keyboard, press Enter on the arrow, move with the arrow keys, and tick or pick with Enter or Space.',
       'A separate digit profile Digits can follow the cell profile or use another profile.'
