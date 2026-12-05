@@ -64,6 +64,7 @@ body.details { max-width: 62rem; margin: 2rem auto; padding: 1.5rem 2rem; backgr
 /* The bar adds nothing to the slideshow's width, so the caption and pager sit under the frame at its width. */
 .details .slide-bar { contain: inline-size; }
 .details .lede { font-size: 1.1rem; }
+.dev-note { margin-bottom: .5rem; }
 .details .actions { margin: .75rem 0 1.5rem; }
 .details h2 { font-size: 1.35rem; margin: 2.25rem 0 .75rem; padding-top: 1.25rem; border-top: 1px solid var(--frame-edge); }
 .details .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem 2rem; margin: 0; padding: 0; list-style: none; }
@@ -82,7 +83,7 @@ body.details { max-width: 62rem; margin: 2rem auto; padding: 1.5rem 2rem; backgr
 .details .notes { padding-left: 1.4rem; }
 .details footer { margin: 2.5rem 0 1rem; padding-top: 1rem; border-top: 1px solid var(--frame-edge); font-size: .95rem; }
 
-/* The script cards of index.html and dev.html. After the .details rules: dev.html's body has that class, and .row h2 must win over .details h2. */
+/* The script cards of index.html. */
 .row { display: grid; grid-template-columns: 30rem 1fr; gap: 2rem; align-items: center; padding: 1.2rem 1.4rem; background: #fff; border: 12px solid var(--card); border-radius: 30px; box-shadow: var(--card-ring); }
 .row-text { max-width: 36rem; }
 .row h2 { font-size: 1.25rem; margin-bottom: .35rem; }

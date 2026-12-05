@@ -40,7 +40,7 @@ export function prVerdict ({ output, outcome, sha, runUrl, smokeOutcome = '' }) 
         '**Replay:**',
         fence(verdict.replay),
         '',
-        'A failure may not be this pull request\'s: the fuzz is random, and a bug already on `main` can fail it. Replay it on `main` before blaming the change.'
+        'A failure may not be this pull request\'s: the fuzz is random, and a bug already on `dev` can fail it. Replay it on `dev` before blaming the change.'
       ].join('\n')
     }
   }

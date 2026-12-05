@@ -11,6 +11,10 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **color block** — the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Color by Digit: a pulldown (the **presets** or the cell color page) above a grid of **swatches**, three to a row.
 - **crash signal** — one of the four things the live suites read as a script failing: a **skip line**, an uncaught page error, a
   console error and the **notice bar**.
+- **dev** — the branch `dev`, the repo's default, where every change lands; also the site under `/dev/`, built from it
+  (`docs/agents/site.md`).
+- **dev copy** — a script as the dev site serves it: " (dev)" on its name, updating from the dev site's address, installed beside its
+  prod copy and sharing its saved settings. Made by the site builder, never committed.
 - **draft** — a setting's value while a settings dialog is open, which Save writes and Cancel drops.
 - **edit mode** — the state of a panel after a **hold to edit**, with a color picker over each of its nine color buttons. Pen Tool
   Extras' pen, Text Anywhere and SudokuPad's own color tool have it.
@@ -30,6 +34,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **plant** — a bug put into a script on purpose, for the fuzz to find (`--plant <id>` of `npm run test:fuzz`). In a suite, to
   plant is also to set something before the page loads, or to break a script on purpose.
 - **planted bug** — see **plant**.
+- **prod** — what users get: the branch `main`, which every installed copy updates from, and the site's root, built from it.
+- **promotion** — a fast-forward of `main` to `dev`, done only on Chris's word (`docs/agents/promotion.md`).
 - **recording** — the copy of SudokuPad's own code that the live tests and `npm run look` serve in place of sudokupad.app
   (`live/cache.mjs`), kept outside the repo and recorded once per SudokuPad version.
 - **refused write** — a save the browser refuses because `localStorage` is full (`QuotaExceededError`). It is the browser's doing,
