@@ -18,11 +18,13 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   shared by every script.
 - **feature** — a part of a script declared to the **SudokuPad guard**, with a label and the SudokuPad internals it needs, which
   turns off alone when it fails.
+- **grayed button** — a script's tool button drawn gray because every **feature** it runs is off, named by the **notice bar**'s
+  sentence, with a press that changes nothing.
 - **hold to edit** — a hold of 1000 ms on a color button, the same delay SudokuPad's color tool uses, which starts **edit mode**.
 - **mutant** — an edit of a script's text made mechanically on its syntax tree, in memory and never in the `*.user.js`, for
   `npm run fuzz:mutants` to catch.
 - **notice bar** — the guard's purple bar at the bottom of the page that names the **features** SudokuPad's changes turned off,
-  with a Report link.
+  with a Check for an update link and a Report link.
 - **Paste settings** — a settings dialog's paste button, which saves the pasted keys at once and puts them into the **draft**.
   Copy settings is its twin and copies the saved settings only.
 - **plant** — a bug put into a script on purpose, for the fuzz to find (`--plant <id>` of `npm run test:fuzz`). In a suite, to

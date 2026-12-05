@@ -1,0 +1,65 @@
+/* global Framework */
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { BUTTON, FILE, GROUP_ID, MENU, openMenu, savedKeys, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { buttonLook, pressMiddle } from '../off-button.mjs'
+import { scriptSource, useBrowser } from '../session.mjs'
+import { settle } from '../settle.mjs'
+
+const NOTE = 'Adjustable Grid Labels: labels is off because SudokuPad changed.'
+const OFF = { title: NOTE, label: NOTE, disabled: 'true', grayed: true }
+const press = (p) => pressMiddle(p, BUTTON)
+
+const browser = useBrowser()
+
+describe('Adjustable Grid Labels\' button with the labels off', { concurrency: false }, () => {
+  let context, p, errors
+
+  before(async () => {
+    const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
+    ;({ context, p, errors } = await withPlant(browser(), `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`, skip))
+    await p.locator(BUTTON).waitFor({ state: 'visible' })
+  })
+  after(async () => { await context.close() })
+
+  it('is grayed, not shown as on, and says why in its tooltip and accessible name', async () => {
+    assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
+    assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), null)
+    // Show labels is saved on, so only the labels being off keeps the lit look away.
+    assert.equal(await p.locator(`${BUTTON}.adjustable-grid-labels-on`).count(), 0)
+  })
+
+  it('a press saves nothing and changes nothing', async () => {
+    await press(p)
+    assert.deepEqual(await savedKeys(p), [])
+    assert.deepEqual(await buttonLook(p, BUTTON), OFF)
+  })
+
+  it('its menu still opens with More settings, and Pick is off', async () => {
+    await openMenu(p)
+    assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)
+    await p.locator(`${MENU} [data-act="more"]`).click()
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    assert.deepEqual(errors, [])
+  })
+})
+
+describe('Adjustable Grid Labels\' button when the labels turn off at a press', { concurrency: false }, () => {
+  let context, p, errors
+
+  before(async () => {
+    ;({ context, p, errors } = await withPlant(browser(), scriptSource(FILE), /^adjustable-grid-labels: labels skipped because SudokuPad changed:/))
+    await p.locator(`#${GROUP_ID}`).waitFor({ state: 'attached' })
+  })
+  after(async () => { await context.close() })
+
+  it('is grayed as soon as the labels are off, with no press or setting change', async () => {
+    await p.evaluate(() => {
+      Framework.app.svgRenderer.getElem = () => { throw new Error('planted') }
+      // The redraw a loaded puzzle asks for, which changes no setting.
+      Framework.app.puzzle.dispatchEvent(new window.CustomEvent('progressloaded'))
+    })
+    assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
+    assert.deepEqual(errors, [])
+  })
+})

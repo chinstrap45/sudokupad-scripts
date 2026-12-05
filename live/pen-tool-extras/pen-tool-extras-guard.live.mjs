@@ -238,8 +238,8 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
           assert.equal(await bar.count(), 0)
           return
         }
-        assert.match(await bar.textContent(), new RegExp(`^Pen Tool Extras: ${kase.off} (is|are) off because SudokuPad changed\\.Report`))
-        assert.match(await bar.locator('a').getAttribute('href'), /^https:\/\/github\.com\/chinstrap45\/sudokupad-scripts\/issues\/new\?title=/)
+        assert.match(await bar.textContent(), new RegExp(`^Pen Tool Extras: ${kase.off} (is|are) off because SudokuPad changed\\.Check for an updateReport`))
+        assert.match(await bar.getByRole('link', { name: 'Report' }).getAttribute('href'), /^https:\/\/github\.com\/chinstrap45\/sudokupad-scripts\/issues\/new\?title=/)
         await bar.locator('button[aria-label="Dismiss"]').click()
         assert.equal(await bar.count(), 0)
       })

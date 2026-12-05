@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.126
+// @version      0.46.130
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.126'
+  const VERSION = '0.46.130'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -313,6 +313,7 @@
   const OPACITY_LABEL = 'Opacity'
   const COLORS_STYLE_ID = `${CLASS_PREFIX}colors`
   const PANEL_STYLE_ID = `${CLASS_PREFIX}style`
+  const TOOL_BUTTON_STYLE_ID = `${CLASS_PREFIX}button-style`
   /** @param {number} count */
   const clearAsk = (count) => count === 0
     ? null
@@ -1074,6 +1075,42 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:write-style>
+
+  // <lib:off-button>
+  // Generated from lib/off-button.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global writeStyle */ // eslint-disable-line no-redeclare
+  const OFF_BUTTON_CLASS = 'sudokupad-scripts-off'
+  const OFF_BUTTON_STYLE_ID = 'sudokupad-scripts-off-button'
+  // The `:not(#…)` gives the rules an id's weight, to outrank a script's own `#control-…` pressed look. The corner arrow stays as it was: its menu still opens.
+  const OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`
+  const OFF_BUTTON_CSS = [
+    `${OFF_BUTTON} { color: #8a8a8a !important; cursor: default !important; box-shadow: none !important; }`,
+    `${OFF_BUTTON} .icon > :not([data-role="menu"]) { filter: grayscale(1); opacity: .35; }`
+  ].join('\n')
+
+  /**
+   * @param {HTMLElement} button
+   * @param {string} label
+   * @param {string | null} offNote
+   */
+  function nameToolButton (button, label, offNote) {
+    const off = offNote !== null
+    if (off) writeStyle(OFF_BUTTON_STYLE_ID, OFF_BUTTON_CSS, button.ownerDocument)
+    const name = off ? offNote : label
+    button.title = name
+    button.setAttribute('aria-label', name)
+    button.classList.toggle(OFF_BUTTON_CLASS, off)
+    // Not `disabled`, which would also swallow the tooltip and a click on the corner arrow inside the button.
+    if (off) button.setAttribute('aria-disabled', 'true')
+    else button.removeAttribute('aria-disabled')
+    // The arrow inside would otherwise read as disabled with the button, and its menu still opens.
+    const arrow = button.querySelector('[data-role="menu"]')
+    if (off) arrow?.setAttribute('aria-disabled', 'false')
+    else arrow?.removeAttribute('aria-disabled')
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:off-button>
   // <lib:store>
   // Generated from lib/store.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -2879,6 +2916,14 @@
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
   const REPORT_URL = 'https://github.com/chinstrap45/sudokupad-scripts/issues/new'
+  // A script's install address, its header's `@downloadURL`: every script's id is its file's name.
+  /** @param {string} script */
+  const installUrl = (script) => `https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/${script}.user.js`
+  /**
+   * @param {string} name
+   * @param {string[]} labels
+   */
+  const offSentence = (name, labels) => `${name}: ${labels.join(', ')} ${labels.length === 1 ? 'is' : 'are'} off because SudokuPad changed.`
   // The page's assets carry SudokuPad's version as `?v=` (docs/research/sudokupad-version-signal.md); live/cache.mjs reads it the same way.
   const PAGE_VERSION = /\?v=(\d+(?:\.\d+)+)/
   const INTERNAL_KINDS = {
@@ -2982,7 +3027,7 @@
 
   const NOTICE_HOST_CSS = 'position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;'
   const NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`
-  const NOTICE_LINK_CSS = 'color: #fff; font-weight: bold; text-decoration: underline;'
+  const NOTICE_LINK_CSS = 'color: #fff; font-weight: bold; text-decoration: underline; white-space: nowrap;'
   const NOTICE_DISMISS_CSS = 'background: none; border: none; color: #fff; font-size: 18px; line-height: 1; padding: 0 4px; cursor: pointer;'
 
   /** @param {Document} doc */
@@ -3006,6 +3051,21 @@
     dismiss.setAttribute('aria-label', 'Dismiss')
     dismiss.style.cssText = NOTICE_DISMISS_CSS
     return dismiss
+  }
+
+  /**
+   * @param {Document} doc
+   * @param {string} text
+   * @param {string} href
+   */
+  function noticeLink (doc, text, href) {
+    const link = doc.createElement('a')
+    link.href = href
+    link.target = '_blank'
+    link.rel = 'noopener'
+    link.textContent = text
+    link.style.cssText = NOTICE_LINK_CSS
+    return link
   }
 
   // SudokuPad loads some features (`Framework.features.largepuzzle`) as separate files, which may arrive after `Framework.getApp` resolves.
@@ -3075,20 +3135,16 @@
       bar.setAttribute('data-script', script)
       bar.style.cssText = NOTICE_BAR_CSS
       const text = doc.createElement('span')
-      text.textContent = `${name}: ${shown.map((reason) => reason.label).join(', ')} ${shown.length === 1 ? 'is' : 'are'} off because SudokuPad changed.`
-      const link = doc.createElement('a')
-      link.href = reportUrl({ name, version, sudokupad: page.sudokupad, off: shown })
-      link.target = '_blank'
-      link.rel = 'noopener'
-      link.textContent = 'Report'
-      link.style.cssText = NOTICE_LINK_CSS
+      text.textContent = offSentence(name, shown.map((reason) => reason.label))
+      const update = noticeLink(doc, 'Check for an update', installUrl(script))
+      const report = noticeLink(doc, 'Report', reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }))
       const dismiss = dismissButton(doc)
       dismiss.addEventListener('click', () => {
         dismissedHere.push(...shown.map((reason) => reason.name))
         if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }))
         showNotice()
       })
-      bar.append(text, link, dismiss)
+      bar.append(text, update, report, dismiss)
       host.append(bar)
     }
 
@@ -3108,6 +3164,8 @@
       message.append(span, dismiss)
       host.append(message)
     }
+
+    const offListeners = []
 
     // While a dialog action (`runInDialog`) runs, a store write that throws goes on, marked here, through every `run` to the caller.
     let dialogActions = 0
@@ -3133,6 +3191,7 @@
             }
           }
           if (page) showNotice()
+          offListeners.forEach((listener) => listener())
         },
         // For a `late` feature: runs `fn` once its internals are there; if LATE_WAIT_MS passes without them, turns the feature off. Poll on a
         // timer, since SudokuPad announces no event when a feature file has loaded.
@@ -3290,7 +3349,17 @@
       closeDialog: () => feature.run(() => Framework.closeDialog())
     })
 
-    return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
+    // A button that runs several features still works while one of them is on, and one that runs none is not off.
+    /** @param {Feature[]} runs */
+    const offNote = (runs) => (runs.length > 0 && runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
+    // Bound here, so a listener that throws turns `owner` off instead of escaping the skip that called it.
+    /**
+     * @param {Feature} owner
+     * @param {() => void} listener
+     */
+    const onOff = (owner, listener) => { offListeners.push(owner.bind(listener)) }
+
+    return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor }
   }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
@@ -3347,7 +3416,7 @@
       label: 'Text Anywhere tool',
       needs: { ...BOARD, 'Framework.addTool': 'function', 'Framework.showDialog': 'function', 'app.getToolNames': 'function', 'Framework.app.grid.rows': 'integer', 'Framework.app.grid.cols': 'integer' },
       onSkip () {
-        document.getElementById(`control-${TOOL_NAME}`)?.remove()
+        grayToolButton()
         document.getElementById(LAYER_ID)?.classList.remove(ACTIVE_CLASS)
         document.getElementById(PANEL_STYLE_ID)?.remove()
         hidePanel()
@@ -3858,6 +3927,31 @@
   const hoverShare = (percent) => `color-mix(in srgb, ${SUDOKUPAD_PURPLE} min(100%, calc(${percent}% / var(${NOTE_OPACITY_VAR}))), transparent)`
   const hoverLook = (outlinePercent, fillPercent) => `outline: 1px solid ${hoverShare(outlinePercent)}; outline-offset: 2px; background-image: linear-gradient(${hoverShare(fillPercent)}, ${hoverShare(fillPercent)});`
   const IDLE_NOTE = `.${ACTIVE_CLASS} .${TEXT_CLASS}:not(.${TEXT_BOX_CLASS}, .${SELECTED_CLASS})`
+  // The tool button's own rules, which a grayed button keeps once the panel's rules are gone.
+  const TOOL_BUTTON_CSS = [
+    // SudokuPad's CSS fills the paths in a tool button's icon, which would turn the note into a solid square.
+    `#control-${TOOL_NAME} :is(path, circle, rect, ellipse) { fill: none !important; }`,
+    // The tool bar is a grid and stock buttons have order 0, so Text Anywhere's stays last whenever another is added.
+    `.controls-tool #control-${TOOL_NAME} { order: 1; }`
+  ].join('\n')
+  // What SudokuPad's tool buttons act on (docs/research/sudokupad-custom-tool.md § The right button).
+  const PRESS_TYPES = ['mousedown', 'touchstart']
+
+  // The button of a tool that failed stays, grayed. SudokuPad still has the tool and its handlers on the button, so a press is stopped before them.
+  function grayToolButton () {
+    const button = document.getElementById(`control-${TOOL_NAME}`)
+    if (!button) return
+    writeStyle(TOOL_BUTTON_STYLE_ID, TOOL_BUTTON_CSS)
+    nameToolButton(button, SCRIPT_NAME, guard.offNote([textTool]))
+    for (const type of PRESS_TYPES) {
+      window.addEventListener(type, (event) => {
+        if (!button.contains(/** @type {Node} */ (event.target))) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }, { capture: true, passive: false })
+    }
+  }
+
   const PANEL_CSS = [
     ...panelCss({ panel: PANEL, colorButton: 'button.digit', controlButtons, pressButtons: HIDE_ALL, tray: TRAY_CLASS, sliders: SLIDERS_CLASS, sliderRow: SLIDER_ROW_CLASS, picker: `${CLASS_PREFIX}picker`, wedgeSlider: SIZE_SLIDER, fadeSlider: OPACITY_SLIDER }),
     `${PANEL} button.digit { text-indent: -999em; overflow: hidden; color: transparent; }`,
@@ -3867,7 +3961,7 @@
     ...Object.entries(CONTROL_COLUMNS).map(([name, column]) => `${PANEL} button.${name} { grid-column: ${column}; }`),
     `:is(.${CLEAR_CLASS}, .${SETTINGS_CLASS}, .${BACKGROUND_CLASS}) svg { width: 2.6rem; height: 2.6rem; }`,
     // SudokuPad's CSS fills every 'svg path' and the paths in a tool button's icon, which would turn the icons' lines into blobs, the tool button's note into a solid square.
-    `:is(.${CLEAR_CLASS}, .${SETTINGS_CLASS}, #control-${TOOL_NAME}, ${HIDE_ALL}) :is(path, circle, rect, ellipse), .${BACKGROUND_CLASS} :is(path, circle, rect, ellipse):not(.${BACKGROUND_FILL_CLASS}) { fill: none !important; }`,
+    `:is(.${CLEAR_CLASS}, .${SETTINGS_CLASS}, ${HIDE_ALL}) :is(path, circle, rect, ellipse), .${BACKGROUND_CLASS} :is(path, circle, rect, ellipse):not(.${BACKGROUND_FILL_CLASS}) { fill: none !important; }`,
     `:is(.${BACKGROUND_CLASS}, ${HIDE_ALL})[aria-pressed="true"] { background-color: ${TRAY_COLOR}; outline: 2px solid ${SUDOKUPAD_PURPLE}; }`,
     `.${SLIDERS_CLASS} { flex-direction: row; align-items: center; gap: 0.4rem; }`,
     `.${SLIDER_ROWS_CLASS} { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: space-evenly; }`,
@@ -3927,8 +4021,7 @@
     `.${TEXT_BOX_CLASS} { pointer-events: auto; min-width: 0.3em; cursor: text; }`,
     // The note's color is a property of its own because the selection's `currentColor` stays the color before a recolor. The browser's blue would hide it: a selection is the note's color at low opacity behind the text, with no halo to blur it.
     `.${TEXT_BOX_CLASS}::selection { background: color-mix(in srgb, var(${NOTE_COLOR_VAR}) ${SELECTION_TINT_PERCENT}%, transparent); text-shadow: none; }`,
-    // The tool bar is a grid and stock buttons have order 0, so Text Anywhere's stays last whenever another is added.
-    `.controls-tool #control-${TOOL_NAME} { order: 1; }`
+    TOOL_BUTTON_CSS
   ].join('\n')
   const SETTINGS_LABEL = 'Text Anywhere settings'
   const controlIcon = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`

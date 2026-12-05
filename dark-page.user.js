@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.86
+// @version      0.7.89
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.86'
+  const VERSION = '0.7.89'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -1059,6 +1059,14 @@
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
   const REPORT_URL = 'https://github.com/chinstrap45/sudokupad-scripts/issues/new'
+  // A script's install address, its header's `@downloadURL`: every script's id is its file's name.
+  /** @param {string} script */
+  const installUrl = (script) => `https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/${script}.user.js`
+  /**
+   * @param {string} name
+   * @param {string[]} labels
+   */
+  const offSentence = (name, labels) => `${name}: ${labels.join(', ')} ${labels.length === 1 ? 'is' : 'are'} off because SudokuPad changed.`
   // The page's assets carry SudokuPad's version as `?v=` (docs/research/sudokupad-version-signal.md); live/cache.mjs reads it the same way.
   const PAGE_VERSION = /\?v=(\d+(?:\.\d+)+)/
   const INTERNAL_KINDS = {
@@ -1162,7 +1170,7 @@
 
   const NOTICE_HOST_CSS = 'position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 4px; align-items: center;'
   const NOTICE_BAR_CSS = `display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 6px; background: ${SUDOKUPAD_PURPLE}; color: #fff; font: 14px/1.3 sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .3);`
-  const NOTICE_LINK_CSS = 'color: #fff; font-weight: bold; text-decoration: underline;'
+  const NOTICE_LINK_CSS = 'color: #fff; font-weight: bold; text-decoration: underline; white-space: nowrap;'
   const NOTICE_DISMISS_CSS = 'background: none; border: none; color: #fff; font-size: 18px; line-height: 1; padding: 0 4px; cursor: pointer;'
 
   /** @param {Document} doc */
@@ -1186,6 +1194,21 @@
     dismiss.setAttribute('aria-label', 'Dismiss')
     dismiss.style.cssText = NOTICE_DISMISS_CSS
     return dismiss
+  }
+
+  /**
+   * @param {Document} doc
+   * @param {string} text
+   * @param {string} href
+   */
+  function noticeLink (doc, text, href) {
+    const link = doc.createElement('a')
+    link.href = href
+    link.target = '_blank'
+    link.rel = 'noopener'
+    link.textContent = text
+    link.style.cssText = NOTICE_LINK_CSS
+    return link
   }
 
   // SudokuPad loads some features (`Framework.features.largepuzzle`) as separate files, which may arrive after `Framework.getApp` resolves.
@@ -1255,20 +1278,16 @@
       bar.setAttribute('data-script', script)
       bar.style.cssText = NOTICE_BAR_CSS
       const text = doc.createElement('span')
-      text.textContent = `${name}: ${shown.map((reason) => reason.label).join(', ')} ${shown.length === 1 ? 'is' : 'are'} off because SudokuPad changed.`
-      const link = doc.createElement('a')
-      link.href = reportUrl({ name, version, sudokupad: page.sudokupad, off: shown })
-      link.target = '_blank'
-      link.rel = 'noopener'
-      link.textContent = 'Report'
-      link.style.cssText = NOTICE_LINK_CSS
+      text.textContent = offSentence(name, shown.map((reason) => reason.label))
+      const update = noticeLink(doc, 'Check for an update', installUrl(script))
+      const report = noticeLink(doc, 'Report', reportUrl({ name, version, sudokupad: page.sudokupad, off: shown }))
       const dismiss = dismissButton(doc)
       dismiss.addEventListener('click', () => {
         dismissedHere.push(...shown.map((reason) => reason.name))
         if (savesDismissals()) useStore(() => page.store.setData(dismissKey, { version: page.sudokupad, features: dismissed() }))
         showNotice()
       })
-      bar.append(text, link, dismiss)
+      bar.append(text, update, report, dismiss)
       host.append(bar)
     }
 
@@ -1288,6 +1307,8 @@
       message.append(span, dismiss)
       host.append(message)
     }
+
+    const offListeners = []
 
     // While a dialog action (`runInDialog`) runs, a store write that throws goes on, marked here, through every `run` to the caller.
     let dialogActions = 0
@@ -1313,6 +1334,7 @@
             }
           }
           if (page) showNotice()
+          offListeners.forEach((listener) => listener())
         },
         // For a `late` feature: runs `fn` once its internals are there; if LATE_WAIT_MS passes without them, turns the feature off. Poll on a
         // timer, since SudokuPad announces no event when a feature file has loaded.
@@ -1470,7 +1492,17 @@
       closeDialog: () => feature.run(() => Framework.closeDialog())
     })
 
-    return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, probe, start, catchStartup, storeFor, dialogsFor }
+    // A button that runs several features still works while one of them is on, and one that runs none is not off.
+    /** @param {Feature[]} runs */
+    const offNote = (runs) => (runs.length > 0 && runs.every((feature) => feature.off) ? offSentence(name, runs.map((feature) => feature.label)) : null)
+    // Bound here, so a listener that throws turns `owner` off instead of escaping the skip that called it.
+    /**
+     * @param {Feature} owner
+     * @param {() => void} listener
+     */
+    const onOff = (owner, listener) => { offListeners.push(owner.bind(listener)) }
+
+    return { features: guarded, get off () { return reasons.map((reason) => reason.label) }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor }
   }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>

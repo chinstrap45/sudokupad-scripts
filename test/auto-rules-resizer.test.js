@@ -887,7 +887,7 @@ test('a Framework without getApp turns the fit and the refit off with one warnin
   const framework = { addSetting: (setting) => entries.push(setting.name), showDialog () {}, closeDialog () {}, getData: () => null, setData () {}, removeData () {} }
   const page = startWith(framework)
   assert.deepEqual(page.warnings, ['auto-rules-resizer: rules fit, rules refit skipped because SudokuPad has no Framework.getApp'])
-  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit are off because SudokuPad changed\.Report/)
+  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit are off because SudokuPad changed\.Check for an updateReport/)
   assert.deepEqual(entries, ['rulesresizer'])
 })
 
@@ -895,7 +895,7 @@ test('a saved max size SudokuPad cannot read turns off that feature alone: the s
   const entries = []
   const framework = { addSetting: (setting) => entries.push(setting.name), showDialog () {}, closeDialog () {}, getData: () => { throw new Error('denied') }, setData () {}, removeData () {} }
   const page = startWith(framework)
-  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit, saved max size are off because SudokuPad changed\.Report/)
+  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit, saved max size are off because SudokuPad changed\.Check for an updateReport/)
   assert.deepEqual(entries, ['rulesresizer'])
 })
 

@@ -8,7 +8,8 @@ every script shares, the settings dialog and the guard, is in [What every script
 
 Text Anywhere adds a tool to SudokuPad's tool buttons, named Text on its button, for typing notes anywhere on the page. `T` makes
 it current (not with the Letter tool on, a note open, a dialog open or focus in a field); it takes none of the Z X C V B N M tool
-keys.
+keys. A throw in the tool turns it off: its button stays, grayed, says so ([What every script shares](shared.md)), and a press on it
+leaves the tool in use. With an internal the tool needs missing at startup, no button is added.
 
 ## Texts
 
