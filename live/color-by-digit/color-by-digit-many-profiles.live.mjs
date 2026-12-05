@@ -1,7 +1,7 @@
 // More profiles than the dialog's list and a short window's menu have room for.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { dragProfileRowToEnd, EDITOR, group, MAX_PROFILES, MENU, menuTick, ODD_EVEN, openEditorOn, openMenuOn, openSession, PROFILE_LIST, PROFILE_ROWS, ROW_CORNER, savedProfiles, tools, watch } from './color-by-digit-fixtures.mjs'
+import { dragProfileRow, dragProfileRowToEnd, EDITOR, group, MAX_PROFILES, MENU, menuTick, ODD_EVEN, openEditorOn, openMenuOn, openSession, PROFILE_LIST, PROFILE_ROWS, ROW_CORNER, savedProfiles, tools, watch } from './color-by-digit-fixtures.mjs'
 import { closeDialogWith } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { middleOf } from '../input.mjs'
@@ -125,6 +125,15 @@ describe('the dialog with more profiles than its list shows', { concurrency: fal
     const at = (await t.rowNames()).indexOf(dragged)
     assert.ok(at > 5 && at < MAX_PROFILES - 2, `${dragged} landed at ${at}`)
     assert.equal(await rowShown(p, at), true)
+  })
+
+  it('the fixtures\' drag takes a row between places the list cannot show at once', async () => {
+    for (const [from, to] of [[0, 15], [17, 2]]) {
+      const want = await t.rowNames()
+      want.splice(to, 0, ...want.splice(from, 1))
+      await dragProfileRow(p, from, to)
+      assert.deepEqual(await settle(t.rowNames, want), want, `${from} to ${to}`)
+    }
   })
 
   it('a cancelled drag shows the row back in its place', async () => {

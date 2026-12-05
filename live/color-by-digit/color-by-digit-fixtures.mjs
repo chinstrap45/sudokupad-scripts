@@ -330,9 +330,20 @@ export async function profileDragPoints (p, from, to) {
 
 /** @param {Page} p @param {number} from @param {number} to */
 export async function dragProfileRow (p, from, to) {
-  const { start: [x, y], end: [, endY] } = await profileDragPoints(p, from, to)
+  const { start: [x, startY], end: [, target] } = await profileDragPoints(p, from, to)
+  // A list longer than its area is first scrolled to the row dragged, and once the row is held, to the place it goes.
+  const handle = p.locator(`${PROFILE_ROWS} [data-role=handle]`).nth(from)
+  await handle.scrollIntoViewIfNeeded()
+  const [, y] = middleOf(await handle.boundingBox())
   await p.mouse.move(x, y)
   await p.mouse.down()
+  const scrolled = await p.locator(PROFILE_LIST).evaluate((list, wanted) => {
+    const before = list.scrollTop
+    const outer = list.getBoundingClientRect()
+    if (wanted < outer.top || wanted > outer.bottom) list.scrollTop += wanted - (outer.top + outer.bottom) / 2
+    return list.scrollTop - before
+  }, target + y - startY)
+  const endY = target + y - startY - scrolled
   await p.mouse.move(x, (y + endY) / 2, { steps: 4 })
   await p.mouse.move(x, endY, { steps: 4 })
   await p.mouse.up()

@@ -120,9 +120,10 @@ const SLIDER_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Home', 
 const THICKNESS_STEPS = { min: THICKNESS.min / THICKNESS.step, max: THICKNESS.max / THICKNESS.step }
 
 // Color by Digit's profile editor (#814): the names a rename types, and the edits a dialog action makes before it saves or cancels. A row, a brush and a profile
-// are counted from 0 and wrapped by the env to what the dialog holds (six profiles at the most), so a list replays on a dialog of any size.
+// are counted from 0 and wrapped by the env to what the dialog holds (a row is drawn below `MAX_PROFILES`), so a list replays on a dialog of any size.
 // The last name holds the four characters `escapeHtml` replaces (#931).
 export const PROFILE_NAMES = ['Mine', 'Tens', 'A B', 'x', 'Twenty four letters long!', 'R&D <b> "q"']
+// The fuzz's own bound on the rows it draws, below the script's limit: raising it would redraw every recorded seed's list.
 export const MAX_PROFILES = 6
 const PROFILE_BRUSHES = 10
 export const DIGITS = '0123456789'
