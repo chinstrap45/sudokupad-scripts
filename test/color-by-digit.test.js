@@ -264,10 +264,19 @@ test('saved profiles win over saved groups, keeping their order and active one',
   assert.deepEqual(fromStored(saved, structuredClone(ODD)), saved)
 })
 
-test('saved profiles are untrusted: any unusable profile, or more than six, falls back to a fresh install', () => {
+const numbered = (count) => Array.from({ length: count }, (_, i) => ({ name: `P${i}`, groups: [] }))
+
+test('saved and pasted profiles are read up to twenty', () => {
+  for (const count of [7, 20]) {
+    const saved = { profiles: numbered(count), active: count - 1 }
+    assert.deepEqual(fromStored(saved, null), saved)
+    assert.deepEqual(readPaste(JSON.stringify({ [PROFILES]: saved })), { values: { [PROFILES]: saved }, skipped: 0 })
+  }
+})
+
+test('saved profiles are untrusted: any unusable profile, or more than twenty, falls back to a fresh install', () => {
   const fresh = fromStored(null, null)
-  const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => ({ name, groups: [] }))
-  for (const bad of [{}, { profiles: [] }, { profiles: 'x', active: 0 }, { profiles: [{ name: 3, groups: [] }], active: 0 }, { profiles: [{ name: 'A', groups: 'x' }], active: 0 }, { profiles: [{ name: '  ', groups: [] }], active: 0 }, { profiles: seven, active: 3 }]) {
+  for (const bad of [{}, { profiles: [] }, { profiles: 'x', active: 0 }, { profiles: [{ name: 3, groups: [] }], active: 0 }, { profiles: [{ name: 'A', groups: 'x' }], active: 0 }, { profiles: [{ name: '  ', groups: [] }], active: 0 }, { profiles: numbered(21), active: 3 }]) {
     assert.deepEqual(fromStored(bad, null), fresh)
   }
 })
@@ -308,12 +317,12 @@ test('withAddedPreloads skips a preload whose groups a profile already has, what
 })
 
 test('withAddedPreloads stops at the profile limit and never changes the state it is given', () => {
-  const full = { profiles: ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, groups: [] })), active: 0 }
+  const full = { profiles: numbered(19), active: 0 }
   const before = structuredClone(full)
-  assert.deepEqual(names(withAddedPreloads(full, ['Entropic', 'Modular'])), ['a', 'b', 'c', 'd', 'e', 'Entropic'])
+  assert.deepEqual(names(withAddedPreloads(full, ['Entropic', 'Modular'])), [...names(full), 'Entropic'])
   assert.deepEqual(full, before)
   const next = withAddedPreloads(full, ['Entropic', 'Modular'])
-  next.profiles[5].groups[0].digits.push('x')
+  next.profiles[19].groups[0].digits.push('x')
   assert.deepEqual(PRELOADS.Entropic[0].digits, ['0', '1', '2', '3'])
 })
 
@@ -329,11 +338,12 @@ test('copyProfile appends a copy of the chosen profile named "<name> copy", and 
   assert.deepEqual(copyProfile(three, 0).profiles[3].groups, LOW)
 })
 
-test('copyProfile does nothing at six profiles or for an index outside the list', () => {
-  const six = copyProfile(copyProfile(copyProfile(three, 0), 0), 0)
-  assert.equal(MAX_PROFILES, 6)
-  assert.equal(six.profiles.length, 6)
-  assert.deepEqual(copyProfile(six, 0), six)
+test('copyProfile does nothing at twenty profiles or for an index outside the list', () => {
+  const nineteen = { profiles: numbered(19), active: 0 }
+  const twenty = copyProfile(nineteen, 0)
+  assert.equal(MAX_PROFILES, 20)
+  assert.equal(twenty.profiles.length, 20)
+  assert.deepEqual(copyProfile(twenty, 0), twenty)
   assert.deepEqual(copyProfile(three, 3), three)
 })
 
@@ -870,7 +880,7 @@ test('renderProfiles lists each profile as a radio row with its handle, colors w
   assert.match(html, /data-index="0"[^>]*tabindex="0"/)
   assert.match(html, /data-index="1"[^>]*tabindex="-1"/)
   assert.equal(count(html, /data-act="delete"/g), 2)
-  assert.match(html, />2 of 6</)
+  assert.doesNotMatch(html, /\d+ of \d+/)
   assert.match(html, /Low &lt;b&gt;/)
   assert.doesNotMatch(html, /Low <b>/)
   assert.equal(count(html, /data-role="chip"/g), 5)
@@ -903,15 +913,28 @@ test('renderProfiles puts the name of the selected row in an editable box in pla
   assert.equal(html.indexOf('data-role="profile-name"') < html.indexOf('data-index="1" role="radio"'), true)
 })
 
-test('renderProfiles disables delete on the last profile and + New profile at six', () => {
+test('renderProfiles disables delete on the last profile and + New profile at twenty, where it says why', () => {
   const one = { profiles: [profileState.profiles[0]], active: 0 }
   assert.equal(count(renderProfiles(one, colorFor, 0), /data-act="delete"[^>]*disabled/g), 1)
   assert.equal(count(renderProfiles(profileState, colorFor, 0), /data-act="delete"[^>]*disabled/g), 0)
   assert.match(renderProfiles(profileState, colorFor, 0), /data-act="new-profile"[^>]*>\+ New profile</)
   assert.equal(count(renderProfiles(profileState, colorFor, 0), /data-act="new-profile"[^>]*disabled/g), 0)
-  const six = { profiles: [...profileState.profiles, ...profileState.profiles, ...profileState.profiles], active: 0 }
-  assert.match(renderProfiles(six, colorFor, 0), /data-act="new-profile"[^>]*disabled/)
-  assert.match(renderProfiles(six, colorFor, 0), />6 of 6</)
+  const nineteen = renderProfiles({ profiles: numbered(19), active: 0 }, colorFor, 0)
+  assert.doesNotMatch(nineteen, /data-act="new-profile"[^>]*disabled|full-note/)
+  const twenty = renderProfiles({ profiles: numbered(20), active: 0 }, colorFor, 0)
+  assert.match(twenty, /data-act="new-profile"[^>]*disabled/)
+  assert.match(twenty, /data-role="full-note">20 profiles is the most\. Delete one to add another\.</)
+})
+
+test('renderMenu keeps the ticks and Edit profiles outside the area its profile rows scroll in', () => {
+  for (const state of [profileState, { ...profileState, digitActive: 0 }]) {
+    const html = renderMenu(state, colorFor, CELL_ON)
+    const rows = html.indexOf('data-role="menu-rows" style="min-height:0;overflow-y:auto')
+    assert.ok(rows > html.indexOf('data-role="tick-row"'))
+    assert.ok(rows < html.indexOf('data-role="menu-row"'))
+    assert.match(html, /<\/div><\/div><div data-role="menu-foot"[^>]*>.*data-act="edit"/)
+    assert.ok(html.indexOf('data-role="menu-foot"') > html.lastIndexOf('data-role="menu-row"'))
+  }
 })
 
 test('the button, renderProfiles and renderMenu all show a profile of six groups as a run of three cells', () => {

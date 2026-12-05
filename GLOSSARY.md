@@ -96,8 +96,8 @@ Behavior: `docs/color-by-digit.md`.
   colors while on. Its word, above the button's chips, is Cell, Digit or Both from the ticks while on, and Off while off. The button's
   press turns it on or off; the settings dialog's On, Cell and Digit checkboxes set all three.
 - **preload** — one of the five ready-made **profiles**: Low/5/High, Odd/Even, Entropic, Modular and Each digit.
-- **profile** — a named list of **groups**, one to six of them, of which exactly one is active, the cell profile. A fresh install
-  has the five **preloads**.
+- **profile** — a named list of **groups**. There are one to twenty profiles, of which exactly one is active, the cell profile. A
+  fresh install has the five **preloads**.
 - **profile menu** — the menu above the Color by Digit button: a first row of the **mode**'s Cell and Digit checkboxes, then one row
   per profile, where a pick makes that profile active.
 - **pure cell** — a cell that belongs to exactly one group: its digit is in that group or, with no digit, all its centre marks are.

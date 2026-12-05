@@ -82,7 +82,10 @@ export const tools = (p) => ({
   cellsState: () => cellsStateOn(p),
   coloredCount: () => coloredCountOn(p),
   getState: async () => savedState(await p.evaluate((key) => Framework.getData(key), PROFILES_KEY)),
-  undo: () => p.click('#control-undo')
+  undo: () => p.click('#control-undo'),
+  // The dialog's profile rows, by name in order, and which one is selected.
+  rowNames: () => p.$$eval(PROFILE_ROWS, (rows) => rows.map((r) => r.getAttribute('aria-label'))),
+  selectedRow: () => p.$$eval(PROFILE_ROWS, (es) => es.findIndex((e) => e.getAttribute('aria-checked') === 'true'))
 })
 
 // '' for a digit in no group.
@@ -327,12 +330,46 @@ export async function profileDragPoints (p, from, to) {
 
 /** @param {Page} p @param {number} from @param {number} to */
 export async function dragProfileRow (p, from, to) {
-  const { start: [x, y], end: [, endY] } = await profileDragPoints(p, from, to)
+  const { start: [x, startY], end: [, target] } = await profileDragPoints(p, from, to)
+  // A list longer than its area is first scrolled to the row dragged, and once the row is held, to the place it goes.
+  const handle = p.locator(`${PROFILE_ROWS} [data-role=handle]`).nth(from)
+  await handle.scrollIntoViewIfNeeded()
+  const [, y] = middleOf(await handle.boundingBox())
   await p.mouse.move(x, y)
   await p.mouse.down()
+  const scrolled = await p.locator(PROFILE_LIST).evaluate((list, wanted) => {
+    const before = list.scrollTop
+    const outer = list.getBoundingClientRect()
+    if (wanted < outer.top || wanted > outer.bottom) list.scrollTop += wanted - (outer.top + outer.bottom) / 2
+    return list.scrollTop - before
+  }, target + y - startY)
+  const endY = target + y - startY - scrolled
   await p.mouse.move(x, (y + endY) / 2, { steps: 4 })
   await p.mouse.move(x, endY, { steps: 4 })
   await p.mouse.up()
+}
+
+// The most profiles Color by Digit holds.
+export const MAX_PROFILES = 20
+export const PROFILE_LIST = `${EDITOR} [data-role=profile-list]`
+// Past the list's edge, where a held drag scrolls it.
+const PAST_EDGE_PX = 20
+
+// Drags row `from` by its handle to the list's first or last place: the pointer is held past that edge until the list has scrolled all the way, then let go.
+/** @param {Page} p @param {number} from @param {'top' | 'bottom'} end @param {{ release?: boolean }} [options] */
+export async function dragProfileRowToEnd (p, from, end, { release = true } = {}) {
+  const handle = p.locator(`${PROFILE_ROWS} [data-role=handle]`).nth(from)
+  await handle.scrollIntoViewIfNeeded()
+  const [x, y] = middleOf(await handle.boundingBox())
+  const list = await p.locator(PROFILE_LIST).boundingBox()
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(x, end === 'top' ? list.y - PAST_EDGE_PX : list.y + list.height + PAST_EDGE_PX, { steps: 4 })
+  await p.waitForFunction(([selector, top]) => {
+    const el = document.querySelector(selector)
+    return top ? el.scrollTop === 0 : el.scrollTop >= el.scrollHeight - el.clientHeight - 1
+  }, /** @type {const} */ ([PROFILE_LIST, end === 'top']))
+  if (release) await p.mouse.up()
 }
 
 // Types `text` over the selected profile's name with real key presses (an empty `text` deletes it): SudokuPad listens for keys on the page, and a digit or letter must reach the field.

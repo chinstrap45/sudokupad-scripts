@@ -10,12 +10,12 @@ and keeps it in step as you solve. In Digit mode the digits themselves take it i
 button turns coloring on and off, and the Cell and Digit checkboxes at the top of its profile menu, and in the settings dialog,
 choose what it colors (a line under them in the dialog says which is which). You set the groups in the settings dialog.
 
-- **Profiles** are named lists of groups, one to six of them, with exactly one active. A fresh install has five preloads:
+- **Profiles** are named lists of groups. There are one to twenty of them, with exactly one active. A fresh install has five preloads:
   Low/5/High (active), Odd/Even, Entropic (0-3, 4-6, 7-9), Modular (1/4/7, 2/5/8, 0/3/6/9) and Each digit (1 to 9 each on its own
   color, 0 in no group: 5 to 9 on their own keys of the first palette page, and 1 to 4 on purple, pink and brown from the second
   page and green from the third, keys j, e, h and m of pages 2 and 3, so no digit's shade is black or gray like a given). An
   install with saved profiles gets Entropic and Modular added once, and Each digit once, each unless a profile already has the
-  same groups or the six profiles are taken; delete one and it stays deleted. The button's icon shows the active profile as
+  same groups or the twenty profiles are taken; delete one and it stays deleted. The button's icon shows the active profile as
   **chips**: a run of joined board cells, one per group color (the first three, so Each digit's is no wider than the others), in
   one outline with single dividers and no gaps or rounded corners. A profile with no groups draws three blank dashed cells. The
   profile menu and the dialog's profile list show every profile as the same run, drawn as Cell mode draws it; the button draws it
@@ -29,7 +29,8 @@ choose what it colors (a line under them in the dialog says which is which). You
   its click go no further, so they select no cell and draw nothing. From the keyboard, the arrow box is a Tab stop after the button:
   Enter or Space on it opens the menu and focuses the first item, and so does the Menu key on the focused button. The arrow keys
   (wrapping) and Tab move through the items, Enter or Space ticks or picks one, and the button has the focus again once the menu
-  closes. A menu opened with the mouse takes no focus, so the keyboard stays with the puzzle. Its top row is the mode's
+  closes. A menu opened with the mouse takes no focus, so the keyboard stays with the puzzle. In a window too short for the menu,
+  its profile rows scroll, with the checkboxes and Edit profiles… still in view. Its top row is the mode's
   **Cell** and **Digit** checkboxes, the same ticks as the settings dialog's. A tick applies at once and keeps the menu open:
   while coloring is on, ticking Cell colors the grid and unticking it takes the active profile's group colors off, each one undo
   step that Undo and Redo move the ticks with; a Digit tick changes only the digit shades and makes no undo step. While coloring
@@ -52,7 +53,9 @@ choose what it colors (a line under them in the dialog says which is which). You
   which the old group editor allowed, are merged into one when the dialog opens. Selecting a row changes no color and sets no
   profile: the list is only for editing, and the mode's checkboxes and the two pulldowns at the top of the dialog do the
   picking. + New profile, under the list, adds a copy of the selected profile named after it with " copy", selects it and puts
-  the cursor in its name; it is disabled at six profiles. Save applies every change at once; Cancel drops them.
+  the cursor in its name; it is disabled at twenty profiles, with a line under the list that says so. The list is as tall as six
+  rows and scrolls past them: a new, selected or dragged row is scrolled into view, and a drag held at or past the list's top or
+  bottom scrolls it. Save applies every change at once; Cancel drops them.
 - **Restore defaults**, in the settings dialog's button row, brings back the five preloads and the Cell and Digit pulldowns'
   starting picks, and ticks Cell and unticks On and Digit, as a draft that Cancel drops. It asks first when the profiles in the
   dialog include one of your own.
