@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.37
+// @version      0.8.38
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.37'
+  const VERSION = '0.8.38'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -2460,6 +2460,13 @@
   const labelledRangeIn = (range, { rows, cols }) => (range && range.row2 < rows && range.col2 < cols ? range : null)
 
   /**
+   * @param {Cell} one
+   * @param {Cell} other
+   * @returns {LabelledRange}
+   */
+  const rangeOfCells = (one, other) => ({ row1: Math.min(one.row, other.row), col1: Math.min(one.col, other.col), row2: Math.max(one.row, other.row), col2: Math.max(one.col, other.col) })
+
+  /**
    * @param {{ x: number, y: number }} point
    * @param {Grid} grid
    * @param {number} cellSize
@@ -2753,7 +2760,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -2860,8 +2867,10 @@
     const renderer = Framework.app.svgRenderer
     const picked = pick.run(() => loadPick(pickStore, currentPuzzleKey()))
     const r1c1 = r1c1For(app.puzzle.getMinMaxRC(), picked, { rows, cols })
+    // In pick mode the numbers count from the cell under the pointer; the attributes below keep what is picked.
+    const counted = picking?.renumbers && picking.hover ? picking.hover : r1c1
     const labelling = { letters: settings.letters, range: labelledRangeIn(pick.run(() => loadLabelledRange(pickStore, currentPuzzleKey())), { rows, cols }) }
-    drawnLabels = sideLabels({ rows, cols }, r1c1, labelling)
+    drawnLabels = sideLabels({ rows, cols }, counted, labelling)
     const svg = renderer.getElem()
     const group = labelGroup(svg)
     const reach = pairedReach(drawnBoxes(svg), { rows, cols }, renderer.constructor.CellSize)
@@ -2915,6 +2924,7 @@
     fitIfReaching(svg, group)
     // After the fit, which reads the group's extent: the selection highlight is inside the group too.
     highlight.run(paintSelection)
+    pick.run(paintPick)
   }
 
   // The selection highlight and the corner name (#1335) both mark `highlightedCells`. The highlight: the bands behind the labels of every row and column that holds a selected cell, in the labels' own group above the label band and
@@ -3085,23 +3095,27 @@
   // to the labels' extent asks for one.
   const refitBoard = () => window.dispatchEvent(new window.Event('resize'))
 
-  // Pick mode: the next primary press on a cell makes that cell r1c1, and any other press only ends it. The press is taken in the capture phase on the window,
+  // Pick mode: the next primary press on a cell makes that cell r1c1, and any other press only ends it. The cell under the pointer is filled meanwhile. The press is taken in the capture phase on the window,
   // stopped and default-prevented, so SudokuPad and the scripts see no press, and the shared marker (lib/press-claim.js) holds Pen Tool Extras' own window
   // listeners back whichever script was installed first, as edit mode does in the scripts with a panel.
   const PICK_CLASS = `${CLASS_PREFIX}picking`
   const PICK_LINE_ID = `${CLASS_PREFIX}pick-line`
   const PICK_STYLE_ID = `${CLASS_PREFIX}pick-style`
+  const SHADE_CLASS = `${CLASS_PREFIX}shade`
+  const INK = '#1d1b26'
   const CANCEL_NOTE = 'Esc or a click elsewhere cancels.'
   const PICKS = {
-    pick: { asks: [`Click the cell that is row 1, column 1. ${CANCEL_NOTE}`], save: ([cell]) => savePick(pickStore, currentPuzzleKey(), cell) },
+    pick: { renumbers: true, asks: [`Click the cell that is row 1, column 1. ${CANCEL_NOTE}`], save: ([cell]) => savePick(pickStore, currentPuzzleKey(), cell) },
     'pick-range': {
       asks: [`Click the first labelled cell. ${CANCEL_NOTE}`, `Click the last labelled cell. ${CANCEL_NOTE}`],
-      save: ([one, other]) => saveLabelledRange(pickStore, currentPuzzleKey(), { row1: Math.min(one.row, other.row), col1: Math.min(one.col, other.col), row2: Math.max(one.row, other.row), col2: Math.max(one.col, other.col) })
+      save: ([one, other]) => saveLabelledRange(pickStore, currentPuzzleKey(), rangeOfCells(one, other))
     }
   }
   const PICK_CSS = [
     `html.${PICK_CLASS} ${BOARD_SELECTOR}, html.${PICK_CLASS} ${BOARD_SELECTOR} * { cursor: crosshair !important; }`,
-    `#${PICK_LINE_ID} { ${NOTICE_BAR_CSS} position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10000; pointer-events: none; padding: 6px 14px; }`
+    `#${PICK_LINE_ID} { ${NOTICE_BAR_CSS} background: #fff3bf; color: ${INK}; position: fixed; top: 8px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 100vw; box-sizing: border-box; z-index: 10000; pointer-events: none; padding: 6px 14px; }`,
+    // The group's id outranks the bands' fill, a rule on every rect in it.
+    `#${GROUP_ID} .${SHADE_CLASS} { fill: ${SUDOKUPAD_PURPLE}; fill-opacity: .3; stroke: ${SUDOKUPAD_PURPLE}; stroke-width: 3px; pointer-events: none; }`
   ].join('\n')
   function cellUnder (event) {
     const svg = Framework.app.svgRenderer.getElem()
@@ -3110,10 +3124,40 @@
   }
 
   let endPick = null
+  // Null outside pick mode.
+  /** @type {{ renumbers?: boolean, cells: Cell[], hover: Cell | null, line: HTMLElement } | null} */
+  let picking = null
+
+  // The line sits centred on top of the labels, held inside the window's left and top edges.
+  function placeLine () {
+    const labelBox = document.getElementById(GROUP_ID)?.getBoundingClientRect()
+    if (!picking || !labelBox) return
+    const { line } = picking
+    line.style.left = `${Math.max(line.offsetWidth / 2, labelBox.left + labelBox.width / 2)}px`
+    line.style.top = `${Math.max(0, labelBox.top - line.offsetHeight)}px`
+  }
+
+  // The fill of the cell under the pointer, or of the rectangle from the first cell pressed to it, in the labels' group, which a draw empties.
+  function paintPick () {
+    const group = document.getElementById(GROUP_ID)
+    if (!picking || !group) return
+    group.querySelector(`.${SHADE_CLASS}`)?.remove()
+    const { cells: [first], hover } = picking
+    const from = first ?? hover
+    if (from) {
+      const size = Framework.app.svgRenderer.constructor.CellSize
+      const { row1, col1, row2, col2 } = rangeOfCells(from, hover ?? from)
+      const rect = document.createElementNS(SVG_NS, 'rect')
+      rect.setAttribute('class', SHADE_CLASS)
+      for (const [name, value] of Object.entries({ x: col1 * size, y: row1 * size, width: (col2 - col1 + 1) * size, height: (row2 - row1 + 1) * size })) rect.setAttribute(name, String(value))
+      group.append(rect)
+    }
+  }
 
   function startPick (act) {
     if (endPick) return
-    const { asks, save } = PICKS[act]
+    const { asks, renumbers, save } = PICKS[act]
+    /** @type {Cell[]} */
     const cells = []
     const releaseClaim = claimPress()
     document.documentElement.classList.add(PICK_CLASS)
@@ -3122,7 +3166,18 @@
     line.id = PICK_LINE_ID
     line.textContent = asks[0]
     document.body.appendChild(line)
+    picking = { renumbers, cells, hover: null, line }
+    // Each frame: SudokuPad fits the board some time after a resize, and can move it without resizing it, which no observer reports.
+    let frame = 0
+    const follow = pick.bind(() => {
+      placeLine()
+      frame = window.requestAnimationFrame(follow)
+    }, () => finish())
     const finish = () => {
+      if (!picking) return
+      picking = null
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('pointermove', onMove, true)
       window.removeEventListener('pointerdown', onPress, true)
       window.removeEventListener('keydown', onKey, true)
       document.documentElement.classList.remove(PICK_CLASS)
@@ -3130,27 +3185,34 @@
       line.remove()
       releaseClaim()
       endPick = null
+      // Takes the fill off and puts the numbers back on what is picked.
+      labels.run(draw)
     }
+    const onMove = pick.bind((event) => {
+      const cell = cellUnder(event)
+      if (!picking || (cell?.row === picking.hover?.row && cell?.col === picking.hover?.col)) return
+      picking.hover = cell
+      if (picking.renumbers) labels.run(draw)
+      else paintPick()
+    }, () => finish())
     const onPress = pick.bind((event) => {
       event.preventDefault()
       event.stopImmediatePropagation()
       // The press is dropped and pick mode over even when the pick fails; a press that is no cell ends it with nothing saved.
-      let cell = null
+      let over = true
       try {
-        if (event.button === PRIMARY_BUTTON) cell = cellUnder(event)
+        const cell = event.button === PRIMARY_BUTTON ? cellUnder(event) : null
+        if (!cell) return
+        cells.push(cell)
+        over = cells.length === asks.length
+        if (over) save(cells)
+        else line.textContent = asks[cells.length]
       } finally {
-        if (!cell || cells.length + 1 === asks.length) finish()
+        // After the save, so the one draw that ends pick mode has it.
+        if (over) finish()
         // A prevented `pointerdown` stops the press's `mousedown` and `mouseup` but not its `click`, which Pen Tool Extras' panel buttons act on.
         dropUntilPressEnds(['click'])
       }
-      if (!cell) return
-      cells.push(cell)
-      if (cells.length < asks.length) {
-        line.textContent = asks[cells.length]
-        return
-      }
-      save(cells)
-      labels.run(draw)
     }, () => { finish() })
     const onKey = (event) => {
       if (event.key !== 'Escape') return
@@ -3158,9 +3220,11 @@
       event.stopImmediatePropagation()
       finish()
     }
+    window.addEventListener('pointermove', onMove, true)
     window.addEventListener('pointerdown', onPress, true)
     window.addEventListener('keydown', onKey, true)
     endPick = finish
+    follow()
   }
 
   const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
@@ -3315,7 +3379,7 @@
     `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; white-space: nowrap; }`,
     `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 36px; height: 26px; margin: 0; padding: 0; cursor: pointer; }`,
     `${MENU} .${CLASS_PREFIX}chips, ${MENU} .${CLASS_PREFIX}pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }`,
-    `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: #1d1b26; font: inherit; cursor: pointer; }`,
+    `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: ${INK}; font: inherit; cursor: pointer; }`,
     `${MENU_BUTTON}[aria-pressed="true"] { border-color: ${DIALOG_SAVE_BORDER}; background: ${DIALOG_PURPLE}; color: #fff; }`,
     `${MENU_BUTTON}:disabled { opacity: .45; cursor: default; }`,
     `${MENU_BUTTON}.${CLASS_PREFIX}more { display: block; margin-top: 8px; min-height: 24px; padding: 0; border: none; background: none; color: ${DIALOG_PURPLE}; text-decoration: underline; }`

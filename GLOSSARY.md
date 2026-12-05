@@ -269,8 +269,9 @@ Behavior: `docs/adjustable-grid-labels.md`.
   More settings.
 - **outer ring** — the cells of a grid outside its sudoku, such as an 11x11 whose regions cover the inner 9x9.
 - **pick** — the cell a solver clicks, after the **menu**'s Pick, to be the **r1c1 cell**: kept per puzzle as that cell's own row and column in the
-  grid, and forgotten by Reset. **Pick mode** is the time between Pick and the next press, or Escape, in which a crosshair and a line
-  of text show and that press only picks.
+  grid, and forgotten by Reset. **Pick mode** is the time between Pick and the next press, or Escape, in which a crosshair, a line
+  of text and a fill on the cell under the pointer show (Pick range: on the rectangle from the first cell pressed) and that press
+  only picks.
 - **r1c1 cell** — the cell whose row and column are labelled 1. Without a **pick** it is where **SudokuPad's labels** put 1: the first
   row and column of `getMinMaxRC()`.
 - **selection highlight** — Adjustable Grid Labels' band behind the row and column labels of every selected cell, or, with

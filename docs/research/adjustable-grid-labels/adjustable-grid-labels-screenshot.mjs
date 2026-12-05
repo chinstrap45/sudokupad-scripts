@@ -3,8 +3,8 @@
 //   highlight (the 2 sides choice saved for the menu slide stays on, so only the top and left bands show), and Name selected cells in the top-left corner on, so the corner of the bands reads r3c5;
 // - adjustable-grid-labels-slide-2-menu.png: the button's menu open over the 9x9, the 2 sides chip chosen so the board shows the bottom and right gone;
 //   the crop is the board's right part and the number pad, with the button and its menu, which is not the board alone;
-// - adjustable-grid-labels-slide-3-pick.png: an 11x11 whose regions cover the inner 9x9, with a ring of clue cells, after a pick of the cell two rows and
-//   two columns into the sudoku, so label 1 is on it and the numbers before it read 0, -1 and so on;
+// - adjustable-grid-labels-slide-3-pick.png: an 11x11 whose regions cover the inner 9x9, with a ring of clue cells, in pick mode with the pointer on the
+//   cell two rows and two columns into the sudoku: the cell is filled, label 1 is on it, the numbers before it read 0, -1 and so on, and pick mode's line sits on the board;
 // - adjustable-grid-labels-slide-4-dark.png: the 9x9 with Dark Page on, the numbers white on one dark frame in Dark Page's page color;
 // - adjustable-grid-labels-slide-5-letters.png: the same ring with the letters option on and a labelled range that leaves the ring's far row and column unlabelled.
 // Served from the live suite's recording (live/README.md § The recording), so it costs no request to sudokupad.app.
@@ -29,10 +29,10 @@ const RING_PUZZLE = {
 }
 
 const SIDE = 680
-// One square of SIDE pixels centred on the board, so every slide is one size though the 9x9's board is narrower.
-async function shoot (p, name) {
+// One square of SIDE pixels centred on the board, so every slide is one size though the 9x9's board is narrower; `top` moves it up to take in what is above the board.
+async function shoot (p, name, top = Infinity) {
   const box = await p.locator('#svgrenderer').boundingBox()
-  await p.screenshot({ path: slide(name), clip: { x: box.x + box.width / 2 - SIDE / 2, y: box.y + box.height / 2 - SIDE / 2, width: SIDE, height: SIDE } })
+  await p.screenshot({ path: slide(name), clip: { x: box.x + box.width / 2 - SIDE / 2, y: Math.min(top, box.y + box.height / 2 - SIDE / 2), width: SIDE, height: SIDE } })
 }
 
 // A square of SIDE pixels ending a little past the bottom-row button and at the viewport's foot: the board's right part, the number pad, the button and the
@@ -68,16 +68,18 @@ try {
   await shootMenu(p, '2-menu')
   await p.keyboard.press('Escape')
   await p.locator(MENU).waitFor({ state: 'detached' })
-  // The ring after a pick: Pick in the menu, then a press on the cell.
+  // The ring in pick mode, the pointer on the cell, then the press that picks it.
   await openPuzzle(p, RING_PUZZLE)
   await openMenu(p)
   await p.locator(`${MENU} [data-act="pick"]`).click()
   await p.locator('#adjustable-grid-labels-pick-line').waitFor({ state: 'visible' })
-  await p.mouse.click(...await gridPoint(p, [2.5, 3.5]))
+  const cell = await gridPoint(p, [2.5, 3.5])
+  await p.mouse.move(...cell)
+  await p.locator('.adjustable-grid-labels-shade').waitFor({ state: 'attached' })
+  await shoot(p, '3-pick', (await p.locator('#adjustable-grid-labels-pick-line').boundingBox()).y - 2)
+  await p.mouse.click(...cell)
   await p.locator('#adjustable-grid-labels-pick-line').waitFor({ state: 'detached' })
   await p.waitForFunction(() => document.getElementById('adjustable-grid-labels').getAttribute('data-r1c1-row') === '2')
-  await p.mouse.move(0, 0)
-  await shoot(p, '3-pick')
   // The letters option on and a range from the ring's first cell to the cell before its far row and column.
   await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
   await p.locator(`${DIALOG} [data-setting="letters"]`).check()
