@@ -136,10 +136,15 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     await hoverCell(p, 2, 9)
     await shadeIs(p, [2, 7, 5, 3])
     assert.deepEqual(await sidesNow(p), expectedFor([1, 1]))
-    // Dark Page's page color turning up redraws the labels in the middle of the range pick.
+    // The page turning light (this suite's pages have Dark Page on) redraws the labels in the middle of the range pick, and takes the dark frame off.
     await hoverCell(p, 2, 9)
-    await p.evaluate((name) => document.head.insertAdjacentHTML('beforeend', `<style id="dark-probe">body { ${name}: #000 }</style>`), DARK_PAGE_COLOR_VAR)
-    assert.equal(await settle(() => p.locator(`#${FRAME_ID}`).count(), 1), 1, 'the labels were redrawn')
+    assert.equal(await p.locator(`#${FRAME_ID}`).count(), 1, 'the dark frame is up')
+    await p.evaluate((name) => {
+      document.body.style.setProperty(name, '#fff', 'important')
+      // The labels look at the page again on a change of its elements, not of an attribute.
+      document.head.append(document.createElement('style'))
+    }, DARK_PAGE_COLOR_VAR)
+    assert.equal(await settle(() => p.locator(`#${FRAME_ID}`).count(), 0), 0, 'the labels were redrawn')
     await shadeIs(p, [2, 7, 5, 3])
     assert.deepEqual(await sidesNow(p), expectedFor([1, 1]), 'a redraw leaves the numbers on what is picked')
     await p.mouse.move(...OFF_BOARD)
