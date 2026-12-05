@@ -97,12 +97,13 @@ choose what it colors (a line under them in the dialog says which is which). You
   A press or a Save that colors or clears cells is one undo step, and Undo and Redo move on/off and the ticks back and forth with
   it. A change that only touches the digit shades makes no undo step.
 - Turning on with Cell ticked, ticking Cell while on, loading a puzzle with Cell on, and a restart with it on color the grid:
-  every cell with a digit or center marks gets its colors, not only the givens, in one undo step. A cell with no digit and no
-  center marks keeps whatever color it has. Saving changed groups in Cell or Both recolors the whole grid in one undo step.
+  every cell with a digit or center marks gets its colors, not only the givens, in one undo step (none when you load a puzzle
+  you have not played yet). A cell with no digit and no center marks keeps whatever color it has. Saving changed groups in
+  Cell or Both recolors the whole grid in one undo step.
 - Coloring a puzzle you have not played yet is not one of your moves: there is nothing to undo, no progress is saved, and the puzzle still
   opens with Start Puzzle. Your first move saves that coloring in front of itself. After a reload it is an ordinary undo step, as is the
   coloring of a puzzle played with coloring off, so an Undo can take the colors off the givens. The button then follows: Cell goes to Off,
-  Both to Digit, and Redo puts both back.
+  Both to Digit, and Redo puts both back. That is for this page only: your saved choice stays, and the next puzzle opens with it.
 - Turning off with Cell ticked, or unticking Cell while on, takes every group color of the active profile off every cell, in one
   undo step; colors in no group stay. A group color you remove by hand in Cell stays off until that cell's digit or center marks
   change, or until turning Cell on, a restart, or a reload in Cell recolors the cell.

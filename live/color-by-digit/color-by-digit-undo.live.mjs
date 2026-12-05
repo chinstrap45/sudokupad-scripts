@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { coloredCountOn, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, MENU, menuTicksOn, savedModeOn, modeTo, openEditorOn, openMenuOn, openSession, pressTo, SAVED_MODE, tickMenuOn, tools, wrongCountOn } from './color-by-digit-fixtures.mjs'
+import { r1c3DigitOn, coloredCountOn, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, MENU, menuTicksOn, savedModeOn, modeTo, openEditorOn, openMenuOn, openSession, pressTo, SAVED_MODE, tickMenuOn, tools, wrongCountOn } from './color-by-digit-fixtures.mjs'
 import { closeDialogWith } from '../settings.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { POLL_MS, settle } from '../settle.mjs'
@@ -226,7 +226,7 @@ describe('Redo after the Undos that took back a Restart', { concurrency: false }
     const { context, p } = await openSession(browser(), script)
     const undo = () => p.click('#control-undo')
     const redo = () => p.click('#control-redo')
-    const digitAt = () => p.evaluate(() => Framework.app.grid.getCell(0, 2).propGet('normal') ?? null)
+    const digitAt = () => r1c3DigitOn(p)
     try {
       await selectCell(p, 0, 2)
       await p.evaluate(() => { const a = Framework.app; a.act({ type: 'value', arg: '4' }); a.deselect() })

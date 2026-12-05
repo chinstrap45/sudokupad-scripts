@@ -2488,7 +2488,7 @@ test('strippedGivens: the givens that take a group color lost it, all of them', 
   assert.equal(strippedGivens([bare[2], bare[3]], [bare[2], bare[3]], groups), false, 'no given takes a color')
 })
 
-test('isSelectionEntry: SudokuPad\'s select, highlight and deselect entries, and no other', () => {
+test('isSelectionEntry: SudokuPad\'s select, deselect, highlight and unpause entries, and no other', () => {
   for (const entry of ['sl:r1c1/3', 'ds/1', 'ds:r1c1/1', 'hl:r2c2', 'up:5/0']) assert.equal(isSelectionEntry(entry), true, entry)
   for (const entry of ['vl:4/2', 'co:a/0', 'gs/0', 'ge/0', 'cl:3/1', 'ud/1', 'wt/9']) assert.equal(isSelectionEntry(entry), false, entry)
 })

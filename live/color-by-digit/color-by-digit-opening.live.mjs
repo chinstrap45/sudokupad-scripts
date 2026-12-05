@@ -2,7 +2,7 @@
 
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { GIVEN_COUNT, givensColoredOn, labelOn, MODE_STORAGE_KEY, openSession, pressTo, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES } from './color-by-digit-fixtures.mjs'
+import { GIVEN_COUNT, givensColoredOn, labelOn, MODE_STORAGE_KEY, openSession, pressTo, reloadSession, SAVED_MODE, savedProfiles, PLANTED_PROFILES, r1c3DigitOn, savedModeOn } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { enter, undoDepth } from '../board.mjs'
 import { flushSave } from '../all-scripts.mjs'
@@ -16,7 +16,6 @@ const browser = useBrowser()
 const CELL_ON = { ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Cell }
 const AT_IDLE = { saved: CELL_ON, mode: 'document-idle' }
 
-const digitAt = (p) => p.evaluate(() => Framework.app.grid.getCell(0, 2).propGet('normal') ?? null)
 const typeDigit = (p, digit) => enter(p, 0, 2, digit)
 const savedProgress = (p) => p.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('progress_')).length)
 const undo = (p) => p.click('#control-undo')
@@ -56,13 +55,13 @@ describe('An unplayed puzzle opened with Cell on', { concurrency: false }, () =>
   it('keeps the givens colored when the Undos go back past the first digit, and no digit is lost', () => withPage({ saved: CELL_ON }, async (p) => {
     await typeDigit(p, '4')
     await undo(p)
-    assert.equal(await settle(() => digitAt(p), null), null)
+    assert.equal(await settle(() => r1c3DigitOn(p), null), null)
     await undo(p)
     assert.equal(await givensColoredOn(p), GIVEN_COUNT)
     assert.equal(await labelOn(p), 'Cell')
     assert.equal(await undoDepth(p), 0)
     await redo(p)
-    assert.equal(await settle(() => digitAt(p), '4'), '4')
+    assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
     assert.equal(await givensColoredOn(p), GIVEN_COUNT)
   }))
 
@@ -88,19 +87,19 @@ describe('An unplayed puzzle opened with Cell on', { concurrency: false }, () =>
     await typeDigit(p, '4')
     await flushSave(p)
     await p.evaluate(() => Framework.app.restartPuzzle())
-    assert.equal(await settle(() => digitAt(p), null), null)
+    assert.equal(await settle(() => r1c3DigitOn(p), null), null)
     await undo(p)
     assert.equal(await settle(() => p.evaluate(() => Framework.app.preRestartSavedProgress === undefined && Framework.app.puzzle.undoStack.length > 0), true), true)
     await undo(p)
-    assert.equal(await settle(() => digitAt(p), '4'), '4')
+    assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
     assert.equal(await givensColoredOn(p), GIVEN_COUNT)
     await undo(p)
-    assert.equal(await settle(() => digitAt(p), null), null)
+    assert.equal(await settle(() => r1c3DigitOn(p), null), null)
     assert.equal(await labelOn(p), 'Cell')
     assert.equal(await givensColoredOn(p), GIVEN_COUNT)
   }))
 
-  it('is cleared, coloring and all, before a replay plays',() => withPage({ saved: CELL_ON }, async (p) => {
+  it('is cleared, coloring and all, before a replay plays', () => withPage({ saved: CELL_ON }, async (p) => {
     await p.evaluate(() => Framework.app.puzzle.replayPlay({ actions: [] }, { speed: -1 }))
     assert.equal(await givensColoredOn(p), 0)
   }))
@@ -123,7 +122,7 @@ describe('A played puzzle, resumed with Cell on', { concurrency: false }, () => 
 
   it('saves the opening coloring with the first move, so a reload without the script shows it', async () => {
     await reloadWith(p, [])
-    assert.equal(await settle(() => digitAt(p), '4'), '4')
+    assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
   })
 
@@ -131,34 +130,38 @@ describe('A played puzzle, resumed with Cell on', { concurrency: false }, () => 
     await reloadSession(p, script)
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
     await undo(p)
-    assert.equal(await settle(() => digitAt(p), null), null)
+    assert.equal(await settle(() => r1c3DigitOn(p), null), null)
     assert.equal(await labelOn(p), 'Cell')
     await undo(p)
     assert.equal(await settle(() => givensColoredOn(p), 0), 0)
     assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
+    assert.deepEqual(await savedModeOn(p), SAVED_MODE.Cell, 'the next puzzle still opens with Cell on')
     await redo(p)
     assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
     assert.equal(await settle(() => labelOn(p), 'Cell'), 'Cell')
     await redo(p)
-    assert.equal(await settle(() => digitAt(p), '4'), '4')
+    assert.equal(await settle(() => r1c3DigitOn(p), '4'), '4')
   })
 })
 
-describe('A puzzle played with coloring off, resumed with Cell on', { concurrency: false }, () => {
-  it('turns coloring off on the Undo that takes back the load coloring', async () => {
-    const { context, p } = await openSession(browser(), script)
-    try {
-      await typeDigit(p, '4')
-      await flushSave(p)
-      await p.evaluate(([key, value]) => window.localStorage.setItem(key, value), [MODE_STORAGE_KEY, JSON.stringify(SAVED_MODE.Cell)])
-      await reloadSession(p, script)
-      assert.equal(await settle(async () => (await givensColoredOn(p)) > 0, true), true)
-      await undo(p)
-      assert.equal(await settle(() => givensColoredOn(p), 0), 0)
-      assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-      assert.equal(await digitAt(p), '4')
-    } finally {
-      await context.close()
-    }
+for (const [on, then] of [['Cell', 'Off'], ['Both', 'Digit']]) {
+  describe(`A puzzle played with coloring off, resumed with ${on} on`, { concurrency: false }, () => {
+    it(`reads ${then} after the Undo that takes back the load coloring, and keeps ${on} saved for the next puzzle`, async () => {
+      const { context, p } = await openSession(browser(), script)
+      try {
+        await typeDigit(p, '4')
+        await flushSave(p)
+        await p.evaluate(([key, value]) => window.localStorage.setItem(key, value), [MODE_STORAGE_KEY, JSON.stringify(SAVED_MODE[on])])
+        await reloadSession(p, script)
+        assert.equal(await settle(async () => (await givensColoredOn(p)) > 0, true), true)
+        await undo(p)
+        assert.equal(await settle(() => givensColoredOn(p), 0), 0)
+        assert.equal(await settle(() => labelOn(p), then), then)
+        assert.deepEqual(await savedModeOn(p), SAVED_MODE[on])
+        assert.equal(await r1c3DigitOn(p), '4')
+      } finally {
+        await context.close()
+      }
+    })
   })
-})
+}

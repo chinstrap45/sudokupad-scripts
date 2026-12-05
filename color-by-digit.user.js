@@ -186,8 +186,8 @@
   function strippedGivens (before, after, groups) {
     const keyOfDigit = keyOfDigitMap(groups)
     const wanted = after.flatMap((cell, index) => (cell.given !== '' && keyOfDigit[cell.given] !== undefined ? [{ index, key: keyOfDigit[cell.given] }] : []))
-    const held = (cells) => wanted.filter(({ index, key }) => cells[index].colours.includes(key)).length
-    return held(before) > 0 && held(after) === 0
+    const colored = (cells) => wanted.filter(({ index, key }) => cells[index].colours.includes(key)).length
+    return colored(before) > 0 && colored(after) === 0
   }
 
   // `managedKeys` is wider than the groups' keys when a Save drops an old group whose color must come off too.
@@ -3622,9 +3622,13 @@
   }
 
   function showMode (next) {
-    mode = next
     // The default mode is written, not removed as saveRow would: with the key gone, storedMode reads the mode word or auto mode's on/off saved before it.
     savedData.setData(MODE_KEY, next)
+    showModeOnPage(next)
+  }
+
+  function showModeOnPage (next) {
+    mode = next
     redraw()
     // An open menu shows the mode in force: after a tick, and after an Undo or Redo that moved the mode.
     buttonMenu?.redraw()
@@ -3673,12 +3677,13 @@
 
   // An Undo can take back a coloring the mode history does not hold: the load's, or the opening's or a press's after a reload. The button
   // must not read Cell or Both over bare givens, so coloring goes off, and the Redo of that step, which leaves the stack longer than the Undo did, puts it back.
+  // The player picked no mode, so the saved one stays for the next puzzle.
   function followStrippedGivens (app, before) {
     if (!colorsCells(mode) || !strippedGivens(before, allCells(app).map(toPlanCell), loadGroups())) return
     const inForce = cellProfile(loadState())
     const was = mode
     modeHistory.tookBack(app.puzzle.undoStack.length + 1, coloringNoCells(was), was, { from: inForce, to: inForce })
-    showMode(coloringNoCells(was))
+    showModeOnPage(coloringNoCells(was))
   }
 
   // Coloring an unplayed puzzle is no move of the player's. Its colors become the board SudokuPad's Undo rebuilds from (a saved state at
@@ -3712,12 +3717,10 @@
     return function colorOpening () {
       const unplayed = opening.run(() => app.puzzle.replayStack.every(isSelectionEntry) && app.puzzle.redoStack.length === 0, () => false)
       if (!unplayed) return colorEnteredCells(app)
-      const logged = app.puzzle.replayStack.length
       colorEnteredCells(app)
       // SudokuPad saves a moment after an action (`throttleFunc`, utilities.js v0.616.0), so the save the coloring asked for reads the replay with it held off.
       opening.run(() => {
         const { puzzle } = app
-        if (puzzle.replayStack.length === logged) return
         puzzle.undoStack.length = 0
         puzzle.stateStack.length = 0
         puzzle.stateStack.push(puzzle.createState())

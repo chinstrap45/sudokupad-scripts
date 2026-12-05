@@ -226,6 +226,9 @@ export const coloredCountOn = (p) => p.evaluate(() => [].concat(Framework.app.pu
 export const givensColoredOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).filter((c) => c.given && (c.colours || []).length).length)
 /** @type {(p: Page) => Promise<string[][]>} */
 export const cellColorsOn = (p) => p.evaluate(() => [].concat(Framework.app.puzzle.cells).flat(Infinity).map((c) => [...(c.colours || [])]))
+// The digit in r1c3, the empty cell the suites type in.
+/** @type {(p: Page) => Promise<string | null>} */
+export const r1c3DigitOn = (p) => p.evaluate(() => Framework.app.grid.getCell(0, 2).propGet('normal') ?? null)
 /** @type {(p: Page) => Promise<any>} */
 export const savedModeOn = (p) => p.evaluate((key) => Framework.getData(key), MODE_KEY)
 
