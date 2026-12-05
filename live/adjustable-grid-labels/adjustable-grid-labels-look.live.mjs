@@ -171,8 +171,9 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     }
   })
 
-  it('a color picked in the menu applies at once and survives a reload, the dialog\'s Default color unsets it, and the menu\'s swatch shows that', async () => {
-    const page = await p.evaluate(() => window.getComputedStyle(document.querySelector('#adjustable-grid-labels text')).fill)
+  it('a color picked in the menu applies at once and survives a reload, the dialog\'s Default color puts the gray back, and the menu\'s swatch shows that', async () => {
+    const gray = 'rgb(138, 138, 138)'
+    assert.equal(await settle(() => fill(p), gray), gray)
     await openMenu(p)
     const unset = await p.locator(COLOR).inputValue()
     await p.locator(COLOR).fill('#1565c0')
@@ -185,10 +186,10 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
     assert.equal(await p.locator(`${DIALOG} [data-setting="color"]`).inputValue(), '#1565c0')
     await p.locator(`${DIALOG} [data-act="default-color"]`).click()
     await closeDialogWith(p, 'Save', DIALOG)
-    assert.equal(await settle(() => fill(p), page), page)
+    assert.equal(await settle(() => fill(p), gray), gray)
     assert.deepEqual(await savedKeys(p), [])
     await openMenu(p)
-    assert.equal(await p.locator(COLOR).inputValue(), unset, 'the swatch is back on the page text color it showed before a color was chosen')
+    assert.equal(await p.locator(COLOR).inputValue(), unset, 'the swatch is back on the gray it showed before a color was chosen')
   })
 
   it('a Save in the dialog shows in the menu when it next opens', async () => {

@@ -152,8 +152,8 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
   ringed thumb of Text Anywhere's Size and the pen tool's Thickness, with the dialog's steps, 20 to 120% by 5) taking the rest
   of the width, then its percent readout. They sit on one line and none wraps. Each control is named for a screen reader and as
   a tooltip (`aria-label` and `title`, "Size" and "Color"); the swatch's tooltip adds that the default color is set in More
-  settings. The menu has no **Default color** button and no Bold control: the dialog's Default color unsets the color, and the
-  swatch shows the page's text color again the next time the menu opens. Each step of the slider draws the labels at once and
+  settings. The menu has no **Default color** button and no Bold control: the dialog's Default color puts the default back, and the
+  swatch shows its gray (white on Dark Page's frame) again the next time the menu opens. Each step of the slider draws the labels at once and
   refits the board; the value is saved once, when the
   drag ends. The panel's guards apply: a drag works although SudokuPad cancels mouse moves, reaches nothing else on the page, and the focus goes back to
   the page when the pointer is released, so the digit keys reach the puzzle; the slider is out of the tab order, as the panel's are (a click on it still focuses it, and an arrow key then steps it and saves). A color saves when
@@ -172,7 +172,7 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 
 The entry **Adjustable Grid Labels** in the ChinStrap's Scripts section of SudokuPad's settings opens the script's dialog, the shared
 settings dialog (Copy and Paste settings, Save, Cancel, Restore defaults, the error log). It is for how the labels look and shows
-**Font size**, **Color**, **Bold**, **Frame under Dark Page**, **Band color**, **Highlight selected rows and columns**, **Highlight color**, **Name selected cells in the top-left corner** and **Letters for the labels before 1**. The size and the color are also in the menu's Look section, and both places read and write the
+**Font size**, **Color**, **Bold**, **Frame under Dark Page** (only while Dark Page is on the page), **Band color**, **Highlight selected rows and columns**, **Highlight color**, **Name selected cells in the top-left corner** and **Letters for the labels before 1**. The size and the color are also in the menu's Look section, and both places read and write the
 same saved keys. The saved settings are:
 
 | Setting | Key | Default | Values | Where |

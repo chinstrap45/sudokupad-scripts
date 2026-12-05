@@ -2457,7 +2457,8 @@
   const savedOldSize = (data) => Number.isInteger(data) && data > SIZE_RANGE.max && data <= OLD_MAX_SIZE && data % 10 === 0
   const savedInRange = (data) => Number.isInteger(data) && data >= SIZE_RANGE.min && data <= SIZE_RANGE.max && (data - SIZE_RANGE.min) % SIZE_RANGE.step === 0
   const savedSize = (data) => (savedOldSize(data) ? SIZE_RANGE.max : savedInRange(data) ? data : undefined)
-  // An unset color follows the page, which Dark Page changes (the text color, or for the highlight its band's tint): it is saved as no key, and pasted as an empty string.
+  // The empty string is a color not chosen, which follows the page that Dark Page changes: for the numbers the page's text color, for the highlight its band's tint,
+  // which is the highlight's default and so saved as no key.
   const savedColor = (data) => (data === '' ? '' : savedHex(data))
   // The numbers' default (#1519) is a third thing a color can be, gray on a light page and white on Dark Page's frame; the empty string is the page's text color,
   // the default before it, which an install from then keeps.
@@ -2465,6 +2466,8 @@
   const QUIET_GRAY = '#8a8a8a'
   /** @param {unknown} data */
   const savedLabelColor = (data) => (data === QUIET_COLOR ? QUIET_COLOR : savedColor(data))
+  // The hex a color setting names, or undefined for one that names none: the default, or the page's text color.
+  const chosenHex = (color) => savedHex(color)
   const ENVELOPE = { load: loadEnveloped, save: saveEnveloped }
   const SIDE_CHOICES = [2, 4]
   const savedSides = (data) => (SIDE_CHOICES.includes(data) ? data : undefined)
@@ -2519,6 +2522,16 @@
   const LOOK_KEY = `${KEY_PREFIX}quietDefaults`
   const EARLIER_LOOK = { sides: 4, size: 100, color: '', bold: true, band: '#e4e1d8' }
   const EARLIER_KEYS = [...tableKeys(SETTING_ROWS).flatMap((key) => [key, `${key}_unreadable`]), ...OLD_SIDE_KEYS, PICK_INDEX_KEY, RANGE_INDEX_KEY]
+  // A row with no saved value, or one that cannot be read, which the earlier version showed as its own default: its copy is set aside first (ADR 0008), and a
+  // value whose copy the browser refused stays where it is.
+  /**
+   * @param {Store} store
+   * @param {SettingsRow} row
+   */
+  function neverChosen (store, row) {
+    const { value, unreadable, slot } = loadEnveloped(store, row)
+    return value === undefined && (unreadable === undefined || slot !== undefined)
+  }
   /** @param {Store} store */
   function upgradeSaved (store) {
     const holds = (key) => store.getData(key) != null
@@ -2528,10 +2541,10 @@
     const hadOldSides = OLD_SIDE_KEYS.some(holds)
     migrateSides(store)
     if (earlier) {
-      const kept = SETTING_ROWS.filter((row) => row.name in EARLIER_LOOK && !holds(row.key) && !(hadOldSides && row.name === 'sides'))
-      kept.forEach((row) => saveRow(store, row, EARLIER_LOOK[row.name]))
-      // A write the browser refused leaves the mark off, so the next load writes what is missing.
-      if (!kept.every((row) => holds(row.key))) return
+      const rows = SETTING_ROWS.filter((row) => row.name in EARLIER_LOOK && !(hadOldSides && row.name === 'sides'))
+      rows.filter((row) => neverChosen(store, row)).forEach((row) => saveRow(store, row, EARLIER_LOOK[row.name]))
+      // A write or a copy the browser refused leaves a row with nothing to read, and the mark off, so the next load tries it again.
+      if (!rows.every((row) => loadEnveloped(store, row).value !== undefined)) return
     }
     saveEnveloped(store, LOOK_KEY, true)
   }
@@ -2605,7 +2618,7 @@
     const { size, color, bold, band } = settings
     const onDarkFrame = darkFrame(settings, darkPageOn)
     return [
-      `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${savedHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
+      `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? 'bold' : 'normal'}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || 'currentColor'}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       `#${GROUP_ID} stop { stop-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
@@ -3201,9 +3214,10 @@
   })
 
   const checkbox = (name, text, hint = '') => `<label class="${CLASS_PREFIX}option"><input type="checkbox" data-setting="${name}"><span>${text}${hint && `<small>${hint}</small>`}</span></label>`
-  // The frame is a choice about Dark Page's look, so its row is there only while Dark Page is.
+  // The frame is a choice about Dark Page's look, so its row is there only while Dark Page is: with any page color, not only a dark one, since the saved choice
+  // applies as soon as a dark one is picked.
   const dialogBody = (hasDarkPage) => sizeRow(SIZE_ID, 'Font size') + colorRow(COLOR_ID, 'color', 'Color', 'Default color') + checkbox('bold', OPTION_NAMES.bold) + (hasDarkPage ? frameRow(FRAME_SELECT_ID) : '') +
-    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the band, the strip the numbers are on.') +
+    colorRow(BAND_COLOR_ID, 'band', 'Band color', 'Default color') + checkbox('highlight', OPTION_NAMES.highlight) + colorRow(HIGHLIGHT_COLOR_ID, 'highlightColor', 'Highlight color', 'Default color', 'Band tint is a faint shade over the strip the numbers are on, the band.') +
     checkbox('nameSelected', OPTION_NAMES.nameSelected) + checkbox('letters', OPTION_NAMES.letters, 'Rows and columns before 1 read A, B instead of -1, 0. A lone 0 stays 0.')
 
   function saveAndApply (next) {
@@ -3287,10 +3301,10 @@
     }))
   }
 
-  // What a control shows for `values`; the menu's Color has no readout and no Default button. A color's input shows the color the board has, which an unset one
-  // takes from the page (the numbers) or mixes with the band under it (the highlight).
+  // What a control shows for `values`; the menu's Color has no readout and no Default button. A color's input shows the color the board has, which one with no
+  // hex of its own takes from the default or the page (the numbers) or mixes with the band under it (the highlight).
   const COLOR_SHOWN = {
-    color: (values) => ({ value: savedHex(values.color) || pageTextColor(values), readout: savedHex(values.color) || (values.color === QUIET_COLOR ? 'default' : 'page text color'), unset: values.color === DEFAULT_SETTINGS.color }),
+    color: (values) => ({ value: chosenHex(values.color) || unchosenColor(values), readout: chosenHex(values.color) || (values.color === QUIET_COLOR ? 'default' : 'page text color'), unset: values.color === DEFAULT_SETTINGS.color }),
     band: (values) => ({ value: values.band, readout: values.band, unset: values.band === DEFAULT_SETTINGS.band }),
     highlightColor: (values) => ({ value: shownHighlight(values, darkPage(), darkPageColor()), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
   }
@@ -3310,9 +3324,9 @@
   }
   const controlValue = (target) => (target.dataset.setting === 'size' ? Number(target.value) : target.type === 'checkbox' ? target.checked : target.value)
 
-  // The color input shows the numbers' color while none is chosen: what the labels compute to.
+  // The numbers' color while no hex is chosen, as the labels compute it: the default's own, else the page's text color.
   // A body color that does not parse reads as black, the browser's own default.
-  const pageTextColor = (values) => {
+  const unchosenColor = (values) => {
     const fixed = fixedNumbers(values, darkPage())
     if (fixed) return fixed
     const rgb = parseColor(window.getComputedStyle(document.body).color)

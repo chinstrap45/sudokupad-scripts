@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
-import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { collectWarnings } from '../page.mjs'
+import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { closeClean, DIALOG, expectedLabels, FILE, fontSize, LABELS, open, readLabels, plantEarlierInstall, savedKeys, sidesOf, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
@@ -193,6 +194,28 @@ describe('Adjustable Grid Labels on an install from before the quiet look', { co
     assert.deepEqual(await settle(look, quiet), quiet)
     assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES)
     assert.deepEqual(await savedKeys(p), [])
+  })
+})
+
+describe('Adjustable Grid Labels with a SudokuPad that has no setData', () => {
+  it('names it in a skip line, and the labels still draw what was saved: the upgrade, which writes, is not tried', async () => {
+    const skipped = /^adjustable-grid-labels: [\w, ]+ skipped because SudokuPad has no Framework\.setData$/
+    const warned = []
+    const { context, p, errors } = await openWith(browser(), [{ code: `Framework.setData = undefined;\n${scriptSource(FILE)}` }], {
+      expectedSkips: [skipped],
+      seed: async (page) => {
+        collectWarnings(page, warned, /^adjustable-grid-labels: /)
+        await page.addInitScript(() => window.localStorage.setItem('svencodes_AdjustableGridLabels_sides', JSON.stringify({ v: 0, data: 4 })))
+      }
+    })
+    try {
+      assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
+      assert.equal(warned.some((line) => skipped.test(line) && line.includes(': settings, ')), true, warned.join('\n'))
+      assert.equal(warned.some((line) => line.includes('saved settings')), false, warned.join('\n'))
+      assert.deepEqual(errors, [])
+    } finally {
+      await context.close()
+    }
   })
 })
 

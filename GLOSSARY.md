@@ -247,6 +247,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **corner name** — Adjustable Grid Labels' optional name of the cells the **selection highlight** marks (`r3c5`, `r3c567`, `r357c5`, else `6 cells`),
   counted from the **r1c1 cell**, in the square where the top and left bands meet. Off by default; the dialog's checkbox is **Name selected
   cells in the top-left corner**, key `AdjustableGridLabels_nameSelected`.
+- **earlier install** — a browser that held an Adjustable Grid Labels key when the **quiet look** first ran: it keeps the look it had.
 - **frame** — with Dark Page on and the **frame setting** at Dark (the default), the board's box (`#svgrenderer`) in Dark Page's page color round a light hole
   (`#adjustable-grid-labels-frame`) that is the grid out to where the bands start, the same distance out on opposite sides, holding the art drawn past it, so the dark area is one piece to the box's edge. With the frame setting at Light there is no frame: the page looks as a normal page does.
 - **frame setting** — the dialog's Frame under Dark Page choice, `Dark` (default) or `Light`, key `AdjustableGridLabels_frame`.
@@ -270,6 +271,8 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **pick** — the cell a solver clicks, after the **menu**'s Pick, to be the **r1c1 cell**: kept per puzzle as that cell's own row and column in the
   grid, and forgotten by Reset. **Pick mode** is the time between Pick and the next press, or Escape, in which a crosshair and a line
   of text show and that press only picks.
+- **quiet look** — a new install's look (#1519): **labels** on the top and the left, 60%, not bold, in the default color (the saved value `quiet`: gray
+  `#8a8a8a`, white on Dark Page's **frame**), on a **band** in the page's white.
 - **r1c1 cell** — the cell whose row and column are labelled 1. Without a **pick** it is where **SudokuPad's labels** put 1: the first
   row and column of `getMinMaxRC()`.
 - **selection highlight** — Adjustable Grid Labels' band behind the row and column labels of every selected cell, or, with

@@ -521,6 +521,21 @@ test('upgradeSaved: a setting the solver chose stands, and the old side keys sti
   assert.equal(oldSides([old('bottom', true)]).settings.sides, 4)
 })
 
+test('upgradeSaved: an unreadable value on an earlier install takes the earlier default, its copy set aside', () => {
+  const { store, settings } = upgraded({ AdjustableGridLabels_fontSize: 'big', AdjustableGridLabels_color: { v: 0, data: 'red' } })
+  assert.equal(settings.size, 100)
+  assert.equal(settings.color, '')
+  assert.equal(store.data.AdjustableGridLabels_fontSize_unreadable, 'big')
+  assert.deepEqual(store.data.AdjustableGridLabels_color_unreadable, { v: 0, data: 'red' })
+})
+
+test('upgradeSaved: an unreadable value whose copy the browser refused stays where it is', () => {
+  const store = fakeStore({ AdjustableGridLabels_fontSize: 'big' })
+  quietly(() => upgradeSaved({ ...store, setData: (key, value) => { if (!key.endsWith('_unreadable')) store.setData(key, value) } }))
+  assert.equal(store.data.AdjustableGridLabels_fontSize, 'big')
+  assert.equal(store.getData(LOOK_KEY), null)
+})
+
 test('upgradeSaved: it runs once, so a new install that saves a setting keeps the new look', () => {
   const { store } = upgraded({})
   saveSettings(store, { ...DEFAULT_SETTINGS, show: false })
