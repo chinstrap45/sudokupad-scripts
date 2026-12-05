@@ -29,7 +29,7 @@ const kindsDrawn = (seed, count) => (kind) => {
 // What each script takes is its own reader's say: how many settings its `pastedSettings` takes from `text`, through the upgrade its Paste passes. A refused text is one it takes none from.
 const taken = (script, text) => {
   try { return Object.keys(script.pastedSettings(text, script.READERS, script.withUpgradedMode ?? script.withNewKeys).values).length } catch (error) {
-    if (!/^the clipboard text is not/.test(error.message)) throw error
+    if (!/^that is not a copy of these settings/.test(error.message)) throw error
     return 0
   }
 }
@@ -861,7 +861,7 @@ describe('focusing the actions on a script (#724)', () => {
         try {
           assert.notEqual(UI_TWEAKS.pastedSettings(text, UI_TWEAKS.READERS).values.UiTweaks_tab, false, text)
         } catch (error) {
-          if (!/^the clipboard text is not/.test(error.message)) throw error
+          if (!/^that is not a copy of these settings/.test(error.message)) throw error
         }
       }
     })

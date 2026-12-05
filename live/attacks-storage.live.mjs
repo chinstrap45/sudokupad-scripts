@@ -95,7 +95,7 @@ describe('attacks on storage', { concurrency: false }, () => {
       assert.equal(await p.evaluate(() => ({}).polluted), undefined, `${script.file}: a pasted __proto__ pollutes nothing`)
       assert.deepEqual(await owned(), savedBefore, `${script.file}: malformed text saved nothing`)
 
-      assert.equal(await timed('x'.repeat(MEGABYTE)), 'Could not paste: the clipboard text is not JSON', `${script.file}: a megabyte of text is refused`)
+      assert.equal(await timed('x'.repeat(MEGABYTE)), 'Could not paste: that is not a copy of these settings. Copy them again in the other browser.', `${script.file}: a megabyte of text is refused`)
       assert.equal(await timed(JSON.stringify({ [script.badKey]: 'x'.repeat(MEGABYTE) })), 'Pasted 0 settings; skipped 1 that did not check out.', `${script.file}: a megabyte value is skipped`)
       assert.deepEqual(await owned(), savedBefore, `${script.file}: a megabyte saved nothing`)
 

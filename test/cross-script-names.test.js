@@ -2,6 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { scriptFiles, scriptSource } = require('../script-registry.js')
 const darkPage = require('../dark-page.user.js')
 const penToolExtras = require('../pen-tool-extras.user.js')
 const textAnywhere = require('../text-anywhere.user.js')
@@ -9,6 +10,17 @@ const autoRulesResizer = require('../auto-rules-resizer.user.js')
 const adjustableGridLabels = require('../adjustable-grid-labels.user.js')
 
 // Each side names the class, id or variable itself; a rename on either side alone turns one of these red.
+
+test('a pasted copy of any script\'s settings is named for that script by the shared dialog', () => {
+  const readers = { Other_key: (data) => data }
+  for (const file of scriptFiles()) {
+    const script = require(`../${file}`)
+    const name = /^\/\/ @name +(.+)$/m.exec(scriptSource(file))[1].replace('SudokuPad ', '').trim()
+    for (const key of Object.keys(script.READERS)) {
+      assert.equal(darkPage.pastedSettings(JSON.stringify({ [key]: 1 }), readers).from, name, `${file}: ${key}`)
+    }
+  }
+})
 
 const darkCss = darkPage.buildCss(darkPage.DEFAULT_COLOR)
 
