@@ -279,11 +279,11 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
   again with their last step given 40 ms, and the shortest that still fails names the step (one page more for each step it looks back).
   `--config busy-start` (#726) gives some lists a start of up to 30 steps (digits, marks, colors, pen lines, notes, saved settings), printed `(start) ...` ahead of the actions and dropped by a
   shrink that does not need it. Its steps are actions of the list (the kinds whose `KINDS` entry in `actions.mjs` declares `start`): what they put in SudokuPad's state (digits, marks, colors, pen lines) rides the
-  undo stack, and the rest (notes, settings, Dark Page) is what `undo-to-start` leaves out, so the rules hold unchanged and `undo-to-start` still compares with an empty board, not with the start. `--config` names one of `live/fuzz/configs.mjs`; a path replays
+  undo stack, and the rest (notes, settings, Dark Page) is what `undo-to-start` leaves out, so the rules hold unchanged and `undo-to-start` still compares with the board as SudokuPad opened it, not with the start. `--config` names one of `live/fuzz/configs.mjs`; a path replays
   only under the configuration it was found with, and the replay command names it.
 - **The rules** (`rules.mjs`, #594) say what "working" means for each script, as pure functions over a snapshot of the page (`page-state.mjs` reads it) checked after
   every action, and once more after the last. They are: after undoing back to the start (an empty undo stack, which a new action `undo back to the start`
-  reaches) SudokuPad's state holds nothing; Pen Tool Extras: every pen entry in the state is drawn and nothing else is; Text Anywhere: the saved notes are the
+  reaches) SudokuPad's state holds nothing but the colors Color by Digit gave an unplayed puzzle's givens; Pen Tool Extras: every pen entry in the state is drawn and nothing else is; Text Anywhere: the saved notes are the
   drawn ones, and a reload keeps them; Color by Digit: in Cell or Both mode a cell whose digit just changed (every cell when the mode just changed, except after an Undo or Redo, which brings back the board as the player left it, #1143) has its
   group's color; Dark Page: the page color stays dark; Auto Rules Resizer: the rules fit their pane, unless the text is already at 70% of SudokuPad's font; UI
   Tweaks: Tab never turns the number pad to letters; Text Anywhere (`note-box-color`, #713): every note with a box is filled with the box color the script has saved (`boxFill` of the stored value and the note's own color, resolved by the page). Each fuzz page therefore has the letter tool on, and a puzzle with rules text shows it (the long text on most puzzles). A broken rule fails the run like a
@@ -302,7 +302,8 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
     stack depth and the letter pad, which a reload does not promise to keep, and the rules pane. It found #681: SudokuPad alone brings a stroke back in color 1
     after a reload within about half a second of the stroke (`docs/research/pen-reload-color.md`), so the rule leaves the pen colors out when a stroke was drawn or erased since the last
     reload (a key press between the two does not matter, #743) and every stroke after it is color 1, and so does `undo-redo-restores` after reload, undo, redo.
-  - `undo-to-start` also checks that no pen stroke is drawn and no cell is colored. Text Anywhere's notes ride no undo step, so they stay.
+  - `undo-to-start` also checks that no pen stroke is drawn and no cell is colored, but for a given colored in Cell or Both, which is Color by Digit's
+    coloring of an unplayed puzzle (#1496). Text Anywhere's notes ride no undo step, so they stay.
 - **A failure** is shrunk (for 10 minutes at most) and printed with the seed, the shortest list that still fails as numbered steps, the one command that
   replays it (`npm run test:fuzz -- --seed <n> --path <path>`, which runs that one list and does not shrink) and the newest records of the shared error log
   (kept in the page's `localStorage` by the scripts' guard), or a line saying the log could not be read. The exit is 1.

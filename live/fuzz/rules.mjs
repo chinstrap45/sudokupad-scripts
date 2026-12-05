@@ -71,6 +71,8 @@ const comparable = (page, openNote) => {
 const hasOpenNote = (page) => without(page.notesSeen, page.notesDrawn).length > 0
 
 const colorsCells = (mode) => mode === 'Cell' || mode === 'Both'
+// A cell's serialized state that holds colors alone, its fourth field.
+const OPENING_CELL = /^\/\/\/[^/]+$/
 
 const viewDifferences = (was, now) => Object.keys(was).filter((field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]))
   .map((field) => `${field} was ${JSON.stringify(was[field])} and is now ${JSON.stringify(now[field])}`)
@@ -120,15 +122,17 @@ export function rulesPaneFits (pane) {
 export const RULES = [
   {
     name: 'undo-to-start',
-    // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Not the first snapshot of the list: Color by
-    // Digit's coloring of the board when the page opens is an undo step of its own, so undoing back to the start undoes it too. Pen strokes and cell colors ride the undo
-    // stack, so what is drawn goes too; Text Anywhere's notes do not, and stay.
+    // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo
+    // stack, so what is drawn goes too; Text Anywhere's notes do not, and stay. One exception: Color by Digit's coloring of an unplayed puzzle is the board Undo
+    // rebuilds from, so in Cell and Both a given may hold colors and nothing else.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []
+      const { mode, cells } = now.page.colorByDigit
+      const opening = (i) => colorsCells(mode) && cells[i]?.given && OPENING_CELL.test(now.page.cells[i])
       return [
-        ...now.page.cells.flatMap((cell, i) => (cell === '' ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
+        ...now.page.cells.flatMap((cell, i) => (cell === '' || opening(i) ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
         ...now.page.penDrawn.map((stroke) => `the undo stack is empty but a pen stroke is still drawn: ${stroke}`),
-        ...now.page.colorByDigit.cells.flatMap(({ colours }, i) => (colours.length === 0 ? [] : [`the undo stack is empty but cell ${i} is still colored ${colours.join(',')}`]))
+        ...cells.flatMap(({ colours }, i) => (colours.length === 0 || opening(i) ? [] : [`the undo stack is empty but cell ${i} is still colored ${colours.join(',')}`]))
       ]
     }
   },
