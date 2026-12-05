@@ -517,8 +517,9 @@ test(`${DETAILS} never mentions the middle button`, () => {
 
 const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'pages.yml'), 'utf8')
 
-test('the Pages workflow publishes only site/', () => {
-  assert.match(workflow, /uses:\s*actions\/upload-pages-artifact@\S+\s+with:\s+path:\s*['"]?site\/?['"]?\s*$/m)
+test("the Pages workflow publishes only the site builder's folder (#1531)", () => {
+  assert.match(workflow, /run: node dev\/build-site\.js prod dev _site$/m)
+  assert.match(workflow, /uses:\s*actions\/upload-pages-artifact@\S+\s+with:\s+path:\s*_site\s*$/m)
 })
 
 test('the Pages workflow uploads in a build job and deploys in a second job that needs it (#1202)', () => {

@@ -26,7 +26,7 @@ Before "PR up" the worker runs the live files the change touches, once (`AGENTS.
 npm run test:live:changed -- [--changed <ref>] [--list]
 ```
 
-`live/changed.mjs` (tested in `npm test`) takes the paths the branch changed against `<ref>` (default `origin/main`; committed, edited and untracked) and selects, for each:
+`live/changed.mjs` (tested in `npm test`) takes the paths the branch changed against `<ref>` (default `origin/dev`, where work lands, or `origin/main` in a clone with no `origin/dev`; committed, edited and untracked) and selects, for each:
 
 - a `*.live.mjs`: itself;
 - a root `*.user.js`: `live/<script name>/*.live.mjs`, and for a SudokuPad script every top-level `live/*.live.mjs`, since most of them load every script;
@@ -49,7 +49,7 @@ npm run test:live:changed -- [--changed <ref>] [--list]
   watch, not at the merge (Chris, 2026-11-28).
 
 Docs, `test/`, `.github/`, `lib/` and `sync-lib.js` (a script their change reaches changes in the same diff), `hooks/`,
-`perf-baseline.json`, `site-pages.js` and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their tests run in `npm test`.
+`perf-baseline.json`, `site-pages.js`, `landing-ref.js` and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their tests run in `npm test`.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.
@@ -179,7 +179,7 @@ and the rest of `live/attacks-*.live.mjs` are #628's: every SudokuPad script on 
 (`live/all-scripts.mjs`), each test named for its attack number, checking the crash signals (a skip line, a page error, a console
 error, the notice bar) and what a player expects to see. The ones for one script's own gestures are in `live/<script name>/`.
 
-- A test that finds a bug on main is marked `{ todo: '#<bug>' }` with a filed `bug` ticket, so the suite stays green; the fix
+- A test that finds a bug on `dev` is marked `{ todo: '#<bug>' }` with a filed `bug` ticket, so the suite stays green; the fix
   PR removes the mark.
 - Headless Chromium has no zoom keys, so attack 54 sets the page's CSS size and pixel ratio, which is what zoom changes.
 - Attack 56 makes every key the scripts save under throw and leaves SudokuPad's own keys alone: SudokuPad's own saves throw
@@ -403,18 +403,18 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
 It runs on a `pull_request` whose paths are a SudokuPad script's `*.user.js` (not `draw-tool.user.js`), `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `script-registry.js`, `sync-lib.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
 A change under `live/fuzz/` also runs `npm run test:fuzz:smoke` after the fuzz (the `harness` step reads the diff against the base), since the harness's own unit tests run on a fake page and the smoke is its test on the real one. A change under `live/fuzz/` alone fuzzes with no `--focus`, as a change to `lib/` does.
 
-- **It is advisory** (#1030). Main has no branch protection, so it is no required check: a red run is read, not waited on, and a merge does not wait for the 5 minutes. Three of the pull requests merged before this ruling were merged red.
+- **It is advisory** (#1030). `dev` has no branch protection, so it is no required check: a red run is read, not waited on, and a merge does not wait for the 5 minutes. Three of the pull requests merged before this ruling were merged red.
 - **`--focus` is set from the diff**: each script the pull request changes against its base is a `--focus`, read from the diff, so a new script needs no edit there beyond `paths:`. A change to `lib/` alone has none, so the actions are as
   they are in the nightly.
 - **A red run leaves one comment on the pull request** with the seed, the failure, the shrunk steps and the replay command (`pr-verdict.mjs`, tested in `npm test`). A later push edits that comment, found by its first line, `<!-- fuzz-pr -->`, so there is never a second, and a later green run edits a red one to say it passed. A pull request from a fork gets no comment (its token cannot). The job summary has the full output too. It files no issue.
 - **A run with no verdict is red** (#1030): a fuzz that crashed before fuzzing, or ran zero action lists (which exits 0 on its own), fails the `verdict` step and leaves the same comment, saying it reached no verdict, with the end of its output.
 - **It runs neither the Tampermonkey test nor the live suite.** A push to the pull request cancels the run on the old head.
 - **SudokuPad is recorded fresh on every run, here and in the nightly fuzz** (#1114). A runner starts with no recording (`live/cache.mjs` records one when none exists, § The recording), and neither fuzz workflow keeps it between runs (no Actions cache, no artifact). The watch sets `LIVE_REFRESH=1` and so records fresh too, so all three read whatever sudokupad.app serves that minute. Restoring one recording across runs would mean a cache keyed on SudokuPad's version, which the watch deliberately avoids (`?v=` may not move when its assets do). So **a SudokuPad change can fail a pull request's fuzz** with no change of the pull request's own; a run that fails on an untouched script, or fails the same way on another pull request in the same hours, points at SudokuPad.
-- **A failure may not be the pull request's.** The fuzz is random, and a bug already on `main` can fail the check; check whether the nightly has filed the same failure, or replay it on `main` (the replay command with `git checkout main` first).
+- **A failure may not be the pull request's.** The fuzz is random, and a bug already on `dev` can fail the check; check whether the nightly has filed the same failure, or replay it on `dev` (the replay command with `git checkout dev` first).
 
 ## The daily watch
 
-`npm run watch:live` (`live/watch.mjs`) runs the full live suite every night (#1026), so a SudokuPad update that breaks a script, and a merge that ran only the files its change touched, show up as a bug and not when someone installs it. Its header comment is the full rule.
+`npm run watch:live` (`live/watch.mjs`) runs the full live suite every night (#1026) on `dev`, where work lands (`watch.yml` checks that branch out, #1531), so a SudokuPad update that breaks a script, and a merge that ran only the files its change touched, show up as a bug and not when someone installs it. Its header comment is the full rule.
 SudokuPad is recorded again for every run (`LIVE_REFRESH=1`), since `?v=` may not move when its assets do, and nothing is kept between nights.
 A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser lookup alike, so `suiteEnv` pins `PLAYWRIGHT_BROWSERS_PATH` to `~/.cache/ms-playwright` for the suite (on Linux, unless it or npm's `playwright_browsers_path` is already set, which is how to point the watch at browsers installed under a moved `XDG_CACHE_HOME`).
 
@@ -461,7 +461,7 @@ runner's numbers read against it differ for that reason alone. A baseline is mov
 does: run `node live/time.mjs` and copy the result in. `live/time.test.mjs` fails when the file and the script's `METRICS`
 disagree.
 
-The nightly watch runs it as its own step (`.github/workflows/watch.yml`) and prints the JSON in the log and the run's summary.
+The nightly watch runs it as its own step (`.github/workflows/watch.yml`), on `dev` like the rest of the watch, and prints the JSON in the log and the run's summary.
 It is no gate and files no issue, but a run that fails (a page error, a board that is not full) turns the step red. The PR seam
 never runs it: it needs a live page and a quiet box.
 

@@ -1,11 +1,10 @@
 name: Pages
 
+# One Pages site from two branches (#1531): main is prod, at the root, and dev is under /dev/. build-site.js writes both from the two checkouts.
+# Every push to either one deploys, whatever the path: a dev copy is made from the root *.user.js. The github-pages environment must allow both branches.
 on:
   push:
-    branches: [main]
-    paths:
-      - 'site/**'
-      - '.github/workflows/pages.yml'
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -23,10 +22,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main
+          path: prod
+      - uses: actions/checkout@v6
+        with:
+          ref: dev
+          path: dev
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: dev/.nvmrc
+      - run: node dev/build-site.js prod dev _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: _site
 
   deploy:
     needs: build

@@ -1,6 +1,6 @@
 // `npm run test:live:changed` (#1026): runs the live files a change touches, not the whole suite, which the nightly watch (`live/watch.mjs`) runs on GitHub.
 //   node live/changed.mjs [--changed <ref>] [--list]
-// `--changed <ref>` (default origin/main) is the base: the paths the branch committed since it, plus what is edited or untracked. `--list` prints the
+// `--changed <ref>` (default origin/dev, where work lands; `landing-ref.js`) is the base: the paths the branch committed since it, plus what is edited or untracked. `--list` prints the
 // selected files, one per line, and runs nothing. Otherwise it first waits for the 1-minute load to fall under 8, up to 15 minutes (`live/load-wait.mjs`, #1332), then runs them with `npm run test:live:files`, so they get the time limit and the width cap.
 // What a path selects, and which paths widen the run to every live file: `live/README.md` § The live gate. The last line says `(narrowed: ...)` or
 // `(widened: <path> ...)` (on stderr under `--list`); an empty selection says "no live file touched".
@@ -10,6 +10,7 @@ import { posix } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { createRequire } from 'node:module'
+import { landingRef } from '../landing-ref.js'
 import { busyNote, loadNote, waitForLoad } from './load-wait.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -20,7 +21,7 @@ const RUNNER_CHECK = 'live/startup.live.mjs'
 // The tables of every script, loaded by nearly every suite: a change to one selects the top-level live files, which load every script through it, and no folder of its
 // own (#1276). A row changes in the same diff as its script, whose own change selects the script's folder.
 const SCRIPT_TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
-const NO_LIVE_EFFECT = [/^(docs|test|pictures|hooks|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|\.gitignore|sync-lib\.js|sync-slides\.js|tag-pictures\.js|site-pages\.js|perf-baseline\.json)$/]
+const NO_LIVE_EFFECT = [/^(docs|test|pictures|hooks|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|\.gitignore|sync-lib\.js|sync-slides\.js|tag-pictures\.js|site-pages\.js|landing-ref\.js|perf-baseline\.json)$/]
 const sorted = (files) => [...new Set(files)].sort()
 
 // Every relative path written as a string, and every bare `*.user.js` name (a suite that injects another script loads it from the repo root by that name).
@@ -194,7 +195,7 @@ export async function runLiveFiles (files, {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { values } = parseArgs({ options: { changed: { type: 'string', default: 'origin/main' }, list: { type: 'boolean' } } })
+  const { values } = parseArgs({ options: { changed: { type: 'string', default: landingRef(ROOT) }, list: { type: 'boolean' } } })
   const { files, widenedBy, total } = plan({ changed: changedPaths(values.changed) })
   const note = widenedBy === null ? `(narrowed: ${files.length} of ${total} live files)` : `(widened: ${widenedBy} is not a path it can place, so every live file)`
   if (values.list) {
