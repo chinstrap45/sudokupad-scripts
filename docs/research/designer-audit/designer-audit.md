@@ -27,13 +27,13 @@
 > | 2.2 Dark Page leaves menus and dialogs white | none: Chris ruled no (2026-12-05) |
 > | 2.3 Picking a cell shows nothing on the board | #1515 |
 > | 2.7 Two pixel limits, refused far from the box | #1513 for where the refusal shows; the boxes stay (Chris, 2026-12-05) |
-> | 2.8 Dark Page's dialog shows its color three times | none: Chris's to rule |
+> | 2.8 Dark Page's dialog shows its color three times | #1528: six clearly different swatches (Chris, 2026-12-05) |
 > | 3.1 The homepage's first pictures are weak | #1516 |
-> | 3.4 The label dialog's nine questions, some untrue | #1511 for the untrue swatch and the Dark Page row; the three looks are Chris's to rule |
-> | 3.5 Zoomed in, the labels slide out of sight | none: Chris's to rule (pinned labels, for SudokuPad's experimental zoom only) |
-> | 3.6 UI Tweaks explains options that do nothing here | none: Chris's to rule (drops settings, after #1483 added one) |
+> | 3.4 The label dialog's nine questions, some untrue | #1511 for the untrue swatch and the Dark Page row; Chris ruled no to the three looks (2026-12-05) |
+> | 3.5 Zoomed in, the labels slide out of sight | none: Chris ruled no (2026-12-05) |
+> | 3.6 UI Tweaks explains options that do nothing here | none: Chris ruled no (2026-12-05) |
 > | 3.7 The font buttons are tiny "f+" and "f-" | #1514, still shown on hover only (#239) |
-> | 3.8 Settings move one dialog at a time; a bad paste says "not JSON" | #1512 for the message; one Copy and Paste for all scripts is Chris's to rule |
+> | 3.8 Settings move one dialog at a time; a bad paste says "not JSON" | #1512 for the message; Chris ruled no to one Copy and Paste for all scripts (2026-12-05) |
 > | 3.9 Details-page cards are long paragraphs | #1517 |
 
 29 findings in three rounds (10 in round 1, 10 in round 2, 9 in round 3). Every one is an opinion about something observed in the running product. The commit audited is dbb0115.
