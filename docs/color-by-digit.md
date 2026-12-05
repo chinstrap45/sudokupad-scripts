@@ -89,6 +89,9 @@ choose what it colors (a line under them in the dialog says which is which). You
   above the pulldowns; the last ticked of Cell and Digit refuses to untick, so on always colors something. Save applies a
   changed mode as a press would, and a Save that ticks or unticks Cell while on colors or clears the grid the same way. Ticks
   changed while off change nothing on the board until you turn coloring on. Restore defaults puts the default mode, off with Cell ticked, in the draft.
+- **A grayed button**: the button runs what the ticks ask for, cell coloring for Cell and digit colors for Digit. When every
+  ticked one is off because SudokuPad changed, it is grayed and says so ([What every script shares](shared.md)), and a press
+  changes nothing. The profile menu still opens, and ticking the other brings the button back.
 - **Saved**, the mode is `ColorByDigit_ticks`, `{ on, cell, digit }`. A fresh install starts off with Cell ticked, so
   installing the script changes nothing on the board until the first press of its button. An install with saved profiles or groups
   and no saved mode stays on with Cell, and the first save of the profiles saves the mode in force beside them. An update

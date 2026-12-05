@@ -22,7 +22,7 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **mutant** — an edit of a script's text made mechanically on its syntax tree, in memory and never in the `*.user.js`, for
   `npm run fuzz:mutants` to catch.
 - **notice bar** — the guard's purple bar at the bottom of the page that names the **features** SudokuPad's changes turned off,
-  with a Report link.
+  with a Check for an update link and a Report link.
 - **Paste settings** — a settings dialog's paste button, which saves the pasted keys at once and puts them into the **draft**.
   Copy settings is its twin and copies the saved settings only.
 - **plant** — a bug put into a script on purpose, for the fuzz to find (`--plant <id>` of `npm run test:fuzz`). In a suite, to

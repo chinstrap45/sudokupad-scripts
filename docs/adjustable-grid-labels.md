@@ -132,6 +132,8 @@ In the dialog, a line of small text under Frame under Dark Page, Highlight color
 One button in SudokuPad's bottom row (`#control-adjustablegridlabels`, added with `Framework.addControlButton` and `app.refreshControls`,
 as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`):
 
+- While the `labels` feature is off the button is grayed, not lit, and says so ([What every script shares](shared.md)); a press
+  changes nothing, and the menu still opens, its Pick, Pick range and Resets disabled.
 - A **click on its body** turns the labels on and off: the saved Show labels. The button is lit (`adjustable-grid-labels-on`,
   `aria-pressed`) while they show. SudokuPad runs a bottom-row button's handler on press, so a press on the body never reaches it: the
   release of a short press acts (a hold that opened the menu does not).
