@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.89
+// @version      0.7.90
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.89'
+  const VERSION = '0.7.90'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -718,20 +718,38 @@
     /** @type {HTMLElement} */ (dialog.querySelector(ERROR_LOG_SELECTOR)).hidden = empty
   }
 
+  const NOT_A_COPY = 'that is not a copy of these settings. Copy them again in the other browser.'
+  // The start of every saved key a script's Copy writes, or wrote in an older version, to the script's name.
+  const COPY_OWNERS = {
+    AdjustableGridLabels_: 'Adjustable Grid Labels',
+    AutoRulesResizer_: 'Auto Rules Resizer',
+    ColorByDigit_: 'Color by Digit',
+    DarkPage_: 'Dark Page',
+    PenColor_: 'Pen Tool Extras',
+    EdgeMarks_: 'Pen Tool Extras',
+    TextAnywhere_: 'Text Anywhere',
+    DrawTool_: 'Text Anywhere',
+    UiTweaks_: 'UI Tweaks'
+  }
+  /** @param {string} key */
+  const keyStart = (key) => key.slice(0, key.indexOf('_') + 1)
+
   // A reader returns the value to save, or undefined to refuse it. `upgrade` rewrites the parsed object first, for text copied by an older version.
+  // `from` names the other script a copy came from, when it holds none of the keys read.
   /**
    * @param {string} text
    * @param {Record<string, Reader>} readers
    * @param {(data: any) => any} [upgrade]
+   * @returns {{ values: Record<string, any>, skipped: number, from?: string }}
    */
   function pastedSettings (text, readers, upgrade = (data) => data) {
     let data
     try {
       data = JSON.parse(text)
     } catch (error) {
-      throw new Error('the clipboard text is not JSON', { cause: error })
+      throw new Error(NOT_A_COPY, { cause: error })
     }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the clipboard text is not a settings object')
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(NOT_A_COPY)
     data = upgrade(data)
     const values = {}
     let skipped = 0
@@ -741,14 +759,20 @@
       if (value === undefined) skipped++
       else values[key] = value
     }
-    return { values, skipped }
+    const own = new Set(Object.keys(readers).map(keyStart))
+    const starts = Object.keys(data).map(keyStart)
+    if (Object.keys(values).length > 0 || skipped > 0 || starts.some((start) => own.has(start))) return { values, skipped }
+    const other = starts.find((start) => Object.hasOwn(COPY_OWNERS, start))
+    return other ? { values, skipped, from: COPY_OWNERS[other] } : { values, skipped }
   }
 
   /**
    * @param {number} applied
    * @param {number} skipped
+   * @param {string} [from]
    */
-  function pasteReport (applied, skipped) {
+  function pasteReport (applied, skipped, from) {
+    if (from) return `Nothing to paste: that is a copy of ${from}'s settings. Paste it in ${from}'s settings.`
     if (applied === 0 && skipped === 0) return 'Nothing to paste: the text holds none of this script\'s settings.'
     return `Pasted ${applied} setting${applied === 1 ? '' : 's'}${skipped ? `; skipped ${skipped} that did not check out` : ''}.`
   }
@@ -771,9 +795,9 @@
       'paste-settings': {
         verb: 'paste',
         run: async () => {
-          const { values, skipped } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade)
+          const { values, skipped, from } = pastedSettings(await win.navigator.clipboard.readText(), readers, upgrade)
           if (Object.keys(values).length > 0) feature.runInDialog(() => writeOrRestore(snapshot, () => apply(values)))
-          say(pasteReport(Object.keys(values).length, skipped))
+          say(pasteReport(Object.keys(values).length, skipped, from))
         }
       },
       'copy-error-log': {

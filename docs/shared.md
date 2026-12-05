@@ -29,7 +29,8 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   Color by Digit alone asks, before it removes profiles you made: a profile holds a name and its groups, more than a color picked again.
 - **Copy settings** carries the saved settings only. **Paste settings** saves the pasted keys at once and puts only those into the
   dialog's draft, so an unsaved edit of any setting the pasted text lacks stays there for Save or Cancel. Color by Digit's paste
-  rule for profiles and mode is on its page.
+  rule for profiles and mode is on its page. Text that is no copy of settings, a copy cut off part way included, is refused as
+  "not a copy of these settings", and a copy of another script's settings is answered with that script's name.
 - **A failed Save, Copy or Paste**: any throw in a dialog's Save, Copy or Paste, whether a write or the script's own step, leaves
   its feature on. The dialog stays open and its status line names the failure, after a Save or Paste has put every key back.
 - **The off line**: every dialog names its script's features that are off in one line under its title, "Off because SudokuPad
