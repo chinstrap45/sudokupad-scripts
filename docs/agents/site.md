@@ -13,7 +13,8 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
 - **Only host**: GitHub Pages is the site's only host (Chris, 2026-12-02).
 - **The site builder** (#1530): `node build-site.js <prod checkout> <dev checkout> <out folder>` writes the two-site folder (spec #1529): prod's
   `site/` at the root, and under `/dev/` dev's `site/`, marked noindex, its pictures from `dev` and its install links naming a dev copy of every
-  published script. A dev copy has " (dev)" on its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID`, `@namespace` and
+  published script. The dev homepage has no warning box and has one sentence under its title instead (`DEV_NOTE` in `build-site.js`); the
+  builder stops at a dev homepage with no box or no title. A dev copy has " (dev)" on its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID`, `@namespace` and
   `@version` stay, so both copies share saved settings (Chris, 2026-12-05). The builder stops at a script lacking a line to rewrite, and refuses an out
   folder that holds files.
 - **A script not in prod yet** (#1348): its entry sits on `site/index.html` like any other, and `DEV_SCRIPTS` (`script-registry.js`) lists it: the builder
