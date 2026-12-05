@@ -64,6 +64,7 @@ body.details { max-width: 62rem; margin: 2rem auto; padding: 1.5rem 2rem; backgr
 /* The bar adds nothing to the slideshow's width, so the caption and pager sit under the frame at its width. */
 .details .slide-bar { contain: inline-size; }
 .details .lede { font-size: 1.1rem; }
+.dev-note { margin-bottom: .5rem; }
 .details .actions { margin: .75rem 0 1.5rem; }
 .details h2 { font-size: 1.35rem; margin: 2.25rem 0 .75rem; padding-top: 1.25rem; border-top: 1px solid var(--frame-edge); }
 .details .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem 2rem; margin: 0; padding: 0; list-style: none; }

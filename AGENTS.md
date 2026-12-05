@@ -4,8 +4,9 @@ Standalone Tampermonkey userscripts for SudokuPad, written to be shared, and two
 script is one `*.user.js` file with no build step for users. Shared code lives in `lib/<name>.js` and `node sync-lib.js` copies it into each
 script between `// <lib:name>` and `// </lib:name>` markers, so an installed script is still one file.
 
-- **Prod and dev** (#1529): work lands on `dev`, the default branch: every PR, spec branch and auto-shipped doc. `main` is prod, which
-  every installed copy and the homepage read, and moves only on a promotion, on Chris's word: read `docs/agents/promotion.md`.
+- **Prod and dev** (#1529): work lands on `dev`, the default branch: every PR, spec branch and auto-shipped doc. `main` is prod,
+  which every installed copy and the homepage read, and moves only on a promotion, on Chris's word: read
+  `docs/agents/promotion.md`.
   **Prod branch**: `main`
 - **Site and hosting**: before you change `site/`, a picture, a slideshow or the hosting: read `docs/agents/site.md`. `site/` is
   the static homepage and one details page per script that has one.
@@ -20,17 +21,25 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
 - **Module formats**: CommonJS at the root, in `lib/` and in `test/` (`require`, `.js`); ES modules in `live/` (`import`, `.mjs`), and a `test/` file that reads `live/` as one (`.mjs`).
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
 - **The PR fuzz** (`.github/workflows/fuzz-pr.yml`) is advisory, not a required check: read a red one, do not wait on it to merge; it comments the seed on the PR (`live/README.md` § The pull-request fuzz).
-- **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push that updates the `dev` branch runs `npm test` and `npm run lint` first and is
-  refused on a red one, or when the pushed commit is not the checked-out HEAD or tracked files differ from it. Other pushes, a promotion's push to `main` included, pass through, and no live test
-  runs (Chris, 2026-12-01). `sh hooks/install.sh` writes `.git/hooks/pre-push.foreign`, which the commit-identity guard's `pre-push` calls; it runs the pushing
-  checkout's tracked gate, so a gate change needs no reinstall, and a checkout whose branch lacks the gate file has every push refused until `dev` is merged into it. `test/pre-push-main-gate.test.js` covers both.
-- **The daily watch**: `.github/workflows/watch.yml` runs `npm run watch:live`, the full live suite, on `dev` every night at 06:17 UTC on GitHub Actions (and by hand through
-  `workflow_dispatch`); `live/README.md` § The daily watch has the rule.
-- **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics) against the recorded SudokuPad; the nightly watch runs it on `dev`, never the PR seam. Before you change a step or its baseline: read `live/README.md` § The timing script.
-- **Logic Masters Puzzle Preview** (`logic-masters-puzzle-preview.user.js`) and **Logic Masters List Tools** (`logic-masters-list-tools.user.js`): run on logic-masters.de, not SudokuPad. Puzzle Preview's first version is juggler's, published here with their permission
-  (Chris, 2026-11-21). `OTHER_SITE_SCRIPTS` in `script-registry.js` keeps them out of every loop over SudokuPad's scripts (`scriptFiles()`), while the homepage (only the dev site's for a `DEV_SCRIPTS` script, #1348) and version checks still
-  cover them (`publishedScriptFiles()`). No test, check or screenshot requests logic-masters.de, which answered a few requests with a 503: `live/logic-masters-puzzle-preview/` and `live/logic-masters-list-tools/` serve synthetic pages.
-  Debugging a bug by hand may query it, a few requests at a time and never in bulk (Chris, 2026-11-21): it answers 503 after a few dozen requests in a minute or two.
+- **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push that updates the `dev` branch runs `npm test` and
+  `npm run lint` first and is refused on a red one, or when the pushed commit is not the checked-out HEAD or tracked files differ
+  from it. Other pushes, a promotion's push to `main` included, pass through, and no live test runs (Chris, 2026-12-01).
+  `sh hooks/install.sh` writes `.git/hooks/pre-push.foreign`, which the commit-identity guard's `pre-push` calls; it runs the pushing
+  checkout's tracked gate, so a gate change needs no reinstall, and a checkout whose branch lacks the gate file has every push
+  refused until `dev` is merged into it. `test/pre-push-main-gate.test.js` covers both.
+- **The daily watch**: `.github/workflows/watch.yml` runs `npm run watch:live`, the full live suite, on `dev` every night at 06:17
+  UTC on GitHub Actions (and by hand through `workflow_dispatch`); `live/README.md` § The daily watch has the rule.
+- **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
+  against the recorded SudokuPad; the nightly watch runs it on `dev`, never the PR seam. Before you change a step or its baseline:
+  read `live/README.md` § The timing script.
+- **Logic Masters Puzzle Preview** (`logic-masters-puzzle-preview.user.js`) and **Logic Masters List Tools**
+  (`logic-masters-list-tools.user.js`): run on logic-masters.de, not SudokuPad. Puzzle Preview's first version is juggler's,
+  published here with their permission (Chris, 2026-11-21). `OTHER_SITE_SCRIPTS` in `script-registry.js` keeps them out of every
+  loop over SudokuPad's scripts (`scriptFiles()`), while the homepage (only the dev site's for a `DEV_SCRIPTS` script, #1348) and
+  version checks still cover them (`publishedScriptFiles()`). No test, check or screenshot requests logic-masters.de, which
+  answered a few requests with a 503: `live/logic-masters-puzzle-preview/` and `live/logic-masters-list-tools/` serve synthetic
+  pages. Debugging a bug by hand may query it, a few requests at a time and never in bulk (Chris, 2026-11-21): it answers 503
+  after a few dozen requests in a minute or two.
 - **`GLOSSARY.md`**: the vocabulary.
 - **A change to what a script shows** (its panel, buttons, dialog or what it draws) updates that script's text in `site/`, in its
   reference page where it has one (`docs/<script name>.md`, as `docs/pen-tool-extras.md`) and in the README's script notes, and
@@ -77,8 +86,9 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 ## End-to-end seam
 
 - **Shell**: `npm test` runs `shellcheck -S error` over the tracked `*.sh` (`test/shellcheck.test.js`); a missing `shellcheck` fails it.
-- **Seam**: `npm test` (`node --test`), against each script's pure functions (`test/`), each shared module's (`lib/*.test.js`), the live harness's helper tests
-  (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script has an install link on the homepage; `build-site.js` leaves a `DEV_SCRIPTS` one off the prod site)
+- **Seam**: `npm test` (`node --test`), against each script's pure functions (`test/`), each shared module's (`lib/*.test.js`),
+  the live harness's helper tests (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script has an
+  install link on the homepage; `build-site.js` leaves a `DEV_SCRIPTS` one off the prod site)
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
   covers them in headless Chromium on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
   after Start Puzzle by default.
@@ -97,8 +107,8 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **The fuzz smoke is no gate**: GitHub's pull-request fuzz has `npm run test:fuzz:smoke` for a change under `live/fuzz/`, advisory like the rest of that workflow.
   Read its result on the PR when it is there; nobody waits on it or starts it on the shared box for a merge.
 - **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs only `npm test`, `npm run lint` and
-  `npm run test:live:files -- "live/<script name>/*.live.mjs"` for each script it changes, with no extra run. The spec's integration PR into `dev` is an
-  ordinary change: the lines above apply to it once, against `origin/dev`.
+  `npm run test:live:files -- "live/<script name>/*.live.mjs"` for each script it changes, with no extra run. The spec's integration PR
+  into `dev` is an ordinary change: the lines above apply to it once, against `origin/dev`.
 - When your change alters behavior on purpose, first change the live tests that check the old behavior, then run them: a
   wrong expectation waits out its time limit.
 - A PR names as owed only what `live/README.md` § The Tampermonkey test says the test does not cover. `crackingthecryptic.com` only redirects to

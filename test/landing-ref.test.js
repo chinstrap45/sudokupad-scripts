@@ -24,9 +24,22 @@ describe('landingRef (#1531)', () => {
     assert.equal(landingRef(repoWith(t, ['origin/main', 'origin/dev'])), 'origin/dev')
   })
 
-  it('is origin/main in a clone with no origin/dev, which is every clone until the switch-over creates dev', (t) => {
+  it('is origin/main in a clone with no origin/dev: before dev exists, or one that never fetched it', (t) => {
     assert.equal(landingRef(repoWith(t, ['origin/main'])), 'origin/main')
   })
+
+  it('reads origin/dev itself, not a branch under it such as origin/dev/x', (t) => {
+    assert.equal(landingRef(repoWith(t, ['origin/main', 'origin/dev/x'])), 'origin/main')
+  })
+
+  // The checks that measure a branch take their base from here, never from a ref written in by hand.
+  for (const file of ['test/version-bump.test.js', 'live/changed.mjs']) {
+    it(`is the base ${file} measures against`, () => {
+      const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
+      assert.match(source, /\blandingRef\(ROOT\)/)
+      assert.doesNotMatch(source, /['"`]origin\/(main|dev)['"`]/)
+    })
+  }
 
   it('throws outside a repository, rather than guessing a base', (t) => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-ref-outside-'))

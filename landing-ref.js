@@ -1,12 +1,20 @@
 'use strict'
-// The ref a branch's changes are measured against: dev, where work lands (#1531). A clone with no origin/dev (every clone until the
-// switch-over creates dev) measures against origin/main, so the checks read the same base as before until then.
+// The ref a branch's changes are measured against: dev, where work lands (#1531). A clone with no origin/dev (before dev exists, or
+// one that never fetched it) measures against origin/main, prod, which lags dev: fetch dev for the checks to read their real base.
+// The version check names the base it read in its suite title.
 const { execFileSync } = require('node:child_process')
 
 /** @param {string} cwd a checkout */
 function landingRef (cwd) {
-  const found = execFileSync('git', ['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin/dev'], { cwd, encoding: 'utf8', stdio: 'pipe' })
-  return found.trim() === '' ? 'origin/main' : 'origin/dev'
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/dev'], { cwd, stdio: 'pipe' })
+    return 'origin/dev'
+  } catch (error) {
+    // --verify --quiet exits 1, saying nothing, for a ref that is not there; anything else (not a repository) is no answer.
+    const { status, stderr } = /** @type {{ status?: number, stderr?: Buffer }} */ (error)
+    if (status === 1 && !String(stderr).trim()) return 'origin/main'
+    throw error
+  }
 }
 
 module.exports = { landingRef }

@@ -86,6 +86,12 @@ test('the README script table lists no dev script', () => {
 for (const name of PAGES) {
   const page = read(name)
 
+  // Spec #1529, story 9: users do not find the dev site by accident. Each page here is a prod page as well as a dev one.
+  test(`${name} links nothing under dev/, the dev site`, () => {
+    const links = [...page.matchAll(/\b(?:href|src)="([^"]*)"/g)].map((m) => m[1].replace(SITE_ADDRESS, ''))
+    assert.deepEqual(links.filter((link) => /^(?:\.?\/)?dev(?:\/|$)/.test(link)), [])
+  })
+
   test(`every script link on ${name} is a raw install link to a script that exists`, () => {
     const links = scriptLinks(page)
     assert.ok(links.length > 0, `no script links found on ${name}`)

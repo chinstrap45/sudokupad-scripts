@@ -74,7 +74,7 @@ module.exports = {
 `
 
 const WARNING = '  <p class="warning">These can break, and there are no guarantees.</p>\n'
-const DEV_NOTE = '<p class="lede" style="margin-bottom:.5rem">Not on the homepage yet: these can change or break without notice.</p>'
+const DEV_NOTE = '<p class="lede dev-note">Not on the homepage yet: these can change or break without notice.</p>'
 const BANNER = '  <header class="banner">\n    <h1>Scripts</h1>\n  </header>\n'
 
 // One checkout: a SudokuPad script, a script still in development, and the pages that list them.

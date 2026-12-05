@@ -14,12 +14,11 @@ const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
 const WARNING = /[ \t]*<p class="warning">[\s\S]*?<\/p>\n?/
 // What the dev homepage says instead of prod's warning box (designer audit 3.4, Chris, 2026-12-05). It goes under the title, inside the
 // title's card, since text where the box was would sit on the page's stripes.
-const DEV_NOTE = '<p class="lede" style="margin-bottom:.5rem">Not on the homepage yet: these can change or break without notice.</p>'
+const DEV_NOTE = '<p class="lede dev-note">Not on the homepage yet: these can change or break without notice.</p>'
 const ROW = /[ \t]*<section class="row[\s\S]*?<\/section>\n?/g
 
 const registryOf = (checkout) => require(path.resolve(checkout, 'script-registry.js'))
 
-// `text` with the one line `line` matches rewritten by `rewrite`. Any other count of such lines stops the build.
 function rewriteLine (text, line, rewrite, what) {
   const found = text.match(new RegExp(line, 'gm')) ?? []
   if (found.length !== 1) throw new Error(`${what}: ${found.length} lines, not 1`)

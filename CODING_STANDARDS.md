@@ -65,7 +65,8 @@ every one.
 
 13. **A diff that changes what a `*.user.js` does raises its `@version`, and its
     `VERSION` where it has one.** Tampermonkey's update check reads `@version`;
-    `test/version-bump.test.js` fails a changed script whose `@version` is not above `origin/dev`'s, and the tests check the two match.
+    `test/version-bump.test.js` fails a changed script whose `@version` is not above `origin/dev`'s
+    (`origin/main`'s in a clone with no `origin/dev`: `landing-ref.js`), and the tests check the two match.
 
 ## Behavior
 

@@ -49,7 +49,7 @@ npm run test:live:changed -- [--changed <ref>] [--list]
   watch, not at the merge (Chris, 2026-11-28).
 
 Docs, `test/`, `.github/`, `lib/` and `sync-lib.js` (a script their change reaches changes in the same diff), `hooks/`,
-`perf-baseline.json`, `site-pages.js`, `landing-ref.js` and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their tests run in `npm test`.
+`perf-baseline.json`, `site-pages.js`, `landing-ref.js`, `build-site.js` and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their tests run in `npm test`.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.

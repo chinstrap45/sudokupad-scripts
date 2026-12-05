@@ -1,7 +1,7 @@
 # Promotion: moving prod to dev
 
 Read this before you promote, or undo a promotion. Work lands on `dev`; `main` is prod, which every installed copy and the homepage
-read (`GLOSSARY.md` § Prod and dev; spec #1529).
+read (`GLOSSARY.md` § Shared: dev, prod, promotion; spec #1529).
 
 ## When
 

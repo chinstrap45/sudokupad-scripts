@@ -337,16 +337,24 @@ describe('pages.yml (#1531)', () => {
     assert.deepEqual(checkouts.map((s) => [/ref: (\S+)/.exec(s)?.[1], /path: (\S+)/.exec(s)?.[1]]), [['main', 'prod'], ['dev', 'dev']])
   })
 
+  // Two small checkouts that differ, so a command that reads either one in the other's place builds the wrong site.
   it('builds the two-site folder with a command that runs from those two checkouts, and deploys that folder', (t) => {
     const command = /run: (node .*build-site\.js .*)$/m.exec(build())?.[1]
     assert.ok(command, 'a step that runs the site builder')
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'))
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
-    for (const name of ['prod', 'dev']) fs.symlinkSync(ROOT, path.join(dir, name))
+    const home = (who) => `<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n<h1>${who}</h1>\n<p class="warning">Box.</p>\n</body>\n</html>\n`
+    for (const name of ['prod', 'dev']) {
+      fs.mkdirSync(path.join(dir, name, 'site'), { recursive: true })
+      fs.writeFileSync(path.join(dir, name, 'site', 'index.html'), home(name))
+    }
+    fs.writeFileSync(path.join(dir, 'prod', 'script-registry.js'), 'module.exports = { DEV_SCRIPTS: [] }\n')
+    for (const file of ['build-site.js', 'tag-pictures.js', 'site-pages.js', 'script-registry.js']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
     const r = spawnSync('bash', ['-e', '-c', command], { cwd: dir, encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
     const out = /path: (\S+)/.exec(stepWith(yml, 'actions/upload-pages-artifact@'))[1]
-    for (const page of ['index.html', 'dev/index.html']) assert.ok(fs.existsSync(path.join(dir, out, page)), page)
+    assert.match(fs.readFileSync(path.join(dir, out, 'index.html'), 'utf8'), /<h1>prod<\/h1>/)
+    assert.match(fs.readFileSync(path.join(dir, out, 'dev', 'index.html'), 'utf8'), /<h1>dev<\/h1>/)
   })
 })
 
