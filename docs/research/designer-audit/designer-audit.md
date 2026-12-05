@@ -22,7 +22,7 @@
 > | 2.10 Save is below the edge in a short window | #1495 (landed) |
 > | 3.2 The last tick of Cell and Digit stays | none: ruled so in #1214 |
 > | 3.3 In Both, a digit is hard to read on its cell | #1498 (landed) |
-> | 1.9 The grid labels are the loudest thing on a fresh page | none: Chris's to rule (new defaults change what existing users see) |
+> | 1.9 The grid labels are the loudest thing on a fresh page | #1519: new installs only, gray on a light page and the page's text color under Dark Page (Chris, 2026-12-05) |
 > | 1.10 The pen page button shows the next page | none: Chris ruled no, the panel has no room for it (2026-12-05) |
 > | 2.2 Dark Page leaves menus and dialogs white | none: Chris ruled no (2026-12-05) |
 > | 2.3 Picking a cell shows nothing on the board | #1515 |
