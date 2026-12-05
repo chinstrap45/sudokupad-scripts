@@ -1,28 +1,40 @@
 # Polish audit, designer lens: sudokupad-scripts
 
-> **Status on 2026-12-04.** This is the report of one unattended run of `/polish-audit designer` (caneff/agent-skills#2230) on commit
+> **Status on 2026-12-05.** This is the report of one unattended run of `/polish-audit designer` (caneff/agent-skills#2230) on commit
 > dbb0115c, saved as the run wrote it. Its findings are opinions. 1.3, the five Text Anywhere findings (1.5, 1.6, 1.7, 2.1, 2.10) and the
-> six Color by Digit findings (1.2, 2.4, 2.5, 2.6, 3.2, 3.3) were reproduced, all but 1.3 on 4b946ef7. The rest are to be reproduced before a ticket, and nothing is built from this page alone.
+> six Color by Digit findings (1.2, 2.4, 2.5, 2.6, 3.2, 3.3) were reproduced, all but 1.3 on 4b946ef7; the other 13 on 5bcefcb7, where all of them still held except UI Tweaks' Digit pad menu order in 3.6. Nothing is built from this page alone.
 >
 > | Finding | Ticket |
 > | --- | --- |
 > | 1.1 Pen Tool Extras shows nothing after install | #1468 (landed), with a message instead of the change proposed here |
-> | 1.2 Color by Digit's first coloring counts as moves | #1465 (landed) for a fresh install, #1496 once coloring is on |
+> | 1.2 Color by Digit's first coloring counts as moves | #1465 (landed) for a fresh install, #1496 (landed) once coloring is on |
 > | 1.3 Opening a script's settings selects digits on the board | #1474 (landed) |
 > | 1.4 Settings are buried in Experimental | #1469 (landed), with the group at the bottom (Chris, 2026-12-03) |
 > | 1.8 No dialog leads to help | #1471 (landed), with one homepage link in the bottom row (Chris, 2026-12-03) |
-> | 1.5 Text Anywhere alone writes in pale pink | #1493 |
-> | 1.6 The second note takes two clicks | #1492 |
-> | 1.7 A right click deletes a note for good | none: Chris's to rule, since it touches ADR 0004 |
-> | 2.1 A note beside the board is dark gray on black | #1494 |
+> | 1.5 Text Anywhere alone writes in pale pink | #1493 (landed) |
+> | 1.6 The second note takes two clicks | #1492 (landed) |
+> | 1.7 A right click deletes a note for good | #1500 (landed): a "Note deleted. Undo" bar, which leaves ADR 0004 as it is (Chris, 2026-12-04) |
+> | 2.1 A note beside the board is dark gray on black | #1494 (landed) |
 > | 2.4 Color by Digit's button has a word, chips and an arrow | none: Chris asked for the word and the chips (#509) |
-> | 2.5 One profile of your own, then delete one | #1497 |
-> | 2.6 A switched-off part's button looks switched on | #1499 |
-> | 2.9 Rows jump as their pictures arrive | #1417, the reserved space only |
-> | 2.10 Save is below the edge in a short window | #1495 |
+> | 2.5 One profile of your own, then delete one | #1497 (landed) |
+> | 2.6 A switched-off part's button looks switched on | #1499 (landed) |
+> | 2.9 Rows jump as their pictures arrive | #1417 (landed), the reserved space only |
+> | 2.10 Save is below the edge in a short window | #1495 (landed) |
 > | 3.2 The last tick of Cell and Digit stays | none: ruled so in #1214 |
-> | 3.3 In Both, a digit is hard to read on its cell | #1498 |
-> | The other 13 | none yet |
+> | 3.3 In Both, a digit is hard to read on its cell | #1498 (landed) |
+> | 1.9 The grid labels are the loudest thing on a fresh page | none: Chris's to rule (new defaults change what existing users see) |
+> | 1.10 The pen page button shows the next page | none: Chris's to rule (a three-part switch in place of paging) |
+> | 2.2 Dark Page leaves menus and dialogs white | none: Chris's to rule (widens what Dark Page promises) |
+> | 2.3 Picking a cell shows nothing on the board | #1515 |
+> | 2.7 Two pixel limits, refused far from the box | #1513 for where the refusal shows; removing the boxes is Chris's to rule |
+> | 2.8 Dark Page's dialog shows its color three times | none: Chris's to rule |
+> | 3.1 The homepage's first pictures are weak | #1516 |
+> | 3.4 The label dialog's nine questions, some untrue | #1511 for the untrue swatch and the Dark Page row; the three looks are Chris's to rule |
+> | 3.5 Zoomed in, the labels slide out of sight | none: Chris's to rule (pinned labels, for SudokuPad's experimental zoom only) |
+> | 3.6 UI Tweaks explains options that do nothing here | none: Chris's to rule (drops settings, after #1483 added one) |
+> | 3.7 The font buttons are tiny "f+" and "f-" | #1514, still shown on hover only (#239) |
+> | 3.8 Settings move one dialog at a time; a bad paste says "not JSON" | #1512 for the message; one Copy and Paste for all scripts is Chris's to rule |
+> | 3.9 Details-page cards are long paragraphs | #1517 |
 
 29 findings in three rounds (10 in round 1, 10 in round 2, 9 in round 3). Every one is an opinion about something observed in the running product. The commit audited is dbb0115.
 
