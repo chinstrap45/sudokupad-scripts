@@ -6,7 +6,7 @@ import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
-import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, openMenu, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const DARK_PAGE = 'dark-page.user.js'
 const BAND_CLASS = 'adjustable-grid-labels-band'
@@ -49,7 +49,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
   let context, p, errors
 
   const start = async (files) => {
-    ;({ context, p, errors } = await openWith(browser(), files))
+    ;({ context, p, errors } = await openWith(browser(), files, { seed: plantEarlierInstall }))
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
   }
   afterEach(() => closeClean({ context, errors }))
@@ -339,13 +339,14 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
       await dialogButton(p, 'Restore defaults').click()
       await closeDialogWith(p, 'Save', DIALOG)
-      await bandsFollowSelection(p)
-      assert.equal(await p.locator(BANDS).count(), 4)
+      // The defaults are 2 sides, the top and the left (#1519).
+      await bandsFollowSelection(p, ['left', 'top'])
+      assert.equal(await p.locator(BANDS).count(), 2)
     })
 
     it('Copy then Paste settings in a fresh page carries it', async () => {
       await context.close()
-      ;({ context, p, errors } = await openWith(browser(), [FILE], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
+      ;({ context, p, errors } = await openWith(browser(), [FILE], { seed: plantEarlierInstall, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
       await p.locator(LABELS).first().waitFor({ state: 'attached' })
       await setHighlight(false)
       await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
@@ -353,7 +354,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       const text = await p.evaluate(() => navigator.clipboard.readText())
       assert.equal(JSON.parse(text).AdjustableGridLabels_highlight, false)
       await context.close()
-      ;({ context, p, errors } = await openWith(browser(), [FILE], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
+      ;({ context, p, errors } = await openWith(browser(), [FILE], { seed: plantEarlierInstall, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
       await p.locator(LABELS).first().waitFor({ state: 'attached' })
       await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
       await paste(p, text)
@@ -371,7 +372,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       const skip = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
       const code = scriptSource(FILE).replace('function selectionBands (cells, cellSize, bands, labels) {', 'function selectionBands (cells, cellSize, bands, labels) {\n    throw new Error(\'planted\')')
       let oneSkip
-      ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, skip))
+      ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, skip, { seed: plantEarlierInstall }))
       await p.locator(LABELS).first().waitFor({ state: 'attached' })
       await clickCell(p, 3, 3)
       await oneSkip()
@@ -384,7 +385,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
       const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
       const code = `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
       let oneSkip
-      ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, skip))
+      ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, skip, { seed: plantEarlierInstall }))
       await oneSkip()
       await clickCell(p, 3, 3)
       await p.keyboard.press('ArrowDown')

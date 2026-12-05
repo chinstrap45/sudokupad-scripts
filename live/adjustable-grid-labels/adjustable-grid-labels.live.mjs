@@ -5,7 +5,7 @@ import { openPage } from '../page.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { closeClean, expectedLabels as expected, FILE, GROUP_ID, PLAIN, readLabels, RING, RING_CAGE, sidesOf as sides, sudokupadLabels, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, expectedLabels as expected, FILE, GROUP_ID, PLAIN, readLabels, RING, RING_CAGE, sidesOf as sides, sudokupadLabels, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 import { GRID_LABELS_STYLE } from '../scripts.mjs'
 
 const browser = useBrowser()
@@ -13,7 +13,7 @@ const browser = useBrowser()
 describe('Adjustable Grid Labels on built puzzles, with every script installed', { concurrency: false }, () => {
   let context, p, errors
 
-  beforeEach(async () => { ;({ context, p, errors } = await openPage(browser(), { seed: (page) => installAll(page) })) })
+  beforeEach(async () => { ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await plantEarlierInstall(page); await installAll(page) } })) })
   afterEach(() => closeClean({ context, errors }))
 
   const open = async (data) => openPuzzleId(p, await puzzleIdFor(p, data))
@@ -65,7 +65,7 @@ describe('Adjustable Grid Labels with a SudokuPad that has no getMinMaxRC', () =
   it('turns the labels off with a skip line and no page error, and never hides SudokuPad\'s own labels', async () => {
     const skip = /^adjustable-grid-labels: labels skipped because SudokuPad has no app\.puzzle\.getMinMaxRC$/
     const code = `Framework.app.puzzle.getMinMaxRC = undefined;\n${scriptSource(FILE)}`
-    const { context, p, errors, oneSkip } = await withPlant(browser(), code, skip)
+    const { context, p, errors, oneSkip } = await withPlant(browser(), code, skip, { seed: plantEarlierInstall })
     try {
       await oneSkip()
       assert.deepEqual(errors, [])

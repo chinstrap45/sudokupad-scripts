@@ -10,7 +10,7 @@ import { openWith } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { GRID_LABELS, GRID_LABELS_BUTTON, GRID_LABELS_DIALOG, GRID_LABELS_MENU, SUDOKUPAD_LABELS } from '../scripts.mjs'
 
-export const { DARK_PAGE_COLOR_VAR, GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, RANGE_PREFIX, SETTING_KEYS } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
+export const { DARK_PAGE_COLOR_VAR, GROUP_ID, FRAME_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, PICK_PREFIX, RANGE_PREFIX, SETTING_KEYS, LOOK_KEY } = createRequire(import.meta.url)('../../adjustable-grid-labels.user.js')
 export { GRID_LABELS as LABELS, GRID_LABELS_BUTTON as BUTTON, GRID_LABELS_DIALOG as DIALOG, GRID_LABELS_MENU as MENU, SUDOKUPAD_LABELS }
 
 /** @typedef {import('playwright').Page} Page */
@@ -26,10 +26,19 @@ export const openMenu = async (p) => {
 
 export const FILE = 'adjustable-grid-labels.user.js'
 
+// A browser that already held an Adjustable Grid Labels key when this version first ran, so the script keeps the look it had before the quiet one (#1519):
+// all four sides at 100%, bold, in the page's text color, on Penpa's bands. A suite about drawing, picking or the highlight opens on it. A reload keeps
+// whatever the test saved since.
+/** @type {(p: Page) => Promise<unknown>} */
+export const plantEarlierInstall = (p) => p.addInitScript((mark) => {
+  if (window.localStorage.getItem('svencodes_' + mark) !== null) return
+  window.localStorage.setItem('svencodes_AdjustableGridLabels_show', JSON.stringify({ v: 0, data: true }))
+}, LOOK_KEY)
+
 // Opens SudokuPad with the script injected and returns `{ context, p, errors }` once its labels are drawn and its button shows.
-/** @param {import('playwright').Browser} browser */
-export async function open (browser) {
-  const opened = await openWith(browser, [FILE])
+/** @param {import('playwright').Browser} browser @param {{ seed?: (p: Page) => Promise<unknown> }} [options] */
+export async function open (browser, options = {}) {
+  const opened = await openWith(browser, [FILE], options)
   await opened.p.locator(GRID_LABELS).first().waitFor({ state: 'attached' })
   await opened.p.locator(GRID_LABELS_BUTTON).waitFor({ state: 'visible' })
   return opened
@@ -46,10 +55,16 @@ export async function closeClean ({ context, errors }) {
 }
 
 // Opens SudokuPad with `code`, the script's text with a failure planted that makes it log `skip`. `oneSkip()` asserts one `skip` line among the script's warnings.
-/** @param {import('playwright').Browser} browser @param {string} code @param {RegExp} skip */
-export async function withPlant (browser, code, skip) {
+/** @param {import('playwright').Browser} browser @param {string} code @param {RegExp} skip @param {{ seed?: (p: Page) => Promise<unknown> }} [options] */
+export async function withPlant (browser, code, skip, { seed } = {}) {
   const warned = []
-  const opened = await openWith(browser, [{ code }], { expectedSkips: [skip], seed: (page) => collectWarnings(page, warned, /^adjustable-grid-labels: /) })
+  const opened = await openWith(browser, [{ code }], {
+    expectedSkips: [skip],
+    seed: async (page) => {
+      collectWarnings(page, warned, /^adjustable-grid-labels: /)
+      await seed?.(page)
+    }
+  })
   const oneSkip = async () => assert.equal(await settle(() => warned.filter((line) => skip.test(line)).length, 1), 1, warned.join('\n'))
   return { ...opened, oneSkip }
 }

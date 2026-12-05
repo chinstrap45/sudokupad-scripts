@@ -1,8 +1,11 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES } = require('../adjustable-grid-labels.user.js')
+const { labelOf, rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
+
+// The settings with the look an install from before the quiet one keeps.
+const EARLIER = { ...DEFAULT_SETTINGS, ...EARLIER_LOOK }
 
 test('labelOf: the r1c1 row or column is 1 and the one after it 2', () => {
   assert.equal(labelOf(3, 3), 1)
@@ -200,10 +203,10 @@ test('buildCss: the label numbers take no stroke, whatever SudokuPad\'s rule for
   for (const dark of [false, true]) assert.match(buildCss(DEFAULT_SETTINGS, dark), /#adjustable-grid-labels text \{[^}]*stroke: none !important; stroke-width: 0 !important; paint-order: normal !important;/)
 })
 
-test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s own page color and white on a Dark Page; a chosen color wins on both', () => {
-  const css = (dark, color = '') => buildCss({ ...DEFAULT_SETTINGS, color }, dark)
-  assert.match(css(false), /#adjustable-grid-labels rect \{ fill: #e4e1d8; \}/)
-  assert.match(css(false), /fill: currentColor;/)
+test('buildCss: on a new install the band is the page\'s white and the numbers gray, or Dark Page\'s own page color and white on a Dark Page; a chosen color wins on both', () => {
+  const css = (dark, color = DEFAULT_SETTINGS.color) => buildCss({ ...DEFAULT_SETTINGS, color }, dark)
+  assert.match(css(false), /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
+  assert.match(css(false), /fill: #8a8a8a;/)
   assert.doesNotMatch(css(false), /-frame/)
   assert.match(css(true), /rect \{ fill: var\(--dark-page-color\); \}/)
   assert.match(css(true), /#adjustable-grid-labels-frame \{ fill: var\(--body-bg\); pointer-events: none; \}/)
@@ -212,15 +215,16 @@ test('buildCss: the band is light and the numbers the page\'s, or Dark Page\'s o
   assert.match(css(true, '#ff0000'), /text \{[^}]*fill: #ff0000;/)
 })
 
-test('the settings: Show labels on and 4 sides, the font size Penpa\'s, no color chosen, Bold on, the selection highlight on, the corner name off, no letters, the Dark frame, Penpa\'s band color and no highlight color', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 4, size: 100, color: '', bold: true, highlight: true, nameSelected: false, letters: false, frame: 'dark', band: '#e4e1d8', highlightColor: '' })
+test('the settings of a new install: Show labels on, 2 sides, 60%, the default color, not bold, the selection highlight on, the corner name off, no letters, the Dark frame, a white band and no highlight color', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { show: true, sides: 2, size: 60, color: 'quiet', bold: false, highlight: true, nameSelected: false, letters: false, frame: 'dark', band: '#ffffff', highlightColor: '' })
   assert.deepEqual(readSettings(fakeStore()), DEFAULT_SETTINGS)
-  assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 2rem;/)
+  assert.match(buildCss(DEFAULT_SETTINGS), /font-size: 1\.2rem;/)
+  assert.match(buildCss({ ...DEFAULT_SETTINGS, size: 100 }), /font-size: 2rem;/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, size: 150 }), /font-size: 3rem;/)
 })
 
-test('buildCss: with no color the labels take the page\'s text color, a chosen color fills them, and Bold makes them bold', () => {
-  const rule = (settings) => buildCss({ ...DEFAULT_SETTINGS, ...settings }).split('\n')[0]
+test('buildCss: with the page\'s text color the labels take it, a chosen color fills them, and Bold makes them bold', () => {
+  const rule = (settings) => buildCss({ ...EARLIER, ...settings }).split('\n')[0]
   assert.match(rule({}), /fill: currentColor;/)
   assert.match(rule({ color: '#ff0000' }), /fill: #ff0000;/)
   assert.match(rule({}), /font-weight: bold;/)
@@ -228,11 +232,11 @@ test('buildCss: with no color the labels take the page\'s text color, a chosen c
   assert.match(rule({}), /font-variant-numeric: tabular-nums;/)
 })
 
-test('the color and Bold are kept under their own keys, an unset color and a bold weight as no key', () => {
+test('the color and Bold are kept under their own keys, the default color and a regular weight as no key', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, color: '#00aa11', bold: false })
-  assert.deepEqual(store.data, { AdjustableGridLabels_color: { v: 0, data: '#00aa11' }, AdjustableGridLabels_bold: { v: 0, data: false } })
-  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, color: '#00aa11', bold: false })
+  saveSettings(store, { ...DEFAULT_SETTINGS, color: '#00aa11', bold: true })
+  assert.deepEqual(store.data, { AdjustableGridLabels_color: { v: 0, data: '#00aa11' }, AdjustableGridLabels_bold: { v: 0, data: true } })
+  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, color: '#00aa11', bold: true })
   saveSettings(store, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
 })
@@ -260,17 +264,17 @@ test('Highlight selected rows and columns is kept under its own key, off as a sa
   assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_highlight: false }), READERS).values, { AdjustableGridLabels_highlight: false })
 })
 
-test('a malformed saved color reads as unset', () => {
+test('a malformed saved color reads as the default', () => {
   for (const data of ['red', '#12345', 5, null]) {
     const { result } = quietly(() => readSettings(fakeStore({ AdjustableGridLabels_color: { v: 0, data } })))
-    assert.equal(result.color, '', JSON.stringify(data))
+    assert.equal(result.color, 'quiet', JSON.stringify(data))
   }
 })
 
 test('renderMenu: two chips, the saved choice pressed, and Pick and Reset off while the labels or the pick are', () => {
   const chips = (html) => [...html.matchAll(/data-sides="(\d)" aria-pressed="(\w+)">([^<]*)</g)].map(([, count, pressed, text]) => [count, pressed, text])
-  assert.deepEqual(chips(renderMenu(DEFAULT_SETTINGS)), [['2', 'false', '2 sides'], ['4', 'true', '4 sides']])
-  const html = renderMenu({ ...DEFAULT_SETTINGS, sides: 2 })
+  assert.deepEqual(chips(renderMenu({ ...DEFAULT_SETTINGS, sides: 4 })), [['2', 'false', '2 sides'], ['4', 'true', '4 sides']])
+  const html = renderMenu(DEFAULT_SETTINGS)
   assert.deepEqual(chips(html), [['2', 'true', '2 sides'], ['4', 'false', '4 sides']])
   assert.doesNotMatch(html, /data-side=/)
   assert.doesNotMatch(html, /disabled/)
@@ -306,13 +310,13 @@ test('renderMenu: a Look section between Sides and Row 1, column 1 with the dial
 
 test('the settings read back what was saved, each in its envelope, and a default saves as no key', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, show: false, sides: 2, size: 110 })
+  saveSettings(store, { ...DEFAULT_SETTINGS, show: false, sides: 4, size: 110 })
   assert.deepEqual(store.data, {
     AdjustableGridLabels_show: { v: 0, data: false },
-    AdjustableGridLabels_sides: { v: 0, data: 2 },
+    AdjustableGridLabels_sides: { v: 0, data: 4 },
     AdjustableGridLabels_fontSize: { v: 0, data: 110 }
   })
-  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false, sides: 2, size: 110 })
+  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false, sides: 4, size: 110 })
   saveSettings(store, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
 })
@@ -337,7 +341,7 @@ test('the font size takes the slider\'s steps only, from 20% to 120% by 5', () =
   assert.equal(size(20), 20)
   assert.equal(size(25), 25)
   assert.equal(size(120), 120)
-  for (const bad of [15, 22, 101.5, '100', null, 1.5]) assert.equal(size(bad), 100, JSON.stringify(bad))
+  for (const bad of [15, 22, 101.5, '100', null, 1.5]) assert.equal(size(bad), 60, JSON.stringify(bad))
 })
 
 test('a saved font size above the maximum loads as the maximum and breaks no other setting', () => {
@@ -348,7 +352,7 @@ test('a saved font size above the maximum loads as the maximum and breaks no oth
   assert.equal(store.data.AdjustableGridLabels_fontSize_unreadable, undefined)
   const size = (data) => quietly(() => readSettings(fakeStore({ AdjustableGridLabels_fontSize: { v: 0, data } }))).result.size
   for (const old of [130, 150, 200]) assert.equal(size(old), 120, String(old))
-  for (const bad of [125, 210, 1e9, 200.5, '200', Infinity]) assert.equal(size(bad), 100, JSON.stringify(bad))
+  for (const bad of [125, 210, 1e9, 200.5, '200', Infinity]) assert.equal(size(bad), 60, JSON.stringify(bad))
 })
 
 test('Copy settings writes every setting by its key, and Paste takes good values and skips bad ones', () => {
@@ -356,20 +360,21 @@ test('Copy settings writes every setting by its key, and Paste takes good values
   assert.deepEqual(copied, {
     AdjustableGridLabels_show: true,
     AdjustableGridLabels_sides: 2,
-    AdjustableGridLabels_fontSize: 100,
-    AdjustableGridLabels_color: '',
-    AdjustableGridLabels_bold: true,
+    AdjustableGridLabels_fontSize: 60,
+    AdjustableGridLabels_color: 'quiet',
+    AdjustableGridLabels_bold: false,
     AdjustableGridLabels_highlight: true,
     AdjustableGridLabels_nameSelected: false,
     AdjustableGridLabels_letters: false,
     AdjustableGridLabels_frame: 'dark',
-    AdjustableGridLabels_bandColor: '#e4e1d8',
+    AdjustableGridLabels_bandColor: '#ffffff',
     AdjustableGridLabels_highlightColor: ''
   })
   const { values, skipped } = pastedSettings(JSON.stringify({ AdjustableGridLabels_show: false, AdjustableGridLabels_sides: 3, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false }), READERS)
   assert.deepEqual(values, { AdjustableGridLabels_show: false, AdjustableGridLabels_fontSize: 120, AdjustableGridLabels_color: '#abcdef', AdjustableGridLabels_bold: false })
   assert.equal(skipped, 1)
-  assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_color: '' }), READERS).values, { AdjustableGridLabels_color: '' })
+  for (const color of ['', 'quiet']) assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_color: color }), READERS).values, { AdjustableGridLabels_color: color })
+  assert.deepEqual(pastedSettings(JSON.stringify({ AdjustableGridLabels_highlightColor: 'quiet' }), READERS), { values: {}, skipped: 1 })
 })
 
 test('Paste takes the frame, the band color and the highlight color, an unset highlight color as the empty string, and skips a bad one', () => {
@@ -381,13 +386,13 @@ test('Paste takes the frame, the band color and the highlight color, an unset hi
 
 test('the frame, the band color and the highlight color are saved by their own keys, each default as no key', () => {
   const store = fakeStore()
-  saveSettings(store, { ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff', highlightColor: '#a9d4f5' })
+  saveSettings(store, { ...DEFAULT_SETTINGS, frame: 'light', band: '#eeeeee', highlightColor: '#a9d4f5' })
   assert.deepEqual(store.data, {
     AdjustableGridLabels_frame: { v: 0, data: 'light' },
-    AdjustableGridLabels_bandColor: { v: 0, data: '#ffffff' },
+    AdjustableGridLabels_bandColor: { v: 0, data: '#eeeeee' },
     AdjustableGridLabels_highlightColor: { v: 0, data: '#a9d4f5' }
   })
-  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff', highlightColor: '#a9d4f5' })
+  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, frame: 'light', band: '#eeeeee', highlightColor: '#a9d4f5' })
   saveSettings(store, DEFAULT_SETTINGS)
   assert.deepEqual(store.data, {})
 })
@@ -417,10 +422,11 @@ test('buildCss: a Light frame under Dark Page is the normal page: the band color
   const css = buildCss({ ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff' }, true)
   assert.match(css, /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
   assert.match(css, /stop \{ stop-color: #ffffff; \}/)
-  assert.match(css, /text \{[^}]*fill: #222222;/)
+  assert.match(css, /text \{[^}]*fill: #8a8a8a;/)
+  assert.match(buildCss({ ...EARLIER, frame: 'light' }, true), /text \{[^}]*fill: #222222;/)
   assert.doesNotMatch(css, /-frame|dark-page-color|#svgrenderer/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, frame: 'light', color: '#ff0000' }, true), /text \{[^}]*fill: #ff0000;/)
-  assert.match(buildCss({ ...DEFAULT_SETTINGS, frame: 'light' }, false), /fill: currentColor;/)
+  assert.match(buildCss({ ...EARLIER, frame: 'light' }, false), /fill: currentColor;/)
   assert.match(buildCss({ ...DEFAULT_SETTINGS, frame: 'dark' }, true), /text \{[^}]*fill: #f3f4f6;/)
 })
 
@@ -432,7 +438,22 @@ test('highlightFill: unset is the light band\'s or the dark frame\'s own tint, a
   assert.equal(highlightFill({ ...DEFAULT_SETTINGS, frame: 'light', highlightColor: '#a9d4f5' }, true), '#a9d4f5')
 })
 
-test('fixedNumbers: the dark frame is Penpa\'s light numbers, a Light frame under Dark Page the dark text, a normal page none (the page\'s own)', () => {
+test('shownHighlight: an unset highlight shows as its tint over the band it is drawn on, a chosen color as itself', () => {
+  // rgb(17, 24, 39) at 8% over Penpa's gutter #e4e1d8 and over white, and white at 15% over a dark page color #223344.
+  assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, band: '#e4e1d8' }, false), '#d3d1ca')
+  assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, band: '#ffffff' }, false), '#ecedee')
+  assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff' }, true, '#223344'), '#ecedee')
+  assert.equal(shownHighlight(DEFAULT_SETTINGS, true, '#223344'), '#435260')
+  assert.equal(shownHighlight({ ...DEFAULT_SETTINGS, highlightColor: '#a9d4f5' }, true, '#223344'), '#a9d4f5')
+})
+
+test('fixedNumbers: the default color is gray on a light page and a Light frame, and white on the dark frame', () => {
+  assert.equal(fixedNumbers({ color: 'quiet', frame: 'dark' }, false), '#8a8a8a')
+  assert.equal(fixedNumbers({ color: 'quiet', frame: 'light' }, true), '#8a8a8a')
+  assert.equal(fixedNumbers({ color: 'quiet', frame: 'dark' }, true), '#f3f4f6')
+})
+
+test('fixedNumbers: with the page\'s text color the dark frame is Penpa\'s light numbers, a Light frame under Dark Page the dark text, a normal page none (the page\'s own)', () => {
   assert.equal(fixedNumbers({ frame: 'dark' }, true), '#f3f4f6')
   assert.equal(fixedNumbers({ frame: 'light' }, true), '#222222')
   assert.equal(fixedNumbers({ frame: 'dark' }, false), null)
@@ -446,23 +467,89 @@ const migrated = (entries) => {
   return store.data
 }
 
-test('migrateSides: nothing saved, or all four on, is 4 sides; the old keys are gone', () => {
+test('migrateSides: all four on is 4 sides, and nothing saved writes nothing; the old keys are gone', () => {
   assert.deepEqual(migrated([]), {})
-  assert.deepEqual(migrated([old('top', true), old('bottom', true), old('left', true), old('right', true)]), {})
+  assert.deepEqual(migrated([old('top', true), old('bottom', true), old('left', true), old('right', true)]), { AdjustableGridLabels_sides: { v: 0, data: 4 } })
 })
 
 test('migrateSides: every other saved combination is 2 sides, and the old keys are removed', () => {
-  const sides = { v: 0, data: 2 }
   for (const entries of [[old('bottom', false)], [old('right', false)], [old('top', false), old('left', false)], [old('top', false), old('bottom', false), old('left', false), old('right', false)], [old('left', true), old('top', false)]]) {
-    assert.deepEqual(migrated(entries), { AdjustableGridLabels_sides: sides }, JSON.stringify(entries))
+    assert.deepEqual(migrated(entries), {}, JSON.stringify(entries))
   }
 })
 
 test('migrateSides: a choice already saved stands, and a malformed old value reads as on', () => {
   assert.deepEqual(migrated([old('bottom', false), ['AdjustableGridLabels_sides', { v: 0, data: 4 }]]), { AdjustableGridLabels_sides: { v: 0, data: 4 } })
   const { result } = quietly(() => migrated([old('top', 'no'), old('left', true)]))
-  assert.equal(result.AdjustableGridLabels_sides, undefined)
+  assert.deepEqual(result.AdjustableGridLabels_sides, { v: 0, data: 4 })
   assert.equal(result.AdjustableGridLabels_top, undefined)
+})
+
+const EARLIER_SETTINGS = { sides: 4, size: 100, color: '', bold: true, band: '#e4e1d8' }
+const upgraded = (saved) => {
+  const store = fakeStore(saved)
+  quietly(() => upgradeSaved(store))
+  return { store, settings: quietly(() => readSettings(store)).result }
+}
+
+test('upgradeSaved: a new install holds no key, so it reads the new look, and only the mark that it has run is written', () => {
+  const { store, settings } = upgraded({})
+  assert.deepEqual(settings, DEFAULT_SETTINGS)
+  assert.deepEqual(Object.keys(store.data), [LOOK_KEY])
+})
+
+test('upgradeSaved: any earlier key of the script keeps the look the install had', () => {
+  assert.deepEqual(EARLIER_LOOK, EARLIER_SETTINGS)
+  for (const saved of [
+    { AdjustableGridLabels_show: { v: 0, data: false } },
+    { AdjustableGridLabels_letters: { v: 0, data: true } },
+    { [PICK_INDEX_KEY]: { v: 0, data: [] } },
+    { [RANGE_INDEX_KEY]: { v: 0, data: [] } },
+    { AdjustableGridLabels_color_unreadable: 'red' }
+  ]) {
+    const { settings } = upgraded({ ...saved })
+    assert.deepEqual(Object.fromEntries(Object.keys(EARLIER_SETTINGS).map((name) => [name, settings[name]])), EARLIER_SETTINGS, JSON.stringify(saved))
+  }
+})
+
+test('upgradeSaved: a setting the solver chose stands, and the old side keys still become their own choice', () => {
+  const { settings } = upgraded({ AdjustableGridLabels_fontSize: { v: 0, data: 75 }, AdjustableGridLabels_color: { v: 0, data: '#00aa11' } })
+  assert.deepEqual(settings, { ...DEFAULT_SETTINGS, ...EARLIER_SETTINGS, size: 75, color: '#00aa11' })
+  const oldSides = (entries) => upgraded(Object.fromEntries(entries))
+  assert.equal(oldSides([old('bottom', false)]).settings.sides, 2)
+  assert.equal(oldSides([old('bottom', false)]).settings.bold, true)
+  assert.equal(oldSides([old('bottom', true)]).settings.sides, 4)
+})
+
+test('upgradeSaved: an unreadable value on an earlier install takes the earlier default, its copy set aside', () => {
+  const { store, settings } = upgraded({ AdjustableGridLabels_fontSize: 'big', AdjustableGridLabels_color: { v: 0, data: 'red' } })
+  assert.equal(settings.size, 100)
+  assert.equal(settings.color, '')
+  assert.equal(store.data.AdjustableGridLabels_fontSize_unreadable, 'big')
+  assert.deepEqual(store.data.AdjustableGridLabels_color_unreadable, { v: 0, data: 'red' })
+})
+
+test('upgradeSaved: an unreadable value whose copy the browser refused stays where it is', () => {
+  const store = fakeStore({ AdjustableGridLabels_fontSize: 'big' })
+  quietly(() => upgradeSaved({ ...store, setData: (key, value) => { if (!key.endsWith('_unreadable')) store.setData(key, value) } }))
+  assert.equal(store.data.AdjustableGridLabels_fontSize, 'big')
+  assert.equal(store.getData(LOOK_KEY), null)
+})
+
+test('upgradeSaved: it runs once, so a new install that saves a setting keeps the new look', () => {
+  const { store } = upgraded({})
+  saveSettings(store, { ...DEFAULT_SETTINGS, show: false })
+  upgradeSaved(store)
+  assert.deepEqual(readSettings(store), { ...DEFAULT_SETTINGS, show: false })
+})
+
+test('upgradeSaved: a write the browser refused leaves it to run again', () => {
+  const store = fakeStore({ AdjustableGridLabels_show: { v: 0, data: false } })
+  upgradeSaved({ ...store, setData: (key, value) => { if (key !== 'AdjustableGridLabels_bold') store.setData(key, value) } })
+  assert.equal(store.getData(LOOK_KEY), null)
+  upgradeSaved(store)
+  assert.equal(readSettings(store).bold, true)
+  assert.notEqual(store.getData(LOOK_KEY), null)
 })
 
 test('upgradedSides: pasted old keys become the choice by the same rule, and a pasted choice wins', () => {

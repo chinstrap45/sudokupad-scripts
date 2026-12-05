@@ -242,12 +242,12 @@
     "slides": [
       {
         "picture": "adjustable-grid-labels-slide-1-plain.png",
-        "alt": "A 9x9 sudoku numbered 1 to 9 in bold along the top and down the left, on light tan bands joined at the corner; one cell, row 3 and column 5, is selected, and the band behind the 3 on the left and behind the 5 along the top is shaded darker, while the corner square where the bands meet reads r3c5",
+        "alt": "A 9x9 sudoku numbered 1 to 9 in small gray figures along the top and down the left, with no band behind them; one cell, row 3 and column 5, is selected, and a soft shade sits behind the 3 on the left and behind the 5 along the top, while the top-left corner reads r3c5",
         "caption": "Select a cell: its row and column numbers are shaded, and the corner names it, r3c5"
       },
       {
         "picture": "adjustable-grid-labels-slide-2-menu.png",
-        "alt": "The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with two chips, 2 sides filled and 4 sides empty, a Look section with a size slider at 100% and a color swatch, with no word beside either, on one row, a Row 1, column 1 section with Pick and Reset, a Labelled cells section with Pick range and its own Reset, and a More settings link",
+        "alt": "The right part of a 9x9 sudoku and the number pad, with the Adjustable Grid Labels button's menu open above the button in the bottom row: a Sides section with two chips, 2 sides filled and 4 sides empty, a Look section with a size slider at 60% and a gray color swatch, with no word beside either, on one row, a Row 1, column 1 section with Pick and Reset, a Labelled cells section with Pick range and its own Reset, and a More settings link",
         "caption": "The button's menu: 2 sides or 4 sides, a size slider and a color swatch, pick the cell for row 1, column 1, or pick the range of labelled cells"
       },
       {
@@ -257,7 +257,7 @@
       },
       {
         "picture": "adjustable-grid-labels-slide-4-dark.png",
-        "alt": "A 9x9 sudoku with Dark Page on: the numbers 1 to 9 in white on one black frame that runs round the whole grid to the edge of the board",
+        "alt": "A 9x9 sudoku with Dark Page on: the numbers 1 to 9 in white along the top and down the left, on one black frame that runs round the whole grid to the edge of the board",
         "caption": "On a Dark Page the frame is the page's color, whole, and the numbers white"
       },
       {

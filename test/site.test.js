@@ -529,12 +529,12 @@ const DETAIL_CONTENT = [
     file: LABELS,
     sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>Good to know</h2>'],
     features: [
-      'The button A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and the right, column numbers along the top and the bottom.',
-      'Sides The arrow on the button\'s corner opens a menu, as does a right click or a hold on the button. Its 2 sides chip puts the numbers on the top and left only, and 4 sides on all four.',
+      'The button A button under the number pad turns the numbers on and off, and is lit while they show. Row numbers run down the left and column numbers along the top.',
+      'Sides The arrow on the button\'s corner opens a menu, as does a right click or a hold on the button. Its 2 sides chip, the default, puts the numbers on the top and left, and 4 sides on all four.',
       'Pick row 1, column 1 Press Pick in the menu and click any cell: it becomes row 1, column 1, with 0, -1 and so on before it. Reset puts 1 back where SudokuPad does.',
       'Letters Tick Letters for the labels before 1 in the dialog, and a ring deeper than one row reads A, B, C instead of -2, -1, 0.',
       'Leave some unlabelled Pick range in the menu takes two clicks, the first labelled cell and the last. Rows and columns outside that rectangle get no number, so a notes area stays clear.',
-      'How they look The menu\'s Look section sets size and color, and More settings opens a dialog for the rest. The numbers sit on a light band, or under Dark Page on a dark frame.',
+      'How they look The menu\'s Look section sets size and color, and More settings opens a dialog for the rest. They start small and gray with no band, or white on a dark frame under Dark Page.',
       'Selected rows and columns A soft band marks the numbers of every selected cell\'s row and column, or of the last cell pressed with the pen. The dialog can also name those cells in the top-left corner, such as r3c5.'
     ],
     leadIns: ['The button', 'Sides', 'Pick row 1, column 1', 'Letters', 'Leave some unlabelled', 'How they look', 'Selected rows and columns']

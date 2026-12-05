@@ -6,7 +6,7 @@ import { readUntil, settle } from '../settle.mjs'
 import { loadInPlace, puzzleIdFor } from '../puzzles.mjs'
 import { clickCell } from '../board.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
-import { DIALOG, LABELS, MENU, openMenu, RING } from './adjustable-grid-labels-fixtures.mjs'
+import { DIALOG, LABELS, MENU, openMenu, RING, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 import { decode } from '../pixels.mjs'
 
 const browser = useBrowser()
@@ -51,7 +51,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
 
   for (const mode of ['before-start', 'after-start', 'document-idle']) {
     it(`injected ${mode}: the box is Dark Page's page color around a hole under the puzzle, and no white lies outside the grid`, async () => {
-      const opened = await openWith(browser(), FILES, { mode })
+      const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode })
       context = opened.context
       await opened.p.locator(LABELS).first().waitFor({ state: 'attached' })
       const found = await readUntil(() => frame(opened.p), (value) => value !== null && value.first)
@@ -63,7 +63,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
   }
 
   it('no pixel of the box\'s outer edge row or column is lighter than the page color', async () => {
-    const opened = await openWith(browser(), FILES)
+    const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall })
     context = opened.context
     await opened.p.locator(LABELS).first().waitFor({ state: 'attached' })
     await readUntil(() => frame(opened.p), (value) => value !== null && value.first)
@@ -85,7 +85,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
   })
 
   it('with 2 sides the bottom and right are still filled, and there are no numbers there', async () => {
-    const opened = await openWith(browser(), FILES, { mode: 'after-start' })
+    const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -98,7 +98,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
 
   for (const mode of ['before-start', 'after-start', 'document-idle']) {
     it(`injected ${mode}: on the ring puzzle, no white outside the grid`, async () => {
-      const opened = await openWith(browser(), FILES, { mode })
+      const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode })
       context = opened.context
       await loadInPlace(opened.p, undefined, { source: await puzzleIdFor(opened.p, RING) })
       await readUntil(() => frame(opened.p), (value) => value !== null && value.first)
@@ -110,7 +110,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
   }
 
   it('with art drawn outside the grid the hole holds it, as far out on the opposite side, so it stays on white', async () => {
-    const opened = await openWith(browser(), FILES, { mode: 'after-start' })
+    const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -128,7 +128,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
   })
 
   it('with 2 sides, art past the left and bottom only: the hole reaches as far past the right and top, and the board\'s box holds all of it', async () => {
-    const opened = await openWith(browser(), FILES, { mode: 'after-start' })
+    const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -156,7 +156,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
   })
 
   it('the hole shrinks back when the art outside the grid goes: the old frame is not read as art', async () => {
-    const opened = await openWith(browser(), FILES, { mode: 'after-start' })
+    const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -178,7 +178,7 @@ describe('Adjustable Grid Labels\' frame on a Dark Page', { concurrency: false }
   })
 
   it('a second dark color chosen in Dark Page colors the box and the bands, and the hole stays light', async () => {
-    const opened = await openWith(browser(), FILES, { mode: 'after-start' })
+    const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -214,7 +214,7 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
   }, value)
 
   it('a Light frame drops the frame rect and the page-colored box, the bands take the Band color, the numbers are dark and a selected cell\'s highlight is the Highlight color; Dark brings the frame back', async () => {
-    const opened = await openWith(browser(), FILES, { mode: 'after-start' })
+    const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -222,10 +222,10 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     assert.equal(dark.band, dark.box, 'a dark frame: the bands are the box\'s page color')
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
     await p.locator(`${DIALOG} [data-setting="frame"]`).selectOption('light')
-    await pick(p, 'band', '#ffffff')
+    await pick(p, 'band', '#eeeeee')
     await pick(p, 'highlightColor', '#a9d4f5')
     const light = await readUntil(() => look(p), (value) => !value.frame)
-    assert.equal(light.band, 'rgb(255, 255, 255)')
+    assert.equal(light.band, 'rgb(238, 238, 238)')
     assert.equal(light.numbers, 'rgb(34, 34, 34)')
     assert.notEqual(light.box, light.page, 'the box is not painted in Dark Page\'s page color')
     await closeDialogWith(p, 'Save', DIALOG)
@@ -235,13 +235,34 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     assert.deepEqual([...new Set(fills)], ['rgb(169, 212, 245)'], 'every highlight square is the chosen color, opaque')
     await reloadWith(p, FILES)
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
-    assert.deepEqual(await readUntil(() => look(p), (value) => value.band === 'rgb(255, 255, 255)'), light)
+    assert.deepEqual(await readUntil(() => look(p), (value) => value.band === 'rgb(238, 238, 238)'), light)
     await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
     await p.locator(`${DIALOG} [data-setting="frame"]`).selectOption('dark')
     assert.equal((await readUntil(() => look(p), (value) => value.frame)).frame, true)
-    assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), '#ffffff')
+    assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), '#eeeeee')
     await p.locator(`${DIALOG} [data-act="default-band"]`).click()
-    assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), '#e4e1d8')
+    assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), '#ffffff')
+  })
+})
+
+describe('Adjustable Grid Labels\' dialog under Dark Page', { concurrency: false }, () => {
+  let context
+  afterEach(async () => { await context?.close() })
+
+  it('has the Frame under Dark Page row, and the unset highlight\'s swatch shows white at 15% over Dark Page\'s page color, or the band tint with a Light frame', async () => {
+    const opened = await openWith(browser(), FILES, { seed: plantEarlierInstall, mode: 'after-start' })
+    context = opened.context
+    const { p } = opened
+    await p.locator(LABELS).first().waitFor({ state: 'attached' })
+    await openScriptDialog(p, 'Adjustable Grid Labels', DIALOG)
+    const swatch = p.locator(`${DIALOG} [data-setting="highlightColor"]`)
+    assert.equal(await p.locator(`${DIALOG} [data-setting="frame"]`).isVisible(), true)
+    // 15% white over Dark Page's own default page color, black.
+    assert.equal(await swatch.inputValue(), '#262626')
+    await p.locator(`${DIALOG} [data-setting="frame"]`).selectOption('light')
+    assert.equal(await swatch.inputValue(), '#d3d1ca')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.deepEqual(opened.errors, [])
   })
 })
 
@@ -250,7 +271,7 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
   afterEach(async () => { await context?.close() })
 
   it('join at the corners: with all four sides on, the bands span the grid and the corners between them', async () => {
-    const opened = await openWith(browser(), [FILES[0]], { mode: 'after-start' })
+    const opened = await openWith(browser(), [FILES[0]], { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -264,7 +285,7 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
   })
 
   it('with 2 sides they join at the top-left corner only, and nothing is drawn on the bottom or the right', async () => {
-    const opened = await openWith(browser(), [FILES[0]], { mode: 'after-start' })
+    const opened = await openWith(browser(), [FILES[0]], { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -287,7 +308,7 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
   const BAND_LIGHT_RGB = [0xe4, 0xe1, 0xd8]
 
   it('with 2 sides the top band runs to the box\'s right edge and the left band to its bottom edge, and the box stays where SudokuPad fitted it', async () => {
-    const opened = await openWith(browser(), [FILES[0]], { mode: 'after-start' })
+    const opened = await openWith(browser(), [FILES[0]], { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })
@@ -314,7 +335,7 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
   })
 
   it('with 2 sides and art drawn outside the grid, the bands still run to the box\'s right and bottom edges past it', async () => {
-    const opened = await openWith(browser(), [FILES[0]], { mode: 'after-start' })
+    const opened = await openWith(browser(), [FILES[0]], { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context
     const { p } = opened
     await p.locator(LABELS).first().waitFor({ state: 'attached' })

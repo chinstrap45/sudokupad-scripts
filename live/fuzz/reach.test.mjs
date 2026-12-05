@@ -80,7 +80,7 @@ function fakePage (elements, on = () => {}) {
   return page
 }
 
-const reach = (page) => reachFor(page, { layer: LAYER, notes: NOTE })
+const reach = (page) => reachFor(page, { layer: LAYER, notes: NOTE, nudged: '.nudged' })
 const box = (name, x, y, width, height, more) => ({ names: [name], x, y, width, height, ...more })
 const note = (x, y, width, height) => ({ names: [NOTE, LAYER], x, y, width, height })
 const named = (page, name) => page.events.filter(([event]) => event === name).map(([, ...at]) => at)
@@ -426,6 +426,14 @@ describe('clearButtons', () => {
   it('drags the note whose handle covers the button (#880)', async () => {
     const page = draggable([button(740, 463), note(640, 400, 115, 78), { names: ['.handle', LAYER], x: 750, y: 473, width: 20, height: 20 }])
     page.mouse.up = ((up) => async () => { await up(); page.find('.handle').gone = true })(page.mouse.up)
+    assert.equal(await clear(page), true)
+    assert.deepEqual(named(page, 'down'), [[697.5, 439]])
+  })
+
+  it('drags the note whose handle a nudge still hides over the button, since the pointer on its way there brings the handle back', async () => {
+    const handle = { names: ['.nudged', LAYER], x: 750, y: 473, width: 20, height: 20, hidden: true }
+    const page = draggable([button(740, 463), note(640, 400, 115, 78), handle])
+    page.mouse.up = ((up) => async () => { await up(); handle.gone = true })(page.mouse.up)
     assert.equal(await clear(page), true)
     assert.deepEqual(named(page, 'down'), [[697.5, 439]])
   })
