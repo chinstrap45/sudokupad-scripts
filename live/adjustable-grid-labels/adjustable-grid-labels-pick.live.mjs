@@ -144,8 +144,14 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
   it('the line of pick mode is light and sits on the top of the board, centred on it, also after the window changes size', async () => {
     await open(RING)
     await startPick(p)
+    const boardTop = () => p.evaluate((id) => document.getElementById(id).getBoundingClientRect().top, GROUP_ID)
     for (const size of [null, { width: 1600, height: 1100 }]) {
-      if (size) await p.setViewportSize(size)
+      if (size) {
+        // SudokuPad fits the board some time after the resize, so wait until it has moved.
+        const was = await boardTop()
+        await p.setViewportSize(size)
+        assert.equal(await settle(async () => await boardTop() !== was, true), true, 'the board moved')
+      }
       const placed = await settle(async () => { const { gap, offCentre } = await linePlace(p); return Math.abs(gap) <= 1 && Math.abs(offCentre) <= 1 }, true)
       assert.equal(placed, true, JSON.stringify(await linePlace(p)))
       assert.ok((await linePlace(p)).light > 200, JSON.stringify(await linePlace(p)))
