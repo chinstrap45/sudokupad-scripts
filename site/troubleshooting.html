@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting: ChinStrap's Puzzle Scripts</title>
+<meta name="description" content="Help with installing the scripts, with a script that stopped working, and with where a script's settings are.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Troubleshooting: ChinStrap's Puzzle Scripts">
+<meta property="og:description" content="Help with installing the scripts, with a script that stopped working, and with where a script's settings are.">
+<meta property="og:image" content="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/e6b4d44/docs/research/site/site-preview-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A card titled ChinStrap&#39;s Puzzle Scripts with three panels side by side: Pen Tool Extras, the pen panel with its nine color buttons; Text Anywhere, a typed note beside the board; and Color by Digit, board cells colored by digit with its Cell panel; and an &quot;and more!&quot; sticker in the bottom right corner">
+<meta property="og:site_name" content="ChinStrap's Puzzle Scripts">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#5f519e">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="Fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="Nunito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="details">
+  <p class="back"><a href="index.html">&larr; All scripts</a></p>
+  <h1>Troubleshooting</h1>
+  <h2 id="install">Install does nothing</h2>
+  <p>In Chrome, Tampermonkey needs its "Allow User Scripts" switch on (Chrome 138 and later): right-click the Tampermonkey icon, choose Manage Extension and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of <code>chrome://extensions</code> instead.</p>
+  <h2 id="stopped">A script stopped working</h2>
+  <p>These scripts can break at any time, and there are no guarantees. They rely on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break them without notice. They aren't made or supported by SudokuPad.</p>
+  <p>When an update breaks one part of a SudokuPad script, only that part turns off, and a bar at the bottom of the page names it, with links to check for an update and to report it. A button that runs only that part turns gray.</p>
+  <h2 id="install-page">Tampermonkey shows its install page, but nothing installs</h2>
+  <p>If Tampermonkey stops on its "Script installation" page, check that Tampermonkey is switched on in its toolbar menu. If it is, copy the Install link and paste it into Tampermonkey's dashboard &rarr; Utilities &rarr; Import from URL.</p>
+  <h2 id="settings">Where a script's settings are</h2>
+  <p>Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Scripts at the bottom, and every dialog has Restore defaults.</p>
+  <h2 id="phones">Phones and tablets</h2>
+  <p>Not supported: desktop only.</p>
+  <footer><a href="index.html">&larr; All scripts</a> &middot; <a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
+</body>
+</html>

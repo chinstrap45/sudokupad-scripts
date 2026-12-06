@@ -27,6 +27,9 @@ const DRAW = 'text-anywhere.html'
 const REDIRECT = 'draw-tool.html'
 const CBD = 'color-by-digit.html'
 const LABELS = 'adjustable-grid-labels.html'
+const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Scripts at the bottom, and every dialog has Restore defaults."
+// The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
+const TROUBLE = 'troubleshooting.html'
 const PAGES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html') && f !== REDIRECT)
 // Comments are dropped first: a link inside one is not a link on the page.
 const read = name => fs.readFileSync(path.join(SITE_DIR, name), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
@@ -92,7 +95,7 @@ for (const name of PAGES) {
     assert.deepEqual(links.filter((link) => /^(?:\.?\/)?dev(?:\/|$)/.test(link)), [])
   })
 
-  test(`every script link on ${name} is a raw install link to a script that exists`, () => {
+  test(`every script link on ${name} is a raw install link to a script that exists`, { skip: name === TROUBLE && 'it names no script' }, () => {
     const links = scriptLinks(page)
     assert.ok(links.length > 0, `no script links found on ${name}`)
     for (const l of links) {
@@ -101,7 +104,7 @@ for (const name of PAGES) {
     }
   })
 
-  test(`every screenshot ${name} loads from raw GitHub is tracked by git`, () => {
+  test(`every screenshot ${name} loads from raw GitHub is tracked by git`, { skip: name === TROUBLE && 'it shows no picture' }, () => {
     const shots = screenshots(page)
     assert.ok(shots.length > 0, `no screenshots found on ${name}`)
     const tracked = execFileSync('git', ['ls-files', '--', ...shots], { cwd: ROOT, encoding: 'utf8' }).split('\n')
@@ -184,70 +187,66 @@ for (const { page: file, script, name } of DETAIL_PAGES) {
   })
 }
 
-// The warning sits directly under the page title, so it is read before any install link. On the homepage the title is a sticker
-// that holds the intro as its subtitle, so the warning follows the whole sticker.
-const WARNING = /<\/h1>\s*<p class="warning">([\s\S]*?)<\/p>/
-const HOME_WARNING = /<\/header>\s*<p class="warning">([\s\S]*?)<\/p>/
-// Every script runs on the shared SudokuPad guard (lib/sudokupad.js), whose bar each details page names.
-const DETAILS_WARNING = "This script can break at any time. It relies on SudokuPad's internals, which any update can change, and it isn't made or supported by SudokuPad. When an update breaks one part, only that part turns off, and a bar at the bottom of the page names it, with links to check for an update and to report it. A button that runs only that part turns gray."
-const WARNINGS = {
-  [HOME]: "These scripts can break at any time, and there are no guarantees. They rely on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break them without notice. They aren't made or supported by SudokuPad.",
-  [DETAILS]: DETAILS_WARNING,
-  [DRAW]: DETAILS_WARNING,
-  [CBD]: DETAILS_WARNING,
-  [LABELS]: DETAILS_WARNING
+// #1537: install help and the can-break warning are on one page, which the homepage intro, every card and every details page link.
+// None of them repeats its text.
+const TROUBLE_HREF = 'href="troubleshooting.html"'
+const TROUBLE_TEXT = {
+  allow: /Allow User Scripts/,
+  developer: /Developer mode/,
+  canBreak: /These scripts can break at any time/,
+  notMade: /aren't made or supported by SudokuPad/,
+  guardBar: /a bar at the bottom of the page names it/,
+  installPage: /Import from URL/,
+  settings: new RegExp(SETTINGS_SENTENCE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  phones: /Not supported: desktop only/
 }
 
-for (const [name, text] of Object.entries(WARNINGS)) {
-  test(`${name} has its warning directly under the title, above the first install link`, () => {
+test(`${TROUBLE} holds the help the homepage held: the Chrome switch, the can-break warning, the install page, where settings are and phones`, () => {
+  const page = plain(read(TROUBLE))
+  for (const [what, re] of Object.entries(TROUBLE_TEXT)) assert.match(page, re, `site/${TROUBLE} has no ${what} help`)
+  assert.match(page, /Chrome 138 and later/)
+  assert.match(page, /Before Chrome 138/)
+  assert.equal(page.split(SETTINGS_SENTENCE).length - 1, 1, 'the settings sentence is not there exactly once')
+  assert.match(page, /Script installation/)
+  assert.ok(siteLinks(read(TROUBLE)).includes(HOME), `site/${TROUBLE} has no link back to ${HOME}`)
+})
+
+test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
+  for (const name of PAGES.filter(f => f !== TROUBLE)) {
     const page = read(name)
-    const m = page.match(name === HOME ? HOME_WARNING : WARNING)
-    assert.ok(m, `site/${name} has no <p class="warning"> directly after its ${name === HOME ? '<header class="banner">' : '<h1>'}`)
-    assert.equal(plain(m[1]), text)
-    // Install links are found as the rest of this file finds them: by the script they point at.
-    const firstInstall = page.search(/href="[^"]*\.user\.js"/)
-    assert.notEqual(firstInstall, -1, `site/${name} has no install link`)
-    assert.ok(m.index < firstInstall, `site/${name} has an install link above its warning`)
-  })
-}
+    assert.ok(page.includes(TROUBLE_HREF), `site/${name} does not link ${TROUBLE}`)
+    for (const [what, re] of Object.entries(TROUBLE_TEXT)) assert.doesNotMatch(plain(page), re, `site/${name} repeats the ${what} help of ${TROUBLE}`)
+  }
+})
 
-test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Scripts, then the intro as its subtitle`, () => {
-  const m = read(HOME).match(/<body>\s*<header class="banner">\s*<h1>([^<]*)<\/h1>\s*<p class="lede">([\s\S]*?)<\/p>\s*<p class="needs">[\s\S]*?<\/p>\s*<\/header>/)
-  assert.ok(m, `site/${HOME} does not open with a <header class="banner"> holding the <h1> and then the lede`)
+test(`${HOME}'s intro links ${TROUBLE} as "Install not working?"`, () => {
+  const lede = read(HOME).match(/<header class="banner">[\s\S]*?<p class="lede">([\s\S]*?)<\/p>/)[1]
+  assert.match(lede, new RegExp(`<a ${TROUBLE_HREF}>Install not working\\?</a>\\s*$`))
+})
+
+test('every details page links it beside its Install button', () => {
+  for (const { page, name } of DETAIL_PAGES) {
+    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${name}</a><a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a></p>`), page)
+  }
+})
+
+test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Scripts, then the one-line intro as its subtitle`, () => {
+  const home = read(HOME)
+  const m = home.match(/<body>\s*<header class="banner">\s*<h1>([^<]*)<\/h1>\s*<p class="lede">([\s\S]*?)<\/p>\s*<\/header>/)
+  assert.ok(m, `site/${HOME} does not open with a <header class="banner"> holding the <h1> and then the lede alone`)
   assert.equal(m[1], "ChinStrap's Puzzle Scripts")
-  assert.match(plain(m[2]), /\S/)
   assert.match(m[2], /<a href="https:\/\/sudokupad\.app">SudokuPad<\/a>/)
   assert.match(m[2], /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
-  assert.match(m[2], /<a class="footnote-ref" id="install-note-ref" href="#install-note">\*<\/a><\/sup>\s*$/)
-  // The install help is a footnote above the Discord sticker and the footer, linking back to the marker.
-  const home = read(HOME)
-  const note = home.match(/<p class="footnote" id="install-note">([\s\S]*?)<\/p>\s*<p class="sticker">/)
-  assert.ok(note, `site/${HOME} has no <p class="footnote" id="install-note"> right above the Discord sticker`)
-  assert.ok(home.indexOf('id="install-note"') < home.indexOf('<footer>'), `site/${HOME}'s footnote is below its footer`)
-  const backLink = /<a href="#install-note-ref"[^>]*>[^<]+<\/a>\s*$/
-  assert.match(note[1], backLink)
-  assert.match(plain(note[1].replace(backLink, '')), /^\* \S/)
+  assert.equal(plain(m[2]), 'Userscripts for SudokuPad. Needs Tampermonkey, on desktop. Install not working?')
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
+  assert.doesNotMatch(home, /class="(?:warning|footnote|needs)"/, 'the box, the footnote and the requirements paragraph are on the troubleshooting page now')
 })
 
-// #1470: what the scripts need is read before installing, beside the install steps, so not in the footnote.
-// The switch's wording follows Tampermonkey FAQ Q209 and Chrome's userScripts page (docs/research/tooling/tampermonkey-in-playwright.md).
+// #1470: what the scripts need is read before installing. Its words follow Tampermonkey FAQ Q209 and Chrome's userScripts page
+// (docs/research/tooling/tampermonkey-in-playwright.md); the README keeps them whole.
 const NEEDS = 'Desktop only. In Chrome, also turn on Tampermonkey\'s "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose Manage Extension and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of chrome://extensions instead.'
-const REQUIREMENT = /desktop|Allow User Scripts|Developer mode/i
 
-test(`${HOME} says beside the install steps at the top that the scripts are desktop only and that Chrome needs a switch on`, () => {
-  const header = read(HOME).match(/<header class="banner">([\s\S]*?)<\/header>/)[1]
-  const needs = header.match(/<p class="needs">([\s\S]*?)<\/p>/)
-  assert.ok(needs, `site/${HOME}'s header has no <p class="needs">`)
-  assert.equal(plain(needs[1]), NEEDS)
-})
-
-test(`${HOME}'s footnote does not repeat the requirements`, () => {
-  const note = read(HOME).match(/<p class="footnote" id="install-note">([\s\S]*?)<\/p>/)[1]
-  assert.doesNotMatch(plain(note), REQUIREMENT)
-})
-
-test("the README's Install section says the same two requirements as the homepage", () => {
+test("the README's Install section says the two requirements", () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
   const install = readme.match(/^## Install\n([\s\S]*?)^\| Script \|/m)[1]
   assert.ok(install.replace(/\*\*|`/g, '').replace(/\s+/g, ' ').includes(NEEDS), `the README's Install section says: ${install}`)
@@ -323,7 +322,7 @@ test(`${HOME} has one row per script in order, each with an Install button besid
     const [name, details] = ROWS[i]
     if (name === PENPA_REDIRECT_NAME) return // checked by its own test: the script is not in this repo
     const script = name.toLowerCase().replace(/ /g, '-') + SCRIPT_SUFFIX
-    assert.match(row, new RegExp(`<p class="actions"><a class="install" href="${RAW.replace(/\./g, '\\.')}${script}">Install<span class="visually-hidden"> ${name}</span></a>${details ? `<a href="${details}">Details &rarr;</a>` : ''}</p>`), name)
+    assert.match(row, new RegExp(`<p class="actions"><a class="install" href="${RAW.replace(/\./g, '\\.')}${script}">Install<span class="visually-hidden"> ${name}</span></a>${details ? `<a href="${details}">Details &rarr;</a>` : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a></p>`), name)
   })
 })
 
@@ -642,7 +641,7 @@ test('every page asks for a large link preview: card, site name, picture size an
     for (const key of ['og:image:width', 'og:image:height', 'og:image:alt']) {
       assert.ok(head.indexOf(`"${key}"`) > head.indexOf('"og:image"'), `${where}: ${key} comes before og:image`)
     }
-    if (name === HOME) {
+    if (name === HOME || name === TROUBLE) {
       assert.equal(file, HOME_CARD, `${where}: og:image is not the preview card`)
       assert.ok((meta('og:image:alt') || '').trim().length > 0, `${where}: og:image:alt is empty`)
       continue
@@ -870,10 +869,8 @@ test("Pen Tool Extras' README Details link goes to its site page", () => {
   assert.match(README, /^\| Pen Tool Extras \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/pen-tool-extras\.html\)/m)
 })
 
-const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Scripts at the bottom, and every dialog has Restore defaults."
-test(`${HOME} says once where every SudokuPad script's settings are and that every dialog has Restore defaults, and no card repeats Restore defaults`, () => {
-  const home = plain(read(HOME))
-  assert.equal(home.split(SETTINGS_SENTENCE).length - 1, 1)
+test(`${HOME} says nothing of where settings are or Restore defaults, and no card does`, () => {
+  assert.doesNotMatch(plain(read(HOME)), /Restore defaults/)
   for (const { name } of SUMMARY_SCRIPTS) assert.doesNotMatch(cardOf(name), /Restore defaults/, `the ${name} card repeats Restore defaults`)
   for (const name of ['Dark Page', 'Auto Rules Resizer', 'UI Tweaks']) {
     assert.doesNotMatch(plain(rowsOf(read(HOME)).find(r => r.includes(`<h2>${name}</h2>`))), /Restore defaults/, `the ${name} row repeats Restore defaults`)

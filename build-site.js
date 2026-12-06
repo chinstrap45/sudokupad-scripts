@@ -11,9 +11,7 @@ const DEV_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/dev/'
 const SUFFIX = ' (dev)'
 const NOINDEX = '<meta name="robots" content="noindex">'
 const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
-const WARNING = /[ \t]*<p class="warning">[\s\S]*?<\/p>\n?/
-// What the dev homepage says instead of prod's warning box (designer audit 3.4, Chris, 2026-12-05). It goes under the title, inside the
-// title's card, since text where the box was would sit on the page's stripes.
+// What the dev homepage says under its title, inside the title's card (designer audit 3.4, Chris, 2026-12-05).
 const DEV_NOTE = '<p class="lede dev-note">Not on the homepage yet: these can change or break without notice.</p>'
 const ROW = /[ \t]*<section class="row[\s\S]*?<\/section>\n?/g
 
@@ -51,12 +49,11 @@ function prodPage (html, devScripts) {
 
 function devPage (html, files, name) {
   const home = name === 'index.html'
-  if (home && !WARNING.test(html)) return { text: html, problems: ['has no warning box to take out'] }
   if (home && !html.includes('</h1>')) return { text: html, problems: ['has no title to put the dev sentence under'] }
   let text = files.reduce((page, file) => page.replaceAll(`"${RAW}${file}"`, `"${file}"`), html).replaceAll(RAW, DEV_RAW)
   if (!text.includes('<head>')) return { text, problems: ['has no <head> to take the noindex line'] }
   if (!text.includes(NOINDEX)) text = text.replace('<head>', `<head>\n${NOINDEX}`)
-  if (home) text = text.replace(WARNING, '').replace('</h1>', `</h1>\n    ${DEV_NOTE}`)
+  if (home) text = text.replace('</h1>', `</h1>\n    ${DEV_NOTE}`)
   return { text, problems: [] }
 }
 
