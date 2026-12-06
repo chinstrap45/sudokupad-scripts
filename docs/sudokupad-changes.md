@@ -1,0 +1,52 @@
+# What the scripts change in SudokuPad
+
+Every SudokuPad method a script replaces and every SudokuPad member it writes, one row each, so "what we change in SudokuPad" is one
+file (#1579). `test/sudokupad-changes.test.js` fails when a script's code has a change with no row here, or a row names a change no
+script makes. A row is one script, one member and one kind; the owner and the reason are for the reader, and the test checks only that
+they are filled. The kinds:
+
+- `replaces`: a `.wrap(owner, 'method', ...)` call, or Pen Tool Extras' `withOwnProperty(owner, 'name', ...)`, which puts a value or
+  method on the tool for the length of one call. A member changed both ways in a script has one row.
+- `writes`: an assignment to a member of the app, its puzzle, a tool or the large puzzle feature, read off the receivers named in the
+  test (`app`, `app.puzzle`, `puzzle`, `tool`, `ToolLetter.tool`, `ToolPen.tool`, `feature`) with `=`, `+=`, `||=`, `&&=` or `??=`
+  (`app.puzzle.inGroup = true`, or `puzzle.undoStack.length = 0` for a stack emptied in place). A method assigned this way is a write.
+
+A change the test cannot see is not listed: a write through another name for the same object (`const p = app.puzzle; p.x = 1`) or by
+`obj['x'] = ...`, and a call to a SudokuPad method that changes its state (`undoStack.pop()`, `replayStack.unshift()`). A `.wrap(` or
+`withOwnProperty(` call whose member is not a quoted name makes the test throw. `types/sudokupad.d.ts` lists the members the scripts
+only read. `draw-tool.user.js` is frozen and left out.
+
+Each row is a candidate for reading SudokuPad's own state instead of replacing it.
+
+| Script | Owner | Member | Kind | Why |
+|---|---|---|---|---|
+| `auto-rules-resizer.user.js` | `app` | `resize` | replaces | Measures the controls column with its fit off, so the taller rules pane does not shrink the column. |
+| `color-by-digit.user.js` | `app` | `act` | replaces | Colors the cells an entry changed inside that action's undo step, and shows Undo past a Restart its empty stack. |
+| `color-by-digit.user.js` | `app.puzzle` | `logReplayAct` | replaces | Holds the replay's selection entries back until a real action follows, so the opening color pass leaves no entry. |
+| `color-by-digit.user.js` | `app.puzzle` | `replayPlay` | replaces | Puts the held selection entries back before SudokuPad plays a replay or saved progress. |
+| `color-by-digit.user.js` | `app.puzzle` | `saveProgress` | replaces | Cuts a Restart's coloring back out of the replay at the forced save its undo makes. |
+| `color-by-digit.user.js` | `app.puzzle` | `inGroup` | writes | Opens an undo group around the opening color pass, so SudokuPad records it as no step. |
+| `color-by-digit.user.js` | `app.puzzle` | `stateStack` | writes | Empties the saved states, so the colored opening board is the first state, and clears a held opening when another puzzle loads. |
+| `color-by-digit.user.js` | `app.puzzle` | `undoStack` | writes | Empties the undo stack after the opening color pass, so Undo cannot step back past the colored board. |
+| `pen-tool-extras.user.js` | pen tool | `_actList` | writes | Empties the actions a probe click queued, so the probe sends nothing. |
+| `pen-tool-extras.user.js` | pen tool | `actSend` | replaces | Rewrites the queued actions of a dragged line to its arrow-line character, and for one click holds them back to see what a mark click queued. |
+| `pen-tool-extras.user.js` | pen tool | `clickCell` | replaces | Makes a corner click a mark and steps a mark on a right click, and drops the click of a press that was not over the grid. |
+| `pen-tool-extras.user.js` | pen tool | `currentPath` | replaces | Empties the tool's path for the length of one erase send, so the arrow lines' send does not split the erase along it. |
+| `pen-tool-extras.user.js` | pen tool | `getInputRc` | replaces | Answers the cell a press began on for the length of one `clickCell`, in place of SudokuPad's cached pointer position. |
+| `pen-tool-extras.user.js` | pen tool | `drawLineHint` | replaces | Moves the drag highlight to a layer of its own, so the pen layer's opacity and outline leave it alone. |
+| `pen-tool-extras.user.js` | pen tool | `handleKeydown` | replaces | Takes a digit or Tab for a pen page before the pen tool's own digit handler sees it. |
+| `pen-tool-extras.user.js` | pen tool | `handleKeydown` | writes | Gives a pen tool that has none a handler that answers false, so the wrap has a method to replace. |
+| `pen-tool-extras.user.js` | pen tool | `handleToolEnter` | replaces | Reads the saved pen before SudokuPad's own enter replaces it, then shows that pen's page. |
+| `pen-tool-extras.user.js` | pen tool | `handleToolExit` | replaces | Cancels a pen erase in progress, and returns the pen pad to its first page when the tool is left. |
+| `pen-tool-extras.user.js` | pen tool | `lineMode` | writes | Sets the line mode where SudokuPad saves it, so its hidden pulldown shows it when the pen tool is on. |
+| `pen-tool-extras.user.js` | pen tool | `setSelectedColor` | replaces | Shows the pad page of the chosen pen, and saves the pen and, as the color number, `ToolPen_color`. |
+| `pen-tool-extras.user.js` | svg renderer prototype | `renderPen` | replaces | Draws the mark values and the arrow lines, which SudokuPad's `renderPen` has no case for. |
+| `text-anywhere.user.js` | `app` | `getToolNames` | replaces | Adds the text tool to the tool list for the current event. |
+| `ui-tweaks.user.js` | large puzzle feature | `handleMousemove` | writes | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre. |
+| `ui-tweaks.user.js` | large puzzle feature | `handleZoomInOut` | writes | Puts the board back at the centre when a zoom returns to 1. |
+| `ui-tweaks.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the right-drag limit is in force. |
+| `ui-tweaks.user.js` | letter tool | `keyHandlers` | writes | Swaps the letter tool's Tab binding for the toggle, and puts the original back when the option goes off. |
+| `ui-tweaks.user.js` | letter tool | `letterMode` | writes | Sets digit mode directly when the tool is not enabled, so there is no number pad to redraw. |
+| `ui-tweaks.user.js` | letter tool | `prevMode` | writes | Records the mode a temporary switch leaves, so releasing Tab returns to it. |
+| `ui-tweaks.user.js` | letter tool | `setLetterMode` | replaces | Keeps a temporary switch from sticking when the Tab option or the button-only option is on. |
+| `ui-tweaks.user.js` | letter tool | `tempSwitch` | writes | Clears the temporary-switch flag, so the Tab option's own switch and the button's do not mix. |
