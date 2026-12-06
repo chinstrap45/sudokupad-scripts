@@ -17,5 +17,10 @@ white, and the page is the page color outside it. The box clips everything the p
 
 ## The page color
 
-Black until a solver picks another in the Dark Page dialog, saved under `DarkPage_color`. The page's own text is light or dark,
-whichever contrasts more with the color.
+Black until a solver picks another in the Dark Page dialog, saved under `DarkPage_color`. The dialog shows a row of six
+swatches (black, navy, green, plum, brown and slate, each dark and a different hue) and a **Custom…** button that opens the
+browser's color picker. The page behind the dialog is the preview: a click on a swatch, or a move in the picker, paints the page
+at once, and Cancel or Escape puts the saved color back. The swatch for the current color is ringed; a saved color that is no
+swatch rings **Custom…**. The page's own text is light or dark, whichever contrasts more with the color.
+
+![Dark Page's dialog with the six swatches and Custom…, plum picked, the page behind it plum](research/dark-page/dark-page-color.png)
