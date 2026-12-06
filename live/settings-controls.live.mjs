@@ -8,17 +8,19 @@ import { openWith, useBrowser } from './session.mjs'
 const WINDOW = { width: 1366, height: 650 }
 const MIN_TARGET = 24
 const CHECKBOX = 18
-// A field under another starts where a checkbox's label does.
-const INDENT = 26
+// SudokuPad's toggle switch, which a plain on/off row's checkbox is drawn as (#1538).
+const SWITCH = [38, 19]
+// A field under another starts where a switch's label does.
+const INDENT = 46
 const DROPDOWN = {
   appearance: 'none',
   fontSize: '16px',
-  color: 'rgb(51, 51, 51)',
+  color: 'rgb(107, 63, 160)',
   backgroundColor: 'rgb(255, 255, 255)',
-  border: '1px solid rgb(185, 176, 201)',
+  border: '2px solid rgb(107, 63, 160)',
   borderRadius: '6px',
   padding: '4px 28px 4px 10px',
-  height: '27px'
+  height: '29px'
 }
 // The columns of a dialog that has more than the one; a field starts at the edge of the column it is in.
 const COLUMNS = {
@@ -57,9 +59,9 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
       assert.equal(at.top >= 0 && at.below >= 0, true, JSON.stringify(at))
     })
 
-    it(`every checkbox is ${CHECKBOX} px each way`, async () => {
-      const sizes = await p.locator(`${editor} input[type=checkbox]`).evaluateAll((all) => all.map((el) => { const { width, height } = el.getBoundingClientRect(); return [width, height] }))
-      assert.deepEqual(sizes, sizes.map(() => [CHECKBOX, CHECKBOX]))
+    it(`every checkbox is ${CHECKBOX} px each way, and one of a plain on/off row is SudokuPad's ${SWITCH.join('x')} switch`, async () => {
+      const sizes = await p.locator(`${editor} input[type=checkbox]`).evaluateAll((all) => all.map((el) => { const { width, height } = el.getBoundingClientRect(); return [el.classList.contains('setting-toggle'), width, height] }))
+      assert.deepEqual(sizes, sizes.map(([isSwitch]) => [isSwitch, ...(isSwitch ? SWITCH : [CHECKBOX, CHECKBOX])]))
     })
 
     it('every dropdown has the one look', async () => {
