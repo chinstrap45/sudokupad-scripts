@@ -27,7 +27,12 @@ Rules this ADR fixes:
 
 Costs, accepted:
 
-- A shared replay carries the undo marks as invisible strokes. Someone playing it sees no notes, with the script or without.
+- A shared replay carries the undo marks as invisible strokes. Someone playing it sees no notes, with the script or without. The marks are
+  not scrubbed from it (Chris, 2026-12-06, #1573). A scrub is possible only for the replay file, by replacing
+  `FeatureReplaySave.createPayload` and emptying each mark group to `gs, ge`, and even then one empty Undo step per mark stays. It
+  misses the stream tool's clone view, Project 9x9, Download All Replays and SudokuPad's own replay upload, and it replaces a SudokuPad
+  method that fails silently, with no checksum to tell it. The reading is in
+  `docs/research/text-anywhere/undo-marks-in-shared-replays.md`.
 - A note change on a puzzle not yet played counts as a move: SudokuPad saves its progress, and the puzzle no longer opens on Start
   Puzzle.
 - A Delete or Pen Tool Extras' erase over an otherwise empty r1c1 removes the mark's stroke, shows nothing and costs one Undo
