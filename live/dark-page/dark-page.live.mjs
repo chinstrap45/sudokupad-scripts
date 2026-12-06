@@ -35,7 +35,8 @@ const OWN_BUTTON_BG = 'rgb(238, 238, 238)'
 // SudokuPad's own purple for the keypad and for a button that is on, read with no script installed.
 const OWN_PURPLE = 'rgb(106, 27, 154)'
 const PICKER = 'input[type=color]'
-const SWATCH = '.dialog #dark-page-swatch'
+const SWATCH = '.dialog .dark-page-swatch'
+const marked = (p) => p.evaluate(() => [...document.querySelectorAll('.dialog .dark-page-swatch, .dialog .dark-page-custom')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.getAttribute('aria-label') || b.textContent))
 // SudokuPad's red accent (`--main-color` of `.setting-uitheme-red`), read with no script installed.
 const ACCENT_RED = 'rgb(212, 17, 89)'
 // Boards of other sizes, in the page's own puzzle format. Outside text is drawn the way little
@@ -527,21 +528,23 @@ describe('the page color dialog', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  it('the color input is labelled Page color, and a swatch the overlay does not cover shows the color being picked', async () => {
+  it('the dialog holds six swatches and Custom…, no preview block; a swatch click previews on the page and a custom color marks Custom…', async () => {
     await openDialog()
     try {
+      assert.equal(await p.locator(SWATCH).count(), 6)
+      assert.equal(await p.locator('.dialog #dark-page-swatch').count(), 0)
+      assert.deepEqual(await marked(p), ['Black'])
+      await p.locator(`${SWATCH}[aria-label=Navy]`).click()
+      assert.equal(await bodyColor(), 'rgb(20, 38, 77)')
+      assert.deepEqual(await marked(p), ['Navy'])
       const input = p.locator('.dialog').getByLabel('Page color')
       assert.equal(await input.getAttribute('type'), 'color')
       await input.fill('#336699')
-      const swatch = p.locator(SWATCH)
-      assert.equal(await swatch.evaluate((el) => window.getComputedStyle(el).backgroundColor), 'rgb(51, 102, 153)')
-      const onTop = await swatch.evaluate((el) => {
-        const box = el.getBoundingClientRect()
-        return document.elementFromPoint(box.x + 4, box.y + box.height / 2) === el
-      })
-      assert.equal(onTop, true, 'a click at the swatch\'s edge reaches the swatch')
+      assert.equal(await bodyColor(), 'rgb(51, 102, 153)')
+      assert.deepEqual(await marked(p), ['Custom…'])
       await dialogButton('Restore defaults').click()
-      assert.equal(await swatch.evaluate((el) => window.getComputedStyle(el).backgroundColor), BLACK)
+      assert.deepEqual(await marked(p), ['Black'])
+      assert.equal(await bodyColor(), BLACK)
     } finally {
       await dialogButton('Cancel').click()
       await p.locator('.dialog').waitFor({ state: 'detached' })
@@ -565,6 +568,7 @@ describe('the page color dialog', { concurrency: false }, () => {
     assert.equal(await bodyColor(), 'rgb(255, 204, 0)')
     await openDialog()
     assert.equal(await p.locator(`.dialog ${PICKER}`).inputValue(), '#ffcc00')
+    assert.deepEqual(await marked(p), ['Custom…'])
     await dialogButton('Cancel').click()
   })
 
