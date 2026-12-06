@@ -91,7 +91,10 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     await p.mouse.click(dialog.x + 4, dialog.y + dialog.height / 2)
     assert.equal(await boxOpen(p), false, 'a click in the dialog opened no note')
     await closeDialog()
-    assert.deepEqual(await saved(), before)
+    // The first spot is the Undo button's edge, whose press takes the last note's undo mark back; Redo brings it back.
+    await p.click('#control-redo')
+    assert.deepEqual(await settle(saved, before), before)
+    assert.deepEqual(await settle(texts, ['R', 'B']), ['R', 'B'], 'the notes are drawn again')
   })
 
   it('a right click beside the board has its menu suppressed, and one on a control keeps it', async () => {
@@ -99,6 +102,9 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     const { below } = await blankPoints()
     assert.deepEqual(await menuPrevented(p, [below[0] + 60, below[1]]), [true], 'beside the board')
     assert.deepEqual(await menuPrevented(p, [undo.x + undo.width / 2, undo.y + undo.height / 2]), [false], 'on the undo button')
+    // SudokuPad's Undo button acts on a right press too, which took the last note's mark back; Redo brings it back.
+    await p.click('#control-redo')
+    assert.deepEqual(await settle(texts, ['R', 'B']), ['R', 'B'], 'the notes are drawn again')
   })
 
   it('an open dialog is drawn over the notes', async () => {
