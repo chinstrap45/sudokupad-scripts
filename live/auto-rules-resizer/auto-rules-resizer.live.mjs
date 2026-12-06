@@ -9,7 +9,7 @@ import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, stable } from '../settle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, openSettings, openSettingsDialog, STATUS } from '../settings.mjs'
-import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, STYLE } from './auto-rules-resizer-fixtures.mjs'
+import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
 
@@ -39,6 +39,8 @@ const EDGE_PX = 8
 const NARROW_PANE_PX = 360
 const PORTRAIT = { width: 800, height: 1100 }
 const WARNING = /^auto-rules-resizer: /
+// The shared dialog's error red (`STATUS_ERROR_COLOR`), read from the script, as the browser reports a border in it.
+const REFUSED_BORDER = `rgb(${/const STATUS_ERROR_COLOR = '#(\w{6})'/.exec(scriptSource('auto-rules-resizer.user.js'))[1].match(/../g).map((hex) => parseInt(hex, 16)).join(', ')})`
 
 const browser = useBrowser()
 
@@ -821,7 +823,9 @@ describe('the max auto width and height', { concurrency: false }, () => {
       assert.equal(await settle(async () => (await pane(p)).cssWidth, 500), 500)
     })
 
-    const refusal = (text) => p.locator(STATUS).filter({ hasText: text })
+    const slotOf = (box) => p.locator(refusalUnder(box))
+    const refusal = (box, text) => slotOf(box).filter({ hasText: text })
+    const borderColor = (box) => p.locator(box).evaluate((el) => window.getComputedStyle(el).borderTopColor)
 
     it('a height under the drag floor, a negative, a zero, a fraction and a non-number are refused: Not saved, the dialog stays open, nothing is saved', async () => {
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
@@ -842,11 +846,39 @@ describe('the max auto width and height', { concurrency: false }, () => {
         await p.locator(MAX_HEIGHT_INPUT).fill('150')
         await put(box, text)
         await dialogButton(p, 'Save').click()
-        await refusal(`Not saved: ${message}`).waitFor()
+        await refusal(box, `Not saved: ${message}`).waitFor()
+        assert.equal((await p.locator(STATUS).textContent()).trim(), '', `${text}: nothing in the title row`)
         assert.equal(await p.locator(MAX_WIDTH_INPUT).count(), 1, `${text}: the dialog is still open`)
         assert.equal(await data(MAX_WIDTH_KEY), 500)
         assert.equal(await data(MAX_HEIGHT_KEY), 150)
       }
+      await closeDialogWith(p, 'Cancel', MAX_WIDTH_INPUT)
+    })
+
+    it('a refused value is explained directly under its box, which has a red border until it is edited', async () => {
+      await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
+      const plain = await borderColor(MAX_WIDTH_INPUT)
+      await p.locator(MAX_WIDTH_INPUT).fill('50')
+      await p.locator(MAX_HEIGHT_INPUT).fill('10')
+      await dialogButton(p, 'Save').click()
+      await refusal(MAX_WIDTH_INPUT, 'Not saved: Max auto width must be a whole number of pixels, 240 or more').waitFor()
+      await refusal(MAX_HEIGHT_INPUT, 'Not saved: Max auto height must be a whole number of pixels, 112 or more').waitFor()
+      for (const box of [MAX_WIDTH_INPUT, MAX_HEIGHT_INPUT]) {
+        const field = await p.locator(box).boundingBox()
+        const message = await slotOf(box).boundingBox()
+        const gap = message.y - (field.y + field.height)
+        assert.equal(gap >= 0 && gap <= 12, true, `${box}: the message starts ${gap} px under its box`)
+        assert.equal(Math.abs(message.x - field.x) <= 1, true, `${box}: message at x ${message.x}, box at ${field.x}`)
+        assert.equal(await borderColor(box), REFUSED_BORDER)
+      }
+      await p.locator(MAX_WIDTH_INPUT).fill('500')
+      assert.equal(await borderColor(MAX_WIDTH_INPUT), plain, 'an edit unmarks the box')
+      assert.equal(await slotOf(MAX_WIDTH_INPUT).isVisible(), false)
+      assert.equal(await slotOf(MAX_HEIGHT_INPUT).isVisible(), true, 'the other box keeps its mark')
+      assert.equal(await borderColor(MAX_HEIGHT_INPUT), REFUSED_BORDER)
+      await dialogButton(p, 'Restore defaults').click()
+      assert.equal(await slotOf(MAX_HEIGHT_INPUT).isVisible(), false, 'Restore defaults edits the box')
+      assert.equal(await borderColor(MAX_HEIGHT_INPUT), plain)
       await closeDialogWith(p, 'Cancel', MAX_WIDTH_INPUT)
     })
 
