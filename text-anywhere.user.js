@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.153
+// @version      0.46.154
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.153'
+  const VERSION = '0.46.154'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -5290,8 +5290,18 @@
     if (before) saveNotes(before)
   }
 
-  // An Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe: they are shown, and saved as the notes now.
+  // An Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe: they are shown, and saved as the notes now. A held Undo key or a replay playing
+  // acts many times a frame, so each act only says so and the notes are rebuilt, saved and drawn once, in the next frame. A rebuild among them is remembered.
+  let markShow = null
   function showMarkedNotes (rebuilt) {
+    markShow = { rebuilt: Boolean(markShow?.rebuilt || rebuilt) }
+    inFrame('undoMarks', applyMarkedNotes, undoMarks)
+  }
+
+  function applyMarkedNotes () {
+    if (!markShow) return
+    const { rebuilt } = markShow
+    markShow = null
     gestureHold.drop()
     endGesture()
     if (textBox) closeTextBox()
@@ -5301,8 +5311,8 @@
     puzzleNotes = marks.shown().slice()
     selected = chosen.map((note) => puzzleNotes.indexOf(note)).filter((i) => i !== -1)
     writeNotes()
-    // A held Undo key or a replay playing acts many times a frame, and the notes are drawn once.
-    inFrame('undoMarks', redraw, undoMarks)
+    // Only a note that changed is a new object, and only a new object is drawn again (`showNote`); the others keep their elements.
+    redraw()
   }
 
   function followMarks ({ changed, save, rebuilt }) {
@@ -6073,6 +6083,7 @@
   }
 
   function showSavedNotes () {
+    markShow = null
     cancelInput()
     puzzleNotes = []
     setNotesHidden(false)
@@ -6099,6 +6110,7 @@
   // Restart empties SudokuPad's stack, so no mark is left and the starting set is empty too: no notes show. The changes stay in the record, so the Undo after Restart, which
   // brings back the stack from before it with its marks, rebuilds the notes from them.
   function restartNotes () {
+    markShow = null
     clearNotes()
     writeNotes()
     loadedMarks = null

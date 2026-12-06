@@ -14,7 +14,8 @@ A wall-clock budget is not a correctness check on a shared box: attack 78's 3 s 
 therefore decides the test only when the run sets `LIVE_TIMING=1` (`TIMED` in `live/attacks-display.live.mjs`; exactly `1`, anything else is off). The watch sets it (`suiteRunEnv` in `live/watch.mjs`), so a
 regression in the time is a red check there and files the watch's bug. The watch runs the full suite every night. A merge check and a
 bare `npm run test:live` measure the time, print it as a diagnostic, and fail only when the result is wrong (the action's result still has to show within 30 s). Attack 78 is the one budget gated this way;
-attack 74's paste budget (`attacks-storage.live.mjs`) and Text Anywhere's frame budget (`text-anywhere-render.live.mjs`) still decide their tests everywhere. There is no retry and no quarantine: nothing is
+attack 74's paste budget (`attacks-storage.live.mjs`) and Text Anywhere's frame budget (`text-anywhere-render.live.mjs`) still decide their tests everywhere.
+Text Anywhere's note Undo budget (`text-anywhere/text-anywhere-undo-timing.live.mjs`, #1577) is gated like attack 78: with a stack of 2,000 entries and 200 undo marks it times one Undo, one Redo, a selection drag (100 selections) and a reload, prints the four times on every run and fails past its budgets (250, 250, 500 and 5000 ms) only when `LIVE_TIMING=1`. There is no retry and no quarantine: nothing is
 skipped or rerun, so there is no list of either.
 
 ## The live gate (#1026)
