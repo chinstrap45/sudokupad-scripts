@@ -18,7 +18,7 @@ Rules this ADR fixes:
 - The notes shown are read by the entry's prefix and position (`pe:ß`), never by comparing whole stack text: a reload writes `ds`
   as `ds:r1c1`.
 - The per-`act` work is constant: the position of the top mark and the mark count are kept, an Undo or Redo applies one change, and
-  a full rebuild runs only for a puzzle load and `progressloaded`.
+  a full rebuild runs only for a puzzle load, `progressloaded` and the Undo after Restart.
 - `TextAnywhere_notes_<puzzle>` keeps its shape and holds the current notes, so an older Text Anywhere still reads them. The new key
   `TextAnywhere_changes_<puzzle>` (the version-0 envelope of ADR 0008) holds the starting set and each mark's change, and follows
   the 50-puzzle index with the notes key. Notes saved before this ADR are the starting set.
@@ -35,8 +35,10 @@ Costs, accepted:
   `docs/research/text-anywhere/undo-marks-in-shared-replays.md`.
 - A note change on a puzzle not yet played counts as a move: SudokuPad saves its progress, and the puzzle no longer opens on Start
   Puzzle.
-- A Delete or Pen Tool Extras' erase over an otherwise empty r1c1 removes the mark's stroke, shows nothing and costs one Undo
-  step. The notes stay right, because the mark's entry stays on the stack below the clear.
+- The pen tool's Delete over an otherwise empty r1c1 removes the mark's stroke, shows nothing and costs one Undo step. The notes
+  stay right, because the mark's entry stays on the stack below the clear. Pen Tool Extras' erase and the normal tool's Delete find
+  no pen value there and leave the mark as it is (measured, #1578; `docs/research/text-anywhere/undo-marker.md`).
 
-The slices of #1572 move the other gestures, Restart and the deleted-note bar onto the marks; until each lands, a gesture it has not
-reached saves its notes with no mark and becomes part of the starting set.
+Restart empties the starting set for what follows, and the Undo after Restart brings back the starting set from before it along with
+SudokuPad's stack, so every note returns with the board. Notes that no undo mark carries (saved by an older Text Anywhere, or by a
+reload that came before SudokuPad saved a gesture's mark) are part of the starting set.
