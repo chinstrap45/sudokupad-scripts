@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.149
+// @version      0.46.153
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.149'
+  const VERSION = '0.46.153'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -3587,6 +3587,9 @@
     let length = 0
     let items = start.slice()
     let pending = null
+    // After a Restart the old changes wait for the Undo that loads the old stack back. A new mark or an edit with no mark first makes them foreign to it.
+    let restarted = false
+    let foreign = false
 
     const withApplied = () => {
       let shown = startSet
@@ -3598,6 +3601,11 @@
       positions = []
       for (let i = 0; i < stack.length; i++) if (isUndoMark(stack[i], pen)) positions.push(i)
       length = stack.length
+      // The old marks come back with none of the old changes' places: they describe nothing, so the starting set shows.
+      if (foreign) known = positions.map(() => [])
+      foreign = false
+      // A stack with marks is the old one loaded back (or a reload): the Restart's wait is over.
+      if (positions.length > 0) restarted = false
       applied = Math.min(positions.length, known.length)
       items = withApplied()
       return { changed: true, save: false, rebuilt: true }
@@ -3625,6 +3633,7 @@
             while (known.length < k) known.push([])
             known.push(pending)
             pending = null
+            foreign = restarted
             applied = k + 1
             result.save = true
           } else if (applied === k && known[k]) {
@@ -3651,6 +3660,7 @@
       },
       // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
       retarget (notes) {
+        foreign = restarted
         items = notes.slice()
         let before = items
         for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, known[k])
@@ -3668,7 +3678,9 @@
         }
       },
       // A puzzle's saved starting set and changes, before `rebuild` reads its stack; with none, an empty stack with nothing shown, which is Restart.
-      load ({ start: loaded = [], changes: kept = [] } = {}) {
+      load ({ start: loaded = [], changes: kept = [], restarting = false } = {}) {
+        restarted = restarting
+        foreign = false
         startSet = loaded.slice()
         known = kept.slice()
         positions = []
@@ -5279,13 +5291,13 @@
   }
 
   // An Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe: they are shown, and saved as the notes now.
-  function showMarkedNotes () {
+  function showMarkedNotes (rebuilt) {
     gestureHold.drop()
     endGesture()
     if (textBox) closeTextBox()
     const chosen = selectedNotes()
-    // So the solver sees what the Undo or Redo changed, as the Undo after Restart always did for the notes it brought back.
-    setNotesHidden(false)
+    // The Undo after Restart loads the stack back (a rebuild) and brings the notes back, so the solver sees them though they were hidden.
+    if (rebuilt) setNotesHidden(false)
     puzzleNotes = marks.shown().slice()
     selected = chosen.map((note) => puzzleNotes.indexOf(note)).filter((i) => i !== -1)
     writeNotes()
@@ -5297,7 +5309,7 @@
     // SudokuPad's saved progress can arrive after the puzzle loaded, so the stack read at the load was not final.
     if (rebuilt && loadedMarks) reconcileMarks(loadedMarks)
     if (save) savedNotes.saveChanges(marks.snapshot())
-    if (changed) showMarkedNotes()
+    if (changed) showMarkedNotes(rebuilt)
   }
 
   // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
@@ -6091,7 +6103,7 @@
     writeNotes()
     loadedMarks = null
     if (marking()) {
-      marks.load({ start: [], changes: marks.snapshot().changes })
+      marks.load({ start: [], changes: marks.snapshot().changes, restarting: true })
       savedNotes.saveChanges(marks.snapshot())
     }
     redraw()

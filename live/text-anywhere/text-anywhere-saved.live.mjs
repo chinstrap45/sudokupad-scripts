@@ -210,13 +210,35 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
   })
 
   // SudokuPad keeps the board from before the first Restart while the second finds nothing entered, so its Undo loads that board and the notes come back with it.
+  it('a note typed after Restart, then Undo twice with no reload: the notes shown are none, never the typed note or a mix with the old ones', async () => {
+    await textAnywhere.forgetNotes(p)
+    await reload()
+    await pickTextAnywhere()
+    await typeText(p, [2.5, 2.5], '15')
+    await typeText(p, [5.5, 4.5], '20')
+    await restart(p)
+    assert.deepEqual(await settle(texts, []), [])
+    await pickTextAnywhere()
+    await typeText(p, [7.5, 7.5], '9')
+    assert.deepEqual(await settle(texts, ['9']), ['9'])
+    for (let i = 0; i < 4; i++) {
+      await undo()
+      await textAnywhere.frames(p)
+      assert.deepEqual(await texts(), [], `Undo ${i + 1}`)
+    }
+  })
+
   it('a second Restart with nothing entered since: Undo still brings back the board from before the first, and its notes', async () => {
+    await textAnywhere.forgetNotes(p)
+    await reload()
+    await pickTextAnywhere()
+    await typeText(p, [2.5, 2.5], '15')
     await restart(p)
     assert.deepEqual(await settle(texts, []), [])
     await restart(p)
     assert.deepEqual(await settle(texts, []), [])
     await undo()
-    assert.deepEqual(await settle(texts, ['9']), ['9'])
+    assert.deepEqual(await settle(texts, ['15']), ['15'])
   })
 
   it('a puzzle saved with a stroke, a shape and a note shows only the note: nothing but the note is in the layer', async () => {
