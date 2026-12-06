@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.144
+// @version      0.46.146
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.144'
+  const VERSION = '0.46.146'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -3738,7 +3738,10 @@
           positions.push(i)
           if (pending) {
             // A new mark ends what Redo held, so only the changes still reachable are kept.
-            known = known.slice(0, k).concat([pending])
+            // Marks on the stack with no saved change (a record lost, or marks from before it) hold an empty one, so each mark keeps its own place in the list.
+            known = known.slice(0, k)
+            while (known.length < k) known.push([])
+            known.push(pending)
             pending = null
             applied = k + 1
             result.save = true
@@ -3770,6 +3773,17 @@
         let before = items
         for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, known[k])
         startSet = before
+      },
+      // Whether `notes` are what the starting set shows with the first j changes applied, for some j: the saved notes the record describes. Notes something else saved
+      // (an older Text Anywhere, a planted value) are not, and the record is then no account of them.
+      accounts (notes) {
+        const want = JSON.stringify(notes)
+        let shown = startSet
+        for (let j = 0; ; j++) {
+          if (JSON.stringify(shown) === want) return true
+          if (j >= known.length) return false
+          shown = applyChange(shown, known[j])
+        }
       },
       // A puzzle's saved starting set and changes, before `rebuild` reads its stack; with none, an empty stack with nothing shown, which is Restart.
       load ({ start: loaded = [], changes: kept = [] } = {}) {
@@ -5392,6 +5406,11 @@
     undoMarks.run(() => {
       const record = savedNotes.loadChanges()
       marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: puzzleNotes })
+      // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes.
+      if (record && !marks.accounts(puzzleNotes)) {
+        marks.load({ start: puzzleNotes })
+        savedNotes.saveChanges(marks.snapshot())
+      }
       marks.rebuild(Framework.app.puzzle.undoStack)
       puzzleNotes = marks.shown().slice()
     })
