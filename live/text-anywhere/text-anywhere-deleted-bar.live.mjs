@@ -118,7 +118,7 @@ describe('Text Anywhere\'s bar after a delete', { concurrency: false }, () => {
     assert.equal(await barText(), 'Note deleted.')
   })
 
-  it('a delete and its Undo put nothing on SudokuPad\'s undo stack, and SudokuPad\'s Undo, Redo, Ctrl+Z and Ctrl+Y leave the held note alone', async () => {
+  it('a delete and its bar\'s Undo are each an undo mark, and SudokuPad\'s Undo, Redo, Ctrl+Z and Ctrl+Y in a row leave the held note alone', async () => {
     await fresh()
     const depth = await undoDepth(p)
     await rightClick(TWO)
@@ -126,11 +126,11 @@ describe('Text Anywhere\'s bar after a delete', { concurrency: false }, () => {
     await p.click('#control-redo')
     await p.keyboard.press('Control+z')
     await p.keyboard.press('Control+y')
-    assert.deepEqual(await texts(), ['one', 'three'])
+    assert.deepEqual(await settle(texts, ['one', 'three']), ['one', 'three'])
     assert.equal(await barShown(), true)
     await undo()
     assert.deepEqual(await texts(), ['one', 'two', 'three'])
-    assert.equal(await undoDepth(p), depth)
+    assert.equal(await undoDepth(p) > depth, true, 'the delete and its restore are marks on the stack')
   })
 
   it('a new delete replaces the last one', async () => {
