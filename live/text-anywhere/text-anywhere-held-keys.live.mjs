@@ -82,7 +82,7 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
         await p.keyboard.press('Control+z')
         // The gesture's end sent its one undo mark (six or seven entries), and neither key took or brought back a step.
         held = await undoDepth(p)
-        assert.equal(held - depth >= 6 && held - depth <= 7, true, `Ctrl+Y and Ctrl+Z took no step, and the gesture sent one undo mark (${held - depth} entries added)`)
+        assert.equal(held - depth >= textAnywhere.MARK_ENTRIES[0] && held - depth <= textAnywhere.MARK_ENTRIES[1], true, `Ctrl+Y and Ctrl+Z took no step, and the gesture sent one undo mark (${held - depth} entries added)`)
       })
       await textAnywhere.pickTextAnywhere(p)
       const released = await undoDepth(p)

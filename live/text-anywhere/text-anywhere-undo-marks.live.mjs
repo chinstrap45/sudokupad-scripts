@@ -1,9 +1,10 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
+import { flushSave } from '../all-scripts.mjs'
 import { settle } from '../settle.mjs'
 import { missingBefore, openWith, useBrowser } from '../session.mjs'
-import { cellCentre, mouseDrag, plantNotes, restart, selectCell, typeText, undoDepth } from '../board.mjs'
+import { boardState, cellCentre, mouseDrag, plantNotes, restart, selectCell, typeText, undoDepth } from '../board.mjs'
 import { openPenTool } from '../pen.mjs'
 import { openScriptDialog, closeDialogWith } from '../settings.mjs'
 import { collectWarnings } from '../page.mjs'
@@ -26,8 +27,8 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
   const textAts = async () => (await saved()).filter((i) => i.kind === 'text').map((i) => i.at)
   const near = (got, want) => got.length === want.length && got.every((v, i) => Math.abs(v - want[i]) <= NEAR_UNITS)
   const moved = (from) => [from[0] + BY[1] * CELL, from[1] + BY[0] * CELL]
-  const markCount = () => p.evaluate(() => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith('pe:ß')).length)
-  const grid = () => p.evaluate(() => JSON.stringify(Framework.app.puzzle.cells.map((c) => [c.value ?? null, c.pencilmarks, c.colours])))
+  const markCount = () => textAnywhere.undoMarkCount(p)
+  const grid = () => boardState(p)
   const undo = async () => { const was = await undoDepth(p); await p.click('#control-undo'); assert.equal(await settle(async () => (await undoDepth(p)) !== was, true), true, 'Undo changed the stack') }
   const redo = async () => { const was = await undoDepth(p); await p.click('#control-redo'); assert.equal(await settle(async () => (await undoDepth(p)) !== was, true), true, 'Redo changed the stack') }
   const dragNote = async () => {
@@ -83,7 +84,7 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
 
   it('a reload shows the same notes, and Undo after it still takes the move back', async () => {
     const [end] = await textAts()
-    await p.waitForTimeout(1200)
+    await flushSave(p)
     await reload()
     assert.equal(near((await textAts())[0], end), true, 'the moved note is where it was')
     assert.deepEqual(await textAnywhere.texts(p), ['15'])
@@ -128,7 +129,7 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     assert.equal(await settleAts(start), true, 'Undo took the move back')
     await redo()
     assert.equal(await settleAts(end), true, 'Redo brought it back')
-    await p.waitForTimeout(1200)
+    await flushSave(p)
     await reload()
     assert.equal(near((await textAts())[0], end), true, 'the move survived the reload')
     assert.equal(await markCount(), marksBefore + 1)
@@ -151,7 +152,7 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     await textAnywhere.pickTextAnywhere(p)
     await typeText(p, TEXT_AT, '15')
     await dragNote()
-    await p.waitForTimeout(1200)
+    await flushSave(p)
     await reload()
     assert.deepEqual(await lines(), ['cell-pen pen-1 pencolor-2'], 'the line keeps its color across the reload')
   })

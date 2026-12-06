@@ -19,7 +19,7 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
   let context, p, errors
 
   const reload = () => textAnywhere.reloadOnTextAnywhere(p)
-  const markCount = () => p.evaluate(() => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith('pe:ß')).length)
+  const markCount = () => textAnywhere.undoMarkCount(p)
   const notes = async () => JSON.stringify(await textAnywhere.saved(p))
   const shown = () => p.evaluate(() => [...document.querySelectorAll('#text-anywhere-layer .text-anywhere-text:not(.text-anywhere-textbox)')].map((e) => e.getAttribute('style') + e.textContent))
   const press = async (button, to) => {
@@ -34,7 +34,7 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
   const plant = async (text = '15') => {
     await textAnywhere.pickTextAnywhere(p)
     await typeText(p, TEXT_AT, text)
-    await p.waitForTimeout(700)
+    await flushSave(p)
   }
   const dragSlider = async (slider, from, to) => {
     const box = await p.locator(slider).boundingBox()
@@ -56,7 +56,7 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     const start = await notes()
     const marks = await markCount()
     await gesture()
-    await p.waitForTimeout(700)
+    await flushSave(p)
     const end = await notes()
     assert.notEqual(end, start, 'the gesture changed the notes')
     assert.equal(await markCount(), marks + 1, 'exactly one undo mark')
@@ -99,7 +99,7 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     const marks = await markCount()
     const start = await notes()
     await p.mouse.dblclick(...await handleMiddle())
-    await p.waitForTimeout(700)
+    await flushSave(p)
     assert.notEqual(await notes(), start, 'the reset changed the notes')
     assert.equal(await markCount(), marks + 1, 'one mark for the reset')
   })
@@ -131,7 +131,7 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     await clickAt(p, TEXT_AT)
     await p.locator(TEXT_BOX).waitFor({ state: 'attached' })
     await p.keyboard.type('abc')
-    await p.waitForTimeout(700)
+    await flushSave(p)
     await p.click('#control-undo')
     assert.equal(await settle(() => p.locator(TEXT_BOX).count(), 0), 0, 'the box closed')
     assert.equal(await settle(async () => ((await textAnywhere.saved(p))?.length ?? 0), 0), 0, 'the typing session was taken back')

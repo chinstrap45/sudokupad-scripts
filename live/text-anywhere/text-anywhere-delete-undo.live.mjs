@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { CLEAR_BUTTON, DIALOG, SELECTED } from './text-anywhere-fixtures.mjs'
+import { flushSave } from '../all-scripts.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { gridPoint, mouseDrag, restart, typeText } from '../board.mjs'
@@ -20,7 +21,7 @@ describe('Text Anywhere\'s deletes are undo marks', { concurrency: false }, () =
 
   const texts = () => textAnywhere.texts(p)
   const saved = () => textAnywhere.saved(p)
-  const markCount = () => p.evaluate(() => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith('pe:ß')).length)
+  const markCount = () => textAnywhere.undoMarkCount(p)
   const rightClick = async (at) => p.mouse.click(...await gridPoint(p, at), { button: 'right' })
   const fresh = async () => {
     await textAnywhere.forgetNotes(p)
@@ -30,7 +31,7 @@ describe('Text Anywhere\'s deletes are undo marks', { concurrency: false }, () =
     await typeText(p, TWO, 'two')
     await typeText(p, THREE, 'three')
     // The typing's own marks and saves are done before a delete is counted.
-    await p.waitForTimeout(700)
+    await flushSave(p)
     assert.deepEqual(await texts(), ALL)
   }
   const select = async (...spots) => {
@@ -107,7 +108,7 @@ describe('Text Anywhere\'s deletes are undo marks', { concurrency: false }, () =
     await fresh()
     await rightClick(TWO)
     assert.deepEqual(await settle(texts, ['one', 'three']), ['one', 'three'])
-    await p.waitForTimeout(700)
+    await flushSave(p)
     await textAnywhere.reload(p)
     assert.deepEqual(await settle(texts, ['one', 'three']), ['one', 'three'])
     await undo(ALL)
@@ -117,7 +118,7 @@ describe('Text Anywhere\'s deletes are undo marks', { concurrency: false }, () =
     await fresh()
     await rightClick(THREE)
     await typeText(p, [7.5, 1.5], 'four')
-    await p.waitForTimeout(700)
+    await flushSave(p)
     await undo(['one', 'two'])
     await undo(ALL)
     await redo(['one', 'two'])

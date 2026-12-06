@@ -57,7 +57,7 @@ describe('Text Anywhere\'s typed text', { concurrency: false }, () => {
     assert.equal(await cellProps(p), cells)
     // The note's one undo mark is in the replay; it is no digit and no cell.
     assert.notEqual(await read(() => Framework.app.getReplay()), replay)
-    assert.equal(await read(() => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith('pe:ß')).length), 1, 'one undo mark')
+    assert.equal(await textAnywhere.undoMarkCount(p), 1, 'one undo mark')
     assert.equal(await tool(), 'textanywhere')
     assert.deepEqual(await textInCells('15'), SUM_AT)
   })

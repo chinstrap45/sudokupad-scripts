@@ -49,7 +49,7 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.equal(await tool(), 'textanywhere')
   }
   // The entries of one undo mark's group: six, or seven when the player's selection is put back inside it.
-  const MARK_ENTRIES = [6, 7]
+  const MARK_ENTRIES = textAnywhere.MARK_ENTRIES
   const startMove = async () => {
     await p.mouse.move(...await gridPoint(p, NOTE_AT))
     await p.mouse.down()

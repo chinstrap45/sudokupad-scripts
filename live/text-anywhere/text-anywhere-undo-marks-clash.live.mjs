@@ -143,7 +143,6 @@ describe('Text Anywhere\'s undo marks beside the other scripts', { concurrency: 
       await redoTo(['15'])
       assert.deepEqual(await corner(), own, 'Redo kept them')
       await flushSave(p)
-      await p.waitForTimeout(1200)
       await p.evaluate(() => Framework.saveSettings())
       await p.reload({ waitUntil: 'load' })
       await resumeAfterHistory(p)
