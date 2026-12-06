@@ -46,6 +46,7 @@ export const PICKER = '.text-anywhere-picker input'
 export const DIALOG = '.dialog'
 export const INDEX_KEY = 'TextAnywhere_index'
 export const RESTARTED_PREFIX = 'TextAnywhere_restarted_'
+export const CHANGES_PREFIX = 'TextAnywhere_changes_'
 export const COLOR_KEY = 'TextAnywhere_color'
 export const WIDTH_KEY = 'TextAnywhere_width'
 export const COLORS_KEY = 'TextAnywhere_colors'
@@ -222,7 +223,7 @@ export const frames = (p) => p.evaluate(() => new Promise((resolve) => window.re
 export const forgetNotes = (p) => p.evaluate(([prefixes, index]) => {
   Object.keys(window.localStorage).filter((k) => prefixes.some((prefix) => k.includes(prefix))).forEach((k) => window.localStorage.removeItem(k))
   Framework.removeData(index)
-}, /** @type {[string[], string]} */ ([[NOTES_PREFIX, RESTARTED_PREFIX], INDEX_KEY]))
+}, /** @type {[string[], string]} */ ([[NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX], INDEX_KEY]))
 
 /** @type {(p: Page) => Promise<void>} */
 const ready = (p) => p.locator(TOOL_BUTTON).waitFor({ state: 'visible' })

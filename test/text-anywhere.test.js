@@ -11,7 +11,7 @@ const { parseColor, contrastRatio, toOklab } = loadLib(['color-math', 'oklab'], 
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, heldDelete, restoreDeleted, deletedMessage, barSpot } = require('../text-anywhere.user.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, saveChangesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, heldDelete, restoreDeleted, deletedMessage, barSpot } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 /** @typedef {Parameters<typeof steppedNote>[0]} TextNote */
 
@@ -160,6 +160,49 @@ test('an index with no saved data is empty, and one that is not a list of keys t
   assert.deepEqual(readIndex(null), [])
   assert.deepEqual(readIndex(['a', 'b']), ['a', 'b'])
   for (const saved of ['oops', { a: 1 }, [1, 2]]) assert.throws(() => readIndex(saved), /saved index/, JSON.stringify(saved))
+})
+
+const record = { start: [sum], changes: [[{ at: 0, removed: [sum], added: [line] }]] }
+
+test('the changes of a puzzle follow the 50-puzzle index with its notes: a 51st puzzle removes the oldest one\'s changes too', () => {
+  /** @type {Record<string, unknown>} */
+  const saved = { [INDEX_KEY]: puzzles(50) }
+  for (const key of puzzles(50)) {
+    saved[NOTES_PREFIX + key] = [line]
+    saved[CHANGES_PREFIX + key] = { v: 0, data: record }
+  }
+  saveNotesTo(fakeStore(saved), 'p51', [line])
+  saveChangesTo(fakeStore(saved), 'p51', record)
+  assert.deepEqual(saved[INDEX_KEY], puzzles(51).slice(1))
+  assert.equal(saved[CHANGES_PREFIX + 'p1'], undefined)
+  assert.equal(saved[NOTES_PREFIX + 'p1'], undefined)
+  assert.deepEqual(saved[CHANGES_PREFIX + 'p51'], { v: 0, data: record })
+  assert.deepEqual(saved[CHANGES_PREFIX + 'p2'], { v: 0, data: record })
+})
+
+test('a puzzle whose notes are all gone stays in the index while it has changes to undo', () => {
+  const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [line], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } }
+  saveNotesTo(fakeStore(saved), 'p1', [])
+  assert.deepEqual(saved, { [INDEX_KEY]: ['p1'], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } })
+})
+
+test('saving a record of no changes removes the puzzle\'s changes', () => {
+  const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [line], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } }
+  saveChangesTo(fakeStore(saved), 'p1', { start: [sum], changes: [] })
+  assert.equal(saved[CHANGES_PREFIX + 'p1'], undefined)
+})
+
+test('note session: the changes saved for a puzzle load back for it, and one that cannot be read is set aside and reads as none', () => {
+  const { session, saved, reports } = sessionOver({ [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: { v: 0, data: [sum] } })
+  session.load('p1')
+  assert.equal(session.loadChanges(), null)
+  session.saveChanges(record)
+  assert.deepEqual(saved[CHANGES_PREFIX + 'p1'], { v: 0, data: record })
+  assert.deepEqual(session.loadChanges(), record)
+  saved[CHANGES_PREFIX + 'p1'] = { v: 0, data: { start: 'x', changes: [] } }
+  quietly(() => assert.equal(session.loadChanges(), null))
+  assert.equal(saved[CHANGES_PREFIX + 'p1_unreadable'] !== undefined || saved[CHANGES_PREFIX + 'p1'] === undefined, true)
+  assert.deepEqual(reports, [])
 })
 
 function sessionOver (saved = {}, overrides = {}) {
@@ -1604,7 +1647,7 @@ test('a note\'s box on the screen is its text\'s box and its padding at the boar
 })
 
 const completeRoots = () => {
-  const app = { on () {}, getToolNames () {}, puzzle: { on () {} } }
+  const app = { on () {}, act () {}, getToolNames () {}, puzzle: { on () {} } }
   const Framework = { getApp () {}, getData () {}, setData () {}, removeData () {}, addTool () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {} }, puzzle: { undoStack: [] }, grid: { rows: 9, cols: 9 }, tools: { colour: {} } } }
   return { Framework, app }
 }
@@ -1619,9 +1662,9 @@ test('without one internal, only the features that need it are lacking', () => {
     ['Framework.addTool', ['tool']], ['app.getToolNames', ['tool']],
     ['Framework.showDialog', ['tool', 'settings']],
     ['Framework.getApp', ['notes', 'tool']],
-    ['Framework.app.svgRenderer.getElem', ['notes', 'tool']], ['Framework.app.puzzle', ['notes', 'tool', 'undoRestart']],
-    ['Framework.app.puzzle.undoStack', ['undoRestart']],
-    ['app.puzzle.on', ['notes', 'tool', 'undoRestart']], ['app.on', ['notes', 'tool']],
+    ['Framework.app.svgRenderer.getElem', ['notes', 'tool']], ['Framework.app.puzzle', ['notes', 'tool', 'undoRestart', 'undoMarks']],
+    ['Framework.app.puzzle.undoStack', ['undoRestart', 'undoMarks']], ['app.act', ['undoMarks']],
+    ['app.puzzle.on', ['notes', 'tool', 'undoRestart', 'undoMarks']], ['app.on', ['notes', 'tool']],
     ['Framework.getData', ['saved']], ['Framework.setData', ['saved']], ['Framework.removeData', ['saved']],
     ['Framework.addSetting', ['settings']], ['Framework.closeDialog', ['settings']],
     ['Framework.app.grid.rows', ['tool']], ['Framework.app.grid.cols', ['tool']],
