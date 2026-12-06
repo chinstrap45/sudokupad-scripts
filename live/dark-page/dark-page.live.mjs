@@ -532,7 +532,6 @@ describe('the page color dialog', { concurrency: false }, () => {
     await openDialog()
     try {
       assert.equal(await p.locator(SWATCH).count(), 6)
-      assert.equal(await p.locator('.dialog #dark-page-swatch').count(), 0)
       assert.deepEqual(await marked(p), ['Black'])
       await p.locator(`${SWATCH}[aria-label=Navy]`).click()
       assert.equal(await bodyColor(), 'rgb(20, 38, 77)')
@@ -545,6 +544,19 @@ describe('the page color dialog', { concurrency: false }, () => {
       await dialogButton('Restore defaults').click()
       assert.deepEqual(await marked(p), ['Black'])
       assert.equal(await bodyColor(), BLACK)
+    } finally {
+      await dialogButton('Cancel').click()
+      await p.locator('.dialog').waitFor({ state: 'detached' })
+    }
+  })
+
+  it('Custom… opens the color picker and leaves the settings on', async () => {
+    await openDialog()
+    try {
+      await p.evaluate((sel) => { window.__picker = 0; document.querySelector(sel).showPicker = () => { window.__picker++ } }, PICKER)
+      await p.locator('.dialog .dark-page-custom').click()
+      assert.equal(await p.evaluate(() => window.__picker), 1)
+      assert.equal(await p.locator('.dialog .dark-page-swatch').count(), 6, 'the dialog is still open')
     } finally {
       await dialogButton('Cancel').click()
       await p.locator('.dialog').waitFor({ state: 'detached' })
@@ -568,8 +580,11 @@ describe('the page color dialog', { concurrency: false }, () => {
     assert.equal(await bodyColor(), 'rgb(255, 204, 0)')
     await openDialog()
     assert.equal(await p.locator(`.dialog ${PICKER}`).inputValue(), '#ffcc00')
-    assert.deepEqual(await marked(p), ['Custom…'])
-    await dialogButton('Cancel').click()
+    try {
+      assert.deepEqual(await marked(p), ['Custom…'])
+    } finally {
+      await dialogButton('Cancel').click()
+    }
   })
 
   it('Save of a dark color switches the buttons dark without a reload', async () => {

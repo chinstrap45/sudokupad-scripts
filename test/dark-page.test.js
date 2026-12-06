@@ -7,7 +7,7 @@ const path = require('node:path')
 const { startScript } = require('./unit-start.js')
 const { fakeStore, asStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
-const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, PAGE_COLOR_VAR, PAGE_PRESETS, presetMarked } = require('../dark-page.user.js')
+const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, PAGE_COLOR_VAR, PAGE_SWATCHES, swatchIndexOf } = require('../dark-page.user.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 
@@ -263,23 +263,23 @@ test('without one internal, only the feature that needs it is lacking', () => {
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  // The input listener reads the color input, so what throws there is the stand-in input's empty value; the swatch click listener reads its event.
+  // The color input listener throws on the stand-in input's empty value, and the one click listener on the dialog body throws on reading its event.
   assertDialogListenersGuarded(path.join(__dirname, '..', 'dark-page.user.js'), FEATURES, { count: 2, warning: /^dark-page: settings skipped because SudokuPad changed: / })
 })
 
-test('the page color presets are black first and five more, all dark enough for Dark Page and clearly apart', () => {
-  assert.equal(PAGE_PRESETS.length, 6)
-  assert.equal(PAGE_PRESETS[0].color, DEFAULT_COLOR)
-  const colors = PAGE_PRESETS.map((preset) => preset.color)
-  assert.equal(new Set(colors).size, 6)
+test('the page color swatches are black first and five more, all dark enough for Dark Page and clearly apart', () => {
+  assert.equal(PAGE_SWATCHES.length, 6)
+  assert.equal(PAGE_SWATCHES[0].color, DEFAULT_COLOR)
+  const colors = PAGE_SWATCHES.map((swatch) => swatch.color)
+  assert.equal(new Set(colors).size, colors.length)
   for (const color of colors) {
     assert.match(color, /^#[0-9a-f]{6}$/)
     const [r, g, b] = hexChannels(color)
     assert.ok(contrastRatio([r, g, b], [255, 255, 255]) >= 10, `${color} is dark`)
   }
-  // Distinct at a glance: the channels of every pair differ by at least 24 in total (a near-black pair differs by under 10).
-  for (let i = 0; i < 6; i++) {
-    for (let j = i + 1; j < 6; j++) {
+  // Distinct at a glance: the channels of every pair differ by at least 40 in total (a near-black pair differs by under 10).
+  for (let i = 0; i < colors.length; i++) {
+    for (let j = i + 1; j < colors.length; j++) {
       const a = hexChannels(colors[i])
       const b = hexChannels(colors[j])
       const gap = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
@@ -288,8 +288,8 @@ test('the page color presets are black first and five more, all dark enough for 
   }
 })
 
-test('presetMarked names the preset a color is, and custom for any other', () => {
-  assert.equal(presetMarked('#000000'), 0)
-  assert.equal(presetMarked(PAGE_PRESETS[3].color.toUpperCase()), 3)
-  assert.equal(presetMarked('#336699'), -1)
+test('swatchIndexOf names the swatch a color is, and custom for any other', () => {
+  assert.equal(swatchIndexOf('#000000'), 0)
+  assert.equal(swatchIndexOf(PAGE_SWATCHES[3].color.toUpperCase()), 3)
+  assert.equal(swatchIndexOf('#336699'), -1)
 })

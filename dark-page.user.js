@@ -33,7 +33,7 @@
   const DATA_KEY = 'DarkPage_color'
   const DEFAULT_COLOR = '#000000'
   // The dialog's six swatches: black and five dark colors of distinct hue, each dark enough that the page takes light text.
-  const PAGE_PRESETS = [
+  const PAGE_SWATCHES = [
     { name: 'Black', color: DEFAULT_COLOR },
     { name: 'Navy', color: '#14264d' },
     { name: 'Green', color: '#0f3a1f' },
@@ -42,10 +42,10 @@
     { name: 'Slate', color: '#38424f' }
   ]
   /**
-   * The index of the preset a color is, or -1 for a color that is none (the Custom button is marked).
+   * The index in PAGE_SWATCHES of the swatch a color is, or -1 for a color that is none (the Custom button is marked).
    * @param {string} color
    */
-  const presetMarked = (color) => PAGE_PRESETS.findIndex((preset) => preset.color === color.toLowerCase())
+  const swatchIndexOf = (color) => PAGE_SWATCHES.findIndex((swatch) => swatch.color === color.toLowerCase())
   // SudokuPad's own buttons are light `#eee`, which glare on a dark page. An on button (`.selected`,
   // or `.selectedperm` on Select) keeps SudokuPad's fill and gets BUTTON_ACCENT as its border.
   const BUTTON_BG = '#2a2a2a'
@@ -1609,7 +1609,7 @@
   const { savedPageColor, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, READERS, DATA_KEY, copiedSettings, pastedSettings, DEFAULT_COLOR, PAGE_PRESETS, presetMarked, readPageColor, earlyColor, LOCAL_DATA_KEY, buildCss, PAGE, BOARD_ID, STYLE_ID, PAGE_COLOR_VAR, PEN_TOOL_EXTRAS_TRAY_CLASS, TEXT_ANYWHERE_TRAY_CLASS, RULES_FONT_BAR_ID, lackingInternals, FEATURES }
+    module.exports = { VERSION, READERS, DATA_KEY, copiedSettings, pastedSettings, DEFAULT_COLOR, PAGE_SWATCHES, swatchIndexOf, readPageColor, earlyColor, LOCAL_DATA_KEY, buildCss, PAGE, BOARD_ID, STYLE_ID, PAGE_COLOR_VAR, PEN_TOOL_EXTRAS_TRAY_CLASS, TEXT_ANYWHERE_TRAY_CLASS, RULES_FONT_BAR_ID, lackingInternals, FEATURES }
   }
   if (typeof document === 'undefined') return
 
@@ -1650,12 +1650,12 @@
   const INPUT_ID = `${CLASS_PREFIX}input`
   const SWATCH_CLASS = `${CLASS_PREFIX}swatch`
   const CUSTOM_CLASS = `${CLASS_PREFIX}custom`
-  // The page behind the dialog is the preview, so the dialog holds only the swatches. The color input stays in the dialog, a pixel wide and unseen, so the Custom button's picker opens beside it.
+  // One row of six swatches and Custom… (not the three-column palette of lib/color-block.js, which carries a pulldown above it), the marked one ringed. The page behind the dialog is the preview, so the dialog holds only the swatches. The color input stays in the dialog, a pixel wide and unseen, so the Custom button's picker opens beside it.
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; position: relative; }`,
     `#${DIALOG_ID} .${SWATCH_CLASS} { width: 36px; height: 36px; padding: 0; border: 2px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; cursor: pointer; }`,
     `#${DIALOG_ID} .${CUSTOM_CLASS} { height: 36px; padding: 0 10px; border: 2px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; background: #fff; color: #222; font-size: 14px; cursor: pointer; }`,
-    `#${DIALOG_ID} .${SWATCH_CLASS}[aria-pressed="true"], #${DIALOG_ID} .${CUSTOM_CLASS}[aria-pressed="true"] { border-color: #6a1b9a; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #6a1b9a; }`,
+    `#${DIALOG_ID} .${SWATCH_CLASS}[aria-pressed="true"], #${DIALOG_ID} .${CUSTOM_CLASS}[aria-pressed="true"] { border-color: ${SUDOKUPAD_PURPLE}; box-shadow: 0 0 0 2px #fff, 0 0 0 4px ${SUDOKUPAD_PURPLE}; }`,
     `#${DIALOG_ID} #${INPUT_ID} { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }`
   ].join('\n')
   const dialogs = guard.dialogsFor(settingsEntry)
@@ -1691,13 +1691,13 @@
       restore: () => show(DEFAULT_COLOR)
     })
     if (!body) return
-    const swatches = PAGE_PRESETS.map((preset) => `<button type="button" class="${SWATCH_CLASS}" data-color="${preset.color}" title="${preset.name}" aria-label="${preset.name}" style="background-color: ${preset.color}"></button>`).join('')
+    const swatches = PAGE_SWATCHES.map((swatch) => `<button type="button" class="${SWATCH_CLASS}" data-color="${swatch.color}" title="${swatch.name}" aria-label="${swatch.name}" style="background-color: ${swatch.color}"></button>`).join('')
     body.innerHTML = `<div>Page color</div><div class="${CLASS_PREFIX}color-row">${swatches}<button type="button" class="${CUSTOM_CLASS}">Custom…</button><input type="color" id="${INPUT_ID}" aria-label="Page color" value="${picked}"></div>`
     const input = /** @type {HTMLInputElement} */ (document.getElementById(INPUT_ID))
     const buttons = /** @type {HTMLButtonElement[]} */ ([...body.querySelectorAll(`.${SWATCH_CLASS}`)])
     const custom = /** @type {HTMLButtonElement} */ (body.querySelector(`.${CUSTOM_CLASS}`))
     const preview = () => {
-      const marked = presetMarked(picked)
+      const marked = swatchIndexOf(picked)
       buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === marked)))
       custom.setAttribute('aria-pressed', String(marked < 0))
       style.textContent = buildCss(picked)
@@ -1708,8 +1708,13 @@
       preview()
     }
     preview()
-    buttons.forEach((button) => button.addEventListener('click', settingsEntry.bind((event) => show(event.currentTarget.dataset.color))))
-    custom.addEventListener('click', settingsEntry.bind((event) => { event.preventDefault(); if (typeof input.showPicker === 'function') input.showPicker(); else input.click() }))
+    // One listener for the row: a press on a swatch picks it, a press on Custom… opens the picker.
+    body.addEventListener('click', settingsEntry.bind((event) => {
+      const target = /** @type {HTMLElement} */ (event.target)
+      const swatch = target.closest(`.${SWATCH_CLASS}`)
+      if (swatch) show(/** @type {HTMLElement} */ (swatch).dataset.color)
+      else if (target.closest(`.${CUSTOM_CLASS}`)) typeof input.showPicker === 'function' ? input.showPicker() : input.click()
+    }))
     // `input` fires while the picker moves.
     input.addEventListener('input', settingsEntry.bind(() => { picked = input.value.toLowerCase(); preview() }))
   }
