@@ -49,8 +49,9 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
   `test/sync-lib.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
   types; the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
   member of `Framework` and of its app that is read (#1409).
-  What the scripts change in SudokuPad (each method replaced, each member written) is one list, `docs/sudokupad-changes.md`; a new
-  `.wrap(` call or direct write needs a row there, and `test/sudokupad-changes.test.js` fails without it (#1579).
+- **What the scripts change in SudokuPad** is one list, `docs/sudokupad-changes.md`: a new `.wrap(` call, `withOwnProperty` swap or
+  direct write to a member of the app, its puzzle or a tool needs a row there, and `test/sudokupad-changes.test.js` fails without it
+  (#1579). Before you add one, read the list's own text for what the test cannot see.
 - **No feature relies on a right-button drag** (Chris, 2026-11-07): a right click is fine, a right-drag may only be an extra on top of
   one, and the site teaches the right click (`docs/adr/0009-no-feature-relies-on-a-right-button-drag.md`).
 - **Phones and tablets are not supported**, in any script, and never will be (Chris, 2026-11-07): `.out-of-scope/phones-and-tablets.md`.
