@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.67
+// @version      0.27.69
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.67'
+  const VERSION = '0.27.69'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1475,7 +1475,7 @@
   // <lib:oklab>
   // Generated from lib/oklab.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global clamp255, toHex */
+  /* global clamp255, toHex, parseColor, contrastRatio */ // eslint-disable-line no-redeclare
   // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
   const LIGHTNESS_FACTOR = 0.75
   const GAMUT_EDGE = 1e-6
@@ -1538,6 +1538,36 @@
   function darkenColor (rgb) {
     const lab = toOklab(rgb.map(clamp255))
     return atLightness(lab, lab[0] * LIGHTNESS_FACTOR)
+  }
+
+  const SHADE_STEPS = 30
+
+  // `rgb` moved in OKLab lightness, its hue kept, to the nearest shade that reads on `ground` at `minContrast`, as a hex; the color itself, as hex, where it reads already.
+  // It moves toward whichever of white and black contrasts more with `ground`, so one of them always gets there; with `preferDarker` it tries black first and
+  // goes toward white only where black cannot reach the ratio.
+  /**
+   * @param {Rgb} rgb
+   * @param {Rgb} ground
+   * @param {number} minContrast
+   * @param {boolean} preferDarker
+   */
+  function shadeToContrast (rgb, ground, minContrast, preferDarker) {
+    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= minContrast
+    if (contrastRatio(rgb, ground) >= minContrast) return toHex(rgb)
+    const lab = toOklab(rgb)
+    const lighterFirst = !preferDarker && contrastRatio([255, 255, 255], ground) >= contrastRatio([0, 0, 0], ground)
+    for (const end of lighterFirst ? [1, 0] : [0, 1]) {
+      const shade = (share) => atLightness(lab, lab[0] + (end - lab[0]) * share)
+      if (!reads(shade(1))) continue
+      let [short, enough] = [0, 1]
+      for (let i = 0; i < SHADE_STEPS; i++) {
+        const middle = (short + enough) / 2
+        if (reads(shade(middle))) enough = middle
+        else short = middle
+      }
+      return shade(enough)
+    }
+    throw new RangeError(`oklab: no shade of ${toHex(rgb)} reads on rgb(${ground.join(', ')})`)
   }
   /* eslint-enable no-unused-vars */
   // </lib:oklab>
@@ -1743,7 +1773,6 @@
   const ON_ATTR = 'data-color-by-digit-on'
   // WCAG's ratio for small text.
   const BOARD_CONTRAST = 4.5
-  const SHADE_STEPS = 200
   const VALUE_SELECTOR = '#cell-values .cell-value'
   // Corner marks are `text`; centre marks are `tspan` inside one `text`.
   const MARK_SELECTORS = ['#cell-pencilmarks .cell-pencilmark', '#cell-candidates tspan']
@@ -1766,16 +1795,7 @@
    */
   function shadeOnCell (shade, under) {
     const board = overWhite(under, CELL_COLOR_OPACITY).map(Math.round)
-    const reads = (hex) => contrastRatio(parseColor(hex), board) >= BOARD_CONTRAST
-    if (reads(shade)) return shade
-    const lab = toOklab(parseColor(shade))
-    for (const end of [0, 1]) {
-      for (let step = 1; step <= SHADE_STEPS; step++) {
-        const moved = atLightness(lab, lab[0] + (end - lab[0]) * step / SHADE_STEPS)
-        if (reads(moved)) return moved
-      }
-    }
-    throw new Error(`color-by-digit: no shade of ${shade} reads on rgb(${board.join(', ')})`)
+    return shadeToContrast(parseColor(shade), board, BOARD_CONTRAST, true)
   }
 
   // The `#svgrenderer` prefix outranks SudokuPad's red rule for a conflicting mark. Marks carry their digit in
