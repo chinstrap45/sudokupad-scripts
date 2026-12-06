@@ -1864,7 +1864,7 @@ test('renderChips draws each mode the way it colors the board: Cell fills with b
   // Both shows the board's shade on that cell, at 4.5:1: lightened on the near-black cell, where black falls short, and darkened on the pale one.
   assert.deepEqual(look('cell'), { cells: [['rgb(10, 10, 10)', 'rgb(10, 33, 70)'], ['rgb(240, 240, 240)', 'rgb(29, 106, 229)']], outline: '#000', dividers: ['#000'] })
   assert.deepEqual(look('digit'), { cells: [['#fff', shadeA], ['#fff', 'rgb(147, 147, 147)']], outline: '#000', dividers: ['#000'] })
-  assert.deepEqual(look('both'), { cells: [['rgb(10, 10, 10)', '#efefef'], ['rgb(240, 240, 240)', '#717171']], outline: '#000', dividers: ['#000'] })
+  assert.deepEqual(look('both'), { cells: [['rgb(10, 10, 10)', '#eeeeed'], ['rgb(240, 240, 240)', '#727171']], outline: '#000', dividers: ['#000'] })
   assert.deepEqual(look('off'), { cells: [['#fff', '#888'], ['#fff', '#888']], outline: '#aaa', dividers: ['#aaa'] })
 })
 
