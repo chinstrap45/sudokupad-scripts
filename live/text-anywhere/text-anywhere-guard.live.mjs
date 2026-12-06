@@ -33,7 +33,7 @@ const CASES = [
       await p.locator(TOOL_BUTTON).dispatchEvent('touchstart')
       // SudokuPad never binds its handler to a button made late, so the tool name cannot show the stop: a press that reaches the board is not cancelled.
       assert.equal(await p.locator(TOOL_BUTTON).evaluate((button) => {
-        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+        const press = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true })
         button.dispatchEvent(press)
         return press.defaultPrevented
       }), true, 'a press is cancelled before it reaches the board')
