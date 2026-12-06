@@ -30,9 +30,9 @@ from the start, so the list does not jump while pictures load.
 
 ## Settings
 
-Each SudokuPad script adds an entry to SudokuPad's settings, in the section **ChinStrap's Scripts** at the bottom. The section is open at first and stays collapsed once you collapse it. A script's dialog shows its version beside the heading.
+Each SudokuPad script adds an entry to SudokuPad's settings, in the section **ChinStrap's Script Settings** at the bottom. The section is open at first and stays collapsed once you collapse it. A script's dialog shows its version at the right end of its footer, beside a help link to the script's own page (the homepage for a script with none).
 
-Settings live in the browser's own storage, so another browser profile or device starts with none. Each of those dialogs has **Copy settings** and **Paste settings**, two icons at the right end of the title row: Copy puts that script's settings, as they are now, on the clipboard as one line of JSON, and Paste, in the other browser, saves what the clipboard holds and applies it at once. Paste keeps only that script's own settings, skips any value the script would not accept and says how many, and tells you when the text is not settings. It needs the browser's clipboard permission, which the browser asks for on first use.
+Settings live in the browser's own storage, so another browser profile or device starts with none. Each of those dialogs has **Copy** and **Paste**, two buttons at the right end of the title row: Copy puts that script's settings, as they are now, on the clipboard as one line of JSON, and Paste, in the other browser, saves what the clipboard holds and applies it at once. Paste keeps only that script's own settings, skips any value the script would not accept and says how many, and tells you when the text is not settings. It needs the browser's clipboard permission, which the browser asks for on first use.
 
 If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to check for an update, a link to report it and a × to dismiss it. A script's button whose part is off is grayed and says why. The script's dialog lists the same part as off. Under every dialog, **All scripts and help** opens the homepage in a new tab. While the error log has entries, **Copy error log** beside it puts the record of each part that has turned off on the clipboard, and **Clear error log** empties it.
 
@@ -107,7 +107,7 @@ Hide the Select button and Wrap buttons are style rules only, so a SudokuPad upd
   forgets the puzzle's pick, so 1 returns to SudokuPad's rule. The pick is kept per puzzle, for the last 50 puzzles picked on. While the numbers are
   off, Pick, Reset, Pick range and its Reset are grayed out.
 - **Pick range** leaves rows and columns unlabelled: two clicks, the first and the last labelled cell (the rectangle from the first to the pointer is shaded), and every row and column outside that rectangle gets no number on any side (a 9 by 12 puzzle whose last three columns are a notes area can drop their 10, 11 and 12). The bands stay at the grid's edge. It is kept per puzzle, like the pick, and its **Reset** forgets only the range. Whether the labels before 1 are letters is decided over the whole grid, so a range that cuts off the -1 row still shows the 0 row as B.
-- Its entry in the ChinStrap's Scripts section of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 20% to
+- Its entry in the ChinStrap's Script Settings section of SudokuPad's settings opens a dialog for how the numbers look: a **Font size** slider from 20% to
   120% of Penpa's size (60% at first), **Color** (gray, or white on Dark Page's frame, until you choose one) and **Bold** (off at first). The settings are global, not per
   puzzle, and take effect on Save; the button and the menu's chips save at once. Copy and Paste settings and Restore defaults carry the
   sides and whether the numbers show too, and Restore defaults gives the quiet look. A copy that saved the four sides one by one under an older version is read once as 4
