@@ -5413,7 +5413,7 @@
     writeNotes()
   }
 
-  // The gesture ended: one undo mark for everything it changed since `held.start`.
+  // The gesture ended: one undo mark for everything it changed since `gestureHold.start`.
   function releaseHeld () {
     const before = gestureHold.end()
     if (before) saveNotes(before)
