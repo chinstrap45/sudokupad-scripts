@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.122
+// @version      1.32.125
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.122'
+  const VERSION = '1.32.125'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -2095,7 +2095,7 @@
   // <lib:oklab>
   // Generated from lib/oklab.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global clamp255, toHex */
+  /* global clamp255, toHex, parseColor, contrastRatio */ // eslint-disable-line no-redeclare
   // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
   const LIGHTNESS_FACTOR = 0.75
   const GAMUT_EDGE = 1e-6
@@ -2158,6 +2158,35 @@
   function darkenColor (rgb) {
     const lab = toOklab(rgb.map(clamp255))
     return atLightness(lab, lab[0] * LIGHTNESS_FACTOR)
+  }
+
+  const SHADE_STEPS = 30
+
+  // Shared by every script that shades a color to read on a ground. It tries white or black first, whichever contrasts more with `ground`,
+  // or black first with `preferDarker`, and throws where neither reaches `minContrast` (a ratio above about 4.58 can exceed both).
+  /**
+   * @param {Rgb} rgb
+   * @param {Rgb} ground
+   * @param {number} minContrast
+   * @param {boolean} preferDarker
+   */
+  function shadeToContrast (rgb, ground, minContrast, preferDarker) {
+    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= minContrast
+    if (contrastRatio(rgb, ground) >= minContrast) return toHex(rgb)
+    const lab = toOklab(rgb)
+    const lighterFirst = !preferDarker && contrastRatio([255, 255, 255], ground) >= contrastRatio([0, 0, 0], ground)
+    for (const end of lighterFirst ? [1, 0] : [0, 1]) {
+      const shade = (share) => atLightness(lab, lab[0] + (end - lab[0]) * share)
+      if (!reads(shade(1))) continue
+      let [short, enough] = [0, 1]
+      for (let i = 0; i < SHADE_STEPS; i++) {
+        const middle = (short + enough) / 2
+        if (reads(shade(middle))) enough = middle
+        else short = middle
+      }
+      return shade(enough)
+    }
+    throw new RangeError(`oklab: no shade of ${toHex(rgb)} reads on rgb(${ground.join(', ')})`)
   }
   /* eslint-enable no-unused-vars */
   // </lib:oklab>

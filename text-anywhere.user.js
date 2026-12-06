@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.140
+// @version      0.46.143
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.140'
+  const VERSION = '0.46.143'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -693,10 +693,8 @@
 
   // WCAG 2.2 SC 1.4.3, the contrast text is read at.
   const MIN_CONTRAST = 4.5
-  const SHADE_STEPS = 30
 
-  // `own` moved in lightness, its hue kept, until it reads on `behind` at MIN_CONTRAST: toward white or toward black, whichever contrasts more with `behind`,
-  // so one of them always gets there. null where `own` reads already, or either color cannot be read.
+  // `own` shaded to read on `behind` at MIN_CONTRAST (lib `shadeToContrast`). null where `own` reads already, or either color cannot be read.
   /**
    * @param {string} own
    * @param {string} behind
@@ -704,17 +702,7 @@
   function readableShade (own, behind) {
     const [ink, ground] = [own, behind].map(parseColor)
     if (!ink || !ground || contrastRatio(ink, ground) >= MIN_CONTRAST) return null
-    const lighter = contrastRatio([255, 255, 255], ground) >= contrastRatio([0, 0, 0], ground)
-    const lab = toOklab(ink)
-    const shade = (share) => atLightness(lab, lab[0] + ((lighter ? 1 : 0) - lab[0]) * share)
-    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= MIN_CONTRAST
-    let [short, enough] = [0, 1]
-    for (let i = 0; i < SHADE_STEPS; i++) {
-      const middle = (short + enough) / 2
-      if (reads(shade(middle))) enough = middle
-      else short = middle
-    }
-    return shade(enough)
+    return shadeToContrast(ink, ground, MIN_CONTRAST, false)
   }
 
   // The color an off-board note's text must read on: Dark Page's color `page`, or its box's. null where the note keeps its own color: with no Dark Page,
@@ -1592,7 +1580,7 @@
   // <lib:oklab>
   // Generated from lib/oklab.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  /* global clamp255, toHex */
+  /* global clamp255, toHex, parseColor, contrastRatio */ // eslint-disable-line no-redeclare
   // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
   const LIGHTNESS_FACTOR = 0.75
   const GAMUT_EDGE = 1e-6
@@ -1655,6 +1643,35 @@
   function darkenColor (rgb) {
     const lab = toOklab(rgb.map(clamp255))
     return atLightness(lab, lab[0] * LIGHTNESS_FACTOR)
+  }
+
+  const SHADE_STEPS = 30
+
+  // Shared by every script that shades a color to read on a ground. It tries white or black first, whichever contrasts more with `ground`,
+  // or black first with `preferDarker`, and throws where neither reaches `minContrast` (a ratio above about 4.58 can exceed both).
+  /**
+   * @param {Rgb} rgb
+   * @param {Rgb} ground
+   * @param {number} minContrast
+   * @param {boolean} preferDarker
+   */
+  function shadeToContrast (rgb, ground, minContrast, preferDarker) {
+    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= minContrast
+    if (contrastRatio(rgb, ground) >= minContrast) return toHex(rgb)
+    const lab = toOklab(rgb)
+    const lighterFirst = !preferDarker && contrastRatio([255, 255, 255], ground) >= contrastRatio([0, 0, 0], ground)
+    for (const end of lighterFirst ? [1, 0] : [0, 1]) {
+      const shade = (share) => atLightness(lab, lab[0] + (end - lab[0]) * share)
+      if (!reads(shade(1))) continue
+      let [short, enough] = [0, 1]
+      for (let i = 0; i < SHADE_STEPS; i++) {
+        const middle = (short + enough) / 2
+        if (reads(shade(middle))) enough = middle
+        else short = middle
+      }
+      return shade(enough)
+    }
+    throw new RangeError(`oklab: no shade of ${toHex(rgb)} reads on rgb(${ground.join(', ')})`)
   }
   /* eslint-enable no-unused-vars */
   // </lib:oklab>

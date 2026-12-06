@@ -12,7 +12,7 @@ const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 // SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
+const { strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, shadeOnCell, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
 
 const chipsOf = (groups, style = 'cell', digitGroups = groups) => shownChips(style, groups, digitGroups)
 const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
@@ -1771,6 +1771,12 @@ test('buildDigitCss gives each grouped digit the darker shade of its group\'s sh
   }
 })
 
+test('shadeOnCell darkens a shade first, even on a cell where white contrasts a little more than black', () => {
+  // A color of 25 gray at 60% over white is gray 117 on the board.
+  const shade = shadeOnCell('#8c8c8c', [25, 25, 25])
+  assert.ok(parseColor(shade)[0] < 0x8c, shade)
+})
+
 test('buildDigitCss reads the palette it is given, so a puzzle\'s own palette gets its own shades', () => {
   const own = buildDigitCss([{ key: 'a', digits: ['1'] }], () => 'rgb(232, 124, 241)')
   assert.equal(fillOf(own, `#cell-values [${DIGIT_ATTR}="1"]`), darkenColor([232, 124, 241]))
@@ -1864,7 +1870,7 @@ test('renderChips draws each mode the way it colors the board: Cell fills with b
   // Both shows the board's shade on that cell, at 4.5:1: lightened on the near-black cell, where black falls short, and darkened on the pale one.
   assert.deepEqual(look('cell'), { cells: [['rgb(10, 10, 10)', 'rgb(10, 33, 70)'], ['rgb(240, 240, 240)', 'rgb(29, 106, 229)']], outline: '#000', dividers: ['#000'] })
   assert.deepEqual(look('digit'), { cells: [['#fff', shadeA], ['#fff', 'rgb(147, 147, 147)']], outline: '#000', dividers: ['#000'] })
-  assert.deepEqual(look('both'), { cells: [['rgb(10, 10, 10)', '#efefef'], ['rgb(240, 240, 240)', '#717171']], outline: '#000', dividers: ['#000'] })
+  assert.deepEqual(look('both'), { cells: [['rgb(10, 10, 10)', '#eeeeed'], ['rgb(240, 240, 240)', '#727171']], outline: '#000', dividers: ['#000'] })
   assert.deepEqual(look('off'), { cells: [['#fff', '#888'], ['#fff', '#888']], outline: '#aaa', dividers: ['#aaa'] })
 })
 

@@ -812,6 +812,11 @@ test('on a light color it goes darker the same way, and on any color it reaches 
   }
 })
 
+test('on a ground where white contrasts a little more than black, a note color goes lighter, not darker', () => {
+  const shade = readableShade('#8c8c8c', '#757575')
+  assert.ok(parseColor(shade)[0] > 0x8c, shade)
+})
+
 test('a color that reads already, or a color behind it that cannot be read, keeps the note\'s own', () => {
   assert.equal(readableShade('#ada000', '#000000'), null)
   assert.equal(readableShade('#525252', '#ffffff'), null)
