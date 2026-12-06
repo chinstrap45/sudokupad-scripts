@@ -197,7 +197,8 @@ const TROUBLE_TEXT = {
   notMade: /n't made or supported by SudokuPad/,
   guardBar: /a bar at the bottom of the page names it/,
   installPage: /Import from URL/,
-  phones: /Not supported: desktop only/
+  phones: /Not supported: desktop only/,
+  scriptsOffFirst: /turn your scripts off in Tampermonkey, reload and check it still happens/
 }
 
 test(`${TROUBLE} holds the help the homepage held: the Chrome switch, the can-break warning, the install page, where settings are and phones`, () => {
@@ -242,14 +243,6 @@ test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Script
   assert.equal(plain(m[2]), 'Userscripts for SudokuPad. Needs Tampermonkey, on desktop. Install not working?')
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
   assert.doesNotMatch(home, /class="(?:warning|footnote|needs)"/, 'the box, the footnote and the requirements paragraph are on the troubleshooting page now')
-})
-
-// #1581: a solver turns the scripts off before reporting a bug to SudokuPad, and the Discord line is the place to report one a script causes.
-test("troubleshooting's 'A script stopped working' section tells a solver to turn the scripts off before reporting a SudokuPad bug", () => {
-  const section = read(TROUBLE).match(/<h2 id="stopped">[\s\S]*?(?=<h2 |<footer)/)[0]
-  const text = plain(section)
-  assert.match(text, /Before you report a bug to SudokuPad, turn your scripts off in Tampermonkey, reload and check it still happens\. If it goes away, report it to me/)
-  assert.match(read(TROUBLE), /Message me on Discord/, 'the Discord line is at the foot of the page')
 })
 
 // #1470: what the scripts need. Its words follow Tampermonkey FAQ Q209 and Chrome's userScripts page
@@ -907,6 +900,16 @@ test('every details page ends with the homepage\'s contact line, and the README 
   }
   assert.ok(README.includes(DISCORD), 'the README has no Discord link')
   assert.match(README, /github\.com\/chinstrap45\/sudokupad-scripts\/issues/)
+})
+
+// #1581: the sentence sits in 'A script stopped working' and points at the contact line in the page's footer.
+test("troubleshooting's 'A script stopped working' section tells a solver to turn the scripts off before reporting a SudokuPad bug, and its footer has the Discord line", () => {
+  const page = read(TROUBLE)
+  const section = page.match(/<h2 id="stopped">[\s\S]*?(?=<h2 |<footer)/)[0]
+  assert.match(plain(section), /Before you report a bug to SudokuPad, turn your scripts off in Tampermonkey, reload and check it still happens\. If it goes away, report it to me/)
+  const footer = page.match(/<footer>([\s\S]*?)<\/footer>/)[1]
+  assert.ok(plain(footer).includes(CONTACT), `site/${TROUBLE}'s footer has no contact line`)
+  assert.ok(footer.includes(`href="${DISCORD}"`), `site/${TROUBLE}'s footer does not link Discord`)
 })
 
 test('every details page links its script\'s reference page from a More detail line', () => {
