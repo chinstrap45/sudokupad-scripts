@@ -60,7 +60,7 @@ const digitsChanged = (now, before) => now.cells.flatMap((cell, i) => (cell.digi
 // What a rule that compares two snapshots reads, leaving out `rulesPane`, which is a measure of the layout and is checked by its own rule.
 // The strokes and the notes are compared as sets: the order they sit in on the page is not something a player sees.
 // When `openNote` is set, `notesDrawn` and `notesSaved` are left out too (#902): an Undo or Redo closes a note open for typing, which moves it from `notesSeen`
-// alone into both, and Text Anywhere's notes ride no undo stack (AGENTS.md). With no note open, a finished note's text, place, color and size are compared as well.
+// alone into both, and a note open for typing is no undo step until it closes (AGENTS.md). With no note open, a finished note's text, place, color and size are compared as well.
 const sorted = (list) => [...list].sort()
 const comparable = (page, openNote) => {
   // The pen and note settings are `reload-changes-nothing`'s: the panel's reading is null while a note is open and an object once an undo or redo has finished it.
@@ -123,7 +123,7 @@ export const RULES = [
   {
     name: 'undo-to-start',
     // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo
-    // stack, so what is drawn goes too; Text Anywhere's notes do not, and stay. One exception: Color by Digit's coloring of an unplayed puzzle is the board Undo
+    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). One exception: Color by Digit's coloring of an unplayed puzzle is the board Undo
     // rebuilds from, so in Cell and Both a given may hold colors and nothing else.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []

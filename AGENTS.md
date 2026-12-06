@@ -52,8 +52,9 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
 - **No feature relies on a right-button drag** (Chris, 2026-11-07): a right click is fine, a right-drag may only be an extra on top of
   one, and the site teaches the right click (`docs/adr/0009-no-feature-relies-on-a-right-button-drag.md`).
 - **Phones and tablets are not supported**, in any script, and never will be (Chris, 2026-11-07): `.out-of-scope/phones-and-tablets.md`.
-- **Text Anywhere's notes stay off Undo and Redo** (Chris, 2026-11-10): no ticket proposes otherwise
-  (`docs/adr/0004-text-anywhere-notes-stay-off-the-undo-stack.md`).
+- **Text Anywhere's notes follow Undo and Redo through undo marks** (Chris, 2026-12-06): a finished note change sends one invisible pen
+  stroke, and the notes shown are read off the stack; the script wraps no Undo (`docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`,
+  which supersedes `docs/adr/0004-text-anywhere-notes-stay-off-the-undo-stack.md`).
 - **SudokuPad's own dark mode** is not supported, in any script (Chris, 2026-11-06): `.out-of-scope/sudokupad-dark-mode.md`. A
   dark page means Dark Page.
 - **A SudokuPad page is opened through the harness** (`npm run look`, or the `live/` helpers), never a hand-rolled Playwright page, because the harness is what turns the peeking mascot off (Chris, 2026-11-28; `live/README.md` § Peeking Sven). The scripts under `docs/research/` are left as they are.

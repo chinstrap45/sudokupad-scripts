@@ -1,6 +1,6 @@
 # Text Anywhere's notes stay off SudokuPad's undo stack
 
-Status: accepted, 2026-11-10 (Chris, 2026-11-10)
+Status: superseded by `docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md` (2026-12-06); accepted 2026-11-10 (Chris, 2026-11-10)
 
 Text Anywhere's notes are not undo steps in SudokuPad. Undo and Redo never touch a note, with one exception that is not a history:
 after Restart, the Undo that finds SudokuPad's undo stack empty brings back the notes Restart cleared (`TextAnywhere_restarted_*`;
