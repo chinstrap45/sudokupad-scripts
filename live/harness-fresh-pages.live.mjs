@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openFresh, useBrowser } from './session.mjs'
 import { openSitePage } from './site-page.mjs'
-import { GRID_LABELS_BUTTON, SCRIPTS } from './scripts.mjs'
+import { SCRIPTS } from './scripts.mjs'
 
 // No host resolves, so a picture loads only if the harness serves it: one on main would otherwise come from GitHub.
 const browser = useBrowser({ args: ['--host-resolver-rules=MAP * ~NOTFOUND'] })
@@ -29,13 +29,13 @@ describe('openSitePage', () => {
 
 describe('openFresh', () => {
   it('runs a script at document-idle on a page with no script setting saved', async () => {
-    const { context, p, errors } = await openFresh(browser(), ['adjustable-grid-labels.user.js'])
-    await p.locator(GRID_LABELS_BUTTON).waitFor({ state: 'visible' })
-    const { atIdle, keys } = await p.evaluate(() => ({ atIdle: typeof window.__fwAtIdle, keys: Object.keys(window.localStorage) }))
+    // A script of the test's own, which saves nothing: a published one may save a key on its first load (Grid Labels does, #1519), and that is no planted setting.
+    const { context, p, errors } = await openFresh(browser(), [{ code: 'document.documentElement.dataset.sampleRan = "yes"' }])
+    const { ran, atIdle, keys } = await p.evaluate(() => ({ ran: document.documentElement.dataset.sampleRan, atIdle: typeof window.__fwAtIdle, keys: Object.keys(window.localStorage) }))
     await context.close()
-    // Every script's keys, not only the installed one's: a harness that planted another's is no fresh install either.
+    // Every script's keys: a harness that planted any of them is no fresh install.
     const saved = keys.filter((key) => SCRIPTS.some(({ dialog }) => dialog?.owns.test(key.replace(/^svencodes_/, ''))))
-    assert.deepEqual({ atIdle, saved }, { atIdle: 'string', saved: [] })
+    assert.deepEqual({ ran, atIdle, saved }, { ran: 'yes', atIdle: 'string', saved: [] })
     assert.deepEqual(errors, [])
   })
 })
