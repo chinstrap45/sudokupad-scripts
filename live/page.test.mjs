@@ -157,7 +157,7 @@ describe('the picture options', () => {
   it('pictureOf quiets the page before it takes a picture, and takes it with animations disabled', async () => {
     const calls = []
     await pictureOf(fakePage(calls), { path: 'a.png' })
-    assert.deepEqual(calls, ['press Escape', 'evaluate', 'move 0,0', 'animations done', 'shot page {"path":"a.png","animations":"disabled","caret":"hide"}'])
+    assert.deepEqual(calls, ['press Escape', 'evaluate', 'move 0,0', 'animations done', 'evaluate', 'shot page {"path":"a.png","animations":"disabled","caret":"hide"}'])
   })
 
   it('pictureOf crops to the selector when one is given', async () => {
