@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.40
+// @version      0.8.42
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.40'
+  const VERSION = '0.8.42'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -527,9 +527,12 @@
   const OFF_BUTTON_STYLE_ID = 'sudokupad-scripts-off-button'
   // The `:not(#…)` gives the rules an id's weight, to outrank a script's own `#control-…` pressed look. The corner arrow stays as it was: its menu still opens.
   const OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`
+  const OFF_BUTTON_GRAY = 'filter: grayscale(1); opacity: .35;'
   const OFF_BUTTON_CSS = [
     `${OFF_BUTTON} { color: #8a8a8a !important; cursor: default !important; box-shadow: none !important; }`,
-    `${OFF_BUTTON} .icon > :not([data-role="menu"]) { filter: grayscale(1); opacity: .35; }`
+    `${OFF_BUTTON} .icon > :not([data-role="menu"]) { ${OFF_BUTTON_GRAY} }`,
+    // A button with no `.icon` holds its picture directly.
+    `${OFF_BUTTON} > svg { ${OFF_BUTTON_GRAY} }`
   ].join('\n')
 
   /**

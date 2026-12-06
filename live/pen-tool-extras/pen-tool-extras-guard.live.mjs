@@ -1,5 +1,5 @@
 // A removed internal also goes from SudokuPad's own code, so a case that removes one draws only with what it does not serve.
-/* global Framework */
+/* global Framework, ToolPen */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -8,6 +8,7 @@ import { captureConsoleErrors, collectWarnings } from '../page.mjs'
 import { gridPoint, undoAll } from '../board.mjs'
 import { drag, openPenTool, PAGE_BUTTON, padValues, penEntries } from '../pen.mjs'
 import { settle } from '../settle.mjs'
+import { buttonLook, pressMiddle } from '../off-button.mjs'
 import { useBrowser } from '../session.mjs'
 import { closeExtrasEditorWith, openExtrasEditor } from '../scripts.mjs'
 
@@ -28,11 +29,11 @@ function planted (anchor, line) {
   return script.replace(anchor, anchor + line)
 }
 
-// What each case leaves different: `noPageButton` and `noSettings` for a panel without those buttons, `noSliders` for a panel without the
+// What each case leaves different: `pageButtonOff` for a page button grayed with the off sentence, `noPageButton` and `noSettings` for a panel without those buttons, `noSliders` for a panel without the
 // sliders, `pulldown` for SudokuPad's line mode pulldown ('hidden' unless the pen panel step is skipped), `edgeAgain` null when a second
 // click on an edge is SudokuPad's own toggle off rather than this script's arrow 'm', `noDrag` for a case that removes what a drag needs.
 const CASES = [
-  { name: 'pen pages missing', off: 'pen pages', warns: missing('pen pages', 'ToolPen.tool.handleToolExit'), noPageButton: true, breaks: 'ToolPen.tool.handleToolExit = undefined' },
+  { name: 'pen pages missing', off: 'pen pages', warns: missing('pen pages', 'ToolPen.tool.handleToolExit'), pageButtonOff: true, breaks: 'ToolPen.tool.handleToolExit = undefined' },
   { name: 'line preview missing', off: 'line preview', warns: missing('line preview', 'ToolPen.tool.drawLineHint'), noDrag: true, breaks: 'ToolPen.tool.drawLineHint = undefined' },
   { name: 'marks missing', off: 'marks, pen erase', warns: missing('marks, pen erase', 'Framework.app.grid.rows'), edgeAgain: null, breaks: 'Framework.app.grid.rows = String(Framework.app.grid.rows)' },
   // SudokuPad's own clicks read xyToRCExact too, so it is hidden from the script's startup check only, and SudokuPad's own is back after it. The marks need it for the size of their hit zones.
@@ -260,7 +261,22 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
         assert.equal(await p.locator('.pen-tool-extras-settings').count(), kase.noSettings ? 0 : 1, 'the settings button')
         assert.equal(await p.locator(SLIDERS).count(), kase.noSliders ? 0 : 1, 'the thickness slider')
         assert.equal(await padValues(p), '123456789')
-        if (pageButtons) {
+        if (kase.pageButtonOff) {
+          const note = 'Pen Tool Extras: pen pages is off because SudokuPad changed.'
+          const off = { title: note, label: note, disabled: 'true', grayed: true }
+          assert.deepEqual(await settle(() => buttonLook(p, PAGE_BUTTON), off), off, 'the page button is grayed and says why')
+          // A page turn asks the pen tool to select the next page's pen, and stock SudokuPad ignores that pen, so the request is what is counted.
+          await read(() => {
+            const select = ToolPen.tool.setSelectedColor
+            document.documentElement.dataset.penRequests = '0'
+            ToolPen.tool.setSelectedColor = function (...args) {
+              document.documentElement.dataset.penRequests = String(Number(document.documentElement.dataset.penRequests) + 1)
+              return select.apply(this, args)
+            }
+          })
+          await pressMiddle(p, PAGE_BUTTON)
+          assert.equal(await read(() => document.documentElement.dataset.penRequests), '0', 'a press on the grayed page button asks for no pen')
+        } else if (pageButtons) {
           await p.locator(PAGE_BUTTON).click()
           assert.equal(await settle(() => padValues(p), 'abcdefghi'), 'abcdefghi')
           await p.locator(PAGE_BUTTON).click()
