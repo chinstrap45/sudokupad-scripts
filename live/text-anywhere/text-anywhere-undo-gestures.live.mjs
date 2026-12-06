@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
+import { flushSave } from '../all-scripts.mjs'
 import { clickAt, finishNote, gridPoint, restart, typeText } from '../board.mjs'
 
 const { BACKGROUND_BUTTON, CHECK_BOXES, HANDLES, OPACITY_SLIDER, SIZE_SLIDER, TEXT_BOX } = textAnywhere
@@ -205,6 +206,21 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     await plant('15')
     await typeText(p, OTHER_AT, 'zz')
     assert.deepEqual((await textAnywhere.texts(p)).sort(), ['15', 'zz'])
+  })
+
+  it('a reload before SudokuPad saves the second session\'s mark shows exactly the two notes, and Undo then takes the first note\'s mark back once', async () => {
+    await plant('15')
+    await flushSave(p)
+    // The page's own save never comes: the reload follows the second session inside SudokuPad's save window.
+    await p.evaluate(() => { Framework.app.puzzle.saveProgress = () => {} })
+    await typeText(p, OTHER_AT, 'zz')
+    await reload()
+    assert.deepEqual((await settle(textAnywhere.texts.bind(null, p), ['15', 'zz'])).sort(), ['15', 'zz'], 'two notes, none twice')
+    assert.equal(await markCount(), 1, 'only the first session\'s mark is on the stack')
+    await undo(0)
+    assert.deepEqual(await settle(() => textAnywhere.texts(p), ['zz']), ['zz'], 'Undo took the first note back and no copy of it stays')
+    await redo(1)
+    assert.deepEqual((await settle(() => textAnywhere.texts(p), ['15', 'zz'])).sort(), ['15', 'zz'], 'Redo brings it back once')
   })
 
   it('leaves no page error', () => assert.deepEqual(errors, []))

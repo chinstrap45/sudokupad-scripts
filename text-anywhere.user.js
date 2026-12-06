@@ -5449,10 +5449,10 @@
         savedNotes.saveChanges(marks.snapshot())
       }
       marks.rebuild(Framework.app.puzzle.undoStack)
-      // A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the notes already hold it: the saved notes are then the starting set.
+      // A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the notes already hold it. The saved notes are then an edit with no mark:
+      // they are what is shown, and the starting set is what they were before the marks still on the stack, so no mark's change is applied twice.
       if (JSON.stringify(marks.shown()) !== JSON.stringify(puzzleNotes)) {
-        marks.load({ start: puzzleNotes })
-        marks.rebuild(Framework.app.puzzle.undoStack)
+        marks.retarget(puzzleNotes)
         savedNotes.saveChanges(marks.snapshot())
       }
       puzzleNotes = marks.shown().slice()
