@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.137
+// @version      0.46.138
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.137'
+  const VERSION = '0.46.138'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -1915,7 +1915,11 @@
       if ((timer !== undefined || holdDone) && /** @type {Element} */ (event.target).closest(targets)) event.preventDefault()
     }, true)
     window.addEventListener('keydown', (event) => guard(() => {
-      if (event.code === 'Escape' || event.key === 'Escape') endEditMode()
+      if (!editPanel || (event.code !== 'Escape' && event.key !== 'Escape')) return
+      // The Escape that ends edit mode does only that: Text Anywhere would otherwise clear the selected notes with it.
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      endEditMode()
     }), true)
     window.addEventListener('blur', () => guard(endEditMode))
     document.addEventListener('input', (event) => {
