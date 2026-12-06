@@ -9,7 +9,8 @@ every script shares, the settings dialog and the guard, is in [What every script
 Text Anywhere adds a tool to SudokuPad's tool buttons, named Text on its button, for typing notes anywhere on the page. `T` makes
 it current (not with the Letter tool on, a note open, a dialog open or focus in a field); it takes none of the Z X C V B N M tool
 keys. A throw in the tool turns it off: its button stays, grayed, says so ([What every script shares](shared.md)), and a press on it
-leaves the tool in use. With an internal the tool needs missing at startup, the button is added grayed, with the same sentence, and a press on it does nothing (the notice bar names the same part).
+leaves the tool in use. With an internal the tool needs missing at startup, the button is added grayed to the tool buttons, with the
+same sentence, and a press on it does nothing (the notice bar names the same part); with no tool buttons on the page, none is added.
 
 ## Texts
 
@@ -128,8 +129,8 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   one's size and a move sets all of theirs. Any move, on the open note or on selected ones too, is also the next text's size, and
   merely selecting or opening a note changes nothing.
 - The + (also =) and - keys, and the keypad's, step each selected text one step from its own size (the slider and the next text
-  take the first one's new size), or the next text's, while the Size slider is in the panel, no note is open and no Ctrl, Alt or Meta is held; inside an open note
-  they type. A held key repeats as Pen Tool Extras' does (`docs/pen-tool-extras.md`): it stops when the key is let go, the window loses
+  take the first one's new size), or the next text's, while the Size slider is in the panel, no note is open and no Ctrl, Alt or Meta
+  is held; inside an open note they type. A held key repeats as Pen Tool Extras' does (`docs/pen-tool-extras.md`): it stops when the key is let go, the window loses
   focus or the tab is hidden, the tool changes, a note opens, a dialog opens or a drag or resize starts. A new press of a step key (+, = or -) takes
   the hold over, so holding the plus key and then pressing the minus key ramps down until the minus key is let go. Pressing any
   other key leaves it.
@@ -142,9 +143,9 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   with a "Slider in panel" box under it, as Pen Tool Extras' Thickness and Opacity rows have. Both boxes are ticked at first. An
   unticked box takes that slider out of the panel on Save, and leaves its row empty so the other slider keeps its place; the eye stays.
   The choices are saved under `TextAnywhere_sizeShown` and `TextAnywhere_opacityShown` (only `false` is saved, and a value that is
-  not a boolean reads as shown), and Copy and Paste settings carry them. The + and - keys change no size while the Size slider is out of
-  the panel, as Pen Tool Extras' do with its Thickness slider hidden: a step with nothing to show it on would look like a bug. The keys then
-  reach SudokuPad as they would with another tool, and a held key stops when the slider is taken out.
+  not a boolean reads as shown), and Copy and Paste settings carry them. The + and - keys change no size while the Size slider is out
+  of the panel, as Pen Tool Extras' do with its Thickness slider hidden: a step with nothing to show it on would look like a bug. The
+  keys then reach SudokuPad as they would with another tool.
 
 ## Colors
 

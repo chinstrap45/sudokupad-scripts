@@ -24,7 +24,7 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
   after(async () => { await context.close() })
   beforeEach(async () => {
     await textAnywhere.forgetNotes(p)
-    await p.evaluate((key) => Framework.removeData(key), WIDTH_KEY)
+    await p.evaluate((key) => { Framework.removeData(key); Framework.removeData('TextAnywhere_sizeShown') }, WIDTH_KEY)
     await textAnywhere.reloadOnTextAnywhere(p)
   })
 
