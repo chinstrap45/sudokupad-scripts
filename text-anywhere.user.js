@@ -5398,14 +5398,14 @@
       return
     }
     // An edit with no mark of its own is part of the starting set, so what a gesture in progress held is no longer what its mark would change.
-    held.drop()
+    gestureHold.drop()
     if (textBox) textBox.before = puzzleNotes.slice()
     marks.retarget(puzzleNotes)
     savedNotes.saveChanges(marks.snapshot())
   }
 
   // The notes before the slider drag, held key or nudge in progress; its release sends one mark for all of its saves.
-  const held = noteHold()
+  const gestureHold = noteHold()
 
   // A change a gesture is still making is saved as it goes, with no mark.
   function saveHeld () {
@@ -5415,13 +5415,13 @@
 
   // The gesture ended: one undo mark for everything it changed since `held.start`.
   function releaseHeld () {
-    const before = held.end()
+    const before = gestureHold.end()
     if (before) saveNotes(before)
   }
 
   // An Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe: they are shown, and saved as the notes now.
   function showMarkedNotes () {
-    held.drop()
+    gestureHold.drop()
     endGesture()
     if (textBox) closeTextBox()
     const chosen = selectedNotes()
@@ -5455,7 +5455,7 @@
 
   // A change that goes on (a slider's input events, a held size key) is saved as it goes and sends its one mark at its release; any other is one mark now.
   function changeSelected (change, continuing) {
-    held.start(puzzleNotes)
+    gestureHold.start(puzzleNotes)
     for (const i of selected) puzzleNotes[i] = change(puzzleNotes[i])
     if (continuing) saveHeld()
     else releaseHeld()
@@ -5490,8 +5490,9 @@
     // A resize in progress is put back first, so Undo returns the note as it was at the press.
     if (resizing && !resizing.cancelled) cancelResize()
     const gone = selected
+    const before = puzzleNotes.slice()
     deleteNotes((_, i) => !gone.includes(i))
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
@@ -5586,9 +5587,10 @@
     dropDeleted()
     setNotesHidden(false)
     const chosen = selectedNotes()
+    const before = puzzleNotes.slice()
     puzzleNotes = restoreDeleted(puzzleNotes, held, noteKey)
     selected = chosen.map((note) => puzzleNotes.indexOf(note))
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
@@ -6158,7 +6160,7 @@
     const map = boardMap()
     const moved = movedBy(selected.map((index) => ({ index, note: puzzleNotes[index] })), direction.map((v) => v * step), map)
     if (!moved.every(({ middle }) => reachable(middle))) return
-    held.start(puzzleNotes)
+    gestureHold.start(puzzleNotes)
     place(moved, map)
     keepDrawnPoints(selected, map)
     nudged = true
@@ -6264,8 +6266,9 @@
   function endErase () {
     const { touched } = erasing
     erasing = null
+    const before = puzzleNotes.slice()
     if (!deleteNotes((note) => !touched.has(note))) return
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
@@ -6273,7 +6276,7 @@
   function cancelInput () {
     stopHold()
     nudged = false
-    held.drop()
+    gestureHold.drop()
     if (drag?.move) clearMove(drag)
     if (drag) clearDrag(drag)
     drag = null
@@ -6305,8 +6308,9 @@
   }
 
   function clearAll () {
+    const before = puzzleNotes.slice()
     clearNotes()
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
