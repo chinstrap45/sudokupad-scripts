@@ -215,9 +215,12 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   and what each undo mark changed, which is also kept for the 50 puzzles). Opening a puzzle that has notes counts as using it, so a
   puzzle you keep returning to is not pushed out by 50 others; a puzzle with no notes is not listed. They are not in the replay,
   and Restart and Clear all empty them.
-- Restart keeps the notes it cleared (`TextAnywhere_restarted_*`), and the Undo that finds SudokuPad's undo stack empty, the one
-  that brings back what Restart cleared, brings them back too; any other change to the notes, the next Restart, or loading the
-  puzzle again drops them.
+- Restart empties SudokuPad's undo stack, so no undo mark is left, and it empties the starting set too: the notes show none. The Undo
+  after Restart brings back the stack from before it, undo marks included, and the notes come back with it, rebuilt from the changes the marks
+  carry; Undo and Redo then step through them as before. Notes that no undo mark carried (saved while a text was still open at a reload, or
+  before undo marks existed) are the starting set, so Restart clears them for good. Text Anywhere keeps no second copy for Restart; a
+  `TextAnywhere_restarted_*` key an earlier version left is removed when its puzzle loads. A reload after Restart, or a note changed
+  after it, ends what the Undo can bring back.
 - **Undo.** Each finished change to the notes is one undo step: a move, a resize or a reset size, a typing session (the text box closing, not each save
   while typing), a size or opacity slider let go, a held size key or arrow nudge let go, a color or background change, a checkbox tick, a delete, an erase drag and Clear all.
   When the gesture ends, Text Anywhere sends one **undo mark** (an invisible pen

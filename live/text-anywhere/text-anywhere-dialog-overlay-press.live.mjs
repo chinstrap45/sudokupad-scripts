@@ -1,14 +1,13 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { DIALOG, RESTARTED_PREFIX } from './text-anywhere-fixtures.mjs'
+import { DIALOG, NOTES_PREFIX } from './text-anywhere-fixtures.mjs'
 import { pressOverlayLeavesNoMark } from '../dialog-point.mjs'
-import { restart, typeText } from '../board.mjs'
 import { draw, openPenTool, penEntries } from '../pen.mjs'
 import { openWith, useBrowser } from '../session.mjs'
 import { clickUntil, SETTLE_MS } from '../settle.mjs'
 
-// #1272: Text Anywhere opens its failure report (`report`, here the one for notes Restart kept that cannot be read) straight through Framework.showDialog, not through the shared settings dialog,
+// #1272: Text Anywhere opens its failure report (`report`, here the one for saved notes that cannot be read) straight through Framework.showDialog, not through the shared settings dialog,
 // so a press on its dim background must still leave no pen mark (#1248, #66) while the pen tool is on and Pen Tool Extras is installed.
 const EXTRAS = 'pen-tool-extras.user.js'
 const browser = useBrowser()
@@ -24,17 +23,15 @@ describe("a press on the dim background of Text Anywhere's failure report", { co
   after(async () => { await context?.close() })
 
   // The report is the only one of its two direct dialogs (this and the Clear confirmation, `confirmClear`) that shows with the pen tool on: Clear's button is in a panel that goes when the tool changes, and SudokuPad ignores a tool pick while a dialog is up.
-  // Restart keeps the notes for an Undo; kept notes that cannot be read make that Undo show the report.
+  // A puzzle's saved notes that cannot be read are told when the puzzle loads; the page's own `loaded` event is triggered again with the pen tool on, so the report opens over it.
   it('the failure report closes and leaves no pen mark', async () => {
     await textAnywhere.pickTextAnywhere(p)
-    await typeText(p, [2.5, 2.5], '15')
-    await restart(p)
-    await p.evaluate(([k]) => Framework.setData(k, 'not a list {'), [RESTARTED_PREFIX + await textAnywhere.puzzleKey(p)])
+    await p.evaluate(([k]) => Framework.setData(k, 'not a list {'), [NOTES_PREFIX + await textAnywhere.puzzleKey(p)])
     assert.equal(await openPenTool(p), true, 'the pen tool opened')
     assert.deepEqual(await penEntries(p), [])
-    await clickUntil(() => p.click('#control-undo'), () => p.locator(DIALOG).isVisible(), true, SETTLE_MS)
+    await clickUntil(() => p.evaluate(() => Framework.app.puzzle.trigger('loaded')), () => p.locator(DIALOG).isVisible(), true, SETTLE_MS)
     await p.waitForFunction(() => !window.dialogJustShown)
-    assert.match(await p.locator(DIALOG).textContent(), /cannot read the notes Restart cleared/)
+    assert.match(await p.locator(DIALOG).textContent(), /saved notes cannot be read/)
     await pressOverlayLeavesNoMark(p, DIALOG)
   })
 
