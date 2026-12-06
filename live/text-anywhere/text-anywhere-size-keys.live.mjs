@@ -47,6 +47,23 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
     assert.equal(await savedSize('A'), 22)
   })
 
+  it('with the Size slider out of the panel, + and - change no size, as Pen Tool Extras\' keys with its Thickness slider hidden (#1521)', async () => {
+    await typeText(p, A, 'A')
+    await p.evaluate(() => Framework.setData('TextAnywhere_sizeShown', false))
+    await textAnywhere.reloadOnTextAnywhere(p)
+    await clickAt(p, A)
+    const width = () => p.evaluate((k) => Framework.getData(k), WIDTH_KEY)
+    const before = await width()
+    for (const key of ['+', '-', '=', 'NumpadAdd', 'NumpadSubtract']) await p.keyboard.press(key)
+    await p.keyboard.down('+')
+    // A "nothing happened in 400 ms" check: a held key would have stepped by now.
+    await p.waitForTimeout(400)
+    await p.keyboard.up('+')
+    const after = [await savedSize('A'), await width()]
+    await p.evaluate(() => Framework.removeData('TextAnywhere_sizeShown'))
+    assert.deepEqual(after, [20, before], 'neither the note nor the next note\'s size moved')
+  })
+
   it('holding + grows a selected note past one step, and the release stops it', async () => {
     await typeText(p, A, 'A')
     await clickAt(p, A)

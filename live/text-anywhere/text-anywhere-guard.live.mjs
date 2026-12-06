@@ -1,12 +1,13 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { missingBefore, openWith, useBrowser } from '../session.mjs'
 import { collectWarnings } from '../page.mjs'
+import { buttonLook, pressMiddle } from '../off-button.mjs'
 
-const { TOOL_BUTTON, SETTINGS_EDITOR: EDITOR, pickTextAnywhere, script, texts, tool } = textAnywhere
+const { TOOL_BUTTON, DIGIT_BUTTON, SETTINGS_EDITOR: EDITOR, pickTextAnywhere, script, texts, tool } = textAnywhere
 
 const WARNING = /^text-anywhere: /
 const BAR = '#sudokupad-scripts-notices [data-script="text-anywhere"]'
@@ -21,10 +22,17 @@ const CASES = [
     name: 'addTool',
     off: 'Text Anywhere tool',
     works: async (p) => {
-      assert.equal(await p.locator(TOOL_BUTTON).count(), 0, 'no tool button')
+      const says = 'Text Anywhere: Text Anywhere tool is off because SudokuPad changed.'
+      assert.deepEqual(await settle(() => buttonLook(p, TOOL_BUTTON), { title: says, label: says, disabled: 'true', grayed: true }), { title: says, label: says, disabled: 'true', grayed: true }, 'a grayed tool button says why')
       assert.deepEqual(await settle(() => texts(p), ['15']), ['15'], 'the saved note is drawn')
       await openScriptDialog(p, 'Text Anywhere', EDITOR)
       assert.equal(await p.locator(EDITOR).isVisible(), true)
+      await closeDialogWith(p, 'Cancel', EDITOR)
+      await p.locator(DIGIT_BUTTON).click()
+      await pressMiddle(p, TOOL_BUTTON)
+      await p.locator(TOOL_BUTTON).dispatchEvent('touchstart')
+      assert.equal(await tool(p), 'normal', 'a press leaves the tool in use')
+      assert.equal(await p.locator(TOOL_BUTTON).count(), 1, 'one button')
     }
   },
   {

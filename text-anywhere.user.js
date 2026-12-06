@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.135
+// @version      0.46.136
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.135'
+  const VERSION = '0.46.136'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -4076,9 +4076,26 @@
   const PRESS_TYPES = ['mousedown', 'touchstart']
 
   // The button of a tool that failed stays, grayed. SudokuPad still has the tool and its handlers on the button, so a press is stopped before them.
+  // A tool that could not start has no button yet (`Framework.addTool` sits inside the feature), so one is made here, with what SudokuPad's own tool buttons hold.
+  function toolButtonOrNew () {
+    const existing = document.getElementById(`control-${TOOL_NAME}`)
+    if (existing) return existing
+    const bar = document.querySelector('.controls-tool')
+    if (!bar) return null
+    const made = document.createElement('button')
+    made.id = `control-${TOOL_NAME}`
+    made.dataset.control = TOOL_NAME
+    made.innerHTML = `<div class="icon">${BUTTON_ICON}</div>Text`
+    bar.append(made)
+    return made
+  }
+
+  let toolButtonGrayed = false
   function grayToolButton () {
-    const button = document.getElementById(`control-${TOOL_NAME}`)
+    if (toolButtonGrayed) return
+    const button = toolButtonOrNew()
     if (!button) return
+    toolButtonGrayed = true
     writeStyle(TOOL_BUTTON_STYLE_ID, TOOL_BUTTON_CSS)
     nameToolButton(button, SCRIPT_NAME, guard.offNote([textTool]))
     for (const type of PRESS_TYPES) {
@@ -5816,7 +5833,7 @@
 
   // With nothing selected a hold steps the next note's size. A dialog stops it, as Pen Tool Extras' thickness hold: a step behind this script's own dialog would be undone by its Save.
   const sizeHold = sliderKeyHold((hold) => {
-    if (textBox || drag || resizing || dialogIsOpen()) return sizeHold.stop()
+    if (textBox || drag || resizing || dialogIsOpen() || !look.sizeShown) return sizeHold.stop()
     const steps = heldSliderSteps(Date.now() - hold.start)
     if (steps > 0) stepSize(hold.direction, steps)
   })
@@ -6076,7 +6093,8 @@
         openText(selected[0])
         return true
       }
-      const sizeDirection = hasChord(event) ? undefined : SLIDER_STEP_KEYS[event.key]
+      // With the Size slider out of the panel a step would have nothing to show it on, as Pen Tool Extras' + and - with its Thickness slider hidden.
+      const sizeDirection = hasChord(event) || !look.sizeShown ? undefined : SLIDER_STEP_KEYS[event.key]
       if (sizeDirection && !textBox) {
         // A gesture holds its notes as they were at the press, and its release would put the old size back.
         if (!drag && !resizing) pressSizeKey(event.code, sizeDirection)
@@ -6160,6 +6178,8 @@
         saveOpenNote()
       }))
     })
+    // A tool off at the probe never ran its feature, so its skip undid nothing and no button is on the page.
+    if (textTool.off) grayToolButton()
     addSettingsEntry(dialogs, settingsUi, { name: 'textanywhere', content: SCRIPT_NAME, open: openDialog })
     boardNotes.run(() => {
       watchShades()

@@ -83,7 +83,7 @@ The guard is `lib/sudokupad.js`.
 - **A grayed button**: a script's tool button whose own feature is off is grayed (`lib/off-button.js`), and its tooltip and
   accessible name are the notice bar's sentence for that feature; pressing it changes nothing. Its corner arrow stays as it was,
   so a menu that still works stays reachable. Text Anywhere's is a SudokuPad tool button, so it is grayed as its tool turns off
-  and its press is stopped before SudokuPad; the other two skip their own press. Color by Digit's, Adjustable Grid Labels' and Text Anywhere's pages say what each
+  (or added grayed, when the tool never started) and its press is stopped before SudokuPad; the other two skip their own press. Color by Digit's, Adjustable Grid Labels' and Text Anywhere's pages say what each
   button runs. A button whose own wiring failed (a `button` feature) is taken off the page instead.
 - **The error log** records every feature the guard turns off, shown on the notice bar or not: one list in the page's
   `localStorage` shared by every script, the newest 50 records, each with the time, script and version, SudokuPad's version, the
