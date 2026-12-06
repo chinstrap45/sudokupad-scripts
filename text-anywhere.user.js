@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.145
+// @version      0.46.146
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.145'
+  const VERSION = '0.46.146'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -2411,7 +2411,7 @@
   const SELECT_FACE = `font-size: 1rem; font-weight: 500; color: ${DIALOG_PURPLE}; border: 2px solid ${DIALOG_PURPLE}; border-radius: 6px;`
   const CHECKBOX_PX = 18
   const CHECKBOX_GAP_PX = 8
-  // SudokuPad draws its own toggle switch, 2.4rem wide, on `input.setting-toggle::after`; the dialog gives the input that room.
+  // SudokuPad draws its own toggle switch, 2.4rem wide, on `input.setting-toggle::after`; the dialog gives the input that room, which is 38 px at the usual 16 px root.
   const SWITCH_PX = 38
   // A field under another starts where a switch's label does.
   const FIELD_INDENT_PX = SWITCH_PX + CHECKBOX_GAP_PX
@@ -2651,11 +2651,10 @@
   /**
    * @param {string} act
    * @param {string} word
-   * @param {string} label
    * @param {string} picture
    */
-  const titleIconButton = (act, word, label, picture) =>
-    `<button type="button" data-act="${act}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`
+  const titleButton = (act, word, picture) =>
+    `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`
 
   // As each script's @author header says.
   const AUTHOR = 'ChinStrap'
@@ -2666,7 +2665,7 @@
     return `<style>${dialogTitleCss(prefix)}</style>` +
       `<div class="${prefix}title-row"><span><b>${name}</b></span>` +
       `<span ${STATUS_ATTRIBUTE} role="status"></span>` +
-      `<span class="${prefix}tools">${titleIconButton('copy-settings', 'Copy', 'Copy settings', COPY_PASTE_PICTURES.copy)}${titleIconButton('paste-settings', 'Paste', 'Paste settings', COPY_PASTE_PICTURES.paste)}</span></div>`
+      `<span class="${prefix}tools">${titleButton('copy-settings', 'Copy', COPY_PASTE_PICTURES.copy)}${titleButton('paste-settings', 'Paste', COPY_PASTE_PICTURES.paste)}</span></div>`
   }
 
   // SudokuPad styles a dialog's buttons by tag, so a button that is to look like bare text or a bare icon has each of these forced.
@@ -2691,7 +2690,7 @@
     ].join('\n')
   }
 
-  // The help link goes to the script's own details page where it has one (`detailsPage`, a file of the site), and to the homepage otherwise.
+  // `detailsPage` is a file of the site.
   // The error log links start hidden: `showErrorLogLinks` brings them out once the dialog is up.
   /** @param {{ prefix: string, name: string, version: string, detailsPage?: string }} row */
   function renderBottomRow ({ prefix, name, version, detailsPage }) {
@@ -2862,10 +2861,11 @@
     const at = (selector) => `#${bodyId} ${selector}`
     const switchRules = switches
       ? [
-          `${at(`input.${SWITCH_CLASS}`)} { position: relative; flex: none; box-sizing: border-box; width: ${SWITCH_PX}px; height: 19px; margin: 1px 0 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }`,
+          `${at(`input.${SWITCH_CLASS}`)} { position: relative; flex: none; box-sizing: border-box; width: 2.4rem; height: 1.2rem; margin: 1px 0 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }`,
           `${at(`input.${SWITCH_CLASS}:focus-visible`)} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
         ]
-      : []
+      // SudokuPad's `input.setting-toggle::after` rule would still cover the checkbox, so it is taken off.
+      : [`${at(`input.${SWITCH_CLASS}::after`)} { content: none; }`]
     return [
       `${at('label')} { margin: 0; }`,
       `${at('label:where(:has(> input[type=checkbox]))')} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,

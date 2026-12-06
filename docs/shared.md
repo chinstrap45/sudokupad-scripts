@@ -37,17 +37,19 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   is edited.
 - **The off line**: every dialog names its script's features that are off in one line under its title, "Off because SudokuPad
   changed: …", and shows nothing when all is well.
-- **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A plain on/off row is SudokuPad's own
-  toggle switch (a checkbox with SudokuPad's `setting-toggle` class, #1538); a checkbox stays only in a grid, and where a SudokuPad
-  without that switch leaves the dialog a plain one. It sits inside its label, which is its click area. Every dropdown is
-  outlined in SudokuPad's purple. A click area is at least 24 px each
-  way. A field starts at the edge of its column, and one under another is 46 px in, where a switch's label starts. A label that
-  is hard to understand has one line of small text under it. Row spacing is each dialog's own: Pen Tool Extras, Text Anywhere and
-  Adjustable Grid Labels keep close rows, the first two to keep Save in view at 1366x650 and the third to leave the labels it previews in sight.
+- **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A plain on/off row is
+  SudokuPad's own toggle switch (a checkbox with SudokuPad's `setting-toggle` class, #1538). A checkbox stays where a row of ticks
+  belongs together: Pen Tool Extras' marks table and Color by Digit's Mode ticks. A SudokuPad without the switch leaves the
+  dialog plain checkboxes. A checkbox sits inside its label, which is its click area. Every dropdown is outlined in SudokuPad's
+  purple. A click area is at least 24 px each way. A field starts at the edge of its column, and one under another is 46 px in,
+  where a switch's label starts. A label that is hard to understand has one line of small text under it. Row spacing is each
+  dialog's own: Pen Tool Extras, Text Anywhere and Adjustable Grid Labels keep close rows, the first two to keep Save in view at
+  1366x650 and the third to leave the labels it previews in sight.
 - **The bottom row**: under its buttons, each dialog has one help link, which opens in a new tab: Help: the (script) page for
   a script with its own details page, All scripts and help (the homepage) for one with none. The version and "by ChinStrap"
-  are at the right end of the row (#1538). Beside the link, while the error log has entries, are a Copy error log button (the whole log, newest first, as text) and a Clear
-  error log button. An empty log shows neither, and a log that cannot be read counts as having entries, so it can be cleared.
+  are at the right end of the row (#1538). Beside the link, while the error log has entries, are a Copy error log button (the
+  whole log, newest first, as text) and a Clear error log button. An empty log shows neither, and a log that cannot be read
+  counts as having entries, so it can be cleared.
 
 ## The color block and edit mode
 

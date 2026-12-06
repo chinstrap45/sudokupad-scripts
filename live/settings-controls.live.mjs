@@ -22,6 +22,13 @@ const DROPDOWN = {
   padding: '4px 28px 4px 10px',
   height: '29px'
 }
+// How many of a dialog's checkboxes are plain on/off rows, so drawn as switches; the others sit in a grid or a row of ticks.
+const SWITCH_ROWS = {
+  'adjustable-grid-labels.user.js': 4,
+  'ui-tweaks.user.js': 6,
+  'pen-tool-extras.user.js': 6,
+  'text-anywhere.user.js': 2
+}
 // The columns of a dialog that has more than the one; a field starts at the edge of the column it is in.
 const COLUMNS = {
   'color-by-digit.user.js': '.cbd-column',
@@ -60,8 +67,9 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
     })
 
     it(`every checkbox is ${CHECKBOX} px each way, and one of a plain on/off row is SudokuPad's ${SWITCH.join('x')} switch`, async () => {
-      const sizes = await p.locator(`${editor} input[type=checkbox]`).evaluateAll((all) => all.map((el) => { const { width, height } = el.getBoundingClientRect(); return [el.classList.contains('setting-toggle'), width, height] }))
+      const sizes = await p.locator(`${editor} input[type=checkbox]`).evaluateAll((all) => all.map((el) => { const { width, height } = el.getBoundingClientRect(); return [el.classList.contains('setting-toggle'), Math.round(width), Math.round(height)] }))
       assert.deepEqual(sizes, sizes.map(([isSwitch]) => [isSwitch, ...(isSwitch ? SWITCH : [CHECKBOX, CHECKBOX])]))
+      if (file in SWITCH_ROWS) assert.equal(sizes.filter(([isSwitch]) => isSwitch).length, SWITCH_ROWS[file], 'the plain on/off rows')
     })
 
     it('every dropdown has the one look', async () => {
