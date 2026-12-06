@@ -73,12 +73,15 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  it('getReplay() is the same with a note on the board as without one', async () => {
+  it('getReplay() with a note on the board differs from the one without it by the note\'s undo mark alone: no digit, no cell', async () => {
     const replay = await read(() => Framework.app.getReplay())
+    const cells = await read(() => JSON.stringify(Framework.app.puzzle.cells.map((c) => [c.value ?? null, c.pencilmarks, c.colours])))
     await pickTextAnywhere()
     await typeText(p, [2.5, 2.5], '15')
     assert.deepEqual(await texts(), ['15'])
-    assert.equal(await read(() => Framework.app.getReplay()), replay)
+    assert.notEqual(await read(() => Framework.app.getReplay()), replay, 'the replay holds the mark')
+    assert.equal(await read(() => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith('pe:ß')).length), 1, 'one undo mark')
+    assert.equal(await read(() => JSON.stringify(Framework.app.puzzle.cells.map((c) => [c.value ?? null, c.pencilmarks, c.colours]))), cells, 'no cell changed')
   })
 
   it('the notes survive a page reload, note for note', async () => {
@@ -216,8 +219,11 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await reload()
     assert.deepEqual(await settle(texts, ['9']), ['9'])
     await undoTakesRestart()
-    assert.deepEqual(await texts(), ['9'])
-    assert.deepEqual(await savedTexts(), ['9'])
+    // The Undo took the typed note's mark back, and the notes Restart cleared stayed dropped.
+    assert.deepEqual(await settle(texts, []), [])
+    assert.deepEqual(await savedTexts(), [])
+    await p.click('#control-redo')
+    assert.deepEqual(await settle(texts, ['9']), ['9'], 'Redo brings the typed note back')
   })
 
   it('a second Restart replaces the kept notes with the ones it cleared: with none, Undo brings nothing back', async () => {

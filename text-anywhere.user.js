@@ -5449,6 +5449,12 @@
         savedNotes.saveChanges(marks.snapshot())
       }
       marks.rebuild(Framework.app.puzzle.undoStack)
+      // A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the notes already hold it: the saved notes are then the starting set.
+      if (JSON.stringify(marks.shown()) !== JSON.stringify(puzzleNotes)) {
+        marks.load({ start: puzzleNotes })
+        marks.rebuild(Framework.app.puzzle.undoStack)
+        savedNotes.saveChanges(marks.snapshot())
+      }
       puzzleNotes = marks.shown().slice()
     })
   }
