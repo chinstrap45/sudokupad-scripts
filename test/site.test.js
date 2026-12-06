@@ -244,6 +244,14 @@ test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Script
   assert.doesNotMatch(home, /class="(?:warning|footnote|needs)"/, 'the box, the footnote and the requirements paragraph are on the troubleshooting page now')
 })
 
+// #1581: a solver turns the scripts off before reporting a bug to SudokuPad, and the Discord line is the place to report one a script causes.
+test("troubleshooting's 'A script stopped working' section tells a solver to turn the scripts off before reporting a SudokuPad bug", () => {
+  const section = read(TROUBLE).match(/<h2 id="stopped">[\s\S]*?(?=<h2 |<footer)/)[0]
+  const text = plain(section)
+  assert.match(text, /Before you report a bug to SudokuPad, turn your scripts off in Tampermonkey, reload and check it still happens\. If it goes away, report it to me/)
+  assert.match(read(TROUBLE), /Message me on Discord/, 'the Discord line is at the foot of the page')
+})
+
 // #1470: what the scripts need. Its words follow Tampermonkey FAQ Q209 and Chrome's userScripts page
 // (docs/research/tooling/tampermonkey-in-playwright.md); the README keeps them whole.
 const NEEDS = 'Desktop only. In Chrome, also turn on Tampermonkey\'s "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose Manage Extension and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of chrome://extensions instead.'
