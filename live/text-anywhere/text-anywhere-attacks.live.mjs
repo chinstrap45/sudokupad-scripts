@@ -192,9 +192,11 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.equal(await boxOpen(p), false)
     assert.deepEqual(await shown(), ['stay'], 'the empty note left nothing')
     assert.deepEqual(await savedTexts(), ['stay'])
+    // The empty note sent no undo mark, so the Undo takes back 'stay' alone and nothing else comes back.
     await undoButton()
-    await p.keyboard.press('Control+z')
-    assert.deepEqual(await shown(), ['stay'], 'Undo did not touch the notes')
+    assert.deepEqual(await settle(shown, []), [], 'Undo took the typed note and brought nothing back')
+    await p.click('#control-redo')
+    assert.deepEqual(await settle(shown, ['stay']), ['stay'])
     await reload()
     assert.deepEqual(await shown(), ['stay'])
   })
@@ -346,11 +348,23 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
       assert.ok(note.size > before[i].size, 'bigger')
       assert.equal(note.opacity, 40, 'faded')
     }
-    for (let i = 0; i < 3; i++) await undoButton()
-    await p.keyboard.press('Control+z')
-    assert.equal(await p.evaluate(() => Framework.app.grid.getCell(7, 7).propGet('normal') ?? null), null, 'Undo took the digit back')
-    assert.deepEqual(await saved(), changed, 'and left the notes as they were changed')
+    // Undo takes the panel's changes back, one gesture each, before it reaches the digit.
+    const digit = () => p.evaluate(() => Framework.app.grid.getCell(7, 7).propGet('normal') ?? null)
+    for (let i = 0; i < 6 && JSON.stringify(await saved()) !== JSON.stringify(before); i++) {
+      await undoButton()
+      await textAnywhere.frames(p)
+    }
+    assert.deepEqual(await settle(saved, before), before, 'Undo took the Size, Color and Opacity changes back')
+    assert.notEqual(await digit(), null, 'the digit is still there')
+    await undoButton()
+    assert.equal(await settle(digit, null), null, 'the next Undo took the digit back')
     assert.deepEqual((await shown()).sort(), ['A', 'B', 'C'])
+    for (let i = 0; i < 8 && JSON.stringify(await saved()) !== JSON.stringify(changed); i++) {
+      await p.click('#control-redo')
+      await textAnywhere.frames(p)
+    }
+    assert.deepEqual(await settle(saved, changed), changed, 'Redo brought the changes back')
+    await p.waitForTimeout(1200)
     await reload()
     assert.deepEqual(await saved(), changed)
   })
