@@ -183,6 +183,10 @@ The script was Draw Tool, then Text Annotation (`GLOSSARY.md`).
   follow Undo with no script code in Undo's path? Yes: an invisible pen stroke is one Undo step and the notes read off the stack
   followed Undo, Redo, reload, Restart and the pen setting off; the markers land in the replay, which reverses ADR 0004 if taken.
   Run on the recording with `docs/research/text-anywhere/undo-marker-probe.mjs`.
+- `docs/research/text-anywhere/undo-marks-in-shared-replays.md` — Scrubbing Text Anywhere's undo marks from a shared replay
+  only (2026-12-06). Yes for the replay file: wrap `FeatureReplaySave.createPayload` and hollow each mark group to `gs, ge`, which
+  played back the same in 32 runs; the clone view, Project 9x9, Download All Replays and a research upload stay unscrubbed. Run
+  with `docs/research/text-anywhere/undo-marks-scrub-probe.js` through `npm run look --eval`.
 - `docs/research/text-anywhere/tampermonkey-name-change.md` — Does an `@name` change break Tampermonkey's update of Draw Tool?
   (#404, 2026-11-07). Question on renaming the shown name only.
 
