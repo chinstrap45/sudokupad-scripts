@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.119
+// @version      1.32.120
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.119'
+  const VERSION = '1.32.120'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -273,6 +273,42 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:write-style>
+
+  // <lib:off-button>
+  // Generated from lib/off-button.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  /* global writeStyle */ // eslint-disable-line no-redeclare
+  const OFF_BUTTON_CLASS = 'sudokupad-scripts-off'
+  const OFF_BUTTON_STYLE_ID = 'sudokupad-scripts-off-button'
+  // The `:not(#…)` gives the rules an id's weight, to outrank a script's own `#control-…` pressed look. The corner arrow stays as it was: its menu still opens.
+  const OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`
+  const OFF_BUTTON_CSS = [
+    `${OFF_BUTTON} { color: #8a8a8a !important; cursor: default !important; box-shadow: none !important; }`,
+    `${OFF_BUTTON} .icon > :not([data-role="menu"]) { filter: grayscale(1); opacity: .35; }`
+  ].join('\n')
+
+  /**
+   * @param {HTMLElement} button
+   * @param {string} label
+   * @param {string | null} offNote
+   */
+  function nameToolButton (button, label, offNote) {
+    const off = offNote !== null
+    if (off) writeStyle(OFF_BUTTON_STYLE_ID, OFF_BUTTON_CSS, button.ownerDocument)
+    const name = off ? offNote : label
+    button.title = name
+    button.setAttribute('aria-label', name)
+    button.classList.toggle(OFF_BUTTON_CLASS, off)
+    // Not `disabled`, which would also swallow the tooltip and a click on the corner arrow inside the button.
+    if (off) button.setAttribute('aria-disabled', 'true')
+    else button.removeAttribute('aria-disabled')
+    // The arrow inside would otherwise read as disabled with the button, and its menu still opens.
+    const arrow = button.querySelector('[data-role="menu"]')
+    if (off) arrow?.setAttribute('aria-disabled', 'false')
+    else arrow?.removeAttribute('aria-disabled')
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:off-button>
   // <lib:pointer-session>
   // Generated from lib/pointer-session.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -2743,6 +2779,8 @@
     syncPenPanel()
   }
 
+  const PAGE_BUTTON_LABEL = 'Next pen page'
+
   function removePageButtons () {
     document.querySelectorAll(`.${PAGE_BUTTON}`).forEach((el) => el.remove())
   }
@@ -2773,19 +2811,22 @@
   }
 
   // The picture is only rewritten when what it shows changed, so the page's mutation watcher does not loop on it.
+  // With pen pages off the button stays, grayed, and says why: its press and the wheel over it already do nothing then.
   function syncPageButton (pulldown) {
-    steps.pages.run(() => {
+    const show = () => {
       if (!hasPageToTurnTo()) return removePageButtons()
       let button = /** @type {HTMLElement | null} */ (document.querySelector(`.${PAGE_BUTTON}`))
       if (!button) {
-        pulldown.insertAdjacentHTML('afterend', `<button class="${PAGE_BUTTON}" data-control="penpage" title="Next pen page"></button>`)
+        pulldown.insertAdjacentHTML('afterend', `<button class="${PAGE_BUTTON}" data-control="penpage"></button>`)
         button = /** @type {HTMLElement} */ (document.querySelector(`.${PAGE_BUTTON}`))
       }
+      nameToolButton(button, PAGE_BUTTON_LABEL, guard.offNote([steps.pages]))
       const shown = `${currentPage()}:${inForce.dash}:${enabledPages(inForce.lineStyles)}`
       if (button.dataset.shown === shown) return
       button.innerHTML = renderPageIcon(currentPage(), inForce.dash, inForce.lineStyles)
       button.dataset.shown = shown
-    }, removePageButtons)
+    }
+    steps.pages.run(show, show)
   }
 
   const hasPageToTurnTo = () => enabledPages(inForce.lineStyles).length > 1
@@ -3984,6 +4025,8 @@
     // Each control has its own column, so the gear stays in the third when the page button is left out.
     ...CONTROL_BUTTONS.map((name, i) => `${PEN_PANEL} button.${name} { order: ${i + 1}; grid-column: ${i + 1}; }`),
     `.${LINE_MODE_BUTTON} svg, .${PAGE_BUTTON} svg, .${SETTINGS_BUTTON} svg { width: 2.6rem; height: 2.6rem; }`,
+    // The page button has no `.icon` for the shared gray look to reach, so its picture is grayed here.
+    `${OFF_BUTTON}.${PAGE_BUTTON} svg { filter: grayscale(1); opacity: .35; }`,
     // SudokuPad's CSS fills every `svg path`, which would turn the icon's lines into blobs.
     `.${LINE_MODE_BUTTON} path, .${SETTINGS_BUTTON} path, .${SETTINGS_BUTTON} circle { fill: none !important; }`
   ].join('\n')
