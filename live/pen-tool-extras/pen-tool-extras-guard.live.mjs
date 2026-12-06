@@ -265,14 +265,17 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
           const note = 'Pen Tool Extras: pen pages is off because SudokuPad changed.'
           const off = { title: note, label: note, disabled: 'true', grayed: true }
           assert.deepEqual(await settle(() => buttonLook(p, PAGE_BUTTON), off), off, 'the page button is grayed and says why')
-          // A page turn asks the pen tool to select the next page's pen; stock SudokuPad ignores that pen here, so the request itself is what is counted.
+          // A page turn asks the pen tool to select the next page's pen, and stock SudokuPad ignores that pen, so the request is what is counted.
           await read(() => {
-            window.penRequests = 0
             const select = ToolPen.tool.setSelectedColor
-            ToolPen.tool.setSelectedColor = function (...args) { window.penRequests++; return select.apply(this, args) }
+            document.documentElement.dataset.penRequests = '0'
+            ToolPen.tool.setSelectedColor = function (...args) {
+              document.documentElement.dataset.penRequests = String(Number(document.documentElement.dataset.penRequests) + 1)
+              return select.apply(this, args)
+            }
           })
           await pressMiddle(p, PAGE_BUTTON)
-          assert.equal(await read(() => window.penRequests), 0, 'a press on the grayed page button turns no page')
+          assert.equal(await read(() => document.documentElement.dataset.penRequests), '0', 'a press on the grayed page button asks for no pen')
         } else if (pageButtons) {
           await p.locator(PAGE_BUTTON).click()
           assert.equal(await settle(() => padValues(p), 'abcdefghi'), 'abcdefghi')
