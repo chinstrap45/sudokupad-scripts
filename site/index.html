@@ -21,14 +21,9 @@
 <link rel="stylesheet" href="style.css">
 <style>
   /* The 14px under the banner is the mockup's, where with the tilt only the two white rings meet. */
-  .banner { position: relative; z-index: 2; display: inline-block; max-width: 46rem; margin: .5rem 0 14px calc(var(--title-ring-width) - var(--warn-ring-width)); padding: .7rem 1.4rem .8rem; transform: rotate(-1deg); }
+  .banner { position: relative; z-index: 2; display: inline-block; max-width: 46rem; margin: .5rem 0 14px 0; padding: .7rem 1.4rem .8rem; transform: rotate(-1deg); }
   .banner h1 { margin: 0 0 .25rem; }
   .banner .lede { margin: 0; font-size: 1.05rem; }
-  .banner .needs { margin: .5rem 0 0; font-size: .95rem; }
-  .footnote-ref { color: inherit; font-weight: 700; padding: 0 .15rem; }
-  /* A sticker like the Discord one below it (blue, tilted the other way), so the small text never sits on the stripes. */
-  .footnote { max-width: 46rem; margin: calc(var(--ring-gap) + var(--card-ring-width)) 0 0 .5rem; padding: .5rem 1.1rem; background: #fff; border: 6px solid var(--blue); border-radius: 18px; box-shadow: 0 0 0 var(--warn-ring-width) #fff, 0 4px 10px rgba(0,0,0,.12); transform: rotate(-.75deg); font-size: .9rem; color: #555; }
-  .warning { position: relative; z-index: 1; margin: 0 0 calc(var(--ring-gap) + var(--warn-ring-width) + var(--card-ring-width)); padding-top: .9rem; }
   .rows { display: flex; flex-direction: column; gap: calc(var(--ring-gap) + 2 * var(--card-ring-width)); }
   .row:nth-of-type(6n+1) { --card: var(--blue); }
   .row:nth-of-type(6n+2) { --card: var(--pink); }
@@ -44,10 +39,8 @@
 <body>
   <header class="banner">
     <h1>ChinStrap's Puzzle Scripts</h1>
-    <p class="lede">Small userscripts for <a href="https://sudokupad.app">SudokuPad</a> and for other puzzle sites. Install <a href="https://www.tampermonkey.net/">Tampermonkey</a>, click a script's Install button, and Tampermonkey asks if you want it.<sup><a class="footnote-ref" id="install-note-ref" href="#install-note">*</a></sup></p>
-    <p class="needs"><strong>Desktop only.</strong> In Chrome, also turn on Tampermonkey's "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose Manage Extension and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of <code>chrome://extensions</code> instead.</p>
+    <p class="lede">Userscripts for <a href="https://sudokupad.app">SudokuPad</a>. Needs <a href="https://www.tampermonkey.net/">Tampermonkey</a>, on desktop. <a href="troubleshooting.html">Install not working?</a></p>
   </header>
-  <p class="warning">These scripts can break at any time, and there are no guarantees. They rely on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break them without notice. They aren't made or supported by SudokuPad.</p>
   <div class="rows">
   <h2 class="group">SudokuPad</h2>
   <section class="row">
@@ -105,7 +98,7 @@
     <div class="row-text">
       <h2>Pen Tool Extras</h2>
       <p>Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pen-tool-extras.user.js">Install<span class="visually-hidden"> Pen Tool Extras</span></a><a href="pen-tool-extras.html">Details &rarr;</a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pen-tool-extras.user.js">Install<span class="visually-hidden"> Pen Tool Extras</span></a><a href="pen-tool-extras.html">Details &rarr;</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row">
@@ -157,7 +150,7 @@
     <div class="row-text">
       <h2>Text Anywhere</h2>
       <p>Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/text-anywhere.user.js">Install<span class="visually-hidden"> Text Anywhere</span></a><a href="text-anywhere.html">Details &rarr;</a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/text-anywhere.user.js">Install<span class="visually-hidden"> Text Anywhere</span></a><a href="text-anywhere.html">Details &rarr;</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row">
@@ -196,7 +189,7 @@
     <div class="row-text">
       <h2>Color by Digit</h2>
       <p>Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js">Install<span class="visually-hidden"> Color by Digit</span></a><a href="color-by-digit.html">Details &rarr;</a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js">Install<span class="visually-hidden"> Color by Digit</span></a><a href="color-by-digit.html">Details &rarr;</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row">
@@ -206,7 +199,7 @@
     <div class="row-text">
       <h2>Dark Page</h2>
       <p>Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/dark-page.user.js">Install<span class="visually-hidden"> Dark Page</span></a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/dark-page.user.js">Install<span class="visually-hidden"> Dark Page</span></a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row">
@@ -216,7 +209,7 @@
     <div class="row-text">
       <h2>Auto Rules Resizer</h2>
       <p>Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand. Thanks to Nell Gwyn, whose SudokuPad-ResizeRules this grew from.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-rules-resizer.user.js">Install<span class="visually-hidden"> Auto Rules Resizer</span></a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-rules-resizer.user.js">Install<span class="visually-hidden"> Auto Rules Resizer</span></a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row">
@@ -232,7 +225,7 @@
         <li><strong>Mouse wheel changes mode</strong>: the wheel steps through the tool buttons.</li>
       </ul>
       <p>And more in its settings dialog.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/ui-tweaks.user.js">Install<span class="visually-hidden"> UI Tweaks</span></a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/ui-tweaks.user.js">Install<span class="visually-hidden"> UI Tweaks</span></a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row">
@@ -261,7 +254,7 @@
     <div class="row-text">
       <h2>Adjustable Grid Labels</h2>
       <p>Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js">Install<span class="visually-hidden"> Adjustable Grid Labels</span></a><a href="adjustable-grid-labels.html">Details &rarr;</a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js">Install<span class="visually-hidden"> Adjustable Grid Labels</span></a><a href="adjustable-grid-labels.html">Details &rarr;</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <h2 class="group">Other</h2>
@@ -272,7 +265,7 @@
     <div class="row-text">
       <h2>Logic Masters Puzzle Preview</h2>
       <p>Shows puzzle preview images inline on Logic Masters <a href="https://logic-masters.de/Raetselportal/">portal</a> pages, cached between visits. Each picture has its space from the start, so the list does not jump while pictures load, and a link with no picture to show keeps the space. It looks up every puzzle link, the ones near the screen first (not on the search overview page, which lists hundreds of puzzles at once), one request at a time with a pause after each, so it stays gentle on the server. The first version was written by juggler, who gave permission to publish this one.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js">Install<span class="visually-hidden"> Logic Masters Puzzle Preview</span></a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js">Install<span class="visually-hidden"> Logic Masters Puzzle Preview</span></a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row">
@@ -282,7 +275,7 @@
     <div class="row-text">
       <h2>Logic Masters List Tools</h2>
       <p>A corner button on every Logic Masters <a href="https://logic-masters.de/Raetselportal/">portal</a> page opens a menu of random buttons, which a second click, Escape or a click elsewhere closes. Each opens a random puzzle you have not solved from a search you saved, using the "Save as random button" link beside a search's permanent link; your observation list is there from the start. On a puzzle it opened, Next picks again and Ignore puts the puzzle on the site's Ignore list first. "Unobserve all solveds" takes every solved puzzle off your observation list, after asking, one request every two seconds.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-list-tools.user.js">Install<span class="visually-hidden"> Logic Masters List Tools</span></a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-list-tools.user.js">Install<span class="visually-hidden"> Logic Masters List Tools</span></a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   <section class="row" id="penpa-redirect">
@@ -292,11 +285,10 @@
     <div class="row-text">
       <h2>Penpa+ Redirect</h2>
       <p>Sends every Penpa+ link (<code>swaroopg92.github.io/penpa-edit/</code>) to ChinStrap's version at <code>chinstrap45.github.io/penpa-edit/</code>, keeping the link's query and # data, so shared puzzle links open there. A solve link opens on the new solve page. It runs on Penpa+, not SudokuPad.</p>
-      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/penpa-edit/master/userscript/penpa-redirect.user.js">Install<span class="visually-hidden"> Penpa+ Redirect</span></a><a href="https://github.com/chinstrap45/penpa-edit/blob/master/userscript/penpa-redirect.user.js">Source &rarr;</a></p>
+      <p class="actions"><a class="install" href="https://raw.githubusercontent.com/chinstrap45/penpa-edit/master/userscript/penpa-redirect.user.js">Install<span class="visually-hidden"> Penpa+ Redirect</span></a><a href="https://github.com/chinstrap45/penpa-edit/blob/master/userscript/penpa-redirect.user.js">Source &rarr;</a><a class="trouble" href="troubleshooting.html">Troubleshooting</a></p>
     </div>
   </section>
   </div>
-  <p class="footnote" id="install-note">* If Tampermonkey stops on its "Script installation" page instead, check that Tampermonkey is switched on in its toolbar menu; if it is, copy the Install link and paste it into Tampermonkey's dashboard → Utilities → Import from URL. Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Scripts at the bottom, and every dialog has Restore defaults. <a href="#install-note-ref" aria-label="Back to the intro">&#8617;</a></p>
   <p class="sticker">Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></p>
   <footer><a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a></footer>
   <script src="slides.js"></script>
