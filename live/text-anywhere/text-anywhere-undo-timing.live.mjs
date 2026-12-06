@@ -54,20 +54,20 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
     assert.equal(marks, 7)
     const counts = await p.evaluate(async (prefix) => {
       let saves = 0
-      const setItem = Storage.prototype.setItem
-      Storage.prototype.setItem = function (key, value) {
+      const setItem = window.Storage.prototype.setItem
+      window.Storage.prototype.setItem = function (key, value) {
         if (String(key).includes(prefix)) saves++
         return setItem.call(this, key, value)
       }
       let inserted = 0
       const layer = document.querySelector('#text-anywhere-layer')
-      const watch = new MutationObserver((records) => { for (const r of records) inserted += [...r.addedNodes].filter((n) => /** @type {Element} */ (n).classList?.contains('text-anywhere-text')).length })
+      const watch = new window.MutationObserver((records) => { for (const r of records) inserted += [...r.addedNodes].filter((n) => /** @type {Element} */ (n).classList?.contains('text-anywhere-text')).length })
       watch.observe(layer, { childList: true, subtree: true })
       // Six Undos with no frame between them: a held Undo key, or a replay playing.
-      for (let i = 0; i < 6; i++) Framework.app.undo()
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      for (let i = 0; i < 6; i++) /** @type {any} */ (Framework.app).undo()
+      await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
       watch.disconnect()
-      Storage.prototype.setItem = setItem
+      window.Storage.prototype.setItem = setItem
       return { saves, inserted }
     }, 'TextAnywhere_notes_')
     assert.equal(await markCount(), 1)
@@ -85,7 +85,7 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
     await nudge(1)
     const drawn = () => p.evaluate(() => new Promise((resolve) => {
       const written = []
-      const watch = new MutationObserver((records) => {
+      const watch = new window.MutationObserver((records) => {
         for (const r of records) {
           const target = /** @type {Element} */ (r.target)
           const text = r.type === 'childList' ? [...r.addedNodes].map((n) => n.textContent) : [target.textContent]
@@ -93,8 +93,8 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
         }
       })
       watch.observe(document.querySelector('#text-anywhere-layer'), { childList: true, subtree: true, attributes: true, characterData: true })
-      Framework.app.undo()
-      requestAnimationFrame(() => requestAnimationFrame(() => { watch.disconnect(); resolve([...new Set(written)]) }))
+      /** @type {any} */ (Framework.app).undo()
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => { watch.disconnect(); resolve([...new Set(written)]) }))
     }))
     const written = await drawn()
     assert.equal(written.includes('other'), false, `the other text was not redrawn: ${JSON.stringify(written)}`)
@@ -147,7 +147,7 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
       const start = performance.now()
       for (let i = 0; i < 200; i++) {
         Framework.app[action]()
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
         if (style() !== was) return performance.now() - start
       }
       return -1
@@ -161,7 +161,7 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
       const cells = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((c) => app.grid.getCell(1, c))
       const start = performance.now()
       for (let i = 0; i < acts; i++) app.act({ type: 'select', arg: [cells[i % cells.length]] })
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
       return performance.now() - start
     }, DRAG_ACTS)
     const reloadStart = Date.now()
