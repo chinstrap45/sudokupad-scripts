@@ -5383,6 +5383,7 @@
   function sendMark (before) {
     const change = diffItems(before, puzzleNotes)
     if (change.length === 0) return
+    loadedMarks = null
     marks.record(puzzleNotes, change)
     undoMarks.run(() => sendUndoMark(Framework.app, UNDO_MARK))
   }
@@ -5399,6 +5400,7 @@
     }
     // An edit with no mark of its own is part of the starting set, so what a gesture in progress held is no longer what its mark would change.
     gestureHold.drop()
+    loadedMarks = null
     if (textBox) textBox.before = puzzleNotes.slice()
     marks.retarget(puzzleNotes)
     savedNotes.saveChanges(marks.snapshot())
@@ -5432,29 +5434,41 @@
     inFrame('undoMarks', redraw, undoMarks)
   }
 
-  function followMarks ({ changed, save }) {
+  function followMarks ({ changed, save, rebuilt }) {
+    // SudokuPad's saved progress can arrive after the puzzle loaded, so the stack read at the load was not final.
+    if (rebuilt && loadedMarks) reconcileMarks(loadedMarks)
     if (save) savedNotes.saveChanges(marks.snapshot())
     if (changed) showMarkedNotes()
+  }
+
+  // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
+  let loadedMarks = null
+
+  // Shows the record's notes for the stack as it is now. A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the saved notes already
+  // hold it: they are then an edit with no mark, what is shown, and the starting set is what they were before the marks still on the stack, so no mark's change is applied twice.
+  function reconcileMarks ({ saved, record }) {
+    marks.load(record)
+    marks.rebuild(Framework.app.puzzle.undoStack)
+    if (JSON.stringify(marks.shown()) !== JSON.stringify(saved)) {
+      marks.retarget(saved)
+      savedNotes.saveChanges(marks.snapshot())
+    }
   }
 
   // The puzzle's saved notes are the starting set unless it has a saved record of its own: notes saved before undo marks existed show with no mark on the stack.
   function loadMarks () {
     if (!marking()) return
     undoMarks.run(() => {
+      const saved = puzzleNotes
       const record = savedNotes.loadChanges()
-      marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: puzzleNotes })
+      marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved })
       // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes.
-      if (record && !marks.accounts(puzzleNotes)) {
-        marks.load({ start: puzzleNotes })
+      if (record && !marks.accounts(saved)) {
+        marks.load({ start: saved })
         savedNotes.saveChanges(marks.snapshot())
       }
-      marks.rebuild(Framework.app.puzzle.undoStack)
-      // A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the notes already hold it. The saved notes are then an edit with no mark:
-      // they are what is shown, and the starting set is what they were before the marks still on the stack, so no mark's change is applied twice.
-      if (JSON.stringify(marks.shown()) !== JSON.stringify(puzzleNotes)) {
-        marks.retarget(puzzleNotes)
-        savedNotes.saveChanges(marks.snapshot())
-      }
+      loadedMarks = { saved, record: marks.snapshot() }
+      reconcileMarks(loadedMarks)
       puzzleNotes = marks.shown().slice()
     })
   }
@@ -6326,6 +6340,7 @@
     clearNotes()
     writeNotes()
     // Restart empties SudokuPad's stack, so no mark is left and the starting set is empty too.
+    loadedMarks = null
     if (marking()) {
       marks.load()
       savedNotes.saveChanges(marks.snapshot())
