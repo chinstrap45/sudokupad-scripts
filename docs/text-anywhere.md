@@ -99,7 +99,8 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   feature. No setting turns it off, unlike Pen Tool Extras' Right click erase box: that box hands the right button back to
   SudokuPad's own right click on the pen, and Text Anywhere's tool is the script's own, with no SudokuPad right click to hand back.
 - **Clear all** (the trash button) erases every note, after asking, while nothing is selected; while texts are selected it deletes
-  only them, without asking, as the Delete and Backspace keys do.
+  only them, without asking, as the Delete and Backspace keys do. The question says Undo brings the notes back, or, with note undo off
+  ("Off because SudokuPad changed"), that it cannot be undone.
 - **Deleting is undoable**: every delete of finished notes (an erase, the trash button on a selection, Delete or Backspace, and Clear all) is
   one undo mark, so SudokuPad's Undo, Redo, Ctrl+Z and Ctrl+Y bring the notes back as they were (text, place, size, color, look and order)
   and remove them again, with no bar and no countdown. A reload keeps those steps
@@ -216,23 +217,26 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   puzzle you keep returning to is not pushed out by 50 others; a puzzle with no notes is not listed. They are not in the replay,
   and Restart and Clear all empty them.
 - Restart empties SudokuPad's undo stack, so no undo mark is left, and it empties the starting set too: the notes show none. The Undo
-  after Restart brings back the stack from before it, undo marks included, and the notes come back with it, rebuilt from the changes the marks
-  carry; Undo and Redo then step through them as before. Notes that no undo mark carried (saved while a text was still open at a reload, or
-  before undo marks existed) are the starting set, so Restart clears them for good. Text Anywhere keeps no second copy for Restart; a
+  after Restart brings back the stack from before it, undo marks included, and the starting set from before it, so every note comes back
+  as it was shown, marked or not (notes saved before undo marks existed, or while a text was still open at a reload, too); Undo and Redo
+  then step through them as before. The starting set from before is held in memory only, as SudokuPad holds its board from before the
+  Restart; the saved `TextAnywhere_changes_*` record keeps one starting set, and Text Anywhere keeps no second copy of the notes. A
   `TextAnywhere_restarted_*` key an earlier version left is removed when its puzzle loads. A reload after Restart, or a note changed
   after it, ends what the Undo can bring back.
 - **Undo.** Each finished change to the notes is one undo step: a move, a resize or a reset size, a typing session (the text box closing, not each save
   while typing), a size or opacity slider let go, a held size key or arrow nudge let go, a color or background change, a checkbox tick, a delete, an erase drag and Clear all.
   When the gesture ends, Text Anywhere sends one **undo mark** (an invisible pen
   stroke, pen value `ß` on r1c1, in a group of its own), and SudokuPad's Undo, Redo, Ctrl+Z and Ctrl+Y take the gesture back and bring it
-  back in order with the digits. Showing or hiding the notes sends none. With a text open, the Undo button closes the box and takes that typing session back, while Ctrl+Z
-  and Ctrl+Y inside the box stay the box's own typing history, one character at a time. Text Anywhere wraps no Undo, so no Text Anywhere bug can change a digit; after each action it shows
+  back in order with the digits. Showing or hiding the notes sends none. With a text open, the Undo button closes the box and takes that typing session back, as do
+  Ctrl+Z and Ctrl+Y pressed with the focus off the box (on a slider), while Ctrl+Z and Ctrl+Y inside the box stay the box's own typing history, one character at a time. An
+  Undo that reaches SudokuPad some other way with a text open closes the box with its text kept, as one more undo step on top. Text Anywhere wraps no Undo, so no Text Anywhere bug can change a digit; after each action it shows
   the starting set of notes with the changes of the undo marks still on the stack applied in order. A reload keeps the notes and their
   undo steps, and notes saved before undo marks existed show as the starting set. A change made on a puzzle not yet started counts as a
   move, so the puzzle no longer opens on Start Puzzle, and a shared replay carries the marks as invisible strokes, with no notes. A reload
   soon after a gesture, before SudokuPad has saved its mark, keeps the saved notes. When
   SudokuPad lacks what undo marks need, "Off because SudokuPad changed" names note undo in the settings dialog and changes save with no
-  undo step (`docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`).
+  undo step (`docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`). A `TextAnywhere_changes_*` record that cannot be
+  read is set aside, as unreadable notes are, and the solver is told: the notes still show, but Undo no longer brings back the changes made before.
 - A stored entry of kind `stroke` or `shape`, from before 0.17.0, and a stored note that fails its check (read against the stored
   format, not the slider ranges) are never drawn, and a save, Clear all and Restart leave them as they are; the solver is told
   once a puzzle at load that notes were set aside.

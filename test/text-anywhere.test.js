@@ -11,7 +11,7 @@ const { parseColor, contrastRatio, toOklab } = loadLib(['color-math', 'oklab'], 
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, saveChangesTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY } = require('../text-anywhere.user.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, saveChangesTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 /** @typedef {Parameters<typeof steppedNote>[0]} TextNote */
 
@@ -158,17 +158,21 @@ test('saving a record of no changes removes the puzzle\'s changes', () => {
   assert.equal(saved[CHANGES_PREFIX + 'p1'], undefined)
 })
 
-test('note session: the changes saved for a puzzle load back for it, and one that cannot be read is set aside and reads as none', () => {
+test('note session: the changes saved for a puzzle load back for it, and one that cannot be read is set aside, reads as none and is told', () => {
   const { session, saved, reports } = sessionOver({ [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: { v: 0, data: [sum] } })
   session.load('p1')
   assert.equal(session.loadChanges(), null)
   session.saveChanges(record)
   assert.deepEqual(saved[CHANGES_PREFIX + 'p1'], { v: 0, data: record })
   assert.deepEqual(session.loadChanges(), record)
-  saved[CHANGES_PREFIX + 'p1'] = { v: 0, data: { start: 'x', changes: [] } }
-  quietly(() => assert.equal(session.loadChanges(), null))
-  assert.equal(saved[CHANGES_PREFIX + 'p1_unreadable'] !== undefined || saved[CHANGES_PREFIX + 'p1'] === undefined, true)
   assert.deepEqual(reports, [])
+  const unreadable = { v: 0, data: { start: 'x', changes: [] } }
+  saved[CHANGES_PREFIX + 'p1'] = unreadable
+  quietly(() => assert.equal(session.loadChanges(), null))
+  assert.deepEqual(saved[CHANGES_PREFIX + 'p1_unreadable'], unreadable, 'the record is copied aside as it was')
+  assert.equal(reports.length, 1)
+  assert.match(reports[0][0], /note history cannot be read/)
+  assert.equal(reports[0][1], 'unreadable changes p1')
 })
 
 function sessionOver (saved = {}, overrides = {}) {
@@ -2089,10 +2093,15 @@ test('a size taken from a note on this grid is saved for the next note in 9x9 un
   assert.equal(textSizeFor(newNoteWidth(nextNoteWidth(stepped, 4), REFERENCE_GRID)) >= textSizeFor(DEFAULT_WIDTH), true)
 })
 
-test('Clear all asks nothing with no notes, speaks of the one note with one, and counts them with more', () => {
-  assert.equal(clearAsk(0), null)
-  assert.deepEqual(clearAsk(1), { question: 'Delete the note? Undo brings it back.', button: 'Delete' })
-  assert.deepEqual(clearAsk(2), { question: 'Delete all 2 notes? Undo brings them back.', button: 'Delete all' })
+test('Clear all asks nothing with no notes, speaks of the one note with one, and counts them with more, and with note undo on says Undo brings them back', () => {
+  assert.equal(clearAsk(0, true), null)
+  assert.deepEqual(clearAsk(1, true), { question: 'Delete the note? Undo brings it back.', button: 'Delete' })
+  assert.deepEqual(clearAsk(2, true), { question: 'Delete all 2 notes? Undo brings them back.', button: 'Delete all' })
+})
+
+test('Clear all with note undo off says it cannot be undone: no undo mark brings the notes back', () => {
+  assert.deepEqual(clearAsk(1, false), { question: 'Delete the note? This cannot be undone.', button: 'Delete' })
+  assert.deepEqual(clearAsk(2, false), { question: 'Delete all 2 notes? This cannot be undone.', button: 'Delete all' })
 })
 
 // noteStyle, flagStyle and pieceKinds: note geometry and markdown grouping, with no page.
@@ -2204,4 +2213,30 @@ test('a note hold keeps the notes before a gesture\'s first change until its end
   hold.start(first)
   first.push({ text: 'c' })
   assert.deepEqual(hold.end(), [{ text: 'a' }], 'a copy, not the list the gesture goes on changing')
+})
+
+// Each gesture's notes before (what `noteHold` kept, or the open box's) and after are one change, the one its undo mark carries; taking it back gives the notes before.
+test('one change per gesture: a held size key, a typing session and a delete each come to one change, which taken back gives the notes before', () => {
+  const [a, b] = [textNote([10, 10], 'a', 2, 20), textNote([40, 40], 'b', 2, 20)]
+  const oneChange = (before, after) => {
+    const change = diffItems(before, after)
+    assert.deepEqual(unapplyChange(after, change), before)
+    return change
+  }
+  // A held size key: many steps, each saved as it goes, and one change at its release.
+  const hold = noteHold()
+  let notes = /** @type {any[]} */ ([a, b])
+  for (let i = 0; i < 5; i++) {
+    hold.start(notes)
+    notes = [steppedNote(notes[0], 1), notes[1]]
+  }
+  const held = oneChange(hold.end(), notes)
+  assert.equal(held.length, 1, 'five steps of one note are one splice')
+  assert.equal(held[0].at, 0)
+  // A typing session: the box's notes before, and the note it leaves.
+  const typed = oneChange([a, b], notesAfterClose([a, b], -1, textNote([70, 70], '', 2, 20), 'typed').notes)
+  assert.deepEqual(typed.map(({ at, removed }) => [at, removed.length]), [[2, 0]])
+  // A delete: the note emptied and closed.
+  const deleted = oneChange([a, b], notesAfterClose([a, b], 0, a, '').notes)
+  assert.deepEqual(deleted.map(({ at, removed, added }) => [at, removed.length, added.length]), [[0, 1, 0]])
 })

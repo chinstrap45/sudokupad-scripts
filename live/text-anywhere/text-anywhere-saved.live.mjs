@@ -6,8 +6,9 @@ import { addPage, useBrowser } from '../session.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { finishNote, gridPoint, mouseDrag, restart, selectCell, typeText } from '../board.mjs'
 import { collectWarnings } from '../page.mjs'
+import { flushSave } from '../all-scripts.mjs'
 
-const { DIALOG, DIGIT_BUTTON, NOTES_PREFIX, INDEX_KEY, NOT_NOTES, RESTARTED_PREFIX, TEXTS } = textAnywhere
+const { CHANGES_PREFIX, DIALOG, DIGIT_BUTTON, NOTES_PREFIX, INDEX_KEY, NOT_NOTES, RESTARTED_PREFIX, TEXTS, undoMarkCount } = textAnywhere
 
 // What an earlier version saved, planted as it wrote it.
 const OLD_STROKE = { kind: 'stroke', color: 2, width: 6, opacity: 100, points: [[100, 100], [300, 200], [500, 100]] }
@@ -49,7 +50,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.equal(await kept(), null, 'Restart keeps no copy of the notes')
     await reload()
   }
-  // text-anywhere restores kept notes only on an Undo taken while SudokuPad's undo stack is empty, which is the Undo of the Restart itself. A click right after a reload can be dead,
+  // After a reload SudokuPad no longer holds the board from before a Restart, so an Undo on the emptied stack loads nothing and no note can come back. A click right after a reload can be dead,
   // and a digit entered before the Restart does not survive the reload to witness the Undo, so the puzzle's own `act` event is: Undo clicks until it has reported an undo, and only then is "nothing came back" read.
   const undoTakesRestart = async () => {
     await read(() => {
@@ -79,7 +80,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await typeText(p, [2.5, 2.5], '15')
     assert.deepEqual(await texts(), ['15'])
     assert.notEqual(await read(() => Framework.app.getReplay()), replay, 'the replay holds the mark')
-    assert.equal(await read(() => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith('pe:ß')).length), 1, 'one undo mark')
+    assert.equal(await undoMarkCount(p), 1, 'one undo mark')
     assert.equal(await read(() => JSON.stringify(Framework.app.puzzle.cells.map((c) => [c.value ?? null, c.pencilmarks, c.colours]))), cells, 'no cell changed')
   })
 
@@ -239,6 +240,58 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.deepEqual(await settle(texts, []), [])
     await undo()
     assert.deepEqual(await settle(texts, ['15']), ['15'])
+  })
+
+  it('notes saved before undo marks, one moved since, all come back with the Undo after Restart, the move included, and Undo then takes the move back', async () => {
+    await textAnywhere.forgetNotes(p)
+    await restart(p)
+    const older = { ...NOTE, text: '30', at: [416, 416] }
+    await textAnywhere.plantNotes(p, [NOTE, older])
+    await reload()
+    assert.deepEqual(await settle(texts, ['15', '30']), ['15', '30'])
+    await pickTextAnywhere()
+    await p.mouse.click(...await gridPoint(p, [2.5, 2.5]))
+    await p.keyboard.press('ArrowRight')
+    assert.equal(await settle(() => undoMarkCount(p), 1), 1, 'the nudge is one undo mark')
+    const moved = await saved()
+    assert.equal(moved[0].at[0] > NOTE.at[0], true, `the note moved: ${JSON.stringify(moved[0].at)}`)
+    await restart(p)
+    assert.deepEqual(await settle(texts, []), [])
+    await undo()
+    assert.deepEqual(await settle(saved, moved), moved, 'every note is back, the moved one where it was moved to')
+    assert.deepEqual(await texts(), ['15', '30'])
+    // The next Undos take back the Restart's clears, then the move.
+    for (let i = 0; i < 4 && JSON.stringify(await saved()) !== JSON.stringify([NOTE, older]); i++) {
+      await undo()
+      await textAnywhere.frames(p)
+    }
+    assert.deepEqual(await settle(saved, [NOTE, older]), [NOTE, older], 'Undo took the move back')
+  })
+
+  // An older Text Anywhere reads and writes the notes key only, so after a downgrade and an edit the changes record describes notes that are not the ones saved.
+  it('saved notes the changes record does not describe start afresh: the record goes, and Undo and Redo of its marks change no note', async () => {
+    await textAnywhere.forgetNotes(p)
+    await restart(p)
+    await reload()
+    await pickTextAnywhere()
+    await typeText(p, [2.5, 2.5], '15')
+    await typeText(p, [5.5, 4.5], '20')
+    assert.equal(await settle(() => undoMarkCount(p), 2), 2)
+    await flushSave(p)
+    const changesKey = CHANGES_PREFIX + await puzzleKey()
+    assert.notEqual(await read((k) => Framework.getData(k), changesKey), null, 'the record is saved')
+    await textAnywhere.plantNotes(p, [{ ...NOTE, text: 'older' }])
+    await reload()
+    assert.deepEqual(await settle(texts, ['older']), ['older'])
+    assert.equal(await settle(() => undoMarkCount(p), 2), 2, 'the marks are still on the stack')
+    assert.equal(await read((k) => Framework.getData(k), changesKey), null, 'the record that does not describe the notes is gone')
+    await undo()
+    await undo()
+    await textAnywhere.frames(p)
+    assert.deepEqual(await texts(), ['older'], 'Undo of the old marks takes nothing back')
+    await p.click('#control-redo')
+    await textAnywhere.frames(p)
+    assert.deepEqual(await texts(), ['older'], 'Redo of an old mark adds none of its notes')
   })
 
   it('a puzzle saved with a stroke, a shape and a note shows only the note: nothing but the note is in the layer', async () => {

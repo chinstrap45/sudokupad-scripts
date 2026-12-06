@@ -1,4 +1,4 @@
-// #1577: note Undo stays fast. Many `act` events in one frame cost one rebuild and one redraw, an Undo of a move redraws that one text, a new mark drops the changes Redo held,
+// #1577: note Undo stays fast. Many `act` events in one frame cost one save and one redraw, many loads of the stack in one frame one rebuild, an Undo of a move redraws that one text, a new mark drops the changes Redo held,
 // and a stack of 2,000 entries with 200 undo marks times Undo, Redo, a selection drag and a reload (live/README.md § Time budgets).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -21,7 +21,7 @@ const browser = useBrowser()
 describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => {
   let context, p, errors
 
-  const markCount = () => p.evaluate(() => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith('pe:ß')).length)
+  const markCount = () => textAnywhere.undoMarkCount(p)
   const changesKey = async () => `${textAnywhere.CHANGES_PREFIX}${await textAnywhere.puzzleKey(p)}`
   const savedChanges = async () => p.evaluate((key) => Framework.getData(key), await changesKey())
   const selectNote = async (at = TEXT_AT) => { await p.mouse.click(...await gridPoint(p, at)) }
@@ -31,11 +31,12 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
     await restart(p)
     await textAnywhere.reloadOnTextAnywhere(p)
   }
-  // Presses a nudge `times`, one undo mark each, on the note selected: right then left, so the note stays near where it was.
+  // Presses a nudge `times`, one undo mark each, on the note selected: right then left, so the note stays near where it was. Returns once every mark is on the stack.
   let nudged = 0
   const nudge = async (times) => {
+    const want = await markCount() + times
     for (let i = 0; i < times; i++) await p.keyboard.press(nudged++ % 2 ? 'ArrowLeft' : 'ArrowRight')
-    await p.waitForTimeout(700)
+    assert.equal(await settle(markCount, want), want, `${times} nudges are ${times} undo marks`)
   }
 
   before(async () => {
@@ -44,7 +45,7 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
   })
   after(async () => { await context.close() })
 
-  it('many acts in one frame are one rebuild (one save of the notes) and one redraw', async () => {
+  it('many acts in one frame are one save of the notes and one redraw', async () => {
     await fresh()
     await textAnywhere.pickTextAnywhere(p)
     await typeText(p, TEXT_AT, 'one')
@@ -73,6 +74,45 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
     assert.equal(await markCount(), 1)
     assert.equal(counts.saves, 1, 'one save of the notes for six Undos in a frame')
     assert.equal(counts.inserted, 1, 'one text drawn: the one that changed')
+    assert.deepEqual(errors, [])
+  })
+
+  // A rebuild reads every entry of the stack, and an act reads only the entries it added, so the entries read count the rebuilds.
+  it('many loads of the stack in one frame, with acts among them, are one rebuild', async () => {
+    await fresh()
+    await textAnywhere.pickTextAnywhere(p)
+    await typeText(p, TEXT_AT, 'one')
+    await selectNote()
+    await nudge(3)
+    await p.evaluate(() => {
+      const app = Framework.app
+      for (let i = 0; i < 300; i++) app.act({ type: 'select', arg: [app.grid.getCell(0, i % 2)] })
+      app.act({ type: 'deselect' })
+    })
+    await textAnywhere.frames(p)
+    const { reads, length } = await p.evaluate(async () => {
+      const puzzle = Framework.app.puzzle
+      const stack = puzzle.undoStack
+      let reads = 0
+      puzzle.undoStack = new Proxy(stack, {
+        get (target, key, receiver) {
+          if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+          return Reflect.get(target, key, receiver)
+        }
+      })
+      // Six loads, each with a selection after it, and no frame between them: a replay playing, or SudokuPad loading progress again and again.
+      for (let i = 0; i < 6; i++) {
+        puzzle.trigger('progressloaded')
+        Framework.app.act({ type: 'select', arg: [Framework.app.grid.getCell(1, i)] })
+      }
+      await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
+      puzzle.undoStack = stack
+      return { reads, length: stack.length }
+    })
+    assert.equal(length > 300, true)
+    assert.equal(reads >= length, true, `the stack was read whole once: ${reads} entries read of ${length}`)
+    assert.equal(reads < 2 * length, true, `the stack was read whole once, not more: ${reads} entries read of ${length}`)
+    assert.deepEqual(await textAnywhere.texts(p), ['one'])
     assert.deepEqual(errors, [])
   })
 
