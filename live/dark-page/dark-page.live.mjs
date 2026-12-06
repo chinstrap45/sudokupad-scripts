@@ -553,9 +553,9 @@ describe('the page color dialog', { concurrency: false }, () => {
   it('Custom… opens the color picker and leaves the settings on', async () => {
     await openDialog()
     try {
-      await p.evaluate((sel) => { window.__picker = 0; document.querySelector(sel).showPicker = () => { window.__picker++ } }, PICKER)
+      await p.evaluate((sel) => { const input = /** @type {HTMLInputElement} */ (document.querySelector(sel)); input.dataset.picker = '0'; input.showPicker = () => { input.dataset.picker = String(Number(input.dataset.picker) + 1) } }, PICKER)
       await p.locator('.dialog .dark-page-custom').click()
-      assert.equal(await p.evaluate(() => window.__picker), 1)
+      assert.equal(await p.locator(PICKER).getAttribute('data-picker'), '1')
       assert.equal(await p.locator('.dialog .dark-page-swatch').count(), 6, 'the dialog is still open')
     } finally {
       await dialogButton('Cancel').click()
