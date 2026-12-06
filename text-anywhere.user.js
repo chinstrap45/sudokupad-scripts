@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.146
+// @version      0.46.147
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.146'
+  const VERSION = '0.46.147'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -916,6 +916,17 @@
     (before !== null && (note.color !== before.color || note.size !== before.size || noteOpacityPercent(note) !== noteOpacityPercent(before) || Boolean(note.bg) !== Boolean(before.bg) || String(note.box) !== String(before.box)))
 
   // `index` is -1 for a note never saved. The index returned is -1 when the closing note left nothing.
+
+  // The notes before a gesture whose changes are saved as they go and sent as one undo mark when it ends: a slider drag, a held key, a typing session.
+  // `start` keeps the first notes it is given until `end` hands them back; `drop` forgets them, for an edit that sent no mark of its own.
+  function noteHold () {
+    let held = null
+    return {
+      start (notes) { held ??= notes.slice() },
+      end () { const before = held; held = null; return before },
+      drop () { held = null }
+    }
+  }
   /**
    * @param {TextNote[]} notes
    * @param {number} index
@@ -4018,7 +4029,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, saveChangesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, heldDelete, restoreDeleted, deletedMessage, barSpot, DELETED_BAR_MS, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
+    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, saveChangesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, heldDelete, restoreDeleted, deletedMessage, barSpot, DELETED_BAR_MS, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
   }
   if (typeof document === 'undefined') return
 
@@ -4516,11 +4527,11 @@
   }
 
   // An explicit change reaches the notes `lookTarget` names and is also the next note's setting (`setNext`); selecting or opening a note sets nothing.
-  function applyLook (change, setNext) {
+  function applyLook (change, setNext, continuing) {
     setNext()
     const target = lookTarget(textBox, selected)
     if (target === 'open') changeOpen(change)
-    else if (target === 'selected') changeSelected(change)
+    else if (target === 'selected') changeSelected(change, continuing)
     else showPanelValues()
   }
 
@@ -4764,14 +4775,14 @@
   function slideLook (input) {
     const { name, read, change } = SLIDER_LOOKS[input.id]
     const value = read(Number(input.value))
-    applyLook(change(value), () => setNextLook(name, value))
+    applyLook(change(value), () => setNextLook(name, value), true)
   }
 
   function stepSize (direction, steps = 1) {
     for (let i = 0; i < steps; i++) {
       // The next note takes the first note's new size, as the panel shows it.
       const next = sizeStep(panelValues().width, direction)
-      applyLook((note) => steppedNote(note, direction), () => setNextLook('width', readWidth(next)))
+      applyLook((note) => steppedNote(note, direction), () => setNextLook('width', readWidth(next)), true)
     }
     showPanelValues()
   }
@@ -4817,7 +4828,10 @@
     sliders.className = SLIDERS_CLASS
     sliders.append(sliderRows, hideAll)
     // Arrow keys on a slider end in a change.
-    sliders.addEventListener('change', textTool.bind(returnFocusToNote))
+    sliders.addEventListener('change', textTool.bind(() => {
+      releaseHeld()
+      returnFocusToNote()
+    }))
     sliders.addEventListener('input', textTool.bind((event) => slideLook(event.target)))
     panelParts = [tray, clear, backgroundButton, ...(settingsUi.off ? [] : [settings]), sliders]
     keypad().append(...panelParts)
@@ -5224,10 +5238,13 @@
     resizing = null
     holdCursor(null)
     if (cancelled || textBox || String(puzzleNotes[index]?.box) === String(note.box)) return
+    // The note as it was at the press is the notes before the resize; the drag's moves changed only it.
+    const before = puzzleNotes.slice()
+    before[index] = note
     keepDrawnPoints([index], boardMap())
     renderNotes()
     snapToPixels([index])
-    saveNotes()
+    saveNotes(before)
   }
 
   function resetSize () {
@@ -5235,10 +5252,11 @@
     if (index === null) return
     const note = readNote(index)
     if (!textBox && !note.box) return
+    const before = puzzleNotes.slice()
     writeNote(index, autoSized(note))
     if (!textBox) {
       snapToPixels([index])
-      saveNotes()
+      saveNotes(before)
     }
   }
 
@@ -5365,6 +5383,7 @@
   function sendMark (before) {
     const change = diffItems(before, puzzleNotes)
     if (change.length === 0) return
+    loadedMarks = null
     marks.record(puzzleNotes, change)
     undoMarks.run(() => sendUndoMark(Framework.app, UNDO_MARK))
   }
@@ -5379,12 +5398,32 @@
       sendMark(before)
       return
     }
+    // An edit with no mark of its own is part of the starting set, so what a gesture in progress held is no longer what its mark would change.
+    gestureHold.drop()
+    loadedMarks = null
+    if (textBox) textBox.before = puzzleNotes.slice()
     marks.retarget(puzzleNotes)
     savedNotes.saveChanges(marks.snapshot())
   }
 
+  // The notes before the slider drag, held key or nudge in progress; its release sends one mark for all of its saves.
+  const gestureHold = noteHold()
+
+  // A change a gesture is still making is saved as it goes, with no mark.
+  function saveHeld () {
+    savedNotes.dropRestarted()
+    writeNotes()
+  }
+
+  // The gesture ended: one undo mark for everything it changed since `gestureHold.start`.
+  function releaseHeld () {
+    const before = gestureHold.end()
+    if (before) saveNotes(before)
+  }
+
   // An Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe: they are shown, and saved as the notes now.
   function showMarkedNotes () {
+    gestureHold.drop()
     endGesture()
     if (textBox) closeTextBox()
     const chosen = selectedNotes()
@@ -5395,30 +5434,51 @@
     inFrame('undoMarks', redraw, undoMarks)
   }
 
-  function followMarks ({ changed, save }) {
+  function followMarks ({ changed, save, rebuilt }) {
+    // SudokuPad's saved progress can arrive after the puzzle loaded, so the stack read at the load was not final.
+    if (rebuilt && loadedMarks) reconcileMarks(loadedMarks)
     if (save) savedNotes.saveChanges(marks.snapshot())
     if (changed) showMarkedNotes()
+  }
+
+  // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
+  let loadedMarks = null
+
+  // Shows the record's notes for the stack as it is now. A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the saved notes already
+  // hold it: they are then an edit with no mark, what is shown, and the starting set is what they were before the marks still on the stack, so no mark's change is applied twice.
+  function reconcileMarks ({ saved, record }) {
+    marks.load(record)
+    marks.rebuild(Framework.app.puzzle.undoStack)
+    if (JSON.stringify(marks.shown()) !== JSON.stringify(saved)) {
+      marks.retarget(saved)
+      savedNotes.saveChanges(marks.snapshot())
+    }
   }
 
   // The puzzle's saved notes are the starting set unless it has a saved record of its own: notes saved before undo marks existed show with no mark on the stack.
   function loadMarks () {
     if (!marking()) return
     undoMarks.run(() => {
+      const saved = puzzleNotes
       const record = savedNotes.loadChanges()
-      marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: puzzleNotes })
+      marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved })
       // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes.
-      if (record && !marks.accounts(puzzleNotes)) {
-        marks.load({ start: puzzleNotes })
+      if (record && !marks.accounts(saved)) {
+        marks.load({ start: saved })
         savedNotes.saveChanges(marks.snapshot())
       }
-      marks.rebuild(Framework.app.puzzle.undoStack)
+      loadedMarks = { saved, record: marks.snapshot() }
+      reconcileMarks(loadedMarks)
       puzzleNotes = marks.shown().slice()
     })
   }
 
-  function changeSelected (change) {
+  // A change that goes on (a slider's input events, a held size key) is saved as it goes and sends its one mark at its release; any other is one mark now.
+  function changeSelected (change, continuing) {
+    gestureHold.start(puzzleNotes)
     for (const i of selected) puzzleNotes[i] = change(puzzleNotes[i])
-    saveNotes()
+    if (continuing) saveHeld()
+    else releaseHeld()
     redraw()
   }
 
@@ -5450,8 +5510,9 @@
     // A resize in progress is put back first, so Undo returns the note as it was at the press.
     if (resizing && !resizing.cancelled) cancelResize()
     const gone = selected
+    const before = puzzleNotes.slice()
     deleteNotes((_, i) => !gone.includes(i))
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
@@ -5546,9 +5607,10 @@
     dropDeleted()
     setNotesHidden(false)
     const chosen = selectedNotes()
+    const before = puzzleNotes.slice()
     puzzleNotes = restoreDeleted(puzzleNotes, held, noteKey)
     selected = chosen.map((note) => puzzleNotes.indexOf(note))
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
@@ -5637,7 +5699,8 @@
       clearTimeout(openNoteSaveTimer)
       openNoteSaveTimer = setTimeout(textTool.bind(saveOpenNote), OPEN_NOTE_SAVE_MS)
     }))
-    textBox = { index, note, element }
+    // `before` is the notes the session's one undo mark changes.
+    textBox = { index, note, element, before: puzzleNotes.slice() }
     notesLayer().append(element)
     redraw()
     element.focus()
@@ -5746,7 +5809,7 @@
     renderNotes()
     if (changed && resized && text !== '') snapToPixels([index])
     // A save made while typing is written over, even when the note ended as it began; that is no edit, so it leaves what Undo can bring back after a Restart.
-    if (changed) saveNotes()
+    if (changed) saveNotes(open.before)
     else if (saved) writeNotes()
     showPanelValues()
     if (back && Framework.app.tool === TOOL_NAME) Framework.app.changeTool(back)
@@ -5885,8 +5948,9 @@
   function tickCheck (element, box) {
     const index = indexOfNote(element)
     if (index === -1) return
+    const before = puzzleNotes.slice()
     puzzleNotes[index] = { ...puzzleNotes[index], text: toggledCheck(puzzleNotes[index].text, Number(box.dataset.line)) }
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
@@ -5939,6 +6003,7 @@
   function endGesture (kept = false) {
     stopHold()
     sizeHold.stop()
+    releaseHeld()
     flushFrame()
     erasing = null
     if (!kept) pressHeld = false
@@ -6115,6 +6180,7 @@
     const map = boardMap()
     const moved = movedBy(selected.map((index) => ({ index, note: puzzleNotes[index] })), direction.map((v) => v * step), map)
     if (!moved.every(({ middle }) => reachable(middle))) return
+    gestureHold.start(puzzleNotes)
     place(moved, map)
     keepDrawnPoints(selected, map)
     nudged = true
@@ -6143,7 +6209,7 @@
   function saveNudge () {
     if (!nudged) return
     nudged = false
-    saveNotes()
+    releaseHeld()
   }
 
   // A move or a resize holds its notes as they were at the press, so a nudge still running ends there.
@@ -6194,6 +6260,7 @@
 
   function releaseKey (event) {
     sizeHold.release(event.code)
+    releaseHeld()
     heldArrows.delete(event.key)
     if (heldArrows.size > 0) return
     endNudge()
@@ -6219,8 +6286,9 @@
   function endErase () {
     const { touched } = erasing
     erasing = null
+    const before = puzzleNotes.slice()
     if (!deleteNotes((note) => !touched.has(note))) return
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
@@ -6228,6 +6296,7 @@
   function cancelInput () {
     stopHold()
     nudged = false
+    gestureHold.drop()
     if (drag?.move) clearMove(drag)
     if (drag) clearDrag(drag)
     drag = null
@@ -6259,8 +6328,9 @@
   }
 
   function clearAll () {
+    const before = puzzleNotes.slice()
     clearNotes()
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
@@ -6270,6 +6340,7 @@
     clearNotes()
     writeNotes()
     // Restart empties SudokuPad's stack, so no mark is left and the starting set is empty too.
+    loadedMarks = null
     if (marking()) {
       marks.load()
       savedNotes.saveChanges(marks.snapshot())
@@ -6531,6 +6602,7 @@
       document.addEventListener('visibilitychange', textTool.bind(() => {
         if (document.visibilityState !== 'hidden') return
         sizeHold.stop()
+        releaseHeld()
         saveOpenNote()
       }))
     })
