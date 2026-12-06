@@ -7,7 +7,6 @@
   --accent: #5f519e; --on-accent: #fff;
   --blue: #a9d4f5; --pink: #f9b7c6; --yellow: #fcd598; --mint: #b1e6c6; --lavender: #c9b8f2; --peach: #fcbf98;
   --blue-fill: #eaf4fd; --pink-fill: #fdeaef; --yellow-fill: #fff8eb; --mint-fill: #eefaf2; --lavender-fill: #f5f1fe; --peach-fill: #fff3ea;
-  --warn-edge: var(--yellow); --warn-bg: var(--yellow-fill); --warn-text: #6b512f;
   --accent-strong: #3f3577;
   --frame-bg: #fdfdf7; --frame-edge: #e9e4f7;
   /* A sticker is a pastel border inside a white ring; one gap between stickers, measured ring to ring. */

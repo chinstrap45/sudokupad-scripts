@@ -343,7 +343,7 @@ describe('pages.yml (#1531)', () => {
     assert.ok(command, 'a step that runs the site builder')
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'))
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
-    const home = (who) => `<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n<h1>${who}</h1>\n<p class="warning">Box.</p>\n</body>\n</html>\n`
+    const home = (who) => `<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n<h1>${who}</h1>\n</body>\n</html>\n`
     for (const name of ['prod', 'dev']) {
       fs.mkdirSync(path.join(dir, name, 'site'), { recursive: true })
       fs.writeFileSync(path.join(dir, name, 'site', 'index.html'), home(name))

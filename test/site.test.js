@@ -193,11 +193,10 @@ const TROUBLE_HREF = 'href="troubleshooting.html"'
 const TROUBLE_TEXT = {
   allow: /Allow User Scripts/,
   developer: /Developer mode/,
-  canBreak: /These scripts can break at any time/,
-  notMade: /aren't made or supported by SudokuPad/,
+  canBreak: /can break at any time/,
+  notMade: /n't made or supported by SudokuPad/,
   guardBar: /a bar at the bottom of the page names it/,
   installPage: /Import from URL/,
-  settings: new RegExp(SETTINGS_SENTENCE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
   phones: /Not supported: desktop only/
 }
 
@@ -207,6 +206,7 @@ test(`${TROUBLE} holds the help the homepage held: the Chrome switch, the can-br
   assert.match(page, /Chrome 138 and later/)
   assert.match(page, /Before Chrome 138/)
   assert.equal(page.split(SETTINGS_SENTENCE).length - 1, 1, 'the settings sentence is not there exactly once')
+  assert.match(page, /Click a script's Install button/)
   assert.match(page, /Script installation/)
   assert.ok(siteLinks(read(TROUBLE)).includes(HOME), `site/${TROUBLE} has no link back to ${HOME}`)
 })
@@ -216,6 +216,8 @@ test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
     const page = read(name)
     assert.ok(page.includes(TROUBLE_HREF), `site/${name} does not link ${TROUBLE}`)
     for (const [what, re] of Object.entries(TROUBLE_TEXT)) assert.doesNotMatch(plain(page), re, `site/${name} repeats the ${what} help of ${TROUBLE}`)
+    assert.ok(!plain(page).includes(SETTINGS_SENTENCE), `site/${name} repeats the settings help of ${TROUBLE}`)
+    assert.doesNotMatch(page, /class="warning"/, `site/${name} has a warning box`)
   }
 })
 
@@ -242,7 +244,7 @@ test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Script
   assert.doesNotMatch(home, /class="(?:warning|footnote|needs)"/, 'the box, the footnote and the requirements paragraph are on the troubleshooting page now')
 })
 
-// #1470: what the scripts need is read before installing. Its words follow Tampermonkey FAQ Q209 and Chrome's userScripts page
+// #1470: what the scripts need. Its words follow Tampermonkey FAQ Q209 and Chrome's userScripts page
 // (docs/research/tooling/tampermonkey-in-playwright.md); the README keeps them whole.
 const NEEDS = 'Desktop only. In Chrome, also turn on Tampermonkey\'s "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose Manage Extension and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of chrome://extensions instead.'
 
@@ -869,7 +871,7 @@ test("Pen Tool Extras' README Details link goes to its site page", () => {
   assert.match(README, /^\| Pen Tool Extras \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/pen-tool-extras\.html\)/m)
 })
 
-test(`${HOME} says nothing of where settings are or Restore defaults, and no card does`, () => {
+test(`${HOME} and its cards never say Restore defaults`, () => {
   assert.doesNotMatch(plain(read(HOME)), /Restore defaults/)
   for (const { name } of SUMMARY_SCRIPTS) assert.doesNotMatch(cardOf(name), /Restore defaults/, `the ${name} card repeats Restore defaults`)
   for (const name of ['Dark Page', 'Auto Rules Resizer', 'UI Tweaks']) {
