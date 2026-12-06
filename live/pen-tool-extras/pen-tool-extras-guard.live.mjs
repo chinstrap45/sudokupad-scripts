@@ -265,11 +265,14 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
           const note = 'Pen Tool Extras: pen pages is off because SudokuPad changed.'
           const off = { title: note, label: note, disabled: 'true', grayed: true }
           assert.deepEqual(await settle(() => buttonLook(p, PAGE_BUTTON), off), off, 'the page button is grayed and says why')
-          const pen = () => read(() => String(ToolPen.tool.selectedColor))
-          const before = await pen()
+          // A page turn asks the pen tool to select the next page's pen; stock SudokuPad ignores that pen here, so the request itself is what is counted.
+          await read(() => {
+            window.penRequests = 0
+            const select = ToolPen.tool.setSelectedColor
+            ToolPen.tool.setSelectedColor = function (...args) { window.penRequests++; return select.apply(this, args) }
+          })
           await pressMiddle(p, PAGE_BUTTON)
-          // With the wrapper off the pad's values never change, so a page turned shows only in the pen it selects.
-          assert.equal(await pen(), before, 'a press on the grayed page button turns no page')
+          assert.equal(await read(() => window.penRequests), 0, 'a press on the grayed page button turns no page')
         } else if (pageButtons) {
           await p.locator(PAGE_BUTTON).click()
           assert.equal(await settle(() => padValues(p), 'abcdefghi'), 'abcdefghi')
