@@ -36,7 +36,7 @@ const OWN_BUTTON_BG = 'rgb(238, 238, 238)'
 const OWN_PURPLE = 'rgb(106, 27, 154)'
 const PICKER = 'input[type=color]'
 const SWATCH = '.dialog .dark-page-swatch'
-const marked = (p) => p.evaluate(() => [...document.querySelectorAll('.dialog .dark-page-swatch, .dialog .dark-page-custom')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.getAttribute('aria-label') || b.textContent))
+const marked = (p) => p.evaluate(() => [...document.querySelectorAll('.dialog .dark-page-swatch[aria-pressed=true], .dialog .dark-page-custom[data-marked=true]')].map((b) => b.getAttribute('aria-label') || b.textContent))
 // SudokuPad's red accent (`--main-color` of `.setting-uitheme-red`), read with no script installed.
 const ACCENT_RED = 'rgb(212, 17, 89)'
 // Boards of other sizes, in the page's own puzzle format. Outside text is drawn the way little
@@ -550,13 +550,15 @@ describe('the page color dialog', { concurrency: false }, () => {
     }
   })
 
-  it('Custom… opens the color picker and leaves the settings on', async () => {
+  it('a press on Custom… lands on the color input, which opens the picker, and the dialog stays', async () => {
     await openDialog()
     try {
-      await p.evaluate((sel) => { const input = /** @type {HTMLInputElement} */ (document.querySelector(sel)); input.dataset.picker = '0'; input.showPicker = () => { input.dataset.picker = String(Number(input.dataset.picker) + 1) } }, PICKER)
-      await p.locator('.dialog .dark-page-custom').click()
-      assert.equal(await p.locator(PICKER).getAttribute('data-picker'), '1')
-      assert.equal(await p.locator('.dialog .dark-page-swatch').count(), 6, 'the dialog is still open')
+      const hit = await p.locator('.dialog .dark-page-custom').evaluate((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect()
+        return [[left + 2, (top + bottom) / 2], [right - 2, (top + bottom) / 2]].map(([x, y]) => document.elementFromPoint(x, y)?.id)
+      })
+      assert.deepEqual(hit, ['dark-page-input', 'dark-page-input'])
+      assert.equal(await p.locator('.dialog .dark-page-swatch').count(), 6)
     } finally {
       await dialogButton('Cancel').click()
       await p.locator('.dialog').waitFor({ state: 'detached' })
