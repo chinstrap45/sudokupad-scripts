@@ -93,7 +93,7 @@ describe('Text Anywhere\'s note Undo stays fast', { concurrency: false }, () => 
         }
       })
       watch.observe(document.querySelector('#text-anywhere-layer'), { childList: true, subtree: true, attributes: true, characterData: true })
-      /** @type {any} */ (Framework.app).undo()
+      ;/** @type {any} */ (Framework.app).undo()
       window.requestAnimationFrame(() => window.requestAnimationFrame(() => { watch.disconnect(); resolve([...new Set(written)]) }))
     }))
     const written = await drawn()
