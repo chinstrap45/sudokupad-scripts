@@ -12,7 +12,7 @@ const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 // SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
+const { strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, shadeOnCell, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
 
 const chipsOf = (groups, style = 'cell', digitGroups = groups) => shownChips(style, groups, digitGroups)
 const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
@@ -1769,6 +1769,12 @@ test('buildDigitCss gives each grouped digit the darker shade of its group\'s sh
     assert.equal(fillOf(css, `#svgrenderer #cell-pencilmarks .cell-pencilmark[data-val="${digit}"]`), shade, digit)
     assert.equal(fillOf(css, `#svgrenderer #cell-candidates tspan[data-val="${digit}"]`), shade, digit)
   }
+})
+
+test('shadeOnCell darkens a shade first, even on a cell where white contrasts a little more than black', () => {
+  // A color of 25 gray at 60% over white is gray 117 on the board.
+  const shade = shadeOnCell('#8c8c8c', [25, 25, 25])
+  assert.ok(parseColor(shade)[0] < 0x8c, shade)
 })
 
 test('buildDigitCss reads the palette it is given, so a puzzle\'s own palette gets its own shades', () => {

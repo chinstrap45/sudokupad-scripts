@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.124
+// @version      1.32.125
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.124'
+  const VERSION = '1.32.125'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -2162,9 +2162,8 @@
 
   const SHADE_STEPS = 30
 
-  // `rgb` moved in OKLab lightness, its hue kept, to the nearest shade that reads on `ground` at `minContrast`, as a hex; the color itself, as hex, where it reads already.
-  // It moves toward whichever of white and black contrasts more with `ground`, so one of them always gets there; with `preferDarker` it tries black first and
-  // goes toward white only where black cannot reach the ratio.
+  // Shared by every script that shades a color to read on a ground. It tries white or black first, whichever contrasts more with `ground`,
+  // or black first with `preferDarker`, and throws where neither reaches `minContrast` (a ratio above about 4.58 can exceed both).
   /**
    * @param {Rgb} rgb
    * @param {Rgb} ground

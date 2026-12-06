@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.69
+// @version      0.27.70
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.69'
+  const VERSION = '0.27.70'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1542,9 +1542,8 @@
 
   const SHADE_STEPS = 30
 
-  // `rgb` moved in OKLab lightness, its hue kept, to the nearest shade that reads on `ground` at `minContrast`, as a hex; the color itself, as hex, where it reads already.
-  // It moves toward whichever of white and black contrasts more with `ground`, so one of them always gets there; with `preferDarker` it tries black first and
-  // goes toward white only where black cannot reach the ratio.
+  // Shared by every script that shades a color to read on a ground. It tries white or black first, whichever contrasts more with `ground`,
+  // or black first with `preferDarker`, and throws where neither reaches `minContrast` (a ratio above about 4.58 can exceed both).
   /**
    * @param {Rgb} rgb
    * @param {Rgb} ground

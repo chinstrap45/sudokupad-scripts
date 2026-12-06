@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.142
+// @version      0.46.143
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.142'
+  const VERSION = '0.46.143'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -694,8 +694,7 @@
   // WCAG 2.2 SC 1.4.3, the contrast text is read at.
   const MIN_CONTRAST = 4.5
 
-  // `own` moved in lightness, its hue kept, until it reads on `behind` at MIN_CONTRAST: toward white or toward black, whichever contrasts more with `behind`,
-  // so one of them always gets there. null where `own` reads already, or either color cannot be read.
+  // `own` shaded to read on `behind` at MIN_CONTRAST (lib `shadeToContrast`). null where `own` reads already, or either color cannot be read.
   /**
    * @param {string} own
    * @param {string} behind
@@ -1648,9 +1647,8 @@
 
   const SHADE_STEPS = 30
 
-  // `rgb` moved in OKLab lightness, its hue kept, to the nearest shade that reads on `ground` at `minContrast`, as a hex; the color itself, as hex, where it reads already.
-  // It moves toward whichever of white and black contrasts more with `ground`, so one of them always gets there; with `preferDarker` it tries black first and
-  // goes toward white only where black cannot reach the ratio.
+  // Shared by every script that shades a color to read on a ground. It tries white or black first, whichever contrasts more with `ground`,
+  // or black first with `preferDarker`, and throws where neither reaches `minContrast` (a ratio above about 4.58 can exceed both).
   /**
    * @param {Rgb} rgb
    * @param {Rgb} ground
