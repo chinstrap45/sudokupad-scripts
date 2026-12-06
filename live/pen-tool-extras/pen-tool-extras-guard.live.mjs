@@ -1,5 +1,5 @@
 // A removed internal also goes from SudokuPad's own code, so a case that removes one draws only with what it does not serve.
-/* global Framework */
+/* global Framework, ToolPen */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -265,8 +265,11 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
           const note = 'Pen Tool Extras: pen pages is off because SudokuPad changed.'
           const off = { title: note, label: note, disabled: 'true', grayed: true }
           assert.deepEqual(await settle(() => buttonLook(p, PAGE_BUTTON), off), off, 'the page button is grayed and says why')
+          const pen = () => read(() => String(ToolPen.tool.selectedColor))
+          const before = await pen()
           await pressMiddle(p, PAGE_BUTTON)
-          assert.equal(await padValues(p), '123456789', 'a press on the grayed page button turns no page')
+          // With the wrapper off the pad's values never change, so a page turned shows only in the pen it selects.
+          assert.equal(await pen(), before, 'a press on the grayed page button turns no page')
         } else if (pageButtons) {
           await p.locator(PAGE_BUTTON).click()
           assert.equal(await settle(() => padValues(p), 'abcdefghi'), 'abcdefghi')

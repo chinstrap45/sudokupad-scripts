@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.120
+// @version      1.32.122
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.120'
+  const VERSION = '1.32.122'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -282,9 +282,12 @@
   const OFF_BUTTON_STYLE_ID = 'sudokupad-scripts-off-button'
   // The `:not(#…)` gives the rules an id's weight, to outrank a script's own `#control-…` pressed look. The corner arrow stays as it was: its menu still opens.
   const OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`
+  const OFF_BUTTON_GRAY = 'filter: grayscale(1); opacity: .35;'
   const OFF_BUTTON_CSS = [
     `${OFF_BUTTON} { color: #8a8a8a !important; cursor: default !important; box-shadow: none !important; }`,
-    `${OFF_BUTTON} .icon > :not([data-role="menu"]) { filter: grayscale(1); opacity: .35; }`
+    `${OFF_BUTTON} .icon > :not([data-role="menu"]) { ${OFF_BUTTON_GRAY} }`,
+    // A button with no `.icon` holds its picture directly.
+    `${OFF_BUTTON} > svg { ${OFF_BUTTON_GRAY} }`
   ].join('\n')
 
   /**
@@ -2821,9 +2824,11 @@
         button = /** @type {HTMLElement} */ (document.querySelector(`.${PAGE_BUTTON}`))
       }
       nameToolButton(button, PAGE_BUTTON_LABEL, guard.offNote([steps.pages]))
-      const shown = `${currentPage()}:${inForce.dash}:${enabledPages(inForce.lineStyles)}`
+      // With the step off the pen is not read, so this stays safe as the step's own fallback: a throw there would leave the guard and turn the pen panel off.
+      const page = steps.pages.off ? 0 : currentPage()
+      const shown = `${page}:${inForce.dash}:${enabledPages(inForce.lineStyles)}`
       if (button.dataset.shown === shown) return
-      button.innerHTML = renderPageIcon(currentPage(), inForce.dash, inForce.lineStyles)
+      button.innerHTML = renderPageIcon(page, inForce.dash, inForce.lineStyles)
       button.dataset.shown = shown
     }
     steps.pages.run(show, show)
@@ -4025,8 +4030,6 @@
     // Each control has its own column, so the gear stays in the third when the page button is left out.
     ...CONTROL_BUTTONS.map((name, i) => `${PEN_PANEL} button.${name} { order: ${i + 1}; grid-column: ${i + 1}; }`),
     `.${LINE_MODE_BUTTON} svg, .${PAGE_BUTTON} svg, .${SETTINGS_BUTTON} svg { width: 2.6rem; height: 2.6rem; }`,
-    // The page button has no `.icon` for the shared gray look to reach, so its picture is grayed here.
-    `${OFF_BUTTON}.${PAGE_BUTTON} svg { filter: grayscale(1); opacity: .35; }`,
     // SudokuPad's CSS fills every `svg path`, which would turn the icon's lines into blobs.
     `.${LINE_MODE_BUTTON} path, .${SETTINGS_BUTTON} path, .${SETTINGS_BUTTON} circle { fill: none !important; }`
   ].join('\n')

@@ -11,6 +11,6 @@ export const buttonLook = (p, button) => p.locator(button).evaluate((/** @type {
   title: element.title,
   label: element.getAttribute('aria-label'),
   disabled: element.getAttribute('aria-disabled'),
-  // What is drawn, not the class that asks for it: the icon's parts, or the picture of a button with no `.icon` (Pen Tool Extras' page button).
+  // What is drawn, not the class that asks for it: the icon's parts, or the picture that is a direct child of a button with no `.icon`.
   grayed: [...element.querySelectorAll('.icon > :not([data-role="menu"]), :scope > svg')].some((part) => window.getComputedStyle(part).filter.includes('grayscale'))
 }))
