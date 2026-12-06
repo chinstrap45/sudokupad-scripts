@@ -451,7 +451,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     await p.click(CLEAR_BUTTON)
     await noOpenBox()
     await p.locator(DIALOG).waitFor({ state: 'visible' })
-    assert.match(await p.locator(DIALOG).textContent(), /Delete (all \d+ notes|the note)\? This cannot be undone\./)
+    assert.match(await p.locator(DIALOG).textContent(), /Delete (all \d+ notes|the note)\? Undo brings (them|it) back\./)
     await p.waitForFunction(() => !window.dialogJustShown)
     await p.locator(`${DIALOG} button`).filter({ hasText: /^Delete all$/ }).first().click()
     await p.locator(DIALOG).waitFor({ state: 'detached' })
