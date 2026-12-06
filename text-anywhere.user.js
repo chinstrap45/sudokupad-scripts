@@ -5699,12 +5699,6 @@
     }
   }
 
-  // Ctrl+Z or Ctrl+Y with a note open but the focus off it (on the size slider) is SudokuPad's: the note is finished first, as a press on the Undo button finishes it,
-  // so that Undo takes the typing session back with its own mark.
-  function finishTextOnUndoKey (event) {
-    if (textBox && event.target !== textBox.element && (isCommandKey(event, 'KeyZ') || isCommandKey(event, 'KeyY'))) finishText()
-  }
-
   // Notes are off Undo and Redo, and a gesture holds them as they were at the press: an Undo or Redo mid-gesture would take a step off SudokuPad's stack that the player did not mean to (#1308).
   // The press stays held after Ctrl has switched SudokuPad to Centre and ended the drag, so the tool is read as stopCellCopy reads it. The key's default is left alone.
   // Pen Tool Extras has no twin: its strokes are SudokuPad's own undo steps, so an Undo mid-stroke is SudokuPad's to act on (docs/agents/keys.md).
@@ -6413,7 +6407,6 @@
       for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(keepBoxKeys), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopCellCopy), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopUndoInGesture), { capture: true })
-      window.addEventListener('keydown', textTool.bind(finishTextOnUndoKey), { capture: true })
       window.addEventListener('keydown', textTool.bind(switchOnT), { capture: true })
       window.addEventListener('keyup', textTool.bind(releaseKey), { capture: true })
       window.addEventListener('pagehide', textTool.bind(saveOpenNote))

@@ -188,6 +188,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.deepEqual(await savedTexts(), ['abc'])
   })
 
+  // Ctrl switches SudokuPad to Centre, and leaving the tool finishes the note, so the Undo takes the typing session; the panel the switch hides holds the focused slider.
   it('attack 22b: Ctrl+Z with a note open and the focus on the size slider finishes the note first, so Undo takes that typing back and Redo brings it back', async () => {
     await typeText(p, OTHER, 'first')
     await clickAt(p, SPOT)

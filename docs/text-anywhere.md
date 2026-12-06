@@ -228,7 +228,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   When the gesture ends, Text Anywhere sends one **undo mark** (an invisible pen
   stroke, pen value `ß` on r1c1, in a group of its own), and SudokuPad's Undo, Redo, Ctrl+Z and Ctrl+Y take the gesture back and bring it
   back in order with the digits. Showing or hiding the notes sends none. With a text open, the Undo button closes the box and takes that typing session back, as do
-  Ctrl+Z and Ctrl+Y pressed with the focus off the box (on a slider), while Ctrl+Z and Ctrl+Y inside the box stay the box's own typing history, one character at a time. An
+  Ctrl+Z and Ctrl+Y pressed with the focus off the box (on a slider: Ctrl switches SudokuPad's tool, which finishes the box first), while Ctrl+Z and Ctrl+Y inside the box stay the box's own typing history, one character at a time. An
   Undo that reaches SudokuPad some other way with a text open closes the box with its text kept, as one more undo step on top. Text Anywhere wraps no Undo, so no Text Anywhere bug can change a digit; after each action it shows
   the starting set of notes with the changes of the undo marks still on the stack applied in order. A reload keeps the notes and their
   undo steps, and notes saved before undo marks existed show as the starting set. A change made on a puzzle not yet started counts as a
