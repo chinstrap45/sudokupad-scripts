@@ -174,13 +174,13 @@ describe('the setup action', () => {
 describe('ci.yml (#1027)', () => {
   const yml = read('ci.yml')
 
-  it('starts one run for a push to a pull request: pull_request for any branch, push for main only', () => {
+  it('starts one run for a push to a pull request: pull_request for any branch, push for dev only', () => {
     const on = section(yml, 'on')
-    assert.match(on, /^ {2}push:\n {4}branches: \[main\]$/m)
+    assert.match(on, /^ {2}push:\n {4}branches: \[dev\]$/m)
     assert.match(on, /^ {2}pull_request:/m)
   })
 
-  it('cancels a superseded pull-request run and never a run on main, whose every push has a group of its own so none waits behind another to be dropped', () => {
+  it('cancels a superseded pull-request run and never a run on dev, whose every push has a group of its own so none waits behind another to be dropped', () => {
     const concurrency = section(yml, 'concurrency')
     assert.match(concurrency, /group: .*pull_request\.number.*github\.sha/)
     assert.match(cancelInProgress(yml), /github\.event_name == 'pull_request'/)
@@ -321,8 +321,51 @@ describe('fuzz.yml: the nightly fuzz', () => {
   })
 })
 
+describe('pages.yml (#1531)', () => {
+  const yml = read('pages.yml')
+  const build = () => stepWith(yml, 'build-site.js')
+
+  it('deploys on a push to main or dev, whatever the path, and by hand', () => {
+    const on = section(yml, 'on')
+    assert.match(on, /^ {2}push:\n {4}branches: \[main, dev\]$/m)
+    assert.match(on, /^ {2}workflow_dispatch:/m)
+    assert.doesNotMatch(on, /paths/)
+  })
+
+  it('checks out main as prod and dev as dev', () => {
+    const checkouts = jobs(yml).flatMap((j) => steps(j.block)).filter((s) => s.includes('actions/checkout@'))
+    assert.deepEqual(checkouts.map((s) => [/ref: (\S+)/.exec(s)?.[1], /path: (\S+)/.exec(s)?.[1]]), [['main', 'prod'], ['dev', 'dev']])
+  })
+
+  // Two small checkouts that differ, so a command that reads either one in the other's place builds the wrong site.
+  it('builds the two-site folder with a command that runs from those two checkouts, and deploys that folder', (t) => {
+    const command = /run: (node .*build-site\.js .*)$/m.exec(build())?.[1]
+    assert.ok(command, 'a step that runs the site builder')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'))
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+    const home = (who) => `<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n<h1>${who}</h1>\n<p class="warning">Box.</p>\n</body>\n</html>\n`
+    for (const name of ['prod', 'dev']) {
+      fs.mkdirSync(path.join(dir, name, 'site'), { recursive: true })
+      fs.writeFileSync(path.join(dir, name, 'site', 'index.html'), home(name))
+    }
+    fs.writeFileSync(path.join(dir, 'prod', 'script-registry.js'), 'module.exports = { DEV_SCRIPTS: [] }\n')
+    for (const file of ['build-site.js', 'tag-pictures.js', 'site-pages.js', 'script-registry.js']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
+    const r = spawnSync('bash', ['-e', '-c', command], { cwd: dir, encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    const out = /path: (\S+)/.exec(stepWith(yml, 'actions/upload-pages-artifact@'))[1]
+    assert.match(fs.readFileSync(path.join(dir, out, 'index.html'), 'utf8'), /<h1>prod<\/h1>/)
+    assert.match(fs.readFileSync(path.join(dir, out, 'dev', 'index.html'), 'utf8'), /<h1>dev<\/h1>/)
+  })
+})
+
 describe('watch.yml (#1026)', () => {
   const yml = read('watch.yml')
+
+  it('runs the suite and the timings against dev (#1531)', () => {
+    assert.match(stepWith(yml, 'actions/checkout@'), /ref: dev$/m)
+    assert.equal(yml.split('actions/checkout@').length, 2, 'one checkout, so every step reads dev')
+    assert.ok(stepWith(yml, 'node live/time.mjs'))
+  })
 
   it('runs the full live suite every night through watch:live, which files the issue and exits 1 when the night is not green', () => {
     assert.match(section(yml, 'on'), /schedule:\n {4}- cron: '\d+ \d+ \* \* \*'/)

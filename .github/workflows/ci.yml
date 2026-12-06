@@ -1,16 +1,16 @@
 name: CI
 
-# One run per push (#1027): a push to a pull request branch also fires `push`, which doubled every run, so `push` is main only and the pull
+# One run per push (#1027): a push to a pull request branch also fires `push`, which doubled every run, so `push` is dev only and the pull
 # request's own run is the one that reports.
 on:
   push:
-    branches: [main]
+    branches: [dev]
   pull_request:
 
 permissions:
   contents: read
 
-# A new push to a pull request makes the run on its old head worthless. A run on main is never cancelled: each main commit has a group of its own (its sha),
+# A new push to a pull request makes the run on its old head worthless. A run on dev is never cancelled: each dev commit has a group of its own (its sha),
 # since GitHub keeps one waiting run per group and cancels an older waiting one even with cancel-in-progress off, which would leave a commit with no verdict.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          # test/version-bump.test.js compares each changed *.user.js @version with origin/main's, so it needs the history.
+          # test/version-bump.test.js compares each changed *.user.js @version with the one where work lands (landing-ref.js), so it needs the history.
           fetch-depth: 0
       - uses: ./.github/actions/setup-repo
       # shellcheck is installed, never downloaded while a check runs (Chris, 2026-11-24): ubuntu-latest ships it, and test/shellcheck.test.js fails when it is missing.

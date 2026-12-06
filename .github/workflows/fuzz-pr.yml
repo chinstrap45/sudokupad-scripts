@@ -1,6 +1,6 @@
 name: Fuzz pull request
 
-# Advisory (#1030): main has no branch protection, so this is not a required check; a red run is read, not waited on, and it files no issue. A red run leaves one
+# Advisory (#1030): dev has no branch protection, so this is not a required check; a red run is read, not waited on, and it files no issue. A red run leaves one
 # comment on the pull request (edited on a later push) with the seed and the failure. A change to the fuzz harness (live/fuzz/**), to a shared live
 # module the fuzz imports (test/workflows.test.js walks the imports, so a new one fails there until it is listed) or to the lockfile starts it too, and a
 # harness change also runs the smoke test (`npm run test:fuzz:smoke`), the live test of the harness itself (live/README.md § The pull-request fuzz).

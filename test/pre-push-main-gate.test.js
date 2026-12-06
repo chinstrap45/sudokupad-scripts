@@ -38,10 +38,10 @@ function push (refs, extraEnv = {}) {
 }
 const line = (remote, local = head) => `refs/heads/x ${local} ${remote} ${ZERO}`
 
-describe('the main-push gate (#1328)', () => {
-  it('runs npm test, then npm run lint, when a ref targets refs/heads/main', () => {
+describe('the dev-push gate (#1328, #1531)', () => {
+  it('runs npm test, then npm run lint, when a ref targets refs/heads/dev', () => {
     fakeNpm()
-    const result = push([line('refs/heads/main')])
+    const result = push([line('refs/heads/dev')])
     assert.equal(result.status, 0, result.stderr)
     assert.deepEqual(npmCalls(), ['test', 'run lint'])
   })
@@ -53,16 +53,23 @@ describe('the main-push gate (#1328)', () => {
     assert.deepEqual(npmCalls(), [])
   })
 
-  it('runs nothing when main is deleted', () => {
+  it('lets a push to main through, red or not: a promotion only moves main to a commit the gate passed', () => {
+    fakeNpm('test')
+    const result = push([line('refs/heads/main', 'a'.repeat(40))])
+    assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(npmCalls(), [])
+  })
+
+  it('runs nothing when dev is deleted', () => {
     fakeNpm()
-    const result = push([`(delete) ${ZERO} refs/heads/main ${head}`])
+    const result = push([`(delete) ${ZERO} refs/heads/dev ${head}`])
     assert.equal(result.status, 0, result.stderr)
     assert.deepEqual(npmCalls(), [])
   })
 
   it('refuses the push when npm test fails, and skips lint', () => {
     fakeNpm('test')
-    const result = push([line('refs/heads/main')])
+    const result = push([line('refs/heads/dev')])
     assert.notEqual(result.status, 0)
     assert.deepEqual(npmCalls(), ['test'])
     assert.match(result.stderr, /npm test failed/)
@@ -70,14 +77,14 @@ describe('the main-push gate (#1328)', () => {
 
   it('refuses the push when npm run lint fails', () => {
     fakeNpm('run lint')
-    const result = push([line('refs/heads/main')])
+    const result = push([line('refs/heads/dev')])
     assert.notEqual(result.status, 0)
     assert.match(result.stderr, /npm run lint failed/)
   })
 
   it('runs the suites without the GIT_DIR git exports to a hook in a linked worktree', () => {
     fakeNpm()
-    const result = push([line('refs/heads/main')], { GIT_DIR: path.join(dir, '.git') })
+    const result = push([line('refs/heads/dev')], { GIT_DIR: path.join(dir, '.git') })
     assert.equal(result.status, 0, result.stderr)
     assert.deepEqual(fs.readFileSync(path.join(dir, 'npm.gitdir'), 'utf8').trim().split('\n'), ['unset', 'unset'])
   })
@@ -89,7 +96,7 @@ describe('the main-push gate (#1328)', () => {
     git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'two')
     head = git('rev-parse', 'HEAD').stdout.trim()
     fs.writeFileSync(path.join(dir, 'tracked.txt'), 'b')
-    const result = push([line('refs/heads/main')])
+    const result = push([line('refs/heads/dev')])
     assert.notEqual(result.status, 0)
     assert.deepEqual(npmCalls(), [])
     assert.match(result.stderr, /differ from HEAD/)
@@ -97,7 +104,7 @@ describe('the main-push gate (#1328)', () => {
 
   it('refuses a push of a commit that is not the checked-out HEAD, since the suite reads the working tree', () => {
     fakeNpm()
-    const result = push([line('refs/heads/main', 'a'.repeat(40))])
+    const result = push([line('refs/heads/dev', 'a'.repeat(40))])
     assert.notEqual(result.status, 0)
     assert.deepEqual(npmCalls(), [])
     assert.match(result.stderr, /not HEAD/)

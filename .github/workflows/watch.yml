@@ -1,6 +1,6 @@
 name: Watch SudokuPad
 
-# The full live suite, every night (#1026): the backstop for a merge that ran only the live files its change touched (live/README.md § The daily watch).
+# The full live suite on dev, every night (#1026): the backstop for a merge that ran only the live files its change touched (live/README.md § The daily watch).
 
 on:
   schedule:
@@ -23,7 +23,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      # dev, where work lands (#1531): a regression shows before it is promoted to main.
       - uses: actions/checkout@v6
+        with:
+          ref: dev
       - uses: ./.github/actions/setup-repo
         with:
           playwright: true
