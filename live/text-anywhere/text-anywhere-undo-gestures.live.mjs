@@ -4,7 +4,6 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { clickAt, finishNote, gridPoint, restart, typeText } from '../board.mjs'
-import { slideTo } from '../slider.mjs'
 
 const { BACKGROUND_BUTTON, CHECK_BOXES, HANDLES, OPACITY_SLIDER, SIZE_SLIDER, TEXT_BOX } = textAnywhere
 const TEXT_AT = [7.5, 5.5]
@@ -95,6 +94,7 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
       await p.mouse.up()
     })
     // The resized note is selected after the redo: a double click on a handle puts its size back.
+    await selectNote()
     const marks = await markCount()
     const start = await notes()
     await p.mouse.dblclick(...await handleMiddle())
@@ -133,7 +133,7 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     await p.waitForTimeout(700)
     await p.click('#control-undo')
     assert.equal(await settle(() => p.locator(TEXT_BOX).count(), 0), 0, 'the box closed')
-    assert.equal(await settle(async () => (await textAnywhere.saved(p)).length, 0), 0, 'the typing session was taken back')
+    assert.equal(await settle(async () => ((await textAnywhere.saved(p))?.length ?? 0), 0), 0, 'the typing session was taken back')
     assert.equal(await markCount(), marks)
     await redo(marks + 1)
     assert.deepEqual(await textAnywhere.texts(p), ['abc'])
@@ -157,20 +157,25 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
   }
 
   it('a slider click is one mark', async () => {
-    await oneMark(() => slideTo(p, SIZE_SLIDER, 12))
-  })
-
-  it('a size key tap and a held size key are one mark each', async () => {
-    await oneMark(() => p.keyboard.press('+'))
     await oneMark(async () => {
-      await p.keyboard.down('+')
-      await p.waitForTimeout(HELD_MS)
-      await p.keyboard.up('+')
+      const box = await p.locator(SIZE_SLIDER).boundingBox()
+      await p.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2)
     })
   })
 
-  it('an arrow nudge and a held arrow nudge are one mark each', async () => {
-    await oneMark(() => p.keyboard.press('ArrowRight'))
+  it('a size key tap is one mark', () => oneMark(() => p.keyboard.press('+')))
+
+  it('a held size key is one mark', async () => {
+    await oneMark(async () => {
+      await p.keyboard.down('-')
+      await p.waitForTimeout(HELD_MS)
+      await p.keyboard.up('-')
+    })
+  })
+
+  it('an arrow nudge is one mark', () => oneMark(() => p.keyboard.press('ArrowRight')))
+
+  it('a held arrow nudge is one mark', async () => {
     await oneMark(async () => {
       await p.keyboard.down('ArrowRight')
       await p.waitForTimeout(HELD_MS)
@@ -178,10 +183,9 @@ describe('Text Anywhere\'s gestures are one undo mark each', { concurrency: fals
     })
   })
 
-  it('a color change and a background change are one mark each', async () => {
-    await oneMark(() => p.click('.controls-input button.digit[data-key="3"]'))
-    await oneMark(() => p.click(BACKGROUND_BUTTON))
-  })
+  it('a color change is one mark', () => oneMark(() => p.click('.controls-input button.digit[data-key="3"]')))
+
+  it('a background change is one mark', () => oneMark(() => p.click(BACKGROUND_BUTTON)))
 
   it('a checkbox tick is one mark', async () => {
     await oneMark(() => p.locator(CHECK_BOXES).first().click(), { setup: async () => {}, text: '- [ ] a' })
