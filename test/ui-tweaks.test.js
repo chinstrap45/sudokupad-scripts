@@ -248,11 +248,11 @@ test('the header names the script and asks for no grant, so the settings entry i
   assert.doesNotMatch(source, /GM_registerMenuCommand/)
 })
 
-test('the hints: the Select button is named as its tooltip names it, and Wrap buttons says Color by Digit makes it do nothing', () => {
+test('the hints: the Select button is named as its tooltip names it, and Wrap buttons says Color by Digit or Adjustable Grid Labels makes it do nothing', () => {
   const byId = Object.fromEntries(OPTIONS.map((o) => [o.id, o]))
   assert.equal(byId.hideSelect.label, 'Hide the Select button')
   assert.doesNotMatch(byId.hideSelect.label + byId.hideSelect.hint, /Toggle Selection/)
-  assert.match(byId.wrapButtons.hint, /no effect with Color by Digit installed/)
+  assert.match(byId.wrapButtons.hint, /no effect with Color by Digit or Adjustable Grid Labels installed/)
 })
 
 test('the digit pad has four steps, Smaller, Normal, Larger and Largest, at 80, 100, 125 and 150, and Normal is the default', () => {
