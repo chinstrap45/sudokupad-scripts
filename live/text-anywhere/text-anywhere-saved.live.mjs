@@ -46,9 +46,8 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
   const restartThenReload = async () => {
     await restart(p)
     assert.deepEqual(await settle(texts, []), [])
-    assert.notEqual(await kept(), null, 'Restart keeps the notes')
+    assert.equal(await kept(), null, 'Restart keeps no copy of the notes')
     await reload()
-    assert.equal(await kept(), null, 'the reload drops them')
   }
   // text-anywhere restores kept notes only on an Undo taken while SudokuPad's undo stack is empty, which is the Undo of the Restart itself. A click right after a reload can be dead,
   // and a digit entered before the Restart does not survive the reload to witness the Undo, so the puzzle's own `act` event is: Undo clicks until it has reported an undo, and only then is "nothing came back" read.
@@ -128,7 +127,7 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     assert.deepEqual(await texts(), [])
   })
 
-  it('Undo straight after Restart brings the notes back, and they are saved', async () => {
+  it('Undo straight after Restart brings the notes back, and they are saved, with Undo and Redo then stepping through them', async () => {
     await textAnywhere.forgetNotes(p)
     await reload()
     await pickTextAnywhere()
@@ -140,23 +139,15 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await undo()
     assert.deepEqual(await settle(texts, ['15', '20']), ['15', '20'])
     assert.deepEqual(await savedTexts(), ['15', '20'])
-    assert.equal(await kept(), null, 'the kept notes are used up')
-    await reload()
-    assert.deepEqual(await settle(texts, ['15', '20']), ['15', '20'])
-  })
-
-  it('the notes Undo brings back after Restart are selected, with the outline round each', async () => {
-    await textAnywhere.forgetNotes(p)
-    await reload()
-    await pickTextAnywhere()
-    await typeText(p, [2.5, 2.5], '15')
-    await typeText(p, [5.5, 4.5], '20')
-    await restart(p)
-    assert.deepEqual(await settle(texts, []), [])
+    assert.equal(await kept(), null, 'no copy of the notes is kept for the Restart')
+    // The first Undo loaded the board, ending in the Restart's clears; the Undo after it steps back through the notes.
     await undo()
+    await undo()
+    assert.deepEqual(await settle(texts, ['15']), ['15'], 'Undo takes the second note back')
+    await p.click('#control-redo')
+    assert.deepEqual(await settle(texts, ['15', '20']), ['15', '20'], 'Redo brings it back')
+    await reload()
     assert.deepEqual(await settle(texts, ['15', '20']), ['15', '20'])
-    assert.deepEqual(await p.locator(`${textAnywhere.TEXTS}.text-anywhere-selected`).allTextContents(), ['15', '20'])
-    assert.equal(await p.locator(textAnywhere.SELECTION).count(), 2, 'an outline for each')
   })
 
   // SudokuPad's first Undo after a Restart loads the history back, ending in the Restart's clears; the second undoes them.
@@ -182,59 +173,72 @@ describe('Text Anywhere\'s saved notes', { concurrency: false }, () => {
     await undo()
     await textAnywhere.frames(p)
     assert.deepEqual(await texts(), [], 'the first Undo takes back the selection')
-    assert.notEqual(await kept(), null)
     await undo()
     assert.deepEqual(await settle(texts, ['15', '20']), ['15', '20'])
   })
 
-  it('a reload after Restart drops the kept notes: Undo then brings nothing back', async () => {
+  it('a reload after Restart ends what Undo can bring back: Undo then brings nothing back', async () => {
     await restartThenReload()
     await undoTakesRestart()
     assert.deepEqual(await texts(), [])
     assert.equal(await saved(), null)
   })
 
-  it('kept notes that cannot be read do not come back, and the solver is told', async () => {
-    await pickTextAnywhere()
-    await typeText(p, [2.5, 2.5], '15')
-    await restart(p)
-    assert.deepEqual(await settle(texts, []), [])
-    await read((k) => Framework.setData(k, 'not a list {'), RESTARTED_PREFIX + await puzzleKey())
-    await undo()
-    assert.match(await dialogText(), /cannot read the notes Restart cleared/)
-    await closeDialog()
-    assert.deepEqual(await texts(), [])
-    assert.equal(await saved(), null)
+  it('a TextAnywhere_restarted_ key an earlier version left is gone after its puzzle loads', async () => {
+    await textAnywhere.forgetNotes(p)
+    await read(([k, note]) => Framework.setData(k, [note]), [RESTARTED_PREFIX + await puzzleKey(), NOTE])
+    await reload()
+    assert.equal(await kept(), null)
+    assert.deepEqual(await texts(), [], 'the old copy is not shown')
   })
 
-  it('a note typed after Restart drops the kept notes: after a reload they stay cleared, and Undo does not bring them back', async () => {
+  it('a note typed after Restart ends what Undo can bring back: after a reload they stay cleared, and Undo does not bring them back', async () => {
     await pickTextAnywhere()
     await typeText(p, [2.5, 2.5], '15')
     await restart(p)
     assert.deepEqual(await settle(texts, []), [])
-    assert.notEqual(await kept(), null, 'Restart keeps the notes')
     await pickTextAnywhere()
     await typeText(p, [7.5, 7.5], '9')
-    assert.equal(await kept(), null, 'the new note drops them')
     await reload()
     assert.deepEqual(await settle(texts, ['9']), ['9'])
     await undoTakesRestart()
-    // The Undo took the typed note's mark back, and the notes Restart cleared stayed dropped.
+    // The Undo took the typed note's mark back, and the notes Restart cleared are not in the record any more.
     assert.deepEqual(await settle(texts, []), [])
     assert.deepEqual(await savedTexts(), [])
     await p.click('#control-redo')
     assert.deepEqual(await settle(texts, ['9']), ['9'], 'Redo brings the typed note back')
   })
 
-  it('a second Restart replaces the kept notes with the ones it cleared: with none, Undo brings nothing back', async () => {
+  // SudokuPad keeps the board from before the first Restart while the second finds nothing entered, so its Undo loads that board and the notes come back with it.
+  it('a note typed after Restart, then Undo twice with no reload: the notes shown are none, never the typed note or a mix with the old ones', async () => {
+    await textAnywhere.forgetNotes(p)
+    await reload()
+    await pickTextAnywhere()
+    await typeText(p, [2.5, 2.5], '15')
+    await typeText(p, [5.5, 4.5], '20')
     await restart(p)
     assert.deepEqual(await settle(texts, []), [])
-    assert.notEqual(await kept(), null, 'the first Restart kept the note')
+    await pickTextAnywhere()
+    await typeText(p, [7.5, 7.5], '9')
+    assert.deepEqual(await settle(texts, ['9']), ['9'])
+    for (let i = 0; i < 4; i++) {
+      await undo()
+      await textAnywhere.frames(p)
+      assert.deepEqual(await texts(), [], `Undo ${i + 1}`)
+    }
+  })
+
+  it('a second Restart with nothing entered since: Undo still brings back the board from before the first, and its notes', async () => {
+    await textAnywhere.forgetNotes(p)
+    await reload()
+    await pickTextAnywhere()
+    await typeText(p, [2.5, 2.5], '15')
     await restart(p)
-    assert.equal(await kept(), null, 'the second Restart cleared none')
+    assert.deepEqual(await settle(texts, []), [])
+    await restart(p)
+    assert.deepEqual(await settle(texts, []), [])
     await undo()
-    await textAnywhere.frames(p)
-    assert.deepEqual(await texts(), [])
+    assert.deepEqual(await settle(texts, ['15']), ['15'])
   })
 
   it('a puzzle saved with a stroke, a shape and a note shows only the note: nothing but the note is in the layer', async () => {
