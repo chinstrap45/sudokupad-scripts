@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.42
+// @version      0.8.44
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.42'
+  const VERSION = '0.8.44'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -727,6 +727,15 @@
 
   // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
   // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
+  // The menus' list rows: one row's box, the tint of a chosen and of a pointed-at row, the muted ink of a heading or a value, and the last row, which
+  // opens a dialog, under its line.
+  const MENU_ROW_CSS = 'display:flex;align-items:center;gap:8px;height:26px;padding:0 8px 0 6px;border-radius:6px'
+  const MENU_MUTED = '#8a8496'
+  const MENU_ACTIVE_FILL = '#f1ebfb'
+  const MENU_ACTIVE_INK = '#5b2a9a'
+  const MENU_HOVER_FILL = '#f6f3f9'
+  const MENU_DIVIDER_HTML = '<div style="height:1px;background:#ece8f2;margin:4px"></div>'
+  const MENU_FOOT_CSS = 'padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868'
   const MENU_BOX_CSS = 'position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow-y:auto;box-sizing:border-box;padding:6px;' +
     'border-radius:10px;background:#fff;color:#1d1b26;box-shadow:0 10px 30px rgba(30,20,60,.28),0 0 0 1px rgba(0,0,0,.08);font:14px/1.2 sans-serif;text-align:left;user-select:none'
   // A menu should open fast, so the hold is shorter than a hold to edit.
@@ -908,7 +917,7 @@
         event.stopImmediatePropagation()
         close()
       }), true)
-      // A refit the menu's own action asks for (a chip, a slider step) only places the menu again, once the press ends if one is held; the window's resize closes it.
+      // A refit the menu's own action asks for (a row, a slider step) only places the menu again, once the press ends if one is held; the window's resize closes it.
       MENU_ACTION_EVENTS.forEach((type) => window.addEventListener(type, feature.bind((event) => {
         if (!menu?.contains(event.target)) return
         ownAction = true
@@ -2515,6 +2524,27 @@
    */
   const rangeOfCells = (one, other) => ({ row1: Math.min(one.row, other.row), col1: Math.min(one.col, other.col), row2: Math.max(one.row, other.row), col2: Math.max(one.col, other.col) })
 
+  // What the menu's numbering rows say. r1c1 is named by its place in the whole grid, since the numbers on the board count from it; the labelled cells
+  // are named by those numbers. Each is changed when it differs from what an unpicked puzzle has.
+  /**
+   * @param {Grid} grid
+   * @param {any} minMax
+   * @param {{ picked?: Cell | null, range?: LabelledRange | null, letters?: boolean }} [saved]
+   */
+  function numberingOf (grid, minMax, { picked, range, letters = false } = {}) {
+    const rule = r1c1OfRange(minMax)
+    const r1c1 = r1c1For(minMax, picked, grid)
+    const inGrid = labelledRangeIn(range, grid)
+    const cellsChanged = Boolean(inGrid) && !(inGrid.row1 === 0 && inGrid.col1 === 0 && inGrid.row2 === grid.rows - 1 && inGrid.col2 === grid.cols - 1)
+    const { rows, cols } = sideLabels(grid, r1c1, { letters })
+    return {
+      start: r1c1.row === 0 && r1c1.col === 0 ? 'top left' : `r${r1c1.row + 1}c${r1c1.col + 1}`,
+      startChanged: r1c1.row !== rule.row || r1c1.col !== rule.col,
+      cells: cellsChanged ? `r${rows[inGrid.row1]}c${cols[inGrid.col1]} – r${rows[inGrid.row2]}c${cols[inGrid.col2]}` : 'all',
+      cellsChanged
+    }
+  }
+
   /**
    * @param {{ x: number, y: number }} point
    * @param {Grid} grid
@@ -2730,8 +2760,8 @@
   // The slider is the pen panel's (lib/slider-row.js), its wedge track on the input's own id; its value is a placeholder, since the menu is drawn from the saved settings after it is built.
   // The dialog's Default color button is the one way to unset the color (a color input has no empty value), so the menu's swatch says where it is.
   const MENU_SLIDER_ROW = `${CLASS_PREFIX}menu-slider`
-  const menuLookRow = (more) => `<div class="${ROW_CLASS}"><input type="color" id="${MENU_COLOR_ID}" data-setting="color" aria-label="Color" title="Color${more ? '. The default color is set in More settings.' : ''}">` +
-    `${sliderRowMarkup(MENU_SLIDER_ROW, true, { id: MENU_SIZE_ID, label: 'Size', range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
+  const menuLookRows = (more) => `<label class="${ROW_CLASS}"><input type="color" id="${MENU_COLOR_ID}" data-setting="color" aria-label="Number color" title="Number color${more ? '. The default color is set in Settings.' : ''}"><span>Number color</span></label>` +
+    `<div class="${ROW_CLASS}"><span>Size</span>${sliderRowMarkup(MENU_SLIDER_ROW, true, { id: MENU_SIZE_ID, label: 'Size', range: SIZE_RANGE, value: DEFAULT_SIZE }).replace('<input ', '<input data-setting="size" ')}<output data-readout="size"></output></div>`
   const colorRow = (id, name, label, button, hint = '') => `<div class="${ROW_CLASS}"><label class="${CLASS_PREFIX}row-name" for="${id}">${label}</label>` +
     `<input type="color" id="${id}" data-setting="${name}"><output data-readout="${name}"></output><button type="button" data-act="default-${name}">${button}</button></div>${hint && `<small>${hint}</small>`}`
   const FRAME_NAMES = { dark: 'Dark', light: 'Light' }
@@ -2739,21 +2769,27 @@
     `<select id="${id}" data-setting="frame">${FRAME_CHOICES.map((choice) => `<option value="${choice}">${FRAME_NAMES[choice]}</option>`).join('')}</select></div>` +
     '<small>Dark puts white numbers on the page\'s dark color. Light keeps the look of a normal page.</small>'
 
-  // Pick, Pick range and the Resets move the labels, so they are off while the labels are, or the pick is.
+  // A numbering row starts pick mode; its reset is a second item beside it, and an empty box keeps the values in one column while there is none.
+  const numberingRow = ({ act, name, value, resetAct, resetName, changed, off }) =>
+    `<div class="${CLASS_PREFIX}line"><button type="button" data-act="${act}"${off}><span>${name}</span><span class="${CLASS_PREFIX}value">${value}</span></button>` +
+    (changed ? `<button type="button" class="${CLASS_PREFIX}reset" data-act="${resetAct}" aria-label="${resetName}" title="${resetName}"${off}>↺</button>` : `<span class="${CLASS_PREFIX}reset"></span>`) + '</div>'
+
+  // The numbering rows move the labels, so they are off while the labels are, or the pick is.
   /**
    * @param {Record<string, any>} settings
-   * @param {{ pickOff?: boolean, more?: boolean }} [menu]
+   * @param {{ pickOff?: boolean, more?: boolean, numbering?: Partial<ReturnType<typeof numberingOf>> }} [menu]
    */
-  function renderMenu ({ show, sides }, { pickOff = false, more = true } = {}) {
-    const chip = (count) => `<button type="button" class="${CLASS_PREFIX}chip" data-act="sides" data-sides="${count}" aria-pressed="${sides === count}">${count} sides</button>`
+  function renderMenu ({ show, sides }, { pickOff = false, more = true, numbering = {} } = {}) {
+    const title = (text) => `<div class="${CLASS_PREFIX}menu-title">${text}</div>`
+    const radio = (count) => `<button type="button" role="menuitemradio" data-act="sides" data-sides="${count}" aria-checked="${sides === count}">${count} sides</button>`
     const off = show && !pickOff ? '' : ' disabled'
-    return `<div class="${CLASS_PREFIX}menu-title">Sides</div><div class="${CLASS_PREFIX}chips">${SIDE_CHOICES.map(chip).join('')}</div>` +
-      `<div class="${CLASS_PREFIX}menu-title">Look</div>${menuLookRow(more)}` +
-      `<div class="${CLASS_PREFIX}menu-title">Row 1, column 1</div>` +
-      `<div class="${CLASS_PREFIX}pair"><button type="button" data-act="pick"${off}>Pick</button><button type="button" data-act="reset"${off}>Reset</button></div>` +
-      `<div class="${CLASS_PREFIX}menu-title">Labelled cells</div>` +
-      `<div class="${CLASS_PREFIX}pair"><button type="button" data-act="pick-range"${off}>Pick range</button><button type="button" data-act="reset-range"${off}>Reset</button></div>` +
-      (more ? `<button type="button" class="${CLASS_PREFIX}more" data-act="more">More settings…</button>` : '')
+    const { start = '', startChanged = false, cells = '', cellsChanged = false } = numbering
+    return title('Sides') + SIDE_CHOICES.map(radio).join('') +
+      title('Look') + menuLookRows(more) +
+      title('Numbering') +
+      numberingRow({ act: 'pick', name: 'Choose r1c1…', value: start, resetAct: 'reset', resetName: 'Reset r1c1', changed: startChanged, off }) +
+      numberingRow({ act: 'pick-range', name: 'Choose labelled cells…', value: cells, resetAct: 'reset-range', resetName: 'Reset labelled cells', changed: cellsChanged, off }) +
+      (more ? `${MENU_DIVIDER_HTML}<button type="button" class="${CLASS_PREFIX}more" data-act="more">⚙ Settings…</button>` : '')
   }
 
   const buttonLabel = (show) => `${SCRIPT_NAME}: ${show ? 'on' : 'off'}`
@@ -2798,7 +2834,7 @@
         Framework.closeDialog()
       }
     },
-    // The menu's Pick, Pick range and Resets, pick mode and the saved picks and ranges: a failure in any of them costs them only, and the labels go on from SudokuPad's rule and every row and column.
+    // The menu's numbering rows and their resets, pick mode and the saved picks and ranges: a failure in any of them costs them only, and the labels go on from SudokuPad's rule and every row and column.
     pick: {
       label: 'pick',
       needs: {
@@ -2865,7 +2901,7 @@
   ].join('\n')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { highlightFill, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
+    module.exports = { highlightFill, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, numberingOf, iconHtml, ICON_INK_ON_DARK, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_KEYS: tableKeys(SETTING_ROWS), ROW_BUTTON_RULES }
   }
   if (typeof document === 'undefined') return
 
@@ -3479,22 +3515,32 @@
   const PRESSED_CLASS = `${CLASS_PREFIX}pressed`
   const BUTTON_STYLE_ID = `${CLASS_PREFIX}button-style`
   const BOTTOM_ROW_STYLE_ID = `${CLASS_PREFIX}row`
-  const MENU_BUTTON = `${MENU} button`
   const BUTTON_CSS = [
     `${BUTTON}.${ON_CLASS} { background: color-mix(in srgb, ${SUDOKUPAD_PURPLE} 16%, transparent) !important; box-shadow: inset 0 0 0 2px ${SUDOKUPAD_PURPLE}; }`,
     `${BUTTON}.${PRESSED_CLASS} { ${PRESS_LAYER} !important; }`,
     arrowMenuCss(ARROW, MENU),
-    `${MENU} .${CLASS_PREFIX}menu-title { margin: 6px 0 4px; font-size: 12px; font-weight: 700; color: #666; }`,
-    `${MENU} .${ROW_CLASS} { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 4px 0; }`,
+    `${MENU} { min-width: 240px; }`,
+    `${MENU} .${CLASS_PREFIX}menu-title { padding: 8px 8px 4px 6px; font: 600 12px/1 sans-serif; color: ${MENU_MUTED}; }`,
+    `${MENU} .${CLASS_PREFIX}menu-title:first-child { padding-top: 2px; }`,
+    `${MENU} button { ${MENU_ROW_CSS}; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; border: none; background: none; box-shadow: none; color: inherit; font: inherit; justify-content: flex-start; text-align: left; white-space: nowrap; cursor: pointer; }`,
+    `${MENU} button:not(:disabled):hover, ${MENU} .${CLASS_PREFIX}line:has(button:not(:disabled):hover) { background: ${MENU_HOVER_FILL}; }`,
+    `${MENU} button:disabled { opacity: .45; cursor: default; }`,
+    `${MENU} [role="menuitemradio"]::before { content: ''; flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid ${SUDOKUPAD_PURPLE}; border-radius: 50%; }`,
+    `${MENU} [role="menuitemradio"][aria-checked="true"] { background: ${MENU_ACTIVE_FILL}; color: ${MENU_ACTIVE_INK}; font-weight: 600; }`,
+    `${MENU} [role="menuitemradio"][aria-checked="true"]::before { background: radial-gradient(${SUDOKUPAD_PURPLE} 40%, #fff 45%); }`,
+    // The line takes the tint under the pointer, so a row and its reset read as one row.
+    `${MENU} .${CLASS_PREFIX}line { display: flex; border-radius: 6px; }`,
+    `${MENU} .${CLASS_PREFIX}line button:hover { background: none; }`,
+    `${MENU} .${CLASS_PREFIX}line button:first-child { flex: 1; width: auto; padding-right: 0; }`,
+    `${MENU} .${CLASS_PREFIX}value { margin-left: auto; padding-left: 8px; font-size: 13px; color: ${MENU_MUTED}; }`,
+    `${MENU} .${CLASS_PREFIX}line .${CLASS_PREFIX}reset { flex: none; width: ${MIN_TARGET_PX}px; padding: 0; justify-content: center; color: ${SUDOKUPAD_PURPLE}; }`,
+    `${MENU} .${ROW_CLASS} { ${MENU_ROW_CSS}; height: 30px; margin: 0; font: inherit; color: inherit; }`,
+    `${MENU} label.${ROW_CLASS} { cursor: pointer; }`,
     ...sliderCss({ sliderRow: MENU_SLIDER_ROW, wedgeSlider: MENU_SIZE_ID }),
     `${MENU} .${MENU_SLIDER_ROW} { flex: 1; min-width: 110px; }`,
-    `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: #666; white-space: nowrap; }`,
-    `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 36px; height: 26px; margin: 0; padding: 0; cursor: pointer; }`,
-    `${MENU} .${CLASS_PREFIX}chips, ${MENU} .${CLASS_PREFIX}pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }`,
-    `${MENU_BUTTON} { box-sizing: border-box; min-height: 30px; margin: 0; padding: 0 14px; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 6px; background: #fff; color: ${INK}; font: inherit; cursor: pointer; }`,
-    `${MENU_BUTTON}[aria-pressed="true"] { border-color: ${DIALOG_SAVE_BORDER}; background: ${DIALOG_PURPLE}; color: #fff; }`,
-    `${MENU_BUTTON}:disabled { opacity: .45; cursor: default; }`,
-    `${MENU_BUTTON}.${CLASS_PREFIX}more { display: block; margin-top: 8px; min-height: 24px; padding: 0; border: none; background: none; color: ${DIALOG_PURPLE}; text-decoration: underline; }`
+    `${MENU} .${ROW_CLASS} output { flex: none; min-width: 2.8em; font-size: 12px; color: ${MENU_MUTED}; white-space: nowrap; }`,
+    `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 18px; height: 18px; margin: 0; padding: 0; cursor: pointer; }`,
+    `${MENU} button.${CLASS_PREFIX}more { ${MENU_FOOT_CSS}; height: auto; }`
   ].join('\n')
 
   const buttonOffNote = () => guard.offNote([labels])
@@ -3510,7 +3556,14 @@
     element.style.setProperty(ICON_INK_VAR, darkPage() ? ICON_INK_ON_DARK : ICON_INK)
   }
 
-  const menuMarkup = () => renderMenu(savedSettings, { pickOff: pick.off || labels.off, more: !settingsEntry.off })
+  // Read as the labels read it (`draw`), so a row says what the board shows: a failure in a saved value costs the pick, one in SudokuPad's rule the labels.
+  const menuNumbering = () => labels.run(() => {
+    const picked = pick.run(() => loadPick(pickStore, currentPuzzleKey()))
+    const range = pick.run(() => loadLabelledRange(pickStore, currentPuzzleKey()))
+    return numberingOf(app.puzzle, app.puzzle.getMinMaxRC(), { picked, range, letters: savedSettings.letters })
+  })
+
+  const menuMarkup = () => renderMenu(savedSettings, { numbering: menuNumbering(), pickOff: pick.off || labels.off, more: !settingsEntry.off })
 
   // The Look controls are drawn from the saved values. A key step on the slider saves, and the redraw keeps its focus for the next step.
   function drawMenu (menu) {
@@ -3522,11 +3575,20 @@
 
   const changeSettings = (changes) => saveAndApply({ ...savedSettings, ...changes })
 
+  const RESETS = { reset: { forget: forgetPick, row: 'pick' }, 'reset-range': { forget: forgetLabelledRange, row: 'pick-range' } }
+
+  // The reset goes with the value it resets, so the keyboard's focus moves to its row.
+  function resetFromMenu (item, { forget, row }) {
+    const focused = document.activeElement === item
+    resetSaved(forget)
+    buttonMenu.redraw()
+    if (focused) /** @type {HTMLElement | null} */ (document.querySelector(`${MENU} [data-act="${row}"]`))?.focus()
+  }
+
   function menuAct (item) {
     const { act, sides } = item.dataset
     if (act === 'sides') changeSettings({ sides: Number(sides) })
-    else if (act === 'reset') resetSaved(forgetPick)
-    else if (act === 'reset-range') resetSaved(forgetLabelledRange)
+    else if (RESETS[act]) resetFromMenu(item, RESETS[act])
     else if (act === 'pick' || act === 'pick-range') {
       buttonMenu.close()
       pick.run(() => startPick(act))

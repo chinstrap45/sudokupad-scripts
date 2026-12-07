@@ -8,7 +8,7 @@ import { installAll, loadInPlace, openPuzzleId, puzzleIdFor } from '../puzzles.m
 import { reloadWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, labelOn } from '../scripts.mjs'
-import { closeClean, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
+import { BUTTON, closeClean, DARK_PAGE_COLOR_VAR, expectedLabels, FILE as GRID, FRAME_ID, GROUP_ID, MENU, openMenu, PICK_LINE, PICK_PREFIX, PLAIN, readLabels, RING, sidesOf, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
 const PICKING = 'html.adjustable-grid-labels-picking'
 const PRESS_CLAIMED = 'data-sudokupad-scripts-press-claimed'
@@ -77,7 +77,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     return id
   }
 
-  it('Pick closes the menu and a press on a cell puts label 1 on its row and column; pick mode shows only while on', async () => {
+  it('Choose r1c1… closes the menu and a press on a cell puts label 1 on its row and column; pick mode shows only while on', async () => {
     await open(RING)
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
     assert.equal(await p.locator(PICK_LINE).count(), 0, 'no line before pick mode')
@@ -125,7 +125,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.equal(await shaded(p), null)
   })
 
-  it('Pick range fills the cell under the pointer, keeps the first cell marked, and shades the rectangle from it to the pointer, with the labels unchanged', async () => {
+  it('Choose labelled cells… fills the cell under the pointer, keeps the first cell marked, and shades the rectangle from it to the pointer, with the labels unchanged', async () => {
     await open(RING)
     await openMenu(p)
     await p.locator(`${MENU} [data-act="pick-range"]`).click()
@@ -361,16 +361,45 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
     assert.deepEqual(await storedKeys(p), [])
     await openMenu(p)
-    assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true, 'Pick is off in the menu')
+    assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true, 'Choose r1c1… is off in the menu')
   })
 
-  it('Pick and Reset are off in the menu while the saved Show labels is off', async () => {
+  it('the r1c1 row and its reset are off in the menu while the saved Show labels is off', async () => {
     await open(RING)
+    await startPick(p)
+    await pressCell(p, 2, 2)
+    await pickModeEnded(p)
     await p.evaluate(() => Framework.setData('AdjustableGridLabels_show', { v: 0, data: false }))
     await reloadWith(p, [])
     await openMenu(p)
     assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)
     assert.equal(await p.locator(`${MENU} [data-act="reset"]`).isDisabled(), true)
+  })
+
+  it('each numbering row says its value, and a reset is there only while that value is not the default', async () => {
+    await open(RING)
+    const rows = () => p.locator(`${MENU} .adjustable-grid-labels-value`).allTextContents()
+    const resets = () => p.locator(`${MENU} button.adjustable-grid-labels-reset`).evaluateAll((list) => list.map((el) => el.getAttribute('data-act')))
+    await openMenu(p)
+    assert.deepEqual(await rows(), ['r2c2', 'all'])
+    assert.deepEqual(await resets(), [])
+    await p.keyboard.press('Escape')
+    await startPick(p)
+    await pressCell(p, 2, 3)
+    await pickModeEnded(p)
+    await openMenu(p)
+    assert.deepEqual(await rows(), ['r3c4', 'all'])
+    assert.deepEqual(await resets(), ['reset'])
+    await p.keyboard.press('Escape')
+    await p.locator(MENU).waitFor({ state: 'detached' })
+    // From the keyboard: the reset goes once pressed, and the focus moves to its row.
+    await p.locator(`${BUTTON} [data-role="menu"]`).focus()
+    await p.keyboard.press('Enter')
+    await p.locator(`${MENU} [data-act="reset"]`).focus()
+    await p.keyboard.press('Enter')
+    assert.deepEqual(await settle(rows, ['r2c2', 'all']), ['r2c2', 'all'])
+    assert.deepEqual(await resets(), [])
+    assert.equal(await p.evaluate(() => document.activeElement.getAttribute('data-act')), 'pick')
   })
 
   it('a malformed saved pick reads as no pick, with no page error', async () => {

@@ -61,7 +61,7 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     await topIs(NUMBERS(-3, 7))
   })
 
-  it('Pick range takes two presses, and the rows and columns outside the rectangle get no label on any side', async () => {
+  it('Choose labelled cells… takes two presses, and the rows and columns outside the rectangle get no label on any side', async () => {
     await open(WIDE, 12)
     await pickRange([0, 0], [8, 8])
     const cut = await topIs(NUMBERS(1, 9))
@@ -137,8 +137,12 @@ describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: f
     assert.equal((await storedKeys()).filter((k) => k.includes(PICK_PREFIX)).length, 1)
     await topIs(NUMBERS(0, 8))
     await openMenu(p)
+    const values = () => p.locator(`${MENU} .adjustable-grid-labels-value`).allTextContents()
+    assert.deepEqual(await values(), ['r3c3', 'r0c0 – r8c8'], 'the r1c1 cell by its place in the grid, the range by the numbers on the board')
     await p.locator(`${MENU} [data-act="reset-range"]`).click()
     await topIs(NUMBERS(-1, 9))
+    assert.deepEqual(await settle(values, ['r3c3', 'all']), ['r3c3', 'all'])
+    assert.equal(await p.locator(`${MENU} [data-act="reset-range"]`).count(), 0, 'the reset goes with the range')
     assert.equal((await storedKeys()).length, 2, 'the pick and its index stay')
     await p.locator(`${MENU} [data-act="reset"]`).click()
     await topIs(NUMBERS(0, 10))

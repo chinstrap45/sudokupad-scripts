@@ -45,17 +45,17 @@ describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s'
     await p.locator(MENU).waitFor({ state: 'detached' })
   })
 
-  it('from the keyboard, Enter on the arrow opens the menu on its first button, the arrow keys and Enter pick a Sides chip and keep the focus on it, and Escape gives the focus back to the button', async () => {
+  it('from the keyboard, Enter on the arrow opens the menu on its first button, the arrow keys and Enter pick a Sides row and keep the focus on it, and Escape gives the focus back to the button', async () => {
     const focused = () => p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.sides ?? document.activeElement.id)
     await p.locator(`${BUTTON} [data-role="menu"]`).focus()
     await p.keyboard.press('Enter')
     await p.locator(MENU).waitFor({ state: 'visible' })
-    const [first, second] = await p.locator(`${MENU} [data-act="sides"]`).evaluateAll((chips) => chips.map((chip) => chip.dataset.sides))
+    const [first, second] = await p.locator(`${MENU} [data-act="sides"]`).evaluateAll((rows) => rows.map((row) => row.dataset.sides))
     assert.equal(await focused(), first)
-    const pressed = () => p.locator(`${MENU} [data-act="sides"][aria-pressed="true"]`).getAttribute('data-sides')
+    const pressed = () => p.locator(`${MENU} [data-act="sides"][aria-checked="true"]`).getAttribute('data-sides')
     await p.keyboard.press('Enter')
     assert.equal(await settle(pressed, first), first)
-    assert.equal(await focused(), first, 'the redraw keeps the focus on the chip')
+    assert.equal(await focused(), first, 'the redraw keeps the focus on the row')
     await p.keyboard.press('ArrowRight')
     assert.equal(await focused(), second)
     await p.keyboard.press('Enter')
@@ -65,8 +65,8 @@ describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s'
     assert.equal(`#${await focused()}`, BUTTON)
   })
 
-  it('Enter or Space held on the arrow only opens the menu: the repeats and the release pick no Sides chip', async () => {
-    const pressed = () => p.locator(`${MENU} [data-act="sides"][aria-pressed="true"]`).getAttribute('data-sides')
+  it('Enter or Space held on the arrow only opens the menu: the repeats and the release pick no Sides row', async () => {
+    const pressed = () => p.locator(`${MENU} [data-act="sides"][aria-checked="true"]`).getAttribute('data-sides')
     for (const key of ['Enter', 'Space']) {
       await p.locator(`${BUTTON} [data-role="menu"]`).focus()
       await p.keyboard.down(key)
