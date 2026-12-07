@@ -442,3 +442,30 @@ describe('A menu pick after Undo brought back a deleted profile\'s coloring', { 
     } finally { await context.close() }
   })
 })
+
+describe('Off after Undo brought back a deleted profile\'s coloring', { concurrency: false }, () => {
+  it('keeps a color of the deleted profile\'s that was given by hand to a cell with no digit', async () => {
+    const { context, p, errors } = await openSession(browser(), script, { saved: { [MODE_STORAGE_KEY]: SAVED_MODE.Cell } })
+    try {
+      assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+      const opened = await cellColorsOn(p)
+      await openEditorOn(p)
+      await deleteProfileRow(p, 1)
+      await closeDialogWith(p, 'Save', EDITOR)
+      await undoAll(p)
+      assert.deepEqual(await settle(() => cellColorsOn(p), opened), opened)
+      const empty = GIVENS.indexOf('0')
+      const hand = opened.find((colours) => colours.length > 0)
+      await p.evaluate(([index, key]) => {
+        const a = Framework.app
+        a.deselect()
+        a.select([[].concat(a.puzzle.cells).flat(Infinity)[index]])
+        a.act({ type: 'colour', arg: key })
+        a.deselect()
+      }, [empty, hand[0]])
+      await pressTo(p, 'Off')
+      assert.deepEqual(await settle(async () => (await cellColorsOn(p)).flatMap((colours, i) => (colours.length ? [[i, colours]] : [])), [[empty, hand]]), [[empty, hand]])
+      assert.deepEqual(errors, [])
+    } finally { await context.close() }
+  })
+})

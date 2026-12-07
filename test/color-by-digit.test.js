@@ -11,7 +11,7 @@ const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 // SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { replacedColors, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, shadeOnCell, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
+const { restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, shadeOnCell, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
 
 const chipsOf = (groups, style = 'cell', digitGroups = groups) => shownChips(style, groups, digitGroups)
 const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
@@ -2504,20 +2504,22 @@ test('strippedGivens: the givens that take a group color lost it, all of them', 
   assert.equal(strippedGivens([bare[2], bare[3]], [bare[2], bare[3]], groups), false, 'no given takes a color')
 })
 
-test('strippedGivens: an Undo that puts another coloring on the givens took none back', () => {
-  const before = [planCellOf({ given: '1', colours: ['a'] }), planCellOf({ given: '3', colours: ['b'] })]
-  const other = [planCellOf({ given: '1', colours: ['x'] }), planCellOf({ given: '3', colours: ['y'] })]
-  assert.equal(strippedGivens(before, other, groups), false)
-  assert.equal(strippedGivens(before, [other[0], planCellOf({ given: '3' })], groups), false, 'the other coloring leaves one given bare')
-  const own = [planCellOf({ given: '1', colours: ['a', 'x'] }), planCellOf({ given: '3', colours: ['b'] })]
-  assert.equal(strippedGivens(own, [other[0], planCellOf({ given: '3' })], groups), true, 'a color the given held before the Undo too is not put on by it')
+test('restoredColoring: the colors an Undo put on each given as it took a group color off one and colored each digit alike', () => {
+  const given = (digit, ...colours) => planCellOf({ given: digit, colours })
+  const before = [given('1', 'a'), given('1', 'a'), given('3', 'b'), given('9'), planCellOf({ value: '1', colours: ['a'] })]
+  const after = [given('1', 'x'), given('1', 'x'), given('3', 'b'), given('9', 'y'), planCellOf({ value: '1', colours: ['z'] })]
+  assert.deepEqual(restoredColoring(before, after, groups), [{ index: 0, keys: ['x'] }, { index: 1, keys: ['x'] }, { index: 3, keys: ['y'] }], 'givens alone')
+  assert.deepEqual(restoredColoring(after, before, groups), [], 'no group color came off a given')
+  assert.deepEqual(restoredColoring(before, [given('1', 'x'), given('1'), after[2], after[3], after[4]], groups), [], 'one 1 colored and one not, as by hand')
+  const fogged = planCellOf({ given: '1', fogged: true })
+  assert.deepEqual(restoredColoring([...before, fogged], [...after, fogged], groups).length, 3, 'a fogged given takes no color, so it is not compared')
 })
 
-test('replacedColors: the colors an Undo put on the givens as it took a group color off one', () => {
-  const before = [planCellOf({ given: '1', colours: ['a'] }), planCellOf({ given: '3', colours: ['b'] }), planCellOf({ given: '9' }), planCellOf({ value: '1', colours: ['a'] })]
-  const after = [planCellOf({ given: '1', colours: ['x'] }), planCellOf({ given: '3', colours: ['b'] }), planCellOf({ given: '9', colours: ['y'] }), planCellOf({ value: '1', colours: ['z'] })]
-  assert.deepEqual(replacedColors(before, after, groups), ['x', 'y'], 'a given alone, and each color once')
-  assert.deepEqual(replacedColors(after, before, groups), [], 'no group color came off a given')
+test('planClear and planSwitch: a color named for one cell comes off that cell and no other, and once', () => {
+  const cells = [planCellOf({ given: '1', colours: ['x', 'a'] }), planCellOf({ colours: ['x'] })]
+  const alsoAt = (index) => (index === 0 ? ['x', 'a'] : [])
+  assert.deepEqual(planClear(cells, ['a'], alsoAt), [{ action: 'remove', key: 'a', indices: [0] }, { action: 'remove', key: 'x', indices: [0] }])
+  assert.deepEqual(planSwitch(cells, groups, [], alsoAt).filter((op) => op.key === 'x'), [{ action: 'remove', key: 'x', indices: [0] }])
 })
 
 test('isSelectionEntry: SudokuPad\'s select, deselect, highlight and unpause entries, and no other', () => {

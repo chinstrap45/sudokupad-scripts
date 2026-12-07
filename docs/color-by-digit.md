@@ -115,7 +115,7 @@ choose what it colors (a line under them in the dialog says which is which). You
   coloring of a puzzle played with coloring off, so an Undo can take the colors off the givens. The button then follows: Cell goes to Off,
   Both to Digit, and Redo puts both back. That is for this page only: your saved choice stays, and the next puzzle opens with it.
 - An Undo can bring back the coloring of a profile you have since deleted, or replaced by a Save or a paste: the givens show its colors
-  again and the button stays as it was. Turning off, switching the cell profile or saving changed groups takes those colors off too.
+  again and the button stays as it was. Turning off, switching the cell profile or saving changed groups takes those colors off the givens too.
 - Turning off with Cell ticked, or unticking Cell while on, takes every group color of the active profile off every cell, in one
   undo step; colors in no group stay. A group color you remove by hand in Cell stays off until that cell's digit or center marks
   change, or until turning Cell on, a restart, or a reload in Cell recolors the cell.
