@@ -209,4 +209,8 @@ export async function assertPressState (page, selector, expected) {
 // Empties the puzzle's replay and undo stack. Every earlier check in a file grows the replay, and `loadReplay` plays one back
 // at about 13 ms an action, so a check that loads a replay restarts first and holds only its own actions.
 /** @param {Page} page */
+// Forces SudokuPad's settings save, before a reload: `Framework.setSetting` saves 500 ms after the last change, and a reload sooner loses the change (#1269).
+// A lost pen tool setting also replays every saved pen stroke in color 1 (#1557). The save writes this tab's whole settings, over any another tab saved.
+/** @param {import('playwright').Page} p */
+export const saveSettings = (p) => p.evaluate(() => Framework.saveSettings())
 export const restartPuzzle = (page) => page.evaluate(() => Framework.app.restartPuzzle())

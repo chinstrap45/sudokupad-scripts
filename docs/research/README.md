@@ -55,8 +55,8 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
 - `docs/research/sudokupad-row-col-labels.md` — SudokuPad's Show Row/Col Labels (2026-11-28). What it draws, which cell it
   calls 1 (`getMinMaxRC`), and the Penpa UI's four-sided labels; read for Adjustable Grid Labels (#1264), then run live for #1266:
   label 1, the labels' color and margin, a script's own group through a puzzle load, and the rule that hides them.
-- `docs/research/pen-reload-color.md` — A quick reload brings pen strokes back in color 1 (#681). Verdict: SudokuPad does it
-  alone; no script changes the color.
+- `docs/research/pen-reload-color.md` — A quick reload brings pen strokes back in color 1 (#681). Verdict (#1557): the reload beat
+  SudokuPad's late settings save, and SudokuPad replays pen strokes in color 1 with the pen tool off; no script changes the color.
 - `docs/research/sudokubank-to-sudokupad.md` — SudokuBank to SudokuPad: is a translator feasible? (2026-11-03). Dropped by Chris's
   ruling after SudokuBank's terms; reopening starts from those terms.
 - `docs/research/other-sudokupad-userscripts.md` — Other SudokuPad userscripts, and SudokuPad's own features (2026-11-06). What

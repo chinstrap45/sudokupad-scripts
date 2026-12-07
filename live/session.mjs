@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
 import { chromium } from 'playwright'
-import { gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle } from './page.mjs'
+import { gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
 import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
 /** @typedef {import('playwright').Page} Page */
@@ -158,15 +158,14 @@ export const openFresh = (browser, scripts, options = {}) => openWith(browser, s
 
 // Reloads the page and gets it past Start Puzzle with `scripts` injected at `mode` again. A script injected at `document-idle`
 // stays registered for every later load of its page, so a page opened that way reloads with no scripts named.
-// SudokuPad saves its settings 500 ms after the last change, and a reload sooner loses the change (#1269), so the save is forced first:
-// a player who reloads has paused that long. The save writes this tab's whole settings, over any another tab saved: a check of
-// SudokuPad settings across tabs changes them in the tab it reloads.
+// The settings are saved first (`saveSettings` of page.mjs): a player who reloads has paused that long. A check of SudokuPad settings across tabs
+// changes them in the tab it reloads.
 /** @param {Page} p @param {Script[]} scripts @param {{ mode?: string }} [options] */
 export async function reloadWith (p, scripts, { mode = 'after-start' } = {}) {
   checkMode(mode)
   const codes = scripts.map(codeOf)
   if (mode === 'document-idle') await injectAtIdle(p, codes)
-  await p.evaluate(() => Framework.saveSettings())
+  await saveSettings(p)
   await p.reload({ waitUntil: 'load' })
   await startWith(p, codes, { mode })
 }

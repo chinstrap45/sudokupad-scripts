@@ -5,9 +5,9 @@ import { KINDS } from './actions.mjs'
 import { RULES, ruleViolations, UNDOING_KINDS } from './rules.mjs'
 
 const rule = (name) => RULES.find((r) => r.name === name)
-// `earlier` is the step before `before` as overrides of its page: `{ action, page, strokeSinceReload }`, with its own `earlier` the same way.
+// `earlier` is the step before `before` as overrides of its page: `{ action, page }`, with its own `earlier` the same way.
 const check = (name, now, { before = {}, action = 'click cell', earlier = null } = {}) => {
-  const step = (e) => e && { action: e.action, strokeSinceReload: e.strokeSinceReload, before: { page: quietPage(e.page) }, earlier: step(e.earlier) }
+  const step = (e) => e && { action: e.action, before: { page: quietPage(e.page) }, earlier: step(e.earlier) }
   const earlierStep = step(earlier)
   return rule(name).check({ now: { page: quietPage(now) }, before: { page: quietPage(before) }, action, earlier: earlierStep })
 }
@@ -184,23 +184,8 @@ describe('the rules', () => {
     })
     // SudokuPad serializes a pen entry, color included, after its cell's fifth slash.
     const penned = (color, mode = 'Digit') => ({ ...board, cells: ['5///5', `/////2${color}`, ''], penState: [`pen-2 pencolor-${color}`], penDrawn: [`pen-2 pencolor-${color}`], colorByDigit: colorByDigit(mode, [['5', ['5']], [''], ['']]) })
-    const afterPen = { before: penned(2), action: 'reload', earlier: { action: 'pen drag, second button', page: board, strokeSinceReload: true } }
-    it('holds when a reload right after a pen action draws every stroke in color 1, in every Color by Digit mode (SudokuPad alone does it, #681)', () => {
-      for (const mode of ['Cell', 'Digit', 'Both', 'Off']) assert.deepEqual(check('reload-changes-nothing', penned(1, mode), { ...afterPen, before: penned(2, mode) }), [], mode)
-    })
-    it('fails when a reload gives a stroke another color than color 1, or changes its shape', () => {
-      assert.equal(check('reload-changes-nothing', penned(3), afterPen).length, 3)
-      assert.equal(check('reload-changes-nothing', { ...penned(1), penState: ['pen-5 pencolor-1'], penDrawn: ['pen-5 pencolor-1'] }, afterPen).length, 2)
-    })
-    it('fails on the color reset when the action before the reload is no stroke and none came since the last reload, which a script could cause', () => {
-      assert.equal(check('reload-changes-nothing', penned(1), { ...afterPen, earlier: { action: 'click cell', page: board, strokeSinceReload: false } }).length, 3)
-      assert.equal(check('reload-changes-nothing', penned(1), { ...afterPen, earlier: null }).length, 3)
-    })
-    it('holds when a stroke came earlier and the step right before the reload is a key press (#743)', () => {
-      assert.deepEqual(check('reload-changes-nothing', penned(1), { ...afterPen, earlier: { action: 'press z', page: board, strokeSinceReload: true } }), [])
-    })
-    it('still compares the marks of a cell when it ignores the pen colors', () => {
-      assert.equal(check('reload-changes-nothing', { ...penned(1), cells: ['6///5', '/////21', ''] }, afterPen).length, 1)
+    it('fails when a reload gives a stroke another color (#1557)', () => {
+      for (const color of [1, 3]) assert.equal(check('reload-changes-nothing', penned(color), { before: penned(2), action: 'reload' }).length, 3, `color ${color}`)
     })
     it('fails when a reload changes a digit', () => {
       assert.equal(check('reload-changes-nothing', { ...board, colorByDigit: colorByDigit('Digit', [['6', ['5']], [''], ['']]) }, { before: board, action: 'reload' }).length, 1)
@@ -230,12 +215,11 @@ describe('the rules', () => {
     it('holds when a redo right after an undo gives back the page from before the undo', () => {
       assert.deepEqual(undoThenRedo(board), [])
     })
-    it('holds when the reload before the undo brought the strokes back in color 1 and the redo gives their saved color back (#681)', () => {
+    it('fails when a redo changes a stroke\'s color, after a reload that drew it in color 1 too (#1557)', () => {
       const reloaded = { ...board, cells: ['5///5', '/////21', ''], penState: ['pen-2 pencolor-1'], penDrawn: ['pen-2 pencolor-1'] }
       const redone = { ...reloaded, cells: ['5///5', '/////27', ''], penState: ['pen-2 pencolor-7'], penDrawn: ['pen-2 pencolor-7'] }
       const afterReload = { action: 'undo', page: reloaded, earlier: { action: 'reload', page: redone } }
-      assert.deepEqual(check('undo-redo-restores', redone, { before: undone, action: 'redo', earlier: afterReload }), [])
-      assert.equal(check('undo-redo-restores', redone, { before: undone, action: 'redo', earlier: { ...afterReload, earlier: { action: 'click cell', page: redone } } }).length, 3)
+      assert.equal(check('undo-redo-restores', redone, { before: undone, action: 'redo', earlier: afterReload }).length, 3)
     })
     it('fails when the page differs, naming the field', () => {
       assert.deepEqual(undoThenRedo({ ...board, penDrawn: [] }), ['penDrawn was ["pen-1 pencolor-2"] and is now []'])
