@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.48
+// @version      0.8.50
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.48'
+  const VERSION = '0.8.50'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -608,25 +608,48 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:press-claim>
+  // <lib:pen-claims>
+  // Generated from lib/pen-claims.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // Every pen value (the first character of a pen entry) that is spoken for, so no two claim one: a cell holds one entry per value. A script that stores a new value claims
+  // it here and reads it from here. Which characters work as a value: docs/research/sudokupad-pen-edge-marks.md § Pen values past `z`.
+  // A value stays lowercase, because SudokuPad lowercases a pen value when it undoes or replays one. SudokuPad's own stop at `g`.
+  const PEN_CLAIMS = {
+    // SudokuPad's own lines, edge X marks and cell circle and cross.
+    sudokuPad: { values: ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'g'] },
+    // Pen Tool Extras: the marks it adds on a cell's right, bottom, left and top edge, on a grid corner (lib/pen-marks.js says what each position means) and in a cell's middle.
+    edgeRight: { values: ['h', 'i', 'j'] },
+    edgeBottom: { values: ['k', 'l', 'm'] },
+    edgeLeft: { values: ['n', 'o', 'p'] },
+    edgeTop: { values: ['q', 'r', 's'] },
+    cornerTopLeft: { values: ['t', 'w'] },
+    cornerBottomRight: { values: ['u', 'x'] },
+    cornerFar: { values: ['v', 'y'] },
+    cellDot: { values: ['z'] },
+    // Text Anywhere's undo mark (lib/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
+    textAnywhereUndoMark: { values: ['ß'], row: 0, col: 0 }
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:pen-claims>
   // <lib:pen-marks>
   // Generated from lib/pen-marks.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
   // Where a pen mark sits, read off the cell it is stored on (docs/research/sudokupad-pen-edge-marks.md). Pen Tool Extras draws these marks and Adjustable Grid Labels
-  // reads a pressed one to tell which cells the press touched.
+  // reads a pressed one to tell which cells the press touched. The values Pen Tool Extras adds are claimed in lib/pen-claims.js.
+  /* global PEN_CLAIMS */
   // Keyed by the pen value of SudokuPad's own edge X on a cell's right, bottom, left and top edge. An edge between two cells is stored on one of them. `midpoint` is the
-  // edge's middle as a [row, col] offset from the cell's top left corner. `added` is the values Pen Tool Extras adds on that edge: SudokuPad's own pen values stop at `g`, so
-  // `h` onward are free, and they stay lowercase letters because SudokuPad lowercases a pen value when it undoes or replays one.
+  // edge's middle as a [row, col] offset from the cell's top left corner. `added` is the values Pen Tool Extras adds on that edge.
   const PEN_EDGE_MARKS = {
-    3: { midpoint: [0.5, 1], added: ['h', 'i', 'j'] },
-    4: { midpoint: [1, 0.5], added: ['k', 'l', 'm'] },
-    b: { midpoint: [0.5, 0], added: ['n', 'o', 'p'] },
-    c: { midpoint: [0, 0.5], added: ['q', 'r', 's'] }
+    3: { midpoint: [0.5, 1], added: PEN_CLAIMS.edgeRight.values },
+    4: { midpoint: [1, 0.5], added: PEN_CLAIMS.edgeBottom.values },
+    b: { midpoint: [0.5, 0], added: PEN_CLAIMS.edgeLeft.values },
+    c: { midpoint: [0, 0.5], added: PEN_CLAIMS.edgeTop.values }
   }
 
   // A grid corner is stored as a mark on one cell. `br` is a cell's bottom right corner, which is every corner with a cell up and to the left of it, so a corner shared by four
   // cells is stored once; `tl` is the top left corner, for the grid's top and left edge; `far` is the top right corner of the top row's last cell or the bottom left corner of the
   // bottom row's first, the two grid corners the other kinds cannot reach. Each kind lists the X, then the circle.
-  const PEN_CORNER_VALUES = { tl: ['t', 'w'], br: ['u', 'x'], far: ['v', 'y'] }
+  const PEN_CORNER_VALUES = { tl: PEN_CLAIMS.cornerTopLeft.values, br: PEN_CLAIMS.cornerBottomRight.values, far: PEN_CLAIMS.cornerFar.values }
 
   /**
    * @param {string} kind

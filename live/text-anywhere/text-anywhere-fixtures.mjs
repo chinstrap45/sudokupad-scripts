@@ -15,7 +15,7 @@ const { HOLD_TO_EDIT_MS } = createRequire(import.meta.url)('../../text-anywhere.
 export const SCRIPT_FILE = 'text-anywhere.user.js'
 export const script = scriptSource(SCRIPT_FILE)
 
-// The undo mark's pen value (`UNDO_MARK.pen` in the script, which is not exported) and how many undo-stack entries one mark group adds with a cell selected: 6 or 7 (with none selected, SudokuPad records fewer).
+// The undo mark's pen value (`UNDO_MARK.pen` in lib/undo-marks.js, which the script does not export) and how many undo-stack entries one mark group adds with a cell selected: 6 or 7 (with none selected, SudokuPad records fewer).
 export const UNDO_MARK_PEN = 'ß'
 export const MARK_ENTRIES = [6, 7]
 export const undoMarkCount = (p) => p.evaluate((pen) => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith(`pe:${pen}`)).length, UNDO_MARK_PEN)

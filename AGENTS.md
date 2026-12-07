@@ -65,7 +65,8 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
 - **SudokuPad's own code is never published** (Chris, 2026-11-29): no artifact, upload, commit or page of this repo holds a file sudokupad.app served (its scripts, styles or the recording). A Playwright trace of a page served by `route.fulfill` holds every served body (#1318), so a trace is uploaded only once that is stripped.
 - **Keys**: before you propose, add or change a keyboard shortcut: read `docs/agents/keys.md`. A key SudokuPad's own pen tool acts on is never a script's shortcut.
 - **Pen values are not scarce** (#721): Pen Tool Extras is not running out. Before you say it is, read `docs/research/sudokupad-pen-edge-marks.md`
-  § Pen values past `z` (which characters work as a pen value).
+  § Pen values past `z` (which characters work as a pen value). `lib/pen-claims.js`
+  lists the values claimed (#1580): a new one goes there, and its test fails on a value claimed twice.
 
 ## Agent skills
 
