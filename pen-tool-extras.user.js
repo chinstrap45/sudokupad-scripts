@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.129
+// @version      1.32.130
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.129'
+  const VERSION = '1.32.130'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -2247,6 +2247,7 @@
   /* eslint-disable no-unused-vars */
   // Every pen value (the first character of a pen entry) that is spoken for, so no two claim one: a cell holds one entry per value. A script that stores a new value claims
   // it here and reads it from here. Which characters work as a value: docs/research/sudokupad-pen-edge-marks.md § Pen values past `z`.
+  // A value stays lowercase, because SudokuPad lowercases a pen value when it undoes or replays one. SudokuPad's own stop at `g`.
   const PEN_CLAIMS = {
     // SudokuPad's own lines, edge X marks and cell circle and cross.
     sudokuPad: { values: ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'g'] },
@@ -2271,8 +2272,7 @@
   // reads a pressed one to tell which cells the press touched. The values Pen Tool Extras adds are claimed in lib/pen-claims.js.
   /* global PEN_CLAIMS */
   // Keyed by the pen value of SudokuPad's own edge X on a cell's right, bottom, left and top edge. An edge between two cells is stored on one of them. `midpoint` is the
-  // edge's middle as a [row, col] offset from the cell's top left corner. `added` is the values Pen Tool Extras adds on that edge: SudokuPad's own pen values stop at `g`, so
-  // `h` onward are free, and they stay lowercase letters because SudokuPad lowercases a pen value when it undoes or replays one.
+  // edge's middle as a [row, col] offset from the cell's top left corner. `added` is the values Pen Tool Extras adds on that edge.
   const PEN_EDGE_MARKS = {
     3: { midpoint: [0.5, 1], added: PEN_CLAIMS.edgeRight.values },
     4: { midpoint: [1, 0.5], added: PEN_CLAIMS.edgeBottom.values },

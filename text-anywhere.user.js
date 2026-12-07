@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.158
+// @version      0.46.159
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.158'
+  const VERSION = '0.46.159'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -3528,6 +3528,7 @@
   /* eslint-disable no-unused-vars */
   // Every pen value (the first character of a pen entry) that is spoken for, so no two claim one: a cell holds one entry per value. A script that stores a new value claims
   // it here and reads it from here. Which characters work as a value: docs/research/sudokupad-pen-edge-marks.md § Pen values past `z`.
+  // A value stays lowercase, because SudokuPad lowercases a pen value when it undoes or replays one. SudokuPad's own stop at `g`.
   const PEN_CLAIMS = {
     // SudokuPad's own lines, edge X marks and cell circle and cross.
     sudokuPad: { values: ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'g'] },
@@ -3551,7 +3552,7 @@
   // Undo marks: a script's own state on SudokuPad's undo stack. A change to the state sends one undo mark, an invisible pen stroke (a pen value SudokuPad stores and
   // never draws, on one cell) in a group of its own, so SudokuPad stores, undoes, redoes, saves and replays it like any pen stroke. Nothing wraps Undo: after each action
   // the state shown is the starting state with the changes of the marks still on the stack applied in order (docs/research/text-anywhere/undo-marker.md).
-  // A change is a list of splices, `{ at, removed, added }`, over a list of items (Text Anywhere's notes); `pen`, `row` and `col` are the caller's, so a second script takes its own pen value.
+  // A change is a list of splices, `{ at, removed, added }`, over a list of items (Text Anywhere's notes); The functions take `pen`, `row` and `col` from the caller, so a second script claims its own pen value in lib/pen-claims.js and passes that.
   /* global PEN_CLAIMS */
 
   // Text Anywhere's mark: its pen value and cell, as claimed in lib/pen-claims.js.
