@@ -220,7 +220,7 @@ describe('Text Anywhere\'s selection', { concurrency: false }, () => {
     assert.equal(await p.locator(CLEAR_BUTTON).getAttribute('aria-label'), 'Clear all')
     await p.click(CLEAR_BUTTON)
     await p.locator(DIALOG).waitFor({ state: 'visible' })
-    assert.match(await p.locator(DIALOG).textContent(), /Delete (all \d+ notes|the note)\? This cannot be undone\./)
+    assert.match(await p.locator(DIALOG).textContent(), /Delete (all \d+ notes|the note)\? Undo brings (them|it) back\./)
     // SudokuPad's dialog ignores a close until showDialog has cleared window.dialogJustShown.
     await p.waitForFunction(() => !window.dialogJustShown)
     await p.click(`${DIALOG} button:text-is("Cancel")`)

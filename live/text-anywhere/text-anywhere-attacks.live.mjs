@@ -8,6 +8,7 @@ import { SETTLE_MS, settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { boxOpen, clickAt, finishNote, gridPoint, mouseDrag, restart, typeText, undoDepth } from '../board.mjs'
 import { slideTo } from '../slider.mjs'
+import { flushSave } from '../all-scripts.mjs'
 
 const { CLEAR_BUTTON, DIALOG, DIGIT_BUTTON, OPACITY_SLIDER, SIZE_SLIDER, TEXT_BOX, TEXTS } = textAnywhere
 const { HIT_MARGIN_PX } = createRequire(import.meta.url)('../../text-anywhere.user.js')
@@ -142,7 +143,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     }
   })
 
-  it('attack 21e: a reopened note typed in is saved while typing, and a note emptied then Escaped after a Restart leaves Undo bringing the cleared notes back', async () => {
+  it('attack 21e: a reopened note typed in is saved while typing, and a note emptied then Escaped after a Restart changes nothing, so the Undo after Restart brings back the notes from before it, the one a reload saved mid-typing too', async () => {
     await typeText(p, OTHER, 'old')
     await textAnywhere.reopen(p, await gridPoint(p, OTHER))
     await p.keyboard.type('+new')
@@ -155,8 +156,11 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.deepEqual(await settle(savedTexts, ['x'], SETTLE_MS, SAVE_QUIET_MS), ['x'])
     await p.keyboard.press('Backspace')
     await finishNote(p)
+    assert.deepEqual(await shown(), [], 'Restart cleared the notes')
+    // The reload came while '+new' was being typed, so no mark carried it and the saved notes became the starting set; the Undo after Restart brings that back with the board.
     await undoButton()
-    assert.deepEqual(await settle(shown, ['old+new']), ['old+new'], 'Undo brought the Restart\'s notes back')
+    assert.deepEqual(await settle(shown, ['old+new']), ['old+new'], 'Undo brings back the notes no undo mark carried, as they were')
+    assert.deepEqual(await savedTexts(), ['old+new'])
   })
 
   it('attack 22: Undo and Redo pressed over and over inside a note, and Undo from the bottom row, keep the note\'s text and SudokuPad\'s state sound', async () => {
@@ -184,6 +188,35 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.deepEqual(await savedTexts(), ['abc'])
   })
 
+  // Ctrl switches SudokuPad to Centre, and leaving the tool finishes the note, so the Undo takes the typing session; the panel the switch hides holds the focused slider.
+  it('attack 22b: Ctrl+Z with a note open and the focus on the size slider finishes the note first, so Undo takes that typing back and Redo brings it back', async () => {
+    await typeText(p, OTHER, 'first')
+    await clickAt(p, SPOT)
+    await p.keyboard.type('typed')
+    await p.focus(SIZE_SLIDER)
+    assert.equal(await boxOpen(p), true, 'the note is still open with the focus on the slider')
+    await p.keyboard.press('Control+z')
+    await noOpenBox()
+    assert.deepEqual(await settle(shown, ['first']), ['first'], 'Undo took the typing session back')
+    assert.deepEqual(await settle(savedTexts, ['first']), ['first'])
+    await p.click('#control-redo')
+    assert.deepEqual(await settle(shown, ['first', 'typed']), ['first', 'typed'], 'Redo brought it back')
+  })
+
+  it('attack 22c: an Undo that reaches SudokuPad with a note open and no key or press (a script, a replay) finishes the note on top of what the Undo left, so no typing is lost', async () => {
+    await typeText(p, OTHER, 'first')
+    await clickAt(p, SPOT)
+    await p.keyboard.type('typed')
+    await p.evaluate(() => /** @type {any} */ (Framework.app).undo())
+    assert.deepEqual(await settle(shown, ['typed']), ['typed'], 'the Undo took the first note back, and the typing stays')
+    await noOpenBox()
+    assert.deepEqual(await settle(savedTexts, ['typed']), ['typed'])
+    await undoButton()
+    assert.deepEqual(await settle(shown, []), [], 'the typing is an undo step of its own')
+    await p.click('#control-redo')
+    assert.deepEqual(await settle(shown, ['typed']), ['typed'])
+  })
+
   it('attack 23: an empty note left by a click elsewhere is discarded, and Undo afterwards brings nothing back', async () => {
     await typeText(p, OTHER, 'stay')
     await clickAt(p, SPOT)
@@ -192,9 +225,11 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     assert.equal(await boxOpen(p), false)
     assert.deepEqual(await shown(), ['stay'], 'the empty note left nothing')
     assert.deepEqual(await savedTexts(), ['stay'])
+    // The empty note sent no undo mark, so the Undo takes back 'stay' alone and nothing else comes back.
     await undoButton()
-    await p.keyboard.press('Control+z')
-    assert.deepEqual(await shown(), ['stay'], 'Undo did not touch the notes')
+    assert.deepEqual(await settle(shown, []), [], 'Undo took the typed note and brought nothing back')
+    await p.click('#control-redo')
+    assert.deepEqual(await settle(shown, ['stay']), ['stay'])
     await reload()
     assert.deepEqual(await shown(), ['stay'])
   })
@@ -346,11 +381,23 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
       assert.ok(note.size > before[i].size, 'bigger')
       assert.equal(note.opacity, 40, 'faded')
     }
-    for (let i = 0; i < 3; i++) await undoButton()
-    await p.keyboard.press('Control+z')
-    assert.equal(await p.evaluate(() => Framework.app.grid.getCell(7, 7).propGet('normal') ?? null), null, 'Undo took the digit back')
-    assert.deepEqual(await saved(), changed, 'and left the notes as they were changed')
+    // Undo takes the panel's changes back, one gesture each, before it reaches the digit.
+    const digit = () => p.evaluate(() => Framework.app.grid.getCell(7, 7).propGet('normal') ?? null)
+    for (let i = 0; i < 6 && JSON.stringify(await saved()) !== JSON.stringify(before); i++) {
+      await undoButton()
+      await textAnywhere.frames(p)
+    }
+    assert.deepEqual(await settle(saved, before), before, 'Undo took the Size, Color and Opacity changes back')
+    assert.notEqual(await digit(), null, 'the digit is still there')
+    await undoButton()
+    assert.equal(await settle(digit, null), null, 'the next Undo took the digit back')
     assert.deepEqual((await shown()).sort(), ['A', 'B', 'C'])
+    for (let i = 0; i < 8 && JSON.stringify(await saved()) !== JSON.stringify(changed); i++) {
+      await p.click('#control-redo')
+      await textAnywhere.frames(p)
+    }
+    assert.deepEqual(await settle(saved, changed), changed, 'Redo brought the changes back')
+    await flushSave(p)
     await reload()
     assert.deepEqual(await saved(), changed)
   })
@@ -437,7 +484,7 @@ describe('Text Anywhere attacked while editing', { concurrency: false }, () => {
     await p.click(CLEAR_BUTTON)
     await noOpenBox()
     await p.locator(DIALOG).waitFor({ state: 'visible' })
-    assert.match(await p.locator(DIALOG).textContent(), /Delete (all \d+ notes|the note)\? This cannot be undone\./)
+    assert.match(await p.locator(DIALOG).textContent(), /Delete (all \d+ notes|the note)\? Undo brings (them|it) back\./)
     await p.waitForFunction(() => !window.dialogJustShown)
     await p.locator(`${DIALOG} button`).filter({ hasText: /^Delete all$/ }).first().click()
     await p.locator(DIALOG).waitFor({ state: 'detached' })

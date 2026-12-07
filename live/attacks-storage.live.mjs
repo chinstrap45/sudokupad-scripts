@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { assertNoCrash, NOTICE_BAR, loadScripts, reloadWithScripts, openWithAllScripts } from './all-scripts.mjs'
 import { captureConsoleErrors } from './page.mjs'
-import { mouseDrag, pickTool, typeText } from './board.mjs'
+import { mouseDrag, pickTool, typeText, withoutUndoMarks } from './board.mjs'
 import { openPenTool, penEntries, setSlider } from './pen.mjs'
 import { actButton, closeDialogWith, ownedSettings, paste, STATUS } from './settings.mjs'
 import { scriptRecord, SETTINGS_SCRIPTS } from './scripts.mjs'
@@ -59,7 +59,8 @@ describe('attacks on storage', { concurrency: false }, () => {
       await slideTo(p, textAnywhere.SIZE_SLIDER, 12)
       await setSlider(p, THICKNESS, 9)
       await mouseDrag(p, [[1.5, 1.5], [1.5, 4.5]])
-      assert.equal((await penEntries(p)).length, 3, 'Pen Tool Extras draws the line')
+      // The note above sent Text Anywhere's undo mark, a pen stroke that draws nothing (#1572): the line is the rest.
+      assert.equal(withoutUndoMarks(await penEntries(p), textAnywhere.UNDO_MARK_PEN).length, 3, 'Pen Tool Extras draws the line')
 
       const before = await labelOn(p)
       await p.click(scriptRecord('color-by-digit.user.js').button)

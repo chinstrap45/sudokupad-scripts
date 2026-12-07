@@ -57,7 +57,7 @@ describe('the rules', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///5//12', '', ''], colorByDigit: colorByDigit('Cell', [['5', ['5'], true], [''], ['']]) }),
         ['the undo stack is empty but cell 0 still holds "///5//12"', 'the undo stack is empty but cell 0 is still colored 5'])
     })
-    it('leaves the notes alone, which do not ride the undo stack', () => {
+    it('leaves the notes alone, which this rule does not read', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, notesSaved: [{ kind: 'text', text: '15' }], notesDrawn: ['15'], notesSeen: ['15'] }), [])
     })
   })

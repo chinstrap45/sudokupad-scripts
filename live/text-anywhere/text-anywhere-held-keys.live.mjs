@@ -72,23 +72,26 @@ describe('Text Anywhere\'s keys held during a resize and a move', { concurrency:
   for (const [gesture, from] of Object.entries(gestures)) {
     it(`Ctrl+Z and Ctrl+Y during a ${gesture} leave SudokuPad's undo stack alone, and Ctrl+Z works again after the release`, async () => {
       const depth = await undoDepth(p)
+      let held
       assert.equal(depth > 0, true, 'SudokuPad has a step to lose')
       await heldDrag(await from(), async () => {
         await p.keyboard.press('Control+y')
-        assert.equal(await undoDepth(p), depth, 'Ctrl+Y added no step')
         // Ctrl's switch to Centre ended the selection, so the next move ends the gesture with the button still down: the press is held all the same.
         await p.mouse.move(...await gridPoint(p, NOTE_AT), { steps: 4 })
         await textAnywhere.frames(p)
         await p.keyboard.press('Control+z')
-        assert.equal(await undoDepth(p), depth, 'Ctrl+Z took no step')
+        // The gesture's end sent its one undo mark (six or seven entries), and neither key took or brought back a step.
+        held = await undoDepth(p)
+        assert.equal(held - depth >= textAnywhere.MARK_ENTRIES[0] && held - depth <= textAnywhere.MARK_ENTRIES[1], true, `Ctrl+Y and Ctrl+Z took no step, and the gesture sent one undo mark (${held - depth} entries added)`)
       })
       await textAnywhere.pickTextAnywhere(p)
+      const released = await undoDepth(p)
       await p.keyboard.press('Control+y')
-      assert.equal(await settle(async () => await undoDepth(p) > depth, true), true, 'Ctrl+Y after the release reaches SudokuPad')
+      // The mark ended the redo: Ctrl+Y has nothing to bring back, and Ctrl+Z takes the gesture's mark.
+      assert.equal(released, held, 'the release added no step')
+      assert.equal(await undoDepth(p), released, 'Ctrl+Y after the release has no redo')
       await p.keyboard.press('Control+z')
-      assert.equal(await settle(() => undoDepth(p), depth), depth, 'Ctrl+Z after the release takes the redone step back')
-      await p.keyboard.press('Control+z')
-      assert.equal(await settle(() => undoDepth(p), depth - 1), depth - 1, 'Ctrl+Z after the release reaches SudokuPad')
+      assert.equal(await settle(() => undoDepth(p), depth), depth, 'Ctrl+Z after the release takes the gesture\'s mark back')
     })
 
     it(`arrow keys during a ${gesture} move neither the note nor the cell cursor, and nudge again after the release`, async () => {

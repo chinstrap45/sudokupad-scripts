@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.143
+// @version      0.46.155
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.143'
+  const VERSION = '0.46.155'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -287,13 +287,6 @@
   const PIXEL_VAR = '--text-anywhere-px'
   const SCROLLS_CLASS = `${CLASS_PREFIX}scrolls`
   const ACTIVE_CLASS = `${CLASS_PREFIX}active`
-  // The bar that offers the last delete back, and the region a screen reader hears it from.
-  const DELETED_CLASS = `${CLASS_PREFIX}deleted`
-  const DELETED_SAID_CLASS = `${CLASS_PREFIX}deleted-said`
-  const DELETED_BAR_MS = 6000
-  const DELETED_GAP_PX = 8
-  // Under SudokuPad's dialogs and menu drawer (1000).
-  const DELETED_Z = 999
   const HANDLE_CLASS = `${CLASS_PREFIX}resize`
   const SELECTION_CLASS = `${CLASS_PREFIX}selection`
   const NUDGING_CLASS = `${CLASS_PREFIX}nudging`
@@ -321,17 +314,27 @@
   const COLORS_STYLE_ID = `${CLASS_PREFIX}colors`
   const PANEL_STYLE_ID = `${CLASS_PREFIX}style`
   const TOOL_BUTTON_STYLE_ID = `${CLASS_PREFIX}button-style`
-  /** @param {number} count */
-  const clearAsk = (count) => count === 0
-    ? null
-    : count === 1
-      ? { question: 'Delete the note? This cannot be undone.', button: 'Delete' }
-      : { question: `Delete all ${count} notes? This cannot be undone.`, button: 'Delete all' }
+  // With note undo off (the undo marks feature skipped), Clear all sends no mark and is final.
+  /**
+   * @param {number} count
+   * @param {boolean} undoable
+   */
+  const clearAsk = (count, undoable) => {
+    if (count === 0) return null
+    const after = undoable ? `Undo brings ${count === 1 ? 'it' : 'them'} back.` : 'This cannot be undone.'
+    return count === 1
+      ? { question: `Delete the note? ${after}`, button: 'Delete' }
+      : { question: `Delete all ${count} notes? ${after}`, button: 'Delete all' }
+  }
   const OK_LABEL = 'OK'
   const NOTES_PREFIX = KEY_PREFIX + 'notes_'
   const OLD_NOTES_PREFIX = OLD_KEY_PREFIX + 'drawing_'
   const INDEX_KEY = KEY_PREFIX + 'index'
-  // The notes a Restart cleared, kept until Undo straight after it brings them back.
+  // A puzzle's starting set and the change each undo mark on its undo stack carries (lib/undo-marks.js); `notes_` keeps holding the notes shown.
+  const CHANGES_PREFIX = KEY_PREFIX + 'changes_'
+  // The undo mark: pen value `ß` on r1c1, a pen value SudokuPad stores and draws nothing for (docs/research/sudokupad-pen-edge-marks.md § Pen values past `z`).
+  const UNDO_MARK = { pen: 'ß', row: 0, col: 0 }
+  // Where a version before undo marks kept the notes a Restart cleared; a load removes a leftover, and nothing else reads it.
   const RESTARTED_PREFIX = KEY_PREFIX + 'restarted_'
   const HIT_MARGIN_PX = 4
   const TEXT_KIND = 'text'
@@ -911,6 +914,17 @@
   const noteChanged = (note, text, before) => text !== (before?.text ?? '') ||
     (before !== null && (note.color !== before.color || note.size !== before.size || noteOpacityPercent(note) !== noteOpacityPercent(before) || Boolean(note.bg) !== Boolean(before.bg) || String(note.box) !== String(before.box)))
 
+  // The notes before a gesture whose changes are saved as they go and sent as one undo mark when it ends: a slider drag, a held key, a typing session.
+  // `start` keeps the first notes it is given until `end` hands them back; `drop` forgets them, for an edit that sent no mark of its own.
+  function noteHold () {
+    let held = null
+    return {
+      start (notes) { held ??= notes.slice() },
+      end () { const before = held; held = null; return before },
+      drop () { held = null }
+    }
+  }
+
   // `index` is -1 for a note never saved. The index returned is -1 when the closing note left nothing.
   /**
    * @param {TextNote[]} notes
@@ -948,66 +962,6 @@
   // the ones it moves, or the ones its selection rectangle covers.
   /** @param {{ cancelled?: boolean } | null} drag */
   const pressCancelledByDelete = (drag) => drag !== null && !drag.cancelled
-
-  // `keyOf` names a note across the copies an edit makes of it.
-  /**
-   * @template T
-   * @param {T[]} before
-   * @param {T[]} after
-   * @param {(note: T) => unknown} keyOf
-   */
-  function heldDelete (before, after, keyOf) {
-    const left = new Set(after.map(keyOf))
-    const gone = before.flatMap((note, index) => left.has(keyOf(note)) ? [] : [{ note, index }])
-    return gone.length === 0 ? null : { order: before.map(keyOf), gone }
-  }
-
-  // The list with a held delete's notes back, each above the last note still there of those that were under it, so notes made or removed since do not shift them.
-  /**
-   * @template T
-   * @param {T[]} notes
-   * @param {{ order: unknown[], gone: { note: T, index: number }[] }} held
-   * @param {(note: T) => unknown} keyOf
-   */
-  function restoreDeleted (notes, { order, gone }, keyOf) {
-    const restored = notes.slice()
-    for (const { note, index } of gone) {
-      const under = new Set(order.slice(0, index))
-      let at = restored.length
-      while (at > 0 && !under.has(keyOf(restored[at - 1]))) at--
-      restored.splice(at, 0, note)
-    }
-    return restored
-  }
-
-  /** @param {number} count */
-  const deletedMessage = (count) => count === 1 ? 'Note deleted.' : `${count} notes deleted.`
-
-  // A window with no room clear of the board and the controls gets the bar over the top bar, raised past the window's edge where the board reaches higher than
-  // the bar is tall.
-  /**
-   * @param {number[]} size
-   * @param {{ window: { width: number, height: number }, topbar: number, board: Rect, controls: Rect }} page
-   */
-  function barSpot ([width, height], { window: { width: wide, height: high }, topbar, board, controls }) {
-    const gap = DELETED_GAP_PX
-    const inside = (left) => Math.max(gap, Math.min(left, wide - width - gap))
-    const over = (box) => inside((box.left + box.right - width) / 2)
-    const foot = high - height - gap
-    const spots = [
-      [over(controls), controls.top - gap - height],
-      [over(controls), controls.bottom + gap],
-      [over(board), board.bottom + gap],
-      [Math.max(board.right, controls.right) + gap, foot],
-      [Math.min(board.left, controls.left) - gap - width, foot],
-      [over(board), board.top - gap - height]
-    ]
-    const covers = (left, top, box) => left < box.right && left + width > box.left && top < box.bottom && top + height > box.top
-    const fits = ([left, top]) => left >= 0 && left + width <= wide && top >= topbar && top + height <= high && !covers(left, top, board) && !covers(left, top, controls)
-    const room = Math.min(topbar, board.top)
-    const [left, top] = spots.find(fits) ?? [inside((wide - width) / 2), room < height ? room - height : Math.floor((room - height) / 2)]
-    return { left: Math.round(left), top: Math.round(top) }
-  }
 
   /**
    * @param {unknown} textBox
@@ -2176,15 +2130,17 @@
 
   const notesKey = (key) => NOTES_PREFIX + key
   const restartedKey = (key) => RESTARTED_PREFIX + key
+  const changesKey = (key) => CHANGES_PREFIX + key
 
   function forgetPuzzle (store, key) {
     store.removeData(notesKey(key))
     store.removeData(restartedKey(key))
+    store.removeData(changesKey(key))
   }
 
   const NOTES_INDEX = { prefix: NOTES_PREFIX, indexKey: INDEX_KEY, forget: forgetPuzzle }
 
-  // A puzzle is in the index while it has notes, saved or kept by its Restart.
+  // A puzzle is in the index while it has notes or a record of changes.
   /**
    * @param {Store} store
    * @param {string} key
@@ -2198,19 +2154,24 @@
       return
     }
     store.removeData(notesKey(key))
-    if (store.getData(restartedKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key))
+    if (store.getData(changesKey(key)) == null) store.setData(INDEX_KEY, readKeptIndex(store, NOTES_INDEX).filter((k) => k !== key))
   }
 
+  // A puzzle's changes join the index with its notes: a record of none is no record.
   /**
    * @param {Store} store
    * @param {string} key
-   * @param {TextNote[]} notes
+   * @param {{ start: any[], changes: UndoChange[] }} record
    */
-  function keepRestartedTo (store, key, notes) {
-    if (notes.length > 0) writeAt(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key, restartedKey(key), notes, (k, v) => store.setData(k, v))
-    else store.removeData(restartedKey(key))
+  function saveChangesTo (store, key, record) {
+    if (record.changes.length === 0) {
+      store.removeData(changesKey(key))
+      return
+    }
+    writeAt(store, NOTES_INDEX, readKeptIndex(store, NOTES_INDEX), key, changesKey(key), record, (k, v) => saveEnveloped(store, k, v))
   }
 
+  const UNREADABLE_CHANGES_MESSAGE = 'This puzzle\'s note history cannot be read, so Text Anywhere sets it aside: the notes stay as they are, but Undo does not bring back the note changes made before now.'
   const UNSAVABLE_MESSAGE = 'This puzzle\'s saved notes cannot be read, so Text Anywhere leaves them as they are and does not save notes on this puzzle. Clear all or Restart replaces them.'
 
   // One puzzle's notes in the saved data. `store` is the script's guarded store (`guard.storeFor`), so a read or write that throws follows the guard's one
@@ -2230,13 +2191,13 @@
       if (unread > 0) report(`${unread} of this puzzle's saved notes could not be read, so Text Anywhere does not show them and keeps them as they are.`, `kept ${key}`)
     }
 
-    // SudokuPad keeps what its Undo brings back after a Restart in memory only, so a load ends it for the notes too.
-    function dropRestarted () {
+    // A version before undo marks kept the notes Restart cleared under `TextAnywhere_restarted_`; nothing reads them now, so a load removes a leftover.
+    function dropLeftoverRestarted () {
       if (key === null) return
       try {
         store.removeData(restartedKey(key))
       } catch (err) {
-        report(`Text Anywhere could not drop the notes Restart cleared: ${err.message}`)
+        report(`Text Anywhere could not remove the notes an earlier version kept for Restart: ${err.message}`)
       }
     }
 
@@ -2254,7 +2215,7 @@
     return {
       load (puzzle) {
         key = puzzle
-        dropRestarted()
+        dropLeftoverRestarted()
         const loaded = loadNotes(store, key)
         kept = loaded.kept
         savable = loaded.unreadable === undefined
@@ -2276,26 +2237,29 @@
           report(`Text Anywhere could not save this puzzle's notes: ${err.message}`)
         }
       },
-      // An explicit wipe (Clear all, Restart) may write over saved notes that could not be read.
-      replaceUnreadable () { savable = true },
-      keepForRestart (notes) {
+      // The starting set and changes saved for this puzzle, or null. A record that cannot be read is copied aside by `loadEnveloped` and reads as none, and the solver is told,
+      // as for notes that cannot be read: the notes still show, but Undo no longer brings back the changes made before.
+      loadChanges () {
+        if (key === null) return null
+        try {
+          const { value, unreadable } = loadEnveloped(store, { key: changesKey(key), read: readChanges })
+          if (unreadable !== undefined) report(UNREADABLE_CHANGES_MESSAGE, `unreadable changes ${key}`)
+          return value ?? null
+        } catch (err) {
+          report(`Text Anywhere cannot read this puzzle's note history, so Undo does not bring back its note changes: ${err.message}`)
+          return null
+        }
+      },
+      saveChanges (record) {
         if (key === null) return
         try {
-          keepRestartedTo(store, key, notes)
+          saveChangesTo(store, key, record)
         } catch (err) {
-          report(`Text Anywhere could not keep this puzzle's notes for Undo: ${err.message}`)
+          report(`Text Anywhere could not save this puzzle's note history: ${err.message}`)
         }
       },
-      restoreAfterRestart () {
-        if (key === null) return []
-        try {
-          return readNotes(store.getData(restartedKey(key))).notes
-        } catch (err) {
-          report(`Text Anywhere cannot read the notes Restart cleared, so Undo does not bring them back: ${err.message}`)
-          return []
-        }
-      },
-      dropRestarted
+      // An explicit wipe (Clear all, Restart) may write over saved notes that could not be read.
+      replaceUnreadable () { savable = true }
     }
   }
 
@@ -2328,7 +2292,7 @@
     } catch (error) {
       console.warn(`text-anywhere: ${error.message}; the notes it lists stay under ${OLD_KEY_PREFIX} keys only`)
     }
-    const copied = puzzles.flatMap((puzzle) => [notesKey(puzzle), restartedKey(puzzle)]).map((key) => copyOldKey(store, key))
+    const copied = puzzles.map((puzzle) => copyOldKey(store, notesKey(puzzle)))
     if (copied.every(Boolean)) copyOldKey(store, INDEX_KEY)
   }
 
@@ -3524,40 +3488,265 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:sudokupad>
-  // <lib:restart-undo>
-  // Generated from lib/restart-undo.js; edit that file and run node sync-lib.js.
+  // <lib:undo-marks>
+  // Generated from lib/undo-marks.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
-  // Which Undo SudokuPad gives to a Restart. Its Undo on an empty undo stack loads the board kept from before the last Restart,
-  // `app.preRestartSavedProgress`, which it keeps only when something was entered (docs/research/sudokupad-custom-tool.md § Saving the notes).
-  // A script may act in its own 'restarted' handler, so the stack the Restart leaves is read once every handler has run, and an Undo that finds
-  // no more than that on it is the Restart's. A reset or a load starts the count again. `wrap` is the caller's guard for the listeners.
+  // Undo marks: a script's own state on SudokuPad's undo stack. A change to the state sends one undo mark, an invisible pen stroke (a pen value SudokuPad stores and
+  // never draws, on one cell) in a group of its own, so SudokuPad stores, undoes, redoes, saves and replays it like any pen stroke. Nothing wraps Undo: after each action
+  // the state shown is the starting state with the changes of the marks still on the stack applied in order (docs/research/text-anywhere/undo-marker.md).
+  // A change is a list of splices, `{ at, removed, added }`, over a list of items (Text Anywhere's notes); `pen`, `row` and `col` are the caller's, so a second script takes its own pen value.
+
+  const plainItem = (item) => JSON.parse(JSON.stringify(item))
+  const sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+  // The change from `before` to `after`: one splice per item that differs when the lists are as long, else one splice between their common start and end.
+  /**
+   * @param {any[]} before
+   * @param {any[]} after
+   * @returns {UndoChange}
+   */
+  function diffItems (before, after) {
+    if (before.length === after.length) {
+      return before.flatMap((item, at) => sameItems(item, after[at]) ? [] : [{ at, removed: [plainItem(item)], added: [plainItem(after[at])] }])
+    }
+    let head = 0
+    while (head < before.length && head < after.length && sameItems(before[head], after[head])) head++
+    let tail = 0
+    while (tail < before.length - head && tail < after.length - head && sameItems(before[before.length - 1 - tail], after[after.length - 1 - tail])) tail++
+    return [{ at: head, removed: before.slice(head, before.length - tail).map(plainItem), added: after.slice(head, after.length - tail).map(plainItem) }]
+  }
+
+  // Where `removed` sits in `items`: at `at` when it is there, else the first place it is found; -1 when it is gone.
+  const placeOf = (items, { at, removed }) => {
+    if (removed.length === 0) return Math.min(at, items.length)
+    const here = (i) => i + removed.length <= items.length && removed.every((item, k) => sameItems(items[i + k], item))
+    if (here(at)) return at
+    for (let i = 0; i < items.length; i++) if (here(i)) return i
+    return -1
+  }
+
+  // The list with each splice of `change` applied in order; a splice whose items are gone is skipped, and every item it does not touch stays the same object.
+  /**
+   * @param {any[]} items
+   * @param {UndoChange} change
+   */
+  function applyChange (items, change) {
+    const next = items.slice()
+    for (const splice of change) {
+      const place = placeOf(next, splice)
+      if (place !== -1) next.splice(place, splice.removed.length, ...splice.added.map(plainItem))
+    }
+    return next
+  }
+
+  // The inverse: the splices back to front, each with what it removed and what it added swapped.
+  /**
+   * @param {any[]} items
+   * @param {UndoChange} change
+   */
+  const unapplyChange = (items, change) => applyChange(items, change.map(({ at, removed, added }) => ({ at, removed: added, added: removed })).reverse())
+
+  // An entry is a mark by its prefix and its place on the stack, never by comparing a whole stack: a reload writes `ds` as `ds:r1c1`.
+  /**
+   * @param {unknown} entry
+   * @param {string} pen
+   */
+  const isUndoMark = (entry, pen) => typeof entry === 'string' && entry.startsWith(`pe:${pen}`)
+
+  // What the pen tool sends for one stroke, in a group of its own, with the player's selection put back inside it (Color by Digit's `inOneUndoStep` pattern).
+  /**
+   * @param {{ pen: string, cell: unknown, selected: unknown[] }} mark
+   */
+  const markEntries = ({ pen, cell, selected }) => [
+    { type: 'groupstart' },
+    { type: 'deselect' },
+    { type: 'select', arg: [cell] },
+    { type: 'pen', arg: `${pen}1` },
+    { type: 'deselect' },
+    ...(selected.length > 0 ? [{ type: 'select', arg: selected }] : []),
+    { type: 'groupend' }
+  ]
+
+  // Always through `app.act`, never `Puzzle.exec` or `Cell.propSet`. Already inside a group, the mark joins it.
   /**
    * @param {SudokuPadApp} app
-   * @param {(handler: (...args: any[]) => void) => (...args: any[]) => unknown} wrap
+   * @param {{ pen: string, row: number, col: number }} where
    */
-  function trackRestartUndo (app, wrap) {
-    let restartLength = 0
-    const atRestart = () => app.puzzle.undoStack.length <= restartLength
-    // SudokuPad triggers `act` after the action, so what the stack was before an Undo is read off the event before it.
-    let wasAtRestart = false
-    const read = () => { wasAtRestart = atRestart() }
-    const callbacks = []
-    app.on('restarted', wrap(() => queueMicrotask(() => { restartLength = app.puzzle.undoStack.length; read() })))
-    const forgetRestart = wrap(() => { restartLength = 0; read() })
-    for (const event of ['reset', 'progressloaded']) app.puzzle.on(event, forgetRestart)
-    app.puzzle.on('act', wrap((_, action) => {
-      const was = wasAtRestart
-      read()
-      if (action?.type === 'undo' && was) callbacks.forEach((fn) => fn())
-    }))
-    return {
-      loadsBoard: () => atRestart() && app.preRestartSavedProgress !== undefined,
-      // `fn` runs after the Undo that found the stack where the Restart left it, whether or not that Undo loaded a board.
-      onRestartUndo: (fn) => { callbacks.push(fn) }
+  function sendUndoMark (app, { pen, row, col }) {
+    const entries = markEntries({ pen, cell: app.grid.getCell(row, col), selected: [...app.puzzle.selectedCells] })
+    const inside = app.puzzle.inGroup ? entries.slice(1, -1) : entries
+    app.act(inside[0])
+    try {
+      for (const entry of inside.slice(1, -1)) app.act(entry)
+    } finally {
+      app.act(inside[inside.length - 1])
     }
   }
+
+  // What the stack says to show. Keeps the stack's marks as the positions of their entries, the count of marks whose change is in what is shown, the length of the stack last
+  // read and one change for each mark ever sent, in the order of the marks, so a Redo's change waits there. Per action it reads only the entries that action added and the top mark's:
+  // an Undo or a selection costs a constant step, and one change is applied for each mark an Undo or Redo crosses. `rebuild` is the one full scan, for a stack loaded whole; once one
+  // is due, `step` reads nothing until it runs, so the caller runs it once however many loads came first.
+  /**
+   * @param {{ pen: string, start?: any[], changes?: UndoChange[] }} saved
+   */
+  function createMarkTimeline ({ pen, start = [], changes = [] }) {
+    let startSet = start.slice()
+    let markChanges = changes.slice()
+    let positions = []
+    let applied = 0
+    let length = 0
+    let items = start.slice()
+    let expected = null
+    let rebuildDue = false
+    // From a Restart until the Undo after it: the starting set and the notes shown before it, which come back with SudokuPad's stack from before it.
+    let beforeRestart = null
+    // A new mark or an edit with no mark after Restart: the changes no longer describe the stack the Undo after Restart loads back.
+    let changesStale = false
+
+    const withApplied = () => {
+      let shown = startSet
+      for (let k = 0; k < applied; k++) shown = applyChange(shown, markChanges[k])
+      return shown
+    }
+
+    // A change made after Restart ends what the Undo after it could bring back.
+    const endRestart = () => {
+      if (beforeRestart) changesStale = true
+      beforeRestart = null
+    }
+
+    function rebuild (stack) {
+      rebuildDue = false
+      positions = []
+      for (let i = 0; i < stack.length; i++) if (isUndoMark(stack[i], pen)) positions.push(i)
+      length = stack.length
+      // The old marks come back with none of the old changes' places: they describe nothing, so the starting set shows.
+      if (changesStale) markChanges = positions.map(() => [])
+      changesStale = false
+      applied = Math.min(positions.length, markChanges.length)
+      // The Undo after Restart loads back the stack from before it, which is never empty, and the notes come back as they were shown, the starting set with them.
+      const restored = stack.length > 0 ? beforeRestart : null
+      if (restored) {
+        beforeRestart = null
+        startSet = restored.start
+      }
+      items = restored && restored.applied === applied ? restored.items : withApplied()
+      return { save: restored !== null }
+    }
+
+    function step (stack) {
+      const result = { changed: false, save: false, rebuild: rebuildDue }
+      if (rebuildDue) return result
+      const n = stack.length
+      if (n < length) {
+        while (positions.length > 0 && positions[positions.length - 1] >= n) positions.pop()
+        while (applied > positions.length) {
+          applied--
+          items = unapplyChange(items, markChanges[applied])
+          result.changed = true
+        }
+      } else {
+        for (let i = length; i < n; i++) {
+          if (!isUndoMark(stack[i], pen)) continue
+          const k = positions.length
+          positions.push(i)
+          if (expected) {
+            // A new mark ends what Redo held, so only the changes still reachable are kept.
+            // Marks on the stack with no saved change (a record lost, or marks from before it) hold an empty one, so each mark keeps its own place in the list.
+            markChanges = markChanges.slice(0, k)
+            while (markChanges.length < k) markChanges.push([])
+            markChanges.push(expected)
+            expected = null
+            endRestart()
+            applied = k + 1
+            result.save = true
+          } else if (applied === k && markChanges[k]) {
+            items = applyChange(items, markChanges[k])
+            applied = k + 1
+            result.changed = true
+          }
+        }
+      }
+      length = n
+      const top = positions[positions.length - 1]
+      if (top !== undefined && !isUndoMark(stack[top], pen)) {
+        rebuildDue = true
+        result.rebuild = true
+      }
+      return result
+    }
+
+    // A puzzle's saved starting set and changes, before `rebuild` reads its stack; with none, an empty stack with nothing shown.
+    function load ({ start: loaded = [], changes: kept = [] } = {}) {
+      beforeRestart = null
+      changesStale = false
+      rebuildDue = false
+      startSet = loaded.slice()
+      markChanges = kept.slice()
+      positions = []
+      applied = 0
+      length = 0
+      items = loaded.slice()
+      expected = null
+    }
+
+    return {
+      shown: () => items,
+      rebuild,
+      step,
+      load,
+      // SudokuPad loaded a whole stack (`progressloaded`): it is read by the next `rebuild`.
+      stackLoaded () { rebuildDue = true },
+      rebuildDue: () => rebuildDue,
+      // The change the next mark on the stack carries, and the notes it leaves: `notes` already hold it.
+      expectMark (notes, change) {
+        expected = change
+        items = notes.slice()
+      },
+      // An edit with no mark: what is shown becomes `notes`, and the starting set is what they were before every mark applied.
+      unmarkedEdit (notes) {
+        endRestart()
+        items = notes.slice()
+        let before = items
+        for (let k = applied - 1; k >= 0; k--) before = unapplyChange(before, markChanges[k])
+        startSet = before
+      },
+      // Whether `notes` are what the starting set shows with the first j changes applied, for some j: the saved notes the changes describe. Notes something else saved
+      // (an older Text Anywhere, a planted value) are not, and the changes are then no account of them.
+      describes (notes) {
+        let shown = startSet
+        for (let j = 0; ; j++) {
+          if (sameItems(shown, notes)) return true
+          if (j >= markChanges.length) return false
+          shown = applyChange(shown, markChanges[j])
+        }
+      },
+      // Restart empties SudokuPad's stack and the starting set. The changes stay, and what was shown waits for the Undo after Restart, which loads the old stack back.
+      restart () {
+        const before = { start: startSet, items, applied }
+        load({ changes: markChanges })
+        beforeRestart = before
+      },
+      snapshot: () => ({ start: startSet.map(plainItem), changes: markChanges })
+    }
+  }
+
+  const isSplice = (splice) => splice !== null && typeof splice === 'object' && Number.isInteger(splice.at) && splice.at >= 0 && Array.isArray(splice.removed) && Array.isArray(splice.added)
+
+  // The saved record of a puzzle's starting set and changes; saved data that is not that throws, so `loadEnveloped` sets it aside.
+  /**
+   * @param {any} saved
+   */
+  function readChanges (saved) {
+    if (saved === null || saved === undefined) return null
+    if (typeof saved !== 'object' || !Array.isArray(saved.start) || !Array.isArray(saved.changes) || !saved.changes.every((change) => Array.isArray(change) && change.every(isSplice))) {
+      throw new Error(`the saved changes are not a starting set and a list of changes: ${JSON.stringify(saved).slice(0, 200)}`)
+    }
+    return saved
+  }
   /* eslint-enable no-unused-vars */
-  // </lib:restart-undo>
+  // </lib:undo-marks>
   // Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is what
   // `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": `Framework.app.puzzle.puzzleId` and
   // `currentPuzzle` (a puzzle not loaded has neither), and `Framework.app.tool`, a name and not a kind the guard checks.
@@ -3580,7 +3769,6 @@
         grayToolButton()
         document.getElementById(LAYER_ID)?.classList.remove(ACTIVE_CLASS)
         document.getElementById(PANEL_STYLE_ID)?.remove()
-        for (const part of document.querySelectorAll(`.${DELETED_CLASS}, .${DELETED_SAID_CLASS}`)) part.remove()
         hidePanel()
       }
     },
@@ -3592,8 +3780,8 @@
         Framework.closeDialog()
       }
     },
-    // Undo straight after a Restart brings back the notes it cleared (docs/research/sudokupad-custom-tool.md § Saving the notes).
-    undoRestart: { label: 'undo after Restart', needs: { 'Framework.app.puzzle': 'object', 'Framework.app.puzzle.undoStack': 'array', 'app.puzzle.on': 'function' } },
+    // A finished change to the notes puts one undo mark on SudokuPad's undo stack, and the notes shown follow the marks still on it (docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md).
+    undoMarks: { label: 'note undo', needs: { 'app.act': 'function', 'Framework.app.puzzle': 'object', 'Framework.app.puzzle.undoStack': 'array', 'app.puzzle.on': 'function' } },
     presets: { label: 'color presets', needs: { 'Framework.app.tools.colour': 'object' } }
   }
   const NUDGE_PX = 1
@@ -3748,7 +3936,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, heldDelete, restoreDeleted, deletedMessage, barSpot, DELETED_BAR_MS, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS }
+    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, saveChangesTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, NOTICE_KEY, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS, diffItems, unapplyChange }
   }
   if (typeof document === 'undefined') return
 
@@ -3756,15 +3944,15 @@
   if (typeof Framework === 'undefined') return
 
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoRestart } = guard.features
+  const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features
   // The saved data is read and written only here: with no getData, setData or removeData nothing is read, so the defaults show, and nothing is kept.
   const savedData = guard.storeFor(storage)
   const dialogs = guard.dialogsFor(settingsUi)
 
   const boardSvg = () => Framework.app.svgRenderer.getElem()
 
-  // What is drawn above the notes' layer: an open dialog, the menu drawer, any script's popup menu (a role="menu" element on the page) and the deleted bar.
-  const ABOVE_NOTES = `.dialog-overlay, #appmenu, [role="menu"], .${DELETED_CLASS}`
+  // What is drawn above the notes' layer: an open dialog, the menu drawer, any script's popup menu (a role="menu" element on the page)
+  const ABOVE_NOTES = '.dialog-overlay, #appmenu, [role="menu"]'
 
   const CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`
   // The control panel's box is larger than what is drawn in it: a div with no text, fill or picture of its own is only layout.
@@ -4134,14 +4322,6 @@
   }
 
   const PANEL_CSS = [
-    // The notice bar's look, slimmer to fit above a board that reaches high, with an edge that shows on a dark page.
-    `.${DELETED_CLASS} { ${NOTICE_BAR_CSS} position: fixed; z-index: ${DELETED_Z}; box-sizing: border-box; padding-block: 3px; border: 1px solid #fff; white-space: nowrap; }`,
-    `.${DELETED_CLASS}[hidden] { display: none; }`,
-    `.${DELETED_CLASS} button { min-width: ${MIN_TARGET_PX}px; min-height: ${MIN_TARGET_PX}px; width: auto; height: auto; margin: 0; padding: 2px 10px; border: 0; border-radius: 4px; font: inherit; line-height: 1.3; cursor: pointer; }`,
-    `.${DELETED_CLASS} button[data-role="undo"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; font-weight: bold; }`,
-    `.${DELETED_CLASS} button[data-role="close"] { ${NOTICE_DISMISS_CSS} }`,
-    `.${DELETED_CLASS} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`,
-    `.${DELETED_SAID_CLASS} { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }`,
     ...panelCss({ panel: PANEL, colorButton: 'button.digit', controlButtons, pressButtons: HIDE_ALL, tray: TRAY_CLASS, sliders: SLIDERS_CLASS, sliderRow: SLIDER_ROW_CLASS, picker: `${CLASS_PREFIX}picker`, wedgeSlider: SIZE_SLIDER, fadeSlider: OPACITY_SLIDER }),
     `${PANEL} button.digit { text-indent: -999em; overflow: hidden; color: transparent; }`,
     `${PANEL} button.digit:not(.current) { background-color: var(--body-bg); }`,
@@ -4246,11 +4426,11 @@
   }
 
   // An explicit change reaches the notes `lookTarget` names and is also the next note's setting (`setNext`); selecting or opening a note sets nothing.
-  function applyLook (change, setNext) {
+  function applyLook (change, setNext, continuing) {
     setNext()
     const target = lookTarget(textBox, selected)
     if (target === 'open') changeOpen(change)
-    else if (target === 'selected') changeSelected(change)
+    else if (target === 'selected') changeSelected(change, continuing)
     else showPanelValues()
   }
 
@@ -4494,14 +4674,14 @@
   function slideLook (input) {
     const { name, read, change } = SLIDER_LOOKS[input.id]
     const value = read(Number(input.value))
-    applyLook(change(value), () => setNextLook(name, value))
+    applyLook(change(value), () => setNextLook(name, value), true)
   }
 
   function stepSize (direction, steps = 1) {
     for (let i = 0; i < steps; i++) {
       // The next note takes the first note's new size, as the panel shows it.
       const next = sizeStep(panelValues().width, direction)
-      applyLook((note) => steppedNote(note, direction), () => setNextLook('width', readWidth(next)))
+      applyLook((note) => steppedNote(note, direction), () => setNextLook('width', readWidth(next)), true)
     }
     showPanelValues()
   }
@@ -4547,7 +4727,10 @@
     sliders.className = SLIDERS_CLASS
     sliders.append(sliderRows, hideAll)
     // Arrow keys on a slider end in a change.
-    sliders.addEventListener('change', textTool.bind(returnFocusToNote))
+    sliders.addEventListener('change', textTool.bind(() => {
+      releaseHeld()
+      returnFocusToNote()
+    }))
     sliders.addEventListener('input', textTool.bind((event) => slideLook(event.target)))
     panelParts = [tray, clear, backgroundButton, ...(settingsUi.off ? [] : [settings]), sliders]
     keypad().append(...panelParts)
@@ -4570,9 +4753,12 @@
     clear.setAttribute('aria-label', label)
   }
 
+  // Removing a focused slider fires its blur, in which SudokuPad can switch the tool again and come back here (Ctrl pressed with the focus on a slider), so the list is
+  // emptied first and no part is removed twice.
   function hidePanel () {
-    for (const part of panelParts) part.remove()
+    const parts = panelParts
     panelParts = []
+    for (const part of parts) part.remove()
   }
 
   function installColorPickers () {
@@ -4754,7 +4940,6 @@
     else showHandles(drag?.move ? null : selectedBox(map))
     if (!drag?.move) showSelection(map)
     if (hoverPoint) showHover()
-    placeDeletedBar()
   }
 
   // A fixed note the window or the layout has put out of reach is drawn at the nearest point inside the window, and its stored
@@ -4954,10 +5139,13 @@
     resizing = null
     holdCursor(null)
     if (cancelled || textBox || String(puzzleNotes[index]?.box) === String(note.box)) return
+    // The note as it was at the press is the notes before the resize; the drag's moves changed only it.
+    const before = puzzleNotes.slice()
+    before[index] = note
     keepDrawnPoints([index], boardMap())
     renderNotes()
     snapToPixels([index])
-    saveNotes()
+    saveNotes(before)
   }
 
   function resetSize () {
@@ -4965,10 +5153,11 @@
     if (index === null) return
     const note = readNote(index)
     if (!textBox && !note.box) return
+    const before = puzzleNotes.slice()
     writeNote(index, autoSized(note))
     if (!textBox) {
       snapToPixels([index])
-      saveNotes()
+      saveNotes(before)
     }
   }
 
@@ -5006,7 +5195,7 @@
   const noteOf = (event) => event.target instanceof window.Element ? event.target.closest(`#${LAYER_ID} .${TEXT_CLASS}`) : null
 
   // The note the wheel is over. Under another tool the notes take no pointer, so the topmost drawn note whose box holds the point answers, unless a
-  // dialog, the menu drawer, a script's popup menu or the deleted bar, which sit above the notes, is the wheel's target.
+  // dialog, the menu drawer, a script's popup menu, which sit above the notes, is the wheel's target.
   function wheelNote (event) {
     if (notesLayer().classList.contains(ACTIVE_CLASS)) return noteOf(event)
     if (!(event.target instanceof window.Element) || event.target.closest(ABOVE_NOTES)) return null
@@ -5087,15 +5276,143 @@
     savedNotes.save(notes)
   }
 
-  // Any edit after a Restart ends what Undo can bring back.
-  function saveNotes () {
-    savedNotes.dropRestarted()
+  // The notes as the undo marks on SudokuPad's undo stack describe them (lib/undo-marks.js). Used only while the undo marks feature is on.
+  const marks = createMarkTimeline({ pen: UNDO_MARK.pen })
+  const marking = () => !undoMarks.off
+
+  // `before`, the notes before a gesture that sends an undo mark, is given by that gesture only; any other
+  // edit has no mark, so it becomes part of the starting set the marks apply to.
+  function saveNotes (before) {
+    if (!marking()) {
+      writeNotes()
+      return
+    }
+    if (before) {
+      sendMark(before)
+      return
+    }
     writeNotes()
+    // An edit with no mark of its own is part of the starting set, so what a gesture in progress held is no longer what its mark would change.
+    gestureHold.drop()
+    loadedMarks = null
+    if (textBox) textBox.before = puzzleNotes.slice()
+    marks.unmarkedEdit(puzzleNotes)
+    savedNotes.saveChanges(marks.snapshot())
   }
 
-  function changeSelected (change) {
+  // A gesture that finished with notes unlike `before` sends one undo mark carrying the change; the notes in memory already hold it. An Undo or Redo in this frame has
+  // already moved the notes the marks describe, which `puzzleNotes` show only from the next frame, so the change goes on top of those.
+  function sendMark (before) {
+    const change = diffItems(before, puzzleNotes)
+    if (markShow && change.length > 0) {
+      catchUpMarks()
+      puzzleNotes = applyChange(marks.shown(), change)
+    }
+    writeNotes()
+    if (change.length === 0) return
+    loadedMarks = null
+    marks.expectMark(puzzleNotes, change)
+    undoMarks.run(() => sendUndoMark(Framework.app, UNDO_MARK))
+  }
+
+  // The notes before the slider drag, held key or nudge in progress; its release sends one mark for all of its saves.
+  const gestureHold = noteHold()
+
+  // The gesture ended: one undo mark for everything it changed since `gestureHold.start`.
+  function releaseHeld () {
+    const before = gestureHold.end()
+    if (before) saveNotes(before)
+  }
+
+  // An Undo or Redo of a mark, or a load of the stack, changed the notes the marks describe: they are shown, and saved as the notes now. A held Undo key or a replay playing
+  // acts many times a frame, so each act only steps the timeline, and a load only says the stack is to be read; the stack is read once, and the notes saved and drawn once,
+  // in the next frame.
+  let markShow = null
+  function showMarkedNotes () {
+    markShow ??= { rebuilt: false }
+    inFrame('undoMarks', applyMarkedNotes, undoMarks)
+  }
+
+  function stepMarks () {
+    const { changed, save, rebuild } = marks.step(Framework.app.puzzle.undoStack)
+    if (save) savedNotes.saveChanges(marks.snapshot())
+    if (changed || rebuild) showMarkedNotes()
+  }
+
+  function marksLoaded () {
+    marks.stackLoaded()
+    showMarkedNotes()
+  }
+
+  // The rebuild a load asked for, run now. SudokuPad's saved progress can arrive after the puzzle loaded, so the stack read at the load was not final.
+  function catchUpMarks () {
+    if (!marks.rebuildDue()) return
+    if (markShow) markShow.rebuilt = true
+    if (loadedMarks) {
+      reconcileMarks(loadedMarks)
+      return
+    }
+    if (marks.rebuild(Framework.app.puzzle.undoStack).save) savedNotes.saveChanges(marks.snapshot())
+  }
+
+  function applyMarkedNotes () {
+    if (!markShow) return
+    // An open note is finished, not dropped: its typing goes on top of the notes the marks now describe, with a mark of its own.
+    if (textBox) finishText()
+    catchUpMarks()
+    const { rebuilt } = markShow
+    markShow = null
+    gestureHold.drop()
+    endGesture()
+    const chosen = selectedNotes()
+    // The Undo after Restart loads the stack back (a rebuild) and brings the notes back, so the solver sees them though they were hidden.
+    if (rebuilt) setNotesHidden(false)
+    puzzleNotes = marks.shown().slice()
+    selected = chosen.map((note) => puzzleNotes.indexOf(note)).filter((i) => i !== -1)
+    writeNotes()
+    // Only a note that changed is a new object, and only a new object is drawn again (`showNote`); the others keep their elements.
+    redraw()
+  }
+
+  // What the last load read: the notes saved, and the record (starting set and changes) they came with, kept until a gesture or Restart.
+  let loadedMarks = null
+
+  // Shows the record's notes for the stack as it is now. A reload soon after a gesture can come before SudokuPad has saved the gesture's mark, while the saved notes already
+  // hold it: they are then an edit with no mark, what is shown, and the starting set is what they were before the marks still on the stack, so no mark's change is applied twice.
+  function reconcileMarks ({ saved, record }) {
+    marks.load(record)
+    marks.rebuild(Framework.app.puzzle.undoStack)
+    if (!sameItems(marks.shown(), saved)) {
+      marks.unmarkedEdit(saved)
+      savedNotes.saveChanges(marks.snapshot())
+    }
+  }
+
+  // The puzzle's saved notes are the starting set unless it has a saved record of its own: notes saved before undo marks existed show with no mark on the stack.
+  function loadMarks () {
+    if (!marking()) return
+    undoMarks.run(() => {
+      const saved = puzzleNotes
+      const record = savedNotes.loadChanges()
+      marks.load(record ? { start: readNotes(record.start).notes, changes: record.changes } : { start: saved })
+      // Saved notes the record does not describe (planted, or saved by an older Text Anywhere) are a starting set of their own, and the record goes.
+      if (record && !marks.describes(saved)) {
+        marks.load({ start: saved })
+        savedNotes.saveChanges(marks.snapshot())
+      }
+      loadedMarks = { saved, record: marks.snapshot() }
+      reconcileMarks(loadedMarks)
+      puzzleNotes = marks.shown().slice()
+    })
+  }
+
+  // A change that goes on (a slider's input events, a held size key) is saved as it goes and sends its one mark at its release; any other is one mark now.
+  function changeSelected (change, continuing) {
+    gestureHold.start(puzzleNotes)
     for (const i of selected) puzzleNotes[i] = change(puzzleNotes[i])
-    saveNotes()
+    // A change still going on is saved as it goes, with no mark.
+    if (continuing) writeNotes()
+    else releaseHeld()
     redraw()
   }
 
@@ -5127,113 +5444,10 @@
     // A resize in progress is put back first, so Undo returns the note as it was at the press.
     if (resizing && !resizing.cancelled) cancelResize()
     const gone = selected
-    deleteNotes((_, i) => !gone.includes(i))
-    saveNotes()
+    const before = puzzleNotes.slice()
+    keepNotes((_, i) => !gone.includes(i))
+    saveNotes(before)
     redraw()
-  }
-
-  // The last delete, held for its bar's Undo; null once undone, closed, timed out or dropped. It is never saved and never a SudokuPad undo step.
-  let deleted = null
-  let deletedTimer
-  const noteKey = (note) => note[NOTE_ELEMENT]
-
-  function deleteNotes (keep) {
-    const before = puzzleNotes
-    if (!keepNotes(keep)) return false
-    deleted = heldDelete(before, puzzleNotes, noteKey)
-    showDeletedBar()
-    return true
-  }
-
-  const DELETED_BAR_KEYS = ['Enter', ' ', 'Tab', 'Shift']
-  const deletedBar = () => /** @type {HTMLElement | null} */ (document.querySelector(`.${DELETED_CLASS}`))
-
-  // The announcing region is on the page before the first delete: a screen reader misses text that arrives with its region.
-  function buildDeletedBar () {
-    const bar = Object.assign(document.createElement('div'), { className: DELETED_CLASS, hidden: true })
-    bar.setAttribute('role', 'group')
-    bar.setAttribute('aria-label', 'Deleted notes')
-    const message = document.createElement('span')
-    const button = (role, content, press) => {
-      const made = Object.assign(document.createElement('button'), { type: 'button', textContent: content })
-      made.dataset.role = role
-      made.addEventListener('click', textTool.bind(press))
-      return made
-    }
-    const close = button('close', '×', dropDeleted)
-    close.title = 'Close'
-    close.setAttribute('aria-label', 'Close')
-    bar.append(message, button('undo', 'Undo', undoDelete), close)
-    // As SudokuPad's own buttons do: a press on the bar is the bar's, and reaches no tool and no cell.
-    for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick']) bar.addEventListener(type, (event) => event.stopPropagation())
-    for (const type of ['pointerenter', 'focusin']) bar.addEventListener(type, () => clearTimeout(deletedTimer))
-    bar.addEventListener('pointerleave', textTool.bind(countDownDeleted))
-    bar.addEventListener('focusout', textTool.bind((event) => { if (!bar.contains(event.relatedTarget)) countDownDeleted() }))
-    const said = Object.assign(document.createElement('div'), { className: DELETED_SAID_CLASS })
-    said.setAttribute('role', 'status')
-    document.body.append(said, bar)
-  }
-
-  function showDeletedBar () {
-    const bar = deletedBar()
-    if (!bar) return
-    const message = deletedMessage(deleted.gone.length)
-    bar.querySelector('span').textContent = message
-    bar.hidden = false
-    document.querySelector(`.${DELETED_SAID_CLASS}`).textContent = message
-    placeDeletedBar()
-    countDownDeleted()
-  }
-
-  // Its time starts over once the pointer and the keyboard focus have both left it.
-  function countDownDeleted () {
-    clearTimeout(deletedTimer)
-    const bar = deletedBar()
-    if (!deleted || !bar || bar.matches(':hover') || bar.matches(':focus-within')) return
-    deletedTimer = setTimeout(textTool.bind(dropDeleted), DELETED_BAR_MS)
-  }
-
-  function dropDeleted () {
-    deleted = null
-    clearTimeout(deletedTimer)
-    const bar = deletedBar()
-    if (!bar) return
-    bar.hidden = true
-    document.querySelector(`.${DELETED_SAID_CLASS}`).textContent = ''
-  }
-
-  function placeDeletedBar () {
-    const bar = deletedBar()
-    if (!deleted || !bar) return
-    const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect() ?? new window.DOMRect()
-    // Measured at the window's left, so no edge squeezes it.
-    bar.style.left = bar.style.top = '0'
-    const { width, height } = bar.getBoundingClientRect()
-    const { left, top } = barSpot([width, height], { window: { width: window.innerWidth, height: window.innerHeight }, topbar: rect('.topbar').bottom, board: boardSvg().getBoundingClientRect(), controls: rect(CONTROLS_BOX) })
-    bar.style.left = `${left}px`
-    bar.style.top = `${top}px`
-  }
-
-  function undoDelete () {
-    if (!deleted) return
-    // A gesture or an open note holds indexes the returning notes would shift.
-    endGesture()
-    if (textBox) finishText()
-    const held = deleted
-    dropDeleted()
-    setNotesHidden(false)
-    const chosen = selectedNotes()
-    puzzleNotes = restoreDeleted(puzzleNotes, held, noteKey)
-    selected = chosen.map((note) => puzzleNotes.indexOf(note))
-    saveNotes()
-    redraw()
-  }
-
-  // With the focus on the bar, Enter and Space press its button and Tab and Shift+Tab move along it, so none is SudokuPad's, which would take Shift+Tab.
-  function keepDeletedBarKeys (event) {
-    if (!(event.target instanceof window.Element) || !event.target.closest(`.${DELETED_CLASS}`)) return
-    if (!DELETED_BAR_KEYS.includes(event.key)) return
-    event.stopImmediatePropagation()
   }
 
   // A new note starts at screen point `point`: its first line's middle is on the point, so its stored point is a half line up. Whether it is pinned to the board or fixed on the
@@ -5314,7 +5528,8 @@
       clearTimeout(openNoteSaveTimer)
       openNoteSaveTimer = setTimeout(textTool.bind(saveOpenNote), OPEN_NOTE_SAVE_MS)
     }))
-    textBox = { index, note, element }
+    // `before` is the notes the session's one undo mark changes.
+    textBox = { index, note, element, before: puzzleNotes.slice() }
     notesLayer().append(element)
     redraw()
     element.focus()
@@ -5422,8 +5637,8 @@
     if (changed) ({ notes: puzzleNotes, index: left } = notesAfterClose(puzzleNotes, index, note, text))
     renderNotes()
     if (changed && resized && text !== '') snapToPixels([index])
-    // A save made while typing is written over, even when the note ended as it began; that is no edit, so it leaves what Undo can bring back after a Restart.
-    if (changed) saveNotes()
+    // A save made while typing is written over, even when the note ended as it began; that is no edit, so it sends no mark.
+    if (changed) saveNotes(open.before)
     else if (saved) writeNotes()
     showPanelValues()
     if (back && Framework.app.tool === TOOL_NAME) Framework.app.changeTool(back)
@@ -5524,9 +5739,7 @@
     // (trailing blank lines go, and the open one may be shifted clear of the window's edge), so it is not looked for again by position.
     const left = event.button === PRIMARY_BUTTON
     const onEdge = left && onOpenEdge(eventPoint(event))
-    // A note under the deleted bar is not what was pressed.
-    const onBar = event.target instanceof window.Element && event.target.closest(`.${DELETED_CLASS}`) !== null
-    const onOther = left && !onEdge && !onBar && pressedNote(event)
+    const onOther = left && !onEdge && pressedNote(event)
     // A press that goes on to select or move a note is the tool's own work, so the box's closing no longer goes back to the tool before.
     if (onEdge || onOther) returnTool = null
     const closed = finishText()
@@ -5562,8 +5775,9 @@
   function tickCheck (element, box) {
     const index = indexOfNote(element)
     if (index === -1) return
+    const before = puzzleNotes.slice()
     puzzleNotes[index] = { ...puzzleNotes[index], text: toggledCheck(puzzleNotes[index].text, Number(box.dataset.line)) }
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
@@ -5616,6 +5830,7 @@
   function endGesture (kept = false) {
     stopHold()
     sizeHold.stop()
+    releaseHeld()
     flushFrame()
     erasing = null
     if (!kept) pressHeld = false
@@ -5792,6 +6007,7 @@
     const map = boardMap()
     const moved = movedBy(selected.map((index) => ({ index, note: puzzleNotes[index] })), direction.map((v) => v * step), map)
     if (!moved.every(({ middle }) => reachable(middle))) return
+    gestureHold.start(puzzleNotes)
     place(moved, map)
     keepDrawnPoints(selected, map)
     nudged = true
@@ -5820,7 +6036,7 @@
   function saveNudge () {
     if (!nudged) return
     nudged = false
-    saveNotes()
+    releaseHeld()
   }
 
   // A move or a resize holds its notes as they were at the press, so a nudge still running ends there.
@@ -5871,12 +6087,14 @@
 
   function releaseKey (event) {
     sizeHold.release(event.code)
+    releaseHeld()
     heldArrows.delete(event.key)
     if (heldArrows.size > 0) return
     endNudge()
   }
 
   function endMove (d) {
+    const before = puzzleNotes.slice()
     const map = boardMap()
     place(movedBy(d.move, d.shown, map), map)
     clearMove(d)
@@ -5884,7 +6102,7 @@
     keepDrawnPoints(indices, map)
     renderNotes()
     snapToPixels(indices)
-    saveNotes()
+    saveNotes(before)
   }
 
   // The solver's own move or resize keeps the point a fixed note will be drawn at, so a note dropped partly past the window's edge stays where it is seen.
@@ -5895,8 +6113,9 @@
   function endErase () {
     const { touched } = erasing
     erasing = null
-    if (!deleteNotes((note) => !touched.has(note))) return
-    saveNotes()
+    const before = puzzleNotes.slice()
+    if (!keepNotes((note) => !touched.has(note))) return
+    saveNotes(before)
     redraw()
   }
 
@@ -5904,6 +6123,7 @@
   function cancelInput () {
     stopHold()
     nudged = false
+    gestureHold.drop()
     if (drag?.move) clearMove(drag)
     if (drag) clearDrag(drag)
     drag = null
@@ -5916,11 +6136,12 @@
   }
 
   function showSavedNotes () {
+    markShow = null
     cancelInput()
-    dropDeleted()
     puzzleNotes = []
     setNotesHidden(false)
     puzzleNotes = savedNotes.load(currentPuzzleKey())
+    loadMarks()
     forgetParsedTexts()
     redraw()
   }
@@ -5929,35 +6150,28 @@
   function clearNotes () {
     puzzleNotes = []
     cancelInput()
-    dropDeleted()
     savedNotes.replaceUnreadable()
   }
 
   function clearAll () {
+    const before = puzzleNotes.slice()
     clearNotes()
-    saveNotes()
+    saveNotes(before)
     redraw()
   }
 
-  // Restart keeps the notes before it saves them cleared, so the Undo that brings back what SudokuPad's Restart cleared brings them back too.
+  // Restart empties SudokuPad's stack, so no mark is left and the starting set is empty too: no notes show. The changes stay in the record, and the Undo after Restart, which
+  // brings back the stack from before it, brings back the starting set and every note shown before it (`createMarkTimeline`'s `restart`).
   function restartNotes () {
-    if (!undoRestart.off) savedNotes.keepForRestart(puzzleNotes)
+    markShow = null
     clearNotes()
     writeNotes()
+    loadedMarks = null
+    if (marking()) {
+      marks.restart()
+      savedNotes.saveChanges(marks.snapshot())
+    }
     redraw()
-  }
-
-  function restoreRestarted () {
-    const restored = savedNotes.restoreAfterRestart()
-    if (restored.length === 0) return
-    setNotesHidden(false)
-    cancelInput()
-    const first = puzzleNotes.length
-    puzzleNotes = puzzleNotes.concat(restored)
-    saveNotes()
-    // So the solver sees which notes came back.
-    if (Framework.app.tool === TOOL_NAME) select(restored.map((_, i) => first + i))
-    else redraw()
   }
 
   function touchAlong (from, to, map) {
@@ -5985,7 +6199,7 @@
   }
 
   function confirmClear () {
-    const ask = clearAsk(puzzleNotes.length)
+    const ask = clearAsk(puzzleNotes.length, marking())
     if (!ask) return
     textTool.run(() => Framework.showDialog({
       parts: [
@@ -6160,7 +6374,6 @@
     // The features are independent: one that fails to install costs the others nothing.
     textTool.run(() => {
       writeStyle(PANEL_STYLE_ID, PANEL_CSS)
-      buildDeletedBar()
       textTool.wrap(app, 'getToolNames', function (stock) { return toolNamesFor(stock(), this.currentEvent) })
       Framework.addTool({
         button: { name: TOOL_NAME, title: SCRIPT_NAME, content: TOOL_BUTTON_CONTENT },
@@ -6192,7 +6405,6 @@
       }), { capture: true })
       window.addEventListener('mouseup', textTool.bind(endResize), { capture: true })
       for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(keepBoxKeys), { capture: true })
-      for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(keepDeletedBarKeys), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopCellCopy), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopUndoInGesture), { capture: true })
       window.addEventListener('keydown', textTool.bind(switchOnT), { capture: true })
@@ -6201,21 +6413,23 @@
       document.addEventListener('visibilitychange', textTool.bind(() => {
         if (document.visibilityState !== 'hidden') return
         sizeHold.stop()
+        releaseHeld()
         saveOpenNote()
       }))
     })
     // A tool off at the probe never ran its feature, so its skip undid nothing and no button is on the page.
     if (textTool.off) grayToolButton()
     addSettingsEntry(dialogs, settingsUi, { name: 'textanywhere', content: SCRIPT_NAME, open: openDialog })
+    undoMarks.run(() => {
+      app.puzzle.on('act', undoMarks.bind(stepMarks))
+      app.puzzle.on('progressloaded', undoMarks.bind(marksLoaded))
+    })
     boardNotes.run(() => {
       watchShades()
       app.puzzle.on('loaded', boardNotes.bind(showSavedNotes))
       app.on('restarted', boardNotes.bind(restartNotes))
       if (app.puzzle.currentPuzzle) showSavedNotes()
     })
-    // The Undo that loads the board from before a Restart brings the notes back. With nothing entered SudokuPad keeps no board, but its first
-    // Undo after the Restart, past any selection made since, still brings the notes back.
-    undoRestart.run(() => trackRestartUndo(app, undoRestart.bind).onRestartUndo(restoreRestarted))
   }
   guard.start(start)
 })()

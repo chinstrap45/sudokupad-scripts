@@ -11,7 +11,7 @@ const { parseColor, contrastRatio, toOklab } = loadLib(['color-math', 'oklab'], 
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, keepRestartedTo, NOTES_PREFIX, RESTARTED_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, heldDelete, restoreDeleted, deletedMessage, barSpot } = require('../text-anywhere.user.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, saveChangesTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 /** @typedef {Parameters<typeof steppedNote>[0]} TextNote */
 
@@ -103,51 +103,17 @@ test('a malformed index is kept aside and saving no notes removes the puzzle\'s 
   assert.deepEqual(saved, { [INDEX_KEY]: [], [INDEX_KEY + '_unreadable']: 'oops' })
 })
 
-test('a malformed index is kept aside and Restart\'s notes are kept, with no envelope', () => {
-  const saved = { [INDEX_KEY]: 'oops' }
-  quietly(() => keepRestartedTo(fakeStore(saved), 'p1', [sum]))
-  assert.deepEqual(saved, { [INDEX_KEY]: ['p1'], [INDEX_KEY + '_unreadable']: 'oops', [RESTARTED_PREFIX + 'p1']: [sum] })
-})
-
 test('saving no notes removes the puzzle\'s saved notes and takes it out of the index', () => {
   const saved = { [INDEX_KEY]: ['p1', 'p2'], [NOTES_PREFIX + 'p1']: [line], [NOTES_PREFIX + 'p2']: [line] }
   saveNotesTo(fakeStore(saved), 'p1', [])
   assert.deepEqual(saved, { [INDEX_KEY]: ['p2'], [NOTES_PREFIX + 'p2']: [line] })
 })
 
-test('keeping a Restart\'s notes for a 51st puzzle removes the oldest puzzle\'s saved and kept notes', () => {
-  /** @type {Record<string, unknown>} */
-  const saved = { [INDEX_KEY]: puzzles(50) }
-  for (const key of puzzles(50)) {
-    saved[NOTES_PREFIX + key] = [line]
-    saved[RESTARTED_PREFIX + key] = [line]
-  }
-  keepRestartedTo(fakeStore(saved), 'p51', [sum])
-  assert.deepEqual(saved[INDEX_KEY], puzzles(51).slice(1))
-  assert.equal(saved[NOTES_PREFIX + 'p1'], undefined)
-  assert.equal(saved[RESTARTED_PREFIX + 'p1'], undefined)
-  assert.deepEqual(saved[RESTARTED_PREFIX + 'p51'], [sum])
-  assert.deepEqual(saved[RESTARTED_PREFIX + 'p2'], [line])
-})
-
-test('notes for a 51st puzzle remove the oldest puzzle\'s kept notes with its saved ones', () => {
+test('notes for a 51st puzzle remove the oldest puzzle\'s kept notes and a leftover Restart copy with its saved ones', () => {
   const saved = { [INDEX_KEY]: puzzles(50), [NOTES_PREFIX + 'p1']: [line], [RESTARTED_PREFIX + 'p1']: [line] }
   saveNotesTo(fakeStore(saved), 'p51', [line])
   assert.equal(saved[NOTES_PREFIX + 'p1'], undefined)
   assert.equal(saved[RESTARTED_PREFIX + 'p1'], undefined)
-})
-
-test('Restart, saving no notes, keeps the puzzle in the index while its kept notes are saved, so they drop out with it', () => {
-  const saved = { [INDEX_KEY]: ['p1', 'p2'], [NOTES_PREFIX + 'p1']: [sum] }
-  keepRestartedTo(fakeStore(saved), 'p1', [sum])
-  saveNotesTo(fakeStore(saved), 'p1', [])
-  assert.deepEqual(saved, { [INDEX_KEY]: ['p2', 'p1'], [RESTARTED_PREFIX + 'p1']: [sum] })
-})
-
-test('a Restart that clears no notes drops the notes an earlier Restart kept', () => {
-  const saved = { [INDEX_KEY]: ['p1'], [RESTARTED_PREFIX + 'p1']: [sum] }
-  keepRestartedTo(fakeStore(saved), 'p1', [])
-  assert.deepEqual(saved, { [INDEX_KEY]: ['p1'] })
 })
 
 test('saving a puzzle already in the index makes it the newest and drops nothing', () => {
@@ -160,6 +126,53 @@ test('an index with no saved data is empty, and one that is not a list of keys t
   assert.deepEqual(readIndex(null), [])
   assert.deepEqual(readIndex(['a', 'b']), ['a', 'b'])
   for (const saved of ['oops', { a: 1 }, [1, 2]]) assert.throws(() => readIndex(saved), /saved index/, JSON.stringify(saved))
+})
+
+const record = { start: [sum], changes: [[{ at: 0, removed: [sum], added: [line] }]] }
+
+test('the changes of a puzzle follow the 50-puzzle index with its notes: a 51st puzzle removes the oldest one\'s changes too', () => {
+  /** @type {Record<string, unknown>} */
+  const saved = { [INDEX_KEY]: puzzles(50) }
+  for (const key of puzzles(50)) {
+    saved[NOTES_PREFIX + key] = [line]
+    saved[CHANGES_PREFIX + key] = { v: 0, data: record }
+  }
+  saveNotesTo(fakeStore(saved), 'p51', [line])
+  saveChangesTo(fakeStore(saved), 'p51', record)
+  assert.deepEqual(saved[INDEX_KEY], puzzles(51).slice(1))
+  assert.equal(saved[CHANGES_PREFIX + 'p1'], undefined)
+  assert.equal(saved[NOTES_PREFIX + 'p1'], undefined)
+  assert.deepEqual(saved[CHANGES_PREFIX + 'p51'], { v: 0, data: record })
+  assert.deepEqual(saved[CHANGES_PREFIX + 'p2'], { v: 0, data: record })
+})
+
+test('a puzzle whose notes are all gone stays in the index while it has changes to undo', () => {
+  const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [line], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } }
+  saveNotesTo(fakeStore(saved), 'p1', [])
+  assert.deepEqual(saved, { [INDEX_KEY]: ['p1'], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } })
+})
+
+test('saving a record of no changes removes the puzzle\'s changes', () => {
+  const saved = { [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [line], [CHANGES_PREFIX + 'p1']: { v: 0, data: record } }
+  saveChangesTo(fakeStore(saved), 'p1', { start: [sum], changes: [] })
+  assert.equal(saved[CHANGES_PREFIX + 'p1'], undefined)
+})
+
+test('note session: the changes saved for a puzzle load back for it, and one that cannot be read is set aside, reads as none and is told', () => {
+  const { session, saved, reports } = sessionOver({ [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: { v: 0, data: [sum] } })
+  session.load('p1')
+  assert.equal(session.loadChanges(), null)
+  session.saveChanges(record)
+  assert.deepEqual(saved[CHANGES_PREFIX + 'p1'], { v: 0, data: record })
+  assert.deepEqual(session.loadChanges(), record)
+  assert.deepEqual(reports, [])
+  const unreadable = { v: 0, data: { start: 'x', changes: [] } }
+  saved[CHANGES_PREFIX + 'p1'] = unreadable
+  quietly(() => assert.equal(session.loadChanges(), null))
+  assert.deepEqual(saved[CHANGES_PREFIX + 'p1_unreadable'], unreadable, 'the record is copied aside as it was')
+  assert.equal(reports.length, 1)
+  assert.match(reports[0][0], /note history cannot be read/)
+  assert.equal(reports[0][1], 'unreadable changes p1')
 })
 
 function sessionOver (saved = {}, overrides = {}) {
@@ -250,7 +263,6 @@ test('note session: a save before any puzzle is loaded writes nothing', () => {
 test('note session: a remove that throws past the store is caught by the session, reported, and does not skip the save after it', () => {
   const { session, saved, reports } = sessionOver({ [INDEX_KEY]: ['p1'] }, { removeData: () => { throw new Error('remove refused') } })
   assert.deepEqual(session.load('p1'), [])
-  session.dropRestarted()
   session.save([line])
   assert.deepEqual(saved[NOTES_PREFIX + 'p1'], { v: 0, data: [line] })
   assert.equal(reports.some(([message]) => /remove refused/.test(message)), true, JSON.stringify(reports))
@@ -267,7 +279,7 @@ const fiftyPuzzles = () => {
 }
 
 test('note session: a write the browser refuses for a 51st puzzle leaves the index and every other puzzle\'s notes as they were, and saving stays on', () => {
-  const writes = { [NOTES_PREFIX + 'p51']: (session) => session.save([line]), [RESTARTED_PREFIX + 'p51']: (session) => session.keepForRestart([sum]) }
+  const writes = { [NOTES_PREFIX + 'p51']: (session) => session.save([line]) }
   for (const [refused, write] of Object.entries(writes)) {
     const before = fiftyPuzzles()
     const { session, saved, reports, guard } = sessionOn(structuredClone(before), (call, key) => (call === 'setData' && key === refused ? quotaError() : null))
@@ -289,7 +301,6 @@ test('note session: an index write the browser refuses removes no other puzzle\'
   })
   assert.deepEqual(saved[INDEX_KEY], puzzles(50))
   assert.deepEqual(saved[NOTES_PREFIX + 'p1'], [line])
-  assert.deepEqual(saved[RESTARTED_PREFIX + 'p1'], [line])
 })
 
 test('note session over the guarded store: a remove that fails for another reason turns saving off, by the guard\'s one policy, and nothing throws', () => {
@@ -337,30 +348,11 @@ test('note session: notes that cannot be read are never saved over until replace
   assert.deepEqual(saved[NOTES_PREFIX + 'p1'], { v: 0, data: [line] })
 })
 
-test('note session: Restart then Undo brings back the notes kept for Restart, and a drop ends that', () => {
-  const { session, reports } = sessionOver({ [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: [sum] })
-  session.load('p1')
-  session.keepForRestart([sum])
-  session.save([])
-  assert.deepEqual(session.restoreAfterRestart(), [sum])
-  session.dropRestarted()
-  assert.deepEqual(session.restoreAfterRestart(), [])
-  assert.deepEqual(reports, [])
-})
-
-test('note session: a load drops what an earlier Restart kept', () => {
+test('note session: a load drops a TextAnywhere_restarted_ key an earlier version left, and the session keeps no Restart copy', () => {
   const { session, saved } = sessionOver({ [INDEX_KEY]: ['p1'], [RESTARTED_PREFIX + 'p1']: [sum] })
-  session.load('p1')
+  assert.deepEqual(session.load('p1'), [])
   assert.equal(saved[RESTARTED_PREFIX + 'p1'], undefined)
-  assert.deepEqual(session.restoreAfterRestart(), [])
-})
-
-test('note session: kept Restart notes that cannot be read bring nothing back, and the solver is told', () => {
-  const { session, saved, reports } = sessionOver({ [INDEX_KEY]: ['p1'] })
-  session.load('p1')
-  saved[RESTARTED_PREFIX + 'p1'] = 'not a list {'
-  assert.deepEqual(session.restoreAfterRestart(), [])
-  assert.match(reports[0][0], /cannot read the notes Restart cleared/)
+  for (const gone of ['keepForRestart', 'restoreAfterRestart', 'dropRestarted']) assert.equal(session[gone], undefined, gone)
 })
 
 test('note session: with storage off (every read null, every write dropped) nothing loads, nothing throws and nothing is reported', () => {
@@ -368,10 +360,7 @@ test('note session: with storage off (every read null, every write dropped) noth
   const reports = []
   const session = noteSession({ store: off, report: (message) => reports.push(message) })
   assert.deepEqual(session.load('p1'), [])
-  session.keepForRestart([sum])
   session.save([line])
-  session.dropRestarted()
-  assert.deepEqual(session.restoreAfterRestart(), [])
   assert.deepEqual(reports, [])
 })
 
@@ -387,8 +376,8 @@ test('every key is saved under TextAnywhere_, and the notes under TextAnywhere_n
   assert.deepEqual([WIDTH_KEY, NOTES_PREFIX, INDEX_KEY, RESTARTED_PREFIX], ['TextAnywhere_width', 'TextAnywhere_notes_', 'TextAnywhere_index', 'TextAnywhere_restarted_'])
 })
 
-test('copyOldKeys: old keys only, so every setting, the index and each puzzle\'s notes and Restart\'s kept notes are copied, and the old keys stay', () => {
-  const old = withOldKeys({ ...SETTINGS, [INDEX_KEY]: ['p1', 'p2'], [NOTES_PREFIX + 'p1']: { v: 0, data: [sum] }, [RESTARTED_PREFIX + 'p2']: [line] })
+test('copyOldKeys: old keys only, so every setting, the index and each puzzle\'s notes are copied, and the old keys stay', () => {
+  const old = withOldKeys({ ...SETTINGS, [INDEX_KEY]: ['p1', 'p2'], [NOTES_PREFIX + 'p1']: { v: 0, data: [sum] } })
   const saved = structuredClone(old)
   const store = fakeStore(saved)
   copyOldKeys(store)
@@ -443,7 +432,7 @@ test('copyOldKeys: both present, the new values are never overwritten and the ol
 })
 
 test('copyOldKeys: once the new index is saved, a puzzle cleared since is not brought back from its old notes', () => {
-  const old = withOldKeys({ [INDEX_KEY]: ['p1', 'p2'], [NOTES_PREFIX + 'p1']: [line], [NOTES_PREFIX + 'p2']: [line], [RESTARTED_PREFIX + 'p2']: [line] })
+  const old = withOldKeys({ [INDEX_KEY]: ['p1', 'p2'], [NOTES_PREFIX + 'p1']: [line], [NOTES_PREFIX + 'p2']: [line] })
   const saved = { ...structuredClone(old), [INDEX_KEY]: ['p2'], [NOTES_PREFIX + 'p2']: [sum] }
   copyOldKeys(fakeStore(saved))
   assert.deepEqual(saved, { ...old, [INDEX_KEY]: ['p2'], [NOTES_PREFIX + 'p2']: [sum] })
@@ -1604,7 +1593,7 @@ test('a note\'s box on the screen is its text\'s box and its padding at the boar
 })
 
 const completeRoots = () => {
-  const app = { on () {}, getToolNames () {}, puzzle: { on () {} } }
+  const app = { on () {}, act () {}, getToolNames () {}, puzzle: { on () {} } }
   const Framework = { getApp () {}, getData () {}, setData () {}, removeData () {}, addTool () {}, addSetting () {}, showDialog () {}, closeDialog () {}, app: { svgRenderer: { getElem () {} }, puzzle: { undoStack: [] }, grid: { rows: 9, cols: 9 }, tools: { colour: {} } } }
   return { Framework, app }
 }
@@ -1619,9 +1608,9 @@ test('without one internal, only the features that need it are lacking', () => {
     ['Framework.addTool', ['tool']], ['app.getToolNames', ['tool']],
     ['Framework.showDialog', ['tool', 'settings']],
     ['Framework.getApp', ['notes', 'tool']],
-    ['Framework.app.svgRenderer.getElem', ['notes', 'tool']], ['Framework.app.puzzle', ['notes', 'tool', 'undoRestart']],
-    ['Framework.app.puzzle.undoStack', ['undoRestart']],
-    ['app.puzzle.on', ['notes', 'tool', 'undoRestart']], ['app.on', ['notes', 'tool']],
+    ['Framework.app.svgRenderer.getElem', ['notes', 'tool']], ['Framework.app.puzzle', ['notes', 'tool', 'undoMarks']],
+    ['Framework.app.puzzle.undoStack', ['undoMarks']], ['app.act', ['undoMarks']],
+    ['app.puzzle.on', ['notes', 'tool', 'undoMarks']], ['app.on', ['notes', 'tool']],
     ['Framework.getData', ['saved']], ['Framework.setData', ['saved']], ['Framework.removeData', ['saved']],
     ['Framework.addSetting', ['settings']], ['Framework.closeDialog', ['settings']],
     ['Framework.app.grid.rows', ['tool']], ['Framework.app.grid.cols', ['tool']],
@@ -2003,22 +1992,6 @@ test('noteChanged: a new note changes with any text, and not with none', () => {
   assert.equal(noteChanged({ ...fresh, color: 5 }, '', null), false, 'an empty new note is not saved however it looks')
 })
 
-// The store's side of a Restart and its Undo, with the script's two calls made here. The script's own restartNotes and Undo are covered live, in
-// text-anywhere-saved.live.mjs's 'Undo straight after Restart brings the notes back, and they are saved'.
-test('the store over load, edit, Restart and Undo: what Restart keeps reads back as the edited notes', () => {
-  const store = fakeStore({ [NOTES_PREFIX + 'p1']: [line, sum], [INDEX_KEY]: ['p1'] })
-  const loaded = loadNotes(store, 'p1').notes
-  assert.deepEqual(loaded, [line, sum])
-  const edited = [loaded[0], { ...loaded[1], text: '16' }]
-  saveNotesTo(store, 'p1', edited)
-  keepRestartedTo(store, 'p1', edited)
-  saveNotesTo(store, 'p1', [])
-  assert.equal(store.getData(NOTES_PREFIX + 'p1'), null, 'Restart cleared the saved notes')
-  assert.deepEqual(loadNotes(store, 'p1').notes, [], 'a reload after Restart draws nothing')
-  assert.deepEqual(readNoteList(store.getData(RESTARTED_PREFIX + 'p1')), edited, 'Undo reads the edited notes back')
-  assert.deepEqual(store.getData(INDEX_KEY), ['p1'], 'the puzzle stays indexed while its kept notes wait')
-})
-
 // "Draw tool", Text Anywhere's old name, stays only where a rename would lose data or installs: the old stored keys and notice bar dismissal a start
 // copies from, the old install address that hands over, and the old site page that redirects. docs/research's notes record history. "drawing", the old
 // name of its notes, is retired in Text Anywhere's own files only: the other scripts draw.
@@ -2120,10 +2093,15 @@ test('a size taken from a note on this grid is saved for the next note in 9x9 un
   assert.equal(textSizeFor(newNoteWidth(nextNoteWidth(stepped, 4), REFERENCE_GRID)) >= textSizeFor(DEFAULT_WIDTH), true)
 })
 
-test('Clear all asks nothing with no notes, speaks of the one note with one, and counts them with more', () => {
-  assert.equal(clearAsk(0), null)
-  assert.deepEqual(clearAsk(1), { question: 'Delete the note? This cannot be undone.', button: 'Delete' })
-  assert.deepEqual(clearAsk(2), { question: 'Delete all 2 notes? This cannot be undone.', button: 'Delete all' })
+test('Clear all asks nothing with no notes, speaks of the one note with one, and counts them with more, and with note undo on says Undo brings them back', () => {
+  assert.equal(clearAsk(0, true), null)
+  assert.deepEqual(clearAsk(1, true), { question: 'Delete the note? Undo brings it back.', button: 'Delete' })
+  assert.deepEqual(clearAsk(2, true), { question: 'Delete all 2 notes? Undo brings them back.', button: 'Delete all' })
+})
+
+test('Clear all with note undo off says it cannot be undone: no undo mark brings the notes back', () => {
+  assert.deepEqual(clearAsk(1, false), { question: 'Delete the note? This cannot be undone.', button: 'Delete' })
+  assert.deepEqual(clearAsk(2, false), { question: 'Delete all 2 notes? This cannot be undone.', button: 'Delete all' })
 })
 
 // noteStyle, flagStyle and pieceKinds: note geometry and markdown grouping, with no page.
@@ -2221,60 +2199,44 @@ test('the dialog\'s box sample has the padding and corners a note\'s background 
   assert.deepEqual([box.padding, box.borderRadius], ['6px 14px', '12px'], 'the same shares of a size 20 note at scale 2')
 })
 
-const byId = (/** @type {any} */ note) => note.id
-const ids = (/** @type {any[]} */ notes) => notes.map(byId)
-const listOf = (...names) => names.map((id) => ({ id }))
-
-test('restoreDeleted puts a delete of several notes back in their old order', () => {
-  const [a, b, c, d] = listOf('a', 'b', 'c', 'd')
-  assert.deepEqual(ids(restoreDeleted([b, d], heldDelete([a, b, c, d], [b, d], byId), byId)), ['a', 'b', 'c', 'd'])
+test('a note hold keeps the notes before a gesture\'s first change until its end hands them back once, and a drop forgets them', () => {
+  const hold = noteHold()
+  const first = [{ text: 'a' }]
+  assert.equal(hold.end(), null, 'nothing held')
+  hold.start(first)
+  hold.start([{ text: 'b' }])
+  assert.deepEqual(hold.end(), [{ text: 'a' }], 'the first notes it was given, of many changes')
+  assert.equal(hold.end(), null, 'handed back once')
+  hold.start(first)
+  hold.drop()
+  assert.equal(hold.end(), null, 'dropped')
+  hold.start(first)
+  first.push({ text: 'c' })
+  assert.deepEqual(hold.end(), [{ text: 'a' }], 'a copy, not the list the gesture goes on changing')
 })
 
-test('restoreDeleted keeps a note made since the delete above the notes it brings back', () => {
-  const [a, b, c, made] = listOf('a', 'b', 'c', 'made')
-  assert.deepEqual(ids(restoreDeleted([a, c, made], heldDelete([a, b, c], [a, c], byId), byId)), ['a', 'b', 'c', 'made'])
-})
-
-test('restoreDeleted keeps the order when an older note has gone since the delete', () => {
-  const [a, b, c, d] = listOf('a', 'b', 'c', 'd')
-  assert.deepEqual(ids(restoreDeleted([b, d], heldDelete([a, b, c, d], [a, b, d], byId), byId)), ['b', 'c', 'd'])
-})
-
-test('restoreDeleted follows a surviving note that was edited since the delete', () => {
-  const [a, b] = listOf('a', 'b')
-  const moved = { id: 'a', at: [1, 1] }
-  assert.deepEqual(restoreDeleted([moved], heldDelete([a, b], [a], byId), byId), [moved, b])
-})
-
-test('heldDelete holds nothing when no note went', () => {
-  const notes = listOf('a')
-  assert.equal(heldDelete(notes, notes.slice(), byId), null)
-})
-
-test('deletedMessage counts the notes of one delete', () => {
-  assert.equal(deletedMessage(1), 'Note deleted.')
-  assert.equal(deletedMessage(2), '2 notes deleted.')
-  assert.equal(deletedMessage(3), '3 notes deleted.')
-})
-
-// The page as measured at 1280x720: the top bar 40 high, the board on the left and the controls on the right.
-const LANDSCAPE = { window: { width: 1280, height: 720 }, topbar: 40, board: { left: 17, top: 57, right: 663, bottom: 703 }, controls: { left: 697, top: 193, right: 1046, bottom: 703 } }
-const PORTRAIT = { window: { width: 700, height: 900 }, topbar: 40, board: { left: 66, top: 33, right: 634, bottom: 601 }, controls: { left: 116, top: 616, right: 582, bottom: 898 } }
-
-test('barSpot puts the bar just above the controls where there is room, centered on them', () => {
-  assert.deepEqual(barSpot([250, 40], LANDSCAPE), { left: 747, top: 145 })
-})
-
-test('barSpot goes beside the board and controls when there is no room above them', () => {
-  const page = { ...LANDSCAPE, controls: { left: 697, top: 60, right: 1046, bottom: 703 } }
-  assert.deepEqual(barSpot([200, 40], page), { left: 1054, top: 672 })
-})
-
-test('barSpot lies over the top bar, clear of a board that reaches into it, when neither the board nor the controls leave it room', () => {
-  assert.deepEqual(barSpot([250, 30], PORTRAIT), { left: 225, top: 1 })
-})
-
-test('barSpot raises the bar past the window\'s edge rather than cover a board that reaches higher than the bar is tall', () => {
-  const page = { ...PORTRAIT, board: { ...PORTRAIT.board, top: 25 } }
-  assert.deepEqual(barSpot([250, 32], page), { left: 225, top: -7 })
+// Each gesture's notes before (what `noteHold` kept, or the open box's) and after are one change, the one its undo mark carries; taking it back gives the notes before.
+test('one change per gesture: a held size key, a typing session and a delete each come to one change, which taken back gives the notes before', () => {
+  const [a, b] = [textNote([10, 10], 'a', 2, 20), textNote([40, 40], 'b', 2, 20)]
+  const oneChange = (before, after) => {
+    const change = diffItems(before, after)
+    assert.deepEqual(unapplyChange(after, change), before)
+    return change
+  }
+  // A held size key: many steps, each saved as it goes, and one change at its release.
+  const hold = noteHold()
+  let notes = /** @type {any[]} */ ([a, b])
+  for (let i = 0; i < 5; i++) {
+    hold.start(notes)
+    notes = [steppedNote(notes[0], 1), notes[1]]
+  }
+  const held = oneChange(hold.end(), notes)
+  assert.equal(held.length, 1, 'five steps of one note are one splice')
+  assert.equal(held[0].at, 0)
+  // A typing session: the box's notes before, and the note it leaves.
+  const typed = oneChange([a, b], notesAfterClose([a, b], -1, textNote([70, 70], '', 2, 20), 'typed').notes)
+  assert.deepEqual(typed.map(({ at, removed }) => [at, removed.length]), [[2, 0]])
+  // A delete: the note emptied and closed.
+  const deleted = oneChange([a, b], notesAfterClose([a, b], 0, a, '').notes)
+  assert.deepEqual(deleted.map(({ at, removed, added }) => [at, removed.length, added.length]), [[0, 1, 0]])
 })

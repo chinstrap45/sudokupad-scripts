@@ -3,9 +3,9 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { assertNoCrash, openWithAllScripts, reloadWithScripts } from './all-scripts.mjs'
-import { finishNote, gridPoint, mouseDrag, pickTool, typeText } from './board.mjs'
+import { finishNote, gridPoint, mouseDrag, pickTool, typeText, withoutUndoMarks } from './board.mjs'
 import { drawDiagonalLine, fillWithPenLines, noteMover, NOTE_COUNT, plantCrowdedNotes, RESULT_WAIT_MS } from './crowded-board.mjs'
-import { penDrawnCount, penEntries } from './pen.mjs'
+import { penDrawnCount, penEntries as allPenEntries } from './pen.mjs'
 import { evidenceDir, finishEvidence, startEvidence } from './evidence.mjs'
 import { settle } from './settle.mjs'
 import * as textAnywhere from './text-anywhere/text-anywhere-fixtures.mjs'
@@ -35,7 +35,9 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
   })
 
   const rowLine = (row) => mouseDrag(p, [[row + 0.5, 1.5], [row + 0.5, 4.5]])
-  const penBoxes = () => p.evaluate(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((g) => Object.values(g.getBoundingClientRect().toJSON()).map((v) => Math.round(v * 10) / 10)))
+  // The pen lines drawn, without Text Anywhere's undo marks: a note placed or moved sends one, which draws nothing and is redrawn last in the pen layer.
+  const penEntries = async (/** @type {import('playwright').Page} */ page) => withoutUndoMarks(await allPenEntries(page), textAnywhere.UNDO_MARK_PEN)
+  const penBoxes = () => p.evaluate((pen) => [...document.querySelectorAll('#cell-pen .cell-pen')].filter((g) => !g.classList.contains(`pen-${pen}`)).map((g) => Object.values(g.getBoundingClientRect().toJSON()).map((v) => Math.round(v * 10) / 10)), textAnywhere.UNDO_MARK_PEN)
   // Two steps, about 1.3 px a ms at a frame each, past Text Anywhere's SNAP_MAX_SPEED, so the move is never pulled to a grid line: a pull
   // depends on how near a line the note falls, which any change in the board's size moves, and would keep the note from coming back.
   const dragBetween = async (/** @type {number[]} */ [x0, y0], /** @type {number[]} */ [x1, y1]) => {

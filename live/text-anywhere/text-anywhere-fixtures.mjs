@@ -15,6 +15,11 @@ const { HOLD_TO_EDIT_MS } = createRequire(import.meta.url)('../../text-anywhere.
 export const SCRIPT_FILE = 'text-anywhere.user.js'
 export const script = scriptSource(SCRIPT_FILE)
 
+// The undo mark's pen value (`UNDO_MARK.pen` in the script, which is not exported) and how many undo-stack entries one mark group adds: 6 or 7.
+export const UNDO_MARK_PEN = 'ß'
+export const MARK_ENTRIES = [6, 7]
+export const undoMarkCount = (p) => p.evaluate((pen) => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith(`pe:${pen}`)).length, UNDO_MARK_PEN)
+
 // SudokuPad's tool keys, App.toolHotkeys.
 export const TOOL_KEYS = ['z', 'x', 'c', 'v', 'b', 'n', 'm']
 
@@ -46,6 +51,7 @@ export const PICKER = '.text-anywhere-picker input'
 export const DIALOG = '.dialog'
 export const INDEX_KEY = 'TextAnywhere_index'
 export const RESTARTED_PREFIX = 'TextAnywhere_restarted_'
+export const CHANGES_PREFIX = 'TextAnywhere_changes_'
 export const COLOR_KEY = 'TextAnywhere_color'
 export const WIDTH_KEY = 'TextAnywhere_width'
 export const COLORS_KEY = 'TextAnywhere_colors'
@@ -222,7 +228,7 @@ export const frames = (p) => p.evaluate(() => new Promise((resolve) => window.re
 export const forgetNotes = (p) => p.evaluate(([prefixes, index]) => {
   Object.keys(window.localStorage).filter((k) => prefixes.some((prefix) => k.includes(prefix))).forEach((k) => window.localStorage.removeItem(k))
   Framework.removeData(index)
-}, /** @type {[string[], string]} */ ([[NOTES_PREFIX, RESTARTED_PREFIX], INDEX_KEY]))
+}, /** @type {[string[], string]} */ ([[NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX], INDEX_KEY]))
 
 /** @type {(p: Page) => Promise<void>} */
 const ready = (p) => p.locator(TOOL_BUTTON).waitFor({ state: 'visible' })

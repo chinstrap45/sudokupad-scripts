@@ -198,8 +198,6 @@ Behavior: `docs/text-anywhere.md`.
 - **bullet** (a note's) — a line of a note that starts with `- ` or `* `, drawn with a `•` in a hanging indent. A **numbered
   item** is the same with its number.
 - **checklist item** (a note's) — a line of a note that starts with `[ ]` or `[x]`, drawn as a box a click ticks.
-- **deleted bar** — the bar Text Anywhere shows for a few seconds after a delete, whose Undo brings the deleted texts back. Not the
-  **notice bar**.
 - **erase** — Text Anywhere's right click or drag, which removes whole texts.
 - **font setting** — the settings dialog's Font pulldown, Proportional or Fixed width, for every note.
 - **frame** — the settings dialog's Box border row: a thin gray ring round every note's box, or none.
@@ -229,6 +227,9 @@ Behavior: `docs/text-anywhere.md`.
   Called Draw Tool before 0.17.0, when it also drew lines and shapes, and Text Annotation until 0.27.0; its old install address
   `draw-tool.user.js` stays as its **handover**, frozen at 0.45.1.
 - **text box** — see **text** (a note).
+- **undo mark** — the invisible pen stroke (pen value `ß` on r1c1, in a group of its own) Text Anywhere sends through `app.act` when a note
+  change finishes, so SudokuPad's Undo and Redo step the note change in order with the digits. The notes shown are the **starting set**
+  with the changes of the undo marks still on the stack applied (`lib/undo-marks.js`, `docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`).
 
 ## UI Tweaks
 

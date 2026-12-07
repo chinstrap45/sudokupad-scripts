@@ -480,7 +480,7 @@ const DETAIL_CONTENT = [
       'Select and move Click a note or drag a box round several; drag to move, arrow keys nudge.',
       'Key to switch on Press T to pick the Text Anywhere tool (not while you are typing in a note, a dialog or the Letter tool).',
       'Hide all notes The eye beside the sliders hides every note to show the board, and shows them again. Placing a note shows them too, and a reload does.',
-      'Erase Right-click a note, or drag with the right button across several, or press Delete on selected ones. For a few seconds a bar offers Undo, which brings them back.',
+      'Erase Right-click a note, or drag with the right button across several, or press Delete on selected ones. Each is one step of SudokuPad\'s Undo, which brings the notes back, and Redo removes them again.',
       'Kept per puzzle Notes survive a reload, for the last 50 puzzles you opened or noted on.',
       'Settings Color presets, Size and Opacity (each with a box to keep its slider out of the panel), font (proportional or fixed width), halo, box color and border by sample; Copy and Paste to another browser.'
     ],

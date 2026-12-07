@@ -48,6 +48,8 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     await textAnywhere.pickTextAnywhere(p)
     assert.equal(await tool(), 'textanywhere')
   }
+  // The entries of one undo mark's group: six, or seven when the player's selection is put back inside it.
+  const MARK_ENTRIES = textAnywhere.MARK_ENTRIES
   const startMove = async () => {
     await p.mouse.move(...await gridPoint(p, NOTE_AT))
     await p.mouse.down()
@@ -142,17 +144,21 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     return floor
   }
 
-  it('12b: Ctrl+Y mid-drag leaves the redo for after the release, and Ctrl+Z after the release undoes again (#1308)', async () => {
+  it('12b: Ctrl+Y mid-drag leaves the redo for after the release; the release sends one undo mark, which ends the redo, and Ctrl+Z after the release takes the move back (#1308)', async () => {
     const floor = await digitThenUndone()
     await startMove()
+    // Ctrl switches SudokuPad's tool and ends the move there, so the move's undo mark is sent at the press: one mark's entries, and the redo is not taken.
     await p.keyboard.press('Control+y')
+    const held = await undoDepth(p)
+    assert.equal(held - floor >= MARK_ENTRIES[0] && held - floor <= MARK_ENTRIES[1], true, `the press ended the move with one undo mark (${held - floor} entries)`)
     await p.mouse.up()
     await textAnywhere.frames(p)
-    assert.equal(await undoDepth(p), floor, 'the redo did not reach SudokuPad')
+    const released = await undoDepth(p)
+    assert.equal(released, held, 'the release added no step')
     await p.keyboard.press('Control+y')
-    assert.equal(await undoDepth(p) > floor, true, 'Redo works once the press has ended')
+    assert.equal(await undoDepth(p), released, 'a new step ended the redo, so Ctrl+Y adds nothing')
     await p.keyboard.press('Control+z')
-    assert.equal(await undoDepth(p), floor, 'Undo works once the press has ended')
+    assert.equal(await settle(() => undoDepth(p), floor), floor, 'Undo works once the press has ended, and takes the move\'s mark')
   })
 
   it('12c: Ctrl+Y during a right-button erase leaves the redo alone (#1308)', async () => {
@@ -165,7 +171,7 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.equal(await undoDepth(p), floor, 'the redo did not reach SudokuPad')
   })
 
-  it('12: a move drag, Ctrl+Z mid-drag, then the mouse-up moves the note once and leaves SudokuPad\'s undo alone', async () => {
+  it('12: a move drag, Ctrl+Z mid-drag, then the mouse-up moves the note once and sends one undo mark', async () => {
     // A digit gives SudokuPad's undo a step to lose: an Undo that got through would take it off the stack (#1308).
     await p.click(textAnywhere.DIGIT_BUTTON)
     await clickAt(p, [0.5, 0.5])
@@ -177,11 +183,13 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     await startMove()
     await p.keyboard.press('Control+z')
     await textAnywhere.frames(p)
+    const held = await undoDepth(p)
+    assert.equal(held - undoBefore >= MARK_ENTRIES[0] && held - undoBefore <= MARK_ENTRIES[1], true, `Ctrl+Z took no step; the press ended the move with one undo mark (${held - undoBefore} entries)`)
     await p.mouse.up()
     await textAnywhere.frames(p)
     const [after] = await savedTextNotes()
     assert.notDeepEqual(after.at, before.at, 'the drag moved the note')
-    assert.equal(await undoDepth(p), undoBefore, 'SudokuPad\'s undo stack is as it was')
+    assert.equal(await undoDepth(p), held, 'the release added no step, and the digit is still on the stack below the mark')
     await textAnywhere.reload(p)
     await pickText()
     assert.deepEqual((await savedTextNotes())[0].at, after.at, 'a reload keeps the note where the drag put it')
