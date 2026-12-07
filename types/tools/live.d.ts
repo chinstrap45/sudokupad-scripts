@@ -34,7 +34,7 @@ interface Element {
 
 // What a check's own page code keeps on `window` between two `evaluate` calls.
 interface Window {
-  boxHeightsSeen: number[]
+  firstRowHeights: number[]
   __added: string[]
   __backAt: number
   __clicks: string[]
@@ -73,6 +73,7 @@ interface Window {
   __probe: ProbeRecording & { on: boolean }
   __recordMenu: (defaultPrevented: boolean) => void
   __refits: number
+  __swatchClicks: number
   __release: { lastMove?: number, up?: number }
   __releases: number
   __replay: any

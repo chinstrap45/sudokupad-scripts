@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ARROW, BUTTON, EDITOR, MENU, openSession, savedProfiles, PLANTED_PROFILES, openMenuOn, openEditorOn, wordOn } from './color-by-digit-fixtures.mjs'
+import { ARROW, BUTTON, EDITOR, MENU, openSession, savedProfiles, PLANTED_PROFILES, openMenuOn, openEditorOn, labelOn } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { closeDialogWith } from '../settings.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -157,10 +157,10 @@ describe('the profile menu\'s fade after a pick, injected after Start Puzzle', {
 
   it('a press on the mode button while the menu is open only closes the menu: the mode does not step', async () => {
     await openMenuOn(p)
-    const before = await wordOn(p)
+    const before = await labelOn(p)
     await p.locator(BUTTON).click({ position: { x: 4, y: 4 } })
     await p.locator(MENU).waitFor({ state: 'detached' })
-    assert.equal(await wordOn(p), before)
+    assert.equal(await labelOn(p), before)
   })
 
   it('a window blur closes the menu', async () => {

@@ -15,7 +15,7 @@ const { HOLD_TO_EDIT_MS } = createRequire(import.meta.url)('../../text-anywhere.
 export const SCRIPT_FILE = 'text-anywhere.user.js'
 export const script = scriptSource(SCRIPT_FILE)
 
-// The undo mark's pen value (`UNDO_MARK.pen` in the script, which is not exported) and how many undo-stack entries one mark group adds: 6 or 7.
+// The undo mark's pen value (`UNDO_MARK.pen` in the script, which is not exported) and how many undo-stack entries one mark group adds with a cell selected: 6 or 7 (with none selected, SudokuPad records fewer).
 export const UNDO_MARK_PEN = 'ß'
 export const MARK_ENTRIES = [6, 7]
 export const undoMarkCount = (p) => p.evaluate((pen) => Framework.app.puzzle.undoStack.filter((e) => String(e).startsWith(`pe:${pen}`)).length, UNDO_MARK_PEN)
@@ -224,11 +224,15 @@ export const moveWithButtonUp = (p, at) => p.evaluate(([x, y]) => document.eleme
 /** @type {(p: Page) => Promise<unknown>} */
 export const frames = (p) => p.evaluate(() => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))))
 
+// The frames come first: an Undo or Redo saves the notes it leaves in the next one (#1592), which would write them back.
 /** @type {(p: Page) => Promise<void>} */
-export const forgetNotes = (p) => p.evaluate(([prefixes, index]) => {
-  Object.keys(window.localStorage).filter((k) => prefixes.some((prefix) => k.includes(prefix))).forEach((k) => window.localStorage.removeItem(k))
-  Framework.removeData(index)
-}, /** @type {[string[], string]} */ ([[NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX], INDEX_KEY]))
+export const forgetNotes = async (p) => {
+  await frames(p)
+  await p.evaluate(([prefixes, index]) => {
+    Object.keys(window.localStorage).filter((k) => prefixes.some((prefix) => k.includes(prefix))).forEach((k) => window.localStorage.removeItem(k))
+    Framework.removeData(index)
+  }, /** @type {[string[], string]} */ ([[NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX], INDEX_KEY]))
+}
 
 /** @type {(p: Page) => Promise<void>} */
 const ready = (p) => p.locator(TOOL_BUTTON).waitFor({ state: 'visible' })

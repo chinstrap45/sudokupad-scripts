@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { labelOf, rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY } = require('../adjustable-grid-labels.user.js')
+const { labelOf, rangeOfCells, r1c1OfRange, sideLabels, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, RANGE_PREFIX, RANGE_INDEX_KEY, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, lackingInternals, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, highlightFill, fixedNumbers, renderMenu, iconHtml, copiedSettings, pastedSettings, READERS, r1c1For, savedPick, cellAtPoint, loadPick, savePick, forgetPick, PICK_PREFIX, PICK_INDEX_KEY, ROW_BUTTON_RULES, numberingOf, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY } = require('../adjustable-grid-labels.user.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 
 // The settings with the look an install from before the quiet one keeps.
@@ -271,19 +271,66 @@ test('a malformed saved color reads as the default', () => {
   }
 })
 
-test('renderMenu: two chips, the saved choice pressed, and Pick and Reset off while the labels or the pick are', () => {
-  const chips = (html) => [...html.matchAll(/data-sides="(\d)" aria-pressed="(\w+)">([^<]*)</g)].map(([, count, pressed, text]) => [count, pressed, text])
-  assert.deepEqual(chips(renderMenu({ ...DEFAULT_SETTINGS, sides: 4 })), [['2', 'false', '2 sides'], ['4', 'true', '4 sides']])
+const radios = (html) => [...html.matchAll(/data-sides="(\d)"[^>]*? aria-checked="(\w+)">([^<]*)</g)].map(([, count, checked, text]) => [count, checked, text])
+const disabled = (html) => [...html.matchAll(/data-act="([\w-]+)"[^>]* disabled>/g)].map(([, act]) => act)
+const CHANGED = { r1c1: 'r2c2', r1c1Changed: true, range: 'r1c1 – r7c7', rangeChanged: true }
+
+test('renderMenu: two radio rows with the saved sides checked, and Settings… the last row', () => {
+  assert.deepEqual(radios(renderMenu({ ...DEFAULT_SETTINGS, sides: 4 })), [['2', 'false', '2 sides'], ['4', 'true', '4 sides']])
   const html = renderMenu(DEFAULT_SETTINGS)
-  assert.deepEqual(chips(html), [['2', 'true', '2 sides'], ['4', 'false', '4 sides']])
-  assert.doesNotMatch(html, /data-side=/)
-  assert.doesNotMatch(html, /disabled/)
-  assert.match(html, /More settings…/)
-  assert.equal((renderMenu({ ...DEFAULT_SETTINGS, show: false }).match(/disabled/g) || []).length, 4)
-  assert.equal((renderMenu(DEFAULT_SETTINGS, { pickOff: true }).match(/disabled/g) || []).length, 4)
-  assert.doesNotMatch(renderMenu(DEFAULT_SETTINGS, { more: false }), /More settings/)
-  const buttons = [...html.matchAll(/<button type="button"([^>]*data-act="(?:pick|reset)(?:-range)?"[^>]*)>/g)].map(([, attributes]) => attributes.replace(/ disabled$/, '').replace(/data-act="[\w-]+"/, '').trim())
-  assert.deepEqual(buttons, ['', '', '', ''], 'Pick, Reset, Pick range and its Reset are plain buttons of one style: filled means selected in this menu')
+  assert.deepEqual(radios(html), [['2', 'true', '2 sides'], ['4', 'false', '4 sides']])
+  assert.equal([...html.matchAll(/role="menuitemradio"/g)].length, 2)
+  assert.doesNotMatch(html, /data-side=|chip|<a /)
+  assert.match(html, /data-act="more"[^>]*>⚙ Settings…<\/button>$/)
+  assert.doesNotMatch(renderMenu(DEFAULT_SETTINGS, { more: false }), /Settings…/)
+})
+
+test('renderMenu: the numbering is two whole rows with the current values, off while the labels or the pick are', () => {
+  const html = renderMenu(DEFAULT_SETTINGS, { numbering: CHANGED })
+  assert.match(html, /<button[^>]* data-act="pick"[^>]*><span>Choose r1c1…<\/span><span class="adjustable-grid-labels-value">r2c2<\/span><\/button>/)
+  assert.match(html, /<button[^>]* data-act="pick-range"[^>]*><span>Choose labelled cells…<\/span><span class="adjustable-grid-labels-value">r1c1 – r7c7<\/span><\/button>/)
+  assert.deepEqual(disabled(html), [])
+  const all = ['pick', 'reset', 'pick-range', 'reset-range']
+  assert.deepEqual(disabled(renderMenu({ ...DEFAULT_SETTINGS, show: false }, { numbering: CHANGED })), all)
+  assert.deepEqual(disabled(renderMenu(DEFAULT_SETTINGS, { numbering: CHANGED, pickOff: true })), all)
+})
+
+test('renderMenu: each ↺ reset is there only while its own value is not the default', () => {
+  const resets = (numbering) => [...renderMenu(DEFAULT_SETTINGS, { numbering }).matchAll(/data-act="(reset(?:-range)?)"[^>]*>↺</g)].map(([, act]) => act)
+  assert.deepEqual(resets({ ...CHANGED, r1c1Changed: false, rangeChanged: false }), [])
+  assert.deepEqual(resets({ ...CHANGED, rangeChanged: false }), ['reset'])
+  assert.deepEqual(resets({ ...CHANGED, r1c1Changed: false }), ['reset-range'])
+  assert.deepEqual(resets(CHANGED), ['reset', 'reset-range'])
+})
+
+test('numberingOf: with nothing picked, r1c1 is where SudokuPad puts it, every cell is labelled, and neither is changed', () => {
+  const grid = { rows: 9, cols: 9 }
+  assert.deepEqual(numberingOf(grid, [[0, 0], [8, 8]]), { r1c1: 'top left', r1c1Changed: false, range: 'all', rangeChanged: false })
+  assert.equal(numberingOf(grid, [[0, 1], [8, 8]]).r1c1, 'r1c2', 'the top row alone is not the top left')
+  assert.equal(numberingOf(grid, [[1, 0], [8, 8]]).r1c1, 'r2c1', 'nor the left column alone')
+  assert.deepEqual(numberingOf({ rows: 11, cols: 11 }, [[1, 1], [9, 9]]), { r1c1: 'r2c2', r1c1Changed: false, range: 'all', rangeChanged: false })
+})
+
+test('numberingOf: a pick or a range is changed only when it differs from the default', () => {
+  const grid = { rows: 11, cols: 11 }
+  const rule = [[1, 1], [9, 9]]
+  assert.deepEqual(numberingOf(grid, rule, { picked: { row: 2, col: 3 } }).r1c1, 'r3c4')
+  assert.equal(numberingOf(grid, rule, { picked: { row: 2, col: 3 } }).r1c1Changed, true)
+  assert.equal(numberingOf(grid, rule, { picked: { row: 1, col: 1 } }).r1c1Changed, false)
+  assert.equal(numberingOf(grid, rule, { picked: { row: 0, col: 0 } }).r1c1, 'top left')
+  assert.equal(numberingOf(grid, rule, { picked: { row: 0, col: 0 } }).r1c1Changed, true)
+  assert.equal(numberingOf(grid, rule, { range: { row1: 0, col1: 0, row2: 10, col2: 10 } }).rangeChanged, false)
+  assert.equal(numberingOf(grid, rule, { range: { row1: 0, col1: 0, row2: 10, col2: 11 } }).rangeChanged, false, 'a range off the grid labels every cell')
+  for (const short of [{ row1: 1 }, { col1: 1 }, { row2: 9 }, { col2: 9 }]) {
+    assert.equal(numberingOf(grid, rule, { range: { row1: 0, col1: 0, row2: 10, col2: 10, ...short } }).rangeChanged, true, JSON.stringify(short))
+  }
+})
+
+test('numberingOf: the range is named by the numbers on the board, counted from r1c1, letters included', () => {
+  const grid = { rows: 11, cols: 11 }
+  const range = { row1: 0, col1: 1, row2: 9, col2: 10 }
+  assert.equal(numberingOf(grid, [[1, 1], [9, 9]], { range }).range, 'r0c1 – r9c10')
+  assert.equal(numberingOf(grid, [[1, 1], [9, 9]], { range, picked: { row: 2, col: 2 }, letters: true }).range, 'rAcB – r8c9')
 })
 
 test('sidesOn: 2 sides are the top and the left, 4 are all of them', () => {
@@ -291,19 +338,19 @@ test('sidesOn: 2 sides are the top and the left, 4 are all of them', () => {
   assert.deepEqual(sidesOn(4), ALL_SIDES)
 })
 
-test('renderMenu: a Look section between Sides and Row 1, column 1 with the dialog\'s Size steps, the color input before the slider in one row, and no Default color or Bold', () => {
+test('renderMenu: the Look rows are the swatch with its words, then Size with the dialog\'s steps and its percent, and no Default color or Bold', () => {
   const html = renderMenu(DEFAULT_SETTINGS)
   const titles = [...html.matchAll(/menu-title">([^<]+)</g)].map(([, title]) => title)
-  assert.deepEqual(titles, ['Sides', 'Look', 'Row 1, column 1', 'Labelled cells'])
-  const look = html.slice(html.indexOf('>Look<'), html.indexOf('>Row 1, column 1<'))
+  assert.deepEqual(titles, ['Sides', 'Look', 'Numbering'])
+  const look = html.slice(html.indexOf('>Look<'), html.indexOf('>Numbering<'))
+  assert.equal((look.match(/class="adjustable-grid-labels-row[ "]/g) || []).length, 2, 'two rows')
+  assert.match(look, /<input type="color"[^>]*data-setting="color"[^>]*><span>Number color<\/span>/)
+  assert.match(look, /<span>Size<\/span>/)
   assert.match(look, new RegExp(`<div class="adjustable-grid-labels-menu-slider"[^>]*><input data-setting="size" type="range"[^>]* min="${SIZE_RANGE.min}" max="${SIZE_RANGE.max}" step="${SIZE_RANGE.step}"`))
-  assert.match(look, /type="color"[^>]*data-setting="color"/)
-  assert.ok(look.indexOf('type="color"') < look.indexOf('type="range"'), 'the swatch is left of the slider')
-  assert.equal((look.match(/class="adjustable-grid-labels-row"/g) || []).length, 1, 'one row')
   assert.match(look, /<output data-readout="size">/)
-  assert.doesNotMatch(look, /Default color|default-color|row-name|<label/)
-  assert.match(look, /title="Color\. The default color is set in More settings\."/)
-  assert.match(renderMenu(DEFAULT_SETTINGS, { more: false }), /title="Color"/)
+  assert.doesNotMatch(look, /Default color|default-color/)
+  assert.match(look, /title="Number color\. The default color is set in Settings\."/)
+  assert.match(renderMenu(DEFAULT_SETTINGS, { more: false }), /title="Number color"/)
   assert.doesNotMatch(html, /bold|Bold/)
   assert.doesNotMatch(html, /highlight/i)
 })
@@ -881,6 +928,7 @@ test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of f
   assert.equal(new Set(cells.map(([, y]) => y)).size, 2, 'two rows of cells')
   assert.match(html, /<g fill="none" stroke="currentColor" stroke-width="2" opacity="\.55">(<rect data-id="cell"[^>]*\/>){4}<\/g>/, 'the cells are fainter than the band')
   assert.match(html, /<g style="fill:var\(--agl-icon-ink,#fff\)[^>]*>(<text[^>]*>\d<\/text>){4}<\/g>/, 'the numbers are white unless a dark page sets the ink')
+  assert.match(html, /data-role="switch"/, 'the switch showButtonState redraws')
   assert.match(html, /data-role="menu"/, 'the corner arrow stays')
 })
 
@@ -1101,18 +1149,6 @@ test('saveLabelledRange: the 51st puzzle with a range drops the oldest puzzle\'s
   assert.deepEqual(store.data[RANGE_INDEX_KEY], ids.slice(1))
   assert.equal(RANGE_PREFIX + 'p1' in store.data, false)
   assert.deepEqual(loadPick(store, 'p1'), { row: 1, col: 1 })
-})
-
-test('renderMenu: a Labelled cells row under Row 1, column 1 with Pick range and its own Reset, off while the labels or the pick are', () => {
-  const html = renderMenu(DEFAULT_SETTINGS)
-  const section = html.slice(html.indexOf('>Labelled cells<'))
-  assert.match(section, /data-act="pick-range">Pick range</)
-  assert.match(section, /data-act="reset-range">Reset</)
-  assert.ok(html.indexOf('data-act="reset"') < html.indexOf('>Labelled cells<'), 'the r1c1 Reset is above')
-  const off = renderMenu({ ...DEFAULT_SETTINGS, show: false }).slice(html.indexOf('>Labelled cells<'))
-  assert.match(off, /data-act="pick-range" disabled/)
-  assert.match(off, /data-act="reset-range" disabled/)
-  assert.match(renderMenu(DEFAULT_SETTINGS, { pickOff: true }), /data-act="pick-range" disabled/)
 })
 
 test('cellsName with a range: the count is of the cells inside it, a cut-off cell not counted (#1346)', () => {

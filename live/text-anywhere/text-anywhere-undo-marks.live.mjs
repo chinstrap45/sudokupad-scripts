@@ -166,6 +166,29 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
     assert.equal(await markCount(), 0)
   })
 
+  // An Undo saves the notes it leaves in the next frame (#1592): a test that forgets the notes right after one must not have them written back.
+  it('forgetNotes right after an Undo leaves no notes saved once the Undo\'s frame has run', async () => {
+    await restart(p)
+    await textAnywhere.forgetNotes(p)
+    await reload()
+    await typeText(p, TEXT_AT, '15')
+    await dragNote()
+    // The frames come late, so the Undo's save is still waiting when the notes are forgotten, however fast the box is.
+    await p.evaluate(() => {
+      const next = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (callback) => next(() => setTimeout(() => callback(window.performance.now()), 300))
+    })
+    // The reload puts the frames back, whether or not the check passes.
+    try {
+      await p.evaluate(() => Framework.app.act({ type: 'undo' }))
+      await textAnywhere.forgetNotes(p)
+      await textAnywhere.frames(p)
+      assert.equal(await saved(), null)
+    } finally {
+      await reload()
+    }
+  })
+
   it('leaves no page error', () => assert.deepEqual(errors, []))
 })
 

@@ -6,6 +6,8 @@ Each entry is a definition. What a thing does (ranges, saved keys, Undo rules) i
 
 Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 
+- **button switch** — the small on/off switch at the top left of Color by Digit's and Adjustable Grid Labels' buttons, in the shape of
+  SudokuPad's own settings toggle.
 - **closing test** — the test a spec's last ticket once added to pin the whole spec's rules against the tree, retired in #1029;
   those rules now live in `test/repo-conventions.test.mjs`.
 - **color block** — the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Color by Digit: a pulldown (the **presets** or the cell color page) above a grid of **swatches**, three to a row.
@@ -104,7 +106,8 @@ Behavior: `docs/color-by-digit.md`.
   cell, else a second pick.
 - **group** — the digits that share one palette color in a profile. A digit is in at most one group.
 - **mode** — Color by Digit's saved setting: on or off, and the **Cell** and **Digit** ticks, at least one ticked, which say what it
-  colors while on. Its word, above the button's chips, is Cell, Digit or Both from the ticks while on, and Off while off. The button's
+  colors while on. Its word is Cell, Digit or Both from the ticks while on, and Off while off, as the button's tooltip says it; the
+  **button switch** shows on or off. The button's
   press turns it on or off; the settings dialog's On, Cell and Digit checkboxes set all three.
 - **preload** — one of the five ready-made **profiles**: Low/5/High, Odd/Even, Entropic, Modular and Each digit.
 - **profile** — a named list of **groups**. There are one to twenty profiles, of which exactly one is active, the cell profile. A
@@ -265,21 +268,24 @@ Behavior: `docs/adjustable-grid-labels.md`.
   column labels along the top and the bottom. The **r1c1 cell**'s row and column are 1. SudokuPad's own are **SudokuPad's labels**.
 - **label group** — the `<g id="adjustable-grid-labels">` in the board SVG that holds the **labels** and names the **r1c1 cell** in two
   attributes, for other programs to read.
-- **labelled range** — a puzzle's rectangle of labelled cells, picked with the **menu**'s Pick range in two presses (the first and
-  the last labelled cell) and forgotten by its own Reset; rows and columns outside it get no **label** on any side.
-  Kept per puzzle as `{ row1, col1, row2, col2 }` under `AdjustableGridLabels_range_<puzzle id>`, apart from the **pick**.
+- **labelled range** — a puzzle's rectangle of labelled cells, picked with the **menu**'s Choose labelled cells… in two presses
+  (the first and the last labelled cell) and forgotten by its own ↺ reset; rows and columns outside it get no **label** on any
+  side. Kept per puzzle as `{ row1, col1, row2, col2 }` under `AdjustableGridLabels_range_<puzzle id>`, apart from the **pick**.
 - **letters** — the dialog's setting, **Letters for the labels before 1** (off by default), key `AdjustableGridLabels_letters`:
   when a row or column has a label -1 or lower before 1, every label before 1, 0 included, is a letter, the lowest A;
   a lone 0 stays 0. Rows and columns are decided apart, over the whole grid, and the **corner name** follows the labels as drawn.
-- **look section** — the **menu**'s one row of Color swatch, Size slider and its percent readout (the dialog has Default color), between the **sides** chips and Pick: each step of the slider draws at once and one change saves.
+- **look section** — the **menu**'s Number color row (the swatch) and Size row (slider and percent readout), between the **sides
+  rows** and the **numbering rows** (the dialog has Default color): each step of the slider draws at once and one change saves.
 - **menu** — what the corner arrow of Adjustable Grid Labels' bottom-row button opens, as does a right click or a hold on the
-  button: its **sides** chips, the **look section**, Pick and Reset, Pick range and its Reset, and
-  More settings.
+  button: its **sides rows**, the **look section**, the **numbering rows**, and
+  Settings….
+- **numbering rows** — the **menu**'s Choose r1c1… and Choose labelled cells…, each saying its value, with a ↺ reset once it is
+  not the default.
 - **outer ring** — the cells of a grid outside its sudoku, such as an 11x11 whose regions cover the inner 9x9.
-- **pick** — the cell a solver clicks, after the **menu**'s Pick, to be the **r1c1 cell**: kept per puzzle as that cell's own row and column in the
-  grid, and forgotten by Reset. **Pick mode** is the time between Pick and the next press, or Escape, in which a crosshair, a line
-  of text and a fill on the cell under the pointer show (Pick range: on the rectangle from the first cell pressed) and that press
-  only picks.
+- **pick** — the cell a solver clicks, after the **menu**'s Choose r1c1…, to be the **r1c1 cell**: kept per puzzle as that cell's
+  own row and column in the grid, and forgotten by its ↺ reset. **Pick mode** is the time between Choose r1c1… and the next press,
+  or Escape, in which a crosshair, a line of text and a fill on the cell under the pointer show (Choose labelled cells…: on the
+  rectangle from the first cell pressed) and that press only picks.
 - **quiet look** — a new install's look (#1519): **labels** on the top and the left, 60%, not bold, in the default color (the saved value `quiet`: gray
   `#8a8a8a`, white on Dark Page's **frame**), on a **band** in the page's white.
 - **r1c1 cell** — the cell whose row and column are labelled 1. Without a **pick** it is where **SudokuPad's labels** put 1: the first
@@ -289,8 +295,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
   pointer. The dialog's checkbox is **Highlight selected rows and columns**, on by default; it was **Highlight on hover** and
   keeps that key, `AdjustableGridLabels_highlight`.
 - **sides** — the one saved choice of which sides show: 2 (the top and the left) or 4 (all four, the default). The **menu**'s two
-  **sides chips**, "2 sides" and "4 sides", are its two values, the filled one being the choice. (Color by Digit's **chip** is a
-  different thing.)
+  **sides rows**, "2 sides" and "4 sides", are its two values, the chosen one being the choice.
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting (`#labels-rowcol`), on the top and the left only,
   which Adjustable Grid Labels hides while its **labels** show.
 

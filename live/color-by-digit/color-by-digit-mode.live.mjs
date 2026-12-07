@@ -1,7 +1,8 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { allFillsOn, ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonBoxesOn, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_WORD_STORAGE_KEY, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, PLANTED_OFF, savedProfiles, tickMode, shadeReaders, watch, wordOn, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn, tickMenuOn } from './color-by-digit-fixtures.mjs'
+import { allFillsOn, ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_WORD_STORAGE_KEY, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, PLANTED_OFF, savedProfiles, tickMode, shadeReaders, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn, tickMenuOn } from './color-by-digit-fixtures.mjs'
+import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { MODES } from '../page.mjs'
 import { colorCell, restart, selectCell } from '../board.mjs'
 import { closeDialogWith, paste, savedState } from '../settings.mjs'
@@ -474,35 +475,40 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
   })
 })
 
-describe('the mode word on the button, injected after Start Puzzle (#509)', { concurrency: false }, () => {
+describe('the switch on the button, injected after Start Puzzle (#1544)', { concurrency: false }, () => {
   let context, p
   before(async () => { ({ context, p } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES) })) })
   after(async () => { await context.close() })
 
-  it('shows the word the ticks give while on, and OFF while off: a press turns Both off and back on to Both', async () => {
-    const words = [await wordOn(p)]
+  it('is on in every ticked mode and off while coloring is off, with no state word beside the chips', async () => {
+    const seen = [await switchOn(p, BUTTON)]
     for (const want of ['Digit', 'Both']) {
       await modeTo(p, want)
-      words.push(await wordOn(p))
+      seen.push(await switchOn(p, BUTTON))
     }
     await pressTo(p, 'Off')
-    words.push(await wordOn(p))
+    seen.push(await switchOn(p, BUTTON))
     await pressTo(p, 'Both')
-    words.push(await wordOn(p))
-    assert.deepEqual(words, ['CELL', 'DIGIT', 'BOTH', 'OFF', 'BOTH'])
+    seen.push(await switchOn(p, BUTTON))
+    assert.deepEqual(seen, [SWITCH_ON, SWITCH_ON, SWITCH_ON, SWITCH_OFF, SWITCH_ON])
+    assert.equal(await p.locator(`${BUTTON} [data-role="mode"]`).count(), 0)
+    assert.equal(/OFF|CELL|DIGIT|BOTH/.test(await p.locator(BUTTON).textContent()), false)
   })
+})
 
-  it('keeps the word, the chips and the arrow box apart in every mode', async () => {
-    const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
-    for (const want of ['Digit', 'Both', 'Off', 'Cell']) {
-      await modeTo(p, want)
-      const { word, chips, arrow } = await buttonBoxesOn(p)
-      assert.equal(word.right > word.left && word.bottom > word.top, true, `${want}: the word is drawn: ${JSON.stringify(word)}`)
-      assert.equal(apart(word, chips), true, `${want}: word over chips ${JSON.stringify([word, chips])}`)
-      assert.equal(apart(chips, arrow), true, `${want}: chips over arrow ${JSON.stringify([chips, arrow])}`)
-      assert.equal(apart(word, arrow), true, `${want}: word over arrow ${JSON.stringify([word, arrow])}`)
-    }
-  })
+describe('the switch on the button at 1024x450 (#1544)', () => {
+  for (const [page, also] of /** @type {[string, string[]][]} */ ([['the light page', []], ['Dark Page', [scriptSource('dark-page.user.js')]]])) {
+    it(`on ${page}, sits at the top left, clear of the chips and the arrow box, on and off`, async () => {
+      const { context, p } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES), also, contextOptions: { viewport: { width: 1024, height: 450 } } })
+      try {
+        for (const [label, want] of /** @type {[string, boolean[]][]} */ ([['Off', SWITCH_OFF], ['Cell', SWITCH_ON]])) {
+          await modeTo(p, label)
+          assert.deepEqual(await switchOn(p, BUTTON), want)
+          await assertSwitchPlaced(p, BUTTON, ['svg[data-role="chips"]', '[data-role="menu"]'])
+        }
+      } finally { await context.close() }
+    })
+  }
 })
 
 // The starting mode with no mode saved: the mode word saved before the ticks, else Cell unless auto mode was saved off.
