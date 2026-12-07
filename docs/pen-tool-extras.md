@@ -9,7 +9,7 @@ The script turns SudokuPad's pen tool on. See [The pen tool is always on](#the-p
 
 Lines drawn with a page 2 or page 3 pen (dashed and arrow lines) are invisible to anyone without this script. SudokuPad stores them and shares them in the replay, but without the script's CSS it draws them with no color. The edge arrows, edge circles, grid-corner marks and cell dots the script adds draw as nothing without it too, on any page.
 
-A replay played with SudokuPad's own pen tool setting off draws page 1 and page 2 marks in pen color 1, with or without the script: a page 2 dashed line comes out solid, and edge and corner marks lose their colors. Page 3 lines keep their colors and arrows. Turn the pen tool on before playing a replay. See `docs/research/sudokupad-replay-files.md`.
+A replay played with SudokuPad's own pen tool setting off draws page 1 and page 2 marks in pen color 1, with or without the script: a page 2 dashed line comes out solid, and edge and corner marks lose their colors. Page 3 lines keep their colors and arrows. This script turns the setting on at each load ([below](#the-pen-tool-is-always-on)); without it, turn the pen tool on before playing a replay. See `docs/research/sudokupad-replay-files.md`.
 
 ## The pen tool is always on
 

@@ -1,4 +1,4 @@
-// The checks of the "<Script> is on" bar (lib/on-bar.js), run by each script that has one. A check here opens with `firstRun`, since the
+// The checks of the welcome bar (lib/welcome-bar.js), run by each script that has one. A check here opens with `firstRun`, since the
 // harness otherwise plants the bar as answered. Not a check itself, so `live/**/*.live.mjs` skips it.
 /* global Framework */
 import { describe, it } from 'node:test'
@@ -15,17 +15,28 @@ const { contrastRatio } = createRequire(import.meta.url)('../test/contrast.js')
 
 /** @typedef {import('playwright').Page} Page */
 
-export const ON_BAR = '.sudokupad-scripts-on-bar'
+export const WELCOME_BAR = '.sudokupad-scripts-welcome-bar'
 const READABLE = 4.5
+// More than the controls between the board and the bar.
+const TABS = 40
 
 const openOptions = (bar) => bar.getByRole('button', { name: 'Open options' })
 const dismiss = (bar) => bar.getByRole('button', { name: 'Dismiss' })
 const selected = (p) => p.evaluate(() => Framework.app.puzzle.selectedCells.map((c) => [c.row, c.col]))
 
+// Focus moves as a user moves it: from the board, past SudokuPad's own controls.
+async function tabTo (p, button) {
+  for (let i = 0; i < TABS; i++) {
+    await p.keyboard.press('Tab')
+    if (await button.evaluate((el) => el === document.activeElement)) return
+  }
+  assert.fail(`${TABS} Tabs did not reach the button`)
+}
+
 /** @param {() => import('playwright').Browser} browser @param {string} file */
-export function onBarSuite (browser, file) {
+export function welcomeBarSuite (browser, file) {
   const { entry: name, editor } = settingsScript(file)
-  const barOf = (p) => p.locator(`${ON_BAR}[data-on-bar="${file.replace('.user.js', '')}"]`)
+  const barOf = (p) => p.locator(`${WELCOME_BAR}[data-welcome-bar="${file.replace('.user.js', '')}"]`)
 
   async function withFresh (body, { scripts = [file], ...options } = {}) {
     const { context, p, errors } = await openFresh(browser(), scripts, { seed: captureConsoleErrors, ...options })
@@ -40,10 +51,10 @@ export function onBarSuite (browser, file) {
   // The bar goes up as the script starts, so by now it would be there: a "nothing happened" window.
   async function assertNoBar (p) {
     await p.waitForTimeout(500)
-    assert.equal(await p.locator(ON_BAR).count(), 0, 'no bar')
+    assert.equal(await p.locator(WELCOME_BAR).count(), 0, 'no bar')
   }
 
-  describe(`${name}: the "is on" bar`, { concurrency: 4 }, () => {
+  describe(`${name}: the welcome bar`, { concurrency: 4 }, () => {
     it('a fresh install shows it, naming where the options are, until it is answered', () => withFresh(async (p) => {
       const bar = barOf(p)
       await bar.waitFor({ state: 'visible' })
@@ -54,7 +65,7 @@ export function onBarSuite (browser, file) {
 
     it('dismissed, it does not return after a reload', () => withFresh(async (p) => {
       await dismiss(barOf(p)).click()
-      assert.equal(await p.locator(ON_BAR).count(), 0)
+      assert.equal(await p.locator(WELCOME_BAR).count(), 0)
       assert.equal(await p.locator('.dialog').count(), 0, 'no dialog opened')
       await reloadWith(p, [])
       await assertNoBar(p)
@@ -63,7 +74,7 @@ export function onBarSuite (browser, file) {
     it('Open options opens its dialog, and the bar does not return after a reload', () => withFresh(async (p) => {
       await openOptions(barOf(p)).click()
       await p.locator(editor).waitFor({ state: 'visible' })
-      assert.equal(await p.locator(ON_BAR).count(), 0)
+      assert.equal(await p.locator(WELCOME_BAR).count(), 0)
       await p.keyboard.press('Escape')
       await p.locator(editor).waitFor({ state: 'detached' })
       await reloadWith(p, [])
@@ -100,7 +111,8 @@ export function onBarSuite (browser, file) {
             const before = await selected(p)
             assert.equal(before.length, 1)
             const tool = await currentTool(p)
-            await button(barOf(p)).focus()
+            await tabTo(p, button(barOf(p)))
+            assert.equal(await button(barOf(p)).evaluate((el) => window.getComputedStyle(el).outlineStyle), 'solid', 'the focus shows')
             await p.keyboard.press(key)
             await barOf(p).waitFor({ state: 'detached' })
             await p.locator(editor).waitFor({ state: dialogs ? 'visible' : 'detached' })
@@ -112,11 +124,32 @@ export function onBarSuite (browser, file) {
       })
     }
 
-    it('with nowhere to save an answer, it does not show', async () => {
-      // After Start Puzzle, which itself saves.
-      const { context, p } = await openWith(browser(), [{ code: 'Framework.setData = undefined' }, file], { firstRun: true, expectedSkips: [new RegExp(`^${file.replace('.user.js', '')}: .* skipped`)] })
+    it('a click on either button leaves the selection alone, and the next key reaches the puzzle', async () => {
+      for (const button of [openOptions, dismiss]) {
+        await withFresh(async (p) => {
+          await button(barOf(p)).waitFor({ state: 'visible' })
+          await clickCell(p, 3, 3)
+          const before = await selected(p)
+          assert.equal(before.length, 1)
+          await button(barOf(p)).click()
+          assert.deepEqual(await selected(p), before)
+          if (button === openOptions) {
+            await p.locator(editor).waitFor({ state: 'visible' })
+            await p.keyboard.press('Escape')
+            await p.locator(editor).waitFor({ state: 'detached' })
+          }
+          await p.keyboard.press('ArrowRight')
+          assert.deepEqual(await selected(p), [[before[0][0], before[0][1] + 1]])
+        })
+      }
+    })
+
+    it('when the saved answer cannot be read, it does not show and the notice bar says so', async () => {
+      const code = `{ const read = Framework.getData.bind(Framework)
+        Framework.getData = (key) => { if (String(key).endsWith('-welcome-bar')) throw new Error('planted'); return read(key) } }`
+      const { context, p } = await openWith(browser(), [{ code }, file], { firstRun: true, expectedSkips: [new RegExp(`^${file.replace('.user.js', '')}: welcome bar skipped`)] })
       try {
-        await p.locator('#sudokupad-scripts-notices [data-script]').waitFor({ state: 'visible' })
+        await p.locator('#sudokupad-scripts-notices [data-script]').filter({ hasText: 'welcome bar is off' }).waitFor({ state: 'visible' })
         await assertNoBar(p)
       } finally {
         await context.close()

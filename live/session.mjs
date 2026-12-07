@@ -149,7 +149,7 @@ export async function openWith (browser, scripts, { contextOptions = {}, ...opti
 }
 
 // `openWith` as a new user meets SudokuPad right after install: `scripts` at `document-idle`, no script setting saved (the harness still
-// plants SudokuPad's own picture settings, and a caller's `seed` plants what it says), no "is on" bar answered, no `ready` step.
+// plants SudokuPad's own picture settings, and a caller's `seed` plants what it says), no welcome bar answered, no `ready` step.
 /**
  * @param {Browser} browser
  * @param {Script[]} scripts

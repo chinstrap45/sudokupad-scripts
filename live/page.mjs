@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
-import { guardIds } from '../script-registry.js'
+import { guardIds, welcomeBarScripts } from '../script-registry.js'
 import { settle } from './settle.mjs'
 
 export { START }
@@ -101,17 +101,19 @@ export async function pictureOf (p, { path, selector, keepDialog }) {
   await (selector === undefined ? p : p.locator(selector).first()).screenshot({ path, animations: 'disabled', caret: 'hide' })
 }
 
-// The scripts with an "is on" bar (lib/on-bar.js), which is up until answered.
-const ON_BAR_SCRIPTS = ['ui-tweaks', 'auto-rules-resizer']
+// The welcome bar's saved key ends so, read from the shared module so a test cannot drift from it.
+const WELCOME_BAR_SUFFIX = /const WELCOME_BAR_SUFFIX = '([^']+)'/.exec(readFileSync(new URL('../lib/welcome-bar.js', import.meta.url), 'utf8'))[1]
+// Every script that copies the bar in; a script's id is its file's name.
+const WELCOME_BAR_KEYS = welcomeBarScripts().map((file) => `svencodes_${file.replace('.user.js', '')}${WELCOME_BAR_SUFFIX}`)
 
-// Plants each "is on" bar as answered on every later load of `p`, so a check meets a settled install and no bar lies over the page.
+// Plants each welcome bar as answered on every later load of `p`, so a check meets a settled install and no bar lies over the page.
 /** @param {Page} p */
-const plantAnsweredBars = (p) => p.addInitScript((scripts) => {
+const plantAnsweredBars = (p) => p.addInitScript((keys) => {
   if (window.location.hostname !== 'sudokupad.app') return
-  for (const script of scripts) window.localStorage.setItem(`svencodes_${script}-on-bar`, 'true')
-}, ON_BAR_SCRIPTS)
+  for (const key of keys) window.localStorage.setItem(key, 'true')
+}, WELCOME_BAR_KEYS)
 
-// `firstRun` leaves the "is on" bars unanswered, as on a new install.
+// `firstRun` leaves the welcome bars unanswered, as on a new install.
 // A `url` loads that puzzle from sudokupad.app itself, so only the trackers and the solve counter are stubbed and no recording is served.
 /**
  * @param {BrowserContext} context

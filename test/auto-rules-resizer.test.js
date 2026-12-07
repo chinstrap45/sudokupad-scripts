@@ -893,8 +893,8 @@ test('without one internal, only the features that need it are lacking: getApp h
     ['Framework.app.puzzle', (r) => { delete r.Framework.app.puzzle }, ['fit']],
     ['Framework.app.resize', (r) => { delete r.Framework.app.resize }, ['refit']],
     ...['addSetting', 'showDialog', 'closeDialog'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
-    ['Framework.getData', (r) => { delete r.Framework.getData }, ['sizing', 'savedMaxSize', 'onBar']],
-    ['Framework.setData', (r) => { delete r.Framework.setData }, ['sizing', 'onBar', 'settings']],
+    ['Framework.getData', (r) => { delete r.Framework.getData }, ['sizing', 'savedMaxSize', 'welcomeBar']],
+    ['Framework.setData', (r) => { delete r.Framework.setData }, ['sizing', 'welcomeBar', 'settings']],
     ['Framework.removeData', (r) => { delete r.Framework.removeData }, ['sizing', 'settings']]
   ]
   for (const [internal, remove, feature] of removals) {
@@ -936,11 +936,11 @@ test('a Framework without getApp turns the fit and the refit off with one warnin
   assert.deepEqual(entries, ['rulesresizer'])
 })
 
-test('a saved max size SudokuPad cannot read turns off that feature alone: the settings entry is still added', () => {
+test('saved values SudokuPad cannot read turn off the features that read them at startup: the settings entry is still added', () => {
   const entries = []
-  const framework = { addSetting: (setting) => entries.push(setting.name), showDialog () {}, closeDialog () {}, getData: (key) => { if (key === 'auto-rules-resizer-on-bar') return true; throw new Error('denied') }, setData () {}, removeData () {} }
+  const framework = { addSetting: (setting) => entries.push(setting.name), showDialog () {}, closeDialog () {}, getData: () => { throw new Error('denied') }, setData () {}, removeData () {} }
   const page = startWith(framework)
-  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit, saved max size are off because SudokuPad changed\.Check for an updateReport/)
+  assert.match(page.bar, /^Auto Rules Resizer: rules fit, rules refit, saved max size, welcome bar are off because SudokuPad changed\.Check for an updateReport/)
   assert.deepEqual(entries, ['rulesresizer'])
 })
 

@@ -221,8 +221,8 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
   /** @type {Array<[string, (r: ReturnType<typeof completeSudokuPad>) => void, string[]]>} */
   const removals = [
     ...['addSetting', 'showDialog', 'closeDialog', 'removeData'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.${name}`, (r) => { delete r.Framework[name] }, ['settings']]),
-    ['Framework.setData', (r) => { delete r.Framework.setData }, ['onBar', 'settings']],
-    ['Framework.getData', (r) => { delete r.Framework.getData }, ['saved', 'onBar']],
+    ['Framework.setData', (r) => { delete r.Framework.setData }, ['welcomeBar', 'settings']],
+    ['Framework.getData', (r) => { delete r.Framework.getData }, ['saved', 'welcomeBar']],
     ['ToolLetter.tool.keyHandlers', (r) => { delete r.ToolLetter.tool.keyHandlers }, ['letterKeys']],
     ['ToolLetter.tool.setLetterMode', (r) => { delete r.ToolLetter.tool.setLetterMode }, ['letterKeys']],
     ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['letterKeys', 'wheel']],

@@ -24,6 +24,12 @@ async function assertPenOn (p, errors) {
 
 describe('Pen Tool Extras: the pen tool is turned on', { concurrency: 4 }, () => {
   it('on a fresh install with the pen tool off, the pen button is there with no bar', async () => {
+    const stock = await openFresh(browser(), [])
+    try {
+      assert.equal(await penToolOn(stock.p), false, 'SudokuPad itself starts with the pen tool off')
+    } finally {
+      await stock.context.close()
+    }
     const { context, p, errors } = await openFresh(browser(), [SCRIPT_FILE], { seed: captureConsoleErrors })
     try {
       await assertPenOn(p, errors)
