@@ -5,7 +5,7 @@
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {import('playwright').Locator} Locator */
 
-export const SECTION_LABEL = "ChinStrap's Scripts"
+export const SECTION_LABEL = "ChinStrap's Script Settings"
 const GROUP = '.dialog .setting-group'
 
 // Opens SudokuPad's settings dialog and returns it, on a page with or without a script's entry. SudokuPad ignores a close until a

@@ -87,6 +87,7 @@ interface SettingsDialog {
   prefix: string
   name: string
   version: string
+  detailsPage?: string
   bodyId: string
   styleId?: string
   css?: string
