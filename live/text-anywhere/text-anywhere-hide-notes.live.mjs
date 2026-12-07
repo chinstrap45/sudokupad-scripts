@@ -103,7 +103,8 @@ describe('Text Anywhere\'s Hide all notes button', { concurrency: false }, () =>
 
   it('hiding is not an edit: the saved notes are untouched and nothing is stored for it', async () => {
     const before = JSON.stringify(await textAnywhere.saved(p))
-    const keys = () => p.evaluate(() => Object.keys(window.localStorage).sort())
+    // SudokuPad saves its own progress when it likes (under `progress_undefined` on this puzzle), so its keys are left out.
+    const keys = () => p.evaluate(() => Object.keys(window.localStorage).filter((key) => !key.startsWith('progress_')).sort())
     const keysBefore = await keys()
     await eye().click()
     await eye().click()

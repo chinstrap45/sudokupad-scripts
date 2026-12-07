@@ -29,7 +29,6 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     const box = [...document.querySelectorAll(selector)].find((e) => e.textContent === want).getBoundingClientRect()
     return [box.x + box.width / 2, box.y + box.height / 2]
   }, [TEXTS, text])
-  const notePoint = (text) => textAnywhere.notePoint(p, text)
   const noteStart = (text) => textAnywhere.noteStart(p, text)
   const noteInCells = (text) => textAnywhere.noteInCells(p, text)
   const blankPoints = () => read(() => {
@@ -58,16 +57,15 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  it('a click right of the controls and one below the board each start a note there, fixed on the screen and starting at the click', async () => {
+  it('a click right of the controls and one below the board each start a note there, stored in board units and starting at the click', async () => {
     const { right, below } = await blankPoints()
     await typeAt(right, 'R')
     await typeAt(below, 'B')
     assert.deepEqual(await texts(), ['R', 'B'])
     for (const [text, point] of [['R', right], ['B', below]]) {
       const note = await savedNote(text)
-      assert.equal(note.at, undefined)
-      const stored = await notePoint(text)
-      assert.equal(near(stored, note.fixed), true, `${text} is stored at its screen point ${note.fixed}, drawn from ${stored}`)
+      assert.equal(note.fixed, undefined, `${text} is stored in board units, not a screen point`)
+      assert.equal(note.at.length, 2)
       const start = await noteStart(text)
       assert.equal(near(start, point), true, `${text} starts at ${start}, clicked at ${point}`)
     }
@@ -125,19 +123,21 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     assert.equal(await savedNote('R'), undefined)
   })
 
-  it('after a window resize that leaves it in reach an off-board note keeps its screen point and an on-board note stays over its cells', async () => {
+  it('after a window resize that leaves it in reach an off-board note and an on-board note stay beside the same cells', async () => {
     await typeAt(await gridPoint(p, ON_AT), 'G')
-    const below = await notePoint('B')
+    const belowCells = await noteInCells('B')
     const cells = await noteInCells('G')
     await p.setViewportSize({ width: 1000, height: 900 })
     assert.deepEqual(await stable(() => noteInCells('G')), cells)
-    assert.equal(near(await notePoint('B'), below), true, `the off-board note moved from ${below} to ${await notePoint('B')}`)
+    assert.deepEqual(await stable(() => noteInCells('B')), belowCells, 'the off-board note moved with the board')
     await p.setViewportSize({ width: 1200, height: 900 })
     assert.deepEqual(await stable(() => noteInCells('G')), cells)
+    assert.deepEqual(await stable(() => noteInCells('B')), belowCells)
   })
 
-  it('after SudokuPad lays the page out again, with no window resize, an on-board note stays over its cells', async () => {
+  it('after SudokuPad lays the page out again, with no window resize, an on-board note stays over its cells and an off-board one beside them', async () => {
     const cells = await noteInCells('G')
+    const belowCells = await noteInCells('B')
     const cellWidth = () => read(() => Framework.app.grid.getCell(0, 0).elem.getBoundingClientRect().width)
     const widthBefore = await cellWidth()
     // App.resize fits the board to the .game box; a narrower box makes a smaller board.
@@ -147,6 +147,7 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     })
     assert.notEqual(await cellWidth(), widthBefore, 'the layout changed the board\'s size')
     assert.deepEqual(await stable(() => noteInCells('G')), cells)
+    assert.deepEqual(await stable(() => noteInCells('B')), belowCells, 'the note below the board moved with it')
     await read(() => {
       /** @type {HTMLElement} */ (document.querySelector('.game')).style.width = ''
       Framework.app.resize()
@@ -177,13 +178,13 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     assert.deepEqual(await stable(() => noteInCells('G')), cells)
   })
 
-  it('a note dragged off the board is fixed where it was dropped, and dragged back it is pinned to the cells it was dropped on, each over a reload', async () => {
+  it('a note dragged off the board is stored in board units where it was dropped, and dragged back it is over the cells it was dropped on, each over a reload', async () => {
     const { right } = await blankPoints()
     await dragFromTo(await gridPoint(p, ON_AT), right)
     const off = await savedNote('G')
     assert.equal(near(await noteStart('G'), right), true, `starts at ${await noteStart('G')}, dropped at ${right}`)
-    assert.equal(near(off.fixed, await notePoint('G')), true, `stored at ${off.fixed}, drawn from ${await notePoint('G')}`)
-    assert.equal(off.at, undefined)
+    assert.equal(off.fixed, undefined)
+    assert.equal(off.at.length, 2)
     await reload()
     assert.equal(near(await settle(() => noteStart('G'), await noteStart('G')), right), true, 'after a reload')
     const back = [6.5, 4.5]
@@ -206,7 +207,7 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
   it('a corner drag that carries a selected off-board note past the window\'s edge ends with the note wholly inside the window, and saved there', async () => {
     await typeAt((await blankPoints()).right, 'N')
     await p.mouse.click(...await noteMiddle('N'))
-    const before = (await savedNote('N')).fixed
+    const before = (await savedNote('N')).at
     const handle = await p.locator(textAnywhere.HANDLES).last().boundingBox()
     const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2]
     const innerWidth = await read(() => window.innerWidth)
@@ -215,7 +216,7 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     await p.mouse.down()
     await p.mouse.move(x + 150, y + 20, { steps: 8 })
     await textAnywhere.frames(p)
-    assert.deepEqual((await savedNote('N')).fixed, before, 'the point is saved once, on the release, and does not follow the drag')
+    assert.deepEqual((await savedNote('N')).at, before, 'the point is saved once, on the release, and does not follow the drag')
     await p.mouse.up()
     const edges = await read((selector) => {
       const { right, bottom } = [...document.querySelectorAll(selector)].find((e) => e.textContent === 'N').getBoundingClientRect()
@@ -224,8 +225,13 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     assert.equal(edges.right <= edges.width && edges.bottom <= edges.height, true, `the note ends at ${edges.right}, ${edges.bottom} in a ${edges.width} x ${edges.height} window`)
     const note = await savedNote('N')
     assert.equal(note.box.length, 2)
-    assert.equal(near(note.fixed, await notePoint('N')), true, `saved at ${note.fixed}, drawn from ${await notePoint('N')}`)
-    await finishNote(p)
+    assert.equal(note.fixed, undefined)
+    assert.notDeepEqual(note.at, before, 'saved where it was drawn, inside the window')
+    // The saved point is the drawn one: a wider window, which would have shown the dropped point past the old edge, leaves the note beside the same cells.
+    const cells = await noteInCells('N')
+    await p.setViewportSize({ width: 1600, height: 900 })
+    assert.deepEqual(await stable(() => noteInCells('N')), cells, 'the note stays where it was drawn when the window widens')
+    await p.setViewportSize({ width: 1200, height: 900 })
   })
 
   it('the page raised no error', () => {

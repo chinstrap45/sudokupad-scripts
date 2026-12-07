@@ -28,14 +28,17 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   other, so the next click starts a new one, and digits typed before that pick colors as with no text open (Chris, 2026-12-05). A
   left press on another note, or on the open note's edge, goes on to select or move it; a panel control that works on the open
   text leaves it open.
-- **Pinned and fixed**: a text put on the board is pinned to its cells (stored in board units under `at`); one put off the board
-  is fixed on the screen (stored in screen pixels under `fixed`, which no version before 0.18.0 reads). When the window puts a
-  fixed text's box partly past its edge, the text is drawn at the nearest point wholly inside the window, and its saved point
-  stays as it was, so it is back in its own place once the window or layout allows; only the solver's own move or resize saves a
-  new point.
-- **Layering**: both are drawn at the board's scale, in a layer over the page that sits above the digits and below SudokuPad's
-  dialogs and menu. Where they overlap a fixed text is drawn, and clicked, above a pinned one; among texts of one kind the one
-  made last is on top.
+- **Pinned to the board**: a text is stored in board units under `at`, over the cells or beside them, so it stays at the same
+  place relative to the board when SudokuPad rearranges the page: a note right of row 3 stays right of row 3 after the window
+  resizes, the rules pane grows or Auto Rules Resizer changes the layout. Text Anywhere never changes SudokuPad's layout, and no
+  note is saved in screen pixels any more (0.46.156). A note an earlier version saved off the board, in screen pixels under
+  `fixed`, still loads at the screen point it was saved at; it is stored in board units the first time the solver moves or
+  resizes it. When the window or layout puts a text's box partly past the window's edge, the text is drawn at the nearest point
+  wholly inside the window, and its saved point stays as it was, so it is back in its own place once the window or layout
+  allows; only the solver's own move or resize saves a new point.
+- **Layering**: texts are drawn at the board's scale, in a layer over the page that sits above the digits and below SudokuPad's
+  dialogs and menu. Where they overlap a text still stored under `fixed` (an earlier version's) is drawn, and clicked, above the
+  others; among the rest the one made last is on top.
 - **A note's box**: a note never resized has one 16 em wide and 8 lines high at its text size, which it fits up to; a resized one
   is exactly the size a resize handle set, stored on the note as `box: [width, height]` in board units, on the board or off it,
   since a note off the board is drawn at the board's scale too. A long line wraps inside it and text past its bottom scrolls: the
@@ -85,7 +88,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   the selected notes and cancels the press, so its release does nothing. Escape or Ctrl+Enter on an open text closes it and
   selects it, and Enter reopens the one selected text, the caret at its end. The selection is not saved.
 - **Move**: a left-drag that starts on a text (the topmost) moves the selection, after the text is selected alone if it was not
-  selected. Each text's stored place changes once, on release, pinned or fixed by where it is dropped, then shifted by up to half
+  selected. Each text's stored place changes once, on release, in board units, wherever it is dropped, then shifted by up to half
   a device pixel so its left and top land on whole device pixels. It stops at the last point inside the window; a text may be
   dropped on SudokuPad's controls. A click with no drag selects the text. A left-drag that starts on a resize handle resizes the
   note and never moves it. In the text box a left-drag that starts inside it selects text and never moves it; only one that starts
@@ -107,7 +110,7 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   (`docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`, which replaced the bar #1500 added). An empty note that vanishes
   when it is finished sends no mark.
 - **Hide all notes**: the eye button at the right end of the sliders block (class `text-anywhere-hide-all`), level with both
-  sliders, which take the rest of the width. A click hides every note in the layer, pinned and fixed (`visibility: hidden` on the
+  sliders, which take the rest of the width. A click hides every note in the layer (`visibility: hidden` on the
   layer, so the notes keep their layout and no pointer reaches one), ends the selection, and shows a closed eye
   (`aria-pressed="true"`, title "Show all notes"); another click shows them. While hidden a note is not hit, hovered, selected by
   a rectangle, erased or snapped to. Placing a note, or the Undo that brings back the notes a Restart cleared, shows them again
