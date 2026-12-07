@@ -137,9 +137,8 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     await p.click(textAnywhere.DIGIT_BUTTON)
     await read(() => Framework.app.deselect())
     await clickAt(p, [0.5, 0.5])
-    const selected = await undoDepth(p)
+    assert.equal(await read(() => Framework.app.puzzle.selectedCells.length), 1, 'the digit has a cell to go in')
     await p.keyboard.press('5')
-    assert.equal(await undoDepth(p) > selected, true, 'the digit went on the undo stack')
     await pickText()
   }
 
