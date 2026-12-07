@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.74
+// @version      0.27.75
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.74'
+  const VERSION = '0.27.75'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1905,6 +1905,16 @@
       : '<rect x=".75" y=".75" width="18.5" height="9.5" rx="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="3" fill="currentColor"/>'
     return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0">` +
       `<svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`
+  }
+
+  // Redraws the switch a button already holds. A grayed button (its feature off, lib/off-button.js) is given `on` false, whatever is saved.
+  /**
+   * @param {Element} button
+   * @param {boolean} on
+   */
+  function showButtonSwitch (button, on) {
+    const drawn = button.querySelector('[data-role="switch"]')
+    if (drawn) drawn.outerHTML = buttonSwitchHtml(on)
   }
   /* eslint-enable no-unused-vars */
   // </lib:button-switch>
@@ -3883,7 +3893,10 @@
   // SudokuPad gives the button the title it was added with and no aria-label.
   function labelButton () {
     const button = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))
-    if (button) nameToolButton(button, buttonLabel(modeWord(mode)), buttonOffNote())
+    if (!button) return
+    const offNote = buttonOffNote()
+    showButtonSwitch(button, offNote === null && mode.on)
+    nameToolButton(button, buttonLabel(modeWord(mode)), offNote)
   }
 
   // The palette can change after the button was drawn, so the icon and the digit shades are drawn from it again.

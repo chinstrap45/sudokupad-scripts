@@ -81,7 +81,8 @@ choose what it colors (a line under them in the dialog says which is which). You
   saved one. A paste replaces the draft's profiles with the pasted ones, and the draft's mode stays unless one was pasted.
 - **The mode** is on or off, plus two ticks, **Cell** and **Digit**, at least one of them always ticked: Cell colors the cells
   and Digit the digits. A switch at the button's top left (`lib/button-switch.js`)
-  is filled with its knob right while coloring is on and outlined with its knob left while it is off, whatever is ticked. The chips draw the mode the way it colors the board: Cell fills the cells with their group colors
+  is filled with its knob right while coloring is on and outlined with its knob left while it is off or the button is grayed,
+  whatever is ticked. The chips draw the mode the way it colors the board: Cell fills the cells with their group colors
   and SudokuPad's blue digits; Digit leaves them white with the digits in their darker shades; Both fills them with the shaded
   digits; Off draws them white and gray. The button's tooltip names the mode too. A short press on the button turns coloring on or
   off and keeps the ticks, so the next press brings back what was ticked. With Cell ticked, turning on colors the grid and turning

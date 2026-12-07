@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { SWITCH_OFF, SWITCH_ON, switchOn, switchPlace } from '../button-switch.mjs'
+import { readyForPicture } from '../page.mjs'
+import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { BUTTON, closeClean, DIALOG, expectedLabels, FILE, GROUP_ID, MENU, open, openMenu, readLabels, savedKeys, sidesOf, SUDOKUPAD_LABELS, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
@@ -126,15 +127,11 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
   })
 })
 
-// A button's face: what says "selected" in SudokuPad is its fill and border. Read at rest, with the mouse and the focus elsewhere.
+// A button's face: what says "selected" in SudokuPad is its fill and border. Read at rest (`readyForPicture`), with the mouse and the focus elsewhere.
 const faceOf = (p, selector) => p.locator(selector).evaluate((element) => {
   const { backgroundColor, borderColor, borderWidth, boxShadow, color } = window.getComputedStyle(element)
   return { backgroundColor, borderColor, borderWidth, boxShadow, color }
 })
-const atRest = async (p) => {
-  await p.mouse.move(0, 0)
-  await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur())
-}
 
 describe('Adjustable Grid Labels\' button beside SudokuPad\'s own', { concurrency: false }, () => {
   for (const [page, also] of [['the light page', []], ['Dark Page', ['dark-page.user.js']]]) {
@@ -144,13 +141,11 @@ describe('Adjustable Grid Labels\' button beside SudokuPad\'s own', { concurrenc
       try {
         await p.locator(BUTTON).waitFor({ state: 'visible' })
         for (const want of [SWITCH_ON, SWITCH_OFF]) {
-          await atRest(p)
+          await readyForPicture(p)
           const undo = await faceOf(p, '#control-undo')
           assert.deepEqual(await settle(() => faceOf(p, BUTTON), undo), undo)
           assert.deepEqual(await switchOn(p, BUTTON), want)
-          const { width, ...place } = await switchPlace(p, BUTTON, ['[data-id="band"]', '[data-id="cell"]', '[data-role="menu"]'])
-          assert.deepEqual(place, { inside: true, topLeft: true, over: [] })
-          assert.equal(width >= 9, true, `the switch is ${width} px wide`)
+          await assertSwitchPlaced(p, BUTTON, ['[data-id="band"]', '[data-id="cell"]', '[data-role="menu"]'])
           await p.locator(BUTTON).click()
         }
       } finally {

@@ -6,6 +6,8 @@ Each entry is a definition. What a thing does (ranges, saved keys, Undo rules) i
 
 Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 
+- **button switch** — the small on/off switch at the top left of Color by Digit's and Adjustable Grid Labels' buttons, in the shape of
+  SudokuPad's own settings toggle.
 - **closing test** — the test a spec's last ticket once added to pin the whole spec's rules against the tree, retired in #1029;
   those rules now live in `test/repo-conventions.test.mjs`.
 - **color block** — the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Color by Digit: a pulldown (the **presets** or the cell color page) above a grid of **swatches**, three to a row.
@@ -22,8 +24,6 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   shared by every script.
 - **feature** — a part of a script declared to the **SudokuPad guard**, with a label and the SudokuPad internals it needs, which
   turns off alone when it fails.
-- **button switch** — the small on/off switch at the top left of Color by Digit's and Adjustable Grid Labels' buttons, in the shape of
-  SudokuPad's own settings toggle.
 - **grayed button** — a script's tool button drawn gray because every **feature** it runs is off, named by the **notice bar**'s
   sentence, with a press that changes nothing.
 - **hold to edit** — a hold of 1000 ms on a color button, the same delay SudokuPad's color tool uses, which starts **edit mode**.

@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { allFillsOn, ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_WORD_STORAGE_KEY, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, PLANTED_OFF, savedProfiles, tickMode, shadeReaders, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn, tickMenuOn } from './color-by-digit-fixtures.mjs'
-import { SWITCH_OFF, SWITCH_ON, switchOn, switchPlace } from '../button-switch.mjs'
+import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { MODES } from '../page.mjs'
 import { colorCell, restart, selectCell } from '../board.mjs'
 import { closeDialogWith, paste, savedState } from '../settings.mjs'
@@ -504,9 +504,7 @@ describe('the switch on the button at 1024x450 (#1544)', () => {
         for (const [label, want] of /** @type {[string, boolean[]][]} */ ([['Off', SWITCH_OFF], ['Cell', SWITCH_ON]])) {
           await modeTo(p, label)
           assert.deepEqual(await switchOn(p, BUTTON), want)
-          const { width, ...place } = await switchPlace(p, BUTTON, ['svg[data-role="chips"]', '[data-role="menu"]'])
-          assert.deepEqual(place, { inside: true, topLeft: true, over: [] })
-          assert.equal(width >= 9, true, `the switch is ${width} px wide`)
+          await assertSwitchPlaced(p, BUTTON, ['svg[data-role="chips"]', '[data-role="menu"]'])
         }
       } finally { await context.close() }
     })
