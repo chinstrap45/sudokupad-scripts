@@ -3,18 +3,19 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { setImmediate: nextTurn } = require('node:timers/promises')
-const { runQueue, currentAddress, imagesToDrop, previewHeight } = require('../logic-masters-puzzle-preview.user.js')
+const { runQueue, currentAddress, imagesToDrop } = require('../logic-masters-puzzle-preview.user.js')
 
-// Runs a queue holding one job per `[name, rank, status]` until it is empty. `log` holds each request, its answer a turn later, and each
+// Runs a queue holding one job per `[name, rank, status, clicked]` until it is empty. `log` holds each request, its answer a turn later, and each
 // pause's length, in the order they happened; no pause is waited out.
 async function drain (jobs) {
   const asked = []
   const log = []
   const outcomes = {}
   const queue = { waiting: [], running: false, busyInARow: 0, stopped: false }
-  for (const [name, rank, status] of jobs) {
+  for (const [name, rank, status, clicked] of jobs) {
     queue.waiting.push({
       rank,
+      clicked,
       job: async () => {
         asked.push(name)
         log.push(`ask ${name}`)
@@ -110,9 +111,17 @@ test('over the limit, the least recently used images are to drop', () => {
   assert.deepEqual(imagesToDrop(entries(603), 600), ['image0', 'image1', 'image2'])
 })
 
-test('previewHeight: a picture wider than the box is scaled to it, a narrower one keeps its own height', () => {
-  assert.equal(previewHeight({ width: 400, height: 100 }), 25)
-  assert.equal(previewHeight({ width: 800, height: 800 }), 100)
-  assert.equal(previewHeight({ width: 100, height: 160 }), 160)
-  assert.equal(previewHeight({ width: 50, height: 30 }), 30)
+test('a clicked lookup still waiting when the queue stops is asked all the same', async () => {
+  const { asked, outcomes } = await drain([['a', 0, 503], ['b', 1, 503], ['c', 2, 503], ['d', 3, 200], ['e', 4, 200, true]])
+  assert.deepEqual(asked, ['a', 'b', 'c', 'e'])
+  assert.equal(outcomes.d, 'server busy, stopped')
+  assert.equal(outcomes.e, 200)
+})
+
+test('the queue says it is paused for the length of a busy pause, and not for the gap', async () => {
+  const seen = []
+  const queue = /** @type {any} */ ({ waiting: [], running: false, busyInARow: 0, stopped: false, onPause: () => seen.push(`paused ${queue.paused}`) })
+  for (const status of [503, 200]) queue.waiting.push({ rank: 0, job: async () => ({ status }), resolve: () => {}, reject: () => {} })
+  await runQueue(queue, async (ms) => { seen.push(ms) })
+  assert.deepEqual(seen, [200, 'paused true', 30000, 'paused false', 200])
 })

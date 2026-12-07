@@ -26,7 +26,8 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 | Logic Masters Puzzle Preview | Shows puzzle preview images inline on Logic Masters portal pages, cached between visits. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js) |
 
 Logic Masters Puzzle Preview's first version is by juggler, published here with their permission. Each of its pictures has its space
-from the start, so the list does not jump while pictures load.
+from the start, so the list never grows or jumps while pictures load. When the site answers that it is busy, the rows still to load say
+they are waiting, and a click on a **Busy, try later** label tries that picture again.
 
 ## Settings
 
