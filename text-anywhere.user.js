@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.155
+// @version      0.46.156
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.155'
+  const VERSION = '0.46.156'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -643,38 +643,45 @@
   /** @param {number[]} point */
   const roundPoint = ([x, y]) => [rem(x), rem(y)]
 
-  // A note put down at screen point `point` is pinned to the grid in board units when the point is over the board, and is
-  // fixed on the screen, under its own `fixed` field, when it is not: an older version reads every note's `at` as board units.
-  // `board` is the board's screen box and the map from a screen point to board units.
+  // A note put down at screen point `point` is stored in board units under `at`, over the board or beside it, so SudokuPad's own relayout (the window, long rules,
+  // Auto Rules Resizer) moves it with the board. A note saved by an earlier version with a `fixed` screen point is read as it was and takes board units when it is next
+  // placed. `board` is the map from a screen point to board units.
   /**
    * @param {TextNote} note
    * @param {number[]} point
-   * @param {{ box: Rect, toBoard: PointMap }} board
+   * @param {{ toBoard: PointMap }} board
    * @returns {TextNote}
    */
   function placedNote (note, point, board) {
     const { at, fixed, ...rest } = note
-    return inBox(point, board.box) ? { ...rest, at: roundPoint(board.toBoard(point)) } : { ...rest, fixed: roundPoint(point) }
+    return { ...rest, at: roundPoint(board.toBoard(point)) }
   }
 
-  // A fixed note whose point the window or the layout has put out of reach is drawn at a point it can be reached at, kept on the note under this symbol with
-  // the stored point it was worked out for: a spread copies it and JSON leaves it out, so no save stores it, and a note given a new point is drawn at that one.
+  // A note whose point the window or the layout has put out of reach is drawn at a point it can be reached at, kept on the note under this symbol with
+  // the stored point it was worked out for, in the stored point's own units (board units for `at`, screen pixels for `fixed`): a spread copies it and JSON leaves it
+  // out, so no save stores it, and a note given a new point is drawn at that one.
   const SHOWN_AT = Symbol('shown at')
 
-  const drawnPoint = (note) => note[SHOWN_AT]?.from === note.fixed ? note[SHOWN_AT].point : note.fixed
+  const drawnPoint = (note) => {
+    const stored = note.fixed ?? note.at
+    return note[SHOWN_AT]?.from === stored ? note[SHOWN_AT].point : stored
+  }
 
-  // The note in board units, wherever it is stored, so a selection rectangle and an erase test notes on and off the board alike.
+  // The note in board units, wherever it is stored and wherever it is drawn, so a selection rectangle and an erase test notes on and off the board alike.
   /**
    * @param {TextNote} note
    * @param {PointMap} toBoard
    */
-  const boardView = (note, toBoard) => note.fixed ? { ...note, at: toBoard(drawnPoint(note)) } : note
+  function boardView (note, toBoard) {
+    if (note.fixed) return { ...note, at: toBoard(drawnPoint(note)) }
+    return drawnPoint(note) === note.at ? note : { ...note, at: drawnPoint(note) }
+  }
 
   /**
    * @param {TextNote} note
    * @param {PointMap} toScreen
    */
-  const screenPoint = (note, toScreen) => note.fixed ? drawnPoint(note) : toScreen(note.at)
+  const screenPoint = (note, toScreen) => note.fixed ? drawnPoint(note) : toScreen(drawnPoint(note))
 
   /**
    * @param {TextNote} note
@@ -765,7 +772,7 @@
     const box = [0, 1].map((i) => roundToTenth(Math.max(GRABBABLE_EM * note.size, Math.min(MIN_BOX_EM[i] * note.size, autoSize[i]), corner[i] * (point[i] - anchor[i]) / board.scale)))
     const topLeft = [0, 1].map((i) => corner[i] < 0 ? anchor[i] - box[i] * board.scale : anchor[i])
     const { at, fixed, ...rest } = note
-    return note.fixed ? { ...rest, box, fixed: roundPoint(topLeft) } : { ...rest, box, at: roundPoint(board.toBoard(topLeft)) }
+    return { ...rest, box, at: roundPoint(board.toBoard(topLeft)) }
   }
 
   /** @param {TextNote} note */
@@ -4861,7 +4868,7 @@
     const shown = shownNotes.get(element) ?? {}
     if (shown.text !== note.text) element.replaceChildren(...noteContent(note.text))
     const ink = noteInk(note, backdrop)
-    const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, look, ink) : noteStyle(note, note.at, 1, backdrop, look, ink)
+    const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, look, ink) : noteStyle(note, drawnPoint(note), 1, backdrop, look, ink)
     const drawn = JSON.stringify(style)
     if (drawn !== shown.drawn) {
       applyNoteStyle(element, style)
@@ -4934,7 +4941,7 @@
     // The color behind a note comes from where its middle is, which its drawn size sets, so a note is styled again once measured.
     for (const { element, note } of measureNotes(notes, map)) showNote(element, note, map)
     for (const element of inserted) element.scrollTop = shownNotes.get(element).note[SCROLL] ?? 0
-    if (!drag?.move && !resizing) showFixedReachable(notes, map)
+    if (!drag?.move && !resizing) showReachable(notes, map)
     if (drag?.move) showMove(drag, map)
     if (textBox) showTextBox(map)
     else showHandles(drag?.move ? null : selectedBox(map))
@@ -4942,28 +4949,30 @@
     if (hoverPoint) showHover()
   }
 
-  // A fixed note the window or the layout has put out of reach is drawn at the nearest point inside the window, and its stored
+  // A note the window or the layout has put out of reach is drawn at the nearest point inside the window, and its stored
   // point is left as it is: a short-lived small window (devtools opened, a window snap) never moves a note for good. Only the solver's own move or resize saves
   // a new point. A note being dragged or resized is left to follow the pointer, and is drawn in reach once it is let go.
-  function showFixedReachable (notes, map) {
-    const fixed = notes.filter(({ note }) => note.fixed)
-    if (fixed.length === 0) return
-    for (const { element, note } of fixed) {
+  function showReachable (notes, map) {
+    for (const { element, note } of notes) {
+      const stored = note.fixed ?? note.at
       const point = reachOf(note, map)
-      if (point[0] === note.fixed[0] && point[1] === note.fixed[1]) delete note[SHOWN_AT]
-      else note[SHOWN_AT] = { from: note.fixed, point }
+      if (point.every((v, i) => Math.abs(v - stored[i]) <= PIXEL_SNAP_EPSILON_PX)) delete note[SHOWN_AT]
+      else note[SHOWN_AT] = { from: stored, point }
       showNote(element, note, map)
     }
   }
 
+  // The point, in the units the note's own point is stored in, where the note is wholly inside the window and nearest where it is stored.
   function reachOf (note, map) {
     const { left, right, top, bottom } = noteScreenBox(note, map, look.outline)
     const win = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
     // The box is where the note is drawn now, which may not be its stored point, so the middle is taken from the stored point by the box's own offset from the drawn one.
-    const drawn = drawnPoint(note)
+    const drawn = screenPoint(note, map.toScreen)
     const toMiddle = noteMiddle(note, map, look.outline).map((v, i) => v - drawn[i])
-    const reached = reachablePoint(note.fixed.map((v, i) => v + toMiddle[i]), [right - left, bottom - top], win)
-    return roundPoint(reached.map((v, i) => v - toMiddle[i]))
+    const storedAt = note.fixed ?? map.toScreen(note.at)
+    const reached = reachablePoint(storedAt.map((v, i) => v + toMiddle[i]), [right - left, bottom - top], win).map((v, i) => v - toMiddle[i])
+    if (note.fixed) return roundPoint(reached)
+    return reached.every((v, i) => Math.abs(v - storedAt[i]) <= PIXEL_SNAP_EPSILON_PX) ? note.at : roundPoint(map.toBoard(reached))
   }
 
   // Restyles the open note and puts the handles on its corners. The note is shown moved in from the window's edge when its box would cross it: the view of it,
@@ -5450,15 +5459,12 @@
     redraw()
   }
 
-  // A new note starts at screen point `point`: its first line's middle is on the point, so its stored point is a half line up. Whether it is pinned to the board or fixed on the
-  // screen is decided by the point clicked.
+  // A new note starts at screen point `point`: its first line's middle is on the point, so its stored point is a half line up.
   function newNote (point, map) {
     const size = textSizeFor(newNoteWidth(look.width, gridSize()))
     const placed = placedNote(textNote(map.toBoard(point), '', color, size, background, look.opacity), point, map)
     const halfLine = LINE_HEIGHT * size / 2
-    return placed.fixed
-      ? { ...placed, fixed: roundPoint([placed.fixed[0], placed.fixed[1] - halfLine * map.scale]) }
-      : { ...placed, at: roundPoint([placed.at[0], placed.at[1] - halfLine]) }
+    return { ...placed, at: roundPoint([placed.at[0], placed.at[1] - halfLine]) }
   }
 
   // The text node and offset under screen point `[x, y]`: Chromium names the first call, older browsers only the second.
@@ -5897,7 +5903,7 @@
       // On Dark Page the note takes the look of where it is over now: its shade, its halo and a Page box.
       if (dark) showNote(element, note, map, backdropOf(note, map, [dx, dy]))
       const [x, y] = screenPoint(note, map.toScreen)
-      const [tx, ty] = note.fixed ? [dx, dy] : map.toBoard([x + dx, y + dy]).map((v, i) => v - note.at[i])
+      const [tx, ty] = note.fixed ? [dx, dy] : map.toBoard([x + dx, y + dy]).map((v, i) => v - drawnPoint(note)[i])
       element.style.translate = `${tx}px ${ty}px`
       element.style.opacity = String(noteOpacity(note) * MOVING_OPACITY)
     }
@@ -6105,9 +6111,12 @@
     saveNotes(before)
   }
 
-  // The solver's own move or resize keeps the point a fixed note will be drawn at, so a note dropped partly past the window's edge stays where it is seen.
+  // The solver's own move or resize keeps the point a note will be drawn at, so a note dropped partly past the window's edge stays where it is seen.
   function keepDrawnPoints (indices, map) {
-    for (const i of indices) if (puzzleNotes[i].fixed) puzzleNotes[i] = { ...puzzleNotes[i], fixed: reachOf(puzzleNotes[i], map) }
+    for (const i of indices) {
+      const note = puzzleNotes[i]
+      puzzleNotes[i] = note.fixed ? { ...note, fixed: reachOf(note, map) } : { ...note, at: reachOf(note, map) }
+    }
   }
 
   function endErase () {

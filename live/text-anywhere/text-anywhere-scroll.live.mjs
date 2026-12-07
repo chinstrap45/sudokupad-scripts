@@ -220,11 +220,11 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     await finishNote(p)
   })
 
-  it('a long note off the board wraps, stops at 8 lines and scrolls with the wheel, and is stored by its screen point', async () => {
+  it('a long note off the board wraps, stops at 8 lines and scrolls with the wheel, and is stored in board units', async () => {
     await typeNote(OFF_BOARD_AT, [OFF_TEXT, ...TALL_LINES.slice(0, 9)])
     await finishNote(p)
     const saved = (await textAnywhere.saved(p)).find((entry) => entry.text.startsWith('side'))
-    assert.ok(saved.fixed, `stored off the board: ${JSON.stringify(saved)}`)
+    assert.ok(saved.at && !saved.fixed, `stored in board units: ${JSON.stringify(saved)}`)
     const off = await note('side')
     assert.ok(off.widthEm <= BOX_WIDTH_EM + 0.05, `${off.widthEm} em wide`)
     assert.ok(Math.abs(off.height - BOX_HEIGHT_EM * off.em) <= NEAR_PX, `${off.heightEm} em high`)
