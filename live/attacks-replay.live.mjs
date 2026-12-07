@@ -3,7 +3,7 @@
 // Replay under a real Tampermonkey install stays untested here.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { buttonIds, pickTextAnywhere, TOOL_KEYS, texts as noteTexts, tool } from './text-anywhere/text-anywhere-fixtures.mjs'
+import { buttonIds, pickTextAnywhere, TOOL_KEYS, texts as noteTexts, tool, UNDO_MARK_PEN } from './text-anywhere/text-anywhere-fixtures.mjs'
 import { plantOddEvenCells } from './color-by-digit/color-by-digit-fixtures.mjs'
 import { openWith, SCRIPT_FILES, useBrowser } from './session.mjs'
 import { cellCentre, clickCell, mouseDrag, pickTool, placeNote } from './board.mjs'
@@ -49,6 +49,8 @@ for (const [order, files] of INSTALL_ORDERS) {
       actions: await read(() => Framework.app.puzzle.replayStack.length),
       pen: await penStrings(p),
       penDrawn: await read(() => [...document.querySelectorAll('#cell-pen .cell-pen')].map((e) => e.outerHTML)),
+      // The pen elements that take up any room on the screen: a line along a row is no height, but has a length.
+      penShown: await read(() => [...document.querySelectorAll('#cell-pen .cell-pen')].filter((e) => { const box = e.getBoundingClientRect(); return box.width > 0 || box.height > 0 }).length),
       notes: { texts: await noteTexts(p) }
     })
 
@@ -91,7 +93,7 @@ for (const [order, files] of INSTALL_ORDERS) {
       solved = await board()
     })
 
-    it('the solve holds what the test compares: digits, marks, colors, seven pen entries and one Text Anywhere note', () => {
+    it('the solve holds what the test compares: digits, marks, colors, seven pen entries, Text Anywhere\'s undo mark and one Text Anywhere note', () => {
       const cell = (r, c) => solved.cells.find((x) => x[0] === r && x[1] === c)
       assert.deepEqual([cell(0, 2)[2], cell(0, 3)[2], cell(1, 1)[2]], ['4', '6', '7'])
       assert.deepEqual(cell(2, 0)[3], ['1', '2'])
@@ -99,9 +101,10 @@ for (const [order, files] of INSTALL_ORDERS) {
       assert.deepEqual(cell(4, 4)[5], ['3'])
       // Color by Digit in Cell mode colors the givens and the entered digits
       assert.deepEqual(cell(0, 2)[5], ['2'])
-      // a solid line over two cells, a dashed one, an arrow line, and an X on a cell's right edge
-      assert.deepEqual([...solved.pen].sort(), ['11', '11', '1a', '1a', '1j', '1j', '31'])
-      assert.equal(solved.penDrawn.length, 7)
+      // a solid line over two cells, a dashed one, an arrow line, and an X on a cell's right edge; and the note's undo mark, which the replay plays (ADR 0010) and which draws nothing
+      assert.deepEqual([...solved.pen].sort(), ['11', '11', '1a', '1a', '1j', '1j', '31', `${UNDO_MARK_PEN}1`])
+      assert.equal(solved.penDrawn.length, 8, 'seven pen entries and the mark each have an element')
+      assert.equal(solved.penShown, 7, `seven take up room on the screen, and the undo mark none: ${solved.penDrawn.join(' ')}`)
       assert.deepEqual(solved.notes.texts, ['15'])
     })
 
