@@ -1,7 +1,7 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, SAVE_SETTINGS_FRAME } from '../settings.mjs'
 import { collectWarnings } from '../page.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
@@ -197,11 +197,14 @@ describe('Adjustable Grid Labels on an install from before the quiet look', { co
   })
 })
 
+// A script finds no `Framework.setData`. SudokuPad's own settings save keeps the real one: it runs late, on a timer, and threw here when it found none.
+const HIDE_SET_DATA = `{ const setData = Framework.setData; Object.defineProperty(Framework, 'setData', { configurable: true, get: () => (new RegExp(${JSON.stringify(SAVE_SETTINGS_FRAME.source)}).test(new Error().stack) ? setData : undefined) }) }`
+
 describe('Adjustable Grid Labels with a SudokuPad that has no setData', () => {
   it('names it in a skip line, and the labels still draw what was saved: the upgrade, which writes, is not tried', async () => {
     const skipped = /^adjustable-grid-labels: [\w, ]+ skipped because SudokuPad has no Framework\.setData$/
     const warned = []
-    const { context, p, errors } = await openWith(browser(), [{ code: `Framework.setData = undefined;\n${scriptSource(FILE)}` }], {
+    const { context, p, errors } = await openWith(browser(), [{ code: `${HIDE_SET_DATA}\n${scriptSource(FILE)}` }], {
       expectedSkips: [skipped],
       seed: async (page) => {
         collectWarnings(page, warned, /^adjustable-grid-labels: /)
