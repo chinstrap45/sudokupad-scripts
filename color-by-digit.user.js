@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.75
+// @version      0.27.76
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.75'
+  const VERSION = '0.27.76'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -177,7 +177,20 @@
   // A replay entry SudokuPad counts as selection, an unpause among them: not a move.
   const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
 
-  // Whether the givens that take a group color all lack it in `after` and not in `before`: an Undo took their coloring back.
+  // The colors an Undo put on the givens while it took a group color off one: it brought back the coloring of a profile a Save or a paste has since replaced.
+  /**
+   * @param {PlanCell[]} before
+   * @param {PlanCell[]} after
+   * @param {Group[]} groups
+   */
+  function replacedColors (before, after, groups) {
+    const keys = groupKeys(groups)
+    const givens = after.flatMap((cell, index) => (cell.given === '' ? [] : [{ was: before[index].colours, now: cell.colours }]))
+    if (!givens.some(({ was, now }) => was.some((key) => keys.includes(key) && !now.includes(key)))) return []
+    return [...new Set(givens.flatMap(({ was, now }) => now.filter((key) => !was.includes(key))))]
+  }
+
+  // Whether the givens that take a group color all lack it in `after` and not in `before`, with no color put on a given: an Undo took their coloring back.
   /**
    * @param {PlanCell[]} before
    * @param {PlanCell[]} after
@@ -187,7 +200,7 @@
     const keyOfDigit = keyOfDigitMap(groups)
     const wanted = after.flatMap((cell, index) => (cell.given !== '' && keyOfDigit[cell.given] !== undefined ? [{ index, key: keyOfDigit[cell.given] }] : []))
     const colored = (cells) => wanted.filter(({ index, key }) => cells[index].colours.includes(key)).length
-    return colored(before) > 0 && colored(after) === 0
+    return colored(before) > 0 && colored(after) === 0 && replacedColors(before, after, groups).length === 0
   }
 
   // `managedKeys` is wider than the groups' keys when a Save drops an old group whose color must come off too.
@@ -3597,7 +3610,7 @@
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
   const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, shadeOnCell, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, replacedColors, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, shadeOnCell, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -3726,6 +3739,11 @@
   }
 
   let mode = MODE_FROM_WORD.off
+
+  // The colors of replaced profiles an Undo has put back, which no profile may name any more: turning coloring off or changing the cell
+  // profile takes them off with the groups' own.
+  const replacedKeys = new Set()
+  const replacedGroups = () => [...replacedKeys].map((key) => ({ key, digits: [] }))
 
   // SudokuPad's events ignore `{ once: true }` (docs/research/sudokupad-custom-tool.md), so a one-shot handler removes itself, under `feature`'s guard as SudokuPad calls it.
   function onProgressLoadedOnce (app, feature, fn) {
@@ -3944,7 +3962,7 @@
     showMode(next)
     recordingModeStep(app, was, next, () => {
       if (colorsCells(next) && !colorsCells(was)) colorEnteredCells(app)
-      if (!colorsCells(next) && colorsCells(was)) recolor(app, (plans) => planClear(plans, keys))
+      if (!colorsCells(next) && colorsCells(was)) recolor(app, (plans) => planClear(plans, [...new Set([...keys, ...replacedKeys])]))
     }, profiles)
   }
 
@@ -3969,7 +3987,9 @@
   // must not read Cell or Both over bare givens, so coloring goes off, and the Redo of that step, which leaves the stack longer than the Undo did, puts it back.
   // The player picked no mode, so the saved one stays for the next puzzle.
   function followStrippedGivens (app, before) {
-    if (!colorsCells(mode) || !strippedGivens(before, allCells(app).map(toPlanCell), loadGroups())) return
+    const after = allCells(app).map(toPlanCell)
+    replacedColors(before, after, loadGroups()).forEach((key) => replacedKeys.add(key))
+    if (!colorsCells(mode) || !strippedGivens(before, after, loadGroups())) return
     const inForce = cellProfile(loadState())
     const was = mode
     modeHistory.tookBack(app.puzzle.undoStack.length + 1, coloringNoCells(was), was, { from: inForce, to: inForce })
@@ -4172,7 +4192,7 @@
     const next = digits ? setDigitActive(state, index) : setActive(state, index)
     saveState(next)
     if (!digits && colorsCells(mode)) {
-      recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next))), { from: cellProfile(state), to: cellProfile(next) })
+      recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, [...activeGroups(state), ...replacedGroups()], activeGroups(next))), { from: cellProfile(state), to: cellProfile(next) })
     }
     redraw()
   }
@@ -4211,7 +4231,7 @@
     const groups = activeGroups(draft)
     const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) }
     if (colorsCells(next) && !sameGroups(oldGroups, groups)) {
-      recordingModeStep(app, mode, next, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups)), profiles)
+      recordingModeStep(app, mode, next, () => recolor(app, (plans) => planSwitch(plans, [...oldGroups, ...replacedGroups()], groups)), profiles)
     }
     setMode(app, next, groupKeys([...oldGroups, ...groups]), profiles)
   }
