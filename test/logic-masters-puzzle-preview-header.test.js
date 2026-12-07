@@ -30,5 +30,5 @@ test('the preview does not run on a puzzle page', () => {
 test('the header links the home page and the issues as support, and claims the MIT license', () => {
   assert.equal(headerField(header, 'homepageURL'), 'https://chinstrap45.github.io/sudokupad-scripts/')
   assert.equal(headerField(header, 'supportURL'), 'https://github.com/chinstrap45/sudokupad-scripts/issues')
-  assert.equal(headerField(header, 'license'), 'MIT') // juggler, who wrote the first version, agreed to MIT
+  assert.equal(headerField(header, 'license'), 'MIT')
 })
