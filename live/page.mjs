@@ -101,15 +101,27 @@ export async function pictureOf (p, { path, selector, keepDialog }) {
   await (selector === undefined ? p : p.locator(selector).first()).screenshot({ path, animations: 'disabled', caret: 'hide' })
 }
 
+// The scripts with an "is on" bar (lib/on-bar.js), which is up until answered.
+const ON_BAR_SCRIPTS = ['ui-tweaks', 'auto-rules-resizer']
+
+// Plants each "is on" bar as answered on every later load of `p`, so a check meets a settled install and no bar lies over the page.
+/** @param {Page} p */
+const plantAnsweredBars = (p) => p.addInitScript((scripts) => {
+  if (window.location.hostname !== 'sudokupad.app') return
+  for (const script of scripts) window.localStorage.setItem(`svencodes_${script}-on-bar`, 'true')
+}, ON_BAR_SCRIPTS)
+
+// `firstRun` leaves the "is on" bars unanswered, as on a new install.
 // A `url` loads that puzzle from sudokupad.app itself, so only the trackers and the solve counter are stubbed and no recording is served.
 /**
  * @param {BrowserContext} context
- * @param {{ expectedSkips?: RegExp[], url?: string }} [options]
+ * @param {{ expectedSkips?: RegExp[], url?: string, firstRun?: boolean }} [options]
  */
-export async function newPage (context, { expectedSkips, url } = {}) {
+export async function newPage (context, { expectedSkips, url, firstRun } = {}) {
   const errors = []
   const p = await context.newPage()
   await plantPictureSettings(p)
+  if (!firstRun) await plantAnsweredBars(p)
   collectPageErrors(p, errors)
   collectSkipLines(p, errors, expectedSkips)
   await (url === undefined ? routeSudokuPad(p) : routeStubs(p))
@@ -134,12 +146,12 @@ export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'loa
 // `expectedSkips` (patterns) declares the skip lines a suite plants on purpose; any other skip line lands in `errors`.
 /**
  * @param {import('playwright').Browser} browser
- * @param {{ contextOptions?: import('playwright').BrowserContextOptions, seed?: (p: Page, errors: string[]) => unknown, expectedSkips?: RegExp[] }} [options]
+ * @param {{ contextOptions?: import('playwright').BrowserContextOptions, seed?: (p: Page, errors: string[]) => unknown, expectedSkips?: RegExp[], firstRun?: boolean }} [options]
  */
-export async function openPage (browser, { contextOptions = {}, seed, expectedSkips } = {}) {
+export async function openPage (browser, { contextOptions = {}, seed, expectedSkips, firstRun } = {}) {
   const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
   try {
-    const { p, errors } = await newPage(context, { expectedSkips })
+    const { p, errors } = await newPage(context, { expectedSkips, firstRun })
     if (seed) await seed(p, errors)
     await gotoPuzzle(p)
     return { context, p, errors }

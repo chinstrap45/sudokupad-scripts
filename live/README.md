@@ -76,7 +76,8 @@ and Pen Tool Extras' (`live/pen-tool-extras/pen-tool-extras-fixtures.mjs`, which
 Undo back to the start, Restart, and a Text Anywhere note typed (`typeText`) or placed with the tool picked first (`placeNote`).
 `live/pixels.mjs` reads a screenshot back as pixels (`decode`).
 Two openers serve audits and mock-ups. `openFresh(browser(), scripts, options)` (`live/session.mjs`) is `openWith` at `document-idle`
-with no script setting saved and no `ready` step: the page a new user meets right after install (peeking Sven stays off, § Peeking Sven). `openSitePage(browser(), file, { viewport })`
+with no script setting saved and no `ready` step: the page a new user meets right after install (peeking Sven stays off, § Peeking Sven).
+Every other opener plants each "is on" bar (`lib/on-bar.js`) as answered, so no bar lies over a check; `firstRun: true` leaves them up, and `openFresh` sets it. `openSitePage(browser(), file, { viewport })`
 (`live/site-page.mjs`) opens a page of `site/` from disk, light, at device scale 1, with its tagged pictures served from `pictures/`.
 The settings dialogs' buttons are `live/settings.mjs`'s (`STATUS`, `actButton`). Each script with a dialog has one record in `live/scripts.mjs`
 (`SETTINGS_SCRIPTS`: entry, editor, owned-key pattern, typed-out keys, `open`), which the settings-shell, copy-paste and storage suites loop over;

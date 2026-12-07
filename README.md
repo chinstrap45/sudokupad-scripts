@@ -61,6 +61,7 @@ The full reference, with every profile, pulldown and mode, is [docs/color-by-dig
 
 Ported from the rules-pane fit of twitch-rules-scroller's stream script, which grew from Nell Gwyn's SudokuPad-ResizeRules.
 
+- After install, a bar at the bottom of the page says the script is on, with an Open options button. Once you answer it, it is gone for good.
 - In landscape, the rules pane takes all the height the page has to spare (the controls column is lifted so it stays on the page, and keeps SudokuPad's scale) and keeps SudokuPad's width. Only when the rules would still scroll at SudokuPad's own font size does it widen, as far as it takes to stop the scroll at that size and no further than the window's right edge, less 8 px. Only when they would still scroll at the widest does the font shrink, to 70% of SudokuPad's size at the least; below that the rules scroll. Rules that fit take the largest font at which they still do, up to 150% of SudokuPad's size. It refits on a window resize and on each SudokuPad layout.
 - In portrait it leaves SudokuPad as it is.
 - A small A and a large A, in the pane's top edge at its left corner, clear of the text in any window size and even when the rules scroll, move the font a pixel at a time from the fitted size, between 70% and 150% of SudokuPad's own; the one that can go no further is grayed. The large A also widens the pane when the bigger font would scroll at the current width, only as far as it takes. The two buttons show only while the pointer is over the pane, a corner or the buttons.
@@ -69,6 +70,8 @@ Ported from the rules-pane fit of twitch-rules-scroller's stream script, which g
 - A puzzle's text size and pane size, if you change them with the A buttons or the drag corners, are kept per puzzle, for the last 50 puzzles you resized or opened: you get them back when you return to one of them, and every other puzzle starts at the fitted default. Reset puzzle size in the Auto Rules Resizer dialog clears the current puzzle's at once.
 
 ### UI Tweaks
+
+After install, a bar at the bottom of the page says the script is on, with an Open options button. Once you answer it, it is gone for good.
 
 Its dialog has seven options, each applied at once on Save and kept in the browser. Restore defaults sets the boxes back to how they start, as a draft that Cancel drops:
 

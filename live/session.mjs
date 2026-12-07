@@ -21,6 +21,7 @@ import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-regis
  * @property {RegExp[]} [expectedSkips]
  * @property {(p: Page) => unknown} [afterStart]
  * @property {string} [url]
+ * @property {boolean} [firstRun]
  */
 /** @typedef {PageOptions & { contextOptions?: import('playwright').BrowserContextOptions }} OpenOptions */
 
@@ -125,10 +126,10 @@ async function startWith (p, codes, { mode, afterStart }) {
  * @param {Script[]} scripts
  * @param {PageOptions} [options]
  */
-export async function addPage (context, scripts, { mode = 'after-start', seed, expectedSkips, afterStart, url } = {}) {
+export async function addPage (context, scripts, { mode = 'after-start', seed, expectedSkips, afterStart, url, firstRun } = {}) {
   checkMode(mode)
   const codes = scripts.map(codeOf)
-  const { p, errors } = await newPage(context, { expectedSkips, url })
+  const { p, errors } = await newPage(context, { expectedSkips, url, firstRun })
   if (seed) await seed(p, errors)
   if (mode === 'document-idle') await injectAtIdle(p, codes)
   await gotoPuzzle(p, url)
@@ -148,13 +149,13 @@ export async function openWith (browser, scripts, { contextOptions = {}, ...opti
 }
 
 // `openWith` as a new user meets SudokuPad right after install: `scripts` at `document-idle`, no script setting saved (the harness still
-// plants SudokuPad's own picture settings, and a caller's `seed` plants what it says), no `ready` step.
+// plants SudokuPad's own picture settings, and a caller's `seed` plants what it says), no "is on" bar answered, no `ready` step.
 /**
  * @param {Browser} browser
  * @param {Script[]} scripts
  * @param {Omit<OpenOptions, 'mode'>} [options]
  */
-export const openFresh = (browser, scripts, options = {}) => openWith(browser, scripts, { ...options, mode: 'document-idle' })
+export const openFresh = (browser, scripts, options = {}) => openWith(browser, scripts, { ...options, mode: 'document-idle', firstRun: true })
 
 // Reloads the page and gets it past Start Puzzle with `scripts` injected at `mode` again. A script injected at `document-idle`
 // stays registered for every later load of its page, so a page opened that way reloads with no scripts named.
