@@ -247,9 +247,10 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
 ## Its old names
 
 - It was Text Annotation until 0.27.0, and before 0.17.0 it also drew lines and shapes, under its first name (`GLOSSARY.md`).
-- Its keys are saved under `TextAnywhere_`. Before 0.45.0 they were `DrawTool_` (the notes `DrawTool_drawing_*`). Each start
-  copies an old key to its new name where none is saved, the notes only while the new index is unsaved and the index only once every listed puzzle's notes are copied, so a copy
-  refused for room is tried again at the next start, and keeps the old one for a rolled-back version.
+- Its keys are saved under `TextAnywhere_`. Before 0.45.0 they were `DrawTool_` (the notes `DrawTool_drawing_*`).
+  Each start copies an old key to its new name where none is saved, the notes only while the new index is unsaved and the index
+  only once every listed puzzle's notes are copied, so a copy refused for room is tried again at the next start, and keeps the old
+  one for a rolled-back version.
 - Its console lines and error log records name it `text-anywhere`.
 - Its install address changed at 0.45.1, and the old one was removed
   (`docs/adr/0011-the-old-install-address-is-removed.md`): a copy still checking it gets no more updates, and installing Text

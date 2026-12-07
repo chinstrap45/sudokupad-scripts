@@ -557,7 +557,8 @@ test('an install has saved data once any note, color choice or look is saved, un
     // SudokuPad's Restart saves an empty list on an install that has never had a note.
     assert.equal(hasSavedData(fakeStore({ [key]: [] })), false, `${key}, empty`)
   }
-  assert.equal(hasSavedData(fakeStore({ 'text-anywhere-notice': 'x' })), false, 'a dismissed notice is no note, color or look')
+  const id = require('../script-registry.js').guardId(fs.readFileSync(path.join(__dirname, '..', 'text-anywhere.user.js'), 'utf8'))
+  assert.equal(hasSavedData(fakeStore({ [`${id}-notice`]: 'x' })), false, 'a dismissed notice is no note, color or look')
 })
 
 test('a saved width reads back for any slider value, and a missing or bad one reads as the default width', () => {
@@ -1979,10 +1980,10 @@ test('noteChanged: a new note changes with any text, and not with none', () => {
   assert.equal(noteChanged({ ...fresh, color: 5 }, '', null), false, 'an empty new note is not saved however it looks')
 })
 
-// "Draw tool", Text Anywhere's old name, stays only where a rename would lose data: the old stored keys a start copies from. docs/research's notes
-// and the two ADRs about the old install address record history. "drawing", the old name of its notes, is retired in Text Anywhere's own files only:
+// "Draw tool", Text Anywhere's old name, stays only where a rename would lose data: the old stored keys a start copies from. docs/research's notes,
+// its script that pictures the site page under the old name, and the two ADRs about the old install address record history. "drawing", the old name of its notes, is retired in Text Anywhere's own files only:
 // the other scripts draw.
-const OLD_ADDRESS_RECORDS = ['docs/research/site/site-text-anywhere-fit-screenshot.mjs', 'docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md', 'docs/adr/0011-the-old-install-address-is-removed.md']
+const OLD_NAME_RECORDS = ['docs/research/site/site-text-anywhere-fit-screenshot.mjs', 'docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md', 'docs/adr/0011-the-old-install-address-is-removed.md']
 const RETIRED_NAME = /draw.?tool/i
 const RETIRED_IN_TEXT_ANYWHERE = /draw.?tool|drawing/i
 const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|live\/text-anywhere\/|docs\/research\/text-anywhere\/)/.test(file)
@@ -1998,12 +1999,12 @@ const KEPT_NAMES = [
 const BINARY = /\.(png|jpe?g|gif|webp|ico|har)$/
 const isResearchNote = (file) => file.startsWith('docs/research/') && !/\.m?js$/.test(file)
 
-test('nothing but the old stored keys, docs/research\'s notes and the two ADRs about the old install address still says draw tool, and no Text Anywhere file says drawing', () => {
+test('nothing but the old stored keys and the records of the old name still says draw tool, and no Text Anywhere file says drawing', () => {
   const root = path.join(__dirname, '..')
   // This file and the old-keys test name the old names to check them.
   const checkers = [path.relative(root, __filename), 'test/text-anywhere-old-keys.test.js']
   const files = require('node:child_process').execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n')
-    .filter((file) => file && !checkers.includes(file) && file !== 'package-lock.json' && !BINARY.test(file) && !isResearchNote(file) && !OLD_ADDRESS_RECORDS.includes(file) && fs.existsSync(path.join(root, file)))
+    .filter((file) => file && !checkers.includes(file) && file !== 'package-lock.json' && !BINARY.test(file) && !isResearchNote(file) && !OLD_NAME_RECORDS.includes(file) && fs.existsSync(path.join(root, file)))
   assert.ok(files.filter(isTextAnywhereFile).length > 10, 'Text Anywhere\'s own files are read')
   const found = files.flatMap((file) => {
     const retired = isTextAnywhereFile(file) ? RETIRED_IN_TEXT_ANYWHERE : RETIRED_NAME

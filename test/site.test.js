@@ -29,7 +29,7 @@ const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's s
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
 const TROUBLE = 'troubleshooting.html'
 const HTML_FILES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html'))
-// A page that only forwards. The one there is keeps the address Text Anywhere's page had before it was renamed, so links already shared still reach it.
+// A page that only forwards. The repo has one, at the address Text Anywhere's page had before it was renamed, so links already shared reach it.
 const REDIRECTS = HTML_FILES.filter(f => /<meta http-equiv="refresh"/.test(fs.readFileSync(path.join(SITE_DIR, f), 'utf8')))
 const PAGES = HTML_FILES.filter(f => !REDIRECTS.includes(f))
 // Comments are dropped first: a link inside one is not a link on the page.
