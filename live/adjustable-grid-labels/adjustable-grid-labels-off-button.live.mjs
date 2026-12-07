@@ -35,7 +35,7 @@ describe('Adjustable Grid Labels\' button with the labels off', { concurrency: f
     assert.deepEqual(await buttonLook(p, BUTTON), OFF)
   })
 
-  it('its menu still opens with More settings, and Pick is off', async () => {
+  it('its menu still opens with Settings…, and Choose r1c1… is off', async () => {
     await openMenu(p)
     assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)
     await p.locator(`${MENU} [data-act="more"]`).click()

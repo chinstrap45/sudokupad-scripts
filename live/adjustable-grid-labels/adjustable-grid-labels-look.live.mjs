@@ -34,26 +34,53 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
   beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
   afterEach(() => closeClean({ context, errors }))
 
-  it('the menu has one nameless row of swatch, Size slider and readout between Sides and Row 1, column 1, with no Default color and no Bold', async () => {
+  it('the menu has a Number color row and a Size row between Sides and Numbering, with no Default color and no Bold', async () => {
     await openMenu(p)
-    // The Look rows carry no words: each control is named for a screen reader and as a tooltip.
-    assert.equal(await p.locator(`${MENU} .adjustable-grid-labels-row-name`).count(), 0, 'no Size or Color word in the menu')
     assert.equal(await p.locator(SIZE).getAttribute('aria-label'), 'Size')
     assert.equal(await p.locator(`${MENU} .adjustable-grid-labels-menu-slider`).getAttribute('title'), 'Size')
-    assert.equal(await p.locator(COLOR).getAttribute('aria-label'), 'Color')
-    const line = await p.locator(`${MENU} .adjustable-grid-labels-row`).evaluate((row) => [...row.children].map((child) => { const box = child.getBoundingClientRect(); return { tag: child.tagName, left: box.left, right: box.right, top: box.top, bottom: box.bottom } }))
-    assert.deepEqual(line.map((box) => box.tag), ['INPUT', 'DIV', 'OUTPUT'], 'swatch, slider, readout')
-    assert.ok(line[0].right <= line[1].left && line[1].right <= line[2].left, 'left to right')
-    assert.ok(line.every((box) => box.top < line[1].bottom && box.bottom > line[1].top), 'on one line')
+    assert.equal(await p.locator(COLOR).getAttribute('aria-label'), 'Number color')
+    const [color, size] = await p.locator(`${MENU} .adjustable-grid-labels-row`).evaluateAll((rows) => rows.map((row) => [...row.children].map((child) => { const box = child.getBoundingClientRect(); return { tag: child.tagName, text: child.textContent, left: box.left, right: box.right, top: box.top, bottom: box.bottom } })))
+    assert.deepEqual(color.map((box) => [box.tag, box.text]), [['INPUT', ''], ['SPAN', 'Number color']], 'swatch, then its words')
+    assert.deepEqual(size.map((box) => box.tag), ['SPAN', 'DIV', 'OUTPUT'], 'the word, slider, readout')
+    assert.equal(size[0].text, 'Size')
+    for (const line of [color, size]) {
+      assert.ok(line.every((box, i) => i === 0 || line[i - 1].right <= box.left), 'left to right')
+      assert.ok(line.every((box) => box.top < line[1].bottom && box.bottom > line[1].top), 'on one line')
+    }
+    assert.ok(color[1].bottom <= size[1].top, 'the color row is above the size row')
     assert.equal(await p.locator(`${MENU} [data-act="default-color"]`).count(), 0, 'no Default color in the menu')
-    assert.ok(line[1].right - line[1].left > 110, `the slider takes the rest of the row, not a fixed 110px (${line[1].right - line[1].left})`)
-    assert.equal(await p.locator(`${MENU} .adjustable-grid-labels-row`).count(), 1)
-    assert.equal(await p.locator(COLOR).getAttribute('title'), 'Color. The default color is set in More settings.')
-    assert.deepEqual(await p.locator(`${MENU} .adjustable-grid-labels-menu-title`).allTextContents(), ['Sides', 'Look', 'Row 1, column 1', 'Labelled cells'])
+    assert.ok(size[1].right - size[1].left >= 110, `the slider takes the rest of the row (${size[1].right - size[1].left})`)
+    assert.equal(await p.locator(COLOR).getAttribute('title'), 'Number color. The default color is set in Settings.')
+    assert.deepEqual(await p.locator(`${MENU} .adjustable-grid-labels-menu-title`).allTextContents(), ['Sides', 'Look', 'Numbering'])
     assert.equal(await p.locator(SIZE).inputValue(), '60')
     assert.equal(await p.locator(`${MENU} [data-readout="size"]`).textContent(), '60%')
     assert.equal(await p.locator(COLOR).count(), 1)
     assert.equal(await p.locator(`${MENU} [data-setting="bold"], ${MENU} [data-setting="highlight"]`).count(), 0)
+  })
+
+  it('the menu is one list: every row starts at the left, with no tile border and no link underline', async () => {
+    await openMenu(p)
+    const rows = await p.locator(`${MENU} button`).evaluateAll((buttons) => buttons.map((button) => {
+      const { borderTopStyle, textDecorationLine } = window.getComputedStyle(button)
+      const range = document.createRange()
+      range.selectNodeContents(button)
+      return { act: button.getAttribute('data-act'), border: borderTopStyle, underline: textDecorationLine, indent: Math.round(range.getBoundingClientRect().left - button.getBoundingClientRect().left) }
+    }))
+    assert.deepEqual(rows.map((row) => row.act), ['sides', 'sides', 'pick', 'pick-range', 'more'])
+    for (const row of rows) {
+      assert.deepEqual([row.border, row.underline], ['none', 'none'], row.act)
+      // A Sides row's words come after its 12px dot and the row's 8px gap.
+      assert.ok(row.indent <= (row.act === 'sides' ? 26 : 8), `${row.act} starts ${row.indent}px in`)
+    }
+  })
+
+  it('a press on the words Number color presses the swatch, which opens its picker, and the menu stays open', async () => {
+    await openMenu(p)
+    await p.locator(COLOR).evaluate((input) => { window.__swatchClicks = 0; input.addEventListener('click', () => { window.__swatchClicks += 1 }) })
+    const chooser = await p.locator(`${MENU} label.adjustable-grid-labels-row span`).boundingBox()
+    await p.mouse.click(chooser.x + chooser.width / 2, chooser.y + chooser.height / 2)
+    assert.equal(await settle(() => p.evaluate(() => window.__swatchClicks), 1), 1)
+    assert.equal(await p.locator(MENU).count(), 1)
   })
 
   it('the menu\'s Size slider is the shared panel slider: the wedge track, the white thumb ringed in the panel purple, out of the tab order, in the panel\'s slider row', async () => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.70
+// @version      0.27.73
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.70'
+  const VERSION = '0.27.73'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1981,6 +1981,15 @@
 
   // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
   // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
+
+  // The list rows both scripts' menus are drawn in; the foot is the last row, which opens a dialog, under the divider.
+  const MENU_ROW_CSS = 'display:flex;align-items:center;gap:8px;height:26px;padding:0 8px 0 6px;border-radius:6px'
+  const MENU_MUTED = '#8a8496'
+  const MENU_ACTIVE_FILL = '#f1ebfb'
+  const MENU_ACTIVE_INK = '#5b2a9a'
+  const MENU_HOVER_FILL = '#f6f3f9'
+  const MENU_DIVIDER_HTML = '<div style="height:1px;background:#ece8f2;margin:4px"></div>'
+  const MENU_FOOT_CSS = 'padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868'
   const MENU_BOX_CSS = 'position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow-y:auto;box-sizing:border-box;padding:6px;' +
     'border-radius:10px;background:#fff;color:#1d1b26;box-shadow:0 10px 30px rgba(30,20,60,.28),0 0 0 1px rgba(0,0,0,.08);font:14px/1.2 sans-serif;text-align:left;user-select:none'
   // A menu should open fast, so the hold is shorter than a hold to edit.
@@ -2162,7 +2171,7 @@
         event.stopImmediatePropagation()
         close()
       }), true)
-      // A refit the menu's own action asks for (a chip, a slider step) only places the menu again, once the press ends if one is held; the window's resize closes it.
+      // A refit the menu's own action asks for (a row, a slider step) only places the menu again, once the press ends if one is held; the window's resize closes it.
       MENU_ACTION_EVENTS.forEach((type) => window.addEventListener(type, feature.bind((event) => {
         if (!menu?.contains(event.target)) return
         ownAction = true
@@ -3172,15 +3181,11 @@
   const STYLE_ID = 'color-by-digit-style'
   const DIALOG_STYLE_ID = STYLE_ID
 
-  const MUTED = '#8a8496'
   // One chip's size in pixels, in the dialog's profile list and the profile menu, and the width of a column of three:
   // a pixel more, for the outline's stroke, which straddles the run's edge.
   const CHIP_PX = 16
   const CHIP_COLUMN_PX = CHIP_MAX_GROUPS * CHIP_PX + 1
-  const ACTIVE_FILL = '#f1ebfb'
   const ACTIVE_RING = '#b79be0'
-  const ACTIVE_INK = '#5b2a9a'
-  const HOVER_FILL = '#f6f3f9'
   const NAME_PAD = 6
   const ROW_PX = 30
   const ROW_GAP_PX = 2
@@ -3213,7 +3218,6 @@
       (full ? `<div class="${CLASS_PREFIX}note" data-role="full-note">${FULL_NOTE}</div>` : '')
   }
 
-  const MENU_ROW = 'display:flex;align-items:center;gap:8px;height:26px;padding:0 8px 0 6px;border-radius:6px'
   const MENU_DOT_COLUMN = 44
   // The name column's width: it fits every preloaded name and an ordinary name of about 17 characters (the site's 'Entropic, no blue'),
   // and a longer name is cut with an ellipsis, so no name changes the menu's width.
@@ -3258,24 +3262,24 @@
     // Off and Cell draw the rows in the Cell look.
     const look = word === 'both' || word === 'digit' ? word : 'cell'
     const head = split
-      ? `<div data-role="tick-row" style="${MENU_ROW};height:auto;padding-bottom:4px"><span style="flex:1"></span>` +
-        Object.values(TARGET_BOXES).map((box) => dotColumn('column-head', menuTick(box, mode, true), `display:flex;justify-content:center;font:600 11px/1 sans-serif;color:${MUTED}`)).join('') + '</div>'
-      : `<div data-role="tick-row" style="${MENU_ROW};gap:16px;font:600 12px/1 sans-serif;color:${MUTED}">` +
+      ? `<div data-role="tick-row" style="${MENU_ROW_CSS};height:auto;padding-bottom:4px"><span style="flex:1"></span>` +
+        Object.values(TARGET_BOXES).map((box) => dotColumn('column-head', menuTick(box, mode, true), `display:flex;justify-content:center;font:600 11px/1 sans-serif;color:${MENU_MUTED}`)).join('') + '</div>'
+      : `<div data-role="tick-row" style="${MENU_ROW_CSS};gap:16px;font:600 12px/1 sans-serif;color:${MENU_MUTED}">` +
         Object.values(TARGET_BOXES).map((box) => menuTick(box, mode, false)).join('') + '</div>'
     const rows = state.profiles.map((profile, i) => {
       // In Both a row shows the board with its profile on the cells, in Digit with its profile on the digits.
       const chips = chipColumn(shownChips(look, profile.groups, look === 'both' && split ? digitGroups(state) : profile.groups), colorOf, look)
       const cells = chips + menuName(profile.name)
       const picked = { cells: state.active, digits: state.digitActive }
-      if (split) return `<div data-role="menu-row" style="${MENU_ROW}">${cells}${Object.keys(TARGET_BOXES).map((target) => menuDot(target, i, picked[target], profile.name)).join('')}</div>`
+      if (split) return `<div data-role="menu-row" style="${MENU_ROW_CSS}">${cells}${Object.keys(TARGET_BOXES).map((target) => menuDot(target, i, picked[target], profile.name)).join('')}</div>`
       const active = i === state.active
-      return `<div data-role="menu-row" data-act="pick" data-target="cells" data-index="${i}" aria-checked="${active}" style="${MENU_ROW};cursor:pointer` +
-        `${active ? `;background:${ACTIVE_FILL};color:${ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio" tabindex="0">${cells}</div>`
+      return `<div data-role="menu-row" data-act="pick" data-target="cells" data-index="${i}" aria-checked="${active}" style="${MENU_ROW_CSS};cursor:pointer` +
+        `${active ? `;background:${MENU_ACTIVE_FILL};color:${MENU_ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio" tabindex="0">${cells}</div>`
     }).join('')
     // In a window too short for the menu the profile rows alone scroll (`drawMenu` makes the menu a column that they give way in),
     // so the ticks above them and Edit profiles… below stay in view.
-    const foot = '<div data-role="menu-foot"><div style="height:1px;background:#ece8f2;margin:4px"></div>' +
-      '<div role="menuitem" tabindex="0" data-act="edit" style="padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868">&#9881; Edit profiles…</div></div>'
+    const foot = `<div data-role="menu-foot">${MENU_DIVIDER_HTML}` +
+      `<div role="menuitem" tabindex="0" data-act="edit" style="${MENU_FOOT_CSS}">&#9881; Edit profiles…</div></div>`
     return `${head}<div data-role="${MENU_ROWS_ROLE}" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` +
       (edit ? foot : '')
   }
@@ -3359,7 +3363,7 @@
     [DIALOG, `width: ${DIALOG_WIDTH}px; max-width: calc(100vw - 16px); box-sizing: border-box`],
     [`${EDITOR} .${CLASS_PREFIX}divider`, `border-top: 1px solid ${DIALOG_RULE}; margin: 12px 0 0; padding-top: 10px`],
     [`${EDITOR} .${CLASS_PREFIX}note`, 'margin: 6px 0'],
-    [`${EDITOR} .${CLASS_PREFIX}confirm`, `background: ${ACTIVE_FILL}; border: 1px solid ${ACTIVE_RING}; border-radius: 8px; padding: 8px 10px; margin: 0 0 10px`],
+    [`${EDITOR} .${CLASS_PREFIX}confirm`, `background: ${MENU_ACTIVE_FILL}; border: 1px solid ${ACTIVE_RING}; border-radius: 8px; padding: 8px 10px; margin: 0 0 10px`],
     [`${EDITOR} .${CLASS_PREFIX}confirm-buttons`, 'display: flex; gap: 8px; margin-top: 8px'],
     [`${EDITOR} .${CLASS_PREFIX}pulldowns`, 'display: grid; gap: 8px; margin: 0 0 10px'],
     [`${EDITOR} .${CLASS_PREFIX}pulldown`, `display: grid; grid-template-columns: ${PULLDOWN_LABEL_WIDTH}px minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; margin: 0; padding: 0; font-weight: 600; text-align: left`],
@@ -3374,18 +3378,18 @@
     [`${EDITOR} .${CLASS_PREFIX}unset`, 'border-style: dashed'],
     [`${EDITOR} .${CLASS_PREFIX}list`, `display: flex; flex-direction: column; gap: ${ROW_GAP_PX}px; overflow-y: auto; overscroll-behavior: contain; max-height: ${LIST_ROWS * ROW_PX + (LIST_ROWS - 1) * ROW_GAP_PX + 2 * RING_PX}px; padding: ${RING_PX}px; margin: -${RING_PX}px`],
     [`${EDITOR} .${CLASS_PREFIX}profile`, `cursor: pointer; display: flex; flex: none; align-items: center; gap: 6px; height: ${ROW_PX}px; padding: 0 4px; border-radius: 6px`],
-    [`${EDITOR} .${CLASS_PREFIX}profile:hover`, `background: ${HOVER_FILL}`],
-    [`${EDITOR} .${CLASS_PREFIX}profile[aria-checked="true"]`, `background: ${ACTIVE_FILL}`],
+    [`${EDITOR} .${CLASS_PREFIX}profile:hover`, `background: ${MENU_HOVER_FILL}`],
+    [`${EDITOR} .${CLASS_PREFIX}profile[aria-checked="true"]`, `background: ${MENU_ACTIVE_FILL}`],
     // Hidden, not removed, so every row keeps its layout.
     [`${EDITOR} .${CLASS_PREFIX}profile [data-role="handle"], ${EDITOR} .${CLASS_PREFIX}profile [data-act="delete"]`, 'visibility: hidden'],
     [`${EDITOR} .${CLASS_PREFIX}profile:hover [data-role="handle"], ${EDITOR} .${CLASS_PREFIX}profile:hover [data-act="delete"], ${EDITOR} .${CLASS_PREFIX}profile[aria-checked="true"] [data-role="handle"], ${EDITOR} .${CLASS_PREFIX}profile[aria-checked="true"] [data-act="delete"]`, 'visibility: visible'],
-    [`${EDITOR} [data-role="handle"]`, `cursor: grab; touch-action: none; user-select: none; color: ${MUTED}; font-size: 18px; line-height: 1`],
+    [`${EDITOR} [data-role="handle"]`, `cursor: grab; touch-action: none; user-select: none; color: ${MENU_MUTED}; font-size: 18px; line-height: 1`],
     // One width for every run, so the names line up.
     [`${EDITOR} .${CLASS_PREFIX}chips`, `display: flex; flex: none; width: ${CHIP_COLUMN_PX}px`],
     // Its left padding is the name field's padding and border, so a name starts where the selected row's does.
     [`${EDITOR} .${CLASS_PREFIX}name`, `flex: 1; min-width: 0; padding-left: ${NAME_PAD + 1}px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; font-size: .9rem; font-weight: 400`],
-    [`${EDITOR} .${CLASS_PREFIX}text-button`, `background: none; border: none; box-shadow: none; color: ${MUTED}; font-size: .9rem; font-weight: 500; padding: 2px 6px; margin: 0; width: auto; min-width: 0; height: auto; line-height: 1.4; border-radius: 6px; cursor: pointer`],
-    [`${EDITOR} .${CLASS_PREFIX}text-button:hover:not(:disabled)`, `background: ${HOVER_FILL}; color: #222`],
+    [`${EDITOR} .${CLASS_PREFIX}text-button`, `background: none; border: none; box-shadow: none; color: ${MENU_MUTED}; font-size: .9rem; font-weight: 500; padding: 2px 6px; margin: 0; width: auto; min-width: 0; height: auto; line-height: 1.4; border-radius: 6px; cursor: pointer`],
+    [`${EDITOR} .${CLASS_PREFIX}text-button:hover:not(:disabled)`, `background: ${MENU_HOVER_FILL}; color: #222`],
     [`${EDITOR} .${CLASS_PREFIX}text-button:disabled`, 'opacity: .4; cursor: default'],
     [`${EDITOR} [data-act="delete"]`, 'flex: none; font-size: 1.1rem; line-height: 1'],
     [`${EDITOR} .${CLASS_PREFIX}list-buttons`, 'display: flex; flex-wrap: wrap; justify-content: space-between; margin: 4px 0'],
@@ -4129,7 +4133,7 @@
     dropLeavingMenu()
     leavingMenu = buttonMenu.release()
     const leaving = leavingMenu
-    pickedRow.style.background = ACTIVE_FILL
+    pickedRow.style.background = MENU_ACTIVE_FILL
     menuTimer = setTimeout(() => {
       leaving.classList.add(`${CLASS_PREFIX}closing`)
       menuTimer = setTimeout(dropLeavingMenu, MENU_FADE_MS)
