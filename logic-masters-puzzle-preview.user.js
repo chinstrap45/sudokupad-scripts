@@ -210,7 +210,7 @@
     return match ? new URL(match[1].replace(/&amp;/g, '&'), pageUrl).href : null
   }
 
-  // ---- lookups, each asked once per page view even when two links point at one puzzle ----
+  // ---- lookups, each asked once per page view even when two links point at one puzzle, unless the answer was Busy ----
   const pending = new Map()
   function once (key, make) {
     if (!pending.has(key)) {
@@ -236,7 +236,6 @@
     return response.blob()
   }
 
-  // The address of an object URL for the picture.
   function pictureFor (src, turn) {
     return once('image:' + src, async () => {
       const saved = await dbGet('images', src)
@@ -253,8 +252,7 @@
   const loadingText = () => queue.paused ? 'Waiting – the site is busy' : 'Loading...'
   queue.onPause = () => { for (const preview of loading) preview.label.textContent = loadingText() }
 
-  // The label's last word: the preview is no longer waiting.
-  function settle (preview, ...words) {
+  function stopLoading (preview, ...words) {
     loading.delete(preview)
     preview.label.replaceChildren(...words)
   }
@@ -282,7 +280,7 @@
       label.remove()
     }
     const preview = { box, img, label }
-    img.onerror = () => settle(preview, 'No preview')
+    img.onerror = () => stopLoading(preview, 'No preview')
 
     box.append(label, img)
     parent.insertBefore(box, parent.firstChild)
@@ -297,8 +295,8 @@
     button.textContent = 'Busy, try later'
     button.title = 'Try this picture again'
     button.style.cssText = 'font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;'
-    button.onclick = () => showPreview(link, preview, { rank: -1, clicked: true })
-    settle(preview, button)
+    button.onclick = () => showPreview(link, preview, { rank: CLICKED_RANK, clicked: true })
+    stopLoading(preview, button)
   }
 
   async function showPreview (link, preview, turn) {
@@ -307,19 +305,20 @@
     try {
       const src = await imageAddressFor(link.href, turn)
       if (!src) {
-        settle(preview, 'No preview')
+        stopLoading(preview, 'No preview')
         return
       }
       preview.img.src = await pictureFor(src, turn)
     } catch (error) {
       // No direct load of the address: it would skip the queue, the gap and the pause after a 503, and ask the busy server again.
       if (error instanceof BusyError) sayBusy(link, preview)
-      else settle(preview, 'No preview')
+      else stopLoading(preview, 'No preview')
     }
   }
 
   // ---- every link is looked up, those on or near the screen first, then the rest in page order ----
   const FAR_RANK = 1e9
+  const CLICKED_RANK = -1 // below every link's rank
   const seen = new WeakSet()
   let linksSeen = 0
 

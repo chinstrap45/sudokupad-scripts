@@ -382,6 +382,17 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     })
   }
 
+  it('a click during the pause is asked next, ahead of the links still waiting', async () => {
+    const answers = ['2']
+    const { page, hits } = await session(join(dir, 'ahead-profile'), { links: 8, rowHeight: 0, busyPages: answers, pause: LONG_PAUSE_MS })
+    await waitForLabels(page, BUSY_TEXT, 1, 10000)
+    answers.length = 0
+    await retry(page, '2')
+    await waitForShown(page, 8, 60000)
+    const busyAt = hits.log.findIndex((e) => e.kind === 'page' && e.id === '2')
+    assert.deepEqual(hits.log.slice(busyAt + 1, busyAt + 3).map((e) => `${e.kind} ${e.id}`), ['page 2', 'image 2'])
+  })
+
   it('after the run stopped, a click fetches that row alone, and a Busy answer leaves it to be clicked again', async () => {
     const answers = ['1', '2', '3', '5']
     const { page, hits, errors } = await session(join(dir, 'stopped-retry-profile'), { links: 8, rowHeight: 0, busyPages: answers })
