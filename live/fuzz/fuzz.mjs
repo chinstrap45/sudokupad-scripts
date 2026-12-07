@@ -395,6 +395,8 @@ function envFor (p, puzzle, { beforeReload, reads }) {
     }),
     async reload () {
       await beforeReload()
+      // SudokuPad saves its settings late, and a reload sooner loses them (as `reloadWith` of session.mjs says). A lost pen tool setting replays every stroke in color 1 (#1557).
+      await p.evaluate(() => Framework.saveSettings())
       await p.reload({ waitUntil: 'load' })
       // The intro dialog (Resume Puzzle) can show after the board does, which `resumeAfterHistory` alone would not wait for.
       // A solved board shows SudokuPad's "You've already solved this puzzle" dialog instead of an intro (#1212): a player presses its overlay, as `dismissSolvedDialog` does.
