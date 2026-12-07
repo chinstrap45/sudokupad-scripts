@@ -1,6 +1,6 @@
 // #596, from #590.
 /* global window */
-import { after, before, beforeEach, describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
@@ -57,8 +57,6 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     await textAnywhere.frames(p)
   }
   const fresh = async () => {
-    await textAnywhere.forgetNotes(p)
-    await textAnywhere.reload(p)
     await pickText()
     await makeNote()
   }
@@ -96,12 +94,13 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.deepEqual(errors, [], `${why}: the page shows no error afterward`)
   }
 
-  before(async () => {
+  // A page of its own for each test: SudokuPad saves its undo stack when it likes, and a reload that finds the last test's stack brings its note back (#1592).
+  beforeEach(async () => {
     ;({ context, p, errors } = await textAnywhere.open(browser(), { seed: captureConsoleErrors }))
     ;({ selectedCount } = textAnywhere.tools(p))
+    await fresh()
   })
-  after(async () => { await context.close() })
-  beforeEach(async () => { await fresh() })
+  afterEach(async () => { await context.close() })
 
   it('10: a move drag, Escape mid-drag, then the mouse-up puts the note back where it was', async () => {
     const [before] = await savedTextNotes()
