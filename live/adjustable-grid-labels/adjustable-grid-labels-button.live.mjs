@@ -11,7 +11,7 @@ const TWO_SIDES = { ...ALL_SIDES, bottom: [], right: [] }
 const browser = useBrowser()
 
 const sidesSettle = (p, want) => settle(async () => sidesOf(await readLabels(p)), want)
-const radio = (p, count) => p.locator(`${MENU} [data-sides="${count}"]`)
+const sidesRow = (p, count) => p.locator(`${MENU} [data-sides="${count}"]`)
 const viewBox = (p) => p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox').split(' ').map(Number))
 
 describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
@@ -89,12 +89,12 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
   it('the 4 sides row draws all four at once, saves it, and refits the board; the choice survives a reload, and 2 sides takes the two away again', async () => {
     const fitted = await settle(() => viewBox(p), await viewBox(p))
     await openMenu(p)
-    assert.equal(await radio(p, 2).getAttribute('aria-checked'), 'true')
-    assert.equal(await radio(p, 4).getAttribute('aria-checked'), 'false')
-    await radio(p, 4).click()
+    assert.equal(await sidesRow(p, 2).getAttribute('aria-checked'), 'true')
+    assert.equal(await sidesRow(p, 4).getAttribute('aria-checked'), 'false')
+    await sidesRow(p, 4).click()
     assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
-    assert.equal(await radio(p, 4).getAttribute('aria-checked'), 'true')
-    assert.equal(await radio(p, 2).getAttribute('aria-checked'), 'false')
+    assert.equal(await sidesRow(p, 4).getAttribute('aria-checked'), 'true')
+    assert.equal(await sidesRow(p, 2).getAttribute('aria-checked'), 'false')
     assert.equal(await p.locator(MENU).count(), 1, 'the menu stays open')
     assert.notDeepEqual(await settle(() => viewBox(p), await viewBox(p)), fitted, 'the board refitted with room below and right')
     assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_sides'])
@@ -102,8 +102,8 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     assert.deepEqual(await sidesSettle(p, ALL_SIDES), ALL_SIDES)
     await p.locator(BUTTON).waitFor({ state: 'visible' })
     await openMenu(p)
-    assert.equal(await radio(p, 4).getAttribute('aria-checked'), 'true')
-    await radio(p, 2).click()
+    assert.equal(await sidesRow(p, 4).getAttribute('aria-checked'), 'true')
+    await sidesRow(p, 2).click()
     assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES)
     assert.deepEqual(await settle(() => viewBox(p), fitted), fitted, 'the board refitted with no room below or right')
     assert.deepEqual(await savedKeys(p), [])

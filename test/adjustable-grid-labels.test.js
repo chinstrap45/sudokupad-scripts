@@ -273,7 +273,7 @@ test('a malformed saved color reads as the default', () => {
 
 const radios = (html) => [...html.matchAll(/data-sides="(\d)"[^>]*? aria-checked="(\w+)">([^<]*)</g)].map(([, count, checked, text]) => [count, checked, text])
 const disabled = (html) => [...html.matchAll(/data-act="([\w-]+)"[^>]* disabled>/g)].map(([, act]) => act)
-const CHANGED = { start: 'r2c2', startChanged: true, cells: 'r1c1 – r7c7', cellsChanged: true }
+const CHANGED = { r1c1: 'r2c2', r1c1Changed: true, range: 'r1c1 – r7c7', rangeChanged: true }
 
 test('renderMenu: two radio rows with the saved sides checked, and Settings… the last row', () => {
   assert.deepEqual(radios(renderMenu({ ...DEFAULT_SETTINGS, sides: 4 })), [['2', 'false', '2 sides'], ['4', 'true', '4 sides']])
@@ -297,38 +297,40 @@ test('renderMenu: the numbering is two whole rows with the current values, off w
 
 test('renderMenu: each ↺ reset is there only while its own value is not the default', () => {
   const resets = (numbering) => [...renderMenu(DEFAULT_SETTINGS, { numbering }).matchAll(/data-act="(reset(?:-range)?)"[^>]*>↺</g)].map(([, act]) => act)
-  assert.deepEqual(resets({ ...CHANGED, startChanged: false, cellsChanged: false }), [])
-  assert.deepEqual(resets({ ...CHANGED, cellsChanged: false }), ['reset'])
-  assert.deepEqual(resets({ ...CHANGED, startChanged: false }), ['reset-range'])
+  assert.deepEqual(resets({ ...CHANGED, r1c1Changed: false, rangeChanged: false }), [])
+  assert.deepEqual(resets({ ...CHANGED, rangeChanged: false }), ['reset'])
+  assert.deepEqual(resets({ ...CHANGED, r1c1Changed: false }), ['reset-range'])
   assert.deepEqual(resets(CHANGED), ['reset', 'reset-range'])
 })
 
 test('numberingOf: with nothing picked, r1c1 is where SudokuPad puts it, every cell is labelled, and neither is changed', () => {
   const grid = { rows: 9, cols: 9 }
-  assert.deepEqual(numberingOf(grid, [[0, 0], [8, 8]]), { start: 'top left', startChanged: false, cells: 'all', cellsChanged: false })
-  assert.deepEqual(numberingOf({ rows: 11, cols: 11 }, [[1, 1], [9, 9]]), { start: 'r2c2', startChanged: false, cells: 'all', cellsChanged: false })
+  assert.deepEqual(numberingOf(grid, [[0, 0], [8, 8]]), { r1c1: 'top left', r1c1Changed: false, range: 'all', rangeChanged: false })
+  assert.equal(numberingOf(grid, [[0, 1], [8, 8]]).r1c1, 'r1c2', 'the top row alone is not the top left')
+  assert.equal(numberingOf(grid, [[1, 0], [8, 8]]).r1c1, 'r2c1', 'nor the left column alone')
+  assert.deepEqual(numberingOf({ rows: 11, cols: 11 }, [[1, 1], [9, 9]]), { r1c1: 'r2c2', r1c1Changed: false, range: 'all', rangeChanged: false })
 })
 
 test('numberingOf: a pick or a range is changed only when it differs from the default', () => {
   const grid = { rows: 11, cols: 11 }
   const rule = [[1, 1], [9, 9]]
-  assert.deepEqual(numberingOf(grid, rule, { picked: { row: 2, col: 3 } }).start, 'r3c4')
-  assert.equal(numberingOf(grid, rule, { picked: { row: 2, col: 3 } }).startChanged, true)
-  assert.equal(numberingOf(grid, rule, { picked: { row: 1, col: 1 } }).startChanged, false)
-  assert.equal(numberingOf(grid, rule, { picked: { row: 0, col: 0 } }).start, 'top left')
-  assert.equal(numberingOf(grid, rule, { picked: { row: 0, col: 0 } }).startChanged, true)
-  assert.equal(numberingOf(grid, rule, { range: { row1: 0, col1: 0, row2: 10, col2: 10 } }).cellsChanged, false)
-  assert.equal(numberingOf(grid, rule, { range: { row1: 0, col1: 0, row2: 10, col2: 11 } }).cellsChanged, false, 'a range off the grid labels every cell')
+  assert.deepEqual(numberingOf(grid, rule, { picked: { row: 2, col: 3 } }).r1c1, 'r3c4')
+  assert.equal(numberingOf(grid, rule, { picked: { row: 2, col: 3 } }).r1c1Changed, true)
+  assert.equal(numberingOf(grid, rule, { picked: { row: 1, col: 1 } }).r1c1Changed, false)
+  assert.equal(numberingOf(grid, rule, { picked: { row: 0, col: 0 } }).r1c1, 'top left')
+  assert.equal(numberingOf(grid, rule, { picked: { row: 0, col: 0 } }).r1c1Changed, true)
+  assert.equal(numberingOf(grid, rule, { range: { row1: 0, col1: 0, row2: 10, col2: 10 } }).rangeChanged, false)
+  assert.equal(numberingOf(grid, rule, { range: { row1: 0, col1: 0, row2: 10, col2: 11 } }).rangeChanged, false, 'a range off the grid labels every cell')
   for (const short of [{ row1: 1 }, { col1: 1 }, { row2: 9 }, { col2: 9 }]) {
-    assert.equal(numberingOf(grid, rule, { range: { row1: 0, col1: 0, row2: 10, col2: 10, ...short } }).cellsChanged, true, JSON.stringify(short))
+    assert.equal(numberingOf(grid, rule, { range: { row1: 0, col1: 0, row2: 10, col2: 10, ...short } }).rangeChanged, true, JSON.stringify(short))
   }
 })
 
 test('numberingOf: the range is named by the numbers on the board, counted from r1c1, letters included', () => {
   const grid = { rows: 11, cols: 11 }
   const range = { row1: 0, col1: 1, row2: 9, col2: 10 }
-  assert.equal(numberingOf(grid, [[1, 1], [9, 9]], { range }).cells, 'r0c1 – r9c10')
-  assert.equal(numberingOf(grid, [[1, 1], [9, 9]], { range, picked: { row: 2, col: 2 }, letters: true }).cells, 'rAcB – r8c9')
+  assert.equal(numberingOf(grid, [[1, 1], [9, 9]], { range }).range, 'r0c1 – r9c10')
+  assert.equal(numberingOf(grid, [[1, 1], [9, 9]], { range, picked: { row: 2, col: 2 }, letters: true }).range, 'rAcB – r8c9')
 })
 
 test('sidesOn: 2 sides are the top and the left, 4 are all of them', () => {

@@ -137,13 +137,14 @@ as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`
 - A **click on its body** turns the labels on and off: the saved Show labels. The button is lit (`adjustable-grid-labels-on`,
   `aria-pressed`) while they show. SudokuPad runs a bottom-row button's handler on press, so a press on the body never reaches it: the
   release of a short press acts (a hold that opened the menu does not).
-- Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Color by Digit's has) opens the menu above the button; the arrow
-  toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are `lib/arrow-menu.js`,
-  shared with Color by Digit, so both open and close alike. A press outside the menu, Escape, a resize of the window or a lost
-  focus closes it. From the keyboard, Enter or Space on the arrow, or the Menu key on the focused button, opens it on its first row; the
-  arrow keys move between its rows, and the button has the focus again once it closes. The board's refit that the menu's own
-  Sides row or Size slider asks for only places the menu again, once a press on the slider ends. The menu holds the shared press marker while open, so a press that only
-  closes it reaches no other script, and the click that press ends with is dropped.
+- Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Color by Digit's has) opens the menu above the button;
+  the arrow toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are
+  `lib/arrow-menu.js`, shared with Color by Digit, so both open and close alike. A press outside the menu, Escape, a resize of the
+  window or a lost focus closes it. From the keyboard, Enter or Space on the arrow, or the Menu key on the focused button, opens
+  it on its first row; the arrow keys move between its rows, and the button has the focus again once it closes. The board's refit
+  that the menu's own Sides row or Size slider asks for only places the menu again, once a press on the slider ends. The menu
+  holds the shared press marker while open, so a press that only closes it reaches no other script, and the click that press ends
+  with is dropped.
 - The menu is one list of rows under three headings, **Sides**, **Look** and **Numbering**, in Color by Digit's row style
   (`lib/arrow-menu.js`), with a **⚙ Settings…** row last, under a line. It holds no tile button and no link (Chris, 2026-12-05).
 - **Sides** are two radio rows, **2 sides** (the top and the left) and **4 sides** (all four), exactly one chosen. A click
@@ -266,11 +267,11 @@ open puzzle, and are no part of the settings dialog's draft.
 Choco Banana Lies is 9 rows by 12 columns and
 its columns 10 to 12 are a notes area: with a range of r1c1 to r9c9 they get no label.
 
-- **Choose labelled cells…** closes the menu and turns pick mode on for two presses, the first labelled cell and then the last, in either
-  order, with pick mode's crosshair and a line of text that
-  asks for each press (see "The pick"). The cell under the pointer is filled; after the first press that cell stays filled, and the fill
-  is the rectangle from it to the pointer. The numbers do not move while it is picked. Rows and columns outside that rectangle get no label on any side. Escape, or a press that
-  is not on a cell, ends it with nothing saved.
+- **Choose labelled cells…** closes the menu and turns pick mode on for two presses, the first labelled cell and then the last, in
+  either order, with pick mode's crosshair and a line of text that asks for each press (see "The pick"). The cell under the
+  pointer is filled; after the first press that cell stays filled, and the fill is the rectangle from it to the pointer. The
+  numbers do not move while it is picked. Rows and columns outside that rectangle get no label on any side. Escape, or a press
+  that is not on a cell, ends it with nothing saved.
 - **↺** (the range's) forgets only the range. The range and the r1c1 pick are separate, since label 1 can sit inside the
   range, such as after a lettered ring, and the r1c1 row's ↺ forgets only the pick.
 - **Saved** per puzzle under `AdjustableGridLabels_range_<puzzle id>` as `{ row1, col1, row2, col2 }`, in a `{ v, data }`
@@ -307,9 +308,11 @@ These **features** are each turned off alone (`button`, the bottom-row button an
   goes in, so SudokuPad's own labels show as its setting says. A throw while drawing turns the feature off the same way and removes
   the group and the rule.
 - `saved settings` needs `Framework.getData`. Without it the labels draw with the defaults.
-- `pick`, the numbering rows and their resets, pick mode and the saved picks and labelled ranges, needs `Framework.getData`, `Framework.setData`, `Framework.removeData`,
-  `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize` and `app.puzzle.on`. A missing one, or a throw
-  in picking or in reading a saved pick or range, turns the pick off alone: pick mode ends, and the labels go on drawing from SudokuPad's rule with every row and column labelled.
+- `pick`, the numbering rows and their resets, pick mode and the saved picks and labelled ranges, needs `Framework.getData`,
+  `Framework.setData`, `Framework.removeData`, `Framework.app.svgRenderer.getElem`,
+  `Framework.app.svgRenderer.constructor.CellSize` and `app.puzzle.on`. A missing one, or a throw in picking or in reading a saved
+  pick or range, turns the pick off alone: pick mode ends, and the labels go on drawing from SudokuPad's rule with every row and
+  column labelled.
 - `selection highlight` needs `Framework.app.svgRenderer.getElem`, `Framework.app.svgRenderer.constructor.CellSize`, `app.puzzle.on`,
   `app.puzzle.off`, `app.puzzle.selectedCells`, `app.on` and `app.off`. A missing one, or a throw in the highlight, turns it off alone: its
   listeners come off and the labels go on. The labels turning off takes its listeners with them.

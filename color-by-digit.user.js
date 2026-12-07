@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.72
+// @version      0.27.73
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.72'
+  const VERSION = '0.27.73'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1981,8 +1981,8 @@
 
   // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
   // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
-  // The menus' list rows: one row's box, the tint of a chosen and of a pointed-at row, the muted ink of a heading or a value, and the last row, which
-  // opens a dialog, under its line.
+
+  // The list rows both scripts' menus are drawn in; the foot is the last row, which opens a dialog, under the divider.
   const MENU_ROW_CSS = 'display:flex;align-items:center;gap:8px;height:26px;padding:0 8px 0 6px;border-radius:6px'
   const MENU_MUTED = '#8a8496'
   const MENU_ACTIVE_FILL = '#f1ebfb'

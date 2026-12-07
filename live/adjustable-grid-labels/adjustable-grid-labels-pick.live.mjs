@@ -402,6 +402,29 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.equal(await p.evaluate(() => document.activeElement.getAttribute('data-act')), 'pick')
   })
 
+  it('with the saved picks and ranges unreadable, opening the menu costs the pick alone, and the labels go on', async () => {
+    const skip = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
+    const warned = []
+    const patch = (file, code) => file === GRID ? code.replace(/const (loadPick|loadLabelledRange) = \(store, puzzle\) => [^\n]+/g, 'const $1 = () => { throw new Error(\'planted\') }') : code
+    await open(RING, { patch, expectedSkips: [skip], warned })
+    await openMenu(p)
+    assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)
+    assert.deepEqual(await labelsAre(p, expectedFor([1, 1])), expectedFor([1, 1]))
+    assert.deepEqual(warned.filter((line) => /skipped/.test(line) && !skip.test(line)), [], 'no other feature is skipped')
+  })
+
+  it('with no puzzle loaded the menu opens with no values, and nothing is skipped', async () => {
+    await open(RING)
+    await p.evaluate(() => {
+      const { puzzle } = /** @type {any} */ (Framework.app)
+      puzzle.currentPuzzle = undefined
+      puzzle.getMinMaxRC = () => []
+    })
+    await openMenu(p)
+    assert.deepEqual(await p.locator(`${MENU} .adjustable-grid-labels-value`).allTextContents(), ['', ''])
+    assert.equal(await p.locator(`${MENU} [data-act="pick"]`).count(), 1)
+  })
+
   it('a malformed saved pick reads as no pick, with no page error', async () => {
     const id = await open(RING)
     await p.evaluate(([key]) => Framework.setData(key, { v: 0, data: { row: 'x', col: 1 } }), [`${PICK_PREFIX}${id}`])

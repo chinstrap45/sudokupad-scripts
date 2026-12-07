@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.44
+// @version      0.8.45
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.44'
+  const VERSION = '0.8.45'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -727,8 +727,8 @@
 
   // A bottom-row button with a corner arrow (`arrowBoxHtml`) that opens a menu above it. The button proper does the script's own thing on a short press;
   // a hold or a right click on it, or a press on the arrow, opens the menu. The script gives the selectors and what to draw and do; the behaviors are not options.
-  // The menus' list rows: one row's box, the tint of a chosen and of a pointed-at row, the muted ink of a heading or a value, and the last row, which
-  // opens a dialog, under its line.
+
+  // The list rows both scripts' menus are drawn in; the foot is the last row, which opens a dialog, under the divider.
   const MENU_ROW_CSS = 'display:flex;align-items:center;gap:8px;height:26px;padding:0 8px 0 6px;border-radius:6px'
   const MENU_MUTED = '#8a8496'
   const MENU_ACTIVE_FILL = '#f1ebfb'
@@ -2533,15 +2533,15 @@
    */
   function numberingOf (grid, minMax, { picked, range, letters = false } = {}) {
     const rule = r1c1OfRange(minMax)
-    const r1c1 = r1c1For(minMax, picked, grid)
+    const cell = r1c1For(minMax, picked, grid)
     const inGrid = labelledRangeIn(range, grid)
-    const cellsChanged = Boolean(inGrid) && !(inGrid.row1 === 0 && inGrid.col1 === 0 && inGrid.row2 === grid.rows - 1 && inGrid.col2 === grid.cols - 1)
-    const { rows, cols } = sideLabels(grid, r1c1, { letters })
+    const rangeChanged = Boolean(inGrid) && !(inGrid.row1 === 0 && inGrid.col1 === 0 && inGrid.row2 === grid.rows - 1 && inGrid.col2 === grid.cols - 1)
+    const { rows, cols } = sideLabels(grid, cell, { letters })
     return {
-      start: r1c1.row === 0 && r1c1.col === 0 ? 'top left' : `r${r1c1.row + 1}c${r1c1.col + 1}`,
-      startChanged: r1c1.row !== rule.row || r1c1.col !== rule.col,
-      cells: cellsChanged ? `r${rows[inGrid.row1]}c${cols[inGrid.col1]} – r${rows[inGrid.row2]}c${cols[inGrid.col2]}` : 'all',
-      cellsChanged
+      r1c1: cell.row === 0 && cell.col === 0 ? 'top left' : `r${cell.row + 1}c${cell.col + 1}`,
+      r1c1Changed: cell.row !== rule.row || cell.col !== rule.col,
+      range: rangeChanged ? `r${rows[inGrid.row1]}c${cols[inGrid.col1]} – r${rows[inGrid.row2]}c${cols[inGrid.col2]}` : 'all',
+      rangeChanged
     }
   }
 
@@ -2783,12 +2783,12 @@
     const title = (text) => `<div class="${CLASS_PREFIX}menu-title">${text}</div>`
     const radio = (count) => `<button type="button" role="menuitemradio" data-act="sides" data-sides="${count}" aria-checked="${sides === count}">${count} sides</button>`
     const off = show && !pickOff ? '' : ' disabled'
-    const { start = '', startChanged = false, cells = '', cellsChanged = false } = numbering
+    const { r1c1 = '', r1c1Changed = false, range = '', rangeChanged = false } = numbering
     return title('Sides') + SIDE_CHOICES.map(radio).join('') +
       title('Look') + menuLookRows(more) +
       title('Numbering') +
-      numberingRow({ act: 'pick', name: 'Choose r1c1…', value: start, resetAct: 'reset', resetName: 'Reset r1c1', changed: startChanged, off }) +
-      numberingRow({ act: 'pick-range', name: 'Choose labelled cells…', value: cells, resetAct: 'reset-range', resetName: 'Reset labelled cells', changed: cellsChanged, off }) +
+      numberingRow({ act: 'pick', name: 'Choose r1c1…', value: r1c1, resetAct: 'reset', resetName: 'Reset r1c1', changed: r1c1Changed, off }) +
+      numberingRow({ act: 'pick-range', name: 'Choose labelled cells…', value: range, resetAct: 'reset-range', resetName: 'Reset labelled cells', changed: rangeChanged, off }) +
       (more ? `${MENU_DIVIDER_HTML}<button type="button" class="${CLASS_PREFIX}more" data-act="more">⚙ Settings…</button>` : '')
   }
 
@@ -3558,6 +3558,8 @@
 
   // Read as the labels read it (`draw`), so a row says what the board shows: a failure in a saved value costs the pick, one in SudokuPad's rule the labels.
   const menuNumbering = () => labels.run(() => {
+    // A puzzle not loaded yet has no rule to name.
+    if (!app.puzzle.currentPuzzle) return
     const picked = pick.run(() => loadPick(pickStore, currentPuzzleKey()))
     const range = pick.run(() => loadLabelledRange(pickStore, currentPuzzleKey()))
     return numberingOf(app.puzzle, app.puzzle.getMinMaxRC(), { picked, range, letters: savedSettings.letters })
