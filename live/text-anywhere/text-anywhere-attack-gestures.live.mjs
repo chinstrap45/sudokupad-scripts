@@ -7,7 +7,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { settle, stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { clickAt, finishNote, gridPoint, mouseDrag, typeText, undoDepth } from '../board.mjs'
+import { finishNote, gridPoint, mouseDrag, selectCell, typeText, undoDepth } from '../board.mjs'
 import { assertSliderDragEndsOnHotkey } from '../slider.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from '../all-scripts.mjs'
 import { middleOf } from '../input.mjs'
@@ -131,13 +131,11 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.deepEqual(await textAnywhere.texts(p), [], 'a reload shows no note')
   })
 
-  // A digit in r1c1, as a step of SudokuPad's own on the undo stack. A reload brings back SudokuPad's selection, and a click on the one selected cell deselects it, so the
-  // selection is cleared first.
+  // A digit in r1c1, as a step of SudokuPad's own on the undo stack. The cell is selected through the app, not clicked: a reload brings back SudokuPad's selection, and a click
+  // on the one selected cell deselects it. Case 12 then had no digit, but only when the case before it failed early and left r1c1 selected (#1592).
   const enterDigit = async () => {
     await p.click(textAnywhere.DIGIT_BUTTON)
-    await read(() => Framework.app.deselect())
-    await clickAt(p, [0.5, 0.5])
-    assert.equal(await read(() => Framework.app.puzzle.selectedCells.length), 1, 'the digit has a cell to go in')
+    await selectCell(p, 0, 0)
     await p.keyboard.press('5')
     await pickText()
   }

@@ -178,11 +178,15 @@ describe('Text Anywhere\'s moves are undo marks', { concurrency: false }, () => 
       const next = window.requestAnimationFrame.bind(window)
       window.requestAnimationFrame = (callback) => next(() => setTimeout(() => callback(window.performance.now()), 300))
     })
-    await p.evaluate(() => Framework.app.act({ type: 'undo' }))
-    await textAnywhere.forgetNotes(p)
-    await textAnywhere.frames(p)
-    assert.equal(await saved(), null)
-    await reload()
+    // The reload puts the frames back, whether or not the check passes.
+    try {
+      await p.evaluate(() => Framework.app.act({ type: 'undo' }))
+      await textAnywhere.forgetNotes(p)
+      await textAnywhere.frames(p)
+      assert.equal(await saved(), null)
+    } finally {
+      await reload()
+    }
   })
 
   it('leaves no page error', () => assert.deepEqual(errors, []))
