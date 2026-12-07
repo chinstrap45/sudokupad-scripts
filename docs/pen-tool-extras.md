@@ -38,7 +38,7 @@ Pen Tool Extras in SudokuPad's settings, or the settings button in the pen panel
 3. **Marks to cycle** (left, below): a line saying they are what clicks step through, then one table, rows Edge, Corner and Cell, columns X, circle, up and down arrow heads (Directions) and a filled dot.
 4. **Other** (right, below): White outlines (with Outline width under it) and Right click erase.
 
-The title row ends with two icon buttons, Copy settings (two overlapping squares) and Paste settings (a clipboard); their status message shows to their left. Under the grid, one row of buttons at the right, the same row in every script's dialog: Save (filled purple), Cancel, then Restore defaults, the last two plain. Every slider and box in it is a draft that takes effect on Save, and Cancel leaves what was in force. All five sliders start at the same x and are 96px long. On a screen too narrow for two columns, the sections stack in one column in the same order.
+The title row ends with two buttons, Copy (two overlapping squares) and Paste (a clipboard), each a picture with a word; their status message shows to their left. Under the grid, one row of buttons at the right, the same row in every script's dialog: Save (filled purple), Cancel, then Restore defaults, the last two plain. Every slider and box in it is a draft that takes effect on Save, and Cancel leaves what was in force. All five sliders start at the same x and are 96px long. On a screen too narrow for two columns, the sections stack in one column in the same order.
 
 ## Colors
 

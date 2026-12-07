@@ -15,9 +15,9 @@ for (const script of SETTINGS_SCRIPTS) {
     })
     after(async () => { await context?.close() })
 
-    it('has the two icons in the title row and no text button for either', async () => {
+    it('has the two buttons in the title row, each a picture with a word', async () => {
       const icons = await p.$$eval('.dialog [class$="title-row"] button[data-act]', (bs) => bs.map((b) => [b.dataset.act, b.textContent.trim()]))
-      assert.deepEqual(icons, [['copy-settings', ''], ['paste-settings', '']])
+      assert.deepEqual(icons, [['copy-settings', 'Copy'], ['paste-settings', 'Paste']])
       assert.equal(await actButton(p, 'copy-settings').count(), 1)
       assert.equal(await actButton(p, 'paste-settings').count(), 1)
     })

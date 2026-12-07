@@ -152,13 +152,13 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
-  it('the title row holds Copy settings and Paste settings icon buttons at its right end, level with the title, and the status message to their left', async () => {
+  it('the title row holds the Copy and Paste buttons (picture and word) at its right end, level with the title, and the status message to their left', async () => {
     await openSettledEditor(p)
     const copy = p.getByRole('button', { name: 'Copy settings' })
     const paste = p.getByRole('button', { name: 'Paste settings' })
     assert.equal(await copy.getAttribute('title'), 'Copy settings')
     assert.equal(await paste.getAttribute('title'), 'Paste settings')
-    assert.equal((await copy.textContent()).trim(), '')
+    assert.equal((await copy.textContent()).trim(), 'Copy')
     const title = await rect('.dialog .pen-tool-extras-title-row b')
     const buttons = [await copy.boundingBox(), await paste.boundingBox()]
     for (const button of buttons) near(button.y + button.height / 2, title.top + title.height / 2, 'level with the title')
@@ -219,9 +219,13 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     }
   })
 
-  it('the dialog title\'s version is faded to 0.6', async () => {
+  it('the version is at the right end of the footer row, after the help link to the script\'s own page', async () => {
     await openSettledEditor(p)
-    assert.equal(await p.locator('.dialog small.pen-tool-extras-version').evaluate((el) => window.getComputedStyle(el).opacity), '0.6')
+    const [help, version, row] = await Promise.all(['.dialog a', '.dialog small.pen-tool-extras-version', '.dialog .pen-tool-extras-bottom-row'].map((sel) => rect(sel)))
+    assert.equal(await p.locator('.dialog a').textContent(), 'Help: the Pen Tool Extras page')
+    assert.equal(await p.locator('.dialog a').getAttribute('href'), 'https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html')
+    assert.equal(help.right <= version.left, true, 'help link first')
+    assert.equal(row.right - version.right <= 1, true, `version ends the row: ${JSON.stringify([version, row])}`)
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
