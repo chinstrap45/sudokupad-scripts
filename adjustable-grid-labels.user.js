@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.45
+// @version      0.8.47
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.45'
+  const VERSION = '0.8.47'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -73,6 +73,32 @@
   const MIN_TARGET_PX = 24
   /* eslint-enable no-unused-vars */
   // </lib:plain>
+  // <lib:button-switch>
+  // Generated from lib/button-switch.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // The on/off switch at the top left of a bottom-row button, in the shape of SudokuPad's own settings toggle: filled with the knob right when on, outlined
+  // with the knob left when off. Drawn inside the button's `<div class="icon">` in the button's own `color`, and an on switch's knob is a hole the button's
+  // face shows through, so it follows a dark page by itself. `aria-hidden`: the button's own name says the state.
+  /** @param {boolean} on */
+  function buttonSwitchHtml (on) {
+    const picture = on
+      ? '<path fill="currentColor" fill-rule="evenodd" d="M5.5 0h9a5.5 5.5 0 0 1 0 11h-9a5.5 5.5 0 0 1 0-11ZM14.5 2a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z"/>'
+      : '<rect x=".75" y=".75" width="18.5" height="9.5" rx="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="3" fill="currentColor"/>'
+    return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0">` +
+      `<svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`
+  }
+
+  // Redraws the switch a button already holds. A grayed button (its feature off, lib/off-button.js) is given `on` false, whatever is saved.
+  /**
+   * @param {Element} button
+   * @param {boolean} on
+   */
+  function showButtonSwitch (button, on) {
+    const drawn = button.querySelector('[data-role="switch"]')
+    if (drawn) drawn.outerHTML = buttonSwitchHtml(on)
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:button-switch>
   // <lib:bottom-row>
   // Generated from lib/bottom-row.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -2799,6 +2825,7 @@
   const ICON_INK = '#fff'
   const ICON_INK_ON_DARK = '#2a2a2a'
   // The cells are fainter than the band so the band leads; the arrow box sits in the lower right.
+  // The switch starts off; showButtonState draws the real state as the button goes in.
   const iconHtml = () => {
     const band = '<path data-id="band" d="M11 8H53a3 3 0 0 1 3 3V23H23V53a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3Z"/>'
     const cells = [0, 1].map((r) => [0, 1].map((c) => `<rect data-id="cell" x="${26 + c * 15}" y="${26 + r * 15}" width="15" height="15"/>`).join('')).join('')
@@ -2807,6 +2834,7 @@
     return '<div class="icon" style="position:relative"><svg viewBox="0 0 64 64" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
       `<g fill="currentColor">${band}</g><g fill="none" stroke="currentColor" stroke-width="2" opacity=".55">${cells}</g>` +
       `<g style="fill:var(${ICON_INK_VAR},${ICON_INK});font:900 12px sans-serif" text-anchor="middle">${across}${down}</g></svg>` +
+      buttonSwitchHtml(false) +
       arrowBoxHtml(`${SCRIPT_NAME} menu`, 'Sides and row 1, column 1') + '</div>'
   }
 
@@ -3511,12 +3539,10 @@
     labels.run(() => { if (app.puzzle.currentPuzzle) draw() })
   }
 
-  const ON_CLASS = `${CLASS_PREFIX}on`
   const PRESSED_CLASS = `${CLASS_PREFIX}pressed`
   const BUTTON_STYLE_ID = `${CLASS_PREFIX}button-style`
   const BOTTOM_ROW_STYLE_ID = `${CLASS_PREFIX}row`
   const BUTTON_CSS = [
-    `${BUTTON}.${ON_CLASS} { background: color-mix(in srgb, ${SUDOKUPAD_PURPLE} 16%, transparent) !important; box-shadow: inset 0 0 0 2px ${SUDOKUPAD_PURPLE}; }`,
     `${BUTTON}.${PRESSED_CLASS} { ${PRESS_LAYER} !important; }`,
     arrowMenuCss(ARROW, MENU),
     `${MENU} { min-width: 240px; }`,
@@ -3549,7 +3575,7 @@
     const element = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))
     if (!element) return
     const offNote = buttonOffNote()
-    element.classList.toggle(ON_CLASS, offNote === null && Boolean(settings.show))
+    showButtonSwitch(element, offNote === null && Boolean(settings.show))
     if (offNote === null) element.setAttribute('aria-pressed', String(settings.show))
     else element.removeAttribute('aria-pressed')
     nameToolButton(element, buttonLabel(settings.show), offNote)

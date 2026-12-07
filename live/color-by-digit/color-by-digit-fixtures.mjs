@@ -151,14 +151,6 @@ export async function reloadSession (p, script, mode = 'after-start') {
   await p.locator(BUTTON).waitFor({ state: 'visible' })
 }
 
-/** @type {(p: Page) => Promise<string>} */
-export const wordOn = (p) => p.locator(`${BUTTON} [data-role="mode"]`).textContent()
-/** @type {(p: Page) => Promise<Record<'word' | 'chips' | 'arrow', { left: number, right: number, top: number, bottom: number }>>} */
-export const buttonBoxesOn = (p) => p.locator(BUTTON).evaluate((button) => {
-  const box = (selector) => { const r = button.querySelector(selector).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
-  return { word: box('[data-role="mode"]'), chips: box('svg[data-role="chips"]'), arrow: box('[data-role="menu"]') }
-})
-
 // A profile row's top-left corner in the dialog, clear of its drag handle.
 export const ROW_CORNER = { position: { x: 2, y: 2 } }
 

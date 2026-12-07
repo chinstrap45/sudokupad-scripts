@@ -928,6 +928,7 @@ test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of f
   assert.equal(new Set(cells.map(([, y]) => y)).size, 2, 'two rows of cells')
   assert.match(html, /<g fill="none" stroke="currentColor" stroke-width="2" opacity="\.55">(<rect data-id="cell"[^>]*\/>){4}<\/g>/, 'the cells are fainter than the band')
   assert.match(html, /<g style="fill:var\(--agl-icon-ink,#fff\)[^>]*>(<text[^>]*>\d<\/text>){4}<\/g>/, 'the numbers are white unless a dark page sets the ink')
+  assert.match(html, /data-role="switch"/, 'the switch showButtonState redraws')
   assert.match(html, /data-role="menu"/, 'the corner arrow stays')
 })
 

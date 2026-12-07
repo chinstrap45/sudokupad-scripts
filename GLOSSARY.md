@@ -6,6 +6,8 @@ Each entry is a definition. What a thing does (ranges, saved keys, Undo rules) i
 
 Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 
+- **button switch** — the small on/off switch at the top left of Color by Digit's and Adjustable Grid Labels' buttons, in the shape of
+  SudokuPad's own settings toggle.
 - **closing test** — the test a spec's last ticket once added to pin the whole spec's rules against the tree, retired in #1029;
   those rules now live in `test/repo-conventions.test.mjs`.
 - **color block** — the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Color by Digit: a pulldown (the **presets** or the cell color page) above a grid of **swatches**, three to a row.
@@ -104,7 +106,8 @@ Behavior: `docs/color-by-digit.md`.
   cell, else a second pick.
 - **group** — the digits that share one palette color in a profile. A digit is in at most one group.
 - **mode** — Color by Digit's saved setting: on or off, and the **Cell** and **Digit** ticks, at least one ticked, which say what it
-  colors while on. Its word, above the button's chips, is Cell, Digit or Both from the ticks while on, and Off while off. The button's
+  colors while on. Its word is Cell, Digit or Both from the ticks while on, and Off while off, as the button's tooltip says it; the
+  **button switch** shows on or off. The button's
   press turns it on or off; the settings dialog's On, Cell and Digit checkboxes set all three.
 - **preload** — one of the five ready-made **profiles**: Low/5/High, Odd/Even, Entropic, Modular and Each digit.
 - **profile** — a named list of **groups**. There are one to twenty profiles, of which exactly one is active, the cell profile. A

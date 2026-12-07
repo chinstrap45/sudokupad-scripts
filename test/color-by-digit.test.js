@@ -5,7 +5,6 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { loadLib } = require('./load-lib.js')
-const { SUDOKUPAD_PURPLE } = loadLib(['sudokupad'], ['SUDOKUPAD_PURPLE'])
 const { saveEnveloped, loadEnveloped } = loadLib(['plain', 'store'], ['saveEnveloped', 'loadEnveloped'])
 const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, throwingEvent } = require('./broken-sudokupad.js')
 const { fakeStore, quietly } = require('./fake-store.js')
@@ -979,7 +978,7 @@ test('installButton: adds an icon button titled "Color by Digit" in the bottom r
   assert.equal(spec.name, 'colorbydigit')
   assert.equal(spec.parent, '.controls-aux')
   assert.equal(spec.title, 'Color by Digit: Off')
-  assert.match(spec.content, /^<div class="icon"[^>]*>[\s\S]*<svg[\s\S]*<\/svg><span data-role="mode"[\s\S]*<\/span><span data-role="menu"[\s\S]*<\/span><\/div>$/)
+  assert.match(spec.content, /^<div class="icon"[^>]*>[\s\S]*<svg[\s\S]*<\/svg><span data-role="switch"[\s\S]*<\/span><span data-role="menu"[\s\S]*<\/span><\/div>$/)
   assert.equal(typeof spec.onClick, 'function')
 })
 
@@ -1929,35 +1928,16 @@ test('iconHtml centres the three blank cells of a profile with no groups', () =>
   assert.equal(count(svg, /data-role="blank-chip"/g), 3)
 })
 
-test('iconHtml draws the run of cells in the mode\'s look with the mode word, and keeps the menu arrow box', () => {
+test('iconHtml draws the run of cells in the mode\'s look with the switch and no state word, and keeps the menu arrow box', () => {
   const groups = [{ key: 'a', digits: ['3'] }, { key: 'b', digits: ['7'] }]
   for (const mode of ['cell', 'digit', 'both', 'off']) {
     const html = iconHtml(mode, chipsOf(groups, mode), colorFor)
     const run = /<svg data-role="chips"[\s\S]*?<\/svg>/.exec(html)[0]
     assert.deepEqual(runCells(run), runCells(renderChips(chipsOf(groups, mode), colorFor, { size: 1, style: mode })), mode)
-    const word = /<span data-role="mode" style="([^"]*)">([^<]*)<\/span>/.exec(html)
-    assert.equal(word[2], mode.toUpperCase())
-    assert.match(word[1], /pointer-events:none/)
-    assert.match(word[1], mode === 'off' ? /font:400 10px\// : /font:700 10px\//)
+    assert.match(html, new RegExp(`data-role="switch" data-on="${mode !== 'off'}"`), mode)
+    assert.doesNotMatch(html, />(CELL|DIGIT|BOTH|OFF)</, mode)
     assert.match(html, /aria-label="Color by Digit profiles"/)
-    if (mode !== 'off') assert.match(word[1], new RegExp(`color:${SUDOKUPAD_PURPLE}`))
-    // A translucent white rounded box behind every word, and no text-shadow, so it reads on Dark Page's dark button.
-    assert.match(word[1], /background:rgba\(255,255,255,\.9\)/)
-    assert.match(word[1], /border-radius:3px/)
-    assert.doesNotMatch(word[1], /text-shadow/)
     assert.match(html, /data-role="menu"[^>]*aria-haspopup="menu"[^>]*right:[^;"]*;bottom:/)
-  }
-})
-
-test('the OFF word reads at 4.5:1 or more on its translucent white box, over any button from white to black', () => {
-  const { contrastRatio, hexChannels } = require('./contrast.js')
-  const style = /<span data-role="mode" style="([^"]*)">OFF</.exec(iconHtml('off', [], colorFor))[1]
-  const ink = hexChannels(/(?:^|;)color:(#[0-9a-f]{6})/.exec(style)[1])
-  const alpha = Number(/background:rgba\(255,255,255,([\d.]+)\)/.exec(style)[1])
-  for (const button of [255, 238, 0]) {
-    const box = Array(3).fill(alpha * 255 + (1 - alpha) * button)
-    const ratio = contrastRatio(ink, box)
-    assert.equal(ratio >= 4.5, true, `over ${button}: ${ratio}`)
   }
 })
 
