@@ -2,7 +2,7 @@
 // The engine (`engine.mjs`) checks every rule after every action; `page-state.mjs` reads a snapshot's `page`. Not a check itself.
 //
 // A rule is `{ name, check({ now, before, action, earlier }) }`: `now` is the snapshot after the action, `before` the one before it and `action` the action's
-// kind (`actions.mjs`); `earlier` is the step before that, `{ action, before, strokeSinceReload, earlier }` with its own `earlier` (the step before it, without one of its own), or null for the first. It returns one readable line per violation; none means the rule holds. A snapshot's `page` is:
+// kind (`actions.mjs`); `earlier` is the step before that, `{ action, before, earlier }` with its own `earlier` (the step before it, without one of its own), or null for the first. It returns one readable line per violation; none means the rule holds. A snapshot's `page` is:
 //   undoDepth     how many steps SudokuPad's undo stack holds
 //   cells         SudokuPad's serialized state of every cell, in row order: '' for a cell that holds nothing
 //   penState      one `pen-<value> pencolor-<color>` per pen entry in the cells, as SudokuPad names the stroke it draws
@@ -77,18 +77,6 @@ const OPENING_CELL = /^\/\/\/[^/]+$/
 const viewDifferences = (was, now) => Object.keys(was).filter((field) => JSON.stringify(was[field]) !== JSON.stringify(now[field]))
   .map((field) => `${field} was ${JSON.stringify(was[field])} and is now ${JSON.stringify(now[field])}`)
 
-// A reload within about half a second of a pen stroke can bring every stroke back in color 1, and SudokuPad does it alone, without any script (#681,
-// docs/research/pen-reload-color.md). Such a page is read with the pen colors left out; a stroke of any other color after a reload still counts.
-const PEN_COLOR = / pencolor-(\S+)$/
-const resetToColorOne = (page) => page.penState.length > 0 && page.penState.concat(page.penDrawn).every((stroke) => PEN_COLOR.exec(stroke)?.[1] === '1')
-// A cell's serialized state holds its pen entries, colors included, after its fifth slash.
-const withoutPenColors = (page) => ({
-  ...page,
-  penState: page.penState.map((stroke) => stroke.replace(PEN_COLOR, '')),
-  penDrawn: page.penDrawn.map((stroke) => stroke.replace(PEN_COLOR, '')),
-  cells: page.cells.map((cell) => cell.split('/').slice(0, 5).join('/'))
-})
-
 // A cell's serialized state holds SudokuPad's selection flag (`hl`) in its fifth field. SudokuPad saves no progress for a selection, only for the next step that is not one,
 // so a reload can drop the cells selected, as it does for a selection made straight after a Restart (#943). The selection is left out of what a reload must keep.
 const CELL_SELECTED_FIELD = 4
@@ -101,9 +89,9 @@ const withoutCellSelection = (page) => ({
 // undone before the reload comes back by design: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes
 // (notes-survive-reload counts a note still open for typing), the cells selected, the undo stack depth and the letter pad, none of which a reload promises to keep. Read too: the settings the scripts save
 // (the selected pen, the pen line mode and the pen colors; the note color, background and colors), as the page shows them, since a deleted save shows only after a reload (#935).
-const reloadView = (page, ignorePenColors) => {
+const reloadView = (page) => {
   const { mode, groups, cells } = page.colorByDigit
-  const shown = withoutCellSelection(ignorePenColors ? withoutPenColors(page) : page)
+  const shown = withoutCellSelection(page)
   const base = { penState: sorted(shown.penState), penDrawn: sorted(shown.penDrawn), pageColor: page.pageColor, colorMode: mode, groups, digits: cells.map((cell) => cell.digit), penTool: page.penTool, penColors: page.penColors, noteLooks: page.noteLooks, noteColors: page.noteColors }
   return colorsCells(mode) ? base : { ...base, cells: shown.cells, colours: cells.map((cell) => cell.colours) }
 }
@@ -176,12 +164,10 @@ export const RULES = [
   },
   {
     name: 'reload-changes-nothing',
-    // All scripts: what the player sees after a reload is what they saw before it, as far as `reloadView` reads. The exception: `resetToColorOne`.
+    // All scripts: what the player sees after a reload is what they saw before it, as far as `reloadView` reads.
     check: ({ now, before, action, earlier }) => {
       if (action !== 'reload') return []
-      // Only when a stroke was drawn since the last reload (the engine's `strokeSinceReload`): the bug needs the reload soon after one, and a key press can come between.
-      const ignorePenColors = earlier?.strokeSinceReload === true && resetToColorOne(now.page)
-      const [was, is] = [reloadView(before.page, ignorePenColors), reloadView(now.page, ignorePenColors)]
+      const [was, is] = [reloadView(before.page), reloadView(now.page)]
       // A side with no panel to read is no comparison (`page-state.mjs` says when a panel is read).
       for (const part of ['penTool', 'noteLooks']) if (was[part] === null || is[part] === null) { delete was[part]; delete is[part] }
       return viewDifferences(was, is)
@@ -196,11 +182,8 @@ export const RULES = [
       if (action !== 'redo' || earlier?.action !== 'undo') return []
       const took = earlier.before.page.undoDepth - before.page.undoDepth
       if (!(took > 0 && now.page.undoDepth - before.page.undoDepth === took)) return []
-      // A reload that brought the strokes back in color 1 (above) makes the undo start from that page; the redo gives the saved colors back.
-      const reset = earlier.earlier?.action === 'reload' && resetToColorOne(earlier.before.page)
-      const [was, is] = reset ? [withoutPenColors(earlier.before.page), withoutPenColors(now.page)] : [earlier.before.page, now.page]
       const open = hasOpenNote(earlier.before.page)
-      return viewDifferences(comparable(was, open), comparable(is, open))
+      return viewDifferences(comparable(earlier.before.page, open), comparable(now.page, open))
     }
   },
   {

@@ -38,11 +38,6 @@ function assertRules (now, before, action, when, earlier, step) {
 // What a step reads as when a note was dragged off a button just before the next one: no rule that pairs two steps (a redo after an undo) pairs them.
 const DRAGGED_NOTE = 'drag a note off a button'
 
-// Whether a stroke was drawn or erased since the last reload, once `action` (a kind's `kind` and `stroke`) has run after `earlier`. The reload bug of #681 needs a reload soon after a stroke, and
-// the engine has no clock for actions, so any such action since the last reload counts; the settings, the page turn and the notes draw no stroke.
-/** @type {(action: { kind: string, stroke?: boolean }, earlier: { strokeSinceReload?: boolean } | null) => boolean | undefined} */
-export const strokeSinceReload = ({ kind, stroke }, earlier) => kind !== 'reload' && (earlier?.strokeSinceReload || stroke)
-
 /** @typedef {Error & { step?: number, errorLog?: string[] }} Failure a list's thrown check, with the step that found it */
 
 // Runs one generated list on a page of its own. A page is never reused between runs: Restart empties the replay but leaves the earlier digits
@@ -77,7 +72,7 @@ async function runList (openTarget, actions, landMs, settleMs, settledStep = -1)
         const now = await read(action, await target.snapshot(), waitMs)
         assertClean(now, `after "${action}"`, step)
         assertRules(now, before, action.cmd.kind, `after "${action}"`, earlier, step)
-        earlier = { action: action.cmd.kind, before, strokeSinceReload: strokeSinceReload(action.cmd, earlier), earlier: earlier && { action: earlier.action, before: earlier.before } }
+        earlier = { action: action.cmd.kind, before, earlier: earlier && { action: earlier.action, before: earlier.before } }
         before = now
       }
     })

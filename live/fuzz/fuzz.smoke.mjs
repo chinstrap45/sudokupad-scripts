@@ -181,6 +181,17 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     await fuzzScripted({ browser: browser(), puzzle, steps: [['place note', [0, at(0, 2)]], ['click cell', at(0, 3)], ['type digit', '1'], ['reload', null]] })
   })
 
+  it('pen lines keep their color across two reloads (#1557): the recorded failing list passes', async () => {
+    // Seed 176122599's shrink. The first reload came before SudokuPad had saved that the pen tool was on, so the first line replayed in color 1.
+    const puzzle = puzzleByName('cages 9x9')
+    const at = (row, col) => targetAt(puzzle, row, col)
+    await fuzzScripted({
+      browser: browser(),
+      puzzle,
+      steps: [['pen line', [at(0, 1), at(0, 1), 2]], ['reload', null], ['pen line', [at(0, 1), at(7, 8), 9]], ['note restyle', [[3, at(6, 6)], true, ['slider', 1, 3, 9]]], ['reload', null]]
+    })
+  })
+
   it('a reload of a solved puzzle meets SudokuPad\'s already-solved dialog, which a player presses away (#1212)', async () => {
     // Seed 1693052955's shrink: both free cells hold the solution, so the reload shows "You've already solved this puzzle" and no Start Puzzle button.
     const puzzle = puzzleByName('nearly solved 9x9')

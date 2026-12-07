@@ -4,8 +4,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import fc from 'fast-check'
 import { actionList, MAX_START_STEPS, scriptedList } from './actions.mjs'
 import { CONFIGS, WAITS } from './configs.mjs'
-import { ACTION_SETTLE_MS, runFuzz, runScript, strokeSinceReload } from './engine.mjs'
-import { fakeTargets, quietPage } from './fake-target.mjs'
+import { ACTION_SETTLE_MS, runFuzz, runScript } from './engine.mjs'
+import { fakeTargets } from './fake-target.mjs'
 import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 
 // The engine's own vocabulary: the few actions its tests need, with the facts `actions.mjs` asks of a kind, so a new real kind moves no seed here. The shapes are the real kinds'
@@ -13,18 +13,17 @@ import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 const PEN = 'pen-tool-extras.user.js'
 const cell = (puzzle) => fc.nat(puzzle.cells.length - 1)
 const KINDS = [
-  { kind: 'click cell', group: 'ordinary', scripts: [], start: true, stroke: false, weight: 6, arg: cell, label: (i, at) => `click ${at(i)}`, run: async (env, i) => env.page.mouse.click(...await env.cellPoint(i)) },
-  { kind: 'tab', group: 'ordinary', scripts: [], start: false, stroke: false, weight: 2, arg: () => fc.constant(null), label: () => 'press Tab', run: (env) => env.page.keyboard.press('Tab') },
-  { kind: 'undo', group: 'ordinary', scripts: [], start: false, stroke: false, weight: 3, arg: () => fc.constant(null), label: () => 'undo', run: (env) => env.undo() },
-  { kind: 'redo', group: 'ordinary', scripts: [], start: false, stroke: false, weight: 2, arg: () => fc.constant(null), label: () => 'redo', run: (env) => env.redo() },
-  { kind: 'blur and focus', group: 'page', scripts: [], start: false, stroke: false, weight: 2, arg: () => fc.constant(null), label: () => 'window blur and focus', run: (env) => env.blurFocus() },
-  { kind: 'reload', group: 'page', scripts: [], start: false, stroke: false, weight: 1, arg: () => fc.constant(null), label: () => 'reload the page', run: (env) => env.reload() },
+  { kind: 'click cell', group: 'ordinary', scripts: [], start: true, weight: 6, arg: cell, label: (i, at) => `click ${at(i)}`, run: async (env, i) => env.page.mouse.click(...await env.cellPoint(i)) },
+  { kind: 'tab', group: 'ordinary', scripts: [], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'press Tab', run: (env) => env.page.keyboard.press('Tab') },
+  { kind: 'undo', group: 'ordinary', scripts: [], start: false, weight: 3, arg: () => fc.constant(null), label: () => 'undo', run: (env) => env.undo() },
+  { kind: 'redo', group: 'ordinary', scripts: [], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'redo', run: (env) => env.redo() },
+  { kind: 'blur and focus', group: 'page', scripts: [], start: false, weight: 2, arg: () => fc.constant(null), label: () => 'window blur and focus', run: (env) => env.blurFocus() },
+  { kind: 'reload', group: 'page', scripts: [], start: false, weight: 1, arg: () => fc.constant(null), label: () => 'reload the page', run: (env) => env.reload() },
   {
     kind: 'pen drag, Escape',
     group: 'interruption',
     scripts: [PEN],
     start: false,
-    stroke: true,
     weight: 2,
     arg: (puzzle) => fc.tuple(cell(puzzle), cell(puzzle)),
     label: ([a, b], at) => `pen drag ${at(a)} -> ${at(b)} then Escape then release`,
@@ -52,49 +51,6 @@ const WAIT_BLAME_SEED = 2
 const STRAY_STEP_SEED = 2
 // The engine's fixed wait after an action, and a landing wait of 1 ms: the fake waits for nothing, and its planted error lands on the first wait of more than 0 ms.
 const FIXED_WAIT = { landMs: 1, settleMs: ACTION_SETTLE_MS }
-
-const kindOf = (kind) => KINDS.find((k) => k.kind === kind)
-
-describe('strokeSinceReload (#743)', () => {
-  it('carries a stroke across key presses and any other action up to the reload, which clears it', () => {
-    const afterStroke = { strokeSinceReload: strokeSinceReload(kindOf('pen drag, Escape'), null) }
-    assert.equal(afterStroke.strokeSinceReload, true)
-    const afterKey = { strokeSinceReload: strokeSinceReload(kindOf('tab'), afterStroke) }
-    assert.equal(afterKey.strokeSinceReload, true)
-    assert.equal(strokeSinceReload(kindOf('reload'), afterKey), false)
-    assert.equal(strokeSinceReload(kindOf('tab'), { strokeSinceReload: false }), false)
-  })
-  it('counts an action that declares a stroke, and none that does not', () => {
-    assert.equal(strokeSinceReload({ kind: 'drawing', stroke: true }, null), true)
-    assert.equal(strokeSinceReload({ kind: 'settings', stroke: false }, null), false)
-  })
-})
-
-describe('the stroke fact reaches the rules (#681)', () => {
-  // A page whose strokes come back in color 1 after a reload; the rule forgives that only when the engine says a stroke was drawn since the last reload.
-  const strokePage = () => {
-    let strokes = []
-    const openTarget = async (puzzle) => {
-      const target = await fakeTargets().openTarget(puzzle)
-      target.snapshot = async () => ({ errors: [], notices: [], page: quietPage({ penState: strokes, penDrawn: strokes }) })
-      target.env.draw = async () => { strokes = ['pen-1 pencolor-3'] }
-      target.env.reload = async () => { strokes = ['pen-1 pencolor-1'] }
-      return target
-    }
-    return openTarget
-  }
-  const step = (cmd, run) => ({ cmd, check: () => true, run: (model, { env }) => run(env), toString: () => cmd.kind })
-  const draw = step({ kind: 'draw', stroke: true }, (env) => env.draw())
-  const key = step({ kind: 'key', stroke: false }, () => {})
-  const reload = step({ kind: 'reload', stroke: false }, (env) => env.reload())
-
-  it('a reload after a stroke, with a key between, may bring the strokes back in color 1', async () => {
-    await runScript({ openTarget: strokePage(), puzzle: PUZZLES[0], actions: [draw, key, reload] })
-  })
-  it('a reload with no stroke before it may not', async () => {
-    await assert.rejects(runScript({ openTarget: strokePage(), puzzle: PUZZLES[0], actions: [key, reload] }), /reload-changes-nothing/)
-  })
-})
 
 describe('the buttons a note covers', () => {
   it('are cleared before every action, three kinds of it checked (#880)', async () => {
@@ -442,7 +398,7 @@ describe('the fuzz engine on a fake page', () => {
 
   describe('a reload after the settings actions (#936)', () => {
     // A vocabulary with a settings kind of the real name and a reload; the reloads the fake page logs are the run's.
-    const SETTINGS = { kind: 'color mode', group: 'ordinary', scripts: [], start: true, stroke: false, weight: 6, arg: () => fc.constant(null), label: () => 'press the Color by Digit button', run: (env) => env.clickColorMode() }
+    const SETTINGS = { kind: 'color mode', group: 'ordinary', scripts: [], start: true, weight: 6, arg: () => fc.constant(null), label: () => 'press the Color by Digit button', run: (env) => env.clickColorMode() }
     const RELOADS = [SETTINGS, KINDS.find((k) => k.kind === 'reload'), KINDS.find((k) => k.kind === 'tab')]
     const reloadsOf = async (options) => {
       const { openTarget, targets } = fakeTargets()

@@ -687,23 +687,14 @@ describe('focusing the actions on a script (#724)', () => {
   }
   const share = (seen, kinds) => kinds.reduce((sum, k) => sum + seen[k], 0) / Object.values(seen).reduce((a, b) => a + b, 0)
 
-  it('every real kind declares its facts: its scripts (real ones), whether it draws a stroke and whether a list may start with it', () => {
+  it('every real kind declares its facts: its scripts (real ones) and whether a list may start with it', () => {
     const files = new Set(scriptFiles())
     assert.ok(KINDS.length > 0)
     for (const k of KINDS) {
       assert.ok(Array.isArray(k.scripts), `${k.kind}: scripts is no array`)
       for (const f of k.scripts) assert.ok(files.has(f), `${k.kind}: ${f} is no script`)
       assert.equal(typeof k.start, 'boolean', `${k.kind}: start`)
-      assert.equal(typeof k.stroke, 'boolean', `${k.kind}: stroke`)
     }
-  })
-
-  it('a kind that draws a stroke is one of the pen\'s, and a command carries the fact the engine reads', () => {
-    const strokes = KINDS.filter((k) => k.stroke).map((k) => k.kind)
-    assert.deepEqual(strokes, ['pen line', 'pen erase', 'pen line mode', 'pen mark', 'arrow line', 'pen drag, Escape', 'pen drag, tool key', 'pen drag, undo', 'pen drag, resize', 'pen drag, second button', 'pen drag, blur', 'pen drag, leave window'])
-    const commands = actionsOf(sample(5, 20))
-    assert.ok(commands.length > 0)
-    for (const c of commands) assert.equal(c.stroke, strokes.includes(c.kind), c.kind)
   })
 
   it('names every script a kind exercises, and every script has a kind', () => {
