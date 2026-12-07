@@ -92,11 +92,12 @@ test('the helpers for a broken SudokuPad sit in the unit tests\' folder, not a s
 })
 
 // The repo lives at chinstrap45 (#1055). Pages answers 404 at the caneff host, and a caneff raw address works only while no
-// repo is made there. The frozen handover and the dated research notes keep it; each other line that may is named.
+// repo is made there: copies installed before the move still check it, so no repo of that owner and name may ever be made again.
+// The dated research notes keep it; each other line that may is named.
 test('no tracked text names the caneff repo or Pages host, but the lines that must', () => {
   const tracked = execFileSync('git', ['ls-files'], { cwd: fileURLToPath(ROOT), encoding: 'utf8' }).split('\n')
-    .filter((file) => /\.(?:m?js|md|html|json|ya?ml|txt|css|toml)$/.test(file) && !['draw-tool.user.js', 'test/repo-conventions.test.mjs'].includes(file) && !file.startsWith('docs/research/'))
-  const kept = /^\/\/ @namespace {4}https:\/\/github\.com\/caneff\/sudokupad-scripts$|^const (?:CANEFF_RAW|LAST_OLD_COPY) = |'namespace'\), 'https:\/\/github\.com\/caneff\/sudokupad-scripts'\)$/
+    .filter((file) => /\.(?:m?js|md|html|json|ya?ml|txt|css|toml)$/.test(file) && file !== 'test/repo-conventions.test.mjs' && !file.startsWith('docs/research/'))
+  const kept = /^\/\/ @namespace {4}https:\/\/github\.com\/caneff\/sudokupad-scripts$|'namespace'\), 'https:\/\/github\.com\/caneff\/sudokupad-scripts'\)$/
   const named = hits(tracked, /caneff\\?\/sudokupad-scripts|caneff\\?\.github\\?\.io/).filter((at) => {
     const [file, line] = at.split(':')
     return !kept.test(read(file).split('\n')[line - 1].trim())

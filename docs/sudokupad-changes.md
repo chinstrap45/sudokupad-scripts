@@ -14,7 +14,7 @@ they are filled. The kinds:
 A change the test cannot see is not listed: a write through another name for the same object (`const p = app.puzzle; p.x = 1`) or by
 `obj['x'] = ...`, and a call to a SudokuPad method that changes its state (`undoStack.pop()`, `replayStack.unshift()`). A `.wrap(` or
 `withOwnProperty(` call whose member is not a quoted name makes the test throw. `types/sudokupad.d.ts` lists the members the scripts
-only read. `draw-tool.user.js` is frozen and left out.
+only read.
 
 Each row is a candidate for reading SudokuPad's own state instead of replacing it.
 

@@ -205,7 +205,6 @@ Behavior: `docs/text-anywhere.md`.
 - **font setting** — the settings dialog's Font pulldown, Proportional or Fixed width, for every note.
 - **frame** — the settings dialog's Box border row: a thin gray ring round every note's box, or none.
 - **halo** — the outline in the page background's color round each letter of a note, so a note reads over what is under it.
-- **handover** — see **Text Anywhere**.
 - **header** (a note's) — a line of a note that starts with `# `, `## ` or `### `, drawn bold and larger. **Subtext** starts with
   `-# ` and is drawn smaller and faded.
 - **Hide all notes** — the eye button that hides every note until it is pressed again.
@@ -227,8 +226,7 @@ Behavior: `docs/text-anywhere.md`.
 - **text** (a note) — a short string typed onto the **notes**, in a **note color**, pinned to the board's cells or beside them, in board units.
   The **text box** is the note open for typing.
 - **Text Anywhere** — the script `text-anywhere.user.js`, and the tool it adds, named **Text** on its button.
-  Called Draw Tool before 0.17.0, when it also drew lines and shapes, and Text Annotation until 0.27.0; its old install address
-  `draw-tool.user.js` stays as its **handover**, frozen at 0.45.1.
+  Called Draw Tool before 0.17.0, when it also drew lines and shapes, and Text Annotation until 0.27.0.
 - **text box** — see **text** (a note).
 - **undo mark** — the invisible pen stroke (pen value `ß` on r1c1, in a group of its own) Text Anywhere sends through `app.act` when a note
   change finishes, so SudokuPad's Undo and Redo step the note change in order with the digits. The notes shown are the **starting set**

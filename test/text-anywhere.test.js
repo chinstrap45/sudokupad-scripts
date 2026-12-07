@@ -4,14 +4,13 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { compareVersions, headerField, headerVersion } = require('../userscript-header.js')
 const { quietly, fakeStore, quotaError } = require('./fake-store.js')
 const { loadLib } = require('./load-lib.js')
 const { parseColor, contrastRatio, toOklab } = loadLib(['color-math', 'oklab'], ['parseColor', 'contrastRatio', 'toOklab'])
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
-const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, saveChangesTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, NOTICE_KEY, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../text-anywhere.user.js')
+const { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, lackingInternals, FEATURES, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, touchIndex, readIndex, saveNotesTo, saveChangesTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, noteOpacityPercent, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, resizedNote, autoSized, CORNERS, reachablePoint, noteScreenBox, DRAWN_SIZE, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, copiedPenColors, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, copiedSettings, pastedSettings, READERS, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, MIN_OPACITY, MAX_OPACITY, readOpacity, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, BOX_KEY, FRAME_KEY, BOX_PRESETS, DEFAULT_BOX_COLOR, readBoxColor, boxChoice, boxFill, readFrame, frameShadow, renderSamplePicks, FRAME_COLOR, BOX_YELLOW, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, COLOR_KEY, BACKGROUND_KEY, copyOldKeys, withNewKeys, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, diffItems, unapplyChange } = require('../text-anywhere.user.js')
 const readPaste = (text) => pastedSettings(text, READERS, withNewKeys)
 /** @typedef {Parameters<typeof steppedNote>[0]} TextNote */
 
@@ -455,18 +454,6 @@ test('copyOldKeys: a notes copy the browser refuses leaves the new index unsaved
   assert.deepEqual(loadNotes(fakeStore(saved), 'big').notes, big)
 })
 
-test('copyOldKeys: the notice bar\'s dismissal saved under the old script id, draw-tool, is copied when the new one is missing, and kept', () => {
-  const dismissal = { version: '0.616.0', features: ['tool'] }
-  assert.equal(NOTICE_KEY, 'text-anywhere-notice')
-  const saved = { 'draw-tool-notice': dismissal }
-  copyOldKeys(fakeStore(saved))
-  assert.deepEqual(saved, { 'draw-tool-notice': dismissal, [NOTICE_KEY]: dismissal })
-  const newer = { version: '0.617.0', features: [] }
-  const both = { 'draw-tool-notice': dismissal, [NOTICE_KEY]: newer }
-  copyOldKeys(fakeStore(both))
-  assert.deepEqual(both, { 'draw-tool-notice': dismissal, [NOTICE_KEY]: newer }, 'a saved new dismissal is never written over')
-})
-
 test('copyOldKeys: an unreadable old value is copied as it was saved, and the new key\'s load keeps it aside as lib/store.js does', () => {
   const later = { v: 99, data: [sum] }
   const old = withOldKeys({ [INDEX_KEY]: ['p1'], [NOTES_PREFIX + 'p1']: later, [COLORS_KEY]: 'not colors' })
@@ -570,7 +557,7 @@ test('an install has saved data once any note, color choice or look is saved, un
     // SudokuPad's Restart saves an empty list on an install that has never had a note.
     assert.equal(hasSavedData(fakeStore({ [key]: [] })), false, `${key}, empty`)
   }
-  assert.equal(hasSavedData(fakeStore({ [NOTICE_KEY]: 'x' })), false, 'a dismissed notice is no note, color or look')
+  assert.equal(hasSavedData(fakeStore({ 'text-anywhere-notice': 'x' })), false, 'a dismissed notice is no note, color or look')
 })
 
 test('a saved width reads back for any slider value, and a missing or bad one reads as the default width', () => {
@@ -622,35 +609,6 @@ test('closedText drops trailing spaces and tabs from each line, and a note of on
   assert.equal(closedText('\n\nhi  \n\n'), 'hi')
   assert.equal(closedText('a \r\n b'), 'a\n b', 'a line break typed as CRLF')
   assert.equal(closedText('a\n\n  \nb'), 'a\n\n\nb', 'blank lines inside stay')
-})
-
-// draw-tool.user.js, Text Anywhere's old install address, stays frozen as its handover (#711): a copy installed from it updates to this file,
-// whose @updateURL and @downloadURL send every later update to text-anywhere.user.js. `npm run test:tampermonkey` follows the move in a real Tampermonkey.
-const OLD_ADDRESS = 'draw-tool.user.js'
-const NEW_ADDRESS = 'text-anywhere.user.js'
-// The last @version main served from the old address, before the move.
-const LAST_OLD_VERSION = '0.44.14'
-const HANDOVER_VERSION = '0.45.1'
-// The SHA-256 of draw-tool.user.js as 0.45.1 shipped it (commit 2341bc3). Text Anywhere's later changes never reach it: nobody installs from it (#800).
-const HANDOVER_SHA256 = '872fd65050ec26595d4eb923dd6e576cfdfab77dbbfc162fec281a00f0829171'
-const newerThan = (a, b) => compareVersions(a, b) > 0
-
-test('draw-tool.user.js is the frozen handover: it sends updates to text-anywhere.user.js under the same @name and @namespace', () => {
-  const { RAW } = require('../tag-pictures.js')
-  const { HANDOVERS, CANEFF_RAW } = require('../script-registry.js')
-  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
-  const handover = read(OLD_ADDRESS)
-  const script = read(NEW_ADDRESS)
-  assert.deepEqual(HANDOVERS, { [OLD_ADDRESS]: NEW_ADDRESS })
-  // The handover is frozen, so it still names the caneff address; Text Anywhere names the live one.
-  for (const [source, raw] of [[handover, CANEFF_RAW], [script, RAW]]) {
-    for (const field of ['updateURL', 'downloadURL']) assert.equal(headerField(source, field), raw + NEW_ADDRESS, field)
-  }
-  for (const field of ['name', 'namespace']) assert.equal(headerField(handover, field), headerField(script, field), field)
-  assert.equal(headerVersion(handover), HANDOVER_VERSION, 'the handover is frozen at one version')
-  assert.equal(require('node:crypto').createHash('sha256').update(handover).digest('hex'), HANDOVER_SHA256, 'draw-tool.user.js is byte for byte its 0.45.1 content: never mirror Text Anywhere into it')
-  assert.ok(newerThan(HANDOVER_VERSION, LAST_OLD_VERSION), 'a copy from the old address updates to the handover')
-  assert.ok(newerThan(headerVersion(script), HANDOVER_VERSION), 'the handover updates to text-anywhere.user.js')
 })
 
 // SudokuPad's first cell color page: keys 0 to 9, 0 empty.
@@ -2021,19 +1979,17 @@ test('noteChanged: a new note changes with any text, and not with none', () => {
   assert.equal(noteChanged({ ...fresh, color: 5 }, '', null), false, 'an empty new note is not saved however it looks')
 })
 
-// "Draw tool", Text Anywhere's old name, stays only where a rename would lose data or installs: the old stored keys and notice bar dismissal a start
-// copies from, the old install address that hands over, and the old site page that redirects. docs/research's notes record history. "drawing", the old
-// name of its notes, is retired in Text Anywhere's own files only: the other scripts draw.
+// "Draw tool", Text Anywhere's old name, stays only where a rename would lose data: the old stored keys a start copies from. docs/research's notes
+// and the two ADRs about the old install address record history. "drawing", the old name of its notes, is retired in Text Anywhere's own files only:
+// the other scripts draw.
+const OLD_ADDRESS_RECORDS = ['docs/research/site/site-text-anywhere-fit-screenshot.mjs', 'docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md', 'docs/adr/0011-the-old-install-address-is-removed.md']
 const RETIRED_NAME = /draw.?tool/i
 const RETIRED_IN_TEXT_ANYWHERE = /draw.?tool|drawing/i
-const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|draw-tool\.user\.js|live\/text-anywhere\/|docs\/research\/text-anywhere\/)/.test(file)
+const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|live\/text-anywhere\/|docs\/research\/text-anywhere\/)/.test(file)
 const KEPT_NAMES = [
   /DrawTool_\w*/g,
   // The old notes prefix, after DrawTool_.
   /OLD_KEY_PREFIX \+ 'drawing_'/g,
-  /draw-tool-notice/g,
-  /draw-tool\.user\.js/g,
-  /draw-tool\.html/g,
   // SudokuPad's own markup tool flag.
   /isDrawingMode/g,
   // The glossary says what the script was called, so a reader of the old DrawTool_ keys finds why they say DrawTool.
@@ -2042,12 +1998,12 @@ const KEPT_NAMES = [
 const BINARY = /\.(png|jpe?g|gif|webp|ico|har)$/
 const isResearchNote = (file) => file.startsWith('docs/research/') && !/\.m?js$/.test(file)
 
-test('nothing but the old stored keys, the old install address and site page, and docs/research\'s notes still says draw tool, and no Text Anywhere file says drawing', () => {
+test('nothing but the old stored keys, docs/research\'s notes and the two ADRs about the old install address still says draw tool, and no Text Anywhere file says drawing', () => {
   const root = path.join(__dirname, '..')
   // This file and the old-keys test name the old names to check them.
   const checkers = [path.relative(root, __filename), 'test/text-anywhere-old-keys.test.js']
   const files = require('node:child_process').execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n')
-    .filter((file) => file && !checkers.includes(file) && file !== 'package-lock.json' && !BINARY.test(file) && !isResearchNote(file) && fs.existsSync(path.join(root, file)))
+    .filter((file) => file && !checkers.includes(file) && file !== 'package-lock.json' && !BINARY.test(file) && !isResearchNote(file) && !OLD_ADDRESS_RECORDS.includes(file) && fs.existsSync(path.join(root, file)))
   assert.ok(files.filter(isTextAnywhereFile).length > 10, 'Text Anywhere\'s own files are read')
   const found = files.flatMap((file) => {
     const retired = isTextAnywhereFile(file) ? RETIRED_IN_TEXT_ANYWHERE : RETIRED_NAME

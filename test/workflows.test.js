@@ -214,7 +214,6 @@ describe('fuzz-pr.yml (#724)', () => {
 
   it('runs on a change to a script, lib/, the fuzz harness or the lockfile (a new Playwright is a new Chromium)', () => {
     for (const file of [...scriptFiles(), 'lib/sudokupad.js', 'live/fuzz/fuzz.mjs', 'package-lock.json']) assert.ok(covered(file), file)
-    assert.ok(!covered('draw-tool.user.js'), 'the frozen handover is not fuzzed')
   })
 
   it('runs on a change to the shared-code copier and to the script registry', () => {
@@ -227,7 +226,7 @@ describe('fuzz-pr.yml (#724)', () => {
     try {
       fs.writeFileSync(path.join(dir, 'git'), '#!/bin/sh\nprintf "%s\\n" $CHANGED\n', { mode: 0o755 })
       fs.writeFileSync(path.join(dir, 'npm'), '#!/bin/sh\necho "npm $*"\n', { mode: 0o755 })
-      const changed = ['dark-page.user.js', 'draw-tool.user.js', 'logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'deleted.user.js', 'ui-tweaks.user.js']
+      const changed = ['dark-page.user.js', 'logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'deleted.user.js', 'ui-tweaks.user.js']
       const r = spawnSync('bash', ['-e', '-c', script], { cwd: ROOT, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHANGED: changed.join(' '), BASE_REF: 'main', RUNNER_TEMP: dir }, encoding: 'utf8' })
       assert.equal(r.status, 0, r.stderr)
       assert.match(r.stdout, /^npm run test:fuzz -- --minutes 5 --shrink-minutes 3 --focus dark-page --focus ui-tweaks$/m)

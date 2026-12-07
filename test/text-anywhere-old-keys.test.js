@@ -12,7 +12,6 @@ const SCRIPT = 'text-anywhere.user.js'
 
 const NOTE = ta.textNote([100, 50], '15', 3, 20)
 const COLORS = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, '#112233']))
-const DISMISSAL = { version: '0.616.0', features: ['tool'] }
 // What 0.44.14 copied with Copy settings, and the rest of what it saved for a board: its keys as that version named them, not mapped from the new ones.
 const OLD_COPIED = { DrawTool_colors: COLORS, DrawTool_width: 3.5, DrawTool_opacity: 55, DrawTool_outline: 'thin', DrawTool_box: 'tint', DrawTool_frame: true, DrawTool_font: 'fixed' }
 const OLD_BOARD = {
@@ -21,20 +20,18 @@ const OLD_BOARD = {
   DrawTool_background: true,
   DrawTool_index: ['p1', 'p2'],
   DrawTool_drawing_p1: { v: 0, data: [NOTE] },
-  DrawTool_restarted_p2: [NOTE],
-  'draw-tool-notice': DISMISSAL
+  DrawTool_restarted_p2: [NOTE]
 }
 const NEW_LOOKS = { width: 3.5, opacity: 55, sizeShown: true, opacityShown: true, outline: 'thin', boxColor: 'tint', frame: true, noteFont: 'fixed' }
 
 test('the tool, the guard id and every saved key are Text Anywhere\'s', () => {
   const id = guardId(readFileSync(join(__dirname, '..', SCRIPT), 'utf8'))
   assert.equal(id, 'text-anywhere')
-  assert.equal(ta.NOTICE_KEY, `${id}-notice`, 'the dismissal the start copies is the one the guard reads')
   assert.equal(ta.TOOL_NAME, 'textanywhere')
   for (const key of [ta.COLOR_KEY, ta.BACKGROUND_KEY, ta.COLORS_KEY, ...ta.tableKeys(ta.LOOKS), ta.INDEX_KEY, ta.NOTES_PREFIX, ta.RESTARTED_PREFIX]) assert.match(key, /^TextAnywhere_/)
 })
 
-test('a board saved by 0.44.14 starts with its notes, settings and dismissal under the new keys, and the old keys stay', () => {
+test('a board saved by 0.44.14 starts with its notes and settings under the new keys, and the old keys stay', () => {
   const saved = structuredClone(OLD_BOARD)
   const store = fakeStore(saved)
   ta.copyOldKeys(store)
@@ -45,7 +42,6 @@ test('a board saved by 0.44.14 starts with its notes, settings and dismissal und
   assert.equal(ta.readColor(store.getData(ta.COLOR_KEY)), 4)
   assert.equal(ta.readBackground(store.getData(ta.BACKGROUND_KEY)), true)
   assert.deepEqual(ta.readNoteColorSet(store.getData(ta.COLORS_KEY)).colors, COLORS)
-  assert.deepEqual(store.getData(ta.NOTICE_KEY), DISMISSAL)
   for (const [key, value] of Object.entries(OLD_BOARD)) assert.deepEqual(saved[key], value, `${key} stays`)
 
   // A puzzle cleared after the start is not brought back from its old notes at the next one.

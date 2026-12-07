@@ -23,14 +23,15 @@ test('SITE_ADDRESS matches a link to the site by its full address', () => {
 const HOME = 'index.html'
 const DETAILS = 'pen-tool-extras.html'
 const DRAW = 'text-anywhere.html'
-// The page's address before it was renamed, kept so links already shared still reach it.
-const REDIRECT = 'draw-tool.html'
 const CBD = 'color-by-digit.html'
 const LABELS = 'adjustable-grid-labels.html'
 const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
 const TROUBLE = 'troubleshooting.html'
-const PAGES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html') && f !== REDIRECT)
+const HTML_FILES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html'))
+// A page that only forwards. The one there is keeps the address Text Anywhere's page had before it was renamed, so links already shared still reach it.
+const REDIRECTS = HTML_FILES.filter(f => /<meta http-equiv="refresh"/.test(fs.readFileSync(path.join(SITE_DIR, f), 'utf8')))
+const PAGES = HTML_FILES.filter(f => !REDIRECTS.includes(f))
 // Comments are dropped first: a link inside one is not a link on the page.
 const read = name => fs.readFileSync(path.join(SITE_DIR, name), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
 
@@ -75,7 +76,6 @@ test('every picture the site loads is in a script folder of docs/research/ or in
   }
 })
 
-// A handover (draw-tool.user.js) is an old address kept so installed copies move on, and is never linked.
 // A dev script's entry is on this homepage too: build-site.js leaves it off the prod site.
 test('every script in the repo root has an install link on the homepage (Chris: no script is left off the site)', () => {
   const home = scriptLinks(read(HOME))
@@ -154,14 +154,16 @@ test('each details page is named for its h1: lower-case words joined by hyphens'
   }
 })
 
-test(`${REDIRECT} is the one redirect page: a meta refresh and a plain link to ${DRAW}`, () => {
-  const page = read(REDIRECT)
+test(`the one redirect page is a meta refresh and a plain link to ${DRAW}`, () => {
+  assert.equal(REDIRECTS.length, 1, `redirect pages: ${REDIRECTS.join(', ') || 'none'}`)
+  const [redirect] = REDIRECTS
+  const page = read(redirect)
   assert.match(page, new RegExp(`<meta http-equiv="refresh" content="0; url=${DRAW.replace('.', '\\.')}">`))
   assert.deepEqual(siteLinks(page), [DRAW, DRAW])
   assert.match(page, /<html lang="en">/)
   assert.match(page, new RegExp(`<link rel="canonical" href="${DRAW.replace('.', '\\.')}">`))
   assert.doesNotMatch(page, /<script\b/i)
-  for (const t of targets(page)) assert.doesNotMatch(t, SITE_ADDRESS, `site/${REDIRECT} links ${t} by its absolute address`)
+  for (const t of targets(page)) assert.doesNotMatch(t, SITE_ADDRESS, `site/${redirect} links ${t} by its absolute address`)
 })
 
 const DETAIL_PAGES = [
@@ -276,8 +278,7 @@ test('the theme fonts, Fredoka and Nunito, are served from site/ beside their OF
   }
 })
 
-test('every script but the frozen handover names ChinStrap as its @author', () => {
-  // scriptFiles() leaves out the handover, draw-tool.user.js, which stays frozen (#800).
+test('every SudokuPad script names ChinStrap as its @author', () => {
   for (const s of scriptFiles()) {
     assert.equal(headerField(fs.readFileSync(path.join(ROOT, s), 'utf8'), 'author'), 'ChinStrap', s)
   }
