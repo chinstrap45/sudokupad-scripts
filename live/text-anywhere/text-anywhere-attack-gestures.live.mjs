@@ -7,7 +7,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { settle, stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { clickAt, finishNote, gridPoint, mouseDrag, typeText, undoDepth } from '../board.mjs'
+import { finishNote, gridPoint, mouseDrag, selectCell, typeText, undoDepth } from '../board.mjs'
 import { assertSliderDragEndsOnHotkey } from '../slider.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from '../all-scripts.mjs'
 import { middleOf } from '../input.mjs'
@@ -130,12 +130,18 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.deepEqual(await textAnywhere.texts(p), [], 'a reload shows no note')
   })
 
-  // A digit entered, then undone by the button, leaves a step to redo; gives the depth the undo stack is left at.
-  const digitThenUndone = async () => {
+  // A digit in r1c1, as a step of SudokuPad's own on the undo stack. The cell is selected through the app, not clicked: a reload brings back SudokuPad's selection, and a click
+  // on the one selected cell deselects it. Case 12 then had no digit, but only when the case before it failed early and left r1c1 selected (#1592).
+  const enterDigit = async () => {
     await p.click(textAnywhere.DIGIT_BUTTON)
-    await clickAt(p, [0.5, 0.5])
+    await selectCell(p, 0, 0)
     await p.keyboard.press('5')
     await pickText()
+  }
+
+  // A digit entered, then undone by the button, leaves a step to redo; gives the depth the undo stack is left at.
+  const digitThenUndone = async () => {
+    await enterDigit()
     const withDigit = await undoDepth(p)
     await p.click('#control-undo')
     const floor = await undoDepth(p)
@@ -172,10 +178,7 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
 
   it('12: a move drag, Ctrl+Z mid-drag, then the mouse-up moves the note once and sends one undo mark', async () => {
     // A digit gives SudokuPad's undo a step to lose: an Undo that got through would take it off the stack (#1308).
-    await p.click(textAnywhere.DIGIT_BUTTON)
-    await clickAt(p, [0.5, 0.5])
-    await p.keyboard.press('5')
-    await pickText()
+    await enterDigit()
     const undoBefore = await undoDepth(p)
     assert.equal(undoBefore > 0, true, 'SudokuPad has a step to lose')
     const [before] = await savedTextNotes()

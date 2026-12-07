@@ -5,6 +5,7 @@ import { BUTTON, coloredCountOn, labelOn, menuTick, MENU, MODE_STORAGE_KEY, open
 import { settle } from '../settle.mjs'
 import { missingBefore, scriptSource, useBrowser } from '../session.mjs'
 import { buttonLook, pressMiddle } from '../off-button.mjs'
+import { SWITCH_OFF, SWITCH_ON, switchOn } from '../button-switch.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
 const SKIPS = [/^color-by-digit: cell coloring skipped /]
@@ -28,6 +29,10 @@ describe('Color by Digit\'s button with cell coloring off and only Cell ticked',
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), { title: NOTE, label: NOTE, disabled: 'true', grayed: true }), { title: NOTE, label: NOTE, disabled: 'true', grayed: true })
   })
 
+  it('shows its switch off, though coloring is saved on', async () => {
+    assert.deepEqual(await switchOn(p, BUTTON), SWITCH_OFF)
+  })
+
   it('a press changes nothing', async () => {
     const saved = await savedMode(p)
     await press(p)
@@ -41,6 +46,7 @@ describe('Color by Digit\'s button with cell coloring off and only Cell ticked',
     await tickMenuOn(p, 'digit', { cell: true, digit: true })
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), { title: 'Color by Digit: Both', label: 'Color by Digit: Both', disabled: null, grayed: false }),
       { title: 'Color by Digit: Both', label: 'Color by Digit: Both', disabled: null, grayed: false })
+    assert.deepEqual(await switchOn(p, BUTTON), SWITCH_ON, 'the switch is on again with the button')
     await p.keyboard.press('Escape')
     await p.locator(MENU).waitFor({ state: 'detached' })
     await press(p)

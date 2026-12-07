@@ -23,6 +23,8 @@ const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause so a run tak
 const CLOCK_SLACK_MS = 30 // a response takes a few ms to reach the page, which the gap is measured from on the script's side
 const HOLD_WRITE_MS = 3000
 const BUSY_TEXT = 'Busy, try later'
+const WAITING_TEXT = 'Waiting – the site is busy'
+const LONG_PAUSE_MS = 5000 // a pause long enough to look at the page and click in it
 const BOX_PX = 100 // stated again from the script's PREVIEW_PX, which the module-level assert on BOX_LINE pins
 const SQUARE = { width: 184, height: 184 }
 const WIDE = { width: 400, height: 100 } // shown 100 x 25
@@ -35,7 +37,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const PAUSE_LINE = 'const BUSY_PAUSE_MS = 30 * 1000'
 const TIMEOUT_LINE = 'const REQUEST_TIMEOUT_MS = 20 * 1000'
 const BOX_LINE = `const PREVIEW_PX = ${BOX_PX} `
-const SCRIPT = SOURCE.replace(PAUSE_LINE, `const BUSY_PAUSE_MS = ${BUSY_PAUSE_MS}`).replace(TIMEOUT_LINE, `const REQUEST_TIMEOUT_MS = ${TIMEOUT_MS}`)
+const scriptWithPause = (pause) => SOURCE.replace(PAUSE_LINE, `const BUSY_PAUSE_MS = ${pause}`).replace(TIMEOUT_LINE, `const REQUEST_TIMEOUT_MS = ${TIMEOUT_MS}`)
 assert.ok(SOURCE.includes(PAUSE_LINE) && SOURCE.includes(TIMEOUT_LINE), `${PAUSE_LINE} or ${TIMEOUT_LINE} is not in the script, so it is not shortened`)
 assert.ok(SOURCE.includes(BOX_LINE), `${BOX_LINE} is not in the script, so BOX_PX is not its box`)
 
@@ -47,6 +49,9 @@ const portalHtml = (links, rowHeight) => `<!doctype html><meta charset="utf-8"><
 const puzzleHtml = (id) => `<!doctype html><meta charset="utf-8"><body><img src="bild.php?data=synthetic-${id}"></body>`
 const svg = ({ width, height }) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#888"/></svg>`
 
+// Run in the page, straight after the script and so before any cache read returns, and again later.
+const rowHeights = () => [...document.querySelectorAll('body > div')].map((row) => row.getBoundingClientRect().height)
+
 // Every context a test opens, closed after it whether the test passed or not: an open Chromium keeps the process alive.
 const open = []
 
@@ -56,7 +61,7 @@ const open = []
 // `links` is how many puzzles the list holds and `rowHeight` their rows' fixed height, 0 for a row as tall as what is in it;
 // `picture` is the size of the picture every puzzle has in place of the 1x1 PNG; `noImagePages` are the ids whose puzzle page has none.
 // `holdWrite` is a cache key that the browser commits only HOLD_WRITE_MS after the script writes it, as a slow disk would.
-async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], watchBoxes = false } = {}) {
+async function session (profile, { busyPages = [], busyImages = [], hangPages = [], delay = 0, scrollTo = 0, holdWrite = '', links = LINK_COUNT, rowHeight = ROW_HEIGHT, picture = null, noImagePages = [], pause = BUSY_PAUSE_MS } = {}) {
   const context = await launchPersistent(profile, { headless: true, viewport: VIEWPORT })
   open.push(context)
   // `log` holds each puzzle page and image request in the order the site saw them, with its start and end on this process's clock.
@@ -104,24 +109,20 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     })()`
     await context.addInitScript({ content: holdScript })
   }
-  // Every height a displayed box has, after each change of the page and as each picture arrives, before the script answers it.
-  if (watchBoxes) {
-    await context.addInitScript({
-      content: `(() => {
-        window.boxHeightsSeen = []
-        const look = () => { for (const box of document.querySelectorAll('.puzzle-preview')) { if (box.offsetHeight) window.boxHeightsSeen.push(box.getBoundingClientRect().height) } }
-        new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true })
-        document.addEventListener('load', look, true)
-      })()`
-    })
-  }
-  await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { window.scrollTo(0, ${scrollTo}); ${SCRIPT} })` })
+  await context.addInitScript({
+    content: `document.addEventListener('DOMContentLoaded', () => { window.scrollTo(0, ${scrollTo}); ${scriptWithPause(pause)}
+;window.firstRowHeights = (${rowHeights})() })`
+  })
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(PORTAL, { waitUntil: 'domcontentloaded' })
   return { context, page, hits, errors }
 }
+
+// Clicks the Busy label of puzzle `id`.
+const retry = (page, id) => page.locator(`body > div:has(a[href$="id=${id}"]) .puzzle-preview`).getByRole('button', { name: BUSY_TEXT }).click()
+const times = (hits, id) => hits.filter((hit) => hit === id).length
 
 // The ids of the links the script puts first: those within the margin of the viewport, in page order.
 const nearIds = (page) => page.evaluate(({ margin, links }) => [...document.querySelectorAll(links)]
@@ -136,8 +137,7 @@ const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySe
   .map((box) => new URL(box.parentElement.querySelector('a').href).searchParams.get('id')), text)
 
 const boxSizes = (page) => page.$$eval('.puzzle-preview', (boxes) => boxes.map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height] }))
-const rowTops = (page) => page.$$eval('body > div', (rows) => rows.map((r) => r.getBoundingClientRect().top))
-const waitForBoxes = (page, count) => page.waitForFunction((n) => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.puzzle-preview')]).filter((b) => b.offsetHeight).length === n, count, { timeout: 5000 })
+const imageSizes = (page) => page.$$eval('.puzzle-preview img', (imgs) => imgs.map((i) => { const r = i.getBoundingClientRect(); return [r.width, r.height] }))
 
 // Runs `use`, a page function (or its source) given the script's image store, and answers its request's result once the transaction is done.
 const imageStore = (page, mode, use) => page.evaluate(({ mode, use }) => new Promise((resolve, reject) => {
@@ -162,9 +162,6 @@ const rewriteImages = (page, change) => imageStore(page, 'readwrite', `(store) =
   }
 }`)
 
-const storedSizes = async (page) => (await imageStore(page, 'readonly', (store) => store.getAll()))
-  .map((entry) => [entry.width, entry.height])
-
 // What `read` answers once `done` accepts it, or its last answer after 20 s, for the assert to show.
 async function settled (read, done) {
   const deadline = Date.now() + 20000
@@ -182,55 +179,28 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
   afterEach(async () => { await Promise.all(open.splice(0).map((context) => context.close())) })
   after(() => { rmSync(dir, { recursive: true, force: true }) })
 
-  it('no row moves once its picture loads: each box holds its space from the start', async () => {
-    const { page, errors } = await session(join(dir, 'reserve-profile'), { links: 3, rowHeight: 0, picture: SQUARE, delay: ANSWER_MS })
-    await waitForBoxes(page, 3)
-    assert.equal(await shown(page), 0)
-    assert.deepEqual(await boxSizes(page), Array(3).fill([BOX_PX, BOX_PX]))
-    const before = await rowTops(page)
-    await waitForShown(page, 3, 60000)
-    assert.deepEqual(await rowTops(page), before)
-    assert.deepEqual(errors, [])
-  })
+  for (const [shape, picture, shownAt] of /** @type {[string, { width: number, height: number }, number[]][]} */ ([['square', SQUARE, [100, 100]], ['wide', WIDE, [100, 25]], ['tall', TALL, [62.5, 100]]])) {
+    it(`rows with a ${shape} picture are as tall at first paint as once it loads, downloaded or cached`, async () => {
+      const profile = join(dir, `${shape}-profile`)
+      for (const visit of ['first', 'cached']) {
+        const { context, page, hits, errors } = await session(profile, { links: 3, rowHeight: 0, picture })
+        await waitForShown(page, 3, 60000)
+        const first = await page.evaluate(() => window.firstRowHeights)
+        assert.deepEqual(await page.evaluate(rowHeights), first, visit)
+        assert.deepEqual(await boxSizes(page), Array(3).fill([BOX_PX, BOX_PX]), visit)
+        assert.deepEqual(await imageSizes(page), Array(3).fill(shownAt), visit)
+        assert.equal(hits.images.length, visit === 'first' ? 3 : 0)
+        assert.deepEqual(errors, [])
+        await context.close()
+      }
+    })
+  }
 
   it('a box with no picture to show stays at its reserved size: no picture on the page, No preview and Busy, try later', async () => {
     const { page } = await session(join(dir, 'empty-profile'), { links: 3, rowHeight: 0, noImagePages: ['1'], busyPages: ['2'], hangPages: ['3'] })
     await waitForLabels(page, 'No preview', 2, 30000)
     await waitForLabels(page, BUSY_TEXT, 1, 5000)
     assert.deepEqual(await boxSizes(page), Array(3).fill([BOX_PX, BOX_PX]))
-  })
-
-  for (const [shape, picture, cachedHeight, firstHeight] of /** @type {[string, { width: number, height: number }, number, number][]} */ ([['wide', WIDE, 25, BOX_PX], ['tall', TALL, 160, 160]])) {
-    it(`a ${shape} picture is stored with its size, and its box has the picture's height when it comes from the cache`, async () => {
-      const profile = join(dir, `${shape}-profile`)
-      const first = await session(profile, { links: 3, rowHeight: 0, picture })
-      await waitForShown(first.page, 3, 60000)
-      assert.deepEqual(await boxSizes(first.page), Array(3).fill([BOX_PX, firstHeight]))
-      assert.deepEqual(await storedSizes(first.page), Array(3).fill([picture.width, picture.height]))
-      await first.context.close()
-
-      const second = await session(profile, { links: 3, rowHeight: 0, picture, watchBoxes: true })
-      await waitForShown(second.page, 3, 60000)
-      assert.deepEqual(await boxSizes(second.page), Array(3).fill([BOX_PX, cachedHeight]))
-      // From the moment each box is displayed it has that height, so no row moves up.
-      assert.deepEqual([...new Set(await second.page.evaluate(() => window.boxHeightsSeen))], [cachedHeight])
-      assert.deepEqual(second.hits.images, [])
-    })
-  }
-
-  it('a picture cached before sizes were stored gets its size stored, and its box has its height', async () => {
-    const profile = join(dir, 'unsized-profile')
-    const first = await session(profile, { links: 3, rowHeight: 0, picture: WIDE })
-    await waitForShown(first.page, 3, 60000)
-    await rewriteImages(first.page, ({ blob, used }) => ({ blob, used }))
-    await first.context.close()
-
-    const second = await session(profile, { links: 3, rowHeight: 0, picture: WIDE })
-    await waitForShown(second.page, 3, 60000)
-    assert.deepEqual(await boxSizes(second.page), Array(3).fill([BOX_PX, 25]))
-    const expected = Array(3).fill([WIDE.width, WIDE.height])
-    // The entry's rewrite is not awaited by the script.
-    assert.deepEqual(await settled(() => storedSizes(second.page), (sizes) => sizes.every(([width]) => width)), expected)
   })
 
   it('a cached picture that no longer opens leaves its box at the reserved size, saying No preview', async () => {
@@ -375,6 +345,69 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     await waitForLabels(page, BUSY_TEXT, LINK_COUNT + 1, 5000)
     await quiet(QUIET_MS) // nothing more is fetched in this time
     assert.deepEqual(hits.pages, ['1', '2', '3'])
+  })
+
+  it('during the pause after a Busy answer the rows not yet loaded say they are waiting, one added then too', async () => {
+    const { page, errors } = await session(join(dir, 'waiting-profile'), { links: 5, rowHeight: 0, busyPages: ['2'], pause: LONG_PAUSE_MS })
+    await waitForLabels(page, BUSY_TEXT, 1, 10000)
+    await waitForLabels(page, WAITING_TEXT, 3, 2000)
+    assert.deepEqual(await idsLabelled(page, WAITING_TEXT), ['3', '4', '5'])
+    await page.evaluate(() => {
+      const row = document.createElement('div')
+      row.innerHTML = '<a href="Raetsel/zeigen.php?id=6">Puzzle 6</a>'
+      document.body.append(row)
+    })
+    await waitForLabels(page, WAITING_TEXT, 4, 2000)
+    // The pause over, they are loading again.
+    await waitForLabels(page, WAITING_TEXT, 0, 10000)
+    await waitForShown(page, 5, 30000)
+    assert.deepEqual(errors, [])
+  })
+
+  for (const [what, busy] of /** @type {[string, 'busyPages' | 'busyImages'][]} */ ([['puzzle page', 'busyPages'], ['picture', 'busyImages']])) {
+    it(`a click on the label of a row whose ${what} answered Busy fetches that one again`, async () => {
+      const answers = ['2']
+      const { page, hits, errors } = await session(join(dir, `retry-${busy}-profile`), { links: 3, rowHeight: 0, [busy]: answers })
+      await waitForShown(page, 2, 30000)
+      await waitForLabels(page, BUSY_TEXT, 1, 5000)
+      const before = await page.evaluate(rowHeights)
+      answers.length = 0
+      await retry(page, '2')
+      await waitForShown(page, 3, 30000)
+      assert.equal(times(hits.pages, '2'), busy === 'busyPages' ? 2 : 1)
+      assert.equal(times(hits.images, '2'), busy === 'busyImages' ? 2 : 1)
+      assert.equal(hits.pages.length + hits.images.length, 7)
+      assert.deepEqual(await page.evaluate(rowHeights), before)
+      assert.deepEqual(errors, [])
+    })
+  }
+
+  it('a click during the pause is asked next, ahead of the links still waiting', async () => {
+    const answers = ['2']
+    const { page, hits } = await session(join(dir, 'ahead-profile'), { links: 8, rowHeight: 0, busyPages: answers, pause: LONG_PAUSE_MS })
+    await waitForLabels(page, BUSY_TEXT, 1, 10000)
+    answers.length = 0
+    await retry(page, '2')
+    await waitForShown(page, 8, 60000)
+    const busyAt = hits.log.findIndex((e) => e.kind === 'page' && e.id === '2')
+    assert.deepEqual(hits.log.slice(busyAt + 1, busyAt + 3).map((e) => `${e.kind} ${e.id}`), ['page 2', 'image 2'])
+  })
+
+  it('after the run stopped, a click fetches that row alone, and a Busy answer leaves it to be clicked again', async () => {
+    const answers = ['1', '2', '3', '5']
+    const { page, hits, errors } = await session(join(dir, 'stopped-retry-profile'), { links: 8, rowHeight: 0, busyPages: answers })
+    await waitForLabels(page, BUSY_TEXT, 8, 30000)
+    await retry(page, '5')
+    await waitForLabels(page, BUSY_TEXT, 7, 2000)
+    await waitForLabels(page, BUSY_TEXT, 8, 10000)
+    answers.length = 0
+    await retry(page, '5')
+    await retry(page, '7')
+    await waitForShown(page, 2, 30000)
+    await quiet(QUIET_MS) // nothing more is fetched in this time
+    assert.deepEqual([...hits.pages].sort(), ['1', '2', '3', '5', '5', '7'])
+    assert.deepEqual([...hits.images].sort(), ['5', '7'])
+    assert.deepEqual(errors, [])
   })
 
   it('requests go one at a time, each starting at least 200 ms after the one before ended', async () => {

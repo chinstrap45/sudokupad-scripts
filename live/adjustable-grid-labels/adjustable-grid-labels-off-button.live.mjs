@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, FILE, GROUP_ID, MENU, openMenu, savedKeys, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 import { buttonLook, pressMiddle } from '../off-button.mjs'
+import { SWITCH_OFF, switchOn } from '../button-switch.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 
@@ -25,8 +26,8 @@ describe('Adjustable Grid Labels\' button with the labels off', { concurrency: f
   it('is grayed, not shown as on, and says why in its tooltip and accessible name', async () => {
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
     assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), null)
-    // Show labels is saved on, so only the labels being off keeps the lit look away.
-    assert.equal(await p.locator(`${BUTTON}.adjustable-grid-labels-on`).count(), 0)
+    // Show labels is saved on, so only the labels being off keeps the switch off.
+    assert.deepEqual(await switchOn(p, BUTTON), SWITCH_OFF)
   })
 
   it('a press saves nothing and changes nothing', async () => {
@@ -35,7 +36,7 @@ describe('Adjustable Grid Labels\' button with the labels off', { concurrency: f
     assert.deepEqual(await buttonLook(p, BUTTON), OFF)
   })
 
-  it('its menu still opens with More settings, and Pick is off', async () => {
+  it('its menu still opens with Settings…, and Choose r1c1… is off', async () => {
     await openMenu(p)
     assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)
     await p.locator(`${MENU} [data-act="more"]`).click()
