@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.73
+// @version      0.27.74
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.73'
+  const VERSION = '0.27.74'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -1868,18 +1868,6 @@
     return text.trim() !== '' && !isTransparent(text)
   }
 
-  const OFF_WORD_GREY = '#625b70'
-
-  // A translucent white box behind the word, so it reads on Dark Page's dark button. On the normal page's #eee button it barely shows.
-  const WORD_BACKGROUND = 'rgba(255,255,255,.9)'
-
-  // No pointer events, so a press on the label is a press on the button.
-  function modeWordHtml (mode) {
-    const on = mode !== 'off'
-    return '<span data-role="mode" style="pointer-events:none;position:absolute;left:-6px;top:-3px;padding:1px 3px;border-radius:3px;background:' + WORD_BACKGROUND + ';' +
-      `font:${on ? 700 : 400} 10px/1 sans-serif;letter-spacing:.04em;white-space:nowrap;color:${on ? SUDOKUPAD_PURPLE : OFF_WORD_GREY}">${MODE_NAMES[mode].toUpperCase()}</span>`
-  }
-
   const UNREADABLE_FILL = '#ccc'
   // SudokuPad draws a cell color this strong on the board and on its own color buttons (tool-color.css, --cell-color-opacity).
   const CELL_COLOR_OPACITY = 0.6
@@ -1899,11 +1887,27 @@
    */
   const iconHtml = (mode, chips, colorOf) =>
     '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
-    iconRun(mode, chips, colorOf) + '</svg>' + modeWordHtml(mode) + arrowBoxHtml('Color by Digit profiles', 'Profiles') + '</div>'
+    iconRun(mode, chips, colorOf) + '</svg>' + buttonSwitchHtml(mode !== 'off') + arrowBoxHtml('Color by Digit profiles', 'Profiles') + '</div>'
 
   /** @param {string} mode */
   const buttonLabel = (mode) => `Color by Digit: ${MODE_NAMES[mode]}`
 
+  // <lib:button-switch>
+  // Generated from lib/button-switch.js; edit that file and run node sync-lib.js.
+  /* eslint-disable no-unused-vars */
+  // The on/off switch at the top left of a bottom-row button, in the shape of SudokuPad's own settings toggle: filled with the knob right when on, outlined
+  // with the knob left when off. Drawn inside the button's `<div class="icon">` in the button's own `color`, and an on switch's knob is a hole the button's
+  // face shows through, so it follows a dark page by itself. `aria-hidden`: the button's own name says the state.
+  /** @param {boolean} on */
+  function buttonSwitchHtml (on) {
+    const picture = on
+      ? '<path fill="currentColor" fill-rule="evenodd" d="M5.5 0h9a5.5 5.5 0 0 1 0 11h-9a5.5 5.5 0 0 1 0-11ZM14.5 2a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z"/>'
+      : '<rect x=".75" y=".75" width="18.5" height="9.5" rx="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="3" fill="currentColor"/>'
+    return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0">` +
+      `<svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`
+  }
+  /* eslint-enable no-unused-vars */
+  // </lib:button-switch>
   // <lib:bottom-row>
   // Generated from lib/bottom-row.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */

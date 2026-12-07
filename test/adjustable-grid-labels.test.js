@@ -931,6 +931,11 @@ test('iconHtml: one joined L band with white 1 and 2 across and down, a 2x2 of f
   assert.match(html, /data-role="menu"/, 'the corner arrow stays')
 })
 
+test('iconHtml carries the switch in the state it is given', () => {
+  assert.match(iconHtml(true), /data-role="switch" data-on="true"/)
+  assert.match(iconHtml(false), /data-role="switch" data-on="false"/)
+})
+
 // The selected cells' name in the top-left corner (#1335), counted from the r1c1 cell as the labels are.
 const R1C1 = { row: 0, col: 0 }
 const at = (...pairs) => pairs.map(([row, col]) => ({ row, col }))

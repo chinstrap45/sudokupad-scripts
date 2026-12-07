@@ -1,8 +1,9 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { reloadWith, scriptSource, useBrowser } from '../session.mjs'
+import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
+import { SWITCH_OFF, SWITCH_ON, switchOn, switchPlace } from '../button-switch.mjs'
 import { BUTTON, closeClean, DIALOG, expectedLabels, FILE, GROUP_ID, MENU, open, openMenu, readLabels, savedKeys, sidesOf, SUDOKUPAD_LABELS, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
@@ -20,10 +21,10 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
   beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
   afterEach(() => closeClean({ context, errors }))
 
-  it('is in SudokuPad\'s bottom row and lit while the labels show', async () => {
+  it('is in SudokuPad\'s bottom row with its switch on while the labels show', async () => {
     assert.equal(await p.locator(`.controls-aux ${BUTTON}`).count(), 1)
     assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), 'true')
-    assert.match(await p.locator(BUTTON).getAttribute('class'), /adjustable-grid-labels-on/)
+    assert.deepEqual(await switchOn(p, BUTTON), SWITCH_ON)
   })
 
   it('the icon\'s numbers are white, dark while a dark page is on, and white again when it goes', async () => {
@@ -48,14 +49,16 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     assert.equal(await settle(() => p.locator(`#${GROUP_ID}`).count(), 0), 0, 'the label group is gone')
     assert.notEqual(await settle(theirs, 'block'), 'none', 'SudokuPad\'s labels are no longer hidden')
     assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), 'false')
-    assert.doesNotMatch(await p.locator(BUTTON).getAttribute('class'), /adjustable-grid-labels-on/)
+    assert.deepEqual(await switchOn(p, BUTTON), SWITCH_OFF)
     assert.deepEqual(await savedKeys(p), ['AdjustableGridLabels_show'])
     await reloadWith(p, [FILE])
     await p.locator(BUTTON).waitFor({ state: 'visible' })
     assert.equal(await p.locator(BUTTON).getAttribute('aria-pressed'), 'false', 'off after a reload')
     assert.equal(await p.locator(`#${GROUP_ID}`).count(), 0)
+    assert.deepEqual(await switchOn(p, BUTTON), SWITCH_OFF, 'the switch is off after a reload')
     await p.locator(BUTTON).click()
     assert.deepEqual(await sidesSettle(p, TWO_SIDES), TWO_SIDES)
+    assert.deepEqual(await switchOn(p, BUTTON), SWITCH_ON)
     assert.equal(await settle(theirs, 'none'), 'none', 'SudokuPad\'s labels are hidden again')
     assert.deepEqual(await savedKeys(p), [])
   })
@@ -121,6 +124,40 @@ describe('Adjustable Grid Labels\' button', { concurrency: false }, () => {
     await p.locator(MENU).waitFor({ state: 'detached' })
     await p.locator(DIALOG).waitFor({ state: 'visible' })
   })
+})
+
+// A button's face: what says "selected" in SudokuPad is its fill and border. Read at rest, with the mouse and the focus elsewhere.
+const faceOf = (p, selector) => p.locator(selector).evaluate((element) => {
+  const { backgroundColor, borderColor, borderWidth, boxShadow, color } = window.getComputedStyle(element)
+  return { backgroundColor, borderColor, borderWidth, boxShadow, color }
+})
+const atRest = async (p) => {
+  await p.mouse.move(0, 0)
+  await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur())
+}
+
+describe('Adjustable Grid Labels\' button beside SudokuPad\'s own', { concurrency: false }, () => {
+  for (const [page, also] of [['the light page', []], ['Dark Page', ['dark-page.user.js']]]) {
+    it(`on ${page}, looks like an unselected button with its switch on and off, the switch clear of the picture at 1024x450`, async () => {
+      const opened = await openWith(browser(), [FILE, ...also], { contextOptions: { viewport: { width: 1024, height: 450 } } })
+      const { p } = opened
+      try {
+        await p.locator(BUTTON).waitFor({ state: 'visible' })
+        for (const want of [SWITCH_ON, SWITCH_OFF]) {
+          await atRest(p)
+          const undo = await faceOf(p, '#control-undo')
+          assert.deepEqual(await settle(() => faceOf(p, BUTTON), undo), undo)
+          assert.deepEqual(await switchOn(p, BUTTON), want)
+          const { width, ...place } = await switchPlace(p, BUTTON, ['[data-id="band"]', '[data-id="cell"]', '[data-role="menu"]'])
+          assert.deepEqual(place, { inside: true, topLeft: true, over: [] })
+          assert.equal(width >= 9, true, `the switch is ${width} px wide`)
+          await p.locator(BUTTON).click()
+        }
+      } finally {
+        await closeClean(opened)
+      }
+    })
+  }
 })
 
 describe('Adjustable Grid Labels with a failing menu', () => {
