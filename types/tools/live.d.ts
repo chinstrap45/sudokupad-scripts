@@ -73,6 +73,7 @@ interface Window {
   __probe: ProbeRecording & { on: boolean }
   __recordMenu: (defaultPrevented: boolean) => void
   __refits: number
+  __swatchClicks: number
   __release: { lastMove?: number, up?: number }
   __releases: number
   __replay: any
