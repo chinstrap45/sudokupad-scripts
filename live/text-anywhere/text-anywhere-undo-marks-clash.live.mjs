@@ -17,7 +17,7 @@ const browser = useBrowser()
 const shown = (page) => page.evaluate(() => [...document.querySelectorAll('#cell-pen .cell-pen')].filter((e) => [...e.querySelectorAll('path, line, circle, rect, text')].some((x) => x.tagName !== 'path' || (x.getAttribute('d') !== '' && x.getAttribute('d') !== null))).length)
 const penLayer = (page) => page.evaluate(() => document.querySelector('#cell-pen')?.innerHTML ?? null)
 
-// The mark's pen value and cell (`UNDO_MARK` in the script): r1c1.
+// The mark's pen value and cell (`UNDO_MARK` in lib/undo-marks.js): r1c1.
 const MARK = 'ß1'
 const FOG_LIT = [[4, 4], [4, 5], [5, 4], [5, 5]]
 
