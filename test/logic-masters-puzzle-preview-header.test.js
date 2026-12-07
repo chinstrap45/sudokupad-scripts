@@ -27,8 +27,8 @@ test('the preview does not run on a puzzle page', () => {
   assert.equal(runsOn(`${PORTAL}Raetsel/zeigen.php?id=1`), false)
 })
 
-test('the header links the home page and the issues as support, and claims no license', () => {
+test('the header links the home page and the issues as support, and claims the MIT license', () => {
   assert.equal(headerField(header, 'homepageURL'), 'https://chinstrap45.github.io/sudokupad-scripts/')
   assert.equal(headerField(header, 'supportURL'), 'https://github.com/chinstrap45/sudokupad-scripts/issues')
-  assert.throws(() => headerField(header, 'license'), /has no @license header/) // juggler, who wrote the first version, gave none
+  assert.equal(headerField(header, 'license'), 'MIT')
 })
