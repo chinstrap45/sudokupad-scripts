@@ -290,8 +290,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
   pointer. The dialog's checkbox is **Highlight selected rows and columns**, on by default; it was **Highlight on hover** and
   keeps that key, `AdjustableGridLabels_highlight`.
 - **sides** — the one saved choice of which sides show: 2 (the top and the left) or 4 (all four, the default). The **menu**'s two
-  **sides rows**, "2 sides" and "4 sides", are its two values, the chosen one being the choice. (Color by Digit's **chip** is a
-  different thing.)
+  **sides rows**, "2 sides" and "4 sides", are its two values, the chosen one being the choice.
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting (`#labels-rowcol`), on the top and the left only,
   which Adjustable Grid Labels hides while its **labels** show.
 
