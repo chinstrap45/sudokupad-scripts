@@ -69,7 +69,7 @@
 
   <h2>The settings dialog</h2>
   <p>Edit profiles, in the profile menu, opens it.</p>
-  <div class="figure"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/87613ee/docs/research/color-by-digit/color-by-digit-dialog-annotated.png" alt="The Color by Digit settings dialog with each part labelled on its left. Settings icons: copy or paste all settings. Mode and pulldowns: on, cell and digit; the cell and digit profiles. Selected profile: rename it in its row. Profile list: click a profile to edit its colors. Palette and digits: click a color, then click or drag across digits to paint them. Bottom row: save, cancel or restore the defaults." width="966" height="589"></div>
+  <div class="figure"><img src="https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pictures/3207bba/docs/research/color-by-digit/color-by-digit-dialog-annotated.png" alt="The Color by Digit settings dialog with each part labelled on its left. Settings icons: copy or paste all settings. Mode and pulldowns: on, cell and digit; the cell and digit profiles. Selected profile: rename it in its row. Profile list: click a profile to edit its colors. Palette and digits: click a color, then click or drag across digits to paint them. Bottom row: save, cancel or restore the defaults." width="966" height="589"></div>
   <p>A click on a digit already in the chosen color clears it. Drag a profile by its handle to reorder the list, or select it and press Move up or Move down.</p>
   <p>Restore defaults brings back the five preloaded profiles and the Cell and Digit pulldowns' starting picks and ticks Cell and unticks On and Digit, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them.</p>
   <p>From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.</p>
@@ -78,6 +78,7 @@
   <ul class="notes">
     <li>A digit or center mark change and its color change are one undo step. Undo, redo and replays never color, but undoing or redoing a press or a Save that colored or cleared cells moves the button and its checkboxes back to what they were then, and undoing or redoing a profile switch or a Save that recolored the cells moves the active profile too, and the groups the Save changed.</li>
     <li>Coloring a puzzle you have not played yet is not a move: there is nothing to undo, and it still opens with Start Puzzle. After a reload, an Undo that takes the colors off the givens also moves the button off Cell, on that page only: your saved choice stays.</li>
+    <li>An Undo can bring back the coloring of a profile you have since deleted or replaced. Turning coloring off, switching profile or saving changed groups takes those colors off the givens too.</li>
     <li>With SudokuPad's Multi-color setting off, a cell holds one color, so a group's color replaces any other color the cell had.</li>
     <li>The button sits in the bottom row with Undo, Redo, Check and Select. That row holds five buttons, and any more, from this script or another, wrap onto a second row under it.</li>
   </ul>

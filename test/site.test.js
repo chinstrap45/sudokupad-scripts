@@ -27,7 +27,7 @@ const DRAW = 'text-anywhere.html'
 const REDIRECT = 'draw-tool.html'
 const CBD = 'color-by-digit.html'
 const LABELS = 'adjustable-grid-labels.html'
-const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Scripts at the bottom, and every dialog has Restore defaults."
+const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
 const TROUBLE = 'troubleshooting.html'
 const PAGES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html') && f !== REDIRECT)
@@ -717,6 +717,7 @@ test(`${CBD} good to know gives the undo behavior, the Multi-color caveat and wh
   assert.deepEqual(section(CBD, 'Good to know'), [
     'A digit or center mark change and its color change are one undo step. Undo, redo and replays never color, but undoing or redoing a press or a Save that colored or cleared cells moves the button and its checkboxes back to what they were then, and undoing or redoing a profile switch or a Save that recolored the cells moves the active profile too, and the groups the Save changed.',
     'Coloring a puzzle you have not played yet is not a move: there is nothing to undo, and it still opens with Start Puzzle. After a reload, an Undo that takes the colors off the givens also moves the button off Cell, on that page only: your saved choice stays.',
+    'An Undo can bring back the coloring of a profile you have since deleted or replaced. Turning coloring off, switching profile or saving changed groups takes those colors off the givens too.',
     "With SudokuPad's Multi-color setting off, a cell holds one color, so a group's color replaces any other color the cell had.",
     'The button sits in the bottom row with Undo, Redo, Check and Select. That row holds five buttons, and any more, from this script or another, wrap onto a second row under it.'
   ])

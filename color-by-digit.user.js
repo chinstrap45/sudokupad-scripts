@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.75
+// @version      0.27.76
 // @author       ChinStrap
 // @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.75'
+  const VERSION = '0.27.76'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -177,6 +177,31 @@
   // A replay entry SudokuPad counts as selection, an unpause among them: not a move.
   const isSelectionEntry = (entry) => /^(sl|ds|hl|up)(?![a-z])/.test(entry)
 
+  // The coloring of a replaced profile that an Undo brought back, as the colors it put on each given: it took a group color off a given and left every
+  // clear given of one digit colored alike, as a profile does and a color given by hand does not. Empty for any other Undo.
+  /**
+   * @param {PlanCell[]} before
+   * @param {PlanCell[]} after
+   * @param {Group[]} groups
+   * @returns {Array<{ index: number, keys: string[] }>}
+   */
+  function restoredColoring (before, after, groups) {
+    const keys = groupKeys(groups)
+    const givens = after.flatMap((cell, index) => (cell.given === '' || cell.fogged ? [] : [{ index, digit: cell.given, was: before[index].colours, now: cell.colours }]))
+    if (!givens.some(({ was, now }) => was.some((key) => keys.includes(key) && !now.includes(key)))) return []
+    const looks = new Map()
+    const alike = givens.every(({ digit, now }) => {
+      const look = [...now].sort().join()
+      if (!looks.has(digit)) looks.set(digit, look)
+      return looks.get(digit) === look
+    })
+    if (!alike) return []
+    return givens.flatMap(({ index, was, now }) => {
+      const putOn = now.filter((key) => !was.includes(key))
+      return putOn.length > 0 ? [{ index, keys: putOn }] : []
+    })
+  }
+
   // Whether the givens that take a group color all lack it in `after` and not in `before`: an Undo took their coloring back.
   /**
    * @param {PlanCell[]} before
@@ -190,14 +215,15 @@
     return colored(before) > 0 && colored(after) === 0
   }
 
-  // `managedKeys` is wider than the groups' keys when a Save drops an old group whose color must come off too.
+  // `managedKeys` is wider than the groups' keys when a Save drops an old group whose color must come off too, and `alsoAt` names more colors to manage on one cell.
   /**
    * @param {PlanCell[]} cells
    * @param {Group[]} groups
    * @param {number[]} indices
    * @param {string[]} [managedKeys]
+   * @param {(index: number) => string[]} [alsoAt]
    */
-  function planCellColors (cells, groups, indices, managedKeys = groupKeys(groups)) {
+  function planCellColors (cells, groups, indices, managedKeys = groupKeys(groups), alsoAt = () => []) {
     const keyOfDigit = keyOfDigitMap(groups)
     const removals = new Map()
     const additions = new Map()
@@ -206,7 +232,7 @@
       const cell = cells[index]
       const want = pureKey(cell, keyOfDigit)
       const held = cell.colours
-      managedKeys.filter((key) => key !== want && held.includes(key)).forEach((key) => push(removals, key, index))
+      new Set([...managedKeys, ...alsoAt(index)].filter((key) => key !== want && held.includes(key))).forEach((key) => push(removals, key, index))
       if (want !== undefined && !held.includes(want)) push(additions, want, index)
     })
     return [
@@ -218,8 +244,9 @@
   /**
    * @param {PlanCell[]} cells
    * @param {string[]} keys
+   * @param {(index: number) => string[]} [alsoAt]
    */
-  const planClear = (cells, keys) => planCellColors(cells, [], everyIndex(cells), keys)
+  const planClear = (cells, keys, alsoAt) => planCellColors(cells, [], everyIndex(cells), keys, alsoAt)
 
   // The SudokuPad actions that carry out `ops` on `cells`, each run on the cells at `indices`. A color toggle with
   // Multi-color off clears a cell that holds another color first (SudokuPad's Cell.toggleColour), so a cell that loses
@@ -1857,9 +1884,10 @@
    * @param {PlanCell[]} cells
    * @param {Group[]} oldGroups
    * @param {Group[]} newGroups
+   * @param {(index: number) => string[]} [alsoAt]
    */
-  function planSwitch (cells, oldGroups, newGroups) {
-    return planCellColors(cells, newGroups, everyIndex(cells), [...new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])])
+  function planSwitch (cells, oldGroups, newGroups, alsoAt) {
+    return planCellColors(cells, newGroups, everyIndex(cells), [...new Set([...groupKeys(oldGroups), ...groupKeys(newGroups)])], alsoAt)
   }
 
   /** @param {unknown} value */
@@ -2502,7 +2530,7 @@
   /* eslint-disable no-unused-vars */
   // A script that copies in panel as well has a second `global` naming SUDOKUPAD_PURPLE, which the linter calls a redeclaration.
   /* global readErrorLog, clearErrorLog, formatErrorLog, SUDOKUPAD_PURPLE, writeStyle, DIALOG_PURPLE, MIN_TARGET_PX, RELEASE_EVENTS, dropUntilPressEnds, claimPress */ // eslint-disable-line no-redeclare
-  const SETTINGS_SECTION = { name: 'chinstrapsscripts', label: "ChinStrap's Scripts" }
+  const SETTINGS_SECTION = { name: 'chinstrapsscripts', label: "ChinStrap's Script Settings" }
   const FALLBACK_GROUP = 'experimental'
   const TITLE_MUTED = '#777'
   const CONTROL_HOVER = '#f3e5f5'
@@ -2527,10 +2555,17 @@
   const DROPDOWN_ARROW = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='${encodeURIComponent(DIALOG_PURPLE)}'/%3E%3C/svg%3E")`
   const FIELD_BORDER = '#b9b0c9'
   const FIELD_FACE = `font-size: 1rem; color: ${DIALOG_BUTTON_INK}; border: 1px solid ${FIELD_BORDER}; border-radius: 6px;`
+  // A pulldown wears the purple SudokuPad's own controls do.
+  const SELECT_FACE = `font-size: 1rem; font-weight: 500; color: ${DIALOG_PURPLE}; border: 2px solid ${DIALOG_PURPLE}; border-radius: 6px;`
   const CHECKBOX_PX = 18
   const CHECKBOX_GAP_PX = 8
-  // A field under another starts where a checkbox's label does.
-  const FIELD_INDENT_PX = CHECKBOX_PX + CHECKBOX_GAP_PX
+  // SudokuPad draws its own toggle switch, 2.4rem wide, on `input.setting-toggle::after`; the dialog gives the input that room, which is 38 px at the usual 16 px root.
+  const SWITCH_PX = 38
+  // A field under another starts where a switch's label does.
+  const FIELD_INDENT_PX = SWITCH_PX + CHECKBOX_GAP_PX
+  // SudokuPad defines this custom property for its switch's picture; with it missing a plain checkbox stays, which would be invisible with `appearance: none`.
+  const SWITCH_PICTURE_PROPERTY = '--icon-toggle'
+  const SWITCH_CLASS = 'setting-toggle'
   const FIELD_INDENT_COLOR = '#444'
   // An inset layer darkens whatever fill the control has.
   const PRESS_LAYER = 'box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)'
@@ -2763,22 +2798,22 @@
   }
   /**
    * @param {string} act
-   * @param {string} label
+   * @param {string} word
    * @param {string} picture
    */
-  const titleIconButton = (act, label, picture) =>
-    `<button type="button" data-act="${act}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg></button>`
+  const titleButton = (act, word, picture) =>
+    `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`
 
   // As each script's @author header says.
   const AUTHOR = 'ChinStrap'
 
   // The title rules travel with the row, so they are in the page exactly while the dialog is.
-  /** @param {{ prefix: string, name: string, version: string }} title */
-  function renderDialogTitle ({ prefix, name, version }) {
+  /** @param {{ prefix: string, name: string }} title */
+  function renderDialogTitle ({ prefix, name }) {
     return `<style>${dialogTitleCss(prefix)}</style>` +
-      `<div class="${prefix}title-row"><span><b>${name}</b> <small class="${prefix}version">v${version} by ${AUTHOR}</small></span>` +
+      `<div class="${prefix}title-row"><span><b>${name}</b></span>` +
       `<span ${STATUS_ATTRIBUTE} role="status"></span>` +
-      `<span class="${prefix}tools">${titleIconButton('copy-settings', 'Copy settings', COPY_PASTE_PICTURES.copy)}${titleIconButton('paste-settings', 'Paste settings', COPY_PASTE_PICTURES.paste)}</span></div>`
+      `<span class="${prefix}tools">${titleButton('copy-settings', 'Copy', COPY_PASTE_PICTURES.copy)}${titleButton('paste-settings', 'Paste', COPY_PASTE_PICTURES.paste)}</span></div>`
   }
 
   // SudokuPad styles a dialog's buttons by tag, so a button that is to look like bare text or a bare icon has each of these forced.
@@ -2792,6 +2827,7 @@
     const row = `.${prefix}bottom-row`
     const look = `font-size: .8rem !important; font-weight: 400 !important; color: ${TITLE_MUTED} !important; text-decoration: underline;`
     return [
+      `.${prefix}version { margin-left: auto; font-size: .8rem; color: ${TITLE_MUTED}; }`,
       // Its links' click areas are taller than their text; the margins take that height back out of the dialog's.
       `${row} { display: flex; align-items: baseline; gap: 12px; margin: -5px 0 -4px; }`,
       `${row} ${ERROR_LOG_SELECTOR} { display: flex; gap: 12px; }`,
@@ -2802,12 +2838,14 @@
     ].join('\n')
   }
 
+  // `detailsPage` is a file of the site.
   // The error log links start hidden: `showErrorLogLinks` brings them out once the dialog is up.
-  /** @param {string} prefix */
-  function renderBottomRow (prefix) {
-    return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">` +
-      `<a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">All scripts and help</a>` +
-      `<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span></div>`
+  /** @param {{ prefix: string, name: string, version: string, detailsPage?: string }} row */
+  function renderBottomRow ({ prefix, name, version, detailsPage }) {
+    const help = detailsPage ? `<a href="${HOMEPAGE_URL}${detailsPage}" target="_blank" rel="noopener">Help: the ${name} page</a>` : `<a href="${HOMEPAGE_URL}" target="_blank" rel="noopener">All scripts and help</a>`
+    return `<style>${bottomRowCss(prefix)}</style><div class="${prefix}bottom-row">${help}` +
+      `<span ${ERROR_LOG_ATTRIBUTE} hidden><button type="button" data-act="copy-error-log">Copy error log</button><button type="button" data-act="clear-error-log">Clear error log</button></span>` +
+      `<small class="${prefix}version">v${version} by ${AUTHOR}</small></div>`
   }
 
   // A log that cannot be read counts as having entries, since clearing it is the way out.
@@ -2944,16 +2982,15 @@
   function dialogTitleCss (prefix) {
     const tools = `.${prefix}tools`
     return [
-      `.${prefix}version { opacity: .6; }`,
       `.${prefix}title-row { display: flex; align-items: center; gap: 12px; }`,
       `${tools} { display: flex; align-items: center; gap: 4px; }`,
       `.${prefix}off-note { margin: 6px 0; font-size: .85rem; color: ${TITLE_MUTED}; }`,
       `.${prefix}off-note:empty { display: none; }`,
       // SudokuPad styles a dialog's buttons by tag, so each of these is forced.
-      `${tools} button { ${BARE_BUTTON} padding: 4px !important; line-height: 0 !important; color: ${TITLE_MUTED} !important; border-radius: 6px !important; }`,
+      `${tools} button { ${BARE_BUTTON} display: inline-flex !important; align-items: center; gap: 4px; padding: 4px 6px !important; font-size: .8rem !important; font-weight: 400 !important; line-height: 1 !important; color: ${TITLE_MUTED} !important; border-radius: 6px !important; }`,
       `${tools} button:hover { background: ${DIALOG_TOOLS_HOVER} !important; }`,
       `${tools} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE} !important; outline-offset: 0; }`,
-      `${tools} svg { width: 20px; height: 20px; }`,
+      `${tools} svg { width: 18px; height: 18px; }`,
       `${tools} svg * { fill: none !important; }`,
       // A flex item with no intrinsic width: a long message wraps in the room the title leaves and never widens the dialog.
       `.${prefix}title-row ${STATUS_SELECTOR} { flex: 1 1 0; min-width: 0; contain: inline-size; text-align: right; font-size: .8rem; color: ${TITLE_MUTED}; }`,
@@ -2963,9 +3000,20 @@
 
   // The fields of every script's dialog. A checkbox goes inside its label, which is its click area, and a `small` is the line that explains a label.
   // SudokuPad styles a dialog's labels by tag, which the body's id outranks. The `:where` parts count for nothing, so a script's own class rule under the same id wins.
-  /** @param {string} bodyId */
-  function dialogFieldsCss (bodyId) {
+  // With `switches`, a checkbox of SWITCH_CLASS is SudokuPad's own toggle switch, which its stylesheet draws on `input.setting-toggle::after`.
+  /**
+   * @param {string} bodyId
+   * @param {boolean} [switches]
+   */
+  function dialogFieldsCss (bodyId, switches = false) {
     const at = (selector) => `#${bodyId} ${selector}`
+    const switchRules = switches
+      ? [
+          `${at(`input.${SWITCH_CLASS}`)} { position: relative; flex: none; box-sizing: border-box; width: 2.4rem; height: 1.2rem; margin: 1px 0 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }`,
+          `${at(`input.${SWITCH_CLASS}:focus-visible`)} { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
+        ]
+      // SudokuPad's `input.setting-toggle::after` rule would still cover the checkbox, so it is taken off.
+      : [`${at(`input.${SWITCH_CLASS}::after`)} { content: none; }`]
     return [
       `${at('label')} { margin: 0; }`,
       `${at('label:where(:has(> input[type=checkbox]))')} { box-sizing: border-box; display: flex; align-items: flex-start; gap: ${CHECKBOX_GAP_PX}px; min-height: ${MIN_TARGET_PX}px; padding: 2px 0; cursor: pointer; }`,
@@ -2973,23 +3021,27 @@
       `${at('input:where([type=range])')} { height: ${MIN_TARGET_PX}px; margin: 0; }`,
       `${at('input:where([type=color])')} { flex: none; width: 44px; height: 30px; margin: 0; padding: 0; cursor: pointer; }`,
       `${at('input:where([type=number])')} { box-sizing: border-box; margin: 0; padding: 4px 10px; ${FIELD_FACE} }`,
-      `${at('select')} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${FIELD_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
+      `${at('select')} { box-sizing: border-box; flex: none; margin: 0; padding: 4px 28px 4px 10px; ${SELECT_FACE} appearance: none; background: #fff ${DROPDOWN_ARROW} no-repeat right 10px center; cursor: pointer; }`,
       `${at('small')} { display: block; opacity: .65; }`,
       `${at('[aria-invalid="true"]')} { border-color: ${STATUS_ERROR_COLOR}; }`,
       `${at(`[${REFUSAL_ATTRIBUTE}]`)} { font-size: .8rem; font-weight: 600; color: ${STATUS_ERROR_COLOR}; }`,
-      `${at(`[${REFUSAL_ATTRIBUTE}]:empty`)} { display: none; }`
+      `${at(`[${REFUSAL_ATTRIBUTE}]:empty`)} { display: none; }`,
+      ...switchRules
     ].join('\n')
   }
 
   // Scoped by the body's id, so SudokuPad's other dialogs are left alone. SudokuPad styles a dialog's buttons by tag, so each of those is forced.
-  /** @param {string} bodyId */
-  function dialogShellCss (bodyId) {
+  /**
+   * @param {string} bodyId
+   * @param {boolean} [switches]
+   */
+  function dialogShellCss (bodyId, switches = false) {
     const dialog = `.dialog:has(#${bodyId})`
     const row = `${dialog} .dialog-options`
     return [
       // Inherited by every checkbox, slider and other form control in the dialog, in place of the browser's blue.
       `${dialog} { accent-color: ${SUDOKUPAD_PURPLE}; }`,
-      dialogFieldsCss(bodyId),
+      dialogFieldsCss(bodyId, switches),
       // The dialog takes the focus only to have it inside, so it shows no ring of its own.
       `${dialog}:focus { outline: none; }`,
       // The row sits on the text parts' box, so their side padding as its margin puts its edges, the top line's included, on the content column's.
@@ -3107,6 +3159,9 @@
     })
   }
 
+  /** @param {Document} doc */
+  const hasSwitchPicture = (doc) => Boolean(doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue(SWITCH_PICTURE_PROPERTY).trim())
+
   // Which store a dialog uses (#1109): `save` and the Copy button's `copyPaste.copied` go through the store of the feature that reads the saved data at startup, so a feature turned off by a failed read
   // also drops the dialog's write, and the data that failed to read is never saved over. `snapshot` holds that same store's keys.
   // Escape needs no handler here: SudokuPad's own dialog closes on it.
@@ -3117,10 +3172,10 @@
    * @param {{ doc?: Document, win?: PageWindow }} [page]
    * @returns {HTMLElement | null}
    */
-  function showSettingsDialog (framework, { prefix, name, version, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
+  function showSettingsDialog (framework, { prefix, name, version, detailsPage, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== 'function') throw new Error(`${name}: a settings dialog needs a snapshot`)
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`)
-    writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId), doc)
+    writeStyle(`settings-dialog-shell-${bodyId}`, dialogShellCss(bodyId, hasSwitchPicture(doc)), doc)
     if (css) writeStyle(styleId, css, doc)
     const close = (press) => closeDialogKeepingGrid(framework, press, win)
     // After a failed save the script's `changed()` may already read false, so a retry saves again whatever it says.
@@ -3154,12 +3209,12 @@
     framework.showDialog({
       centerOverBoard,
       parts: [
-        { tag: 'text', innerHTML: renderDialogTitle({ prefix, name, version }) },
+        { tag: 'text', innerHTML: renderDialogTitle({ prefix, name }) },
         { tag: 'text', innerHTML: `<div class="${prefix}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: 'text', innerHTML: `<div id="${bodyId}"></div>` },
         { tag: 'options', options: buttons.map(({ content, handler }) => ({ tag: 'button', content, handler })) },
         // Below the footer, so the script's own layout still runs down to the footer line.
-        { tag: 'text', innerHTML: renderBottomRow(prefix) }
+        { tag: 'text', innerHTML: renderBottomRow({ prefix, name, version, detailsPage }) }
       ]
     })
     const body = doc.getElementById(bodyId)
@@ -3597,7 +3652,7 @@
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
   const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, shadeOnCell, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, shadeOnCell, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -3726,6 +3781,11 @@
   }
 
   let mode = MODE_FROM_WORD.off
+
+  // The colors a restored coloring has put on each given, by cell index. Turning coloring off or changing the cell profile takes them off that given
+  // with the groups' own, and off no other cell.
+  const restoredOn = new Map()
+  const restoredAt = (index) => [...(restoredOn.get(index) ?? [])]
 
   // SudokuPad's events ignore `{ once: true }` (docs/research/sudokupad-custom-tool.md), so a one-shot handler removes itself, under `feature`'s guard as SudokuPad calls it.
   function onProgressLoadedOnce (app, feature, fn) {
@@ -3944,7 +4004,7 @@
     showMode(next)
     recordingModeStep(app, was, next, () => {
       if (colorsCells(next) && !colorsCells(was)) colorEnteredCells(app)
-      if (!colorsCells(next) && colorsCells(was)) recolor(app, (plans) => planClear(plans, keys))
+      if (!colorsCells(next) && colorsCells(was)) recolor(app, (plans) => planClear(plans, keys, restoredAt))
     }, profiles)
   }
 
@@ -3969,7 +4029,11 @@
   // must not read Cell or Both over bare givens, so coloring goes off, and the Redo of that step, which leaves the stack longer than the Undo did, puts it back.
   // The player picked no mode, so the saved one stays for the next puzzle.
   function followStrippedGivens (app, before) {
-    if (!colorsCells(mode) || !strippedGivens(before, allCells(app).map(toPlanCell), loadGroups())) return
+    const after = allCells(app).map(toPlanCell)
+    const groups = loadGroups()
+    const restored = restoredColoring(before, after, groups)
+    restored.forEach(({ index, keys }) => restoredOn.set(index, new Set([...restoredAt(index), ...keys])))
+    if (restored.length > 0 || !colorsCells(mode) || !strippedGivens(before, after, groups)) return
     const inForce = cellProfile(loadState())
     const was = mode
     modeHistory.tookBack(app.puzzle.undoStack.length + 1, coloringNoCells(was), was, { from: inForce, to: inForce })
@@ -4172,7 +4236,7 @@
     const next = digits ? setDigitActive(state, index) : setActive(state, index)
     saveState(next)
     if (!digits && colorsCells(mode)) {
-      recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next))), { from: cellProfile(state), to: cellProfile(next) })
+      recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next), restoredAt)), { from: cellProfile(state), to: cellProfile(next) })
     }
     redraw()
   }
@@ -4211,7 +4275,7 @@
     const groups = activeGroups(draft)
     const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) }
     if (colorsCells(next) && !sameGroups(oldGroups, groups)) {
-      recordingModeStep(app, mode, next, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups)), profiles)
+      recordingModeStep(app, mode, next, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
     }
     setMode(app, next, groupKeys([...oldGroups, ...groups]), profiles)
   }
@@ -4234,6 +4298,7 @@
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
       version: VERSION,
+      detailsPage: 'color-by-digit.html',
       off: guard.off,
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,

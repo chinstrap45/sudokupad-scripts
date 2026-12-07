@@ -32,7 +32,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  it('the settings entry opens it, with the version from the script header beside the heading', async () => {
+  it('the settings entry opens it, with the version from the script header in the footer', async () => {
     await openScriptDialog(p, 'Text Anywhere', EDITOR)
     assert.equal((await p.locator('.dialog b').first().textContent()).trim(), 'Text Anywhere')
     assert.equal((await p.locator('.dialog small').textContent()).trim(), `v${headerVersion(script)} by ChinStrap`)

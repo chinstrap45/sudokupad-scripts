@@ -946,7 +946,7 @@ test('every pen button swatch is the page\'s pageSwatch at angle 0, on every pag
 
 const rowOf = (html, key) => new RegExp(`<div data-row="${key}"[^>]*>[\\s\\S]*?</div>`).exec(html)[0]
 
-const subLineOf = (html, key) => new RegExp(`<label class="pen-tool-extras-under" title="[^"]+"><input type="checkbox" data-box="show.${key}"( checked)?>Slider in panel</label>`).exec(html)
+const subLineOf = (html, key) => new RegExp(`<label class="pen-tool-extras-under" title="[^"]+"><input type="checkbox" class="setting-toggle" data-box="show.${key}"( checked)?>Slider in panel</label>`).exec(html)
 
 test('Line settings: Thickness and Opacity each have a "Slider in panel" sub-line, its box ticked as saved', () => {
   const both = renderEditor(editorState())
@@ -972,7 +972,7 @@ test('a slider row is its label, then the slider, then the value', () => {
 })
 
 test('a Slider in panel sub-line is indented', () => {
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{[^}]*margin-left: 26px;/)
+  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{[^}]*margin-left: 46px;/)
 })
 
 test('the dialog always holds the thickness, opacity, dash, arrow spacing and outline width sliders, at the values in force, whether or not the panel shows them', () => {
@@ -1041,13 +1041,13 @@ test('Line styles: each style\'s box sits before its label, with no Enable capti
   const html = renderEditor(editorState())
   assert.match(html, />Line styles</)
   assert.doesNotMatch(html, />Enable</)
-  const dashed = /<input type="checkbox" data-box="lineStyles.dashed"( checked)?[^>]*>Dashed lines<\/label>/.exec(html)
-  const arrows = /<input type="checkbox" data-box="lineStyles.arrows"( checked)?[^>]*>Directional arrow lines<\/label>/.exec(html)
+  const dashed = /<input type="checkbox" class="setting-toggle" data-box="lineStyles.dashed"( checked)?[^>]*>Dashed lines<\/label>/.exec(html)
+  const arrows = /<input type="checkbox" class="setting-toggle" data-box="lineStyles.arrows"( checked)?[^>]*>Directional arrow lines<\/label>/.exec(html)
   assert.equal(Boolean(dashed[1]) && Boolean(arrows[1]), true)
   assert.match(html, />Dashed lines<[\s\S]*>Dash length<[\s\S]*>Directional arrow lines<[\s\S]*>Arrow spacing</)
   assert.match(rowOf(html, 'dash'), /<label [^>]*class="pen-tool-extras-under"/)
   assert.match(rowOf(html, 'arrowSpacing'), /<label [^>]*class="pen-tool-extras-under"/)
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{ margin-left: 26px;/, 'the indent')
+  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{ margin-left: 46px;/, 'the indent')
   assert.doesNotMatch(html, /display:none/)
 })
 
@@ -1100,10 +1100,10 @@ test('the marks table shows pictures only in its headings, in #444 at stroke 2.6
 test('Other: the White outlines box has its own line with Outline width under it, hidden while the box is unticked, and the right click erase box follows', () => {
   const html = renderEditor(editorState())
   assert.match(html, />Other</)
-  assert.match(html, /<input type="checkbox" data-box="outline" checked[^>]*>White outlines<\/label>/)
+  assert.match(html, /<input type="checkbox" class="setting-toggle" data-box="outline" checked[^>]*>White outlines<\/label>/)
   assert.equal(html.indexOf('data-box="outline"') < html.indexOf('data-setting="outlineWidth"') && html.indexOf('data-setting="outlineWidth"') < html.indexOf('data-box="eraseClicks"'), true)
   assert.match(rowOf(html, 'outlineWidth'), /class="pen-tool-extras-under"/)
-  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{ margin-left: 26px;/, 'the indent')
+  assert.match(DIALOG_CSS, /\.pen-tool-extras-under \{ margin-left: 46px;/, 'the indent')
   assert.match(rowOf(html, 'outlineWidth'), /<label for="pen-tool-extras-setting-outlineWidth"[^>]*>Outline width<\/label>/)
   assert.match(DIALOG_CSS, /#pen-tool-extras-editor:not\(:has\(input\[data-box="outline"\]:checked\)\) \[data-row="outlineWidth"\] \{ visibility: hidden; \}/)
   const off = renderEditor(editorState({ outline: false, outlineWidth: 3.5 }))
@@ -1112,7 +1112,7 @@ test('Other: the White outlines box has its own line with Outline width under it
 })
 
 test('the right click erase box is ticked unless the setting is off', () => {
-  const box = (html) => /<input type="checkbox" data-box="eraseClicks"( checked)?[^>]*>Right click erase<\/label>/.exec(html)
+  const box = (html) => /<input type="checkbox" class="setting-toggle" data-box="eraseClicks"( checked)?[^>]*>Right click erase<\/label>/.exec(html)
   assert.equal(box(renderEditor(editorState()))[1], ' checked')
   assert.equal(box(renderEditor(editorState({ eraseClicks: false })))[1], undefined)
 })
