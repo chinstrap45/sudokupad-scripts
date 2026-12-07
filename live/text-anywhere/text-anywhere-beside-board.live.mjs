@@ -4,7 +4,6 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { readUntil, settle, stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { gridPoint, typeText } from '../board.mjs'
-import { setLongRules } from '../all-scripts.mjs'
 
 const HOME = { width: 1200, height: 900 }
 const SMALL = { width: 900, height: 700 }
@@ -38,7 +37,7 @@ describe('Text Anywhere\'s note beside the board', { concurrency: false }, () =>
   })
   after(async () => { await context.close() })
 
-  it('stays beside the same cells after the window resizes and the rules grow, and is saved in board units', async () => {
+  it('stays beside the same cells after the window resizes, and is saved in board units', async () => {
     await typeText(p, BESIDE, 'beside')
     const [note] = await textAnywhere.saved(p)
     assert.ok(note.at && !note.fixed, `saved in board units: ${JSON.stringify(note)}`)
@@ -50,11 +49,9 @@ describe('Text Anywhere\'s note beside the board', { concurrency: false }, () =>
     assert.notEqual(await cellSize(), size, 'the window resize moved the board')
     const moved = await cellSize()
     await sameSpot(start, 'after the window resized')
-    // The recording's page lays the board out from the window alone, so the rules lengthening moves nothing there; the note is checked after it all the same.
-    await setLongRules(p)
     await p.setViewportSize(WIDE)
     await readUntil(cellSize, (v) => v !== moved)
-    await sameSpot(start, 'after the rules grew and the window changed again')
+    await sameSpot(start, 'after the window changed again')
   })
 
   it('a note saved by the earlier version, fixed on the screen, still loads where it was', async () => {

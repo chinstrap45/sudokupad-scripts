@@ -221,7 +221,8 @@ Behavior: `docs/text-anywhere.md`.
 - **Size slider** — Text Anywhere's first slider, for the text size.
 - **subtext** — see **header** (a note's).
 - **symbol** (a note's) — a sign typed as ASCII and replaced as it is typed, such as `->` for →.
-- **text** (a note) — a short string typed onto the **notes**, in a **note color**, pinned to the board's cells or beside them, in board units. The **text box** is the note open for typing.
+- **text** (a note) — a short string typed onto the **notes**, in a **note color**, pinned to the board's cells or beside them, in board units.
+  The **text box** is the note open for typing.
 - **Text Anywhere** — the script `text-anywhere.user.js`, and the tool it adds, named **Text** on its button.
   Called Draw Tool before 0.17.0, when it also drew lines and shapes, and Text Annotation until 0.27.0; its old install address
   `draw-tool.user.js` stays as its **handover**, frozen at 0.45.1.

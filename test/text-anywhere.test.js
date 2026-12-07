@@ -1019,7 +1019,7 @@ test('a saved note that is fixed on the screen is still read, and placing it aga
   assert.equal('fixed' in placedNote(fixed, [40, 700], board), false)
 })
 
-test('the board view of a note gives an off-board note its board point under the screen point, and leaves an on-board note as it is', () => {
+test('the board view of a note gives a note a board point under the screen point wherever it is stored, and leaves a note drawn at its own board point as it is', () => {
   const on = textNote([50, 60], 'hi', 3, 20)
   const off = placedNote(on, [40, 700], board)
   assert.deepEqual(boardView(on, toBoard), on)
@@ -1028,7 +1028,7 @@ test('the board view of a note gives an off-board note its board point under the
   assert.deepEqual(notesTouched([on, off].map((note) => boardView(note, toBoard)), point, point, 'none'), [1])
 })
 
-test('a note\'s screen point is its fixed point off the board, and its board point taken to the screen on it', () => {
+test('a note\'s screen point is its board point taken to the screen, and a fixed note\'s own point', () => {
   const on = textNote([50, 60], 'hi', 3, 20)
   assert.deepEqual(screenPoint(on, toScreen), [200, 170])
   assert.deepEqual(screenPoint(placedNote(on, [40, 700], board), toScreen), [40, 700])

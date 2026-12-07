@@ -36,9 +36,9 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   resizes it. When the window or layout puts a text's box partly past the window's edge, the text is drawn at the nearest point
   wholly inside the window, and its saved point stays as it was, so it is back in its own place once the window or layout
   allows; only the solver's own move or resize saves a new point.
-- **Layering**: both are drawn at the board's scale, in a layer over the page that sits above the digits and below SudokuPad's
-  dialogs and menu. Where they overlap a text still stored under `fixed` is drawn, and clicked, above the others; among texts of one kind the one
-  made last is on top.
+- **Layering**: texts are drawn at the board's scale, in a layer over the page that sits above the digits and below SudokuPad's
+  dialogs and menu. Where they overlap a text still stored under `fixed` (an earlier version's) is drawn, and clicked, above the
+  others; among the rest the one made last is on top.
 - **A note's box**: a note never resized has one 16 em wide and 8 lines high at its text size, which it fits up to; a resized one
   is exactly the size a resize handle set, stored on the note as `box: [width, height]` in board units, on the board or off it,
   since a note off the board is drawn at the board's scale too. A long line wraps inside it and text past its bottom scrolls: the

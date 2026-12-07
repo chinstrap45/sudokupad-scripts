@@ -46,7 +46,7 @@ describe('Text Anywhere\'s notes while SudokuPad is paused', { concurrency: fals
   })
   after(async () => { await context.close() })
 
-  it('pausing blurs the pinned and the fixed note and they take no pointer; resuming brings them back sharp, clickable and in place', async () => {
+  it('pausing blurs the note over the board and the one beside it and they take no pointer; resuming brings them back sharp, clickable and in place', async () => {
     assert.deepEqual(await textAnywhere.texts(p), ['r3c4 = 7', 'fixed'])
     assert.equal(await layerBlurred(), false, 'sharp while the timer runs')
     assert.notEqual(await pointerTakers(), 0, 'the notes take a press under Text Anywhere')

@@ -662,8 +662,11 @@
   // out, so no save stores it, and a note given a new point is drawn at that one.
   const SHOWN_AT = Symbol('shown at')
 
+  // The note's stored point: screen pixels for an earlier version's `fixed` note, board units for the rest.
+  const storedPoint = (note) => note.fixed ?? note.at
+
   const drawnPoint = (note) => {
-    const stored = note.fixed ?? note.at
+    const stored = storedPoint(note)
     return note[SHOWN_AT]?.from === stored ? note[SHOWN_AT].point : stored
   }
 
@@ -757,7 +760,7 @@
   const CORNERS = { topLeft: [-1, -1], topRight: [1, -1], bottomLeft: [-1, 1], bottomRight: [1, 1] }
 
   // The note with the box corner `corner` of CORNERS dragged to screen point `point`, the opposite corner kept at screen point `anchor`. The box is in board
-  // units on the board and off it, since a note off the board is drawn at the board's scale too; the note's point moves to the box's new top left, pinned or fixed as it was.
+  // units on the board and off it, since a note off the board is drawn at the board's scale too; the note's point moves to the box's new top left, in board units.
   // A short note can shrink back to its `autoSize` in board units, which is why the floor is not MIN_BOX_EM alone.
   /**
    * @param {TextNote} note
@@ -4954,8 +4957,9 @@
   // a new point. A note being dragged or resized is left to follow the pointer, and is drawn in reach once it is let go.
   function showReachable (notes, map) {
     for (const { element, note } of notes) {
-      const stored = note.fixed ?? note.at
+      const stored = storedPoint(note)
       const point = reachOf(note, map)
+      // Within float noise of the stored point (the epsilon is a screen pixel's, far finer than a board unit's rounding).
       if (point.every((v, i) => Math.abs(v - stored[i]) <= PIXEL_SNAP_EPSILON_PX)) delete note[SHOWN_AT]
       else note[SHOWN_AT] = { from: stored, point }
       showNote(element, note, map)
@@ -6113,10 +6117,8 @@
 
   // The solver's own move or resize keeps the point a note will be drawn at, so a note dropped partly past the window's edge stays where it is seen.
   function keepDrawnPoints (indices, map) {
-    for (const i of indices) {
-      const note = puzzleNotes[i]
-      puzzleNotes[i] = note.fixed ? { ...note, fixed: reachOf(note, map) } : { ...note, at: reachOf(note, map) }
-    }
+    // Every caller has just placed or resized the note, which stores it in board units, so no `fixed` note reaches here.
+    for (const i of indices) puzzleNotes[i] = { ...puzzleNotes[i], at: reachOf(puzzleNotes[i], map) }
   }
 
   function endErase () {

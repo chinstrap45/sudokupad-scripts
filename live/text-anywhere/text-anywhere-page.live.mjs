@@ -135,8 +135,9 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     assert.deepEqual(await stable(() => noteInCells('B')), belowCells)
   })
 
-  it('after SudokuPad lays the page out again, with no window resize, an on-board note stays over its cells', async () => {
+  it('after SudokuPad lays the page out again, with no window resize, an on-board note stays over its cells and an off-board one beside them', async () => {
     const cells = await noteInCells('G')
+    const belowCells = await noteInCells('B')
     const cellWidth = () => read(() => Framework.app.grid.getCell(0, 0).elem.getBoundingClientRect().width)
     const widthBefore = await cellWidth()
     // App.resize fits the board to the .game box; a narrower box makes a smaller board.
@@ -146,6 +147,7 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     })
     assert.notEqual(await cellWidth(), widthBefore, 'the layout changed the board\'s size')
     assert.deepEqual(await stable(() => noteInCells('G')), cells)
+    assert.deepEqual(await stable(() => noteInCells('B')), belowCells, 'the note below the board moved with it')
     await read(() => {
       /** @type {HTMLElement} */ (document.querySelector('.game')).style.width = ''
       Framework.app.resize()
@@ -225,7 +227,12 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     assert.equal(note.box.length, 2)
     assert.equal(note.fixed, undefined)
     assert.notDeepEqual(note.at, before, 'saved where it was drawn, inside the window')
-    await finishNote(p)
+    await reload()
+    const reloaded = await read((selector) => {
+      const { right, bottom } = [...document.querySelectorAll(selector)].find((e) => e.textContent === 'N').getBoundingClientRect()
+      return right <= window.innerWidth && bottom <= window.innerHeight
+    }, TEXTS)
+    assert.equal(reloaded, true, 'the saved point is the drawn one: after a reload the note is still wholly inside the window')
   })
 
   it('the page raised no error', () => {

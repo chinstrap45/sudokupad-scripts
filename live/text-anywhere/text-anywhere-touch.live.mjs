@@ -98,6 +98,7 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
       const [x, y] = (await savedNote('hello there')).at
       const [wantX, wantY] = await boardPoint(click)
       // The text starts at the click, so the stored point is half a line above it; the view shift would move it along x.
+      // The y tolerance is in board units: the half line the stored point sits above the click, at the note's size.
       assert.equal(Math.abs(x - wantX) < 1.5 && Math.abs(y - wantY) < 20, true, `the saved point ${[x, y]} is the click's ${[wantX, wantY]}`)
     })
   })
