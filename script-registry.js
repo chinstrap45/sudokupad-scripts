@@ -34,5 +34,7 @@ function guardId (source) {
 
 // Here and not in live/: live/changed.mjs counts a harness constant built from the whole list as installing every script.
 const guardIds = () => scriptFiles().map((file) => guardId(scriptSource(file)))
+// The scripts that copy in the welcome bar (lib/welcome-bar.js).
+const welcomeBarScripts = () => scriptFiles().filter((file) => scriptSource(file).includes('// <lib:welcome-bar>'))
 
-module.exports = { HANDOVERS, CANEFF_RAW, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds }
+module.exports = { HANDOVERS, CANEFF_RAW, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

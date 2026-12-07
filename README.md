@@ -16,7 +16,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 
 | Script | What it does | Install |
 | --- | --- | --- |
-| Pen Tool Extras | Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on. [Details](https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pen-tool-extras.user.js) |
+| Pen Tool Extras | Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on. [Details](https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pen-tool-extras.user.js) |
 | Text Anywhere | Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes. [Details](https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/text-anywhere.user.js) |
 | Color by Digit | Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve. [Details](https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js) |
 | Dark Page | Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/dark-page.user.js) |
@@ -61,6 +61,7 @@ The full reference, with every profile, pulldown and mode, is [docs/color-by-dig
 
 Ported from the rules-pane fit of twitch-rules-scroller's stream script, which grew from Nell Gwyn's SudokuPad-ResizeRules.
 
+- After install, a bar at the bottom of the page says the script is on, with an Open options button. Once you answer it, it is gone for good.
 - In landscape, the rules pane takes all the height the page has to spare (the controls column is lifted so it stays on the page, and keeps SudokuPad's scale) and keeps SudokuPad's width. Only when the rules would still scroll at SudokuPad's own font size does it widen, as far as it takes to stop the scroll at that size and no further than the window's right edge, less 8 px. Only when they would still scroll at the widest does the font shrink, to 70% of SudokuPad's size at the least; below that the rules scroll. Rules that fit take the largest font at which they still do, up to 150% of SudokuPad's size. It refits on a window resize and on each SudokuPad layout.
 - In portrait it leaves SudokuPad as it is.
 - A small A and a large A, in the pane's top edge at its left corner, clear of the text in any window size and even when the rules scroll, move the font a pixel at a time from the fitted size, between 70% and 150% of SudokuPad's own; the one that can go no further is grayed. The large A also widens the pane when the bigger font would scroll at the current width, only as far as it takes. The two buttons show only while the pointer is over the pane, a corner or the buttons.
@@ -69,6 +70,8 @@ Ported from the rules-pane fit of twitch-rules-scroller's stream script, which g
 - A puzzle's text size and pane size, if you change them with the A buttons or the drag corners, are kept per puzzle, for the last 50 puzzles you resized or opened: you get them back when you return to one of them, and every other puzzle starts at the fitted default. Reset puzzle size in the Auto Rules Resizer dialog clears the current puzzle's at once.
 
 ### UI Tweaks
+
+After install, a bar at the bottom of the page says the script is on, with an Open options button. Once you answer it, it is gone for good.
 
 Its dialog has seven options, each applied at once on Save and kept in the browser. Restore defaults sets the boxes back to how they start, as a draft that Cancel drops:
 

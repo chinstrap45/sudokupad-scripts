@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.130
+// @version      1.32.131
 // @author       ChinStrap
-// @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. If SudokuPad's pen tool is off, the script offers once to turn it on.
+// @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.130'
+  const VERSION = '1.32.131'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1751,10 +1751,9 @@
       label: 'pen erase',
       needs: { ...APP, ...PEN_ACTIONS, 'ToolPen.tool.getInputRc': 'function', 'Framework.app.xyToRCExact': 'function', ...GRID_SIZE, ...CELLS }
     },
-    penMessage: {
-      label: 'pen tool message',
-      needs: { ...APP, 'Framework.getSetting': 'function', 'Framework.setSetting': 'function', 'Framework.on': 'function', 'Framework.off': 'function' },
-      onSkip: () => document.querySelectorAll(`.${PEN_MESSAGE}`).forEach((el) => el.remove())
+    penTool: {
+      label: 'automatic pen tool',
+      needs: { ...APP, 'Framework.getSetting': 'function', 'Framework.setSetting': 'function' }
     }
   }
   const inForce = settingDefaults()
@@ -1794,7 +1793,6 @@
       DOT_FILL_CSS,
       pickerCss(CLASS_PREFIX, 'pen'),
       DIALOG_CSS,
-      PEN_MESSAGE_CSS,
       steps.penPanel.off ? '' : PANEL_CSS
     ].join('\n'))
   }
@@ -4520,77 +4518,27 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     syncPenPanel()
   }
 
-  // 11. The pen tool message: shown once, when SudokuPad's pen tool is off
-  const PEN_MESSAGE = `${CLASS_PREFIX}pen-message`
-  const PEN_MESSAGE_KEY = 'PenColor_penmessage'
+  // 11. SudokuPad's pen tool, which this script is useless without: turned on at each start
   const PEN_SETTING = 'toolpen'
   const SETTINGS_TIMEOUT_MS = 10000
-  const PEN_MESSAGE_CSS = [
-    // The host is as wide as half the window, which would wrap the text.
-    `.${PEN_MESSAGE} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
-    // It would cover the foot of a SudokuPad dialog, where the settings dialog has the scripts' own entries.
-    `body:has(.dialog-overlay) .${PEN_MESSAGE} { display: none; }`,
-    // SudokuPad gives every button on the page the size of its own.
-    `.${PEN_MESSAGE} button { height: 28px; min-width: 28px; flex: none; }`,
-    `.${PEN_MESSAGE} [data-act="turn-on"] { background: #fff; color: ${SUDOKUPAD_PURPLE}; border: none; border-radius: 4px; padding: 4px 10px; font: bold 14px/1.3 sans-serif; white-space: nowrap; cursor: pointer; }`,
-    `.${PEN_MESSAGE} [data-act="turn-on"]:hover { background: ${CONTROL_HOVER}; }`,
-    `.${PEN_MESSAGE} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`
-  ].join('\n')
 
-  // With the saved settings off an answer cannot be kept, so the message would come back on every load.
-  /** @param {{ penOn: boolean, answered: boolean, canSave: boolean }} state */
-  const showsPenMessage = ({ penOn, answered, canSave }) => !penOn && !answered && canSave
-
-  async function offerPenTool () {
-    const answered = savedData.getData(PEN_MESSAGE_KEY) !== null
-    const shows = (penOn) => showsPenMessage({ penOn, answered, canSave: !steps.saved.off })
-    if (steps.penMessage.off || !shows(false)) return
+  async function turnPenToolOn () {
+    if (steps.penTool.off) return
     try {
       // `Framework.getApp` resolves before SudokuPad reads its saved settings, and until then the pen tool reads as off.
       await whenReady(() => Framework.settingsInitialized, { timeoutMs: SETTINGS_TIMEOUT_MS, what: 'SudokuPad\'s settings' })
     } catch (error) {
-      steps.penMessage.skip(error)
+      steps.penTool.skip(error)
       return
     }
-    steps.penMessage.run(() => {
-      if (shows(Boolean(Framework.getSetting(PEN_SETTING)))) showPenMessage()
+    steps.penTool.run(() => {
+      if (!Framework.getSetting(PEN_SETTING)) Framework.setSetting(PEN_SETTING, true)
     })
-  }
-
-  // It stands with the notice bars but has no `data-script`, which marks a bar that reports a fault.
-  function showPenMessage () {
-    const message = document.createElement('div')
-    message.className = PEN_MESSAGE
-    const text = document.createElement('span')
-    text.textContent = `${SCRIPT_NAME} adds to SudokuPad's pen tool, which is off until you turn it on.`
-    const turnOn = document.createElement('button')
-    turnOn.type = 'button'
-    turnOn.dataset.act = 'turn-on'
-    turnOn.textContent = 'Turn on pen tool'
-    const dismiss = dismissButton(document)
-    const answer = () => {
-      message.remove()
-      window.removeEventListener('keydown', keepPressKeys, true)
-      Framework.off('togglesetting', onSetting)
-      savedData.setData(PEN_MESSAGE_KEY, true)
-    }
-    // Turned on in SudokuPad's own settings, or by the button here.
-    const onSetting = steps.penMessage.bind((name, on) => { if (name === PEN_SETTING && on) answer() })
-    // SudokuPad's own Enter checks the puzzle, and its Space picks the next tool and keeps the browser from pressing the button.
-    const keepPressKeys = steps.penMessage.bind((event) => {
-      if (['Enter', 'NumpadEnter', 'Space'].includes(event.code) && event.target.closest?.(`.${PEN_MESSAGE}`)) event.stopPropagation()
-    })
-    turnOn.addEventListener('click', steps.penMessage.bind(() => Framework.setSetting(PEN_SETTING, true)))
-    dismiss.addEventListener('click', steps.penMessage.bind(answer))
-    window.addEventListener('keydown', keepPressKeys, true)
-    Framework.on('togglesetting', onSetting)
-    message.append(text, turnOn, dismiss)
-    noticeHost(document).append(message)
   }
 
   // 12. Startup: the test exports, the Framework guard and Framework.getApp()
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, VERSION, READERS, copiedSettings, pastedSettings, SETTINGS, draftWithBox, slider, flag, flags, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf, readPenColors, presetColorSet, startupPenColors, PRESET_LABELS, parseColor, darkenColor, buildThicknessCss, buildOpacityCss, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH, ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave, MARK_VALUES, MARKS_LAYER_ID, PEN_PAGES, LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, arrowLine, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, normalizeLineMode, LINE_MODES, buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, lackingInternals, FEATURES, markGrowthScale, DASH, normalizeMarkSettings, stepType, addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES, SUDOKUPAD_PEN_COLORS, THICKNESS, OPACITY, FULL_WIDTH_VALUES, HOLD_TO_EDIT_MS, arrowHeads, TRAY_CLASS, showsPenMessage }
+    module.exports = { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, VERSION, READERS, copiedSettings, pastedSettings, SETTINGS, draftWithBox, slider, flag, flags, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf, readPenColors, presetColorSet, startupPenColors, PRESET_LABELS, parseColor, darkenColor, buildThicknessCss, buildOpacityCss, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH, ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave, MARK_VALUES, MARKS_LAYER_ID, PEN_PAGES, LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, arrowLine, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, normalizeLineMode, LINE_MODES, buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, lackingInternals, FEATURES, markGrowthScale, DASH, normalizeMarkSettings, stepType, addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES, SUDOKUPAD_PEN_COLORS, THICKNESS, OPACITY, FULL_WIDTH_VALUES, HOLD_TO_EDIT_MS, arrowHeads, TRAY_CLASS }
   }
   // A page with no Framework is not SudokuPad (the match covers other pages of crackingthecryptic.com); a Framework without `getApp` holds every install step off, which the probe reports.
   if (typeof Framework === 'undefined') return
@@ -4615,7 +4563,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     effectsOf(SETTING_NAMES).forEach((effect) => effect())
     applyStyle()
     addSettingsEntry(dialogs, steps.settings, { name: 'pentoolextras', content: SCRIPT_NAME, open: openDialog })
-    offerPenTool()
+    turnPenToolOn()
     const colorsAtStart = startupPenColors(savedData.getData(COLORS_KEY), hasColorTool)
     if (colorsAtStart.load) return adoptColors(colorsAtStart.load)
     // The install save, once. Off (no Framework.setData) there is nothing to save with.

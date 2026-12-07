@@ -200,10 +200,10 @@ describe('SudokuPad has no Framework.getData', { concurrency: false }, () => {
   })
   after(async () => { await context.close() })
 
-  it('one console warning names the saved options, and the bar says they are off', async () => {
+  it('one console warning names the saved options and the welcome bar, and the bar says they are off', async () => {
     assert.equal(await settle(async () => warned.length, 1), 1, warned.join('\n'))
-    assert.equal(warned[0], 'ui-tweaks: saved options skipped because SudokuPad has no Framework.getData')
-    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: saved options is off because SudokuPad changed\.Check for an updateReport/)
+    assert.equal(warned[0], 'ui-tweaks: saved options, welcome bar skipped because SudokuPad has no Framework.getData')
+    assert.match(await p.locator(UI_TWEAKS_BAR).textContent(), /^UI Tweaks: saved options, welcome bar are off because SudokuPad changed\.Check for an updateReport/)
   })
 
   it('the Tab option still works with its default, and the settings entry is still there', async () => {

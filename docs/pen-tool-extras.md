@@ -5,17 +5,16 @@
 
 The full reference. For a quick look, see the [details page](https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html).
 
-SudokuPad's pen tool is off until you turn it on. See [The pen tool message](#the-pen-tool-message).
+The script turns SudokuPad's pen tool on. See [The pen tool is always on](#the-pen-tool-is-always-on).
 
 Lines drawn with a page 2 or page 3 pen (dashed and arrow lines) are invisible to anyone without this script. SudokuPad stores them and shares them in the replay, but without the script's CSS it draws them with no color. The edge arrows, edge circles, grid-corner marks and cell dots the script adds draw as nothing without it too, on any page.
 
-A replay played with SudokuPad's own pen tool setting off draws page 1 and page 2 marks in pen color 1, with or without the script: a page 2 dashed line comes out solid, and edge and corner marks lose their colors. Page 3 lines keep their colors and arrows. Turn the pen tool on before playing a replay. See `docs/research/sudokupad-replay-files.md`.
+A replay played with SudokuPad's own pen tool setting off draws page 1 and page 2 marks in pen color 1, with or without the script: a page 2 dashed line comes out solid, and edge and corner marks lose their colors. Page 3 lines keep their colors and arrows. This script turns the setting on at each load ([below](#the-pen-tool-is-always-on)); without it, turn the pen tool on before playing a replay. See `docs/research/sudokupad-replay-files.md`.
 
-## The pen tool message
+## The pen tool is always on
 
-When the script starts with SudokuPad's pen tool off, a message at the bottom of the page says so, with a "Turn on pen tool" button and a × that dismisses it. The button turns on SudokuPad's own Enable Pen Tool setting, and the pen button appears with no reload.
-
-The message shows until it is answered, and once only. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle. Either button saves the answer under `PenColor_penmessage`, and so does turning the pen tool on in SudokuPad's settings while the message is up. After that it never comes back, even with the pen tool turned off later. With the pen tool already on, or with the saved settings off (§ If SudokuPad changes), it doesn't show. Copy settings leaves the answer out.
+At each start the script turns on SudokuPad's own Enable Pen Tool setting if it is off, so the pen button is there from the first
+load. Turned off in SudokuPad's settings, it is on again at the next load. To play without the pen tool, turn the script off.
 
 ## The pen panel
 
@@ -274,6 +273,6 @@ The settings dialog names the skipped steps in one line under its title (every s
 | marks | the pen tool's `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the renderer's `renderPen`, `rcToPathData` or `CellSize`, the grid's `getCell`, `rows` or `cols`, or the app's `xyToRCExact` or `puzzle.cells` | A click on an edge or a corner is SudokuPad's own edge click (its X), and a click in a cell's middle is SudokuPad's own circle and cross. The arrows, circles, corner marks and dots you drew stay stored in the puzzle and its replay, and draw as nothing |
 | pen panel | the pen tool (`ToolPen.tool`), or the `.penlinemode` element in its panel (checked a second after the panel shows) | SudokuPad's own line mode pulldown stays in the panel, and the sliders, the tray and the three control buttons (line mode, line type and settings), which would take its rows, are left out. Tab still turns pages |
 | pen erase | the pen tool's `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the app's `xyToRCExact` or `puzzle.cells`, the grid's `getCell`, `rows` or `cols` | A right click is SudokuPad's own click, and the browser's menu opens |
-| pen tool message | Framework's `getSetting`, `setSetting`, `on` or `off`; also skipped when SudokuPad has not read its settings within 10 seconds | No message offers to turn the pen tool on. Turn it on in SudokuPad's settings |
+| automatic pen tool | Framework's `getSetting` or `setSetting`; also skipped when SudokuPad has not read its settings within 10 seconds | The script leaves SudokuPad's pen tool as you set it. Turn it on in SudokuPad's settings |
 | saved settings | Framework's `getData`, `setData` or `removeData` | The settings and pen colors start from their defaults, and nothing is kept |
 | settings | Framework's `addSetting`, `showDialog` or `closeDialog` | SudokuPad's settings menu has no Pen Tool Extras entry, and the pen panel has no settings button |

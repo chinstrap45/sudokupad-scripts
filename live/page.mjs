@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { closeRouted, LOAD_MS, puzzleUrl, routeSudokuPad, routeStubs, START } from './cache.mjs'
-import { guardIds } from '../script-registry.js'
+import { guardIds, welcomeBarScripts } from '../script-registry.js'
 import { settle } from './settle.mjs'
 
 export { START }
@@ -101,15 +101,29 @@ export async function pictureOf (p, { path, selector, keepDialog }) {
   await (selector === undefined ? p : p.locator(selector).first()).screenshot({ path, animations: 'disabled', caret: 'hide' })
 }
 
+// The welcome bar's saved key ends so, read from the shared module so a test cannot drift from it.
+const WELCOME_BAR_SUFFIX = /const WELCOME_BAR_SUFFIX = '([^']+)'/.exec(readFileSync(new URL('../lib/welcome-bar.js', import.meta.url), 'utf8'))[1]
+// Every script that copies the bar in; a script's id is its file's name.
+const WELCOME_BAR_KEYS = welcomeBarScripts().map((file) => `svencodes_${file.replace('.user.js', '')}${WELCOME_BAR_SUFFIX}`)
+
+// Plants each welcome bar as answered on every later load of `p`, so a check meets a settled install and no bar lies over the page.
+/** @param {Page} p */
+const plantAnsweredBars = (p) => p.addInitScript((keys) => {
+  if (window.location.hostname !== 'sudokupad.app') return
+  for (const key of keys) window.localStorage.setItem(key, 'true')
+}, WELCOME_BAR_KEYS)
+
+// `firstRun` leaves the welcome bars unanswered, as on a new install.
 // A `url` loads that puzzle from sudokupad.app itself, so only the trackers and the solve counter are stubbed and no recording is served.
 /**
  * @param {BrowserContext} context
- * @param {{ expectedSkips?: RegExp[], url?: string }} [options]
+ * @param {{ expectedSkips?: RegExp[], url?: string, firstRun?: boolean }} [options]
  */
-export async function newPage (context, { expectedSkips, url } = {}) {
+export async function newPage (context, { expectedSkips, url, firstRun } = {}) {
   const errors = []
   const p = await context.newPage()
   await plantPictureSettings(p)
+  if (!firstRun) await plantAnsweredBars(p)
   collectPageErrors(p, errors)
   collectSkipLines(p, errors, expectedSkips)
   await (url === undefined ? routeSudokuPad(p) : routeStubs(p))
@@ -134,12 +148,12 @@ export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'loa
 // `expectedSkips` (patterns) declares the skip lines a suite plants on purpose; any other skip line lands in `errors`.
 /**
  * @param {import('playwright').Browser} browser
- * @param {{ contextOptions?: import('playwright').BrowserContextOptions, seed?: (p: Page, errors: string[]) => unknown, expectedSkips?: RegExp[] }} [options]
+ * @param {{ contextOptions?: import('playwright').BrowserContextOptions, seed?: (p: Page, errors: string[]) => unknown, expectedSkips?: RegExp[], firstRun?: boolean }} [options]
  */
-export async function openPage (browser, { contextOptions = {}, seed, expectedSkips } = {}) {
+export async function openPage (browser, { contextOptions = {}, seed, expectedSkips, firstRun } = {}) {
   const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
   try {
-    const { p, errors } = await newPage(context, { expectedSkips })
+    const { p, errors } = await newPage(context, { expectedSkips, firstRun })
     if (seed) await seed(p, errors)
     await gotoPuzzle(p)
     return { context, p, errors }

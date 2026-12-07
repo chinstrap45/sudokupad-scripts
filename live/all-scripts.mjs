@@ -50,7 +50,7 @@ export const rulesWidth = (p) => p.evaluate(() => Math.round(document.querySelec
 /** @param {import('playwright').Page} p */
 export const rulesScroll = (p) => p.evaluate(() => { const r = document.querySelector('.puzzle-rules'); return r.scrollHeight > r.clientHeight })
 
-// Reloads the page and puts all the scripts back, without `ready`, which would set the pen tool on again.
+// Reloads the page and puts all the scripts back, without `ready`, which would turn the settings it needs on again.
 /** @param {import('playwright').Page} p */
 export async function reloadWithScripts (p) {
   await reloadWith(p, FILES)

@@ -7,6 +7,8 @@ The full reference. How the pane fits, the small A and large A buttons, the drag
 script notes; this page adds what is saved. What every script shares, the settings dialog and the guard, is in [What every script
 shares](shared.md).
 
+After install a bar says the script is on and opens its dialog: [The welcome bar](shared.md#the-welcome-bar).
+
 ## The font offset
 
 The px the A buttons add to or take from the automatic font size, one a press, the font kept between 70% and 150% of SudokuPad's own.

@@ -57,6 +57,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   pen color button.
 - **unreadable value** — a saved value its script's reader refuses (`lib/store.js`), as a later version's shape would be after a
   downgrade. It is kept under a copy of its key before any save can write over it.
+- **welcome bar** — the bar at the bottom of the page by which UI Tweaks and Auto Rules Resizer say they are on after install, with
+  an Open options button, until it is answered (`lib/welcome-bar.js`). Not the **notice bar**, which reports a fault.
 
 ## SudokuPad
 
@@ -180,8 +182,6 @@ Behavior: `docs/pen-tool-extras.md`.
   the dialog that takes it out of the panel. Text Anywhere's panel has the same for its Size and Opacity sliders.
 - **Pen Tool Extras** — the script `pen-tool-extras.user.js`. It adds customizable **pen colors**, the dashed and arrow **pen
   pages**, and marks at cell centers, on cell edges and at grid corners to SudokuPad's pen tool.
-- **pen tool message** — the bar at the bottom of the page that offers, once, to turn SudokuPad's pen tool on. Not the
-  **notice bar**, which reports a fault.
 - **reverse character** — see **direction character**.
 - **settings button** — the third button of the **controls row**, an outline gear, which opens the settings dialog.
 - **slider box** — see **pen panel sliders**.
