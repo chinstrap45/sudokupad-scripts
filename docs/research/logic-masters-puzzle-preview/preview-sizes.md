@@ -1,7 +1,7 @@
 # What size the portal's preview pictures are
 
-Puzzle Preview holds a 100 by 100 pixel space for each preview before the picture arrives (#1417). It scales a picture to at most
-100 wide, so the space fits when pictures are about square.
+Puzzle Preview holds a 100 by 100 pixel space for each preview before the picture arrives (#1417), and never changes it (#1543). It
+fits a picture inside that space, so a square one fills it.
 
 ## Method
 
@@ -19,4 +19,4 @@ preview picture of 6 of them, spread through the list.
 
 ## Verdict
 
-Mostly square or a little wider than tall, so 100 is the height to hold. None of the six was taller than wide.
+Mostly square or a little wider than tall, so a square space suits them. None of the six was taller than wide.
