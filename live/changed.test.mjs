@@ -142,9 +142,8 @@ describe('selectLiveFiles', () => {
     assert.deepEqual(pick('logic-masters-puzzle-preview.user.js'), ['live/logic-masters-puzzle-preview/lm.live.mjs'])
   })
 
-  it('selects only the folder of a script that is not a SudokuPad one, and nothing for the frozen handover', () => {
+  it('selects only the folder of a script that is not a SudokuPad one', () => {
     assert.deepEqual(select('logic-masters-puzzle-preview.user.js'), { files: ['live/logic-masters-puzzle-preview/lm.live.mjs'], widenedBy: null })
-    assert.deepEqual(select('draw-tool.user.js'), { files: [], widenedBy: null })
   })
 
   it('selects the live files whose references reach a changed helper, however deep', () => {

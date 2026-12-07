@@ -45,10 +45,9 @@ function assertWrongArgument ({ status, output }, file, line = '\\d+') {
 }
 
 describe('the type check in npm run lint (#1368)', () => {
-  it('passes over the tree, reading neither a copied lib block nor the frozen draw-tool.user.js', () => {
+  it('passes over the tree, reading no copied lib block', () => {
     const { status, output } = lintCopy({
-      [SCRIPT]: (text) => text.replace(/^ *\/\/ <\/lib:wrap-index>$/m, (close) => `  ${WRONG_LIB_ARGUMENT}${close}`),
-      'draw-tool.user.js': append("Math.abs('one')\n")
+      [SCRIPT]: (text) => text.replace(/^ *\/\/ <\/lib:wrap-index>$/m, (close) => `  ${WRONG_LIB_ARGUMENT}${close}`)
     })
     assert.equal(status, 0, output)
   })

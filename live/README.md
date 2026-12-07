@@ -405,7 +405,7 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
 ## The pull-request fuzz
 
 `.github/workflows/fuzz-pr.yml` (#724) fuzzes a pull request for 5 minutes (`npm run test:fuzz -- --minutes 5 --shrink-minutes 3`), so a bug a change adds shows on the pull request and not in the nightly the morning after.
-It runs on a `pull_request` whose paths are a SudokuPad script's `*.user.js` (not `draw-tool.user.js`), `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `script-registry.js`, `sync-lib.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
+It runs on a `pull_request` whose paths are a SudokuPad script's `*.user.js`, `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `script-registry.js`, `sync-lib.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
 A change under `live/fuzz/` also runs `npm run test:fuzz:smoke` after the fuzz (the `harness` step reads the diff against the base), since the harness's own unit tests run on a fake page and the smoke is its test on the real one. A change under `live/fuzz/` alone fuzzes with no `--focus`, as a change to `lib/` does.
 
 - **It is advisory** (#1030). `dev` has no branch protection, so it is no required check: a red run is read, not waited on, and a merge does not wait for the 5 minutes. Three of the pull requests merged before this ruling were merged red.
@@ -488,8 +488,4 @@ so they never start. The recipe and its caveats are `docs/research/tooling/tampe
 - It runs when a change touches a `// ==UserScript==` header line other than `@version` or adds a script (`AGENTS.md` § End-to-end seam),
   and every night in the daily watch, after `watch:live`, so a new Tampermonkey shows up within a day. Chromium changes
   only when `package-lock.json`'s Playwright does. A red nightly run files one `bug` issue, and none while it is open.
-- In a Tampermonkey of its own, it follows Text Anywhere's move (#711): the last copy main served from `draw-tool.user.js`,
-  fetched at its commit, installs; two clicks on the dashboard's "Check for updates" take it to the handover and then to
-  the checkout's `text-anywhere.user.js`. Each copy is served from `127.0.0.1` with its raw GitHub addresses pointed
-  there, so the updates fetch the checkout's files; `test/text-anywhere.test.js` holds the handover's real addresses.
 - It does not cover the Chrome Web Store install, the browser's own prompts or Tampermonkey's scheduled update check.

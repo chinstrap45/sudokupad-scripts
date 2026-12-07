@@ -1,6 +1,7 @@
 # Every script stays at the root, and the old install address is a frozen handover
 
-Status: accepted, 2026-11-10 (Chris, 2026-11-10; #711, #800)
+Status: the handover half is superseded by `docs/adr/0011-the-old-install-address-is-removed.md` (2026-12-07); the rule that every
+script stays at the root stands. Accepted 2026-11-10 (Chris, 2026-11-10; #711, #800)
 
 Every `*.user.js` stays at the repo root. Each script's `@updateURL` and `@downloadURL` name its raw address on `main`, and every
 installed copy checks that address for updates; moving a file would strand every install of it.

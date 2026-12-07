@@ -3,16 +3,14 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { scriptFiles, publishedScriptFiles, scriptSource, guardId, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, scriptSource, guardId, OTHER_SITE_SCRIPTS, DEV_SCRIPTS } = require('../script-registry.js')
 
-test('scriptFiles lists every *.user.js at the root but a handover and a script of another site, and each handover names a script', () => {
+test('scriptFiles lists every *.user.js at the root but a script of another site', () => {
   const root = fs.readdirSync(path.join(__dirname, '..')).filter((f) => f.endsWith('.user.js')).sort()
-  for (const old of Object.keys(HANDOVERS)) assert.ok(root.includes(old), `${old} is a handover and is missing`)
   for (const other of OTHER_SITE_SCRIPTS) assert.ok(root.includes(other), `${other} is a script of another site and is missing`)
-  assert.deepEqual(publishedScriptFiles(), root.filter((f) => !(f in HANDOVERS)))
+  assert.deepEqual(publishedScriptFiles(), root)
   assert.deepEqual(scriptFiles(), publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f)))
   for (const dev of DEV_SCRIPTS) assert.ok(publishedScriptFiles().includes(dev), `${dev} is a dev script and is missing`)
-  assert.ok(Object.values(HANDOVERS).every((file) => scriptFiles().includes(file)), 'every handover names a script')
 })
 
 test('guardId reads the id a script hands its guard, and says so when a script has no such call', () => {
@@ -24,5 +22,5 @@ test('guardId reads the id a script hands its guard, and says so when a script h
 test('scriptSource gives a root script as it is on disk, and refuses any other file, naming it', () => {
   const [file] = scriptFiles()
   assert.equal(scriptSource(file), fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))
-  for (const other of ['package.json', 'draw-tool.user.js', OTHER_SITE_SCRIPTS[0]]) assert.throws(() => scriptSource(other), { message: `no script ${other}` })
+  for (const other of ['package.json', OTHER_SITE_SCRIPTS[0]]) assert.throws(() => scriptSource(other), { message: `no script ${other}` })
 })
