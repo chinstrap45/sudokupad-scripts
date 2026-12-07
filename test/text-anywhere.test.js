@@ -996,15 +996,30 @@ test('a note placed on the board is stored in board units, rounded to a hundredt
   assert.deepEqual(note.at, [50, 60])
 })
 
-test('a note placed off the board is stored as a fixed screen point in its own key, with no board point an older version could read', () => {
+// A note an earlier version saved off the board: fixed at a screen point, with no board point.
+const legacyFixed = (note, fixed) => {
+  const { at, ...rest } = note
+  return { ...rest, fixed }
+}
+
+test('a note placed off the board is stored in board units under `at`, outside the cell area, so it stays beside the same part of the board', () => {
   const note = textNote([50, 60], 'hi', 3, 20, true)
   const off = placedNote(note, [40.044, 700], board)
-  assert.deepEqual(off, { kind: 'text', color: 3, size: 20, opacity: 100, bg: true, text: 'hi', fixed: [40.04, 700] })
-  assert.equal('at' in off, false)
-  assert.deepEqual(placedNote(off, [300, 250], board), { ...note, at: [100, 100] }, 'moved back onto the board, it is pinned again')
+  assert.deepEqual(off, { kind: 'text', color: 3, size: 20, opacity: 100, bg: true, text: 'hi', at: [-29.98, 325] })
+  assert.equal('fixed' in off, false)
+  const moved = { ...board, toBoard: ([x, y]) => [(x - 300) / 4, (y - 50) / 4] }
+  assert.deepEqual(placedNote(off, [300, 250], board), { ...note, at: [100, 100] }, 'moved onto the board, it stays in board units')
+  assert.notDeepEqual(placedNote(off, [40.044, 700], moved).at, off.at, 'a board that has moved gives the same screen point other board units')
 })
 
-test('the board view of a note gives an off-board note its board point under the screen point, and leaves an on-board note as it is', () => {
+test('a saved note that is fixed on the screen is still read, and placing it again stores it in board units', () => {
+  const fixed = legacyFixed(textNote([0, 0], 'old', 3, 20), [40, 700])
+  assert.deepEqual(readNoteList(JSON.parse(JSON.stringify([fixed]))), [fixed])
+  assert.deepEqual(placedNote(fixed, [40, 700], board).at, [-30, 325])
+  assert.equal('fixed' in placedNote(fixed, [40, 700], board), false)
+})
+
+test('the board view of a note gives a note a board point under the screen point wherever it is stored, and leaves a note drawn at its own board point as it is', () => {
   const on = textNote([50, 60], 'hi', 3, 20)
   const off = placedNote(on, [40, 700], board)
   assert.deepEqual(boardView(on, toBoard), on)
@@ -1013,24 +1028,34 @@ test('the board view of a note gives an off-board note its board point under the
   assert.deepEqual(notesTouched([on, off].map((note) => boardView(note, toBoard)), point, point, 'none'), [1])
 })
 
-test('a note\'s screen point is its fixed point off the board, and its board point taken to the screen on it', () => {
+test('a note\'s screen point is its board point taken to the screen, and a fixed note\'s own point', () => {
   const on = textNote([50, 60], 'hi', 3, 20)
   assert.deepEqual(screenPoint(on, toScreen), [200, 170])
   assert.deepEqual(screenPoint(placedNote(on, [40, 700], board), toScreen), [40, 700])
 })
 
-test('an off-board note drawn in reach is placed and hit at its drawn point, and at its own point again once that point changes', () => {
-  const off = placedNote(textNote([50, 60], 'hi', 3, 20), [40, 700], board)
+test('a fixed note drawn in reach is placed and hit at its drawn point, and at its own point again once that point changes', () => {
+  const off = legacyFixed(textNote([50, 60], 'hi', 3, 20), [40, 700])
   const drawn = { ...off, [SHOWN_AT]: { from: off.fixed, point: [60, 650] } }
   assert.deepEqual(screenPoint(drawn, toScreen), [60, 650])
   assert.deepEqual(boardView(drawn, toBoard).at, toBoard([60, 650]))
   const moved = placedNote(drawn, [30, 720], board)
-  assert.deepEqual(screenPoint(moved, toScreen), [30, 720], 'a note given a new point is drawn at it')
+  assert.deepEqual(screenPoint(moved, toScreen), [30, 720], 'a note given a new point is drawn at it, in board units')
   assert.deepEqual(boardView(moved, toBoard).at, toBoard([30, 720]))
 })
 
+test('a note in board units drawn in reach is placed and hit at its drawn board point, and at its own point again once that point changes', () => {
+  const off = placedNote(textNote([50, 60], 'hi', 3, 20), [40, 700], board)
+  const drawn = { ...off, [SHOWN_AT]: { from: off.at, point: [-10, 300] } }
+  assert.deepEqual(screenPoint(drawn, toScreen), toScreen([-10, 300]))
+  assert.deepEqual(boardView(drawn, toBoard).at, [-10, 300])
+  assert.equal(boardView(off, toBoard), off, 'a note drawn at its own point is its own view')
+  const moved = placedNote(drawn, [30, 720], board)
+  assert.deepEqual(screenPoint(moved, toScreen), [30, 720], 'a note given a new point is drawn at it')
+})
+
 test('saved off-board notes read back, and a note with both a board point and a fixed point, or neither, does not', () => {
-  const off = placedNote(sum, [40, 700], board)
+  const off = legacyFixed(sum, [40, 700])
   assert.deepEqual(readNoteList(JSON.parse(JSON.stringify([sum, off]))), [sum, off])
   for (const bad of [{ ...off, at: [1, 1] }, { ...sum, at: undefined }, { ...off, fixed: [1] }]) assert.deepEqual(readNotes([bad]), { notes: [], kept: [bad] }, JSON.stringify(bad))
 })
@@ -1524,9 +1549,13 @@ test('dragging a corner past its opposite one still leaves the minimum box on th
   assert.deepEqual(resized.at, [190, 97])
 })
 
-test('a note off the board keeps its fixed point\'s kind, and its box is in board units too, as its text is', () => {
+test('a resized note off the board is stored in board units, its box too, and a fixed one is stored in board units once resized', () => {
   const off = placedNote(textNote([50, 60], 'hi', 3, 20), [40, 700], board)
-  assert.deepEqual(resizedNote(off, [0, 680], [400, 800], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO), { ...off, box: [200, 60], fixed: [0, 680] })
+  assert.deepEqual(resizedNote(off, [0, 680], [400, 800], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO), { ...off, box: [200, 60], at: [-50, 315] })
+  const fixed = legacyFixed(off, [40, 700])
+  const resized = resizedNote(fixed, [0, 680], [400, 800], { ...board, scale: 2 }, CORNERS.bottomRight, AUTO)
+  assert.deepEqual(resized.at, [-50, 315])
+  assert.equal('fixed' in resized, false)
 })
 
 test('a resize of a note wider than three characters stops at about three characters wide and one line high', () => {

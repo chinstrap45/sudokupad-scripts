@@ -94,11 +94,12 @@ describe('Text Anywhere\'s touches', { concurrency: false }, () => {
       assert.equal(box.x >= WINDOW_PAD_PX - NEAR_PX, true, `the open note starts at ${box.x}, 20 px in`)
       assert.equal(box.x + box.width <= WINDOW.width - WINDOW_PAD_PX + NEAR_PX, true)
       await p.keyboard.press('Escape')
-      // Off the board a note stores its screen point.
-      const [x, y] = (await savedNote('hello there')).fixed
-      const [wantX, wantY] = click
+      // Off the board a note stores its board point too.
+      const [x, y] = (await savedNote('hello there')).at
+      const [wantX, wantY] = await boardPoint(click)
       // The text starts at the click, so the stored point is half a line above it; the view shift would move it along x.
-      assert.equal(Math.abs(x - wantX) < 1.5 && Math.abs(y - wantY) < 14, true, `the saved point ${[x, y]} is the click's ${[wantX, wantY]}`)
+      // The y tolerance is in board units: the half line the stored point sits above the click, at the note's size.
+      assert.equal(Math.abs(x - wantX) < 1.5 && Math.abs(y - wantY) < 20, true, `the saved point ${[x, y]} is the click's ${[wantX, wantY]}`)
     })
   })
 

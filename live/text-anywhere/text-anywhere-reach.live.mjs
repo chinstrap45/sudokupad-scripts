@@ -110,17 +110,19 @@ describe('Text Anywhere\'s fixed note after the window changes', { concurrency: 
     await p.mouse.down()
     await p.mouse.move(...dropAt, { steps: 8 })
     await p.mouse.up()
-    const dropped = (await saved())[0].fixed
-    assert.equal(Math.abs(dropped[0] - expected[0]) <= 2.5 && Math.abs(dropped[1] - expected[1]) <= 2.5, true, `dragged to ${expected}, stored at ${dropped}`)
-    assert.notDeepEqual(dropped, RIGHT_OF_PANEL, 'the new point is saved')
-    await reload()
-    assert.deepEqual((await saved())[0].fixed, dropped, 'the same point over a reload')
-    // Drawn on a whole device pixel, so within a pixel of the stored point.
+    const dropped = (await saved())[0]
+    assert.equal(dropped.fixed, undefined, 'a note the solver moved is stored in board units')
+    assert.equal(dropped.at.length, 2)
+    // Drawn on a whole device pixel, so within a pixel or two of where it was dropped.
     const drawn = (await boxes()).point
-    assert.equal(drawn.every((v, i) => Math.abs(v - dropped[i]) <= 1), true, `drawn from ${drawn}, stored at ${dropped}`)
+    assert.equal(drawn.every((v, i) => Math.abs(v - expected[i]) <= 2.5), true, `drawn from ${drawn}, dropped at ${expected}`)
+    const cells = await textAnywhere.noteInCells(p, 'fixed')
+    await reload()
+    assert.deepEqual((await saved())[0].at, dropped.at, 'the same point over a reload')
     await resizeTo(HOME)
     await reload()
-    assert.deepEqual((await saved())[0].fixed, dropped, 'the drop point, with the window restored')
+    assert.deepEqual((await saved())[0].at, dropped.at, 'the drop point, with the window restored')
+    assert.deepEqual(await settle(() => textAnywhere.noteInCells(p, 'fixed'), cells), cells, 'beside the same cells with the window restored')
     const there = middleOf((await boxes()).note)
     await p.mouse.move(...there)
     await p.mouse.down({ button: 'right' })
