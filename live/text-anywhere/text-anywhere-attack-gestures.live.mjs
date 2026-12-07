@@ -131,12 +131,21 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
     assert.deepEqual(await textAnywhere.texts(p), [], 'a reload shows no note')
   })
 
+  // A digit in r1c1, as a step of SudokuPad's own on the undo stack. A reload brings back SudokuPad's selection, and a click on the one selected cell deselects it, so the
+  // selection is cleared first.
+  const enterDigit = async () => {
+    await p.click(textAnywhere.DIGIT_BUTTON)
+    await read(() => Framework.app.deselect())
+    await clickAt(p, [0.5, 0.5])
+    const selected = await undoDepth(p)
+    await p.keyboard.press('5')
+    assert.equal(await undoDepth(p) > selected, true, 'the digit went on the undo stack')
+    await pickText()
+  }
+
   // A digit entered, then undone by the button, leaves a step to redo; gives the depth the undo stack is left at.
   const digitThenUndone = async () => {
-    await p.click(textAnywhere.DIGIT_BUTTON)
-    await clickAt(p, [0.5, 0.5])
-    await p.keyboard.press('5')
-    await pickText()
+    await enterDigit()
     const withDigit = await undoDepth(p)
     await p.click('#control-undo')
     const floor = await undoDepth(p)
@@ -173,10 +182,7 @@ describe('Text Anywhere\'s gestures, interrupted', { concurrency: false }, () =>
 
   it('12: a move drag, Ctrl+Z mid-drag, then the mouse-up moves the note once and sends one undo mark', async () => {
     // A digit gives SudokuPad's undo a step to lose: an Undo that got through would take it off the stack (#1308).
-    await p.click(textAnywhere.DIGIT_BUTTON)
-    await clickAt(p, [0.5, 0.5])
-    await p.keyboard.press('5')
-    await pickText()
+    await enterDigit()
     const undoBefore = await undoDepth(p)
     assert.equal(undoBefore > 0, true, 'SudokuPad has a step to lose')
     const [before] = await savedTextNotes()
