@@ -22,6 +22,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   shared by every script.
 - **feature** — a part of a script declared to the **SudokuPad guard**, with a label and the SudokuPad internals it needs, which
   turns off alone when it fails.
+- **button switch** — the small on/off switch at the top left of Color by Digit's and Adjustable Grid Labels' buttons, in the shape of
+  SudokuPad's own settings toggle.
 - **grayed button** — a script's tool button drawn gray because every **feature** it runs is off, named by the **notice bar**'s
   sentence, with a press that changes nothing.
 - **hold to edit** — a hold of 1000 ms on a color button, the same delay SudokuPad's color tool uses, which starts **edit mode**.
@@ -104,7 +106,8 @@ Behavior: `docs/color-by-digit.md`.
   cell, else a second pick.
 - **group** — the digits that share one palette color in a profile. A digit is in at most one group.
 - **mode** — Color by Digit's saved setting: on or off, and the **Cell** and **Digit** ticks, at least one ticked, which say what it
-  colors while on. Its word, above the button's chips, is Cell, Digit or Both from the ticks while on, and Off while off. The button's
+  colors while on. Its word is Cell, Digit or Both from the ticks while on, and Off while off, as the button's tooltip says it; the
+  **button switch** shows on or off. The button's
   press turns it on or off; the settings dialog's On, Cell and Digit checkboxes set all three.
 - **preload** — one of the five ready-made **profiles**: Low/5/High, Odd/Even, Entropic, Modular and Each digit.
 - **profile** — a named list of **groups**. There are one to twenty profiles, of which exactly one is active, the cell profile. A

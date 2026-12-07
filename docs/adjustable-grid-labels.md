@@ -132,10 +132,12 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
 One button in SudokuPad's bottom row (`#control-adjustablegridlabels`, added with `Framework.addControlButton` and `app.refreshControls`,
 as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`):
 
-- While the `labels` feature is off the button is grayed, not lit, and says so ([What every script shares](shared.md)); a press
+- While the `labels` feature is off the button is grayed, its switch off, and says so ([What every script shares](shared.md)); a press
   changes nothing, and the menu still opens, its numbering rows and resets disabled.
-- A **click on its body** turns the labels on and off: the saved Show labels. The button is lit (`adjustable-grid-labels-on`,
-  `aria-pressed`) while they show. SudokuPad runs a bottom-row button's handler on press, so a press on the body never reaches it: the
+- A **click on its body** turns the labels on and off: the saved Show labels. A switch at the button's top left
+  (`lib/button-switch.js`, the same one Color by Digit's has) is filled with its knob right while they show and outlined with its knob
+  left while they do not (`aria-pressed` says the same); the button keeps an unselected SudokuPad button's face either way, since a
+  purple fill means a selected tool in SudokuPad (Chris, 2026-12-05). SudokuPad runs a bottom-row button's handler on press, so a press on the body never reaches it: the
   release of a short press acts (a hold that opened the menu does not).
 - Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Color by Digit's has) opens the menu above the button;
   the arrow toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are
