@@ -109,8 +109,10 @@ async function session (profile, { busyPages = [], busyImages = [], hangPages = 
     })()`
     await context.addInitScript({ content: holdScript })
   }
-  await context.addInitScript({ content: `document.addEventListener('DOMContentLoaded', () => { window.scrollTo(0, ${scrollTo}); ${scriptWithPause(pause)}
-;window.firstRowHeights = (${rowHeights})() })` })
+  await context.addInitScript({
+    content: `document.addEventListener('DOMContentLoaded', () => { window.scrollTo(0, ${scrollTo}); ${scriptWithPause(pause)}
+;window.firstRowHeights = (${rowHeights})() })`
+  })
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
