@@ -184,7 +184,7 @@ describe('the rules', () => {
     })
     // SudokuPad serializes a pen entry, color included, after its cell's fifth slash.
     const penned = (color, mode = 'Digit') => ({ ...board, cells: ['5///5', `/////2${color}`, ''], penState: [`pen-2 pencolor-${color}`], penDrawn: [`pen-2 pencolor-${color}`], colorByDigit: colorByDigit(mode, [['5', ['5']], [''], ['']]) })
-    it('fails when a reload gives a stroke another color, color 1 included (#1557)', () => {
+    it('fails when a reload gives a stroke another color (#1557)', () => {
       for (const color of [1, 3]) assert.equal(check('reload-changes-nothing', penned(color), { before: penned(2), action: 'reload' }).length, 3, `color ${color}`)
     })
     it('fails when a reload changes a digit', () => {

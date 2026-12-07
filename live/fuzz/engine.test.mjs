@@ -5,7 +5,7 @@ import fc from 'fast-check'
 import { actionList, MAX_START_STEPS, scriptedList } from './actions.mjs'
 import { CONFIGS, WAITS } from './configs.mjs'
 import { ACTION_SETTLE_MS, runFuzz, runScript } from './engine.mjs'
-import { fakeTargets } from './fake-target.mjs'
+import { fakeTargets, quietPage } from './fake-target.mjs'
 import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 
 // The engine's own vocabulary: the few actions its tests need, with the facts `actions.mjs` asks of a kind, so a new real kind moves no seed here. The shapes are the real kinds'
@@ -51,6 +51,23 @@ const WAIT_BLAME_SEED = 2
 const STRAY_STEP_SEED = 2
 // The engine's fixed wait after an action, and a landing wait of 1 ms: the fake waits for nothing, and its planted error lands on the first wait of more than 0 ms.
 const FIXED_WAIT = { landMs: 1, settleMs: ACTION_SETTLE_MS }
+
+describe('a stroke that comes back in color 1 (#1557)', () => {
+  const openTarget = async (puzzle) => {
+    let strokes = []
+    const target = await fakeTargets().openTarget(puzzle)
+    target.snapshot = async () => ({ errors: [], notices: [], page: quietPage({ penState: strokes, penDrawn: strokes }) })
+    target.env.draw = async () => { strokes = ['pen-1 pencolor-3'] }
+    target.env.reload = async () => { strokes = ['pen-1 pencolor-1'] }
+    return target
+  }
+  const step = (kind, run) => ({ cmd: { kind }, check: () => true, run: (model, { env }) => run(env), toString: () => kind })
+
+  it('fails the list when a reload does it, right after the stroke was drawn', async () => {
+    const actions = [step('draw', (env) => env.draw()), step('reload', (env) => env.reload())]
+    await assert.rejects(runScript({ openTarget, puzzle: PUZZLES[0], actions }), /reload-changes-nothing/)
+  })
+})
 
 describe('the buttons a note covers', () => {
   it('are cleared before every action, three kinds of it checked (#880)', async () => {
