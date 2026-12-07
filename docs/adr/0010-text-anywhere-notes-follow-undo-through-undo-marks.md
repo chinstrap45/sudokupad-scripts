@@ -40,5 +40,5 @@ Costs, accepted:
   no pen value there and leave the mark as it is (measured, #1578; `docs/research/text-anywhere/undo-marker.md`).
 
 Restart empties the starting set for what follows, and the Undo after Restart brings back the starting set from before it along with
-SudokuPad's stack, so every note returns with the board. Notes that no undo mark carries (saved by an older Text Anywhere, or by a
+SudokuPad's stack, so every note returns with the board (Chris, 2026-12-06). Notes that no undo mark carries (saved by an older Text Anywhere, or by a
 reload that came before SudokuPad saved a gesture's mark) are part of the starting set.
