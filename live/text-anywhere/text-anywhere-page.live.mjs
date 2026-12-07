@@ -227,12 +227,11 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     assert.equal(note.box.length, 2)
     assert.equal(note.fixed, undefined)
     assert.notDeepEqual(note.at, before, 'saved where it was drawn, inside the window')
-    await reload()
-    const reloaded = await read((selector) => {
-      const { right, bottom } = [...document.querySelectorAll(selector)].find((e) => e.textContent === 'N').getBoundingClientRect()
-      return right <= window.innerWidth && bottom <= window.innerHeight
-    }, TEXTS)
-    assert.equal(reloaded, true, 'the saved point is the drawn one: after a reload the note is still wholly inside the window')
+    // The saved point is the drawn one: a wider window, which would have shown the dropped point past the old edge, leaves the note beside the same cells.
+    const cells = await noteInCells('N')
+    await p.setViewportSize({ width: 1600, height: 900 })
+    assert.deepEqual(await stable(() => noteInCells('N')), cells, 'the note stays where it was drawn when the window widens')
+    await p.setViewportSize({ width: 1200, height: 900 })
   })
 
   it('the page raised no error', () => {
