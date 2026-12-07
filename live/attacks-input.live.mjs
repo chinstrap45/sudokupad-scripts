@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { assertNoCrash, openWithAllScripts } from './all-scripts.mjs'
-import { boardState, cellCentre, cellState, clickCell, emptyCell, finishNote, gridPoint, mouseDrag, pickTool, typeText, undoDepth } from './board.mjs'
+import { boardState, cellCentre, cellState, clickCell, emptyCell, finishNote, gridPoint, mouseDrag, pickTool, typeText, undoDepth, withoutUndoMarks } from './board.mjs'
 import { penEntries } from './pen.mjs'
 import { settle } from './settle.mjs'
 import * as textAnywhere from './text-anywhere/text-anywhere-fixtures.mjs'
@@ -134,7 +134,9 @@ describe('attacks on input', { concurrency: false }, () => {
     await p.waitForTimeout(holdQuietMs)
     assert.equal(await p.locator('.pen-tool-extras-picker').count(), 0, 'no color picker opens on the pen\'s button')
     await mouseDrag(p, [[7.5, 1.5], [7.5, 3.5]])
-    assert.deepEqual([...new Set((await penEntries(p)).map((entry) => entry.split(':')[1][1]))], ['4'], 'the pen draws in the color the fast clicks picked')
+    // The note placed above sent Text Anywhere's undo mark, a pen stroke of color 1 that draws nothing (#1572), so the colors read are the lines'.
+    const lines = withoutUndoMarks(await penEntries(p), textAnywhere.UNDO_MARK_PEN)
+    assert.deepEqual([...new Set(lines.map((entry) => entry.split(':')[1][1]))], ['4'], 'the pen draws in the color the fast clicks picked')
     await assertNoCrash(p, errors)
   })
 
@@ -152,6 +154,10 @@ describe('attacks on input', { concurrency: false }, () => {
     const depthBefore = await undoDepth(p)
     await pickTool(p, 'textanywhere')
     await typeText(p, [4.5, 4.5], '15')
+    // Placing the note is a finished change, so it sends Text Anywhere's one undo mark (#1572); the editing below ends on the text it started with and sends none.
+    assert.equal(await settle(() => textAnywhere.undoMarkCount(p), 1), 1, 'placing the note sends one undo mark')
+    const depthPlaced = await undoDepth(p)
+    assert.equal(textAnywhere.MARK_ENTRIES.includes(depthPlaced - depthBefore), true, `the mark is all the stack took for the note: ${depthPlaced - depthBefore} entries`)
     await p.mouse.dblclick(...await textAnywhere.middleAt(p, await gridPoint(p, [4.5, 4.5])))
     await p.keyboard.press('Control+End')
     await p.keyboard.press('Control+a')
@@ -167,7 +173,8 @@ describe('attacks on input', { concurrency: false }, () => {
     assert.deepEqual(await textAnywhere.texts(p), ['15'], 'the note keeps the text')
     assert.deepEqual([await cellState(p, [row, col]), await cellState(p, [pasteRow, pasteCol])], cellsBefore, 'the copied cell and the cell selected for the paste are as they were')
     assert.deepEqual(await selectedCells(), selectedBefore, 'the selection is as it was')
-    assert.equal(await undoDepth(p), depthBefore, 'SudokuPad\'s undo stack took nothing')
+    assert.equal(await undoDepth(p), depthPlaced, 'SudokuPad\'s undo stack took nothing for the editing')
+    assert.equal(await textAnywhere.undoMarkCount(p), 1, 'an edit that ends on the text it started with sends no undo mark')
     await assertNoCrash(p, errors)
   })
 

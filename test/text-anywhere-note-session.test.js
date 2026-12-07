@@ -49,8 +49,6 @@ test('a remove that fails turns saving off by the guard\'s one policy, and nothi
   quietly(() => {
     assert.deepEqual(session.load('p1'), [])
     session.save([note])
-    session.keepForRestart([note])
-    assert.deepEqual(session.restoreAfterRestart(), [])
   })
   assert.deepEqual(guard.off, ['saved notes and settings'])
 })

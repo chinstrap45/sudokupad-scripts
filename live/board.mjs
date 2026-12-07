@@ -128,6 +128,12 @@ export async function mouseDrag (page, points, { button = 'left' } = {}) {
   await page.mouse.up({ button })
 }
 
+// Text Anywhere's undo marks (#1572, docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md): one pen stroke in a pen value of their own, `pen` (the fixtures'
+// UNDO_MARK_PEN), on r1c1 for each finished change to the notes, drawing nothing, and a second one on the same cell erases the first. A check of the pen lines a player drew
+// leaves them out of the entries `penEntries` (`r,c:ß1`) or `penStrings` (`ß1`) read.
+/** @type {(entries: string[], pen: string) => string[]} */
+export const withoutUndoMarks = (entries, pen) => entries.filter((entry) => !entry.slice(entry.indexOf(':') + 1).startsWith(pen))
+
 /** @type {(page: Page) => Promise<number>} */
 export const undoDepth = (page) => page.evaluate(() => Framework.app.puzzle.undoStack.length)
 

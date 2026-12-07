@@ -197,7 +197,8 @@ const TROUBLE_TEXT = {
   notMade: /n't made or supported by SudokuPad/,
   guardBar: /a bar at the bottom of the page names it/,
   installPage: /Import from URL/,
-  phones: /Not supported: desktop only/
+  phones: /Not supported: desktop only/,
+  scriptsOffFirst: /turn your scripts off in Tampermonkey, reload and check it still happens/
 }
 
 test(`${TROUBLE} holds the help the homepage held: the Chrome switch, the can-break warning, the install page, where settings are and phones`, () => {
@@ -479,7 +480,7 @@ const DETAIL_CONTENT = [
       'Select and move Click a note or drag a box round several; drag to move, arrow keys nudge.',
       'Key to switch on Press T to pick the Text Anywhere tool (not while you are typing in a note, a dialog or the Letter tool).',
       'Hide all notes The eye beside the sliders hides every note to show the board, and shows them again. Placing a note shows them too, and a reload does.',
-      'Erase Right-click a note, or drag with the right button across several, or press Delete on selected ones. For a few seconds a bar offers Undo, which brings them back.',
+      'Erase Right-click a note, or drag with the right button across several, or press Delete on selected ones. Each is one step of SudokuPad\'s Undo, which brings the notes back, and Redo removes them again.',
       'Kept per puzzle Notes survive a reload, for the last 50 puzzles you opened or noted on.',
       'Settings Color presets, Size and Opacity (each with a box to keep its slider out of the panel), font (proportional or fixed width), halo, box color and border by sample; Copy and Paste to another browser.'
     ],
@@ -899,6 +900,16 @@ test('every details page ends with the homepage\'s contact line, and the README 
   }
   assert.ok(README.includes(DISCORD), 'the README has no Discord link')
   assert.match(README, /github\.com\/chinstrap45\/sudokupad-scripts\/issues/)
+})
+
+// #1581: the sentence sits in 'A script stopped working' and points at the contact line in the page's footer.
+test("troubleshooting's 'A script stopped working' section tells a solver to turn the scripts off before reporting a SudokuPad bug, and its footer has the Discord line", () => {
+  const page = read(TROUBLE)
+  const section = page.match(/<h2 id="stopped">[\s\S]*?(?=<h2 |<footer)/)[0]
+  assert.match(plain(section), /Before you report a bug to SudokuPad, turn your scripts off in Tampermonkey, reload and check it still happens\. If it goes away, report it to me/)
+  const footer = page.match(/<footer>([\s\S]*?)<\/footer>/)[1]
+  assert.ok(plain(footer).includes(CONTACT), `site/${TROUBLE}'s footer has no contact line`)
+  assert.ok(footer.includes(`href="${DISCORD}"`), `site/${TROUBLE}'s footer does not link Discord`)
 })
 
 test('every details page links its script\'s reference page from a More detail line', () => {

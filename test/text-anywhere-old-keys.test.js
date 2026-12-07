@@ -39,7 +39,7 @@ test('a board saved by 0.44.14 starts with its notes, settings and dismissal und
   const store = fakeStore(saved)
   ta.copyOldKeys(store)
   assert.deepEqual(ta.loadNotes(store, 'p1').notes, [NOTE])
-  assert.deepEqual(store.getData(ta.RESTARTED_PREFIX + 'p2'), [NOTE], 'Restart\'s kept notes')
+  assert.equal(store.getData(ta.RESTARTED_PREFIX + 'p2'), null, 'Restart\'s kept notes are not copied: nothing reads them')
   assert.deepEqual(ta.readIndex(store.getData(ta.INDEX_KEY)), ['p1', 'p2'])
   assert.deepEqual(ta.readLooks(store), NEW_LOOKS)
   assert.equal(ta.readColor(store.getData(ta.COLOR_KEY)), 4)
