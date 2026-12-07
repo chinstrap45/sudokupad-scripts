@@ -29,7 +29,6 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     const box = [...document.querySelectorAll(selector)].find((e) => e.textContent === want).getBoundingClientRect()
     return [box.x + box.width / 2, box.y + box.height / 2]
   }, [TEXTS, text])
-  const notePoint = (text) => textAnywhere.notePoint(p, text)
   const noteStart = (text) => textAnywhere.noteStart(p, text)
   const noteInCells = (text) => textAnywhere.noteInCells(p, text)
   const blankPoints = () => read(() => {

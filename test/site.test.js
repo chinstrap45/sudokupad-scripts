@@ -474,7 +474,7 @@ const DETAIL_CONTENT = [
     features: [
       'Typed notes anywhere Click to type; Esc, Ctrl+Enter or a click elsewhere finishes; Ctrl+Z and Ctrl+Y undo and redo the typing; double-click a note to edit, in any mode; closing it takes you back to the mode you were in.',
       'Formatting Discord-style bold, italic, underline, strikethrough, headers, subtext, bullets, numbered and checklist items, and code, and ->, != or sum typed as → ≠ Σ. One note below shows every style, and the text that made it.',
-      'Long notes Wraps and scrolls; drag a corner to resize.',
+      'Long notes Wraps and scrolls; drag a corner to resize. A note beside the board stays beside the same cells when SudokuPad rearranges the page.',
       'Readable over digits A halo round the letters, and an optional box behind them. With Dark Page on, a note beside the board in a color too dark to read there is drawn lighter.',
       'Colors, size and opacity Nine colors of its own (keys 1-9), plus Size and Opacity sliders, and + and - keys that step the size. What you set on a note also becomes the setting for the next one.',
       'Select and move Click a note or drag a box round several; drag to move, arrow keys nudge.',
