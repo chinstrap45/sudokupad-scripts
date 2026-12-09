@@ -56,9 +56,17 @@ describe('Adjustable Grid Labels\' button when the labels turn off at a press', 
 
   it('is grayed as soon as the labels are off, with no press or setting change', async () => {
     await p.evaluate(() => {
-      Framework.app.svgRenderer.getElem = () => { throw new Error('planted') }
-      // The redraw a loaded puzzle asks for, which changes no setting.
-      Framework.app.puzzle.dispatchEvent(new window.CustomEvent('progressloaded'))
+      const renderer = Framework.app.svgRenderer
+      const { getElem } = renderer
+      renderer.getElem = () => { throw new Error('planted') }
+      // The redraw a loaded puzzle asks for, which changes no setting. SudokuPad's own resize reads `getElem` too, so the plant lasts only as long as this call.
+      try {
+        Framework.app.puzzle.dispatchEvent(new window.CustomEvent('progressloaded'))
+      } finally {
+        renderer.getElem = getElem
+      }
+      // That resize, which SudokuPad also runs on its own at any moment: it throws here if the plant outlasts the redraw.
+      Framework.app.handleResize()
     })
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
     assert.deepEqual(errors, [])
