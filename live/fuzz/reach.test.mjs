@@ -7,6 +7,7 @@ import { reachFor, DIALOG_OPENS_MS, HOVER_SHOWS_MS, MOVE_LOOK_MS, MOVE_TRIES } f
 const WINDOW = [1200, 900]
 const LAYER = '.layer'
 const NOTE = '.note'
+const OPEN = '.open'
 
 const timeout = (what) => Object.assign(new Error(`Timeout waiting for ${what}`), { name: 'TimeoutError' })
 const holds = ({ x, y, width, height }, [px, py]) => px >= x && px < x + width && py >= y && py < y + height
@@ -54,6 +55,7 @@ function fakePage (elements, on = () => {}) {
     on(name, page)
   }
   page.mouse = { move: event('move'), click: event('click'), down: event('down'), up: event('up') }
+  page.keyboard = { press: async (key) => { events.push(['key', key]); on('key', page) } }
   page.evaluate = async (fn, arg) => inPage(fn, arg)
   page.locator = (selector) => {
     const locator = {
@@ -80,7 +82,7 @@ function fakePage (elements, on = () => {}) {
   return page
 }
 
-const reach = (page) => reachFor(page, { layer: LAYER, notes: NOTE, nudged: '.nudged' })
+const reach = (page) => reachFor(page, { layer: LAYER, notes: NOTE, open: OPEN, nudged: '.nudged' })
 const box = (name, x, y, width, height, more) => ({ names: [name], x, y, width, height, ...more })
 const note = (x, y, width, height) => ({ names: [NOTE, LAYER], x, y, width, height })
 const named = (page, name) => page.events.filter(([event]) => event === name).map(([, ...at]) => at)
@@ -459,8 +461,37 @@ describe('clearButtons', () => {
     for (const at of buttons) assert.equal(page.topAt(at).names[0], 'button')
   })
 
+  // The box open for typing is not one of the `notes`, and a drag inside it selects its text, so it stays put until Escape makes it a note.
+  const openBox = (x, y, width, height) => ({ names: [OPEN, LAYER], x, y, width, height })
+  const closesOnEscape = (page, open, gone = []) => {
+    page.keyboard.press = ((press) => async (key) => {
+      await press(key)
+      if (key !== 'Escape') return
+      open.names = [NOTE, LAYER]
+      for (const el of gone) el.gone = true
+    })(page.keyboard.press)
+    return page
+  }
+
+  it('finishes an open note over a button before it drags it off (#1613)', async () => {
+    const open = openBox(700, 440, 100, 80)
+    const page = closesOnEscape(draggable([button(740, 463), open]), open)
+    assert.equal(await clear(page), true)
+    assert.deepEqual(named(page, 'key'), [['Escape']])
+    assert.equal(page.topAt([760, 483]).names[0], 'button')
+  })
+
+  it('finishes the open note whose handle covers the button, and drags no note beside it (#1613)', async () => {
+    const open = openBox(745, 440, 14, 25)
+    const handle = { names: ['.handle', LAYER], x: 752, y: 465, width: 20, height: 20 }
+    const beside = note(738, 450, 13, 44)
+    const page = closesOnEscape(draggable([button(740, 463), beside, open, handle]), open, [open, handle])
+    assert.equal(await clear(page), true)
+    assert.deepEqual(named(page, 'key'), [['Escape']])
+  })
+
   it('fails on a button a note still covers after its tries, and on one covered by an element of no note', async () => {
-    await assert.rejects(clear(fakePage([button(740, 463), note(700, 440, 100, 80)])), /button is still covered by a note after 4 drags off it/)
+    await assert.rejects(clear(fakePage([button(740, 463), note(700, 440, 100, 80)])), /button is still covered by a note after 4 tries to move it off/)
     await assert.rejects(clear(fakePage([button(740, 463), { names: ['.stray', LAYER], x: 700, y: 440, width: 100, height: 80 }])), /button is covered by a Text Anywhere element that belongs to no note/)
   })
 })
