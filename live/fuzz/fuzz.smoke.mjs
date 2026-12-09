@@ -220,6 +220,15 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['restart', false], ['undo all', null], ['reload', null]] })
   })
 
+  it('a reload after Undo back to the start took the colors off the givens goes back to the saved Color by Digit mode (#1600)', async () => {
+    // Seed 1557's shrink: the button read Off before the last reload, on that page only, and Cell, the saved mode, after it.
+    const puzzle = puzzleByName('16x16')
+    const at = (row, col) => targetAt(puzzle, row - 1, col - 1)
+    const steps = [['pen drag, undo', [at(1, 2), at(1, 2), 1, null]], ['pen line mode', [1, at(16, 11), at(6, 14), 3]], ['reload', null], ['undo all', null],
+      ['pen erase', at(14, 13)], ['pen line mode', [1, at(16, 1), at(2, 13), 9]], ['reload', null]]
+    await fuzzScripted({ browser: browser(), puzzle, steps })
+  })
+
   async function snapshotAfter (puzzle, steps) {
     const target = await openTarget(browser(), puzzle, {})
     try {

@@ -10,7 +10,8 @@
 //   notesSaved    the notes Text Anywhere saved for the puzzle, as its stored entries; null when none is saved
 //   notesDrawn    the text of every finished note on the board
 //   notesSeen     the same plus the text typed so far in the note open for typing, which is not yet in notesSaved
-//   colorByDigit  { mode: 'Cell' | 'Digit' | 'Both' | 'Off', groups: [{ key, digits }], cells: [{ digit, given, colours }] with `colours` the keys the cell holds }
+//   colorByDigit  { mode: 'Cell' | 'Digit' | 'Both' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, given, colours }] with `colours` the keys the cell holds };
+//                 `mode` is what the button reads, `savedMode` the same word for the mode a load would open with, from what the script has saved
 //   pageColor     the page's background as a computed `rgb(r, g, b)`
 //   rulesPane     the pane that shows the puzzle's rules: { fontPx, ownFontPx, scrollHeight, clientHeight, fontOffsetPx }; null on a puzzle with no rules text (#679)
 //   letterMode    whether the number pad shows letters
@@ -85,7 +86,17 @@ const withoutCellSelection = (page) => ({
   cells: page.cells.map((cell) => cell.split('/').map((field, i) => (i === CELL_SELECTED_FIELD ? '' : field)).join('/').replace(/\/+$/, ''))
 })
 
-// What a reload must leave as it was. Color by Digit colors the entered cells every time the page opens in Cell or Both mode, as one undo step, so a coloring
+// An Undo that takes the colors off the givens shows Cell as Off and Both as Digit on that page only: the saved mode stays, and a reload opens with it (#1496).
+// A press that fails to save leaves the same page, so `mode-change-saved` reads that at the press.
+const BARED_MODE = { Cell: 'Off', Both: 'Digit' }
+const hasBareGiven = ({ groups, cells }) => cells.some((cell) => cell.given && !groups.some(({ key }) => cell.colours.includes(key)))
+const asReopened = (page) => {
+  const shown = page.colorByDigit
+  const bared = BARED_MODE[shown.savedMode] === shown.mode && hasBareGiven(shown)
+  return bared ? { ...page, colorByDigit: { ...shown, mode: shown.savedMode } } : page
+}
+
+// What a reload must leave as it was, but for that mode. Color by Digit colors the entered cells every time the page opens in Cell or Both mode, as one undo step, so a coloring
 // undone before the reload comes back by design: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes
 // (notes-survive-reload counts a note still open for typing), the cells selected, the undo stack depth and the letter pad, none of which a reload promises to keep. Read too: the settings the scripts save
 // (the selected pen, the pen line mode and the pen colors; the note color, background and colors), as the page shows them, since a deleted save shows only after a reload (#935).
@@ -167,7 +178,7 @@ export const RULES = [
     // All scripts: what the player sees after a reload is what they saw before it, as far as `reloadView` reads.
     check: ({ now, before, action, earlier }) => {
       if (action !== 'reload') return []
-      const [was, is] = [reloadView(before.page), reloadView(now.page)]
+      const [was, is] = [reloadView(asReopened(before.page)), reloadView(now.page)]
       // A side with no panel to read is no comparison (`page-state.mjs` says when a panel is read).
       for (const part of ['penTool', 'noteLooks']) if (was[part] === null || is[part] === null) { delete was[part]; delete is[part] }
       return viewDifferences(was, is)
@@ -184,6 +195,17 @@ export const RULES = [
       if (!(took > 0 && now.page.undoDepth - before.page.undoDepth === took)) return []
       const open = hasOpenNote(earlier.before.page)
       return viewDifferences(comparable(earlier.before.page, open), comparable(now.page, open))
+    }
+  },
+  {
+    name: 'mode-change-saved',
+    // Color by Digit: a mode change is saved as it is made. An Undo (a Restart's own among them) may move the button and keep the saved mode (#1496), and a reload
+    // is `reload-changes-nothing`'s.
+    check: ({ now, before, action }) => {
+      if (UNDOING_KINDS.includes(action) || action === 'restart' || action === 'reload') return []
+      const [was, is] = [before.page.colorByDigit, now.page.colorByDigit]
+      if (was.mode === is.mode || is.savedMode === is.mode) return []
+      return [`the mode went from ${was.mode} to ${is.mode}, but ${is.savedMode} is saved`]
     }
   },
   {
