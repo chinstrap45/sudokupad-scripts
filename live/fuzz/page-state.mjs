@@ -69,7 +69,9 @@ const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, pro
     boxedNotes: [...document.querySelectorAll(boxedTexts)].map((e) => {
       const style = window.getComputedStyle(e)
       const box = e.getBoundingClientRect()
-      return { text: e.textContent, fill: style.backgroundColor, color: style.getPropertyValue(ownColorVar).trim(), middle: [box.left + box.width / 2, box.top + box.height / 2] }
+      const ownColor = style.getPropertyValue(ownColorVar).trim()
+      if (!ownColor) throw new Error(`the boxed note ${JSON.stringify(e.textContent)} states no own color in ${ownColorVar}`)
+      return { text: e.textContent, fill: style.backgroundColor, ownColor, middle: [box.left + box.width / 2, box.top + box.height / 2] }
     }),
     board: (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.getElementById('svgrenderer').getBoundingClientRect()),
     savedBox: Framework.getData(boxKey) ?? null,
@@ -91,7 +93,7 @@ const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, pro
 const within = ([x, y], { left, top, right, bottom }, by) => x >= left - by && x <= right + by && y >= top - by && y <= bottom + by
 const nearEdge = (middle, board) => within(middle, board, EDGE_PX) && !within(middle, board, -EDGE_PX)
 
-// Each boxed note as `{ text, fill, expected }`: `expected` is the fill of `boxFill` of the saved box color, the note's own color and the color behind it, as the page computes it
+// Each boxed note as `{ text, fill, expected }`: `expected` is the fill of `boxFill` of the saved box color, the note's `ownColor` and the color behind it, as the page computes it
 // (the fill is CSS that may hold `var(--body-bg)` or `color-mix`, which only the page can resolve).
 const withExpectedFills = (p, boxedNotes, boxColor, board) => p.evaluate(([notes, wanted]) => notes.map(({ text, fill }, i) => {
   const probe = document.body.appendChild(document.createElement('div'))
@@ -99,7 +101,7 @@ const withExpectedFills = (p, boxedNotes, boxColor, board) => p.evaluate(([notes
   const expected = window.getComputedStyle(probe).backgroundColor
   probe.remove()
   return { text, fill, expected }
-}), [boxedNotes, boxedNotes.map(({ color, middle }) => boxFill(boxColor, color, noteBackdrop(middle, board)))])
+}), [boxedNotes, boxedNotes.map(({ ownColor, middle }) => boxFill(boxColor, ownColor, noteBackdrop(middle, board)))])
 
 // `expectRules` says whether the puzzle has rules text. A puzzle that does must show the pane (or the read throws); the snapshot's `rulesPane` is null when no pane is shown.
 /** @param {import('playwright').Page} p @param {{ expectRules: boolean }} options */

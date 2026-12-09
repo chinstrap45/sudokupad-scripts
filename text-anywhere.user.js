@@ -297,7 +297,7 @@
   // A note's own opacity, as a number, for the hover look: it draws on the note and the note's opacity multiplies into it.
   const NOTE_OPACITY_VAR = '--text-anywhere-note-opacity'
   const NOTE_COLOR_VAR = '--text-anywhere-note-color'
-  // The note's saved color, which the text's may be a shade of (`noteInk`): what its box is filled from, and where the fuzz reads it.
+  // The note's saved color, unshaded where the text's is a shade of it (`noteInk`); a box is filled from it.
   const NOTE_OWN_COLOR_VAR = '--text-anywhere-own-color'
   const RECTANGLE_CLASS = `${CLASS_PREFIX}selection-rectangle`
   const TRAY_CLASS = `${CLASS_PREFIX}tray`
@@ -3953,6 +3953,7 @@
     const limit = note.box ? 'none' : ''
     const pad = notePadding(note, look.outline)
     const [padX, padY] = pad.map(px)
+    const own = noteColorCss(note.color)
     return {
       left: `${rem(x - pad[0] * scale)}px`,
       top: `${rem(y - pad[1] * scale)}px`,
@@ -3966,8 +3967,8 @@
       opacity: String(noteOpacity(note)),
       [NOTE_OPACITY_VAR]: String(noteOpacity(note)),
       [NOTE_COLOR_VAR]: ink,
-      [NOTE_OWN_COLOR_VAR]: noteColorCss(note.color),
-      backgroundColor: note.bg ? boxFill(look.boxColor, noteColorCss(note.color), backdrop) : 'transparent',
+      [NOTE_OWN_COLOR_VAR]: own,
+      backgroundColor: note.bg ? boxFill(look.boxColor, own, backdrop) : 'transparent',
       boxShadow: note.bg ? frameShadow(look.frame) : 'none',
       textShadow: note.bg ? 'none' : haloShadow(look.outline, backdrop),
       padding: `${padY} ${padX}`,
