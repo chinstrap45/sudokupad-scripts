@@ -66,7 +66,7 @@ describe('Adjustable Grid Labels\' button when the labels turn off at a press', 
         renderer.getElem = getElem
       }
       // That resize, which SudokuPad also runs on its own at any moment: it throws here if the plant outlasts the redraw.
-      Framework.app.handleResize()
+      Framework.app.resize()
     })
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
     assert.deepEqual(errors, [])
