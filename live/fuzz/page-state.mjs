@@ -10,7 +10,7 @@ import { COLOR_BY_DIGIT_BUTTON } from '../scripts.mjs'
 import { rulesPaneFits } from './rules.mjs'
 
 const { stateFromStored, activeGroups } = createRequire(import.meta.url)('../../color-by-digit.user.js')
-const { boxFill, readBoxColor, noteBackdrop } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { boxFill, readBoxColor, noteBackdrop, NOTE_OWN_COLOR_VAR } = createRequire(import.meta.url)('../../text-anywhere.user.js')
 // A note whose middle is this close to the board's edge may be read on either side of it: the page's box and the script's own differ by a fraction of a pixel.
 const EDGE_PX = 2
 
@@ -25,7 +25,7 @@ const COLOR_BUTTON_TITLE = /^Color by Digit: (\w+)$/
 // reads the finished fit, and a pane that never fits is still read and reported.
 const RULES_FIT_MS = 2000
 
-const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, profilesKey, sizingKeyPrefix, expectRules, penToolName, noteToolName, noteBackground, noteBusy, keypad }) => {
+const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, profilesKey, sizingKeyPrefix, expectRules, penToolName, noteToolName, noteBackground, noteBusy, keypad, ownColorVar }) => {
   const puzzle = Framework.app.puzzle
   const rootVar = (name) => window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   const colorVars = (prefix) => Array.from({ length: 9 }, (_, i) => rootVar(`${prefix}${i + 1}`))
@@ -65,11 +65,13 @@ const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, pro
     notesDrawn: [...document.querySelectorAll(texts)].map((e) => e.textContent),
     // What the player sees: the note open for typing too, once something is typed in it (an empty box is no text).
     notesSeen: [...document.querySelectorAll(seenTexts)].map((e) => e.textContent).filter((t) => t !== ''),
-    // A boxed note's fill, text color and middle as computed, with the box color Text Anywhere has saved (read raw; the node side turns it into the fill it should give).
+    // A boxed note's fill, own color (not its text's, which Dark Page may shade off the board) and middle as computed, with the box color Text Anywhere has saved (read raw; the node side turns it into the fill it should give).
     boxedNotes: [...document.querySelectorAll(boxedTexts)].map((e) => {
       const style = window.getComputedStyle(e)
       const box = e.getBoundingClientRect()
-      return { text: e.textContent, fill: style.backgroundColor, color: style.color, middle: [box.left + box.width / 2, box.top + box.height / 2] }
+      const ownColor = style.getPropertyValue(ownColorVar).trim()
+      if (!ownColor) throw new Error(`the boxed note ${JSON.stringify(e.textContent)} states no own color in ${ownColorVar}`)
+      return { text: e.textContent, fill: style.backgroundColor, ownColor, middle: [box.left + box.width / 2, box.top + box.height / 2] }
     }),
     board: (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.getElementById('svgrenderer').getBoundingClientRect()),
     savedBox: Framework.getData(boxKey) ?? null,
@@ -91,7 +93,7 @@ const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, pro
 const within = ([x, y], { left, top, right, bottom }, by) => x >= left - by && x <= right + by && y >= top - by && y <= bottom + by
 const nearEdge = (middle, board) => within(middle, board, EDGE_PX) && !within(middle, board, -EDGE_PX)
 
-// Each boxed note as `{ text, fill, expected }`: `expected` is the fill of `boxFill` of the saved box color, the note's own color and the color behind it, as the page computes it
+// Each boxed note as `{ text, fill, expected }`: `expected` is the fill of `boxFill` of the saved box color, the note's `ownColor` and the color behind it, as the page computes it
 // (the fill is CSS that may hold `var(--body-bg)` or `color-mix`, which only the page can resolve).
 const withExpectedFills = (p, boxedNotes, boxColor, board) => p.evaluate(([notes, wanted]) => notes.map(({ text, fill }, i) => {
   const probe = document.body.appendChild(document.createElement('div'))
@@ -99,12 +101,12 @@ const withExpectedFills = (p, boxedNotes, boxColor, board) => p.evaluate(([notes
   const expected = window.getComputedStyle(probe).backgroundColor
   probe.remove()
   return { text, fill, expected }
-}), [boxedNotes, boxedNotes.map(({ color, middle }) => boxFill(boxColor, color, noteBackdrop(middle, board)))])
+}), [boxedNotes, boxedNotes.map(({ ownColor, middle }) => boxFill(boxColor, ownColor, noteBackdrop(middle, board)))])
 
 // `expectRules` says whether the puzzle has rules text. A puzzle that does must show the pane (or the read throws); the snapshot's `rulesPane` is null when no pane is shown.
 /** @param {import('playwright').Page} p @param {{ expectRules: boolean }} options */
 export async function readPageState (p, { expectRules }) {
-  const args = { colorByDigitButton: COLOR_BY_DIGIT_BUTTON, texts: TEXTS, seenTexts: SEEN_TEXTS, boxedTexts: TEXT_BGS, boxKey: BOX_KEY, profilesKey: PROFILES_KEY, sizingKeyPrefix: SIZING_KEY_PREFIX, expectRules, penToolName: PEN_TOOL, noteToolName: NOTE_TOOL, noteBackground: BACKGROUND_BUTTON, noteBusy: NOTE_BUSY, keypad: KEYPAD }
+  const args = { colorByDigitButton: COLOR_BY_DIGIT_BUTTON, texts: TEXTS, seenTexts: SEEN_TEXTS, boxedTexts: TEXT_BGS, boxKey: BOX_KEY, profilesKey: PROFILES_KEY, sizingKeyPrefix: SIZING_KEY_PREFIX, expectRules, penToolName: PEN_TOOL, noteToolName: NOTE_TOOL, noteBackground: BACKGROUND_BUTTON, noteBusy: NOTE_BUSY, keypad: KEYPAD, ownColorVar: NOTE_OWN_COLOR_VAR }
   let dom = await p.evaluate(readDom, args)
   for (const deadline = Date.now() + RULES_FIT_MS; dom.rulesPane !== null && !rulesPaneFits(dom.rulesPane) && Date.now() < deadline;) {
     await sleep(POLL_MS)
