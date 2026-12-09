@@ -200,6 +200,32 @@ describe('the rules', () => {
         assert.deepEqual(check('reload-changes-nothing', colored, { before: bare, action: 'reload' }), [], mode)
       }
     })
+    // An Undo that bares the givens shows Off (or Digit) on that page only and keeps the saved mode, which the reload opens with (#1496, #1600).
+    const bareGiven = (mode, savedMode, colours = []) => ({ cells: ['', '', ''], colorByDigit: { ...colorByDigit(mode, [['', colours, true], [''], ['']]), savedMode } })
+    const reopened = (mode) => ({ cells: ['///5', '', ''], colorByDigit: { ...colorByDigit(mode, [['', ['5'], true], [''], ['']]), savedMode: mode } })
+    it('holds when a reload goes back to the saved mode after an Undo took the colors off the givens', () => {
+      for (const [shown, saved] of [['Off', 'Cell'], ['Digit', 'Both']]) {
+        assert.deepEqual(check('reload-changes-nothing', reopened(saved), { before: bareGiven(shown, saved), action: 'reload' }), [], shown)
+      }
+    })
+    it('reports a reload that does not go back to the saved mode after that Undo', () => {
+      assert.equal(check('reload-changes-nothing', bareGiven('Off', 'Cell'), { before: bareGiven('Off', 'Cell'), action: 'reload' })[0], 'colorMode was "Cell" and is now "Off"')
+    })
+    it('reports a mode change that no Undo of the givens\' coloring explains', () => {
+      /** @type {[any, string][]} */
+      const unexplained = [
+        [bareGiven('Off', 'Off'), 'Cell'],
+        [bareGiven('Off', null), 'Cell'],
+        [bareGiven('Digit', 'Cell'), 'Cell'],
+        [bareGiven('Off', 'Both'), 'Both'],
+        [bareGiven('Off', 'Cell', ['5']), 'Cell'],
+        [{ cells: ['', '', ''], colorByDigit: { ...colorByDigit('Off', [[''], [''], ['']]), savedMode: 'Cell' } }, 'Cell']
+      ]
+      for (const [before, after] of unexplained) {
+        const found = check('reload-changes-nothing', reopened(after), { before, action: 'reload' })
+        assert.equal(found[0], `colorMode was "${before.colorByDigit.mode}" and is now "${after}"`, JSON.stringify(before.colorByDigit))
+      }
+    })
     it('leaves the notes to notes-survive-reload and the undo stack depth alone', () => {
       assert.deepEqual(check('reload-changes-nothing', { ...board, notesSeen: [], undoDepth: 0 }, { before: { ...board, notesSeen: ['a'], undoDepth: 4 }, action: 'reload' }), [])
     })
