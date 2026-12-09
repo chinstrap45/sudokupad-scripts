@@ -8,7 +8,7 @@
 //   env.cellPoint(i) -> [x, y]               the page point at the centre of target `i` of the puzzle (a free cell, or a cell just outside the grid)
 //   env.usePen(color)                        opens the pen tool and picks its pen color 1 to 9
 //   env.dismissSolvedDialog()                SudokuPad's solved dialog (the one that says Congrats) covers the page when an action starts: it presses the overlay, as a player does; any other open dialog is left
-//   env.clearControls()                      no Text Anywhere note covers a button when an action starts: it drags one off any button it covers, as a player does, and says whether it dragged one; throws when one stays covered
+//   env.clearControls()                      no Text Anywhere note covers a button when an action starts: it drags one off any button it covers, finishing an open one first, as a player does, and says whether it did; throws when one stays covered
 //   env.useNotes()                           picks Text Anywhere's tool
 //   env.turnPenPage()  env.undo()  env.redo()  env.clickColorMode()
 //   env.undoAll()                            presses Undo until the undo stack is empty

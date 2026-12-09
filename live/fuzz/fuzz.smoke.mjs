@@ -102,6 +102,18 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     }
   })
 
+  it('a handle of the note open for typing over a button is cleared by finishing the note, not by dragging one beside it (#1613)', async () => {
+    // Seed 1600's shrink: a press on a note Hide all had hidden opens a new one over the Settings button of the resized window.
+    const steps = [
+      ['note drag, Escape', [4, 68]], ['erase held, tool key', [90, 98, 'x']], ['error log', [3, false]], ['color mode', null],
+      ['note drag held still', [1, 94]], ['hide all notes', false], ['note drag, resize', [1, 4]], ['profile switch', 2],
+      ['tool key', 'v'], ['enter digit', [74, '7']], ['note drag, undo', [0, 129]], ['type digit', '0'],
+      ['color by digit settings text', ['[]', true]], ['color button hold', true], ['erase held, Escape', [65, 135, null]], ['size key', [[2, 120], false, 1, 1]]
+    ]
+    // The seventeenth step is any one: the note is cleared before an action starts.
+    await fuzzScripted({ browser: browser(), puzzle: puzzleByName('12x12'), steps: [...steps, ['undo', null]] })
+  })
+
   it('a wide note over a button is the one dragged off it, not a narrow note within its width (#930)', async () => {
     // Seed 729's shrink after #930: the wide rich note covers a number pad button, and the small note 15 lay within the note's width of it.
     const puzzle = puzzleByName('6x6')

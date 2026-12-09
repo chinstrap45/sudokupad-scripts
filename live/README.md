@@ -323,7 +323,7 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
 - **Reaching a target** (`reach.mjs`, #1378): a button an action presses with a plain click, the pen panel's settings button, the rules box's corners and A buttons, and the note handle a double-click resets are all reached through one module, so a fix for one covers the others.
   It points at the part of the target that lies in the window and that nothing covers, nearest its middle (#1002, #1187), and points again when the target moved as the pointer came.
   When the press or hover is to show something and nothing shows, it is made again where the target is now, only if that place changed (#1067, #1068, #1188). A target that did not move and showed nothing still fails after the full wait.
-  Before every action a note that covers a button is dragged off it (#880, #944, #1054, #1060; `note-drop.mjs` picks the place), a handle a nudge still hides included. The color button holds, the sliders and the drags of a note do not go through it.
+  Before every action a note that covers a button is dragged off it (#880, #944, #1054, #1060; `note-drop.mjs` picks the place), a handle a nudge still hides included; one open for typing is finished with Escape first, since a drag inside it selects its text (#1613). The color button holds, the sliders and the drags of a note do not go through it.
   `docs/research/tooling/fuzz-timeouts-1067-1068.md` has the evidence for the moved targets.
 - **A page is never reused between lists**: Restart empties the board but leaves the earlier digits behind Undo
   (`docs/research/tooling/ui-fuzz-tools.md`).
