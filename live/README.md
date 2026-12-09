@@ -208,7 +208,9 @@ owns it; its header comment is the full rule.
 - **The recording is always the latest SudokuPad** (Chris, 2026-12-08). A check, a repro or a triage
   replay runs without `LIVE_OFFLINE=1`, so the version check above can record a new SudokuPad, and a
   report names the version it ran on (`script.js?v=` in the recording). `LIVE_OFFLINE=1` is only for
-  a machine with no network. A replay on an older recording that passed proves nothing about the
+  a machine with no network. SudokuPad is re-recorded only when its version changed (Chris,
+  2026-12-08): leave that to the version check, and never use `LIVE_REFRESH=1` to bring a recording
+  up to date. A replay on an older recording that passed proves nothing about the
   current SudokuPad: 2026-12-08's #1567 triage passed on 0.611.0 while the nightly failed on 0.616.0.
 - A recording must hold fabric.js, which Test Markup loads only when it is on and Text Anywhere's live check needs. A
   fresh recording without it is not written and the run fails; an existing one without it is recorded again at once.
