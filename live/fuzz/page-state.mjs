@@ -9,7 +9,7 @@ import { POLL_MS } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_MODE_KEY } from '../scripts.mjs'
 import { rulesPaneFits } from './rules.mjs'
 
-const { stateFromStored, activeGroups, modeWord } = createRequire(import.meta.url)('../../color-by-digit.user.js')
+const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../color-by-digit.user.js')
 const { boxFill, readBoxColor, noteBackdrop, NOTE_OWN_COLOR_VAR } = createRequire(import.meta.url)('../../text-anywhere.user.js')
 // A note whose middle is this close to the board's edge may be read on either side of it: the page's box and the script's own differ by a fraction of a pixel.
 const EDGE_PX = 2
@@ -21,13 +21,13 @@ const NOTE_TOOL = 'textanywhere'
 // A note selected (its outline) or open for typing (its box): Text Anywhere's panel then shows that note's look, not the next note's.
 const NOTE_BUSY = `${SELECTION}, ${TEXT_BOX}`
 const COLOR_BUTTON_TITLE = /^Color by Digit: (\w+)$/
-// `modeWord`'s word as the button's title writes it.
-const titled = (word) => word[0].toUpperCase() + word.slice(1)
+// Every key `storedMode` reads: the ticks, what was saved before them, and the profiles and groups that tell an old install.
+const MODE_KEYS = [COLOR_BY_DIGIT_MODE_KEY, 'ColorByDigit_mode', 'ColorByDigit_auto', PROFILES_KEY, 'ColorByDigit_groups']
 // Auto Rules Resizer refits 100 ms after the last resize, and the rules are read once they fit or this long has passed: a wait on a condition, so a slow box
 // reads the finished fit, and a pane that never fits is still read and reported.
 const RULES_FIT_MS = 2000
 
-const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, profilesKey, sizingKeyPrefix, expectRules, penToolName, noteToolName, noteBackground, noteBusy, keypad, ownColorVar, modeKey }) => {
+const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, profilesKey, sizingKeyPrefix, expectRules, penToolName, noteToolName, noteBackground, noteBusy, keypad, ownColorVar, modeKeys }) => {
   const puzzle = Framework.app.puzzle
   const rootVar = (name) => window.getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   const colorVars = (prefix) => Array.from({ length: 9 }, (_, i) => rootVar(`${prefix}${i + 1}`))
@@ -79,7 +79,7 @@ const readDom = ({ colorByDigitButton, texts, seenTexts, boxedTexts, boxKey, pro
     savedBox: Framework.getData(boxKey) ?? null,
     buttonTitle: document.querySelector(colorByDigitButton)?.title ?? null,
     profiles: Framework.getData(profilesKey),
-    savedTicks: Framework.getData(modeKey) ?? null,
+    modeData: Object.fromEntries(modeKeys.map((key) => [key, Framework.getData(key)])),
     digits: puzzle.cells.map((cell) => ({ digit: String(cell.value || ''), given: Boolean(cell.given), colours: cell.colours.map(String) })),
     pageColor: window.getComputedStyle(document.body).backgroundColor,
     rulesPane: !shown ? null : { fontPx: parseFloat(window.getComputedStyle(rules).fontSize), ownFontPx, scrollHeight: rules.scrollHeight, clientHeight: rules.clientHeight, fontOffsetPx },
@@ -109,7 +109,7 @@ const withExpectedFills = (p, boxedNotes, boxColor, board) => p.evaluate(([notes
 // `expectRules` says whether the puzzle has rules text. A puzzle that does must show the pane (or the read throws); the snapshot's `rulesPane` is null when no pane is shown.
 /** @param {import('playwright').Page} p @param {{ expectRules: boolean }} options */
 export async function readPageState (p, { expectRules }) {
-  const args = { colorByDigitButton: COLOR_BY_DIGIT_BUTTON, texts: TEXTS, seenTexts: SEEN_TEXTS, boxedTexts: TEXT_BGS, boxKey: BOX_KEY, profilesKey: PROFILES_KEY, sizingKeyPrefix: SIZING_KEY_PREFIX, expectRules, penToolName: PEN_TOOL, noteToolName: NOTE_TOOL, noteBackground: BACKGROUND_BUTTON, noteBusy: NOTE_BUSY, keypad: KEYPAD, ownColorVar: NOTE_OWN_COLOR_VAR, modeKey: COLOR_BY_DIGIT_MODE_KEY }
+  const args = { colorByDigitButton: COLOR_BY_DIGIT_BUTTON, texts: TEXTS, seenTexts: SEEN_TEXTS, boxedTexts: TEXT_BGS, boxKey: BOX_KEY, profilesKey: PROFILES_KEY, sizingKeyPrefix: SIZING_KEY_PREFIX, expectRules, penToolName: PEN_TOOL, noteToolName: NOTE_TOOL, noteBackground: BACKGROUND_BUTTON, noteBusy: NOTE_BUSY, keypad: KEYPAD, ownColorVar: NOTE_OWN_COLOR_VAR, modeKeys: MODE_KEYS }
   let dom = await p.evaluate(readDom, args)
   for (const deadline = Date.now() + RULES_FIT_MS; dom.rulesPane !== null && !rulesPaneFits(dom.rulesPane) && Date.now() < deadline;) {
     await sleep(POLL_MS)
@@ -118,7 +118,8 @@ export async function readPageState (p, { expectRules }) {
   const notesSaved = await savedNotes(p)
   const mode = COLOR_BUTTON_TITLE.exec(dom.buttonTitle ?? '')?.[1]
   if (!mode) throw new Error(`Color by Digit's button has no mode in its title: ${JSON.stringify(dom.buttonTitle)}`)
-  const { profiles, savedTicks, digits, buttonTitle, boxedNotes, savedBox, board, ...rest } = dom
+  const { profiles, modeData, digits, buttonTitle, boxedNotes, savedBox, board, ...rest } = dom
   const noteBoxes = await withExpectedFills(p, boxedNotes.filter(({ middle }) => !nearEdge(middle, board)), readBoxColor(savedBox), board)
-  return { ...rest, notesSaved, noteBoxes, colorByDigit: { mode, savedMode: savedTicks && titled(modeWord(savedTicks)), groups: activeGroups(stateFromStored({ getData: () => profiles })), cells: digits } }
+  const savedMode = COLOR_BUTTON_TITLE.exec(buttonLabel(modeWord(storedMode({ getData: (key) => modeData[key] }))))?.[1]
+  return { ...rest, notesSaved, noteBoxes, colorByDigit: { mode, savedMode, groups: activeGroups(stateFromStored({ getData: () => profiles })), cells: digits } }
 }

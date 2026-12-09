@@ -215,7 +215,6 @@ describe('the rules', () => {
       /** @type {[any, string][]} */
       const unexplained = [
         [bareGiven('Off', 'Off'), 'Cell'],
-        [bareGiven('Off', null), 'Cell'],
         [bareGiven('Digit', 'Cell'), 'Cell'],
         [bareGiven('Off', 'Both'), 'Both'],
         [bareGiven('Off', 'Cell', ['5']), 'Cell'],
@@ -292,6 +291,24 @@ describe('the rules', () => {
     })
     it('leaves the rules pane out, which is layout', () => {
       assert.deepEqual(undoThenRedo({ ...board, rulesPane: { fontPx: 12, ownFontPx: 17.6, scrollHeight: 900, clientHeight: 300 } }), [])
+    })
+  })
+
+  describe('mode-change-saved', () => {
+    const shown = (mode, savedMode) => ({ colorByDigit: { ...colorByDigit(mode, [['']]), savedMode } })
+    it('reports a mode the player changed that is not the saved one (#1600)', () => {
+      for (const action of ['color mode', 'profile switch', 'pen line']) {
+        assert.deepEqual(check('mode-change-saved', shown('Off', 'Cell'), { before: shown('Cell', 'Cell'), action }), ['the mode went from Cell to Off, but Cell is saved'], action)
+      }
+    })
+    it('holds when the change is saved, and when the mode did not change', () => {
+      assert.deepEqual(check('mode-change-saved', shown('Off', 'Off'), { before: shown('Cell', 'Cell'), action: 'color mode' }), [])
+      assert.deepEqual(check('mode-change-saved', shown('Off', 'Cell'), { before: shown('Off', 'Cell'), action: 'pen line' }), [])
+    })
+    it('leaves an Undo, which may move the button alone (#1496), and a reload, which reload-changes-nothing reads', () => {
+      for (const action of ['undo', 'undo all', 'redo', 'pen drag, undo', 'note drag, undo', 'restart', 'reload']) {
+        assert.deepEqual(check('mode-change-saved', shown('Off', 'Cell'), { before: shown('Cell', 'Cell'), action }), [], action)
+      }
     })
   })
 
