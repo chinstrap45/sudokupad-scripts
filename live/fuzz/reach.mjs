@@ -41,7 +41,6 @@ const READ_TARGET = (el, [fractions, layer]) => {
 }
 
 // Runs in the page. The first button a note (or its handle) covers at a point an action presses, and that note's place; null when none is covered.
-// An `open` note is the one open for typing.
 // `nudged` are the handles a nudge hides: the pointer's next move brings them back, so one over a button covers it for the press that is coming.
 const COVERED_BUTTON_NOTE = ([layer, notes, open, pressPoints, nudged]) => {
   const hiddenAt = (x, y) => [...document.querySelectorAll(nudged)].find((handle) => {
@@ -67,7 +66,7 @@ const COVERED_BUTTON_NOTE = ([layer, notes, open, pressPoints, nudged]) => {
       return x >= b.left - reach && x <= b.right + reach && y >= b.top - reach && y <= b.bottom + reach
     }
     // The handles are the open note's while one is open, so no note beside it is blamed for one.
-    if (top.closest(open) || (!top.closest(notes) && [...document.querySelectorAll(open)].some(holds))) return { button: button.id || button.className, open: true }
+    if (!top.closest(notes) && [...document.querySelectorAll(open)].some(holds)) return { button: button.id || button.className, open: true }
     // A note's own element is that note: the grown box would match any note within its width of the button, a wide one's included.
     const note = top.closest(notes) ?? [...document.querySelectorAll(notes)].find(holds)
     if (!note) return { button: button.id || button.className, point: null }

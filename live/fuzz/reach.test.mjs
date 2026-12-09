@@ -488,6 +488,7 @@ describe('clearButtons', () => {
     const page = closesOnEscape(draggable([button(740, 463), beside, open, handle]), open, [open, handle])
     assert.equal(await clear(page), true)
     assert.deepEqual(named(page, 'key'), [['Escape']])
+    assert.deepEqual(named(page, 'down'), [])
   })
 
   it('fails on a button a note still covers after its tries, and on one covered by an element of no note', async () => {
