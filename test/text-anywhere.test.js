@@ -791,7 +791,9 @@ test('noteStyle draws the text, caret and selection in the shade it is given, an
   const own = noteStyle(note, [0, 0], 1, 'white', look)
   const shaded = noteStyle(note, [0, 0], 1, 'white', look, '#abcdef')
   assert.deepEqual([shaded.color, shaded.caretColor, shaded['--text-anywhere-note-color']], ['#abcdef', '#abcdef', '#abcdef'])
-  assert.equal(shaded.backgroundColor, own.backgroundColor)
+  const ownColor = 'var(--text-anywhere-color-2, var(--puzzle-pencolor-2))'
+  assert.equal(shaded['--text-anywhere-own-color'], ownColor)
+  assert.equal(shaded.backgroundColor, boxFill('tint', ownColor))
 })
 
 test('the yellow keeps every one of SudokuPad\'s nine colors about as readable as white does', () => {

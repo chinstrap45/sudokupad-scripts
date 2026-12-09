@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.160
+// @version      0.46.161
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.160'
+  const VERSION = '0.46.161'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -297,6 +297,8 @@
   // A note's own opacity, as a number, for the hover look: it draws on the note and the note's opacity multiplies into it.
   const NOTE_OPACITY_VAR = '--text-anywhere-note-opacity'
   const NOTE_COLOR_VAR = '--text-anywhere-note-color'
+  // The note's saved color, which the text's may be a shade of (`noteInk`): what its box is filled from, and where the fuzz reads it.
+  const NOTE_OWN_COLOR_VAR = '--text-anywhere-own-color'
   const RECTANGLE_CLASS = `${CLASS_PREFIX}selection-rectangle`
   const TRAY_CLASS = `${CLASS_PREFIX}tray`
   const SLIDERS_CLASS = `${CLASS_PREFIX}sliders`
@@ -3964,6 +3966,7 @@
       opacity: String(noteOpacity(note)),
       [NOTE_OPACITY_VAR]: String(noteOpacity(note)),
       [NOTE_COLOR_VAR]: ink,
+      [NOTE_OWN_COLOR_VAR]: noteColorCss(note.color),
       backgroundColor: note.bg ? boxFill(look.boxColor, noteColorCss(note.color), backdrop) : 'transparent',
       boxShadow: note.bg ? frameShadow(look.frame) : 'none',
       textShadow: note.bg ? 'none' : haloShadow(look.outline, backdrop),
@@ -3994,7 +3997,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, saveChangesTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, flagStyle, pieceKinds, saveLook, TRAY_CLASS, diffItems, unapplyChange }
+    module.exports = { snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT_PX, HELD_REPEAT_MS, HELD_RAMP_MS, NUDGE_MAX_PX, NUDGE_SHIFT_MAX_PX, VERSION, lackingInternals, FEATURES, READERS, TOOL_NAME, toolNamesFor, wantsTextTool, readNotes, loadNotes, noteSession, puzzleKey, touchIndex, readIndex, saveNotesTo, saveChangesTo, NOTES_PREFIX, RESTARTED_PREFIX, CHANGES_PREFIX, INDEX_KEY, DEFAULT_COLOR, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY, savedColorNumber, readColor, readWidth, readBackground, textSizeFor, OUTLINES, DEFAULT_OUTLINE, OUTLINE_LABELS, readOutline, haloShadow, OUTLINE_EM, noteOpacityPercent, readOpacity, HIT_MARGIN_PX, grownBox, noteAtPoint, pointerSpeed, isPlacing, SNAP_MAX_SPEED, SPEED_WINDOW_MS, lockedAxis, axisLocked, viewShift, WINDOW_PAD_PX, textNote, textRect, noteBox, parseMarkdown, closedSymbols, closedText, isSmallRectangle, RECTANGLE_CLICK_PX, symbolJustTyped, rawOffset, toggledCheck, notesTouched, panelLooks, lookTarget, noteChanged, noteHold, notesAfterClose, indexAfterKeep, followKept, pressCancelledByDelete, touchesBox, placedNote, boardView, screenPoint, SHOWN_AT, noteScreenBox, resizedNote, autoSized, CORNERS, reachablePoint, DRAWN_SIZE, BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT, MIN_BOX_EM, isClick, CLICK_SLOP, SUDOKUPAD_PEN_COLORS, dialogDefaults, presetOptions, noteColorSet, readableShade, shadedAgainst, startColorSet, hasSavedData, dialogPalette, copiedSettings, pastedSettings, copyOldKeys, withNewKeys, COLOR_KEY, LOOKS, tableKeys, pasteReaders, withPasted, readLooks, changedRows, PRESET_LABELS, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BACKGROUND_KEY, BOX_KEY, FRAME_KEY, FONT_KEY, FONTS, DEFAULT_FONT, FIXED_FONT_STACK, readFont, noteFontFamily, renderFontChoice, sizeStep, steppedNote, heldSliderSteps, HELD_SLIDER_MAX_STEPS, newNoteWidth, nextNoteWidth, REFERENCE_GRID, clearAsk, BOX_PRESETS, DEFAULT_BOX_COLOR, BOX_YELLOW, readBoxColor, boxChoice, boxFill, FRAME_COLOR, readFrame, frameShadow, renderSamplePicks, copiedPenColors, HOLD_TO_EDIT_MS, penColorSet, readNoteColorSet, noteBackdrop, noteStyle, NOTE_OWN_COLOR_VAR, flagStyle, pieceKinds, saveLook, TRAY_CLASS, diffItems, unapplyChange }
   }
   if (typeof document === 'undefined') return
 

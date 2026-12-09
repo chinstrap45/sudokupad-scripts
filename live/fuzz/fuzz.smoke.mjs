@@ -11,7 +11,7 @@ import { useBrowser } from '../session.mjs'
 import { rulesWidth } from '../all-scripts.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { penDrawnCount } from '../pen.mjs'
-import { ERROR_LOG_SCRIPTS, MORE_TEXT, PROFILE_NAMES, scriptedList } from './actions.mjs'
+import { ERROR_LOG_SCRIPTS, MORE_TEXT, PROFILE_NAMES, RICH_NOTES, scriptedList } from './actions.mjs'
 import { labelOn } from '../color-by-digit/color-by-digit-fixtures.mjs'
 import { ownedSettings } from '../settings.mjs'
 import { settingsScript } from '../scripts.mjs'
@@ -250,6 +250,14 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     const puzzle = puzzleByName('recorded 9x9')
     const { page } = await snapshotAfter(puzzle, [['boxed note', [0, 0]], ['note box color', ['yellow', 0, true]]])
     assert.deepEqual(page.noteBoxes.map(({ fill, expected }) => [fill, expected]), [['rgb(255, 244, 176)', 'rgb(255, 244, 176)']])
+  })
+
+  it('a Tint box off the board, where Dark Page shades the text, is still filled from the note\'s own color (#1568)', async () => {
+    // Seed 1795080100's shrink: the twelve-line note at r6c6 hangs off the board, and the rule read its shaded text color as its own.
+    const puzzle = puzzleByName('6x8')
+    const at = (row, col) => targetAt(puzzle, row, col)
+    const steps = [['note box color', ['tint', 0, true]], ['conflict mark', [at(0, 1), at(0, 2), '1', false]], ['boxed note', [0, at(0, 1)]], ['type digit', '1'], ['rich note', [RICH_NOTES.findIndex((text) => text.startsWith('line 1\n')), at(5, 5)]]]
+    await fuzzScripted({ browser: browser(), puzzle, steps })
   })
 
   it('an arrow line is drawn with a page 3 pen and a thickness slider drag after it raises nothing (#713)', async () => {
