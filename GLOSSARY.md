@@ -91,38 +91,26 @@ Behavior: `docs/auto-rules-resizer.md` and the README's script notes.
 Behavior: `docs/color-by-digit.md`.
 
 - **brush** — the palette color picked in the dialog, which a click on a **digit key** paints with.
-- **Cell strip** — the **chips** the button shows in Cell and Off: one cell per group of the cell profile, each with its **shown
-  digit**. Which digits Both shows instead is under the Cell and Digit pulldowns in `docs/color-by-digit.md`.
-- **chips** — a profile's colors drawn as a run of joined square board cells, three at most, each with a digit. The button draws
-  them in the **mode**'s look; the profile menu and the dialog draw them as Cell does, but in Digit and Both the menu draws a
-  row in that look: with its profile on the digits in Digit, on the cells in Both.
-- **Color by Digit** — the script `color-by-digit.user.js`. It colors cells, or the digits and marks in them, by digit, with the
-  colors of the **groups** of a **profile**, and keeps the colors in step as the puzzle is solved.
-- **conflict circle** — the small pale red circle drawn behind a corner or centre mark in SudokuPad's `conflict` state, in Digit
-  and Both.
-- **digit color** — the darker shade of a digit's group color in the **digit profile**, which fills entered digits, corner marks
-  and centre marks in Digit and Both. In Both, on a cell holding a color of the cell profile, it is darkened until it reads at
-  4.5 to 1 there (lightened on a color too dark for that).
+- **chips** — a profile's colors drawn as a run of joined square board cells, three at most, each with its **shown digit**. The
+  button draws them in the **mode**'s look (filled while on, white and gray while off); the profile menu and the dialog draw
+  them as on does.
+- **Color by Digit** — the script `color-by-digit.user.js`. It colors cells by digit, with the colors of the **groups** of a
+  **profile**, and keeps the colors in step as the puzzle is solved.
 - **digit key** — one of the ten buttons in the dialog's pad (1 to 9, then 0 under 7), filled with its digit's group color.
-- **digit profile** — the profile whose groups give the **digit colors**: the active profile while the Digit pulldown says Same as
-  cell, else a second pick.
 - **group** — the digits that share one palette color in a profile. A digit is in at most one group.
-- **mode** — Color by Digit's saved setting: on or off, and the **Cell** and **Digit** ticks, at least one ticked, which say what it
-  colors while on. Its word is Cell, Digit or Both from the ticks while on, and Off while off, as the button's tooltip says it; the
-  **button switch** shows on or off. The button's
-  press turns it on or off; the settings dialog's On, Cell and Digit checkboxes set all three.
+- **mode** — Color by Digit's saved setting: on or off, `{ on }`, as the button's tooltip says it (On or Off) and the **button
+  switch** shows. The button's press turns it on or off; the settings dialog's On checkbox sets it. Saved settings from before
+  #1619, when it also colored digits, held Cell and Digit ticks: Cell and Both read as on, Digit and Off as off.
 - **preload** — one of the five ready-made **profiles**: Low/5/High, Odd/Even, Entropic, Modular and Each digit.
-- **profile** — a named list of **groups**. There are one to twenty profiles, of which exactly one is active, the cell profile. A
-  fresh install has the five **preloads**.
-- **profile menu** — the menu above the Color by Digit button: a first row of the **mode**'s Cell and Digit checkboxes, then one row
-  per profile, where a pick makes that profile active.
+- **profile** — a named list of **groups**. There are one to twenty profiles, of which exactly one is active. A fresh install has
+  the five **preloads**.
+- **profile menu** — the menu above the Color by Digit button: one row per profile, where a pick makes that profile active, then
+  Edit profiles….
 - **pure cell** — a cell that belongs to exactly one group: its digit is in that group or, with no digit, all its centre marks are.
 - **selected profile** — the profile the settings dialog is editing. Selecting one changes no color.
-- **settings pulldowns** — the two drafts at the top of the settings dialog, under the **mode**'s On, Cell and Digit checkboxes:
-  **Cell** (the cell profile) and **Digit** (the **digit profile**, Same as cell or a profile).
+- **settings pulldown** — the **Cell** pulldown at the top of the settings dialog, under the **mode**'s On checkbox: a draft of
+  the active profile.
 - **shown digit** — the one digit that stands for a group on its cell of the **chips**.
-- **Use digit colors** — the Digit pulldown's None before the **mode**'s Digit tick replaced it, saved as `useDigitColors: false`;
-  read once, as an unticked Digit, by the update that brought the ticks.
 
 ## Dark Page
 

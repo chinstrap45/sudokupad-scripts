@@ -1,17 +1,15 @@
-// Takes the ten slides of Color by Digit's slideshow (site/index.html and site/color-by-digit.html), from the real script on the live page, on the shared
-// example of color-by-digit-example.mjs (two boxes, one given 2, the demo profile Entropic, no blue, with Modular to switch to). One picture per step, with
+// Takes the seven slides of Color by Digit's slideshow (site/index.html and site/color-by-digit.html), from the real script on the live page, on the shared
+// example of color-by-digit-example.mjs (two boxes, one given 2, the demo profile Entropic, no blue, with Modular to switch to). The numbers in
+// the file names are the slides' old places, kept so the site's addresses stay. One picture per step, with
 // no caption drawn in (the captions are page text):
-//   color-by-digit-slide-1-start.png    the boxes in Cell mode
+//   color-by-digit-slide-1-start.png    the boxes with coloring on
 //   color-by-digit-slide-2-type.png     a 1 typed in an empty cell, which fills with its group's color
 //   color-by-digit-slide-3-marks.png    center marks 7 and 9, both in one group, typed into another cell: it fills with that group's color
 //   color-by-digit-slide-4-add.png      a center mark 2 from another group added: the fill goes
-//   color-by-digit-slide-5-digit.png    Digit: darker shades and the red circles of the marks that conflict with the given 2
-//   color-by-digit-slide-6-both.png     Both: the fills and the shades
 //   color-by-digit-slide-7-off.png      Off: the plain boxes
-//   color-by-digit-slide-8-menu.png     back in Cell, the profile menu open from the button's arrow box
+//   color-by-digit-slide-8-menu.png     back on, the profile menu open from the button's arrow box
 //   color-by-digit-slide-9-modular.png  Modular picked from the menu: the boxes recolored
-//   color-by-digit-slide-10-split.png   Both with the cells on the demo profile and the digits on Modular, set through saved settings
-// Every change but the last is real input on the real script; a slide is taken once the page has settled. The mascot is hidden. Each slide is the boxes
+// Every change is real input on the real script; a slide is taken once the page has settled. The mascot is hidden. Each slide is the boxes
 // beside the profile menu's space (the menu when it is open), with the button under the boxes, all scaled to SLIDE_WIDTH, on white (Pillow: python3 with Pillow).
 // Run from the repo root: node docs/research/color-by-digit/color-by-digit-slides-screenshot.mjs
 import { chromium } from 'playwright'
@@ -19,8 +17,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { modeLabel } from '../../../live/color-by-digit/color-by-digit-fixtures.mjs'
-import { BUTTON, DEVICE_SCALE, exampleClip, openExample, showMode, SETTLE_MS, typeInto, waitForCircles } from './color-by-digit-example.mjs'
+import { BUTTON, DEVICE_SCALE, exampleClip, openExample, showMode, SETTLE_MS, typeInto } from './color-by-digit-example.mjs'
 
 const out = (name) => new URL(`./color-by-digit-slide-${name}.png`, import.meta.url).pathname
 // The slide's width in pixels: the page shows it at half that, at two pixels to one.
@@ -51,9 +48,6 @@ sheet.save(target)
 
 const browser = await chromium.launch()
 const frames = mkdtempSync(join(tmpdir(), 'cbd-slides-'))
-// The scale and the menu's white space slides 1 to 9 were laid out with, which slide 10 reuses.
-let layout
-
 // Takes slide `name` from page `p`: the boxes, the button and, when `menuOpen` is set, the open menu, joined at `scale`. `menuSize` is the white space kept for a menu.
 async function takeSlide (p, name, { scale, menuSize, menuOpen }) {
   const button = p.locator(BUTTON)
@@ -67,7 +61,7 @@ async function takeSlide (p, name, { scale, menuSize, menuOpen }) {
   if (joined.status !== 0) throw new Error(`joining slide ${name} failed: ${joined.stderr}`)
 }
 
-// Slides 1 to 9: one page, real input.
+// One page, real input.
 {
   const p = await openExample(browser, { leave: [[2, 5]] })
   // The menu has rounded corners over the number pad; while it is open the other buttons are hidden so no strip of one shows there.
@@ -75,7 +69,7 @@ async function takeSlide (p, name, { scale, menuSize, menuOpen }) {
   const hideOthers = (on) => p.evaluate((on) => document.body.classList.toggle('hide-others', on), on)
   await hideOthers(true)
   const modular = p.locator(`${MENU} [data-act=pick]`).filter({ hasText: 'Modular' })
-  await showMode(p, 'Cell')
+  await showMode(p, 'On')
   // Measure the menu once, open and closed again, so every slide is laid out the same.
   await p.click(MENU_ARROW)
   await p.locator(MENU).waitFor({ state: 'visible' })
@@ -89,10 +83,6 @@ async function takeSlide (p, name, { scale, menuSize, menuOpen }) {
   const menuSize = [Math.round(menuBox.width * DEVICE_SCALE), Math.round(menuBox.height * DEVICE_SCALE)]
   await hideOthers(false)
   const slide = (name, open = false) => takeSlide(p, name, { scale, menuSize, menuOpen: open })
-  const press = async (mode) => {
-    await showMode(p, mode)
-    if (mode === 'Digit' || mode === 'Both') await waitForCircles(p)
-  }
   await slide('1-start')
   await typeInto(p, '#control-normal', 2, 4, '1')
   await slide('2-type')
@@ -100,13 +90,9 @@ async function takeSlide (p, name, { scale, menuSize, menuOpen }) {
   await slide('3-marks')
   await typeInto(p, '#control-centre', 2, 5, '2')
   await slide('4-add')
-  await press('Digit')
-  await slide('5-digit')
-  await press('Both')
-  await slide('6-both')
-  await press('Off')
+  await showMode(p, 'Off')
   await slide('7-off')
-  await press('Cell')
+  await showMode(p, 'On')
   await hideOthers(true)
   await p.click(MENU_ARROW)
   await p.locator(MENU).waitFor({ state: 'visible' })
@@ -114,18 +100,6 @@ async function takeSlide (p, name, { scale, menuSize, menuOpen }) {
   await modular.click()
   await p.locator(MENU).waitFor({ state: 'hidden' })
   await slide('9-modular')
-  await p.context().close()
-  layout = { scale, menuSize }
-}
-
-// Slide 10: a fresh page whose saved settings give the cells the demo profile and the digits Modular, in Both; the same entries as slide 9's board.
-{
-  const p = await openExample(browser, { leave: [[2, 5]], split: true })
-  await typeInto(p, '#control-normal', 2, 4, '1')
-  await typeInto(p, '#control-centre', 2, 5, '279')
-  await p.waitForFunction(([selector, label]) => document.querySelector(selector).getAttribute('aria-label') === label, [BUTTON, modeLabel('Both')])
-  await waitForCircles(p)
-  await takeSlide(p, '10-split', { ...layout, menuOpen: false })
   await p.context().close()
 }
 

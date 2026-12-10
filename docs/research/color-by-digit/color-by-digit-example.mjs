@@ -5,7 +5,7 @@
 // is cut at the grid lines, so no part of a third box shows.
 import { readFileSync } from 'node:fs'
 import { openPage, startPuzzle } from '../../../live/page.mjs'
-import { MODE_STORAGE_KEY, modeLabel, modeTo, SAVED_MODE, savedProfiles } from '../../../live/color-by-digit/color-by-digit-fixtures.mjs'
+import { modeLabel, modeTo, savedProfiles } from '../../../live/color-by-digit/color-by-digit-fixtures.mjs'
 
 // The pixel density every picture is taken at.
 export const DEVICE_SCALE = 2
@@ -25,29 +25,23 @@ const PROFILES = {
   active: 0
 }
 const SAVED = savedProfiles(PROFILES)
-// The saved settings of the picture with different groupings: Both mode, the cells on the demo profile (active 0) and the digits on Modular (digitActive 1).
-const SPLIT_SAVED = { ...savedProfiles({ ...PROFILES, digitActive: 1 }), [MODE_STORAGE_KEY]: SAVED_MODE.Both }
 
-// [row, column, digits], 0-based. The given 2 is at (0, 0): in the demo profile's red group, so the circles sit behind red marks.
-// Big digits: Color by Digit circles only marks, so none has a circle.
+// [row, column, digits], 0-based. The given 2 is at (0, 0), in the demo profile's red group.
 const DIGITS = [[0, 2, '3'], [0, 5, '8'], [1, 0, '9'], [1, 2, '1'], [1, 5, '6'], [2, 1, '6'], [2, 3, '3']]
-// SudokuPad flags a mark that repeats a given in its row, column or box: the corner 2s at (0, 4) and (2, 0) and the center 2 at (0, 1) all
-// conflict with the given 2. A corner mark colors nothing in Cell.
+// A corner mark colors nothing.
 const CORNER = [[0, 3, '19'], [0, 4, '25'], [1, 4, '27'], [2, 0, '25'], [2, 5, '19']]
 // (0, 1) is the 0-3 group alone, (1, 1) all 7-9 and (1, 3) all 0-3, so each takes a group's color; (2, 2) mixes groups and stays white.
 const CENTRE = [[0, 1, '2'], [1, 1, '78'], [1, 3, '2'], [2, 2, '47']]
-const CONFLICTS = 3
 const ROWS = 3
 const COLS = 6
 
-// Opens the live page, at `DEVICE_SCALE`, on the example puzzle with Color by Digit installed in Cell mode on the demo profile, the entries in, the mascot hidden.
+// Opens the live page, at `DEVICE_SCALE`, on the example puzzle with Color by Digit installed, coloring on, on the demo profile, the entries in, the mascot hidden.
 // `leave` is a list of [row, column] cells whose entries are left out, for a picture that fills them in itself.
-// `split` starts from saved settings that give the digits another profile than the cells, in Both mode, instead of Cell mode on the demo profile.
 // `givens`, a compact classic puzzle, is loaded in place of the example, and no entry is typed.
-export async function openExample (browser, { leave = [], split = false, givens } = {}) {
+export async function openExample (browser, { leave = [], givens } = {}) {
   const { p } = await openPage(browser, {
     contextOptions: { deviceScaleFactor: DEVICE_SCALE },
-    seed: (page) => page.addInitScript((saved) => Object.entries(saved).forEach(([key, value]) => window.localStorage.setItem(key, JSON.stringify(value))), split ? SPLIT_SAVED : SAVED)
+    seed: (page) => page.addInitScript((saved) => Object.entries(saved).forEach(([key, value]) => window.localStorage.setItem(key, JSON.stringify(value))), SAVED)
   })
   await startPuzzle(p)
   await p.evaluate((puzzle) => Framework.app.loadCompactClassicSudoku(puzzle), givens ?? GIVEN + '0'.repeat(80))
@@ -80,7 +74,7 @@ export async function typeInto (p, tool, row, col, keys) {
 export const SETTLE_MS = 500
 
 // Shows mode `want` on the button, then waits for the colors to settle: a press turns coloring off, and the settings dialog's
-// checkboxes set any other mode, since a press only turns on what is ticked.
+// On box turns it on.
 export async function showMode (p, want) {
   const button = p.locator(BUTTON)
   if (await button.getAttribute('aria-label') !== modeLabel(want)) {
@@ -94,9 +88,6 @@ export async function showMode (p, want) {
   await p.waitForFunction(([selector, label]) => document.querySelector(selector).getAttribute('aria-label') === label, [BUTTON, modeLabel(want)])
   await p.waitForTimeout(SETTLE_MS)
 }
-
-// Throws when the conflict circles are not drawn within the timeout.
-export const waitForCircles = (p) => p.waitForFunction((n) => document.querySelectorAll('#color-by-digit-circles circle').length === n, CONFLICTS, { timeout: 10000 })
 
 // The two boxes' rectangle, from the first cell's and the last one's.
 export const exampleClip = (p) => p.evaluate(([rows, cols]) => {

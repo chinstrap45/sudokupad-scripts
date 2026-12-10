@@ -1,5 +1,5 @@
-// Takes color-by-digit-lead.png, the first picture of Color by Digit's homepage card (#1516): a board of digits colored by digit in
-// Cell mode, on the demo profile of color-by-digit-example.mjs, cropped to the grid's top rows at full frame. Run from the repo root:
+// Takes color-by-digit-lead.png, the first picture of Color by Digit's homepage card (#1516): a board of digits colored by digit with
+// coloring on, on the demo profile of color-by-digit-example.mjs, cropped to the grid's top rows at full frame. Run from the repo root:
 // node docs/research/color-by-digit/color-by-digit-lead-screenshot.mjs
 import { chromium } from 'playwright'
 import { boardClip, GRID_CROP, writeLead } from '../site/lead-picture.mjs'
