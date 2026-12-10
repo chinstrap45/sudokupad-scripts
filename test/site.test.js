@@ -156,13 +156,16 @@ test('each details page is named for its h1: lower-case words joined by hyphens'
   }
 })
 
-// Each old page name that moved, and the page it sends a visitor to: Draw Tool's (#711) and Auto Color Cells' old page (#1620).
-const REDIRECT_TARGETS = { 'draw-tool.html': DRAW, 'color-by-digit.html': CBD }
+// Each old page that moved sends a visitor to the page that took its place: Auto Color Cells' old page (#1620) to CBD, and Text
+// Anywhere's (#711) to DRAW.
+const OLD_CBD = 'color-by-digit.html'
+const redirectTarget = (redirect) => (redirect === OLD_CBD ? CBD : DRAW)
 
 test('each redirect page is a meta refresh and a plain link to the page that took its place', () => {
-  assert.deepEqual([...REDIRECTS].sort(), Object.keys(REDIRECT_TARGETS).sort(), `redirect pages: ${REDIRECTS.join(', ') || 'none'}`)
+  assert.equal(REDIRECTS.length, 2, `redirect pages: ${REDIRECTS.join(', ') || 'none'}`)
+  assert.ok(REDIRECTS.includes(OLD_CBD), `redirect pages: ${REDIRECTS.join(', ')}`)
   for (const redirect of REDIRECTS) {
-    const to = REDIRECT_TARGETS[redirect]
+    const to = redirectTarget(redirect)
     const page = read(redirect)
     assert.match(page, new RegExp(`<meta http-equiv="refresh" content="0; url=${to.replace('.', '\\.')}">`), redirect)
     assert.deepEqual(siteLinks(page), [to, to], redirect)

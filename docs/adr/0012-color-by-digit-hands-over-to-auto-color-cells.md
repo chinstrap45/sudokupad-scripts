@@ -15,10 +15,10 @@ Nobody edits it: `test/auto-color-cells-handover.test.js` fails when its bytes c
 off every list of published scripts, so `sync-lib.js`, the site, the fuzz and the version check pass it by. A finding raised inside it
 is acted on in `auto-color-cells.user.js` or `lib/`.
 
-The old details page, `site/color-by-digit.html`, is a redirect to `auto-color-cells.html`, as `site/draw-tool.html` is to Text
-Anywhere's, so an old copy's `@homepageURL` and help link, and any outside link, still land.
+The old details page, `site/color-by-digit.html`, is a redirect to `auto-color-cells.html`, as Text Anywhere's old page is to
+`text-anywhere.html`, so an old copy's `@homepageURL` and help link, and any outside link, still land.
 
-The dev site gets no handover: `HANDOVERS` keeps `color-by-digit.user.js` off its list, as it was kept off for Draw Tool, so a
+The dev site gets no handover: `HANDOVERS` keeps `color-by-digit.user.js` off its list, as Text Anywhere's old address was, so a
 "Color by Digit (dev)" copy installed from the dev site finds no file at its update address and keeps running its old code, under
 the same script id and keys as an "Auto Color Cells (dev)" copy beside it. Whoever has one removes it from Tampermonkey by hand and
 installs Auto Color Cells from the dev site.
