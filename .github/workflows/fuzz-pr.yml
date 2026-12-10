@@ -8,8 +8,8 @@ on:
   pull_request:
     paths:
       - adjustable-grid-labels.user.js
+      - auto-color-cells.user.js
       - auto-rules-resizer.user.js
-      - color-by-digit.user.js
       - dark-page.user.js
       - pen-tool-extras.user.js
       - text-anywhere.user.js
@@ -20,7 +20,7 @@ on:
       - live/auto-rules-resizer/auto-rules-resizer-fixtures.mjs
       - live/board.mjs
       - live/cache.mjs
-      - live/color-by-digit/color-by-digit-fixtures.mjs
+      - live/auto-color-cells/auto-color-cells-fixtures.mjs
       - live/input.mjs
       - live/issues.mjs
       - live/page.mjs
@@ -74,7 +74,7 @@ jobs:
           set -o pipefail
           # An assignment, so a git error fails the step (`bash -e`) instead of reading as "nothing changed".
           changed=$(git diff --name-only "origin/$BASE_REF...HEAD" -- '*.user.js')
-          # Only a script the registry lists for SudokuPad is on a fuzz page: no script of another site, no deleted one.
+          # Only a script the registry lists for SudokuPad is on a fuzz page: no handover, no script of another site, no deleted one.
           fuzzed=$(node -p "require('./script-registry.js').scriptFiles().join('\\n')")
           focus=()
           for file in $changed; do

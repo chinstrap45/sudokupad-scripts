@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.27.76
+// @version      0.28.1
 // @author       ChinStrap
-// @description  Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
-// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
+// @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
 // @match        https://sudokupad.app/*
@@ -13,35 +13,35 @@
 // @match        https://*.crackingthecryptic.com/*
 // @grant        none
 // @run-at       document-idle
-// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js
-// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js
+// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-color-cells.user.js
+// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-color-cells.user.js
 // ==/UserScript==
 
 (function () {
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.27.76'
+  const VERSION = '0.28.1'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
   // The groups saved before profiles existed. Read when no profiles are saved; never written or removed.
   const LEGACY_GROUPS_KEY = 'ColorByDigit_groups'
-  // The profiles: { profiles: [{ name, groups }], active: index, digitActive?: index }.
-  // `digitActive` is saved only while digits are not synced with cells, so a state saved before it reads as synced.
-  // Profiles saved before the Digit tick may hold `useDigitColors: false`, the Digit pulldown's None: read when no mode is saved, to choose the starting
-  // mode and to put the digit profile back on Same as cell, and in a pasted text without the ticks.
+  // The profiles: { profiles: [{ name, groups }], active: index }. Profiles saved while the script also colored digits (#1619) may hold `digitActive`
+  // and `useDigitColors`: both are ignored, never rewritten.
   const PROFILES_KEY = 'ColorByDigit_profiles'
   const MAX_PROFILES = 20
   const MAX_NAME_LENGTH = 24
   const CUSTOM_NAME = 'Custom'
+  // The mode, `{ on }`, under the key the ticks had: `{ on, cell, digit }`, saved while the script also colored digits, reads by MODE_FROM_WORD (#1619).
   const MODE_KEY = 'ColorByDigit_ticks'
   // The mode word saved before the ticks, and auto mode's on/off saved before that: read only to choose the starting mode when no mode is saved.
   const MODE_WORD_KEY = 'ColorByDigit_mode'
   const AUTO_KEY = 'ColorByDigit_auto'
-  const DEFAULT_MODE = { on: false, cell: true, digit: false }
-  const MODE_FROM_WORD = { cell: { on: true, cell: true, digit: false }, digit: { on: true, cell: false, digit: true }, both: { on: true, cell: true, digit: true }, off: { on: false, cell: true, digit: false } }
-  const MODE_NAMES = { cell: 'Cell', digit: 'Digit', both: 'Both', off: 'Off' }
+  const DEFAULT_MODE = { on: false }
+  // The old modes: Cell and Both colored the cells, so they read as on; Digit and Off did not.
+  const MODE_FROM_WORD = { cell: { on: true }, both: { on: true }, digit: { on: false }, off: { on: false } }
+  const MODE_NAMES = { on: 'On', off: 'Off' }
   // Each key is set once its preloads have been offered to an install that already had profiles, so deleting one keeps it deleted.
   const ADDED_PRELOADS = [
     { key: 'ColorByDigit_addedPreloads', names: ['Entropic', 'Modular'] },
@@ -70,20 +70,19 @@
       { key: '5', digits: ['2', '5', '8'] },
       { key: '8', digits: ['0', '3', '6', '9'] }
     ],
-    // Nine colors whose darker shades are all distinct and none black or gray, so an entered digit never looks like a
-    // given: 5 to 9 on their own keys of SudokuPad's first palette page, and 1 to 4 (whose first-page keys are gray,
-    // black and a green near 8's yellow) on purple, pink and brown from page 2 and green from page 3.
+    // Nine distinct colors, none black or gray: 5 to 9 on their own keys of SudokuPad's first palette page, and 1 to 4 (whose
+    // first-page keys are gray, black and a green near 8's yellow) on purple, pink and brown from page 2 and green from page 3.
     'Each digit': [['1', 'j'], ['2', 'e'], ['3', 'h'], ['4', 'm'], ['5', '5'], ['6', '6'], ['7', '7'], ['8', '8'], ['9', '9']].map(([d, key]) => ({ key, digits: [d] }))
   }
 
   /**
    * @typedef {{ key: string, digits: string[] }} Group
-   * @typedef {{ on: boolean, cell: boolean, digit: boolean }} Mode
+   * @typedef {{ on: boolean }} Mode
    * @typedef {{ name: string, groups: Group[] }} Profile
-   * @typedef {{ profiles: Profile[], active: number, digitActive?: number }} ProfileState
+   * @typedef {{ profiles: Profile[], active: number }} ProfileState
    * @typedef {{ fogged?: boolean, given: string, value: string, colours: string[], centre: Array<string | number> }} PlanCell
    * @typedef {{ action: string, key: string, indices: number[] }} ColorOp
-   * @typedef {{ digit: string, cellKey?: string, digitProfileKey?: string }} Chip
+   * @typedef {{ digit: string, cellKey?: string }} Chip
    * @typedef {{ key: string, value: string }} Slot
    * @typedef {{ page: number, current: boolean, slots: Array<Slot | null> }} LaidPage
    * @typedef {{ mode: Mode, pages: LaidPage[], paintKey: string | null | undefined, state: ProfileState, selected: number, keptName: string, brush: string | null, page: number }} Draft
@@ -118,43 +117,40 @@
   /** @param {Group[]} groups */
   const groupKeys = (groups) => [...new Set(groups.map((g) => g.key))]
 
-  const colorsCells = (mode) => mode.on && mode.cell
-  const colorsDigits = (mode) => mode.on && mode.digit
   /** @param {Mode} mode */
-  const modeWord = (mode) => (!mode.on ? 'off' : mode.cell && mode.digit ? 'both' : mode.cell ? 'cell' : 'digit')
-  const sameMode = (a, b) => a.on === b.on && a.cell === b.cell && a.digit === b.digit
-  /** @param {Mode} mode */
-  const pressedMode = (mode) => ({ ...mode, on: !mode.on })
-  // Unticking the last ticked box is refused, so an on mode always colors something.
+  const modeWord = (mode) => (mode.on ? 'on' : 'off')
   /**
-   * @param {Mode} mode
-   * @param {'cell' | 'digit'} box
-   * @param {boolean} ticked
+   * @param {Mode} a
+   * @param {Mode} b
    */
-  function tickedMode (mode, box, ticked) {
-    const next = { ...mode, [box]: ticked }
-    return next.cell || next.digit ? next : mode
-  }
+  const sameMode = (a, b) => a.on === b.on
+  /** @param {Mode} mode */
+  const pressedMode = (mode) => ({ on: !mode.on })
+  // The ticks saved while the script also colored digits, `{ on, cell, digit }` with a box ticked, as the word they showed.
+  const tickedWord = (data) => (!data.on ? 'off' : data.cell && data.digit ? 'both' : data.cell ? 'cell' : 'digit')
+  const isOldTicks = (data) => [data.on, data.cell, data.digit].every((b) => typeof b === 'boolean') && (data.cell || data.digit)
+  /** @param {any} data */
   const savedMode = (data) => {
-    if (!isPlainObject(data) || ![data.on, data.cell, data.digit].every((b) => typeof b === 'boolean') || !(data.cell || data.digit)) return undefined
-    return { on: data.on, cell: data.cell, digit: data.digit }
+    if (!isPlainObject(data) || typeof data.on !== 'boolean') return undefined
+    if (!Object.hasOwn(data, 'cell') && !Object.hasOwn(data, 'digit')) return { on: data.on }
+    return isOldTicks(data) ? { ...MODE_FROM_WORD[tickedWord(data)] } : undefined
   }
+  // Whether `data` is saved in the mode's own shape, so the load need not save it again.
+  const isOnOffMode = (data) => isPlainObject(data) && typeof data.on === 'boolean' && Object.keys(data).length === 1
   const modeFromAuto = (auto) => (typeof auto === 'boolean' ? (auto ? 'cell' : 'off') : undefined)
-  // The old mode word, else auto mode's on/off. With neither, an install with saved profiles or groups stays on with Cell, and one without takes the default. Digit colors saved off (the Digit pulldown's None) showed Digit as Off and Both as Cell,
-  // so they untick Digit and tick Cell in its place, and the board looks as it did.
+  // The old mode word, else auto mode's on/off. With neither, an install with saved profiles or groups stays on, and one without takes the default.
+  // Digit colors saved off (`useDigitColors: false`) unticked Digit, which leaves the same on or off, so they are not read.
   /**
    * @param {any} saved
    * @param {any} savedWord
    * @param {any} savedAuto
-   * @param {{ usedDigitColors?: boolean, hasProfilesOrGroups?: boolean }} [options]
+   * @param {{ hasProfilesOrGroups?: boolean }} [options]
    */
-  function startingMode (saved, savedWord, savedAuto, { usedDigitColors = true, hasProfilesOrGroups = false } = {}) {
+  function startingMode (saved, savedWord, savedAuto, { hasProfilesOrGroups = false } = {}) {
     const mode = savedMode(saved)
     if (mode) return mode
     const word = (typeof savedWord === 'string' && Object.hasOwn(MODE_FROM_WORD, savedWord) ? savedWord : modeFromAuto(savedAuto)) ?? (hasProfilesOrGroups ? 'cell' : undefined)
-    if (word === undefined) return { ...DEFAULT_MODE }
-    if (usedDigitColors) return { ...MODE_FROM_WORD[word] }
-    return { ...MODE_FROM_WORD[{ digit: 'off', both: 'cell' }[word] ?? word] }
+    return { ...(word === undefined ? DEFAULT_MODE : MODE_FROM_WORD[word]) }
   }
 
   // SudokuPad's action names: `value` (digit), `candidates` (centre mark), `pencilmarks` (corner mark).
@@ -379,13 +375,13 @@
   }
 
   // The one reader of the profiles, saved or pasted: a state that would lose a profile, or holds more than MAX_PROFILES, is refused whole,
-  // so nothing saved over it drops a profile unseen. An active or digit pick that is no profile falls back.
+  // so nothing saved over it drops a profile unseen. An active pick that is no profile falls back.
   function savedProfiles (data) {
     if (!data || !Array.isArray(data.profiles) || data.profiles.length === 0 || data.profiles.length > MAX_PROFILES) return undefined
     const profiles = data.profiles.map(normalizeProfile)
     if (profiles.includes(null)) return undefined
     const isIndex = (index) => Number.isInteger(index) && index >= 0 && index < profiles.length
-    return makeState(profiles, isIndex(data.active) ? data.active : 0, isIndex(data.digitActive) ? data.digitActive : undefined)
+    return makeState(profiles, isIndex(data.active) ? data.active : 0)
   }
 
   // <lib:plain>
@@ -627,32 +623,26 @@
   const SETTING_ROWS = [MODE_ROW, ...PRELOAD_ROWS]
   // The profiles are no row: their fallback comes from the groups saved before them, and they are saved in the store's envelope, with their own read.
   const READERS = { [PROFILES_KEY]: savedProfiles, ...pasteReaders(SETTING_ROWS) }
-  const usedDigitColors = (profiles) => !(isPlainObject(profiles) && profiles.useDigitColors === false)
   // Settings copied before the ticks carry the mode word, or before that auto mode's on/off, in their place. A word that is no mode is kept for the reader to refuse.
-  // Digit colors copied off (the Digit pulldown's None) take the digit profile back to Same as cell, as the upgrade of saved settings does, and
-  // without a mode word they upgrade `current`, the mode in force.
-  /**
-   * @param {any} data
-   * @param {Mode} [current]
-   */
-  function withUpgradedMode (data, current = DEFAULT_MODE) {
-    const used = usedDigitColors(data[PROFILES_KEY])
+  // Old ticks are read by the mode's reader, and a digit pick or digit colors copied off by the profiles' reader, which ignores them.
+  /** @param {any} data */
+  function withUpgradedMode (data) {
     const hasWord = Object.hasOwn(data, MODE_WORD_KEY) || Object.hasOwn(data, AUTO_KEY)
-    if (Object.hasOwn(data, MODE_KEY) || (!hasWord && used)) return data
-    const word = Object.hasOwn(data, MODE_WORD_KEY) ? data[MODE_WORD_KEY] : hasWord ? modeFromAuto(data[AUTO_KEY]) : modeWord(current)
-    const upgraded = { ...data, [MODE_KEY]: typeof word === 'string' && Object.hasOwn(MODE_FROM_WORD, word) ? startingMode(null, word, null, { usedDigitColors: used }) : word }
-    if (!used) upgraded[PROFILES_KEY] = { ...data[PROFILES_KEY], digitActive: undefined }
-    return upgraded
+    if (Object.hasOwn(data, MODE_KEY) || !hasWord) return data
+    const word = Object.hasOwn(data, MODE_WORD_KEY) ? data[MODE_WORD_KEY] : modeFromAuto(data[AUTO_KEY])
+    return { ...data, [MODE_KEY]: typeof word === 'string' && Object.hasOwn(MODE_FROM_WORD, word) ? startingMode(null, word, null) : word }
   }
-  const storedProfilesData = (store) => {
-    const raw = store.getData(PROFILES_KEY)
-    return isEnvelope(raw) ? raw.data : raw
+  // An old mode, of any of the three shapes, is read once at load and saved in the mode's own shape.
+  /** @param {Pick<Store, 'getData'>} store */
+  function savesOldMode (store) {
+    const saved = store.getData(MODE_KEY)
+    if (savedMode(saved) !== undefined) return !isOnOffMode(saved)
+    return store.getData(MODE_WORD_KEY) != null || store.getData(AUTO_KEY) != null
   }
-  const savesOldMode = (store) => store.getData(MODE_WORD_KEY) != null || store.getData(AUTO_KEY) != null || !usedDigitColors(storedProfilesData(store))
   /** @param {Pick<Store, 'getData'>} store */
   const hasSavedProfilesOrGroups = (store) => store.getData(PROFILES_KEY) != null || store.getData(LEGACY_GROUPS_KEY) != null
   /** @param {Pick<Store, 'getData'>} store */
-  const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), { usedDigitColors: usedDigitColors(storedProfilesData(store)), hasProfilesOrGroups: hasSavedProfilesOrGroups(store) })
+  const storedMode = (store) => startingMode(store.getData(MODE_KEY), store.getData(MODE_WORD_KEY), store.getData(AUTO_KEY), { hasProfilesOrGroups: hasSavedProfilesOrGroups(store) })
   const withLegacyMode = (store) => /** @type {Store} */ ({ getData: (key) => (key === MODE_KEY ? storedMode(store) : store.getData(key)) })
   // An added-preload mark is copied only when set: an unset one copied as false would let a paste remove the target's mark, and addPreloadsOnce would add back preload
   // profiles the user deleted.
@@ -670,14 +660,9 @@
   /**
    * @param {Profile[]} profiles
    * @param {number} active
-   * @param {number | undefined} digitActive
    * @returns {ProfileState}
    */
-  function makeState (profiles, active, digitActive) {
-    const state = { profiles, active }
-    if (digitActive !== undefined) state.digitActive = digitActive
-    return state
-  }
+  const makeState = (profiles, active) => ({ profiles, active })
 
   // Low/5/High as it shipped before its colors changed, so a pre-profile install saved with it still reads as that preload.
   const LEGACY_LOW_5_HIGH = [
@@ -686,18 +671,18 @@
     { key: '9', digits: ['6', '7', '8', '9'] }
   ]
 
-  /** @param {ProfileState} state */
-  const isSynced = (state) => state.digitActive === undefined
-  // `changes` names the fields that change (profiles, active, digitActive); the rest carry over, profiles as copies when `changes` has none.
-  // A `digitActive` of undefined is a change: it syncs the digit pick to the cell profile.
+  // `changes` names the fields that change (profiles, active); the rest carry over, profiles as copies when `changes` has none.
+  /**
+   * @param {ProfileState} state
+   * @param {{ profiles?: Profile[], active?: number }} changes
+   */
   function editState (state, changes) {
-    const next = { active: state.active, digitActive: state.digitActive, ...changes }
-    next.profiles ??= state.profiles.map(cloneProfile)
-    return makeState(next.profiles, next.active, next.digitActive)
+    const next = { active: state.active, ...changes }
+    return makeState(next.profiles ?? state.profiles.map(cloneProfile), next.active)
   }
 
   const preloadProfiles = () => Object.keys(PRELOADS).map((name) => ({ name, groups: cloneGroups(PRELOADS[name]) }))
-  const preloadedState = () => makeState(preloadProfiles(), 0, undefined)
+  const preloadedState = () => makeState(preloadProfiles(), 0)
 
   /** @param {Store} store */
   const stateFromStored = (store) => loadEnveloped(store, { key: PROFILES_KEY, read: savedProfiles }).value ?? stateFromLegacy(store.getData(LEGACY_GROUPS_KEY))
@@ -726,8 +711,6 @@
 
   /** @param {ProfileState} state */
   const activeGroups = (state) => state.profiles[state.active].groups
-  /** @param {ProfileState} state */
-  const digitGroups = (state) => state.profiles[isSynced(state) ? state.active : state.digitActive].groups
 
   const NEW_PROFILE_SUFFIX = ' copy'
 
@@ -779,9 +762,7 @@
   function deleteProfile (state, index) {
     if (state.profiles.length <= 1 || !state.profiles[index]) return state
     const profiles = state.profiles.filter((_, i) => i !== index).map(cloneProfile)
-    const active = indexAfterDelete(state.active, index, state.profiles.length)
-    const digitActive = isSynced(state) || index === state.digitActive ? undefined : indexAfterDelete(state.digitActive, index, state.profiles.length)
-    return editState(state, { profiles, active, digitActive })
+    return editState(state, { profiles, active: indexAfterDelete(state.active, index, state.profiles.length) })
   }
 
   /**
@@ -793,7 +774,7 @@
     if (from === to) return state
     const order = state.profiles.map((_, i) => i)
     order.splice(to, 0, ...order.splice(from, 1))
-    return editState(state, { profiles: order.map((i) => cloneProfile(state.profiles[i])), active: order.indexOf(state.active), digitActive: isSynced(state) ? undefined : order.indexOf(state.digitActive) })
+    return editState(state, { profiles: order.map((i) => cloneProfile(state.profiles[i])), active: order.indexOf(state.active) })
   }
 
   /**
@@ -803,26 +784,6 @@
   function setActive (state, index) {
     return state.profiles[index] ? editState(state, { active: index }) : state
   }
-
-  /**
-   * @param {ProfileState} state
-   * @param {number} index
-   */
-  function setDigitActive (state, index) {
-    return state.profiles[index] ? editState(state, { digitActive: index }) : state
-  }
-
-  /** @param {ProfileState} state */
-  const syncToCell = (state) => editState(state, { digitActive: undefined })
-
-  /** @param {ProfileState} state */
-  const digitChoice = (state) => (isSynced(state) ? 'same' : String(state.digitActive))
-
-  /**
-   * @param {ProfileState} state
-   * @param {string} choice
-   */
-  const chooseDigit = (state, choice) => (choice === 'same' ? syncToCell(state) : setDigitActive(state, Number(choice)))
 
   /**
    * @param {ProfileState} state
@@ -876,45 +837,12 @@
     return nonZero[Math.ceil(nonZero.length / 2) - 1]
   }
 
-  const shownGroups = (groups, max) => groups.slice(0, max).map((g) => ({ key: g.key, digit: shownDigit(g.digits) }))
-
-  // The chips a profile pair draws in `mode`: each a digit with the cell group and the digit group it falls in (undefined when a profile does not cover it).
-  // Both takes the set of digits that reaches the most groups of the two profiles; see docs/color-by-digit.md, The Cell and Digit pulldowns.
+  // The chips a profile draws: one digit for each of its first groups, with that group's key.
   /**
-   * @param {string} mode
-   * @param {Group[]} cellGroups
-   * @param {Group[]} digitGroups
+   * @param {Group[]} groups
+   * @returns {Chip[]}
    */
-  function shownChips (mode, cellGroups, digitGroups) {
-    const cellKeyOf = keyOfDigitMap(cellGroups)
-    const digitProfileKeyOf = keyOfDigitMap(digitGroups)
-    const chipOf = (digit) => ({ digit, cellKey: cellKeyOf[digit], digitProfileKey: digitProfileKeyOf[digit] })
-    const strip = shownGroups(cellGroups, CHIP_MAX_GROUPS).map((g) => g.digit)
-    if (mode !== 'both') return shownGroups(mode === 'digit' ? digitGroups : cellGroups, CHIP_MAX_GROUPS).map((g) => chipOf(g.digit))
-    const count = Math.min(Math.max(cellGroups.length, digitGroups.length), CHIP_MAX_GROUPS)
-    const zeroAlone = [...cellGroups, ...digitGroups].some((g) => g.digits.length === 1 && g.digits[0] === '0')
-    const covered = DIGITS.filter((d) => (d in cellKeyOf || d in digitProfileKeyOf) && (d !== '0' || zeroAlone))
-    const reached = (set, keyOf) => new Set(set.map((d) => keyOf[d]).filter((k) => k !== undefined)).size
-    // One number: the groups reached outrank the digits shared with the Cell strip, which at most three digits share.
-    const rankOf = (set) => (reached(set, cellKeyOf) + reached(set, digitProfileKeyOf)) * 10 + set.filter((d) => strip.includes(d)).length
-    let best = null
-    let bestRank = -1
-    // Sets are visited in ascending order, so a set replaces the best only on a strictly higher rank and the lowest of a tie stays.
-    const visit = (set, from) => {
-      if (set.length === count) {
-        if (rankOf(set) > bestRank) { best = [...set]; bestRank = rankOf(set) }
-        return
-      }
-      for (let i = from; i < covered.length; i++) visit([...set, covered[i]], i + 1)
-    }
-    visit([], 0)
-    // A synced profile keeps the Cell strip's own order, so Both shows the Cell strip.
-    return (best && !sameGroups(cellGroups, digitGroups) ? best : strip).map(chipOf)
-  }
-
-  // The two calls that feed the button and the profile list, named once so their arguments cannot drift.
-  const buttonChips = (mode, state) => shownChips(mode, activeGroups(state), digitGroups(state))
-  const cellChips = (groups) => shownChips('cell', groups, groups)
+  const cellChips = (groups) => groups.slice(0, CHIP_MAX_GROUPS).map((g) => ({ digit: shownDigit(g.digits), cellKey: g.key }))
 
   // <lib:sudokupad>
   // Generated from lib/sudokupad.js; edit that file and run node sync-lib.js.
@@ -1499,104 +1427,6 @@
   }
   /* eslint-enable no-unused-vars */
   // </lib:color-math>
-  // <lib:oklab>
-  // Generated from lib/oklab.js; edit that file and run node sync-lib.js.
-  /* eslint-disable no-unused-vars */
-  /* global clamp255, toHex, parseColor, contrastRatio */ // eslint-disable-line no-redeclare
-  // The share of its OKLCH lightness a cell color keeps when darkened: low enough to read against cell colors drawn at 60% opacity, high enough that the lightest still show as 5px lines on white and the nine stay apart.
-  const LIGHTNESS_FACTOR = 0.75
-  const GAMUT_EDGE = 1e-6
-
-  /** @param {number} c */
-  const toLinear = (c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }
-  /** @param {number} x */
-  const fromLinear = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
-
-  // Ottosson's published matrices. The way back returns the unclamped linear channels, so a caller can tell an out-of-gamut color.
-  /** @param {Rgb} rgb */
-  function toOklab ([r, g, b]) {
-    const [lr, lg, lb] = [r, g, b].map(toLinear)
-    const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
-    const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
-    const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
-    return [
-      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
-    ]
-  }
-
-  /** @param {number[]} lab */
-  function fromOklabLinear ([L, a, b]) {
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-    return [
-      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
-    ]
-  }
-
-  /** @param {number[]} linear */
-  const inGamut = (linear) => linear.every((x) => x >= -GAMUT_EDGE && x <= 1 + GAMUT_EDGE)
-
-  // Moving lightness at fixed chroma can leave sRGB, so chroma is reduced just far enough to fit (a bisection), which keeps the hue.
-  /**
-   * @param {number[]} lab
-   * @param {number} target
-   */
-  function atLightness ([, a, b], target) {
-    let low = 1
-    if (!inGamut(fromOklabLinear([target, a, b]))) {
-      low = 0
-      let high = 1
-      for (let i = 0; i < 30; i++) {
-        const mid = (low + high) / 2
-        if (inGamut(fromOklabLinear([target, a * mid, b * mid]))) low = mid
-        else high = mid
-      }
-    }
-    const out = fromOklabLinear([target, a * low, b * low])
-    return toHex(out.map((x) => fromLinear(Math.max(0, Math.min(1, x)))))
-  }
-
-  /** @param {Rgb} rgb */
-  function darkenColor (rgb) {
-    const lab = toOklab(rgb.map(clamp255))
-    return atLightness(lab, lab[0] * LIGHTNESS_FACTOR)
-  }
-
-  const SHADE_STEPS = 30
-
-  // Shared by every script that shades a color to read on a ground. It tries white or black first, whichever contrasts more with `ground`,
-  // or black first with `preferDarker`, and throws where neither reaches `minContrast` (a ratio above about 4.58 can exceed both).
-  /**
-   * @param {Rgb} rgb
-   * @param {Rgb} ground
-   * @param {number} minContrast
-   * @param {boolean} preferDarker
-   */
-  function shadeToContrast (rgb, ground, minContrast, preferDarker) {
-    const reads = (hex) => contrastRatio(parseColor(hex), ground) >= minContrast
-    if (contrastRatio(rgb, ground) >= minContrast) return toHex(rgb)
-    const lab = toOklab(rgb)
-    const lighterFirst = !preferDarker && contrastRatio([255, 255, 255], ground) >= contrastRatio([0, 0, 0], ground)
-    for (const end of lighterFirst ? [1, 0] : [0, 1]) {
-      const shade = (share) => atLightness(lab, lab[0] + (end - lab[0]) * share)
-      if (!reads(shade(1))) continue
-      let [short, enough] = [0, 1]
-      for (let i = 0; i < SHADE_STEPS; i++) {
-        const middle = (short + enough) / 2
-        if (reads(shade(middle))) enough = middle
-        else short = middle
-      }
-      return shade(enough)
-    }
-    throw new RangeError(`oklab: no shade of ${toHex(rgb)} reads on rgb(${ground.join(', ')})`)
-  }
-  /* eslint-enable no-unused-vars */
-  // </lib:oklab>
   // <lib:palette>
   // Generated from lib/palette.js; edit that file and run node sync-lib.js.
   /* eslint-disable no-unused-vars */
@@ -1792,93 +1622,8 @@
   /* eslint-enable no-unused-vars */
   // </lib:color-block>
 
-  // An entered digit's text element carries no digit attribute, so the script adds this one.
-  const DIGIT_ATTR = 'data-color-by-digit'
-  // In Both, on the digits and marks of a cell holding a cell-profile color: that group's place in the profile (a palette key may hold a quote),
-  // the first in profile order on a cell painted by hand with two.
-  const ON_ATTR = 'data-color-by-digit-on'
-  // WCAG's ratio for small text.
-  const BOARD_CONTRAST = 4.5
-  const VALUE_SELECTOR = '#cell-values .cell-value'
-  // Corner marks are `text`; centre marks are `tspan` inside one `text`.
-  const MARK_SELECTORS = ['#cell-pencilmarks .cell-pencilmark', '#cell-candidates tspan']
-
-  /** @param {unknown} text */
-  function digitOfText (text) {
-    const t = String(text ?? '').trim()
-    return DIGITS.includes(t) ? t : null
-  }
-
   // SudokuPad draws a cell color at `CELL_COLOR_OPACITY` over its white board.
   const overWhite = (rgb, opacity) => rgb.map((c) => opacity * c + (1 - opacity) * 255)
-
-  // `shade` darkened in its own hue until it reads on a cell of the color `under`. Under a color too dark for black to read, it is lightened
-  // instead: one of black and white always reaches the ratio. `chipInk` instead mixes toward black in RGB at a chip's lower 3:1: it also moves
-  // SudokuPad's own blue on a chip, which the board leaves alone, so only this one has to keep a shade's hue.
-  /**
-   * @param {string} shade
-   * @param {Rgb} under
-   */
-  function shadeOnCell (shade, under) {
-    const board = overWhite(under, CELL_COLOR_OPACITY).map(Math.round)
-    return shadeToContrast(parseColor(shade), board, BOARD_CONTRAST, true)
-  }
-
-  // The `#svgrenderer` prefix outranks SudokuPad's red rule for a conflicting mark. Marks carry their digit in
-  // `data-val`; givens sit in `#cell-givens`, which no rule names. `cellGroups` is the cell profile's groups while
-  // the cells are colored too, else none.
-  /**
-   * @param {Group[]} groups
-   * @param {(key: string) => string} colorOf
-   * @param {Group[]} [cellGroups]
-   */
-  function buildDigitCss (groups, colorOf, cellGroups = []) {
-    const keyOfDigit = keyOfDigitMap(groups)
-    const cellColors = cellGroups.map((g) => parseColor(colorOf(g.key)))
-    return DIGITS.flatMap((digit) => {
-      const rgb = keyOfDigit[digit] === undefined ? null : parseColor(colorOf(keyOfDigit[digit]))
-      if (!rgb) return []
-      const shade = darkenColor(rgb)
-      const rules = (on, fill) => [`#cell-values [${DIGIT_ATTR}="${digit}"]${on} { fill: ${fill} }`, ...MARK_SELECTORS.map((selector) => `#svgrenderer ${selector}[data-val="${digit}"]${on} { fill: ${fill} }`)]
-      return [...rules('', shade), ...cellColors.flatMap((under, i) => under ? rules(`[${ON_ATTR}="${i}"]`, shadeOnCell(shade, under)) : [])]
-    }).join('\n')
-  }
-
-  const CIRCLES_ID = 'color-by-digit-circles'
-  // Pale enough that every shade stays readable on it.
-  const CIRCLE_FILL = '#ff6b6b'
-  const CIRCLE_OPACITY = 0.4
-  const CIRCLE_RADIUS_PER_WIDTH = 0.8
-  // SudokuPad adds this class to the page while it shows conflicting marks in red.
-  const CHECK_MARKS_CLASS = '.setting-checkpencilmarks'
-
-  // No pointer events, so a click on a circle reaches the board.
-  const CIRCLE_CSS = [
-    `#${CIRCLES_ID} { display: none; pointer-events: none }`,
-    `${CHECK_MARKS_CLASS} #${CIRCLES_ID} { display: inline }`,
-    `#${CIRCLES_ID} circle { fill: ${CIRCLE_FILL}; fill-opacity: ${CIRCLE_OPACITY} }`
-  ].join('\n')
-
-  /** @param {{ x: number, y: number, width: number }} mark */
-  function circleFor (mark) {
-    return { cx: mark.x, cy: mark.y, r: mark.width * CIRCLE_RADIUS_PER_WIDTH }
-  }
-
-  // The canvas reports `left` positive going left; the character's origin is on the baseline at
-  // `extent.x`, its em box starts at `extent.y`.
-  /**
-   * @param {{ x: number, y: number }} extent
-   * @param {{ left: number, right: number, ascent: number, descent: number, fontAscent?: number }} measure
-   */
-  function inkMiddle (extent, measure) {
-    // inkReader gives the four ink measures whole; the font's own ascent is this script's alone.
-    if (!Number.isFinite(measure.fontAscent)) throw new Error("color-by-digit: the browser gave no fontAscent measure for a mark's digit")
-    const baseline = extent.y + measure.fontAscent
-    return {
-      x: extent.x + (measure.right - measure.left) / 2,
-      y: baseline + (measure.descent - measure.ascent) / 2
-    }
-  }
 
   /**
    * @param {PlanCell[]} cells
@@ -1903,6 +1648,11 @@
   // The icon is drawn in 100 by 100 units. A run of three cells reaches a little past its sides, into the button's margin,
   // and stays above the arrow box in the lower right.
   const ICON_CELL = 38
+  /**
+   * @param {string} mode
+   * @param {Chip[]} chips
+   * @param {(key: string) => string} colorOf
+   */
   function iconRun (mode, chips, colorOf) {
     return renderChips(chips, colorOf, { size: ICON_CELL, style: mode, x: 50 - (chips.length || CHIP_MAX_GROUPS) * ICON_CELL / 2, y: 50 - ICON_CELL / 2 })
   }
@@ -1918,7 +1668,7 @@
     iconRun(mode, chips, colorOf) + '</svg>' + buttonSwitchHtml(mode !== 'off') + arrowBoxHtml('Color by Digit profiles', 'Profiles') + '</div>'
 
   /** @param {string} mode */
-  const buttonLabel = (mode) => `Color by Digit: ${MODE_NAMES[mode]}`
+  const buttonLabel = (mode) => `${SCRIPT_NAME}: ${MODE_NAMES[mode]}`
 
   // <lib:button-switch>
   // Generated from lib/button-switch.js; edit that file and run node sync-lib.js.
@@ -2365,7 +2115,7 @@
       case 'clear': return withGroups([])
       case 'restore': {
         const preloaded = preloadedState()
-        const withMode = sameMode(draft.mode, DEFAULT_MODE) ? draft : { ...draft, mode: DEFAULT_MODE }
+        const withMode = sameMode(draft.mode, DEFAULT_MODE) ? draft : { ...draft, mode: { ...DEFAULT_MODE } }
         return JSON.stringify(state) === JSON.stringify(preloaded) ? withMode : showingProfile(withMode, preloaded, 0)
       }
       case 'press': return draft.paintKey === undefined ? draft : { ...draft, paintKey: undefined }
@@ -2378,9 +2128,8 @@
       case 'key-paint': return brush === null ? draft : withGroups(paintDigit(groups, event.digit, brush))
       case 'choose':
         if (event.role === 'cell-profile') return { ...draft, state: setActive(state, Number(event.value)) }
-        if (event.role === 'digit-profile') return { ...draft, state: chooseDigit(state, event.value) }
         throw new Error(`reduceDraft: no pulldown ${event.role}`)
-      case 'tick': return { ...draft, mode: tickedMode(draft.mode, event.box, event.ticked) }
+      case 'tick': return { ...draft, mode: { on: event.ticked } }
       case 'new-profile': {
         const next = copyProfile(state, selected)
         return showing(next, next.profiles.length - 1)
@@ -2428,15 +2177,11 @@
     })
   }
 
-  // A group color that cannot be read keeps SudokuPad's own digit color, as the board does.
-  const shadeOf = (color) => { const rgb = parseColor(color); return rgb ? darkenColor(rgb) : ENTERED_DIGIT_BLUE }
   const DIM_LINE = '#aaa'
-  // `tints`: the chip is filled with its cell group's color. `ink` takes the digit group's color.
+  // On, a chip is filled with its group's color (`tints`) and its digit is SudokuPad's own blue; off, it is white with a grey digit.
   const CHIP_LOOKS = {
-    cell: { tints: true, ink: () => ENTERED_DIGIT_BLUE, line: '#000' },
-    digit: { tints: false, ink: shadeOf, line: '#000' },
-    both: { tints: true, ink: shadeOf, line: '#000' },
-    off: { tints: false, ink: () => '#888', line: DIM_LINE }
+    on: { tints: true, ink: ENTERED_DIGIT_BLUE, line: '#000' },
+    off: { tints: false, ink: '#888', line: DIM_LINE }
   }
   const RUN_CELL = 10
   const CHIP_INK_CONTRAST = 3
@@ -2458,19 +2203,6 @@
     const darker = toward(0)
     const moved = ratio(darker) >= CHIP_INK_CONTRAST ? darker : toward(255)
     return `rgb(${moved.join(', ')})`
-  }
-  // The shade the board shows in Both, on a cell of `cellColor` or on a white one (`undefined`). Null where the board shows no shade of ours,
-  // or on a cell color that cannot be read.
-  /**
-   * @param {string} digitColor
-   * @param {string | undefined} cellColor
-   */
-  function bothShade (digitColor, cellColor) {
-    const rgb = parseColor(digitColor)
-    if (!rgb) return null
-    if (cellColor === undefined) return darkenColor(rgb)
-    const under = parseColor(cellColor)
-    return under ? shadeOnCell(darkenColor(rgb), under) : null
   }
   const STROKE = 'stroke-width="1" vector-effect="non-scaling-stroke" shape-rendering="crispEdges"'
 
@@ -2494,22 +2226,19 @@
   // A run of joined cells, one per chip: fills first, then single dividers and one outline over them, so no line is doubled.
   // `size` is one cell's width, in pixels or in the units of an enclosing SVG, which `x` and `y` place it in.
   /**
-   * @param {any[]} chips
-   * @param {(digit: any) => any} colorOf
+   * @param {Chip[]} chips
+   * @param {(key: string) => string} colorOf
    * @param {{ size: number, style?: string, x?: number, y?: number }} run
    */
-  function renderChips (chips, colorOf, { size, style = 'cell', x, y }) {
+  function renderChips (chips, colorOf, { size, style = 'on', x, y }) {
     if (chips.length === 0) return renderBlankChips(size, x, y)
     const { tints, ink: inkOn, line } = CHIP_LOOKS[style]
-    const cells = chips.map(({ digit, cellKey, digitProfileKey }, i) => {
-      const key = style === 'digit' ? digitProfileKey : cellKey
-      // A digit in no cell group is left uncolored on the board, so its chip is white, not the gray of an unreadable color.
-      const tinted = tints && cellKey !== undefined
-      const fill = tinted ? colorOf(cellKey) || UNREADABLE_FILL : '#fff'
+    const cells = chips.map(({ digit, cellKey: key }, i) => {
+      // A digit in no group is left uncolored on the board, so its chip is white, not the gray of an unreadable color.
+      const tinted = tints && key !== undefined
+      const fill = tinted ? colorOf(key) || UNREADABLE_FILL : '#fff'
       const tint = tinted ? ` fill-opacity="${CELL_COLOR_OPACITY}"` : ''
-      const digitColor = digitProfileKey === undefined ? '' : colorOf(digitProfileKey)
-      const onBoard = style === 'both' ? bothShade(digitColor, tinted ? colorOf(cellKey) : undefined) : null
-      const ink = onBoard ?? chipInk(inkOn(digitColor), fill, tinted ? CELL_COLOR_OPACITY : 1)
+      const ink = chipInk(inkOn, fill, tinted ? CELL_COLOR_OPACITY : 1)
       // A tinted chip sits on white, so its digit reads against the same color on a dark button.
       const base = tint ? `<rect data-role="chip-base" x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="#fff"/>` : ''
       return `<g data-role="chip" data-key="${escapeHtml(key ?? '')}">${base}<rect x="${i * RUN_CELL}" y="0" width="${RUN_CELL}" height="${RUN_CELL}" fill="${escapeHtml(fill)}"${tint}/>` +
@@ -2522,7 +2251,7 @@
 
   // Two columns need this much room each; the dialog's 640 px gives them two.
   const COLUMN_MIN = 270
-  // Wide enough for the longest of Mode, Cell and Digit, so the mode's checkboxes and the two pulldowns start at one edge.
+  // Wide enough for the longer of Mode and Cell, so the mode's checkbox and the pulldown start at one edge.
   const PULLDOWN_LABEL_WIDTH = 64
   const DIALOG_WIDTH = 640
   // <lib:settings-dialog>
@@ -3287,83 +3016,48 @@
       (full ? `<div class="${CLASS_PREFIX}note" data-role="full-note">${FULL_NOTE}</div>` : '')
   }
 
-  const MENU_DOT_COLUMN = 44
   // The name column's width: it fits every preloaded name and an ordinary name of about 17 characters (the site's 'Entropic, no blue'),
   // and a longer name is cut with an ellipsis, so no name changes the menu's width.
   const MENU_NAME_EM = 10
-  const DOT_RING = '#cfc7da'
   // The room a menu row's focus ring takes around it, which the rows' scroll area would otherwise cut off.
   const MENU_RING_PX = 3
   const MENU_ROWS_ROLE = 'menu-rows'
   const MENU_ROWS = `[data-role="${MENU_ROWS_ROLE}"]`
-  const chipColumn = (chips, colorOf, style) =>
-    `<span data-role="chip-column" style="display:flex;flex:none;width:${CHIP_COLUMN_PX}px">${renderChips(chips, colorOf, { size: CHIP_PX, style })}</span>`
+  const chipColumn = (chips, colorOf) =>
+    `<span data-role="chip-column" style="display:flex;flex:none;width:${CHIP_COLUMN_PX}px">${renderChips(chips, colorOf, { size: CHIP_PX })}</span>`
   // The column also shrinks in a narrow window, so the dots stay on screen.
   const menuName = (name) => `<span data-role="name" title="${escapeHtml(name)}" style="flex:0 1 auto;width:${MENU_NAME_EM}em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}</span>`
-  const dotColumn = (role, html, align, attributes = '') => `<span data-role="${role}" style="flex:none;width:${MENU_DOT_COLUMN}px;${align}"${attributes}>${html}</span>`
-  const MODE_BOXES = { on: 'On', cell: 'Cell', digit: 'Digit' }
-  const TARGET_BOXES = { cells: 'cell', digits: 'digit' }
-
-  function menuDot (target, index, picked, name) {
-    const on = index === picked
-    const picks = ` data-act="pick" data-target="${target}" data-index="${index}" aria-checked="${on}" role="menuitemradio" tabindex="0" aria-label="${MODE_BOXES[TARGET_BOXES[target]]}: ${escapeHtml(name)}"`
-    return dotColumn('dot-column', `<span style="box-sizing:border-box;width:16px;height:16px;border-radius:50%;border:2px solid ${on ? SUDOKUPAD_PURPLE : DOT_RING}${on ? `;background:radial-gradient(${SUDOKUPAD_PURPLE} 45%, transparent 50%)` : ''}"></span>`,
-      'display:flex;justify-content:center;align-self:stretch;align-items:center;cursor:pointer', picks)
-  }
-
-  // The mode's Cell or Digit tick: the click on it is the menu's, which ticks or refuses and draws the menu again, so the box itself never toggles.
-  function menuTick (box, mode, stack) {
-    const ticked = Boolean(mode[box])
-    return `<label data-act="tick" data-box="${box}" role="menuitemcheckbox" tabindex="0" aria-checked="${ticked}" style="display:inline-flex;align-items:center;gap:${stack ? 3 : 6}px;` +
-      `${stack ? 'flex-direction:column;' : ''}cursor:pointer;margin:0"><input type="checkbox" tabindex="-1"${ticked ? ' checked' : ''} style="width:14px;height:14px;margin:0;cursor:pointer;accent-color:${SUDOKUPAD_PURPLE}">` +
-      `<span>${MODE_BOXES[box]}</span></label>`
-  }
-
   /**
    * @param {ProfileState} state
    * @param {(key: string) => string} colorOf
-   * @param {Mode} mode
    * @param {{ edit?: boolean }} [options] `edit: false` leaves out Edit profiles…, whose dialog is off.
    */
-  function renderMenu (state, colorOf, mode, { edit = true } = {}) {
-    const split = !isSynced(state)
-    const word = modeWord(mode)
-    // Off and Cell draw the rows in the Cell look.
-    const look = word === 'both' || word === 'digit' ? word : 'cell'
-    const head = split
-      ? `<div data-role="tick-row" style="${MENU_ROW_CSS};height:auto;padding-bottom:4px"><span style="flex:1"></span>` +
-        Object.values(TARGET_BOXES).map((box) => dotColumn('column-head', menuTick(box, mode, true), `display:flex;justify-content:center;font:600 11px/1 sans-serif;color:${MENU_MUTED}`)).join('') + '</div>'
-      : `<div data-role="tick-row" style="${MENU_ROW_CSS};gap:16px;font:600 12px/1 sans-serif;color:${MENU_MUTED}">` +
-        Object.values(TARGET_BOXES).map((box) => menuTick(box, mode, false)).join('') + '</div>'
+  function renderMenu (state, colorOf, { edit = true } = {}) {
     const rows = state.profiles.map((profile, i) => {
-      // In Both a row shows the board with its profile on the cells, in Digit with its profile on the digits.
-      const chips = chipColumn(shownChips(look, profile.groups, look === 'both' && split ? digitGroups(state) : profile.groups), colorOf, look)
-      const cells = chips + menuName(profile.name)
-      const picked = { cells: state.active, digits: state.digitActive }
-      if (split) return `<div data-role="menu-row" style="${MENU_ROW_CSS}">${cells}${Object.keys(TARGET_BOXES).map((target) => menuDot(target, i, picked[target], profile.name)).join('')}</div>`
+      const cells = chipColumn(cellChips(profile.groups), colorOf) + menuName(profile.name)
       const active = i === state.active
       return `<div data-role="menu-row" data-act="pick" data-target="cells" data-index="${i}" aria-checked="${active}" style="${MENU_ROW_CSS};cursor:pointer` +
         `${active ? `;background:${MENU_ACTIVE_FILL};color:${MENU_ACTIVE_INK};font-weight:600` : ''}" role="menuitemradio" tabindex="0">${cells}</div>`
     }).join('')
     // In a window too short for the menu the profile rows alone scroll (`drawMenu` makes the menu a column that they give way in),
-    // so the ticks above them and Edit profiles… below stay in view.
+    // so Edit profiles… below them stays in view.
     const foot = `<div data-role="menu-foot">${MENU_DIVIDER_HTML}` +
       `<div role="menuitem" tabindex="0" data-act="edit" style="${MENU_FOOT_CSS}">&#9881; Edit profiles…</div></div>`
-    return `${head}<div data-role="${MENU_ROWS_ROLE}" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` +
+    return `<div data-role="${MENU_ROWS_ROLE}" style="min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:${MENU_RING_PX}px;margin:-${MENU_RING_PX}px">${rows}</div>` +
       (edit ? foot : '')
   }
 
-  // A redraw of the open menu (a tick, a pick of a dot) keeps its rows scrolled where they were. A scrollbar that takes width narrows the rows,
-  // so the ticks' row gives up the same, and the column heads stay over their dots.
-  /** @param {HTMLElement} element */
+  // A redraw of the open menu (an Undo or Redo that moved the mode or the profile) keeps its rows scrolled where they were.
+  /**
+   * @param {HTMLElement} element
+   * @param {string} html
+   */
   function drawMenu (element, html) {
     const scrolled = element.querySelector(MENU_ROWS)?.scrollTop ?? 0
     Object.assign(element.style, { display: 'flex', flexDirection: 'column' })
     element.innerHTML = html
     const rows = /** @type {HTMLElement} */ (element.querySelector(MENU_ROWS))
     rows.scrollTop = scrolled
-    const scrollbar = rows.offsetWidth - rows.clientWidth
-    if (scrollbar > 0) /** @type {HTMLElement} */ (element.querySelector('[data-role="tick-row"]')).style.marginRight = `${scrollbar}px`
   }
 
   const optionHtml = (value, label, selected, index) =>
@@ -3374,19 +3068,15 @@
    * @param {Mode} mode
    */
   function renderPulldowns (state, mode) {
-    const digit = digitChoice(state)
-    const named = (picked) => state.profiles.map((p, i) => optionHtml(i, p.name, picked === String(i), i)).join('')
-    const pulldown = (role, label, options) => `<label class="${CLASS_PREFIX}pulldown"><span>${label}</span><select class="${CLASS_PREFIX}color-choice" data-role="${role}">${options}</select></label>`
+    const profiles = state.profiles.map((p, i) => optionHtml(i, p.name, i === state.active, i)).join('')
     return `<div class="${CLASS_PREFIX}pulldowns">` +
       `<div class="${CLASS_PREFIX}pulldown" role="group" aria-label="Mode"><span>Mode</span><span class="${CLASS_PREFIX}ticks">` +
-      Object.entries(MODE_BOXES).map(([box, word]) => `<label><input type="checkbox" data-role="mode-tick" data-box="${box}"${mode[box] ? ' checked' : ''}>${word}</label>`).join('') + '</span></div>' +
-      '<small>Cell colors the cells, Digit the digits in them.</small>' +
-      pulldown('cell-profile', 'Cell', named(String(state.active))) +
-      pulldown('digit-profile', 'Digit', optionHtml('same', 'Same as cell', digit === 'same') + named(digit)) +
+      `<label><input type="checkbox" data-role="mode-tick" data-box="on"${mode.on ? ' checked' : ''}>On</label></span></div>` +
+      `<label class="${CLASS_PREFIX}pulldown"><span>Cell</span><select class="${CLASS_PREFIX}color-choice" data-role="cell-profile">${profiles}</select></label>` +
       '</div>'
   }
 
-  const RESTORE_ASK = 'Restore the preloaded profiles? Your own profiles and edits are removed, and the On, Cell and Digit ticks reset, when you Save.'
+  const RESTORE_ASK = 'Restore the preloaded profiles? Your own profiles and edits are removed, and On is unticked, when you Save.'
   const renderRestoreConfirm = () => `<div class="${CLASS_PREFIX}note ${CLASS_PREFIX}confirm" role="alertdialog" aria-label="Restore defaults" data-role="restore-confirm">` +
     `<div>${RESTORE_ASK}</div><div class="${CLASS_PREFIX}confirm-buttons"><button type="button" class="${CLASS_PREFIX}button" data-act="restore-keep">Keep my profiles</button>` +
     `<button type="button" class="${CLASS_PREFIX}button" data-act="restore-go">Restore defaults</button></div></div>`
@@ -3609,19 +3299,7 @@
     },
     // Only the dialog's palette: with the color tool gone the dialog still opens, says there are no palette colors, and paints no digits.
     palette: { label: 'palette', needs: { 'Framework.app.tools.colour': 'object' } },
-    // The page's own markup is read and styled, and in Both each cell's colors and elements, which no startup check can name; a throw from a changed page still turns it off.
-    digits: {
-      label: 'digit colors',
-      needs: {},
-      onSkip () {
-        const style = document.getElementById(DIGIT_STYLE_ID)
-        style?.remove()
-        const circles = document.getElementById(CIRCLES_ID)
-        circles?.remove()
-        for (const attribute of [DIGIT_ATTR, ON_ATTR]) document.querySelectorAll(`[${attribute}]`).forEach((el) => el.removeAttribute(attribute))
-      }
-    },
-    // The mode button's icon, the digit shades and the cell colors wait for the puzzle's progress, which resets the board, to load.
+    // The mode button's icon and the cell colors wait for the puzzle's progress, which resets the board, to load.
     // Without it they are drawn at once, before the puzzle's own palette is in force.
     loading: {
       label: 'colors after loading',
@@ -3650,9 +3328,9 @@
   ].join('\n')
   const BUTTON_STYLE_ID = 'color-by-digit-button'
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, digits: digitColors, loading } = guard.features
+  const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, darkenColor, shadeOnCell, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, tickedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, shownChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -3780,7 +3458,7 @@
     }
   }
 
-  let mode = MODE_FROM_WORD.off
+  let mode = { ...DEFAULT_MODE }
 
   // The colors a restored coloring has put on each given, by cell index. Turning coloring off or changing the cell profile takes them off that given
   // with the groups' own, and off no other cell.
@@ -3806,149 +3484,8 @@
     return loading.run(() => onProgressLoadedOnce(app, loading, fn), runNow)
   }
 
-  const DIGIT_STYLE_ID = 'color-by-digit-digits'
-  const SVG_NS = 'http://www.w3.org/2000/svg'
-
-  function stampEnteredDigits () {
-    document.querySelectorAll(VALUE_SELECTOR).forEach((el) => {
-      const digit = digitOfText(el.textContent)
-      if (digit === null) el.removeAttribute(DIGIT_ATTR)
-      else if (el.getAttribute(DIGIT_ATTR) !== digit) el.setAttribute(DIGIT_ATTR, digit)
-    })
-  }
-
-  // <lib:ink>
-  // Generated from lib/ink.js; edit that file and run node sync-lib.js.
-  /* eslint-disable no-unused-vars */
-  // `left` is positive going left of the start of the text's baseline; `ascent` and `descent` are above and below it.
-  const INK_KEYS = ['left', 'right', 'ascent', 'descent']
-
-  // Reads the ink of any text in `element`'s computed font (SudokuPad sizes its fonts in the board's units, which a canvas takes as pixels). `weight` replaces the element's own.
-  // A browser that lacks one of INK_KEYS gives `undefined`, which would draw nothing and say nothing, so it throws instead. `fontAscent`, the font's own, is not checked: a caller that
-  // reads it checks it, so a browser without it loses only that caller.
-  /**
-   * @param {Element} element
-   * @param {string | number} [weight]
-   */
-  function inkReader (element, weight) {
-    const style = window.getComputedStyle(element)
-    const context = document.createElement('canvas').getContext('2d')
-    context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-    return (text) => {
-      const metrics = context.measureText(text)
-      const ink = { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent, fontAscent: metrics.fontBoundingBoxAscent }
-      for (const key of INK_KEYS) {
-        if (!Number.isFinite(ink[key])) throw new Error(`the browser gave no ${key} measure for the ink of "${text}"`)
-      }
-      return ink
-    }
-  }
-  /* eslint-enable no-unused-vars */
-  // </lib:ink>
-
-  // The ink is centred, not the advance box or the `dominant-baseline: middle` point, which sit off
-  // the digit's shape. A corner mark carries a CSS translate its attributes omit, so the point goes
-  // through the `text`'s CTM; `space` holds a translation and a scale only.
-  function markMiddle (mark, space) {
-    const text = mark.localName === 'tspan' ? mark.parentNode : mark
-    const extent = mark.getExtentOfChar(0)
-    const ink = inkMiddle(extent, inkReader(mark)(mark.textContent))
-    const toSpace = space.getCTM().inverse().multiply(text.getCTM())
-    const point = new window.DOMPoint(ink.x, ink.y).matrixTransform(toSpace)
-    return { x: point.x, y: point.y, width: extent.width * toSpace.a }
-  }
-
-  // Just before the corner marks: behind every mark, above the cells' colors.
-  function circlesGroup () {
-    /** @type {Element | null} */
-    let group = document.getElementById(CIRCLES_ID)
-    const anchor = document.getElementById('cell-pencilmarks')
-    if (!anchor) return null
-    if (!group || group.nextSibling !== anchor) {
-      group?.remove()
-      group = document.createElementNS(SVG_NS, 'g')
-      group.id = CIRCLES_ID
-      anchor.parentNode.insertBefore(group, anchor)
-    }
-    return group
-  }
-
-  // Each conflicting mark keeps its own circle, so a change touches only the circles that came or went.
-  const circleOf = new WeakMap()
-
-  function setAttributes (element, values) {
-    Object.entries(values).forEach(([name, value]) => {
-      if (element.getAttribute(name) !== String(value)) element.setAttribute(name, value)
-    })
-  }
-
-  function syncCircles () {
-    const group = circlesGroup()
-    if (!group) return
-    const conflicts = colorsDigits(mode) ? document.querySelectorAll(MARK_SELECTORS.map((s) => `${s}.conflict`).join(',')) : []
-    const wanted = new Set()
-    conflicts.forEach((mark) => {
-      let circle = circleOf.get(mark)
-      if (!circle || circle.parentNode !== group) {
-        circle = document.createElementNS(SVG_NS, 'circle')
-        circleOf.set(mark, circle)
-        group.appendChild(circle)
-      }
-      setAttributes(circle, circleFor(markMiddle(mark, group)))
-      wanted.add(circle)
-    })
-    ;[...group.children].filter((circle) => !wanted.has(circle)).forEach((circle) => circle.remove())
-  }
-
-  /** The elements of `cell`'s entered digit, corner marks and centre marks, which sit among its `childElems` or, as `tspan`s, inside one. */
-  const digitElements = (cell) => Object.values(cell.childElems)
-    .flatMap((element) => [element, ...element.querySelectorAll('tspan')])
-    .filter((element) => element.matches([VALUE_SELECTOR, ...MARK_SELECTORS].join(',')))
-
-  function stampCellColors () {
-    if (!colorsCells(mode)) return
-    const groups = loadGroups()
-    allCells(Framework.app).forEach((cell) => {
-      const on = groups.findIndex((g) => (cell.colours || []).includes(g.key))
-      digitElements(cell).forEach((el) => {
-        if (on < 0) el.removeAttribute(ON_ATTR)
-        else if (el.getAttribute(ON_ATTR) !== String(on)) el.setAttribute(ON_ATTR, String(on))
-      })
-    })
-  }
-
-  function syncDigits () {
-    stampEnteredDigits()
-    stampCellColors()
-    syncCircles()
-  }
-
-  // A mark's `class` change is how it enters or leaves `conflict`. Stamping `DIGIT_ATTR` and adding
-  // circles must trigger nothing.
-  function isBoardChange (record) {
-    if (record.target.closest && record.target.closest(`#${CIRCLES_ID}`)) return false
-    return record.type !== 'attributes' || MARK_SELECTORS.some((s) => record.target.matches(s))
-  }
-
-  // The whole page: SudokuPad swaps the board's elements when a puzzle loads.
-  function syncDigitsOnBoardChange () {
-    let queued = false
-    new window.MutationObserver((records) => {
-      if (queued || !colorsDigits(mode) || !records.some(isBoardChange)) return
-      queued = true
-      window.requestAnimationFrame(() => { queued = false; digitColors.run(syncDigits) })
-    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] })
-  }
-
-  // Digit colors are a stylesheet, not SudokuPad state, so they are never an undo step.
-  function showDigitColors () {
-    const state = loadState()
-    writeStyle(DIGIT_STYLE_ID, colorsDigits(mode) ? `${buildDigitCss(digitGroups(state), paletteKeyColor, colorsCells(mode) ? activeGroups(state) : [])}\n${CIRCLE_CSS}` : '')
-    syncDigits()
-  }
-
-  // The button runs what the ticks ask for, on or off, so it is off only when each of those is; the menu can tick the other.
-  const buttonOffNote = () => guard.offNote([...(mode.cell ? [coloring] : []), ...(mode.digit ? [digitColors] : [])])
+  // The button turns the cell coloring on and off, so it is off when that is.
+  const buttonOffNote = () => guard.offNote([coloring])
 
   // SudokuPad gives the button the title it was added with and no aria-label.
   function labelButton () {
@@ -3959,16 +3496,13 @@
     nameToolButton(button, buttonLabel(modeWord(mode)), offNote)
   }
 
-  // The palette can change after the button was drawn, so the icon and the digit shades are drawn from it again.
+  // The palette can change after the button was drawn, so the icon is drawn from it again.
   function redraw () {
     modeButton.run(() => {
       const icon = document.querySelector(`${BUTTON} .icon`)
-      const state = loadState()
-      const word = modeWord(mode)
-      if (icon) icon.outerHTML = iconHtml(word, buttonChips(word, state), paletteKeyColor)
+      if (icon) icon.outerHTML = iconHtml(modeWord(mode), cellChips(loadGroups()), paletteKeyColor)
       labelButton()
     })
-    digitColors.run(showDigitColors)
   }
 
   function showMode (next) {
@@ -3980,7 +3514,7 @@
   function showModeOnPage (next) {
     mode = next
     redraw()
-    // An open menu shows the mode in force: after a tick, and after an Undo or Redo that moved the mode.
+    // An open menu shows the profile in force after an Undo or Redo that moved it.
     buttonMenu?.redraw()
   }
 
@@ -4003,8 +3537,8 @@
     const was = mode
     showMode(next)
     recordingModeStep(app, was, next, () => {
-      if (colorsCells(next) && !colorsCells(was)) colorEnteredCells(app)
-      if (!colorsCells(next) && colorsCells(was)) recolor(app, (plans) => planClear(plans, keys, restoredAt))
+      if (next.on && !was.on) colorEnteredCells(app)
+      if (!next.on && was.on) recolor(app, (plans) => planClear(plans, keys, restoredAt))
     }, profiles)
   }
 
@@ -4017,27 +3551,23 @@
     showMode(target.mode)
   }
 
-  // The mode that leaves the cells as `from` with its coloring taken back: Off with the same ticks, or on with Digit alone.
-  const coloringNoCells = (from) => (from.digit ? MODE_FROM_WORD.digit : pressedMode(from))
-
   // The restart's own coloring is an undo step too.
   function colorAfterRestart (app) {
-    if (colorsCells(mode)) recordingModeStep(app, coloringNoCells(mode), mode, () => colorEnteredCells(app))
+    if (mode.on) recordingModeStep(app, { on: false }, mode, () => colorEnteredCells(app))
   }
 
   // An Undo can take back a coloring the mode history does not hold: the load's, or the opening's or a press's after a reload. The button
-  // must not read Cell or Both over bare givens, so coloring goes off, and the Redo of that step, which leaves the stack longer than the Undo did, puts it back.
+  // must not read On over bare givens, so coloring goes off, and the Redo of that step, which leaves the stack longer than the Undo did, puts it back.
   // The player picked no mode, so the saved one stays for the next puzzle.
   function followStrippedGivens (app, before) {
     const after = allCells(app).map(toPlanCell)
     const groups = loadGroups()
     const restored = restoredColoring(before, after, groups)
     restored.forEach(({ index, keys }) => restoredOn.set(index, new Set([...restoredAt(index), ...keys])))
-    if (restored.length > 0 || !colorsCells(mode) || !strippedGivens(before, after, groups)) return
+    if (restored.length > 0 || !mode.on || !strippedGivens(before, after, groups)) return
     const inForce = cellProfile(loadState())
-    const was = mode
-    modeHistory.tookBack(app.puzzle.undoStack.length + 1, coloringNoCells(was), was, { from: inForce, to: inForce })
-    showModeOnPage(coloringNoCells(was))
+    modeHistory.tookBack(app.puzzle.undoStack.length + 1, { on: false }, mode, { from: inForce, to: inForce })
+    showModeOnPage({ on: false })
   }
 
   // Coloring an unplayed puzzle is no move of the player's. Its colors become the board SudokuPad's Undo rebuilds from (a saved state at
@@ -4099,7 +3629,7 @@
   // and joins it on the replay too, so a reload takes the same two Undos to an empty board. SudokuPad then puts the Restart's own coloring back on the replay
   // and saves (`Puzzle.execUndo`, script.js v0.616.0); the caller takes that off before the save, since the live stack does not hold it. Returns the replay's length without it.
   function colorLoadedBoard (app) {
-    if (!colorsCells(mode)) return null
+    if (!mode.on) return null
     return coloring.run(() => {
       const { undoStack, replayStack } = app.puzzle
       const undoEnd = undoStack.pop()
@@ -4141,7 +3671,7 @@
         return stock(force)
       })
       const coloredEntry = (stock, action) => {
-        if (!colorsCells(mode) || !isEntryAction(action)) return stock(action)
+        if (!mode.on || !isEntryAction(action)) return stock(action)
         const touched = [...app.puzzle.selectedCells]
         if (!touched.some((cell) => mayChange(action, cell))) return stock(action)
         const all = allCells(app)
@@ -4221,21 +3751,13 @@
     }, MENU_BLINK_MS)
   }
 
-  function tickBox (app, box) {
-    const next = tickedMode(mode, box, !mode[box])
-    if (sameMode(next, mode)) buttonMenu?.redraw()
-    else setMode(app, next)
-  }
-
-  // A digit pick changes only the digit stylesheet: it touches no cell and is never an undo step.
-  function switchProfile (app, index, target, pickedRow) {
+  function switchProfile (app, index, pickedRow) {
     const state = loadState()
     fadeMenu(pickedRow)
-    const digits = target === 'digits'
-    if (index === (digits ? state.digitActive : state.active)) return
-    const next = digits ? setDigitActive(state, index) : setActive(state, index)
+    if (index === state.active) return
+    const next = setActive(state, index)
     saveState(next)
-    if (!digits && colorsCells(mode)) {
+    if (mode.on) {
       recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next), restoredAt)), { from: cellProfile(state), to: cellProfile(next) })
     }
     redraw()
@@ -4254,15 +3776,13 @@
         redraw()
         writeStyle(STYLE_ID, STYLE_CSS)
       },
-      draw: (element) => drawMenu(element, renderMenu(loadState(), paletteKeyColor, mode, { edit: !editor.off })),
+      draw: (element) => drawMenu(element, renderMenu(loadState(), paletteKeyColor, { edit: !editor.off })),
       act (row) {
         if (row.dataset.act === 'edit') {
           closeMenu()
           openEditor()
-        } else if (row.dataset.act === 'tick') {
-          tickBox(app, row.dataset.box)
         } else {
-          switchProfile(app, Number(row.dataset.index), row.dataset.target, row.closest('[data-role="menu-row"]'))
+          switchProfile(app, Number(row.dataset.index), row)
         }
       }
     })
@@ -4274,7 +3794,7 @@
     const oldGroups = activeGroups(oldState)
     const groups = activeGroups(draft)
     const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) }
-    if (colorsCells(next) && !sameGroups(oldGroups, groups)) {
+    if (next.on && !sameGroups(oldGroups, groups)) {
       recordingModeStep(app, mode, next, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
     }
     setMode(app, next, groupKeys([...oldGroups, ...groups]), profiles)
@@ -4298,7 +3818,7 @@
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
       version: VERSION,
-      detailsPage: 'color-by-digit.html',
+      detailsPage: 'auto-color-cells.html',
       off: guard.off,
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
@@ -4311,7 +3831,7 @@
         // A copy with the saved settings off says so, rather than copy the defaults as if they were saved.
         copied: () => storage.runInDialog(() => copiedSettings(savedData)),
         readers: READERS,
-        upgrade: (data) => withUpgradedMode(data, mode),
+        upgrade: withUpgradedMode,
         apply: (values) => {
           saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values)
           saveDialog(app, savedState, values[PROFILES_KEY] ?? savedState, values[MODE_KEY] ?? mode)
@@ -4388,10 +3908,8 @@
     }))
     box.addEventListener('change', editor.bind((event) => {
       if (event.target.matches('[data-role="profile-name"]')) { settleName(event.target); return }
-      // A refused untick puts the tick back; nothing else on the page shows the draft mode.
       if (event.target.matches('[data-role="mode-tick"]')) {
-        edit({ type: 'tick', box: event.target.dataset.box, ticked: event.target.checked })
-        event.target.checked = draft.mode[event.target.dataset.box]
+        edit({ type: 'tick', ticked: event.target.checked })
         return
       }
       const pulldown = event.target.closest('select[data-role]')
@@ -4573,30 +4091,24 @@
     })
     // The features are independent: one that fails to install costs the others nothing.
     addSettingsEntry(dialogs, editor, { name: 'colorbydigit', content: SCRIPT_NAME, open: () => openDialog(app) })
-    // The mode word and digit colors saved before the ticks are read this once and never written again: the mode they give goes under its own key,
-    // and digit colors saved off take the digit profile back to Same as cell, as the Digit pulldown's None showed it. Before the preloads,
-    // whose save would drop the digit colors' flag unread. An install with nothing old saved stores no mode at load: a change of mode, or a save of the profiles, stores it.
+    // An old mode (the ticks, the mode word saved before them, or auto mode's on/off) is read this once and its on/off saved under the mode's key.
+    // An install with nothing old saved stores no mode at load: a change of mode, or a save of the profiles, stores it.
     mode = storedMode(savedData)
-    if (savedMode(savedData.getData(MODE_KEY)) === undefined && savesOldMode(savedData)) {
-      savedData.setData(MODE_KEY, mode)
-      if (!usedDigitColors(storedProfilesData(savedData))) saveState(syncToCell(loadState()))
-    }
+    if (savesOldMode(savedData)) savedData.setData(MODE_KEY, mode)
     addPreloadsOnce()
-    const state = loadState()
     writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS)
     writeStyle(BUTTON_STYLE_ID, BUTTON_CSS)
     modeButton.run(() => {
-      installButton(Framework, app, modeWord(mode), buttonChips(modeWord(mode), state), paletteKeyColor)
+      installButton(Framework, app, modeWord(mode), cellChips(loadGroups()), paletteKeyColor)
       labelButton()
       guard.onOff(modeButton, labelButton)
     })
     installCellColoring(app)
     const colorOpening = createOpening(app)
     modeButton.run(() => listenForButton(app, openEditor))
-    digitColors.run(syncDigitsOnBoardChange)
     whenProgressLoaded(app, redraw)
     // A Restart colors the board itself, so a startup pass still waiting would color the board an Undo loads in a group of its own.
-    if (colorsCells(mode)) {
+    if (mode.on) {
       const cancelStartupPass = whenProgressLoaded(app, colorOpening)
       coloring.run(() => app.on('restarted', coloring.bind(cancelStartupPass)))
     }

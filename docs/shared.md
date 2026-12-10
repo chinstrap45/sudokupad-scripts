@@ -2,7 +2,7 @@
 
 The parts the SudokuPad scripts have in common: the settings dialog, the color block, the guard that turns off a part SudokuPad
 has broken, and how a saved value is read. Each script's own page has the rest: [Pen Tool Extras](pen-tool-extras.md), [Text
-Anywhere](text-anywhere.md), [Color by Digit](color-by-digit.md), [Auto Rules Resizer](auto-rules-resizer.md), [Dark
+Anywhere](text-anywhere.md), [Auto Color Cells](auto-color-cells.md), [Auto Rules Resizer](auto-rules-resizer.md), [Dark
 Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI Tweaks' is the README's script notes. The words are defined in `GLOSSARY.md`.
 
 ## The settings dialog
@@ -26,9 +26,9 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   Cancel decides. What it leaves is each script's own: Auto Rules Resizer's
   saved sizings, its dialog only emptying the two limit boxes. An extra button of a dialog, such as Reset puzzle
   size, is no Restore defaults. Restore defaults asks nothing first, since Cancel drops it, even where it drops Custom colors.
-  Color by Digit alone asks, before it removes profiles you made: a profile holds a name and its groups, more than a color picked again.
+  Auto Color Cells alone asks, before it removes profiles you made: a profile holds a name and its groups, more than a color picked again.
 - **Copy settings** carries the saved settings only. **Paste settings** saves the pasted keys at once and puts only those into the
-  dialog's draft, so an unsaved edit of any setting the pasted text lacks stays there for Save or Cancel. Color by Digit's paste
+  dialog's draft, so an unsaved edit of any setting the pasted text lacks stays there for Save or Cancel. Auto Color Cells' paste
   rule for profiles and mode is on its page. Text that is no copy of settings, a copy cut off part way included, is refused as
   "not a copy of these settings", and a copy of another script's settings is answered with that script's name.
 - **A failed Save, Copy or Paste**: any throw in a dialog's Save, Copy or Paste, whether a write or the script's own step, leaves
@@ -39,7 +39,7 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   changed: …", and shows nothing when all is well.
 - **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A plain on/off row is
   SudokuPad's own toggle switch (a checkbox with SudokuPad's `setting-toggle` class, #1538). A checkbox stays where a row of ticks
-  belongs together: Pen Tool Extras' marks table and Color by Digit's Mode ticks. A SudokuPad without the switch leaves the
+  belongs together: Pen Tool Extras' marks table. Auto Color Cells' Mode On is the one lone checkbox: #1618 changed only what the row holds, not its control. A SudokuPad without the switch leaves the
   dialog plain checkboxes. A checkbox sits inside its label, which is its click area. Every dropdown is outlined in SudokuPad's
   purple. A click area is at least 24 px each way. A field starts at the edge of its column, and one under another is 46 px in,
   where a switch's label starts. A label that is hard to understand has one line of small text under it. Row spacing is each
@@ -53,9 +53,9 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
 
 ## The color block and edit mode
 
-- **The color block** is the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Color by
-  Digit: a pulldown (the presets or the cell color page) above a grid of swatches, three to a row. Text Anywhere's and Pen Tool
-  Extras' swatches are color inputs, one per pen or ink color. The block's palette mode, used by Color by Digit, makes them
+- **The color block** is the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Auto
+  Color Cells: a pulldown (the presets or the cell color page) above a grid of swatches, three to a row. Text Anywhere's and Pen Tool
+  Extras' swatches are color inputs, one per pen or ink color. The block's palette mode, used by Auto Color Cells, makes them
   buttons.
 - **Edit mode** starts with a hold of 1000 ms on a color button, the delay SudokuPad's color tool uses, which
   `lib/hold-to-edit.js` turns into edit mode for a script's panel: a color picker sits over each of the nine buttons. A press that slides more than 10 px off the button before the delay is up is no hold. A second
@@ -89,7 +89,7 @@ The guard is `lib/sudokupad.js`.
   accessible name are the notice bar's sentence for that feature; pressing it changes nothing. Its corner arrow stays as it was,
   so a menu that still works stays reachable. Text Anywhere's is a SudokuPad tool button, so it is grayed as its tool turns off
   (or added grayed, when the tool never started) and its press is stopped before SudokuPad; the others skip their own press.
-  Pen Tool Extras' page button is grayed with its pen pages. Color by Digit's, Adjustable Grid Labels', Text Anywhere's and Pen Tool
+  Pen Tool Extras' page button is grayed with its pen pages. Auto Color Cells', Adjustable Grid Labels', Text Anywhere's and Pen Tool
   Extras' pages say what each button runs. A button whose own wiring failed (a `button` feature) is taken off the page instead.
 - **The error log** records every feature the guard turns off, shown on the notice bar or not: one list in the page's
   `localStorage` shared by every script, the newest 50 records, each with the time, script and version, SudokuPad's version, the
@@ -111,11 +111,11 @@ Framework's `getData` or `setData` missing, or the settings dialog off, it does 
 
 ## Saved values
 
-- **Versioned values**: Color by Digit's profiles, Auto Rules Resizer's two limits and sizings, Text Anywhere's notes, and
+- **Versioned values**: Auto Color Cells' profiles, Auto Rules Resizer's two limits and sizings, Text Anywhere's notes, and
   Adjustable Grid Labels' settings, picked r1c1 cells and labelled ranges are saved as `{ v, data }`. A value saved before that
   is version 0, and a version above the script's own is unreadable.
 - **An unreadable value** is one its script's reader refuses (`lib/store.js`), as a later version's shape would be after a
   downgrade. The script goes on with its defaults, and the value as it was is copied under the same key with `_unreadable` added
   (`_unreadable2` and on for a second, different one) before any save can write over it. A kept copy is never replaced.
-- With an unreadable value, Text Anywhere shows no notes and saves none on that puzzle until Clear all or Restart, and Color by
-  Digit's dialog shows one line saying saved profiles could not be read and are kept, for as long as a copy is kept.
+- With an unreadable value, Text Anywhere shows no notes and saves none on that puzzle until Clear all or Restart, and Auto
+  Color Cells' dialog shows one line saying saved profiles could not be read and are kept, for as long as a copy is kept.

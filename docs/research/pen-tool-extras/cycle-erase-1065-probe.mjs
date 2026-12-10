@@ -6,7 +6,7 @@ const extras = await import(R + 'pen-tool-extras/pen-tool-extras-fixtures.mjs')
 const { cellCentre, undoAll } = await import(R + 'board.mjs')
 const { useBrowser } = await import(R + 'session.mjs')
 const OUT = '/tmp/claude-1000/-home-caneff-src-sudokupad-scripts/f08c0612-600c-4e93-beb7-295709e042c7/scratchpad/'
-const ALL = ['pen-tool-extras.user.js', 'text-anywhere.user.js', 'color-by-digit.user.js', 'dark-page.user.js', 'ui-tweaks.user.js', 'auto-rules-resizer.user.js']
+const ALL = ['pen-tool-extras.user.js', 'text-anywhere.user.js', 'auto-color-cells.user.js', 'dark-page.user.js', 'ui-tweaks.user.js', 'auto-rules-resizer.user.js']
 const CONFIG = process.env.CFG === 'all' ? { scripts: ALL, mode: 'document-idle' } : {}
 const CELL = [4, 4]
 const browser = useBrowser()

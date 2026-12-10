@@ -94,18 +94,18 @@ together.
 
 ### Color by Digit
 
-- `docs/research/color-by-digit/color-by-digit-profiles-notes.md` — What the profiles work found in SudokuPad (2026-11-04). Live
+- `docs/research/auto-color-cells/auto-color-cells-profiles-notes.md` — What the profiles work found in SudokuPad (2026-11-04). Live
   findings from building #105.
-- `docs/research/color-by-digit/color-by-digit-redraw-cost.md` — What a redraw costs per event (#432, 2026-11-07). Measured before
+- `docs/research/auto-color-cells/auto-color-cells-redraw-cost.md` — What a redraw costs per event (#432, 2026-11-07). Measured before
   and after 0.22.3. See `docs/research/pen-tool-extras/pen-tool-extras-redraw-cost.md`.
-- `docs/research/color-by-digit/micro-interaction-polish.md` — Small touches that would make it feel more polished (2026-11-08).
+- `docs/research/auto-color-cells/micro-interaction-polish.md` — Small touches that would make it feel more polished (2026-11-08).
   Research only; read against 0.23.0.
-- `docs/research/color-by-digit/color-by-digit-109/README.md` — v0.5.0 dialog and button (#109). Screenshots.
-- `docs/research/color-by-digit/color-by-digit-112/README.md` — 0.5.1 auto box label (#112). Screenshot of the dialog.
-- `docs/research/color-by-digit/color-by-digit-115/README.md` — 0.5.2 the group's red × (#115). Screenshots.
-- `docs/research/color-by-digit/color-by-digit-six-profiles/README.md` — Six profiles (#237, 2026-11-06). `MAX_PROFILES` 4 to 6,
+- `docs/research/auto-color-cells/auto-color-cells-109/README.md` — v0.5.0 dialog and button (#109). Screenshots.
+- `docs/research/auto-color-cells/auto-color-cells-112/README.md` — 0.5.1 auto box label (#112). Screenshot of the dialog.
+- `docs/research/auto-color-cells/auto-color-cells-115/README.md` — 0.5.2 the group's red × (#115). Screenshots.
+- `docs/research/auto-color-cells/auto-color-cells-six-profiles/README.md` — Six profiles (#237, 2026-11-06). `MAX_PROFILES` 4 to 6,
   checked at two sizes.
-- `docs/research/color-by-digit/color-by-digit-live-check/README.md` — Live check (2026-11-02). Scratch scripts against 0.611.0;
+- `docs/research/auto-color-cells/auto-color-cells-live-check/README.md` — Live check (2026-11-02). Scratch scripts against 0.611.0;
   nothing imports them.
 
 ### Dark Page
@@ -301,18 +301,15 @@ Every path:
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-4-dark.png`
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-slide-5-letters.png`
 - `docs/research/auto-rules-resizer/auto-rules-resizer.png`
-- `docs/research/color-by-digit/color-by-digit-dialog-annotated.png`
-- `docs/research/color-by-digit/color-by-digit-lead.png`
-- `docs/research/color-by-digit/color-by-digit-slide-1-start.png`
-- `docs/research/color-by-digit/color-by-digit-slide-10-split.png`
-- `docs/research/color-by-digit/color-by-digit-slide-2-type.png`
-- `docs/research/color-by-digit/color-by-digit-slide-3-marks.png`
-- `docs/research/color-by-digit/color-by-digit-slide-4-add.png`
-- `docs/research/color-by-digit/color-by-digit-slide-5-digit.png`
-- `docs/research/color-by-digit/color-by-digit-slide-6-both.png`
-- `docs/research/color-by-digit/color-by-digit-slide-7-off.png`
-- `docs/research/color-by-digit/color-by-digit-slide-8-menu.png`
-- `docs/research/color-by-digit/color-by-digit-slide-9-modular.png`
+- `docs/research/auto-color-cells/auto-color-cells-dialog-annotated.png`
+- `docs/research/auto-color-cells/auto-color-cells-lead.png`
+- `docs/research/auto-color-cells/auto-color-cells-slide-1-start.png`
+- `docs/research/auto-color-cells/auto-color-cells-slide-2-type.png`
+- `docs/research/auto-color-cells/auto-color-cells-slide-3-marks.png`
+- `docs/research/auto-color-cells/auto-color-cells-slide-4-add.png`
+- `docs/research/auto-color-cells/auto-color-cells-slide-7-off.png`
+- `docs/research/auto-color-cells/auto-color-cells-slide-8-menu.png`
+- `docs/research/auto-color-cells/auto-color-cells-slide-9-modular.png`
 - `docs/research/dark-page/dark-page-split.png`
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`

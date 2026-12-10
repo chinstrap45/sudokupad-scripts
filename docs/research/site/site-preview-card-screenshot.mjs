@@ -21,7 +21,7 @@ const PADDING = 12
 const PANELS = [
   { label: 'Pen Tool Extras', color: 'pink', slide: 'docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png', crop: [230, 0, 454, 430] },
   { label: 'Text Anywhere', color: 'yellow', slide: 'docs/research/text-anywhere/text-anywhere-slide-1-type.png', crop: [330, 90, 360, 240] },
-  { label: 'Color by Digit', color: 'mint', slide: 'docs/research/color-by-digit/color-by-digit-slide-1-start.png', crop: [190, 0, 375, 375] }
+  { label: 'Auto Color Cells', color: 'mint', slide: 'docs/research/auto-color-cells/auto-color-cells-slide-1-start.png', crop: [190, 0, 375, 375] }
 ]
 
 // A PNG's size is the two big-endian numbers after its signature and the IHDR chunk's name.

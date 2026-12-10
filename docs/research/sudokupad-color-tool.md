@@ -289,9 +289,9 @@ Not run through Tampermonkey or on `crackingthecryptic.com`.
 
 ## Color by Digit's dialog by page (2026-11-03)
 
-Run live on sudokupad.app 0.611.0 in headless Chromium, ticket #31, by `live/color-by-digit/color-by-digit.live.mjs`.
+Run live on sudokupad.app 0.611.0 in headless Chromium, ticket #31, by `live/auto-color-cells/auto-color-cells.live.mjs`.
 Not run through Tampermonkey or on `crackingthecryptic.com`. Screenshots from
-`docs/research/color-by-digit/color-by-digit-dialog-screenshot.mjs`: `color-by-digit-dialog-{before,after}-{desktop,phone}.png`.
+`docs/research/auto-color-cells/auto-color-cells-dialog-screenshot.mjs`: `color-by-digit-dialog-{before,after}-{desktop,phone}.png`.
 
 - `tools.colour.setPalette(p)` with a fourth page and new keys (`u`, `v`, `w` in `colors`) shows
   them at once: the dialog reads `tool.palette.pages` and `--cell-color-<key>` when it opens.

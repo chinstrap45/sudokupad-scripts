@@ -5,7 +5,7 @@ the script was changed: nothing measured slow. Taken by `pen-tool-extras-redraw-
 
 ## How it was taken
 
-Same probe as `docs/research/color-by-digit/color-by-digit-redraw-cost.md` (`live/redraw-probe.mjs`): the script's `MutationObserver`,
+Same probe as `docs/research/auto-color-cells/auto-color-cells-redraw-cost.md` (`live/redraw-probe.mjs`): the script's `MutationObserver`,
 `requestAnimationFrame` and event-listener callbacks are timed, and a native observer counts nodes added and removed. A snake of 400 real
 mouse moves with the pen button down covers all nine rows of the board (62 `renderPen` calls, 59 strokes). `renderPen` is also timed
 from outside, around whatever the script wrapped. The baseline is the same drag with no script. Page 3 (arrow lines) exists only with

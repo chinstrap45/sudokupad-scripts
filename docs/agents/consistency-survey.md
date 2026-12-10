@@ -17,8 +17,8 @@ as one read-only Opus subagent with the prompt below, then puts the findings to 
 >   open note vs selected notes vs next note, click vs drag, Save vs live apply, what goes on SudokuPad's undo stack and
 >   what does not, what is saved and what is not, what Escape does in each state);
 > - across scripts: Text Anywhere vs Pen Tool Extras especially (both have a panel with colors and sliders, a right-click
->   erase, an edit mode by holding a color button, a settings dialog with Copy/Paste/Restore defaults); also Color by
->   Digit, Dark Page, UI Tweaks, Auto Rules Resizer's and Adjustable Grid Labels' dialogs and buttons;
+>   erase, an edit mode by holding a color button, a settings dialog with Copy/Paste/Restore defaults); also Auto
+>   Color Cells, Dark Page, UI Tweaks, Auto Rules Resizer's and Adjustable Grid Labels' dialogs and buttons;
 > - a setting that persists per puzzle in one script and globally in another for no stated reason;
 > - a feature with a preview, fade, cursor or confirm in one script but not its twin.
 >
@@ -29,7 +29,7 @@ as one read-only Opus subagent with the prompt below, then puts the findings to 
 >
 > Sources, in this order: the reference pages docs/*.md (they state behavior precisely: docs/shared.md for what every script
 > shares, one page per script, and the README's script notes for UI Tweaks), GLOSSARY.md for the words, site/*.html (what users are told),
-> then the scripts themselves (text-anywhere.user.js is Text Anywhere, pen-tool-extras.user.js, color-by-digit.user.js,
+> then the scripts themselves (text-anywhere.user.js is Text Anywhere, pen-tool-extras.user.js, auto-color-cells.user.js,
 > dark-page.user.js, ui-tweaks.user.js, auto-rules-resizer.user.js, adjustable-grid-labels.user.js) to confirm each finding in
 > code. Every finding must be confirmed in code with file:line, not only from a reference page. Do not run live tests or the fuzz.
 >

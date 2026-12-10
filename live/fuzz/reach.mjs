@@ -14,7 +14,7 @@ const ATTACHED_MS = 2000
 const CLEAR_TRIES = 4
 // Fractions of the part of a target that lies in the window, at which it is tried for a point that nothing covers.
 const FRACTIONS = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92]
-// Fractions of a button's box: its centre, and where `buttonPoint` presses (the Color by Digit hold, clear of the arrow).
+// Fractions of a button's box: its centre, and where `buttonPoint` presses (the Auto Color Cells hold, clear of the arrow).
 const PRESS_POINTS = [[0.5, 0.5], [0.3, 0.6]]
 
 // Runs in the page. null for a target that is not laid out; else whether it is `shown`, the `middle` of its box, and `point`, the place nearest the middle of its part in the window where it is the topmost
@@ -47,7 +47,7 @@ const COVERED_BUTTON_NOTE = ([layer, notes, open, pressPoints, nudged]) => {
     const b = handle.getBoundingClientRect()
     return x >= b.left && x < b.right && y >= b.top && y < b.bottom
   })
-  // The points an action presses on each button: its centre, and the Color by Digit hold's (`buttonPoint`), which a note over it only takes (#1015).
+  // The points an action presses on each button: its centre, and the Auto Color Cells hold's (`buttonPoint`), which a note over it only takes (#1015).
   const buttons = [...document.querySelectorAll('button, [id^="control-"]')].flatMap((button) => {
     const box = button.getBoundingClientRect()
     return box.width === 0 || box.height === 0 ? [] : [{ button, points: pressPoints.map(([fx, fy]) => [box.x + box.width * fx, box.y + box.height * fy]) }]

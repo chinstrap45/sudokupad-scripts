@@ -10,7 +10,7 @@
 //   notesSaved    the notes Text Anywhere saved for the puzzle, as its stored entries; null when none is saved
 //   notesDrawn    the text of every finished note on the board
 //   notesSeen     the same plus the text typed so far in the note open for typing, which is not yet in notesSaved
-//   colorByDigit  { mode: 'Cell' | 'Digit' | 'Both' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, given, colours }] with `colours` the keys the cell holds };
+//   colorByDigit  { mode: 'On' | 'Off', savedMode, groups: [{ key, digits }], cells: [{ digit, given, colours }] with `colours` the keys the cell holds };
 //                 `mode` is what the button reads, `savedMode` the same word for the mode a load would open with, from what the script has saved
 //   pageColor     the page's background as a computed `rgb(r, g, b)`
 //   rulesPane     the pane that shows the puzzle's rules: { fontPx, ownFontPx, scrollHeight, clientHeight, fontOffsetPx }; null on a puzzle with no rules text (#679)
@@ -71,7 +71,7 @@ const comparable = (page, openNote) => {
 }
 const hasOpenNote = (page) => without(page.notesSeen, page.notesDrawn).length > 0
 
-const colorsCells = (mode) => mode === 'Cell' || mode === 'Both'
+const colorsCells = (mode) => mode === 'On'
 // A cell's serialized state that holds colors alone, its fourth field.
 const OPENING_CELL = /^\/\/\/[^/]+$/
 
@@ -86,9 +86,9 @@ const withoutCellSelection = (page) => ({
   cells: page.cells.map((cell) => cell.split('/').map((field, i) => (i === CELL_SELECTED_FIELD ? '' : field)).join('/').replace(/\/+$/, ''))
 })
 
-// An Undo that takes the colors off the givens shows Cell as Off and Both as Digit on that page only: the saved mode stays, and a reload opens with it (#1496).
+// An Undo that takes the colors off the givens shows On as Off on that page only: the saved mode stays, and a reload opens with it (#1496).
 // A press that fails to save leaves the same page, so `mode-change-saved` reads that at the press.
-const BARED_MODE = { Cell: 'Off', Both: 'Digit' }
+const BARED_MODE = { On: 'Off' }
 const hasBareGiven = ({ groups, cells }) => cells.some((cell) => cell.given && !groups.some(({ key }) => cell.colours.includes(key)))
 const asReopened = (page) => {
   const shown = page.colorByDigit
@@ -96,7 +96,7 @@ const asReopened = (page) => {
   return bared ? { ...page, colorByDigit: { ...shown, mode: shown.savedMode } } : page
 }
 
-// What a reload must leave as it was, but for that mode. Color by Digit colors the entered cells every time the page opens in Cell or Both mode, as one undo step, so a coloring
+// What a reload must leave as it was, but for that mode. Auto Color Cells colors the entered cells every time the page opens in On mode, as one undo step, so a coloring
 // undone before the reload comes back by design: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes
 // (notes-survive-reload counts a note still open for typing), the cells selected, the undo stack depth and the letter pad, none of which a reload promises to keep. Read too: the settings the scripts save
 // (the selected pen, the pen line mode and the pen colors; the note color, background and colors), as the page shows them, since a deleted save shows only after a reload (#935).
@@ -122,8 +122,8 @@ export const RULES = [
   {
     name: 'undo-to-start',
     // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo
-    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). One exception: Color by Digit's coloring of an unplayed puzzle is the board Undo
-    // rebuilds from, so in Cell and Both a given may hold colors and nothing else.
+    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). One exception: Auto Color Cells' coloring of an unplayed puzzle is the board Undo
+    // rebuilds from, so in On mode a given may hold colors and nothing else.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []
       const { mode, cells } = now.page.colorByDigit
@@ -199,7 +199,7 @@ export const RULES = [
   },
   {
     name: 'mode-change-saved',
-    // Color by Digit: a mode change is saved as it is made. An Undo (a Restart's own among them) may move the button and keep the saved mode (#1496), and a reload
+    // Auto Color Cells: a mode change is saved as it is made. An Undo (a Restart's own among them) may move the button and keep the saved mode (#1496), and a reload
     // is `reload-changes-nothing`'s.
     check: ({ now, before, action }) => {
       if (UNDOING_KINDS.includes(action) || action === 'restart' || action === 'reload') return []
@@ -210,7 +210,7 @@ export const RULES = [
   },
   {
     name: 'digit-cells-colored',
-    // Color by Digit: in Cell or Both mode a cell that has an entered digit holds its group's color. Checked on the cells whose digit just changed and, when the
+    // Auto Color Cells: in On mode a cell that has an entered digit holds its group's color. Checked on the cells whose digit just changed and, when the
     // mode or the groups (a profile switch, a saved dialog) just changed, on every cell, except after an Undo or Redo: it brings back a board as it was, hand-colored cells
     // included (#1143). A color taken off by hand with the color tool is the player's, and stays.
     check: ({ now, before, action }) => {

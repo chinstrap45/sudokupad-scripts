@@ -7,15 +7,15 @@
   "sample": [
     {
       "group": "save-deletion",
-      "id": "mutant:color-by-digit.user.js:16494-16522:deletion",
-      "file": "color-by-digit.user.js",
+      "id": "mutant:auto-color-cells.user.js:16494-16522:deletion",
+      "file": "auto-color-cells.user.js",
       "line": 327,
       "description": "line 327: deletion, `store.setData(key, envelope)` becomes `;`"
     },
     {
       "group": "save-deletion",
-      "id": "mutant:color-by-digit.user.js:127000-127028:deletion",
-      "file": "color-by-digit.user.js",
+      "id": "mutant:auto-color-cells.user.js:127000-127028:deletion",
+      "file": "auto-color-cells.user.js",
       "line": 2263,
       "description": "line 2263: deletion, `savedData.setData(key, true)` becomes `;`"
     },

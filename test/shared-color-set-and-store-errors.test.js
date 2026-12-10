@@ -15,7 +15,7 @@ const ROOT = join(__dirname, '..')
 const script = (file) => require(join(ROOT, file))
 const penToolExtras = script('pen-tool-extras.user.js')
 const textAnywhere = script('text-anywhere.user.js')
-const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.user.js', 'color-by-digit.user.js', 'dark-page.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', 'ui-tweaks.user.js']
+const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.user.js', 'auto-color-cells.user.js', 'dark-page.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', 'ui-tweaks.user.js']
 
 const Framework = {}
 const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(SETTINGS_DIALOG_MODULES, ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework, document: fakeClaimDocument() })

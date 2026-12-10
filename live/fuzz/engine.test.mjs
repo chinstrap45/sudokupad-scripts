@@ -415,7 +415,7 @@ describe('the fuzz engine on a fake page', () => {
 
   describe('a reload after the settings actions (#936)', () => {
     // A vocabulary with a settings kind of the real name and a reload; the reloads the fake page logs are the run's.
-    const SETTINGS = { kind: 'color mode', group: 'ordinary', scripts: [], start: true, weight: 6, arg: () => fc.constant(null), label: () => 'press the Color by Digit button', run: (env) => env.clickColorMode() }
+    const SETTINGS = { kind: 'color mode', group: 'ordinary', scripts: [], start: true, weight: 6, arg: () => fc.constant(null), label: () => 'press the Auto Color Cells button', run: (env) => env.clickColorMode() }
     const RELOADS = [SETTINGS, KINDS.find((k) => k.kind === 'reload'), KINDS.find((k) => k.kind === 'tab')]
     const reloadsOf = async (options) => {
       const { openTarget, targets } = fakeTargets()

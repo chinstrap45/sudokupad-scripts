@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { RAW, PICTURES, TAG_LENGTH, TAGGED_PATH, pictureTags, pictureAddress, pictureFile, tagOf } = require('../tag-pictures.js')
-const { scriptFiles, publishedScriptFiles, DEV_SCRIPTS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
 const { headerField } = require('../userscript-header.js')
 const SCRIPT_SUFFIX = '.user.js'
 // penpa-edit's Redirect script lives in chinstrap45/penpa-edit, not here (#1174): its entry links out and no file of this repo backs it.
@@ -23,7 +23,7 @@ test('SITE_ADDRESS matches a link to the site by its full address', () => {
 const HOME = 'index.html'
 const DETAILS = 'pen-tool-extras.html'
 const DRAW = 'text-anywhere.html'
-const CBD = 'color-by-digit.html'
+const CBD = 'auto-color-cells.html'
 const LABELS = 'adjustable-grid-labels.html'
 const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
@@ -76,10 +76,12 @@ test('every picture the site loads is in a script folder of docs/research/ or in
   }
 })
 
+// A handover (color-by-digit.user.js) is an old address kept so installed copies move on, and is never linked.
 // A dev script's entry is on this homepage too: build-site.js leaves it off the prod site.
 test('every script in the repo root has an install link on the homepage (Chris: no script is left off the site)', () => {
   const home = scriptLinks(read(HOME))
   for (const s of publishedScriptFiles()) assert.ok(home.includes(RAW + s), `${s} has no install link on site/${HOME}`)
+  for (const old of Object.keys(HANDOVERS)) assert.ok(!home.includes(RAW + old), `site/${HOME} links the handover ${old}`)
 })
 
 test('the README script table lists no dev script', () => {
@@ -154,22 +156,30 @@ test('each details page is named for its h1: lower-case words joined by hyphens'
   }
 })
 
-test(`the one redirect page is a meta refresh and a plain link to ${DRAW}`, () => {
-  assert.equal(REDIRECTS.length, 1, `redirect pages: ${REDIRECTS.join(', ') || 'none'}`)
-  const [redirect] = REDIRECTS
-  const page = read(redirect)
-  assert.match(page, new RegExp(`<meta http-equiv="refresh" content="0; url=${DRAW.replace('.', '\\.')}">`))
-  assert.deepEqual(siteLinks(page), [DRAW, DRAW])
-  assert.match(page, /<html lang="en">/)
-  assert.match(page, new RegExp(`<link rel="canonical" href="${DRAW.replace('.', '\\.')}">`))
-  assert.doesNotMatch(page, /<script\b/i)
-  for (const t of targets(page)) assert.doesNotMatch(t, SITE_ADDRESS, `site/${redirect} links ${t} by its absolute address`)
+// Each old page that moved sends a visitor to the page that took its place: Auto Color Cells' old page (#1620) to CBD, and Text
+// Anywhere's (#711) to DRAW.
+const OLD_CBD = 'color-by-digit.html'
+const redirectTarget = (redirect) => (redirect === OLD_CBD ? CBD : DRAW)
+
+test('each redirect page is a meta refresh and a plain link to the page that took its place', () => {
+  assert.equal(REDIRECTS.length, 2, `redirect pages: ${REDIRECTS.join(', ') || 'none'}`)
+  assert.ok(REDIRECTS.includes(OLD_CBD), `redirect pages: ${REDIRECTS.join(', ')}`)
+  for (const redirect of REDIRECTS) {
+    const to = redirectTarget(redirect)
+    const page = read(redirect)
+    assert.match(page, new RegExp(`<meta http-equiv="refresh" content="0; url=${to.replace('.', '\\.')}">`), redirect)
+    assert.deepEqual(siteLinks(page), [to, to], redirect)
+    assert.match(page, /<html lang="en">/)
+    assert.match(page, new RegExp(`<link rel="canonical" href="${to.replace('.', '\\.')}">`), redirect)
+    assert.doesNotMatch(page, /<script\b/i)
+    for (const t of targets(page)) assert.doesNotMatch(t, SITE_ADDRESS, `site/${redirect} links ${t} by its absolute address`)
+  }
 })
 
 const DETAIL_PAGES = [
   { page: DETAILS, script: 'pen-tool-extras', name: 'Pen Tool Extras' },
   { page: DRAW, script: 'text-anywhere', name: 'Text Anywhere' },
-  { page: CBD, script: 'color-by-digit', name: 'Color by Digit' },
+  { page: CBD, script: 'auto-color-cells', name: 'Auto Color Cells' },
   { page: LABELS, script: 'adjustable-grid-labels', name: 'Adjustable Grid Labels' }
 ]
 
@@ -278,7 +288,8 @@ test('the theme fonts, Fredoka and Nunito, are served from site/ beside their OF
   }
 })
 
-test('every SudokuPad script names ChinStrap as its @author', () => {
+test('every SudokuPad script but the frozen handover names ChinStrap as its @author', () => {
+  // scriptFiles() leaves out the handover, color-by-digit.user.js, which stays frozen (#1620).
   for (const s of scriptFiles()) {
     assert.equal(headerField(fs.readFileSync(path.join(ROOT, s), 'utf8'), 'author'), 'ChinStrap', s)
   }
@@ -315,7 +326,7 @@ test(`${DETAILS} good to know names every mark others need the script to see`, (
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
 const ROWS = [
-  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Color by Digit', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], [PENPA_REDIRECT_NAME, undefined]
+  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Auto Color Cells', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], [PENPA_REDIRECT_NAME, undefined]
 ]
 const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
 
@@ -342,7 +353,7 @@ test('the Install button is styled once, in style.css, and shared by every page'
 })
 
 test(`${HOME}'s other rows show one picture and no pager`, () => {
-  for (const row of rowsOf(read(HOME)).filter(r => !r.includes('<h2>Text Anywhere</h2>') && !r.includes('<h2>Pen Tool Extras</h2>') && !r.includes('<h2>Color by Digit</h2>') && !r.includes('<h2>Adjustable Grid Labels</h2>'))) {
+  for (const row of rowsOf(read(HOME)).filter(r => !r.includes('<h2>Text Anywhere</h2>') && !r.includes('<h2>Pen Tool Extras</h2>') && !r.includes('<h2>Auto Color Cells</h2>') && !r.includes('<h2>Adjustable Grid Labels</h2>'))) {
     assert.equal(imgs(row).length, 1)
     assert.doesNotMatch(row, /slide-caption|slideshow/)
   }
@@ -373,7 +384,7 @@ test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and
   const html = read(HOME)
   const groups = [...html.matchAll(/<h2 class="group">([^<]*)<\/h2>([\s\S]*?)(?=<h2 class="group">|<footer>)/g)].map(m => [m[1], rowsOf(m[2]).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])])
   assert.deepEqual(groups, [
-    ['SudokuPad', ['Pen Tool Extras', 'Text Anywhere', 'Color by Digit', 'Dark Page', 'Auto Rules Resizer', 'UI Tweaks', 'Adjustable Grid Labels']],
+    ['SudokuPad', ['Pen Tool Extras', 'Text Anywhere', 'Auto Color Cells', 'Dark Page', 'Auto Rules Resizer', 'UI Tweaks', 'Adjustable Grid Labels']],
     ['Other', ['Logic Masters Puzzle Preview', 'Logic Masters List Tools', PENPA_REDIRECT_NAME]]
   ])
 })
@@ -381,7 +392,7 @@ test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and
 // Each slideshow's pictures, alt text and captions live once, in site/slideshows.json; `node sync-slides.js` writes them into the pages.
 const { SHOWS: SOURCE, slidesOn, syncText, escape: escapeHtml } = require('../sync-slides.js')
 const SHOWS = [
-  { heading: 'Color by Digit', page: CBD, id: 'color-by-digit' },
+  { heading: 'Auto Color Cells', page: CBD, id: 'auto-color-cells' },
   { heading: 'Pen Tool Extras', page: DETAILS, id: 'pen-tool-extras' },
   { heading: 'Text Anywhere', page: DRAW, id: 'text-anywhere' },
   { heading: 'Adjustable Grid Labels', page: LABELS, id: 'adjustable-grid-labels' }
@@ -491,14 +502,12 @@ const DETAIL_CONTENT = [
     file: CBD,
     sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>The settings dialog</h2>', '<h2>Good to know</h2>'],
     features: [
-      'On and off Coloring starts off, and a press of the button turns it on or off, as the switch on it shows. The Cell and Digit checkboxes in the profile menu choose what it colors: cells, digits or both.',
+      'On and off Coloring starts off, and a press of the button turns it on or off, as the switch on it shows.',
       'Updates as you solve A cell takes its group\'s color when its digit, or every one of its center marks, is in that group. The color goes when that stops being true.',
-      'Colored digits In Digit and Both, digits and marks take a darker shade of their group\'s color, adjusted in Both to stay readable on a colored cell. A mark that conflicts gets a red circle.',
       'Profiles A profile splits the digits into groups and gives each a color. Five come built in (Low/5/High, Odd/Even, Entropic, Modular and Each digit), and you can keep up to twenty.',
-      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick there applies at once.',
-      'A separate digit profile Digits can follow the cell profile or use another profile.'
+      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick there applies at once.'
     ],
-    leadIns: ['On and off', 'Updates as you solve', 'Colored digits', 'Profiles', 'Quick switching', 'A separate digit profile']
+    leadIns: ['On and off', 'Updates as you solve', 'Profiles', 'Quick switching']
   },
   {
     file: LABELS,
@@ -606,7 +615,7 @@ const shared = ({ page, script, name, summary, homePicture }) => {
   })
 }
 
-const CBD_SUMMARY = 'Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.'
+const CBD_SUMMARY = 'Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.'
 
 // A picture's pixel size, from its file's header: a PNG's IHDR or a GIF's logical screen.
 const pictureSize = (file) => {
@@ -663,26 +672,6 @@ const assertDeclaredAtFileShape = (img, file, what) => {
   return [fileW, fileH]
 }
 
-// SudokuPad flags a mark that repeats a given in its row, its column or its 3x3 box.
-const repeatsGiven = ([row, col, digits], given) => digits.includes(given.digit) && (row === given.row || col === given.col || (Math.floor(row / 3) === Math.floor(given.row / 3) && Math.floor(col / 3) === Math.floor(given.col / 3)))
-// What the picture script (read as data, since npm test does not run docs/research/) holds for the board its slides are taken on.
-const exampleBoard = () => {
-  const text = fs.readFileSync(path.join(ROOT, 'docs', 'research', 'color-by-digit', 'color-by-digit-example.mjs'), 'utf8')
-  const list = (name) => JSON.parse(text.match(new RegExp(`const ${name} = (\\[\\[[^;]*\\]\\])\\n`))[1].replace(/'/g, '"'))
-  return { digit: text.match(/const GIVEN = '(\d)'/)[1], marks: [...list('CORNER'), ...list('CENTRE')] }
-}
-
-test("Color by Digit's slide 5 says three marks repeat the given 2, and the board the slides are taken on has exactly three, by row, column or box", () => {
-  const { digit, marks } = exampleBoard()
-  const given = { digit, row: 0, col: 0 }
-  assert.equal(digit, '2')
-  assert.equal(marks.filter((mark) => repeatsGiven(mark, given)).length, 3)
-  // A mark that shares only the 3x3 box with the given goes red, and one that shares nothing does not.
-  assert.equal(repeatsGiven([1, 1, '2'], given), true)
-  assert.equal(repeatsGiven([1, 4, '2'], given), false)
-  assert.match(SOURCE['color-by-digit'].slides[4].alt, /three marks that repeat the given 2/)
-})
-
 // Chris's ruling on #317: the slides' pen colors are far from SudokuPad's nine, so they show colors its own pen cannot draw.
 const colorValues = (text) => [...text.matchAll(/#[0-9a-f]{6}/gi)].map(m => m[0])
 const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
@@ -706,18 +695,18 @@ test(`${CBD} shows the settings dialog as one annotated picture whose alt text n
   assert.ok(m, `site/${CBD} has no <h2>The settings dialog</h2>`)
   const found = imgs(m[1])
   assert.equal(found.length, 1, 'the settings dialog section is not one picture')
-  assert.ok(withoutTag(found[0]).includes(`src="${RAW}docs/research/color-by-digit/color-by-digit-dialog-annotated.png"`))
+  assert.ok(withoutTag(found[0]).includes(`src="${RAW}docs/research/auto-color-cells/auto-color-cells-dialog-annotated.png"`))
   const alt = (found[0].match(/alt="([^"]*)"/) || [])[1] || ''
-  for (const label of ['Settings icons', 'Mode and pulldowns', 'Selected profile', 'Profile list', 'Palette and digits', 'Bottom row']) {
+  for (const label of ['Settings icons', 'Mode and pulldown', 'Selected profile', 'Profile list', 'Palette and digits', 'Bottom row']) {
     assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)
   }
-  assert.equal(plain(m[1]).trim(), 'Edit profiles, in the profile menu, opens it. A click on a digit already in the chosen color clears it. Drag a profile by its handle to reorder the list, or select it and press Move up or Move down. Restore defaults brings back the five preloaded profiles and the Cell and Digit pulldowns\' starting picks and ticks Cell and unticks On and Digit, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them. From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.')
+  assert.equal(plain(m[1]).trim(), 'Edit profiles, in the profile menu, opens it. A click on a digit already in the chosen color clears it. Drag a profile by its handle to reorder the list, or select it and press Move up or Move down. Restore defaults brings back the five preloaded profiles, with the first one picked in the Cell pulldown, and unticks On, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them. From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.')
 })
 
 test(`${CBD} good to know gives the undo behavior, the Multi-color caveat and where the button is`, () => {
   assert.deepEqual(section(CBD, 'Good to know'), [
-    'A digit or center mark change and its color change are one undo step. Undo, redo and replays never color, but undoing or redoing a press or a Save that colored or cleared cells moves the button and its checkboxes back to what they were then, and undoing or redoing a profile switch or a Save that recolored the cells moves the active profile too, and the groups the Save changed.',
-    'Coloring a puzzle you have not played yet is not a move: there is nothing to undo, and it still opens with Start Puzzle. After a reload, an Undo that takes the colors off the givens also moves the button off Cell, on that page only: your saved choice stays.',
+    'A digit or center mark change and its color change are one undo step. Undo, redo and replays never color, but undoing or redoing a press or a Save that colored or cleared cells moves the button back to on or off as it was then, and undoing or redoing a profile switch or a Save that recolored the cells moves the active profile too, and the groups the Save changed.',
+    'Coloring a puzzle you have not played yet is not a move: there is nothing to undo, and it still opens with Start Puzzle. After a reload, an Undo that takes the colors off the givens also turns the button off, on that page only: your saved choice stays.',
     'An Undo can bring back the coloring of a profile you have since deleted or replaced. Turning coloring off, switching profile or saving changed groups takes those colors off the givens too.',
     "With SudokuPad's Multi-color setting off, a cell holds one color, so a group's color replaces any other color the cell had.",
     'The button sits in the bottom row with Undo, Redo, Check and Select. That row holds five buttons, and any more, from this script or another, wrap onto a second row under it.'
@@ -776,17 +765,17 @@ shared({
 
 shared({
   page: CBD,
-  script: 'color-by-digit',
-  name: 'Color by Digit',
+  script: 'auto-color-cells',
+  name: 'Auto Color Cells',
   summary: CBD_SUMMARY,
-  homePicture: 'color-by-digit-lead.png'
+  homePicture: 'auto-color-cells-lead.png'
 })
 
 // #1516: a card's first picture is the script's result, in the 16:10 of the homepage's slide frame, so it fills the frame.
 const RESULTS = [
   ['Pen Tool Extras', 'pen-tool-extras/pen-tool-extras-lead.png'],
   ['Text Anywhere', 'text-anywhere/text-anywhere-lead.png'],
-  ['Color by Digit', 'color-by-digit/color-by-digit-lead.png'],
+  ['Auto Color Cells', 'auto-color-cells/auto-color-cells-lead.png'],
   ['Dark Page', 'dark-page/dark-page-split.png'],
   ['UI Tweaks', 'ui-tweaks/ui-tweaks.png'],
   ['Auto Rules Resizer', 'auto-rules-resizer/auto-rules-resizer.png'],
@@ -827,7 +816,7 @@ const README = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
 const SUMMARY_SCRIPTS = [
   { name: 'Pen Tool Extras', details: DETAILS },
   { name: 'Text Anywhere', details: DRAW },
-  { name: 'Color by Digit', details: CBD },
+  { name: 'Auto Color Cells', details: CBD },
   { name: 'Dark Page' },
   { name: 'Auto Rules Resizer' },
   { name: 'UI Tweaks' }
@@ -923,10 +912,10 @@ test('every details page links its script\'s reference page from a More detail l
   }
 })
 
-test("Color by Digit's long notes are on its reference page, not in the README", () => {
-  const notes = README.match(/### Color by Digit\n([\s\S]*?)\n### /)[1]
-  assert.ok(notes.length < 1500, `the README's Color by Digit notes are ${notes.length} characters`)
-  assert.match(notes, /docs\/color-by-digit\.md/)
+test("Auto Color Cells' long notes are on its reference page, not in the README", () => {
+  const notes = README.match(/### Auto Color Cells\n([\s\S]*?)\n### /)[1]
+  assert.ok(notes.length < 1500, `the README's Auto Color Cells notes are ${notes.length} characters`)
+  assert.match(notes, /docs\/auto-color-cells\.md/)
 })
 
 test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anywhere tool, and keep "white outline" to Pen Tool Extras', () => {

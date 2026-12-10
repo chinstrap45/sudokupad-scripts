@@ -7,7 +7,7 @@ import { SELECTION, TEXTS } from './text-anywhere/text-anywhere-fixtures.mjs'
 import { cellCentre, clickCell, mouseDrag, pickTool, placeNote } from './board.mjs'
 import { openPenTool, penEntries } from './pen.mjs'
 import { boardOf, CLASSIC_GIVENS, installAll, NOTE_POINT, openPuzzleId, puzzleData, puzzleIdFor } from './puzzles.mjs'
-import { plantOddEvenCells } from './color-by-digit/color-by-digit-fixtures.mjs'
+import { plantOddEvenCells } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { readUntil, settle } from './settle.mjs'
 import { useBrowser } from './session.mjs'
 
@@ -18,8 +18,8 @@ const NOTE_GUIDE_X = '#text-anywhere-layer .text-anywhere-snap-guide[data-axis="
 const OUTLINE_MIDDLE_PX = 3
 const NEAR_PX = 0.6
 const SMALLER_NOTE_STEPS = 18
-// Color by Digit's groups hold the digits 0 to 9 only, the keys SudokuPad's keypad has even on a 16x16, so the givens 12 and 16 are in no group.
-// Odd digits take one Color by Digit color and even digits another (`plantOddEvenCells`).
+// Auto Color Cells' groups hold the digits 0 to 9 only, the keys SudokuPad's keypad has even on a 16x16, so the givens 12 and 16 are in no group.
+// Odd digits take one Auto Color Cells color and even digits another (`plantOddEvenCells`).
 const ODD = 1
 const EVEN = 2
 
@@ -117,7 +117,7 @@ describe('attacks on puzzle shapes with every script installed', { concurrency: 
     ['16x16', shape('attack-16x16', 16, 16, 4, 4, [[0, 0, 1], [5, 5, 3], [2, 3, 2], [6, 6, 4], [9, 9, 12], [15, 15, 16]]), { odd: [[0, 0], [5, 5]], even: [[2, 3], [6, 6]], enter: [7, 7], digit: '1' }],
     ['rectangular 6 by 8', shape('attack-rect', 6, 8, 2, 4, [[0, 0, 1], [3, 5, 3], [1, 2, 2], [5, 7, 4]]), { odd: [[0, 0], [3, 5]], even: [[1, 2], [5, 7]], enter: [4, 1], digit: '1' }]
   ])
-  const THE_SHAPES = 'pen marks, Text Anywhere snapping, Color by Digit groups and the rules fit'
+  const THE_SHAPES = 'pen marks, Text Anywhere snapping, Auto Color Cells groups and the rules fit'
 
   for (const [name, data, digits] of SHAPES) {
     it(`attack 67: a ${name} grid: ${THE_SHAPES}`, async () => {

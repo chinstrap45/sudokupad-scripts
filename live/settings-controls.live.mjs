@@ -31,7 +31,7 @@ const SWITCH_ROWS = {
 }
 // The columns of a dialog that has more than the one; a field starts at the edge of the column it is in.
 const COLUMNS = {
-  'color-by-digit.user.js': '.cbd-column',
+  'auto-color-cells.user.js': '.cbd-column',
   'pen-tool-extras.user.js': '.pen-tool-extras-cell',
   'text-anywhere.user.js': '.text-anywhere-slider-column'
 }
@@ -39,7 +39,6 @@ const COLUMNS = {
 const EXPLAINED = {
   'adjustable-grid-labels.user.js': [['Highlight color', 'Band tint'], ['Letters for the labels before 1', 'Rows and columns']],
   'auto-rules-resizer.user.js': [['Max auto width', 'The widest'], ['Max auto height', 'The tallest']],
-  'color-by-digit.user.js': [['Mode', 'Cell colors']],
   'pen-tool-extras.user.js': [['Marks to cycle', 'What clicks']]
 }
 
@@ -97,7 +96,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
 
     it('a click at the top and bottom of a checkbox\'s area reaches it, and one at a slider\'s corner moves it', async () => {
       const boxes = p.locator(`${editor} input[type=checkbox]`)
-      // Counted, not read off the box: Color by Digit refuses to untick the last of Cell and Digit, and a press on the label is the box's once only.
+      // Counted, not read off the box: a press on the label is the box's once only.
       await p.evaluate(() => {
         window.__ticked = []
         document.addEventListener('click', (/** @type {{ target: any }} */ { target }) => { if (target.type === 'checkbox') window.__ticked.push([...document.querySelectorAll('.dialog input[type=checkbox]')].indexOf(target)) }, true)

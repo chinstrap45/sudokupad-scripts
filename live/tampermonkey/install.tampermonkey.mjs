@@ -1,13 +1,23 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { headerField, headerVersion } from '../../userscript-header.js'
 import { RAW } from '../../tag-pictures.js'
 import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
 import { SCRIPTS } from '../scripts.mjs'
-import { PUBLISHED_FILES, publishedSource, SCRIPT_FILES } from '../session.mjs'
-import { installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
+import { PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from '../session.mjs'
+import { settle } from '../settle.mjs'
+import { checkForUpdate, installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
+
+const readFile = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
+// Auto Color Cells' old address, kept as a frozen handover (script-registry.js's HANDOVERS), and its new one.
+const OLD_FILE = 'color-by-digit.user.js'
+const NEW_FILE = 'auto-color-cells.user.js'
+// The last copy main served from the old address, before the move (#1620).
+const LAST_OLD_COPY = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/9bc3a81732d615dbf5a2e88f0820d3d39ae2ff1a/color-by-digit.user.js'
+const UPDATE_MS = 30000
 
 // Whether git shows the file on main: only a file that is not there may answer 404 at RAW, so a wrong RAW address cannot pass every file as a fresh install.
 // Only git's own answers that the path is not in origin/main mean no: "does not exist in 'origin/main'", or, for a file this checkout has,
@@ -80,4 +90,38 @@ describe('Tampermonkey', { concurrency: false }, () => {
       }
     })
   }
+})
+
+// Auto Color Cells moved to a new address and took a new name (#1620): the copy a user installed from color-by-digit.user.js updates to the
+// frozen handover there, whose header names auto-color-cells.user.js, and then to the checkout's auto-color-cells.user.js, in the same
+// dashboard row, which takes the new @name. Every copy is served from 127.0.0.1 with its header's raw GitHub addresses pointed there,
+// so each update fetches the checkout's file of that name; test/auto-color-cells-handover.test.js holds the handover's own addresses.
+describe(`${OLD_FILE} hands over to ${NEW_FILE}`, { concurrency: false }, () => {
+  let tm, served
+
+  after(async () => {
+    await served?.close()
+    await tm?.close()
+  })
+
+  it(`a copy installed from ${OLD_FILE} updates to the handover there, then to the checkout's ${NEW_FILE}, in one row`, async () => {
+    const response = await fetch(LAST_OLD_COPY)
+    assert.equal(response.ok, true, `${LAST_OLD_COPY} answered ${response.status}`)
+    const old = await response.text()
+    assert.equal(headerField(old, 'updateURL'), RAW + OLD_FILE, 'the old copy updates from the old address')
+    const files = {}
+    served = await serveFiles(files)
+    const local = (text) => text.replaceAll(RAW, served.url)
+    Object.assign(files, { [`old/${OLD_FILE}`]: local(old), [OLD_FILE]: local(readFile(OLD_FILE)), [NEW_FILE]: local(scriptSource(NEW_FILE)) })
+    tm = await launchTampermonkey()
+    const row = (text) => ({ name: headerField(text, 'name'), version: headerVersion(text) })
+    const installed = (text) => settle(() => installedScripts(tm), [row(text)], UPDATE_MS, Infinity)
+
+    assert.equal(await installScript(tm, served.url + `old/${OLD_FILE}`), 'Install')
+    assert.deepEqual(await installed(old), [row(old)])
+    await checkForUpdate(tm)
+    assert.deepEqual(await installed(files[OLD_FILE]), [row(files[OLD_FILE])], 'the old copy updated to the handover')
+    await checkForUpdate(tm)
+    assert.deepEqual(await installed(files[NEW_FILE]), [{ name: 'SudokuPad Auto Color Cells', version: headerVersion(files[NEW_FILE]) }], `the handover updated from ${NEW_FILE} in the same row`)
+  })
 })

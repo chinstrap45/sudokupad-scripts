@@ -79,13 +79,13 @@
       }
     ]
   },
-  "color-by-digit": {
-    "name": "Color by Digit",
-    "dir": "docs/research/color-by-digit/",
+  "auto-color-cells": {
+    "name": "Auto Color Cells",
+    "dir": "docs/research/auto-color-cells/",
     "width": 900,
     "height": 375,
     "lead": {
-      "picture": "color-by-digit-lead.png",
+      "picture": "auto-color-cells-lead.png",
       "alt": "A sudoku with its digits colored by digit: the cells of the low digits red, of 4, 5 and 6 green and of 7, 8 and 9 yellow, the empty cells white",
       "caption": "A board colored by digit",
       "width": 960,
@@ -93,54 +93,39 @@
     },
     "slides": [
       {
-        "picture": "color-by-digit-slide-1-start.png",
-        "alt": "The two boxes in Cell mode, with the Color by Digit button under them",
+        "picture": "auto-color-cells-slide-1-start.png",
+        "alt": "The two boxes with coloring on, and the Auto Color Cells button under them",
         "caption": "Start"
       },
       {
-        "picture": "color-by-digit-slide-2-type.png",
+        "picture": "auto-color-cells-slide-2-type.png",
         "alt": "A 1 typed in an empty cell, which fills with the red of its group",
         "caption": "Type a 1"
       },
       {
-        "picture": "color-by-digit-slide-3-marks.png",
+        "picture": "auto-color-cells-slide-3-marks.png",
         "alt": "Center marks 7 and 9 typed into the next cell, which fills with the yellow of their group",
         "caption": "Center marks 7 and 9"
       },
       {
-        "picture": "color-by-digit-slide-4-add.png",
+        "picture": "auto-color-cells-slide-4-add.png",
         "alt": "A center mark 2 added to the same cell, from another group, so the fill goes",
         "caption": "Add a center mark 2"
       },
       {
-        "picture": "color-by-digit-slide-5-digit.png",
-        "alt": "Digit mode: no cell is filled, digits and marks are in darker shades of their group colors, and the three marks that repeat the given 2 each have a red circle",
-        "caption": "Digit"
-      },
-      {
-        "picture": "color-by-digit-slide-6-both.png",
-        "alt": "Both mode: the cells filled and the digits and marks in darker shades",
-        "caption": "Both"
-      },
-      {
-        "picture": "color-by-digit-slide-7-off.png",
+        "picture": "auto-color-cells-slide-7-off.png",
         "alt": "Off mode: the plain boxes",
         "caption": "Off"
       },
       {
-        "picture": "color-by-digit-slide-8-menu.png",
-        "alt": "The profile menu open beside the boxes: the Cell and Digit checkboxes with Cell ticked, then Entropic, no blue and Modular and Edit profiles",
+        "picture": "auto-color-cells-slide-8-menu.png",
+        "alt": "The profile menu open beside the boxes: Entropic, no blue and Modular, then Edit profiles",
         "caption": "Open the profile menu"
       },
       {
-        "picture": "color-by-digit-slide-9-modular.png",
+        "picture": "auto-color-cells-slide-9-modular.png",
         "alt": "Modular picked: the boxes recolored in its orange, pink and yellow groups",
         "caption": "Pick Modular"
-      },
-      {
-        "picture": "color-by-digit-slide-10-split.png",
-        "alt": "Both mode with the cells filled in the first profile's red, green and yellow, and the digits and marks shaded in Modular's olive, purple and brown",
-        "caption": "Cells from one profile, digits from another"
       }
     ]
   },

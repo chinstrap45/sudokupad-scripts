@@ -418,7 +418,7 @@ describe('clearButtons', () => {
     assert.equal(await clear(page), false)
   })
 
-  it('drags a note off the point where the Color by Digit hold presses, which its centre does not show (#1015)', async () => {
+  it('drags a note off the point where the Auto Color Cells hold presses, which its centre does not show (#1015)', async () => {
     const page = draggable([button(740, 463), note(700, 440, 55, 80)])
     assert.equal(page.topAt([760, 483]).names[0], 'button', 'the centre shows')
     assert.equal(await clear(page), true)

@@ -212,7 +212,7 @@ describe('the action vocabulary', () => {
     })
   })
 
-  describe("Color by Digit's profile editor, menu and Restart (#814)", () => {
+  describe("Auto Color Cells' profile editor, menu and Restart (#814)", () => {
     const calls = (log, name) => log.filter(([n]) => n === name)
     const kindOf = kindsDrawn(21, 600)
     const editorCalls = async (pool = kindOf('profile editor').slice(0, 200)) => {
@@ -234,16 +234,16 @@ describe('the action vocabulary', () => {
         for (const [op] of edits) ops.add(op)
         saves.add(save)
       }
-      assert.deepEqual([...ops].sort(), ['cell profile', 'clear all', 'delete', 'digit key', 'digit profile', 'move', 'new', 'paint', 'paint drag', 'rename', 'row key', 'select', 'swatch key'])
+      assert.deepEqual([...ops].sort(), ['cell profile', 'clear all', 'delete', 'digit key', 'move', 'new', 'paint', 'paint drag', 'rename', 'row key', 'select', 'swatch key'])
       assert.deepEqual([...saves].sort(), [false, true])
       assert.deepEqual([...menus].sort(), [false, true], 'opened from the settings and from the pad menu')
     })
 
     it('its steps name each edit and Save or Cancel, as plain words', async () => {
       const steps = (await editorCalls()).map(({ step }) => step)
-      for (const step of steps) assert.match(step, /^Color by Digit profiles dialog(?: from the pad menu)?: .*(?:Save|Cancel)$/)
+      for (const step of steps) assert.match(step, /^Auto Color Cells profiles dialog(?: from the pad menu)?: .*(?:Save|Cancel)$/)
       const all = steps.join(' | ')
-      for (const word of ['new profile', 'rename to ', 'delete profile ', 'move profile ', 'select profile ', 'paint digit ', 'cell profile ', 'digit profile ', 'press ', ' on profile row ', ' on swatch ', ' on digit ', 'drag from digit ', 'Clear all']) assert.ok(all.includes(word), word)
+      for (const word of ['new profile', 'rename to ', 'delete profile ', 'move profile ', 'select profile ', 'paint digit ', 'cell profile ', 'press ', ' on profile row ', ' on swatch ', ' on digit ', 'drag from digit ', 'Clear all']) assert.ok(all.includes(word), word)
     })
 
     it('the edits of the keyboard, the paint drag and Clear all, and a name with & < > and a quote, are drawn (#931)', async () => {
@@ -284,9 +284,9 @@ describe('the action vocabulary', () => {
       assert.equal(model.selected, false)
     })
 
-    it('all three kinds exercise Color by Digit, and a restart also clears Text Anywhere\'s notes (#815)', () => {
-      for (const kind of ['profile editor', 'profile switch']) assert.deepEqual(KIND_SCRIPTS[kind], ['color-by-digit.user.js'])
-      assert.deepEqual(KIND_SCRIPTS.restart, ['color-by-digit.user.js', 'text-anywhere.user.js'])
+    it('all three kinds exercise Auto Color Cells, and a restart also clears Text Anywhere\'s notes (#815)', () => {
+      for (const kind of ['profile editor', 'profile switch']) assert.deepEqual(KIND_SCRIPTS[kind], ['auto-color-cells.user.js'])
+      assert.deepEqual(KIND_SCRIPTS.restart, ['auto-color-cells.user.js', 'text-anywhere.user.js'])
     })
   })
 
@@ -1018,12 +1018,12 @@ describe('focusing the actions on a script (#724)', () => {
 describe('the edit endings and profile edits (#1377)', () => {
   const EDIT_KINDS = ['pen color edit', 'note color edit', 'profile editor']
 
-  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays.
+  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays; retaken when the digit profile edit went (#1619) and for the new name (#1620).
   it('a recorded seed replays to the same steps and the same calls', async () => {
     const actions = actionsOf(sample(41, 800)).filter((a) => EDIT_KINDS.includes(a.kind))
     const replayed = []
     for (const a of actions) replayed.push([String(a), (await runOn(a)).log])
-    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '463684886bee4cb2e9b2ff9f8200e9ede6c9657a')
+    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '4fb675dd34945723ae24dbabed9ec2eefc5757fc')
   })
 
   const stepOf = (kind, arg) => scriptedList(puzzleByName('4x4'), [[kind, arg]])[0]
@@ -1059,11 +1059,11 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
   // The kinds that only open a dialog and close it, as 'pen settings' does, so a busy start leaves them out.
   const OPEN_ONLY = ['note dialog from menu', 'pen dialog from settings button']
   const NEW_KINDS = {
-    'color by digit settings text': 'color-by-digit.user.js',
+    'auto color cells settings text': 'auto-color-cells.user.js',
     'text anywhere settings text': 'text-anywhere.user.js',
     'pen tool extras settings text': 'pen-tool-extras.user.js',
     'auto rules resizer settings text': 'auto-rules-resizer.user.js',
-    'color by digit defaults': 'color-by-digit.user.js',
+    'auto color cells defaults': 'auto-color-cells.user.js',
     'text anywhere defaults': 'text-anywhere.user.js',
     'note color preset': 'text-anywhere.user.js',
     'note dialog from menu': 'text-anywhere.user.js',
@@ -1083,7 +1083,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
 
   /** @type {[name: string, file: string, texts: string[], script: string][]} */
   const TEXT_SCRIPTS = [
-    ['Color by Digit', 'color-by-digit.user.js', COLOR_BY_DIGIT_TEXTS, 'color by digit'],
+    ['Auto Color Cells', 'auto-color-cells.user.js', COLOR_BY_DIGIT_TEXTS, 'auto color cells'],
     ['Text Anywhere', 'text-anywhere.user.js', TEXT_ANYWHERE_TEXTS, 'text anywhere'],
     ['Pen Tool Extras', 'pen-tool-extras.user.js', PEN_TOOL_EXTRAS_TEXTS, 'pen tool extras'],
     ['Auto Rules Resizer', 'auto-rules-resizer.user.js', AUTO_RULES_RESIZER_TEXTS, 'auto rules resizer']
@@ -1100,9 +1100,12 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     }
   })
 
-  it('a text only the upgrade turns into a setting counts as taken', () => {
+  it('a text only the upgrade turns into a setting counts as taken, old ticks included (#1619)', () => {
     assert.ok(COLOR_BY_DIGIT_TEXTS.includes('{"ColorByDigit_auto":true}'))
-    assert.equal(taken(requireScript('color-by-digit.user.js'), '{"ColorByDigit_auto":true}'), 1)
+    assert.equal(taken(requireScript('auto-color-cells.user.js'), '{"ColorByDigit_auto":true}'), 1)
+    const oldTicks = COLOR_BY_DIGIT_TEXTS.find((t) => t && /"cell":/.test(t))
+    assert.ok(oldTicks, 'an old ticks text')
+    assert.equal(taken(requireScript('auto-color-cells.user.js'), oldTicks), 1)
     assert.equal(taken(requireScript('text-anywhere.user.js'), '{"DrawTool_width":3.5}'), 1)
   })
 
@@ -1128,12 +1131,12 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
       assert.deepEqual([...pasted].sort(), [...texts].sort(), name)
     }
     assert.deepEqual([...saves].sort(), [false, true])
-    assert.equal(stepOf('color by digit settings text', [null, true]), 'Color by Digit dialog: Copy settings Save')
+    assert.equal(stepOf('auto color cells settings text', [null, true]), 'Auto Color Cells dialog: Copy settings Save')
     assert.equal(stepOf('auto rules resizer settings text', ['{"AutoRulesResizer_maxWidth":null}', false]), 'Auto Rules Resizer dialog: Paste settings "{\\"AutoRulesResizer_maxWidth\\":null}" Cancel')
   })
 
-  it('a defaults action presses Restore defaults in Color by Digit\'s or Text Anywhere\'s dialog, then Save or Cancel', async () => {
-    for (const [kind, script] of [['color by digit defaults', 'color by digit'], ['text anywhere defaults', 'text anywhere']]) {
+  it('a defaults action presses Restore defaults in Auto Color Cells\'s or Text Anywhere\'s dialog, then Save or Cancel', async () => {
+    for (const [kind, script] of [['auto color cells defaults', 'auto color cells'], ['text anywhere defaults', 'text anywhere']]) {
       const saves = new Set()
       for (const a of kindOf(kind)) {
         const [, who, save] = calls((await runOn(a)).log, 'restoreDefaults')[0]
@@ -1142,7 +1145,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
       }
       assert.deepEqual([...saves].sort(), [false, true], kind)
     }
-    assert.equal(stepOf('color by digit defaults', true), 'Color by Digit dialog: Restore defaults Save')
+    assert.equal(stepOf('auto color cells defaults', true), 'Auto Color Cells dialog: Restore defaults Save')
     assert.equal(stepOf('text anywhere defaults', false), 'Text Anywhere dialog: Restore defaults Cancel')
   })
 
@@ -1154,12 +1157,12 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     }
     assert.deepEqual([...seen].sort(), ERROR_LOG_SCRIPTS.flatMap((s) => [`${s}/false`, `${s}/true`]).sort())
     assert.equal(stepOf('error log', [1, false]), 'Dark Page dialog: Copy error log')
-    assert.equal(stepOf('error log', [0, true]), 'Color by Digit dialog: Clear error log')
+    assert.equal(stepOf('error log', [0, true]), 'Auto Color Cells dialog: Clear error log')
   })
 
   it('every script word an action hands the env names a settings dialog of live/scripts.mjs, and the dialogs are every script that has one', async () => {
     const words = new Set()
-    for (const kind of ['error log', 'color by digit defaults', 'text anywhere defaults', ...TEXT_SCRIPTS.map(([, , , script]) => `${script} settings text`)]) {
+    for (const kind of ['error log', 'auto color cells defaults', 'text anywhere defaults', ...TEXT_SCRIPTS.map(([, , , script]) => `${script} settings text`)]) {
       for (const a of kindOf(kind)) {
         const { log } = await runOn(a)
         for (const [name, word] of log) if (['settingsText', 'restoreDefaults', 'errorLogButton'].includes(name)) words.add(word)
@@ -1347,13 +1350,13 @@ describe("Text Anywhere's color hold and note gestures (#930)", () => {
   })
 })
 
-describe('Color by Digit: a held button and a conflicting mark (#931)', () => {
+describe('Auto Color Cells: a held button and a conflicting mark (#931)', () => {
   const calls = (log, name) => log.filter(([n]) => n === name)
   const kindOf = kindsDrawn(51, 1500)
 
-  it('the hold and the conflict mark exercise Color by Digit, are generated and are ordinary use; the hold is a gesture a busy start leaves out and the mark can sit in one', () => {
+  it('the hold and the conflict mark exercise Auto Color Cells, are generated and are ordinary use; the hold is a gesture a busy start leaves out and the mark can sit in one', () => {
     for (const kind of ['color button hold', 'conflict mark']) {
-      assert.deepEqual(KIND_SCRIPTS[kind], ['color-by-digit.user.js'], kind)
+      assert.deepEqual(KIND_SCRIPTS[kind], ['auto-color-cells.user.js'], kind)
       assert.equal(KIND_GROUPS[kind], 'ordinary', kind)
       assert.ok(kindOf(kind).length > 3, `${kind} is drawn`)
     }
@@ -1368,7 +1371,7 @@ describe('Color by Digit: a held button and a conflicting mark (#931)', () => {
       const held = calls(log, 'holdColorMode')
       assert.equal(held.length, 1)
       drifts.add(held[0][1])
-      assert.equal(String(a), held[0][1] ? 'hold the Color by Digit button then drift off it and let go' : 'hold the Color by Digit button until its menu opens and press Escape')
+      assert.equal(String(a), held[0][1] ? 'hold the Auto Color Cells button then drift off it and let go' : 'hold the Auto Color Cells button until its menu opens and press Escape')
     }
     assert.deepEqual([...drifts].sort(), [false, true])
   })
@@ -1425,10 +1428,10 @@ describe('a reload drawn after the settings actions (#936)', () => {
     assert.ok(afterOthers(drawn) < 0.15, `rate ${afterOthers(drawn)}`)
   })
 
-  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514)', () => {
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), 'b870c90db0f87846e645e9c2e895fd72989d41aa')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '949ebba1eac9ea29d150df238712843f48b43320')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), 'b870c90db0f87846e645e9c2e895fd72989d41aa')
+  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, for the On/Off Auto Color Cells, #1619, and for its new name, #1620)', () => {
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '99a1af78eeaaf7348e9255bed3552eac896ffd3f')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '62727cc178f4e9e0c042e8e26995f78c135f191c')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '99a1af78eeaaf7348e9255bed3552eac896ffd3f')
   })
 
   it('without the option a failure shrinks along the path it did on origin/main, so a printed path still replays', () => {

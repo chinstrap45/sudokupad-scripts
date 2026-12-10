@@ -28,18 +28,18 @@ export const PLANTS = [
   },
   {
     id: 'digit-five-wrong-group',
-    file: 'color-by-digit.user.js',
+    file: 'auto-color-cells.user.js',
     kind: 'rule',
-    bug: 'Color by Digit gives a 5 the color of a 4',
+    bug: 'Auto Color Cells gives a 5 the color of a 4',
     find: ': keyOfDigit[placed]\n',
     replace: ': keyOfDigit[placed === \'5\' ? \'4\' : placed]\n',
     expect: /digit-cells-colored/
   },
   {
     id: 'mode-not-saved',
-    file: 'color-by-digit.user.js',
+    file: 'auto-color-cells.user.js',
     kind: 'rule',
-    bug: 'Color by Digit saves the default mode, off with Cell ticked, whichever mode was picked, so a reload changes the mode',
+    bug: 'Auto Color Cells saves the default mode, off, whichever mode was picked, so a reload changes the mode',
     find: 'savedData.setData(MODE_KEY, next)',
     replace: 'savedData.setData(MODE_KEY, DEFAULT_MODE)',
     expect: /mode-change-saved|reload-changes-nothing/
@@ -100,9 +100,9 @@ export const PLANTS = [
   },
   {
     id: 'quick-digit-not-colored',
-    file: 'color-by-digit.user.js',
+    file: 'auto-color-cells.user.js',
     kind: 'rule',
-    bug: 'Color by Digit takes a digit entered within 30 ms of the last one for a key repeat and leaves its cell uncolored, a guard against a double fire that fires on a fast second entry',
+    bug: 'Auto Color Cells takes a digit entered within 30 ms of the last one for a key repeat and leaves its cell uncolored, a guard against a double fire that fires on a fast second entry',
     find: 'const touched = [...app.puzzle.selectedCells]\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action)',
     replace: 'const touched = [...app.puzzle.selectedCells]\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action)\n        const sinceLast = Date.now() - (window.lastEntryAt ?? -Infinity)\n        window.lastEntryAt = Date.now()\n        if (sinceLast < 30) return stock(action)',
     expect: /digit-cells-colored/

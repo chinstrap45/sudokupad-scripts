@@ -28,7 +28,7 @@ for (const file of publishedScriptFiles()) {
 }
 
 // A new @namespace installs a second copy beside the old (docs/research/tooling/tampermonkey-in-playwright.md), so each script keeps the one
-// its installed copies have.
+// its installed copies have, which the frozen handover (color-by-digit.user.js) carries too.
 for (const file of scriptFiles()) {
   test(`${file}: @namespace is the one installed copies were given`, () => {
     assert.equal(headerField(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), 'namespace'), 'https://github.com/caneff/sudokupad-scripts')

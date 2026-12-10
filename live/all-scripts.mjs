@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { pickTool } from './board.mjs'
 import { captureConsoleErrors } from './page.mjs'
-import { seedColorByDigitCellMode, scriptRecord, SCRIPTS } from './scripts.mjs'
+import { seedColorByDigitOn, scriptRecord, SCRIPTS } from './scripts.mjs'
 import { addScripts, openWith, reloadWith } from './session.mjs'
 
 export const NOTICE_BAR = '#sudokupad-scripts-notices [data-script]'
@@ -32,7 +32,7 @@ export async function loadScripts (p) {
 export async function openWithAllScripts (browser, { seed, ...options } = {}) {
   const opened = await openWith(browser, FILES, {
     ...options,
-    seed: async (p, errors) => { captureConsoleErrors(p, errors); await seedColorByDigitCellMode(p); if (seed) await seed(p, errors) }
+    seed: async (p, errors) => { captureConsoleErrors(p, errors); await seedColorByDigitOn(p); if (seed) await seed(p, errors) }
   })
   await allReady(opened.p)
   return opened
@@ -54,7 +54,7 @@ export const rulesScroll = (p) => p.evaluate(() => { const r = document.querySel
 /** @param {import('playwright').Page} p */
 export async function reloadWithScripts (p) {
   await reloadWith(p, FILES)
-  await p.locator(scriptRecord('color-by-digit.user.js').button).waitFor({ state: 'visible' })
+  await p.locator(scriptRecord('auto-color-cells.user.js').button).waitFor({ state: 'visible' })
 }
 
 /** @param {import('playwright').Page} p @param {string[]} errors */
