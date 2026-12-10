@@ -18,7 +18,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 | --- | --- | --- |
 | Pen Tool Extras | Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on. [Details](https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/pen-tool-extras.user.js) |
 | Text Anywhere | Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes. [Details](https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/text-anywhere.user.js) |
-| Color by Digit | Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve. [Details](https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js) |
+| Color by Digit | Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve. [Details](https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js) |
 | Dark Page | Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/dark-page.user.js) |
 | Auto Rules Resizer | Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-rules-resizer.user.js) |
 | UI Tweaks | Small changes to SudokuPad, each chosen in a settings dialog. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/ui-tweaks.user.js) |
@@ -45,9 +45,9 @@ Message me on Discord, [@ChinStrap](https://discord.com/users/184770560356646923
 
 ### Color by Digit
 
-In Cell mode, every cell holding a digit, and every empty cell whose center marks all belong to one group, takes its group's color and keeps it in step as you solve. In Digit mode the digits themselves take it instead, in a darker shade, and Both does both, with a digit on a colored cell darkened until it is easy to read there. Coloring starts off. The button turns it on and off, its switch showing which, and the Cell and Digit checkboxes at the top of its profile menu, and in the settings dialog, choose what it colors. You set the groups, and the profiles' order, in the same dialog. The profile menu works from the keyboard too: Enter on the button's arrow opens it, the arrow keys move, and Enter or Space ticks or picks.
+While coloring is on, every cell holding a digit, and every empty cell whose center marks all belong to one group, takes its group's color and keeps it in step as you solve. Coloring starts off. The button turns it on and off, its switch showing which, and the arrow on it opens the profile menu, which lists the profiles to pick from. You set the groups, and the profiles' order, in the settings dialog. The profile menu works from the keyboard too: Enter on the button's arrow opens it, the arrow keys move, and Enter or Space picks.
 
-The full reference, with every profile, pulldown and mode, is [docs/color-by-digit.md](docs/color-by-digit.md).
+The full reference, with every profile and setting, is [docs/color-by-digit.md](docs/color-by-digit.md).
 
 ### Dark Page
 

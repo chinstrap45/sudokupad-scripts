@@ -5,7 +5,7 @@ import { startPuzzle, START } from './page.mjs'
 import { texts } from './board.mjs'
 import { installAtIdle, SCRIPT_FILES, scriptSource } from './session.mjs'
 import { animationsDone } from './settings.mjs'
-import { seedColorByDigitCellMode, SCRIPTS } from './scripts.mjs'
+import { seedColorByDigitOn, SCRIPTS } from './scripts.mjs'
 
 /** @typedef {import('playwright').Page} Page */
 
@@ -28,7 +28,7 @@ export async function installAll (p, patch = (file, code) => code, { first } = {
   await p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
   await p.route(/\/images\/(?:sven)?toby-icon\.png/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }))
   const files = first ? [first, ...SCRIPT_FILES.filter((file) => file !== first)] : SCRIPT_FILES
-  await seedColorByDigitCellMode(p)
+  await seedColorByDigitOn(p)
   await installAtIdle(p, files.map((file) => ({ code: patch(file, scriptSource(file)) })))
 }
 

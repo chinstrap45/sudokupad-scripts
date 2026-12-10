@@ -32,7 +32,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     assert.deepEqual(await settle(() => cellsState(p), start), start, 'Restart put the board back to its start')
     assert.deepEqual(await penEntries(p), [], 'no pen line is left')
     assert.equal(await settle(() => noteCount(p), 0), 0, 'no note is left')
-    assert.equal(await labelOn(p), 'Cell', 'Color by Digit stayed in its mode')
+    assert.equal(await labelOn(p), 'On', 'Color by Digit stayed in its mode')
   }))
 
   it('49 Undo after Restart brings the note back', () => attack(browser(), async (p) => {
@@ -51,8 +51,8 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     await restart(p)
     await p.click('#control-undo')
     assert.equal(await settle(() => noteCount(p), 1), 1, 'the Undo landed: it brought the note back')
-    // The label already reads Cell, so a `settle` would return at once; `stable` reads until it has held, and sees a late switch.
-    assert.equal(await stable(() => labelOn(p)), 'Cell', 'Color by Digit was left in its mode by the Undo')
+    // The label already reads On, so a `settle` would return at once; `stable` reads until it has held, and sees a late switch.
+    assert.equal(await stable(() => labelOn(p)), 'On', 'Color by Digit was left in its mode by the Undo')
   }))
 
   it('50 Undo past the start 100 times, then redo 100 times', () => attack(browser(), async (p) => {
@@ -68,10 +68,10 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     assert.deepEqual(await settle(() => cellsState(p), filled), filled, 'redo brought everything back')
     assert.deepEqual(await penEntries(p), penBefore)
     assert.equal(await settle(() => noteCount(p), 1), 1, 'the Redos brought the note back')
-    assert.equal(await labelOn(p), 'Cell', 'Color by Digit kept its mode')
+    assert.equal(await labelOn(p), 'On', 'Color by Digit kept its mode')
   }))
 
-  // #590: after undoing back to the start the puzzle state equals the start; Color by Digit's Cell colors are part of the history, so the givens are uncolored while the button reads Cell.
+  // #590: after undoing back to the start the puzzle state equals the start; Color by Digit's colors are part of the history, so the givens are uncolored while the button reads On.
   it('50 Undo back to the start gives the starting state', { todo: '#606' }, () => attack(browser(), async (p) => {
     const start = await cellsState(p)
     await fillBoard(p, start)
@@ -206,9 +206,9 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       assert.equal((await penEntries(p)).length > 0, true, 'a pen line was drawn')
       await placeNote(p, [2.5, 2.5], '4')
       assert.equal(await noteCount(p), 1, 'a note was placed')
-      // The saved Cell mode cannot be read here, so Color by Digit starts off, as on a fresh install, and the press turns it on.
+      // The saved On mode cannot be read here, so Color by Digit starts off, as on a fresh install, and the press turns it on.
       await p.click(CBD_BUTTON)
-      assert.equal(await settle(() => labelOn(p), 'Cell'), 'Cell', 'Color by Digit turned coloring on')
+      assert.equal(await settle(() => labelOn(p), 'On'), 'On', 'Color by Digit turned coloring on')
       await openScriptDialog(p, 'Auto Rules Resizer', MAX_WIDTH_INPUT)
       assert.deepEqual(await p.locator(`${MAX_WIDTH_INPUT}, ${MAX_HEIGHT_INPUT}`).evaluateAll((/** @type {HTMLInputElement[]} */ boxes) => boxes.map((box) => box.value)), ['', ''], 'Auto Rules Resizer\'s dialog opens with no limits')
       assert.deepEqual(errors, [])

@@ -1,7 +1,7 @@
 // More profiles than the dialog's list and a short window's menu have room for.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { dragProfileRow, dragProfileRowToEnd, EDITOR, group, MAX_PROFILES, MENU, menuTick, ODD_EVEN, openEditorOn, openMenuOn, openSession, PROFILE_LIST, PROFILE_ROWS, ROW_CORNER, savedProfiles, tools, watch } from './color-by-digit-fixtures.mjs'
+import { dragProfileRow, dragProfileRowToEnd, EDITOR, group, MAX_PROFILES, MENU, ODD_EVEN, openEditorOn, openMenuOn, openSession, PROFILE_LIST, PROFILE_ROWS, ROW_CORNER, savedProfiles, tools, watch } from './color-by-digit-fixtures.mjs'
 import { closeDialogWith } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { middleOf } from '../input.mjs'
@@ -198,58 +198,36 @@ const menuOn = (p) => p.locator(MENU).evaluate((menu) => {
   return {
     menu: within(menu.getBoundingClientRect()),
     menuScrolls: menu.scrollHeight > menu.clientHeight,
-    ticks: within(box('[data-role="tick-row"]')),
     edit: within(box('[data-act="edit"]')),
     top: rows.scrollTop,
     rowsScroll: rows.scrollHeight > rows.clientHeight
   }
 })
 
-for (const [kind, digitActive] of [['one pick a row', undefined], ['a Cell and a Digit dot a row', 1]]) {
-  describe(`the profile menu with twenty profiles in a short window, ${kind}`, { concurrency: false }, () => {
-    let context, p, errors, t
-    before(async () => {
-      ({ context, p, errors } = await openSession(browser(), script, { saved: savedProfiles({ profiles: profiles(MAX_PROFILES), active: 0, digitActive }), contextOptions: { viewport: { width: 1024, height: 450 } } }))
-      t = tools(p)
-      await openMenuOn(p)
-    })
-    after(async () => { await context?.close() })
-
-    it('fits the window, with the checkboxes and Edit profiles… in view and only the rows scrolling', async () => {
-      assert.deepEqual(await menuOn(p), { menu: true, menuScrolls: false, ticks: true, edit: true, top: 0, rowsScroll: true })
-    })
-
-    it('the wheel scrolls the rows, and a tick leaves them there', async () => {
-      const row = await p.locator(`${MENU} [data-role=menu-row]`).nth(1).boundingBox()
-      await p.mouse.move(row.x + row.width / 2, row.y + row.height / 2)
-      await p.mouse.wheel(0, 100)
-      assert.equal(await settle(async () => (await menuOn(p)).top, 100), 100)
-      await p.click(menuTick('digit'))
-      assert.deepEqual(await menuOn(p), { menu: true, menuScrolls: false, ticks: true, edit: true, top: 100, rowsScroll: true })
-    })
-
-    if (digitActive !== undefined) {
-      // Headless Chromium hides scrollbars, so a border stands in for one: it too takes its width off the rows.
-      it('with a scrollbar that takes width, the column heads stay over their dots', async () => {
-        await p.keyboard.press('Escape')
-        await p.addStyleTag({ content: `${MENU} [data-role=menu-rows] { border-right: 15px solid transparent !important }` })
-        await openMenuOn(p)
-        const off = await p.locator(MENU).evaluate((menu) => {
-          const midX = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2 }
-          const rows = /** @type {HTMLElement} */ (menu.querySelector('[data-role="menu-rows"]'))
-          const dots = [...rows.querySelector('[data-role="menu-row"]').querySelectorAll('[data-role="dot-column"]')]
-          return { scrollbar: rows.offsetWidth - rows.clientWidth, apart: [...menu.querySelectorAll('[data-role="column-head"]')].map((head, i) => Math.abs(midX(head) - midX(dots[i]))) }
-        })
-        assert.equal(off.scrollbar, 15)
-        assert.ok(off.apart.every((px) => px < 1), JSON.stringify(off.apart))
-      })
-    }
-
-    it('the last profile is picked from the scrolled rows', async () => {
-      const last = p.locator(digitActive === undefined ? `${MENU} [data-role=menu-row]` : `${MENU} [data-target=cells]`).nth(MAX_PROFILES - 1)
-      await last.click()
-      assert.equal(await settle(async () => (await t.getState()).active, MAX_PROFILES - 1), MAX_PROFILES - 1)
-      assert.deepEqual(errors, [])
-    })
+describe('the profile menu with twenty profiles in a short window', { concurrency: false }, () => {
+  let context, p, errors, t
+  before(async () => {
+    ({ context, p, errors } = await openSession(browser(), script, { saved: savedProfiles({ profiles: profiles(MAX_PROFILES), active: 0 }), contextOptions: { viewport: { width: 1024, height: 450 } } }))
+    t = tools(p)
+    await openMenuOn(p)
   })
-}
+  after(async () => { await context?.close() })
+
+  it('fits the window, with Edit profiles… in view and only the rows scrolling', async () => {
+    assert.deepEqual(await menuOn(p), { menu: true, menuScrolls: false, edit: true, top: 0, rowsScroll: true })
+  })
+
+  it('the wheel scrolls the rows', async () => {
+    const row = await p.locator(`${MENU} [data-role=menu-row]`).nth(1).boundingBox()
+    await p.mouse.move(row.x + row.width / 2, row.y + row.height / 2)
+    await p.mouse.wheel(0, 100)
+    assert.equal(await settle(async () => (await menuOn(p)).top, 100), 100)
+    assert.deepEqual(await menuOn(p), { menu: true, menuScrolls: false, edit: true, top: 100, rowsScroll: true })
+  })
+
+  it('the last profile is picked from the scrolled rows', async () => {
+    await p.locator(`${MENU} [data-role=menu-row]`).nth(MAX_PROFILES - 1).click()
+    assert.equal(await settle(async () => (await t.getState()).active, MAX_PROFILES - 1), MAX_PROFILES - 1)
+    assert.deepEqual(errors, [])
+  })
+})

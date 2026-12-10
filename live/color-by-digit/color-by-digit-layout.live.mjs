@@ -22,15 +22,15 @@ describe(`the dialog at ${DESKTOP.width} px`, { concurrency: false }, () => {
   })
   after(async () => { await context?.close() })
 
-  it('lays the Mode checkboxes and the Cell and Digit pulldowns one per row, each label left of its controls in one label column, with no mode pulldown and no mode button', async () => {
+  it('lays the Mode checkbox and the Cell pulldown one per row, each label left of its controls in one label column, with no mode pulldown and no mode button', async () => {
     const boxes = await p.locator(`${EDITOR} .cbd-pulldown`).evaluateAll((es) => es.map((e) => {
       const control = e.querySelector('select, .cbd-ticks')
       const label = e.querySelector('span').getBoundingClientRect(); const select = control.getBoundingClientRect()
       return { role: control.dataset.role ?? [...control.querySelectorAll('input')].map((i) => i.dataset.box).join(' '), labelX: Math.round(label.x), labelRight: Math.round(label.right), labelY: label.y + label.height / 2, selectX: Math.round(select.x), selectRight: Math.round(select.right), selectY: select.y + select.height / 2, top: Math.round(select.y) }
     }))
-    assert.deepEqual(boxes.map((b) => b.role), ['on cell digit', 'cell-profile', 'digit-profile'])
+    assert.deepEqual(boxes.map((b) => b.role), ['on', 'cell-profile'])
     assert.equal(await p.locator(`${EDITOR} [data-role="mode-draft"]`).count(), 0)
-    assert.equal(new Set(boxes.map((b) => b.top)).size, 3, `one row each: ${JSON.stringify(boxes)}`)
+    assert.equal(new Set(boxes.map((b) => b.top)).size, 2, `one row each: ${JSON.stringify(boxes)}`)
     assert.equal(new Set(boxes.map((b) => b.labelX)).size, 1, `labels share a left edge: ${JSON.stringify(boxes)}`)
     assert.equal(new Set(boxes.map((b) => b.selectX)).size, 1, `selects line up: ${JSON.stringify(boxes)}`)
     assert.equal(new Set(boxes.map((b) => b.selectRight)).size, 1, `selects share a width: ${JSON.stringify(boxes)}`)
@@ -126,7 +126,8 @@ describe(`the paint editor with Each digit's nine groups at ${DESKTOP.width} px`
 
 // The second profile has the longest name allowed, in the widest letter.
 const LONG = { ...PLANTED_PROFILES, profiles: [PLANTED_PROFILES.profiles[0], { ...PLANTED_PROFILES.profiles[1], name: 'W'.repeat(24) }] }
-for (const [sync, state] of [['synced', LONG], ['unsynced', { ...LONG, digitActive: 1 }]]) {
+// A profile saved while the script also colored digits may still name a digit profile (#1619); the menu ignores it.
+for (const [sync, state] of [['as saved now', LONG], ['with an old digit profile saved', { ...LONG, digitActive: 1 }]]) {
   describe(`the profile menu, ${sync}, at ${DESKTOP.width} px`, { concurrency: false }, () => {
     let context, p
     before(async () => {
@@ -145,21 +146,10 @@ for (const [sync, state] of [['synced', LONG], ['unsynced', { ...LONG, digitActi
       assert.equal(menu.left >= 0 && menu.right <= menu.width && menu.top >= 0, true, JSON.stringify(menu))
     })
 
-    it(sync === 'synced' ? 'has no dots and no column heads' : 'centres the words Cell and Digit over their columns of dots', async () => {
-      const heads = await p.locator(`${MENU} [data-role="column-head"]`).evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return { word: e.textContent, x: r.x + r.width / 2 } }))
-      const dots = await p.locator(`${MENU} [data-act="pick"][role="menuitemradio"]:not([data-role="menu-row"])`).evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return { target: e.dataset.target, x: r.x + r.width / 2 } }))
-      if (sync === 'synced') {
-        assert.deepEqual([heads, dots], [[], []])
-        return
-      }
-      assert.deepEqual(heads.map((h) => h.word), ['Cell', 'Digit'])
-      const right = await p.locator(`${MENU} [data-act="pick"][role="menuitemradio"]:not([data-role="menu-row"])`).evaluateAll((es) => Math.max(...es.map((e) => e.getBoundingClientRect().right)))
-      assert.equal(right <= DESKTOP.width, true, `every dot inside the window: ${right}`)
-      for (const [head, target] of [[heads[0], 'cells'], [heads[1], 'digits']]) {
-        const column = dots.filter((d) => d.target === target)
-        assert.equal(column.length, 2)
-        for (const d of column) assert.equal(Math.abs(d.x - head.x) <= NEAR_PX, true, `${head.word} over its dot: ${JSON.stringify([head, d])}`)
-      }
+    it('has no dots and no column heads', async () => {
+      const heads = await p.locator(`${MENU} [data-role="column-head"]`).count()
+      const dots = await p.locator(`${MENU} [data-act="pick"][role="menuitemradio"]:not([data-role="menu-row"])`).count()
+      assert.deepEqual([heads, dots], [0, 0])
     })
   })
 }

@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUTTON, coloredCountOn, EDITOR, GIVEN_COUNT, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, savedProfiles, PLANTED_OFF, openEditorOn, openMenuOn, MENU } from './color-by-digit-fixtures.mjs'
+import { BUTTON, coloredCountOn, EDITOR, GIVEN_COUNT, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, savedProfiles, PLANTED_OFF, openEditorOn, openMenuOn, MENU } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { missingBefore, scriptSource, useBrowser } from '../session.mjs'
 import { collectWarnings } from '../page.mjs'
@@ -9,7 +9,6 @@ const script = scriptSource('color-by-digit.user.js')
 
 const WARNING = /^color-by-digit: /
 const BAR = '#sudokupad-scripts-notices [data-script="color-by-digit"]'
-const DIGIT_STYLE = 'color-by-digit-digits'
 
 const browser = useBrowser()
 
@@ -19,15 +18,11 @@ const CASES = [
     owner: 'Framework.app',
     name: 'act',
     off: 'cell coloring',
-    // Off with Cell and Digit ticked, so one press turns on both.
-    saved: { ...PLANTED_OFF, [MODE_STORAGE_KEY]: { on: false, cell: true, digit: true } },
+    saved: { ...PLANTED_OFF, [MODE_STORAGE_KEY]: SAVED_MODE.On },
     buttonExpected: true,
-    // Cell coloring is off, so Both colors no cell; the button still presses, digits take their colors, and the editor opens.
+    // Cell coloring is off, so the saved On colors no cell, and the editor still opens.
     works: async (p) => {
-      await pressTo(p, 'Both')
-      assert.equal(await coloredCountOn(p), 0, 'Both colors no cell')
-      const css = () => p.evaluate((id) => document.getElementById(id)?.textContent ?? '', DIGIT_STYLE)
-      assert.equal(await settle(async () => (await css()).length > 0, true), true, 'the digit colors are written')
+      assert.equal(await coloredCountOn(p), 0, 'no cell is colored')
       await openEditorOn(p)
       assert.equal(await p.locator(EDITOR).isVisible(), true)
     }
@@ -37,9 +32,9 @@ const CASES = [
     owner: 'Framework',
     name: 'addSetting',
     off: 'settings',
-    saved: { ...savedProfiles({ profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Cell },
+    saved: { ...savedProfiles({ profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.On },
     buttonExpected: true,
-    // The dialog is off, so the profile menu lists the ticks and profiles with no Edit profiles….
+    // The dialog is off, so the profile menu lists the profiles with no Edit profiles….
     works: async (p) => {
       await openMenuOn(p)
       assert.equal(await p.locator(`${MENU} [data-act="pick"]`).count(), 1, 'the profiles are listed')
@@ -51,9 +46,9 @@ const CASES = [
     owner: 'Framework',
     name: 'addControlButton',
     off: 'mode button',
-    saved: { ...savedProfiles({ profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.Cell },
+    saved: { ...savedProfiles({ profiles: [{ name: 'Odd/Even', groups: ODD_EVEN }], active: 0 }), [MODE_STORAGE_KEY]: SAVED_MODE.On },
     buttonExpected: false,
-    // There is no button, but the saved Cell mode still colors the givens, and the editor opens from the settings.
+    // There is no button, but the saved On still colors the givens, and the editor opens from the settings.
     works: async (p) => {
       assert.equal(await p.locator(BUTTON).count(), 0, 'no button')
       assert.equal(await settle(() => coloredCountOn(p), GIVEN_COUNT), GIVEN_COUNT, 'the givens are colored')

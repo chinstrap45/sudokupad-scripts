@@ -39,7 +39,7 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   changed: …", and shows nothing when all is well.
 - **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A plain on/off row is
   SudokuPad's own toggle switch (a checkbox with SudokuPad's `setting-toggle` class, #1538). A checkbox stays where a row of ticks
-  belongs together: Pen Tool Extras' marks table and Color by Digit's Mode ticks. A SudokuPad without the switch leaves the
+  belongs together: Pen Tool Extras' marks table, and Color by Digit's Mode box, a lone On tick since #1619 dropped Cell and Digit. A SudokuPad without the switch leaves the
   dialog plain checkboxes. A checkbox sits inside its label, which is its click area. Every dropdown is outlined in SudokuPad's
   purple. A click area is at least 24 px each way. A field starts at the edge of its column, and one under another is 46 px in,
   where a switch's label starts. A label that is hard to understand has one line of small text under it. Row spacing is each

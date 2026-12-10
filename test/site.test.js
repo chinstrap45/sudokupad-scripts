@@ -491,14 +491,12 @@ const DETAIL_CONTENT = [
     file: CBD,
     sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>The settings dialog</h2>', '<h2>Good to know</h2>'],
     features: [
-      'On and off Coloring starts off, and a press of the button turns it on or off, as the switch on it shows. The Cell and Digit checkboxes in the profile menu choose what it colors: cells, digits or both.',
+      'On and off Coloring starts off, and a press of the button turns it on or off, as the switch on it shows.',
       'Updates as you solve A cell takes its group\'s color when its digit, or every one of its center marks, is in that group. The color goes when that stops being true.',
-      'Colored digits In Digit and Both, digits and marks take a darker shade of their group\'s color, adjusted in Both to stay readable on a colored cell. A mark that conflicts gets a red circle.',
       'Profiles A profile splits the digits into groups and gives each a color. Five come built in (Low/5/High, Odd/Even, Entropic, Modular and Each digit), and you can keep up to twenty.',
-      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick there applies at once.',
-      'A separate digit profile Digits can follow the cell profile or use another profile.'
+      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick there applies at once.'
     ],
-    leadIns: ['On and off', 'Updates as you solve', 'Colored digits', 'Profiles', 'Quick switching', 'A separate digit profile']
+    leadIns: ['On and off', 'Updates as you solve', 'Profiles', 'Quick switching']
   },
   {
     file: LABELS,
@@ -606,7 +604,7 @@ const shared = ({ page, script, name, summary, homePicture }) => {
   })
 }
 
-const CBD_SUMMARY = 'Colors cells, or the digits and marks in them, by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.'
+const CBD_SUMMARY = 'Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.'
 
 // A picture's pixel size, from its file's header: a PNG's IHDR or a GIF's logical screen.
 const pictureSize = (file) => {
@@ -663,26 +661,6 @@ const assertDeclaredAtFileShape = (img, file, what) => {
   return [fileW, fileH]
 }
 
-// SudokuPad flags a mark that repeats a given in its row, its column or its 3x3 box.
-const repeatsGiven = ([row, col, digits], given) => digits.includes(given.digit) && (row === given.row || col === given.col || (Math.floor(row / 3) === Math.floor(given.row / 3) && Math.floor(col / 3) === Math.floor(given.col / 3)))
-// What the picture script (read as data, since npm test does not run docs/research/) holds for the board its slides are taken on.
-const exampleBoard = () => {
-  const text = fs.readFileSync(path.join(ROOT, 'docs', 'research', 'color-by-digit', 'color-by-digit-example.mjs'), 'utf8')
-  const list = (name) => JSON.parse(text.match(new RegExp(`const ${name} = (\\[\\[[^;]*\\]\\])\\n`))[1].replace(/'/g, '"'))
-  return { digit: text.match(/const GIVEN = '(\d)'/)[1], marks: [...list('CORNER'), ...list('CENTRE')] }
-}
-
-test("Color by Digit's slide 5 says three marks repeat the given 2, and the board the slides are taken on has exactly three, by row, column or box", () => {
-  const { digit, marks } = exampleBoard()
-  const given = { digit, row: 0, col: 0 }
-  assert.equal(digit, '2')
-  assert.equal(marks.filter((mark) => repeatsGiven(mark, given)).length, 3)
-  // A mark that shares only the 3x3 box with the given goes red, and one that shares nothing does not.
-  assert.equal(repeatsGiven([1, 1, '2'], given), true)
-  assert.equal(repeatsGiven([1, 4, '2'], given), false)
-  assert.match(SOURCE['color-by-digit'].slides[4].alt, /three marks that repeat the given 2/)
-})
-
 // Chris's ruling on #317: the slides' pen colors are far from SudokuPad's nine, so they show colors its own pen cannot draw.
 const colorValues = (text) => [...text.matchAll(/#[0-9a-f]{6}/gi)].map(m => m[0])
 const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
@@ -708,16 +686,16 @@ test(`${CBD} shows the settings dialog as one annotated picture whose alt text n
   assert.equal(found.length, 1, 'the settings dialog section is not one picture')
   assert.ok(withoutTag(found[0]).includes(`src="${RAW}docs/research/color-by-digit/color-by-digit-dialog-annotated.png"`))
   const alt = (found[0].match(/alt="([^"]*)"/) || [])[1] || ''
-  for (const label of ['Settings icons', 'Mode and pulldowns', 'Selected profile', 'Profile list', 'Palette and digits', 'Bottom row']) {
+  for (const label of ['Settings icons', 'Mode and pulldown', 'Selected profile', 'Profile list', 'Palette and digits', 'Bottom row']) {
     assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)
   }
-  assert.equal(plain(m[1]).trim(), 'Edit profiles, in the profile menu, opens it. A click on a digit already in the chosen color clears it. Drag a profile by its handle to reorder the list, or select it and press Move up or Move down. Restore defaults brings back the five preloaded profiles and the Cell and Digit pulldowns\' starting picks and ticks Cell and unticks On and Digit, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them. From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.')
+  assert.equal(plain(m[1]).trim(), 'Edit profiles, in the profile menu, opens it. A click on a digit already in the chosen color clears it. Drag a profile by its handle to reorder the list, or select it and press Move up or Move down. Restore defaults brings back the five preloaded profiles, with the first one picked in the Cell pulldown, and unticks On, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them. From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.')
 })
 
 test(`${CBD} good to know gives the undo behavior, the Multi-color caveat and where the button is`, () => {
   assert.deepEqual(section(CBD, 'Good to know'), [
-    'A digit or center mark change and its color change are one undo step. Undo, redo and replays never color, but undoing or redoing a press or a Save that colored or cleared cells moves the button and its checkboxes back to what they were then, and undoing or redoing a profile switch or a Save that recolored the cells moves the active profile too, and the groups the Save changed.',
-    'Coloring a puzzle you have not played yet is not a move: there is nothing to undo, and it still opens with Start Puzzle. After a reload, an Undo that takes the colors off the givens also moves the button off Cell, on that page only: your saved choice stays.',
+    'A digit or center mark change and its color change are one undo step. Undo, redo and replays never color, but undoing or redoing a press or a Save that colored or cleared cells moves the button back to on or off as it was then, and undoing or redoing a profile switch or a Save that recolored the cells moves the active profile too, and the groups the Save changed.',
+    'Coloring a puzzle you have not played yet is not a move: there is nothing to undo, and it still opens with Start Puzzle. After a reload, an Undo that takes the colors off the givens also turns the button off, on that page only: your saved choice stays.',
     'An Undo can bring back the coloring of a profile you have since deleted or replaced. Turning coloring off, switching profile or saving changed groups takes those colors off the givens too.',
     "With SudokuPad's Multi-color setting off, a cell holds one color, so a group's color replaces any other color the cell had.",
     'The button sits in the bottom row with Undo, Redo, Check and Select. That row holds five buttons, and any more, from this script or another, wrap onto a second row under it.'

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.50
+// @version      0.8.51
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.50'
+  const VERSION = '0.8.51'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -35,7 +35,7 @@
   // SudokuPad's own Show Row/Col Labels group (docs/research/sudokupad-row-col-labels.md).
   const SUDOKUPAD_LABELS_ID = 'labels-rowcol'
   // The board SVG's layers that hold the solver's own marks, not the puzzle's drawing: a pen stroke or a digit never moves the labels.
-  const SOLVER_LAYER_IDS = ['cell-highlights', 'cell-errors', 'cell-pen', 'color-by-digit-circles', 'cell-pencilmarks', 'cell-candidates', 'cell-values']
+  const SOLVER_LAYER_IDS = ['cell-highlights', 'cell-errors', 'cell-pen', 'cell-pencilmarks', 'cell-candidates', 'cell-values']
   const SVG_NS = 'http://www.w3.org/2000/svg'
 
   // <lib:plain>

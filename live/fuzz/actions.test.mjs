@@ -234,7 +234,7 @@ describe('the action vocabulary', () => {
         for (const [op] of edits) ops.add(op)
         saves.add(save)
       }
-      assert.deepEqual([...ops].sort(), ['cell profile', 'clear all', 'delete', 'digit key', 'digit profile', 'move', 'new', 'paint', 'paint drag', 'rename', 'row key', 'select', 'swatch key'])
+      assert.deepEqual([...ops].sort(), ['cell profile', 'clear all', 'delete', 'digit key', 'move', 'new', 'paint', 'paint drag', 'rename', 'row key', 'select', 'swatch key'])
       assert.deepEqual([...saves].sort(), [false, true])
       assert.deepEqual([...menus].sort(), [false, true], 'opened from the settings and from the pad menu')
     })
@@ -243,7 +243,7 @@ describe('the action vocabulary', () => {
       const steps = (await editorCalls()).map(({ step }) => step)
       for (const step of steps) assert.match(step, /^Color by Digit profiles dialog(?: from the pad menu)?: .*(?:Save|Cancel)$/)
       const all = steps.join(' | ')
-      for (const word of ['new profile', 'rename to ', 'delete profile ', 'move profile ', 'select profile ', 'paint digit ', 'cell profile ', 'digit profile ', 'press ', ' on profile row ', ' on swatch ', ' on digit ', 'drag from digit ', 'Clear all']) assert.ok(all.includes(word), word)
+      for (const word of ['new profile', 'rename to ', 'delete profile ', 'move profile ', 'select profile ', 'paint digit ', 'cell profile ', 'press ', ' on profile row ', ' on swatch ', ' on digit ', 'drag from digit ', 'Clear all']) assert.ok(all.includes(word), word)
     })
 
     it('the edits of the keyboard, the paint drag and Clear all, and a name with & < > and a quote, are drawn (#931)', async () => {
@@ -1018,12 +1018,12 @@ describe('focusing the actions on a script (#724)', () => {
 describe('the edit endings and profile edits (#1377)', () => {
   const EDIT_KINDS = ['pen color edit', 'note color edit', 'profile editor']
 
-  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays.
+  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays; retaken when the digit profile edit went (#1619).
   it('a recorded seed replays to the same steps and the same calls', async () => {
     const actions = actionsOf(sample(41, 800)).filter((a) => EDIT_KINDS.includes(a.kind))
     const replayed = []
     for (const a of actions) replayed.push([String(a), (await runOn(a)).log])
-    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '463684886bee4cb2e9b2ff9f8200e9ede6c9657a')
+    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), 'e8e64212acf23999880a2e49374a1e59c28a94a6')
   })
 
   const stepOf = (kind, arg) => scriptedList(puzzleByName('4x4'), [[kind, arg]])[0]
@@ -1100,9 +1100,12 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     }
   })
 
-  it('a text only the upgrade turns into a setting counts as taken', () => {
+  it('a text only the upgrade turns into a setting counts as taken, old ticks included (#1619)', () => {
     assert.ok(COLOR_BY_DIGIT_TEXTS.includes('{"ColorByDigit_auto":true}'))
     assert.equal(taken(requireScript('color-by-digit.user.js'), '{"ColorByDigit_auto":true}'), 1)
+    const oldTicks = COLOR_BY_DIGIT_TEXTS.find((t) => t && /"cell":/.test(t))
+    assert.ok(oldTicks, 'an old ticks text')
+    assert.equal(taken(requireScript('color-by-digit.user.js'), oldTicks), 1)
     assert.equal(taken(requireScript('text-anywhere.user.js'), '{"DrawTool_width":3.5}'), 1)
   })
 
@@ -1425,10 +1428,10 @@ describe('a reload drawn after the settings actions (#936)', () => {
     assert.ok(afterOthers(drawn) < 0.15, `rate ${afterOthers(drawn)}`)
   })
 
-  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514)', () => {
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), 'b870c90db0f87846e645e9c2e895fd72989d41aa')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '949ebba1eac9ea29d150df238712843f48b43320')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), 'b870c90db0f87846e645e9c2e895fd72989d41aa')
+  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, and for the On/Off Color by Digit, #1619)', () => {
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '7bb37b7e14170dad39c35719bec7469f8045b33a')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '99b1d623f7e687c0d1de8d2bc226bac491c9e60f')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '7bb37b7e14170dad39c35719bec7469f8045b33a')
   })
 
   it('without the option a failure shrinks along the path it did on origin/main, so a printed path still replays', () => {

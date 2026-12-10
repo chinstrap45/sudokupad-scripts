@@ -1,5 +1,4 @@
 'use strict'
-const { oklch } = require('./contrast.js')
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -11,9 +10,8 @@ const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 // SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, tickedMode, modeWord, startingMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, digitGroups, isSynced, syncToCell, setDigitActive, digitChoice, chooseDigit, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, shownChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, darkenColor, shadeOnCell, parseColor, buildDigitCss, digitOfText, circleFor, inkMiddle, CIRCLE_CSS, DIGIT_ATTR, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
+const { restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, parseColor, MAX_PROFILES, MAX_NAME_LENGTH } = require('../color-by-digit.user.js')
 
-const chipsOf = (groups, style = 'cell', digitGroups = groups) => shownChips(style, groups, digitGroups)
 const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
 
 const groups = [{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['3'] }]
@@ -158,31 +156,9 @@ test('Modular maps 1, 4, 7 to key 6, 2, 5, 8 to key 5, 0, 3, 6, 9 to key 8', () 
   assert.equal(byDigit(PRELOADS.Modular), '8658658658')
 })
 
-// SudokuPad's default palette, its visible keys (tool-color.css, read 2026-11-07), typed out as the independent source.
-const DEFAULT_PALETTE = Object.fromEntries([
-  ['1', 'rgb(214, 214, 214)'], ['2', 'rgb(124, 124, 124)'], ['3', 'rgb(-36, -36, -36)'], ['4', 'rgb(179, 229, 106)'], ['5', 'rgb(232, 124, 241)'],
-  ['6', 'rgb(228, 150, 50)'], ['7', 'rgb(245, 58, 55)'], ['8', 'rgb(252, 235, 63)'], ['9', 'rgb(61, 153, 245)'], ['b', 'rgb(204, 51, 17)'],
-  ['c', 'rgb(17, 119, 51)'], ['d', 'rgb(0, 68, 196)'], ['e', 'rgb(238, 153, 170)'], ['f', 'rgb(255, 255, 25)'], ['g', 'rgb(240, 70, 240)'],
-  ['h', 'rgb(160, 90, 30)'], ['i', 'rgb(51, 187, 238)'], ['j', 'rgb(145, 30, 180)'], ['l', 'rgb(245, 58, 55)'], ['m', 'rgb(76, 175, 80)'],
-  ['n', 'rgb(61, 153, 245)'], ['o', 'rgb(249, 136, 134)'], ['p', 'rgb(149, 208, 151)'], ['q', 'rgb(158, 204, 250)'], ['r', 'rgb(170, 12, 9)'],
-  ['s', 'rgb(47, 106, 49)'], ['t', 'rgb(9, 89, 170)']
-])
-
 test('Each digit puts each of 1 to 9 alone in a group, 5 to 9 on their own first-page keys and 1 to 4 on keys of pages 2 and 3, and 0 in no group', () => {
   assert.deepEqual(PRELOADS['Each digit'], [['1', 'j'], ['2', 'e'], ['3', 'h'], ['4', 'm'], ['5', '5'], ['6', '6'], ['7', '7'], ['8', '8'], ['9', '9']].map(([d, key]) => ({ key, digits: [d] })))
   assert.deepEqual(plan(allDigits, PRELOADS['Each digit']).map((p) => p.index), [1, 2, 3, 4, 5, 6, 7, 8, 9])
-})
-
-test('Each digit\'s nine shades are colors, none black or grey, and no two alike, so an entered digit never looks like a given', () => {
-  const shades = PRELOADS['Each digit'].map((g) => oklch(darkenColor(parseColor(DEFAULT_PALETTE[g.key]))))
-  for (const { L, C } of shades) {
-    assert.ok(L >= 0.35, `lightness ${L}`)
-    assert.ok(C >= 0.09, `chroma ${C}`)
-  }
-  const lab = ({ L, C, h }) => [L, C * Math.cos(h * Math.PI / 180), C * Math.sin(h * Math.PI / 180)]
-  for (let i = 0; i < 9; i++) {
-    for (let j = i + 1; j < 9; j++) assert.ok(Math.hypot(...lab(shades[i]).map((x, k) => x - lab(shades[j])[k])) >= 0.1, `digits ${i + 1} and ${j + 1}`)
-  }
 })
 
 const LOW = PRELOADS['Low/5/High']
@@ -416,67 +392,13 @@ test('setProfileGroups replaces only the chosen profile\'s groups', () => {
 })
 
 const synced = { profiles: [{ name: 'A', groups: LOW }, { name: 'B', groups: ODD }, { name: 'C', groups: ENTROPIC }], active: 1 }
-const apart = setDigitActive(synced, 2)
 
-test('sync: a state saved before the digit profile is synced, and digits take the cell profile', () => {
-  const state = fromStored(synced, null)
-  assert.deepEqual(state, synced)
-  assert.equal(isSynced(state), true)
-  assert.deepEqual(digitGroups(state), ODD)
-  assert.equal(isSynced(fromStored(null, null)), true)
-})
-
-test('sync: unsynced, a cell pick moves only the cells and a digit pick moves only the digits', () => {
-  assert.deepEqual(activeGroups(apart), ODD)
-  assert.deepEqual(digitGroups(apart), ENTROPIC)
-  const cells = setActive(apart, 0)
-  assert.deepEqual(activeGroups(cells), LOW)
-  assert.deepEqual(digitGroups(cells), ENTROPIC)
-  assert.deepEqual(setDigitActive(apart, 9), apart)
-})
-
-test('sync: synced, a cell pick moves the digits with it', () => {
-  assert.deepEqual(digitGroups(setActive(synced, 2)), ENTROPIC)
-})
-
-test('sync: syncing to the cells makes the digits take the cell profile', () => {
-  const again = syncToCell(apart)
-  assert.equal(isSynced(again), true)
-  assert.deepEqual(digitGroups(again), ODD)
-  assert.equal('digitActive' in again, false)
-})
-
-test('sync: deleting the digit profile makes digits follow the cell profile; deleting another keeps the digit pick on its profile', () => {
-  const gone = deleteProfile(apart, 2)
-  assert.equal(isSynced(gone), true)
-  assert.deepEqual(digitGroups(gone), activeGroups(gone))
-  const earlier = deleteProfile(apart, 0)
-  assert.deepEqual(digitGroups(earlier), ENTROPIC)
-  assert.deepEqual(activeGroups(earlier), ODD)
-  const cellGone = deleteProfile(apart, 1)
-  assert.deepEqual(digitGroups(cellGone), ENTROPIC)
-})
-
-test('sync: the digit pick follows its own profile through a move, an add, a groups edit and an added preload', () => {
-  assert.deepEqual(digitGroups(moveProfile(apart, 2, 0)), ENTROPIC)
-  assert.deepEqual(digitGroups(moveProfile(apart, 0, 2)), ENTROPIC)
-  assert.deepEqual(digitGroups(copyProfile(apart, 0)), ENTROPIC)
-  assert.deepEqual(digitGroups(setProfileGroups(apart, 0, [])), ENTROPIC)
-  assert.deepEqual(digitGroups(withAddedPreloads(apart, ['Modular'])), ENTROPIC)
-  assert.equal(isSynced(moveProfile(synced, 0, 2)), true)
-})
-
-test('sync: a saved digit pick is read like the active one, and a pick that is no profile reads as synced', () => {
-  const saved = { profiles: [{ name: 'A', groups: [] }, { name: 'B', groups: [] }, { name: 'C', groups: LOW }], active: 0, digitActive: 2 }
-  assert.equal(fromStored(saved, null).digitActive, 2)
-  assert.deepEqual(digitGroups(fromStored(saved, null)), LOW)
-  for (const digitActive of [3, 9, -1, 1.5, '2', null]) assert.equal(isSynced(fromStored({ ...saved, digitActive }, null)), true, String(digitActive))
-})
-
-test('profiles saved with digit colors off read as any other: the flag is dropped and never saved again', () => {
-  const read = fromStored({ ...apart, useDigitColors: false }, null)
-  assert.deepEqual(read, apart)
-  assert.equal('useDigitColors' in setActive(read, 0), false)
+test('profiles saved with a digit pick or digit colors off read as any other: both are ignored, and the profiles and the active one kept', () => {
+  for (const extra of [{ digitActive: 2 }, { useDigitColors: false }, { digitActive: 0, useDigitColors: false }]) {
+    const read = fromStored({ ...synced, ...extra }, null)
+    assert.deepEqual(read, synced, JSON.stringify(extra))
+    assert.deepEqual(Object.keys(read), ['profiles', 'active'], JSON.stringify(extra))
+  }
 })
 
 test('the right column has no name box: the digit keys come straight after the Digits heading', () => {
@@ -493,48 +415,29 @@ test('renderEditor shows one line, first, saying saved profiles could not be rea
 })
 
 const hostile = renameProfile(synced, 0, 'Low <b>')
-const hostileApart = setDigitActive(hostile, 0)
 const selectOf = (html, role) => html.match(new RegExp(`<select class="cbd-color-choice" data-role="${role}">(.*?)</select>`, 's'))[1]
 const optionsOf = (html, role) => [...selectOf(html, role).matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)<\/option>/g)].map((m) => `${m[1]}|${m[3]}${m[2].includes(' selected') ? '*' : ''}`)
 
-test('digitChoice reads the digit pulldown off the state: same as cell or a profile index', () => {
-  assert.equal(digitChoice(hostile), 'same')
-  assert.equal(digitChoice(hostileApart), '0')
+test('the dialog\'s top rows: the mode\'s On checkbox, then the Cell pulldown, with no Digit pulldown, no mode pulldown and no mode button', () => {
+  const html = renderPulldowns(hostile, ON)
+  assert.deepEqual([...html.matchAll(/<select class="cbd-color-choice" data-role="([\w-]+)"/g)].map((m) => m[1]), ['cell-profile'])
+  assert.deepEqual([...html.matchAll(/class="cbd-pulldown"[^>]*><span>(\w+)<\/span>/g)].map((m) => m[1]), ['Mode', 'Cell'])
+  assert.doesNotMatch(html, /Digit|digit-profile|Same as cell|mode-draft|<button|data-mode=/)
 })
 
-test('chooseDigit: Same as cell makes the digits follow the cells, a name makes them follow that profile', () => {
-  assert.deepEqual(chooseDigit(hostileApart, 'same'), hostile)
-  assert.deepEqual(chooseDigit(hostile, '2'), setDigitActive(hostile, 2))
-  assert.equal(chooseDigit(hostile, '2').digitActive, 2)
-})
+const modeTicksOf = (html) => [...html.matchAll(/<label><input type="checkbox" data-role="mode-tick" data-box="(\w+)"( checked)?>(\w+)<\/label>/g)].map((m) => `${m[1]}|${m[3]}${m[2] ? '*' : ''}`)
 
-test('the dialog\'s top rows: the mode\'s On, Cell and Digit checkboxes, then the Cell and Digit pulldowns, with no mode pulldown and no mode button', () => {
-  const html = renderPulldowns(hostile, modeOf(true, true, true))
-  assert.deepEqual([...html.matchAll(/<select class="cbd-color-choice" data-role="([\w-]+)"/g)].map((m) => m[1]), ['cell-profile', 'digit-profile'])
-  assert.deepEqual([...html.matchAll(/class="cbd-pulldown"[^>]*><span>(\w+)<\/span>/g)].map((m) => m[1]), ['Mode', 'Cell', 'Digit'])
-  assert.doesNotMatch(html, /mode-draft|<button|data-mode=/)
-})
-
-const ticksOf = (html) => [...html.matchAll(/<label><input type="checkbox" data-role="mode-tick" data-box="(\w+)"( checked)?>(\w+)<\/label>/g)].map((m) => `${m[1]}|${m[3]}${m[2] ? '*' : ''}`)
-
-test('the mode\'s checkboxes are On, Cell and Digit, each ticked as the draft mode says', () => {
-  assert.deepEqual(ticksOf(renderPulldowns(hostile, modeOf(true, true, true))), ['on|On*', 'cell|Cell*', 'digit|Digit*'])
-  assert.deepEqual(ticksOf(renderPulldowns(hostile, modeOf(false, false, true))), ['on|On', 'cell|Cell', 'digit|Digit*'])
+test('the mode\'s one checkbox is On, ticked as the draft mode says', () => {
+  assert.deepEqual(modeTicksOf(renderPulldowns(hostile, ON)), ['on|On*'])
+  assert.deepEqual(modeTicksOf(renderPulldowns(hostile, OFF)), ['on|On'])
 })
 
 test('the Cell pulldown lists every profile by name, escaped, selecting the cell profile', () => {
-  assert.deepEqual(optionsOf(renderPulldowns(hostile, DEFAULT), 'cell-profile'), ['0|Low &lt;b&gt;', '1|B*', '2|C'])
-})
-
-test('the Digit pulldown lists Same as cell and every profile, with no None, and selects what the state says', () => {
-  const names = ['0|Low &lt;b&gt;', '1|B', '2|C']
-  const all = (selected) => ['same|Same as cell', ...names].map((o, i) => (i === selected ? `${o}*` : o))
-  assert.deepEqual(optionsOf(renderPulldowns(hostile, DEFAULT), 'digit-profile'), all(0))
-  assert.deepEqual(optionsOf(renderPulldowns(hostileApart, DEFAULT), 'digit-profile'), all(1))
+  assert.deepEqual(optionsOf(renderPulldowns(hostile, ON), 'cell-profile'), ['0|Low &lt;b&gt;', '1|B*', '2|C'])
 })
 
 test('each pulldown option that names a profile carries its index, so a rename can update the text in place', () => {
-  assert.equal(count(renderPulldowns(hostile, DEFAULT), /<option value="\d" data-index="\d"/g), 6)
+  assert.equal(count(renderPulldowns(hostile, ON), /<option value="\d" data-index="\d"/g), 3)
 })
 
 test('the pulldowns sit above the profile list', () => {
@@ -552,7 +455,6 @@ test('the dialog is never wider than the window', () => {
   assert.match(propertyOf('.dialog:has(#color-by-digit-editor)', 'max-width'), /^calc\(100vw - \d+px\)$/)
 })
 
-const CELL_ON = { on: true, cell: true, digit: false }
 const menuPicks = (html) => [...html.matchAll(/data-act="pick" data-target="(\w+)" data-index="(\d)" aria-checked="(\w+)"/g)].map((m) => `${m[1]}${m[2]}${m[3] === 'true' ? '*' : ''}`)
 
 const menuRows = (html) => html.split('data-role="menu-row"').slice(1).map((row) => ({
@@ -561,58 +463,25 @@ const menuRows = (html) => html.split('data-role="menu-row"').slice(1).map((row)
   chipWidth: /<span data-role="chip-column" style="([^"]*)"/.exec(row)[1]
 }))
 
-test('sync: unsynced, the menu is one list whose rows each end in a Cell dot and a Digit dot, under the words Cell and Digit, each pick marked in its own column', () => {
-  const html = renderMenu(apart, colorFor, CELL_ON)
-  assert.deepEqual(menuRows(html).map((r) => r.picks), [['cells0', 'digits0'], ['cells1*', 'digits1'], ['cells2', 'digits2*']])
+test('the menu lists only profiles: one row each that picks it, the active one marked, then Edit profiles, with no checkbox, dot or column head', () => {
+  const html = renderMenu(synced, colorFor)
+  assert.deepEqual(menuPicks(html), ['cells0', 'cells1*', 'cells2'])
   assert.deepEqual(menuRows(html).map((r) => r.name), ['A', 'B', 'C'])
-  const head = html.slice(0, html.indexOf('data-role="menu-row"'))
-  assert.match(head, /data-role="column-head"[^>]*>[\s\S]*?>Cell<[\s\S]*?data-role="column-head"[^>]*>[\s\S]*?>Digit</)
-  assert.equal(count(html, />Cells?<|>Digits?</g), 2)
-  assert.doesNotMatch(html, /data-role="menu-row"[^>]*data-act=/)
+  assert.equal(count(html, /data-role="menu-row" data-act="pick"/g), 3)
+  assert.doesNotMatch(html, /type="checkbox"|data-act="tick"|data-role="tick-row"|data-role="column-head"|data-role="dot-column"|data-target="digits"/)
+  assert.doesNotMatch(html, />Cells?<|>Digits?</)
   assert.ok(html.indexOf('data-act="edit"') > html.lastIndexOf('data-act="pick"'))
 })
 
-test('sync: synced, the menu is one list of rows that each pick the profile, with no dots and no column heads', () => {
-  const html = renderMenu(synced, colorFor, CELL_ON)
-  assert.deepEqual(menuPicks(html), ['cells0', 'cells1*', 'cells2'])
-  assert.equal(count(html, /data-role="menu-row" data-act="pick"/g), 3)
-  assert.doesNotMatch(html, /data-role="column-head"|data-role="dot-column"/)
-  assert.doesNotMatch(html.slice(html.indexOf('data-role="menu-row"')), />Cells?<|>Digits?</)
+test('profiles saved with a digit pick draw the same menu as without', () => {
+  assert.equal(renderMenu(fromStored({ ...synced, digitActive: 2 }, null), colorFor), renderMenu(synced, colorFor))
 })
 
-// Each menu tick as `<box>`, with `*` on a ticked one, in order.
-const menuTicks = (html) => [...html.matchAll(/data-act="tick" data-box="(\w+)"[^>]*aria-checked="(\w+)"[^>]*><input type="checkbox"([^>]*)>/g)]
-  .map((m) => { assert.equal(m[2] === 'true', / checked/.test(m[3]), 'aria-checked and the box agree'); return `${m[1]}${m[2] === 'true' ? '*' : ''}` })
-
-test('ticks: the menu opens with a Cell and a Digit checkbox above the profile rows, ticked as the mode is, on or off', () => {
-  for (const state of [synced, apart]) {
-    for (const [mode, ticks] of /** @type {Array<[ReturnType<typeof modeOf>, string[]]>} */ ([[modeOf(true, true, false), ['cell*', 'digit']], [modeOf(false, false, true), ['cell', 'digit*']], [modeOf(true, true, true), ['cell*', 'digit*']]])) {
-      const html = renderMenu(state, colorFor, mode)
-      assert.deepEqual(menuTicks(html), ticks)
-      assert.ok(html.lastIndexOf('data-act="tick"') < html.indexOf('data-role="menu-row"'), 'the ticks come before the first profile row')
-    }
-  }
-})
-
-test('ticks: unsynced, each checkbox is its dot column\'s head, in place of the word alone; synced, the row has no column heads', () => {
-  const apartHtml = renderMenu(apart, colorFor, modeOf(true, true, false))
-  assert.match(apartHtml, /data-role="column-head"[^>]*><label data-act="tick" data-box="cell"[\s\S]*?>Cell<[\s\S]*?data-role="column-head"[^>]*><label data-act="tick" data-box="digit"[\s\S]*?>Digit</)
-  assert.equal(count(apartHtml, />Cells?<|>Digits?</g), 2)
-  const syncedHtml = renderMenu(synced, colorFor, modeOf(true, true, false))
-  assert.doesNotMatch(syncedHtml, /data-role="column-head"|data-role="dot-column"/)
-  assert.match(syncedHtml, /data-role="tick-row"[\s\S]*>Cell<[\s\S]*>Digit</)
-})
-
-test('every item of the menu is a Tab stop, and the checkbox inside a tick is not a second one', () => {
-  for (const [state, stops] of /** @type {Array<[typeof apart, number]>} */ ([[synced, 2 + 3 + 1], [apart, 2 + 2 * 3 + 1]])) {
-    const html = renderMenu(state, colorFor, modeOf(true, true, false))
-    const items = [...html.matchAll(/<\w+[^>]* data-act="[^>]*>/g)].map((m) => m[0])
-    assert.equal(items.length, stops)
-    for (const item of items) assert.match(item, / tabindex="0"/)
-    const boxes = [...html.matchAll(/<input type="checkbox"[^>]*>/g)].map((m) => m[0])
-    assert.equal(boxes.length, 2)
-    for (const box of boxes) assert.match(box, /tabindex="-1"/)
-  }
+test('every item of the menu is a Tab stop', () => {
+  const html = renderMenu(synced, colorFor)
+  const items = [...html.matchAll(/<\w+[^>]* data-act="[^>]*>/g)].map((m) => m[0])
+  assert.equal(items.length, 3 + 1)
+  for (const item of items) assert.match(item, / tabindex="0"/)
 })
 
 test('dropIndex gives the position the dragged row lands in, counting the rows above the pointer', () => {
@@ -633,7 +502,7 @@ test('asideOf moves the rows between the dragged row and its drop place one step
 })
 
 test('renderChips labels each cell with its group\'s shown digit: the lowest if all are below 5, the highest if all are above 5, else the middle', () => {
-  const digitOf = (digits) => runCells(renderChips(chipsOf([{ key: 'a', digits }]), colorFor, { size: 16 }))[0].digit
+  const digitOf = (digits) => runCells(renderChips(cellChips([{ key: 'a', digits }]), colorFor, { size: 16 }))[0].digit
   assert.equal(digitOf(['0', '1', '2', '3', '4']), '1')
   assert.equal(digitOf(['5']), '5')
   assert.equal(digitOf(['6', '7', '8', '9']), '9')
@@ -644,7 +513,7 @@ test('renderChips labels each cell with its group\'s shown digit: the lowest if 
 })
 
 test('renderChips labels a group of only 0 with 0 and a group with no digits with none', () => {
-  const cells = runCells(renderChips(chipsOf([{ key: 'a', digits: ['0'] }, { key: 'b', digits: [] }, { key: 'c', digits: ['5', '0'] }]), colorFor, { size: 16 }))
+  const cells = runCells(renderChips(cellChips([{ key: 'a', digits: ['0'] }, { key: 'b', digits: [] }, { key: 'c', digits: ['5', '0'] }]), colorFor, { size: 16 }))
   assert.deepEqual(cells.map((c) => c.digit), ['0', '', '5'])
 })
 
@@ -787,63 +656,65 @@ test('cell coloring: changedIndices lists the positions whose signature differs'
 
 const colorFor = (key) => (key === 'a' ? 'rgb(10, 10, 10)' : 'rgb(240, 240, 240)')
 
-const modeOf = (on, cell, digit) => ({ on, cell, digit })
-const DEFAULT = modeOf(true, true, false)
-const BOTH = modeOf(true, true, true)
-const TICKS = [[true, false], [false, true], [true, true]]
+// The ticks saved before the mode was on/off (#1619): Cell and Both read as on, Digit and Off as off.
+const ticksOf = (on, cell, digit) => ({ on, cell, digit })
+const ON = { on: true }
+const OFF = { on: false }
+/** @type {Array<[{ on: boolean, cell: boolean, digit: boolean }, { on: boolean }, string]>} */
+const OLD_TICKS = [
+  [ticksOf(true, true, false), ON, 'Cell'],
+  [ticksOf(true, true, true), ON, 'Both'],
+  [ticksOf(true, false, true), OFF, 'Digit'],
+  [ticksOf(false, true, false), OFF, 'Off'],
+  [ticksOf(false, true, true), OFF, 'Off'],
+  [ticksOf(false, false, true), OFF, 'Off']
+]
+/** @type {Array<[string, { on: boolean }]>} */
+const OLD_WORDS = [['cell', ON], ['both', ON], ['digit', OFF], ['off', OFF]]
 
-test('mode: a press turns coloring on and off and keeps the ticks, whichever are ticked', () => {
-  for (const [cell, digit] of TICKS) {
-    assert.deepEqual(pressedMode(modeOf(true, cell, digit)), modeOf(false, cell, digit))
-    assert.deepEqual(pressedMode(modeOf(false, cell, digit)), modeOf(true, cell, digit))
+test('mode: a press turns coloring on and off', () => {
+  assert.deepEqual(pressedMode(ON), OFF)
+  assert.deepEqual(pressedMode(OFF), ON)
+})
+
+test('mode: the word is on or off, and the button says On or Off', () => {
+  assert.deepEqual([ON, OFF].map(modeWord), ['on', 'off'])
+  assert.deepEqual([ON, OFF].map((m) => buttonLabel(modeWord(m))), ['Color by Digit: On', 'Color by Digit: Off'])
+})
+
+test('upgrade: saved ticks read Cell and Both as on, Digit and Off as off', () => {
+  for (const [ticks, mode, word] of OLD_TICKS) assert.deepEqual(startingMode(ticks, null, null), mode, word)
+})
+
+test('upgrade: with no mode saved, the old mode word reads Cell and Both as on, Digit and Off as off, and auto mode\'s on/off as on/off', () => {
+  for (const [word, mode] of OLD_WORDS) assert.deepEqual(startingMode(null, word, null), mode, word)
+  assert.deepEqual(startingMode(null, null, true), ON)
+  assert.deepEqual(startingMode(null, null, false), OFF)
+})
+
+test('upgrade: the reading order stays: a saved mode, then the old word, then auto mode, then on where profiles or groups are saved, else off', () => {
+  assert.deepEqual(startingMode(OFF, 'cell', true), OFF)
+  assert.deepEqual(startingMode(ticksOf(true, false, true), 'cell', true), OFF)
+  assert.deepEqual(startingMode(null, 'digit', true), OFF)
+  assert.deepEqual(startingMode(null, 'sideways', true), ON)
+  assert.deepEqual(startingMode(null, null, 'yes'), OFF)
+  assert.deepEqual(startingMode(null, null, null), OFF)
+  assert.deepEqual(startingMode(null, null, null, { hasProfilesOrGroups: true }), ON)
+  assert.deepEqual(startingMode(OFF, null, null, { hasProfilesOrGroups: true }), OFF)
+})
+
+test('upgrade: digit colors saved off (useDigitColors: false) read as an unticked Digit, which gives the same on/off', () => {
+  const store = (data) => ({ getData: (key) => data[key] ?? null })
+  const profiles = { profiles: [{ name: 'A', groups }], active: 0, useDigitColors: false }
+  for (const [word, mode] of OLD_WORDS) assert.deepEqual(storedMode(store({ ColorByDigit_mode: word, ColorByDigit_profiles: profiles })), mode, word)
+  assert.deepEqual(storedMode(store({ ColorByDigit_profiles: profiles })), ON)
+})
+
+test('mode: a saved mode that is no mode, or old ticks that tick nothing, read as never saved', () => {
+  for (const bad of [ticksOf(true, false, false), { on: 'yes' }, { on: true, cell: true }, { cell: true }, 'cell', [true], null]) {
+    assert.deepEqual(startingMode(bad, 'digit', null), OFF, JSON.stringify(bad))
+    assert.deepEqual(startingMode(bad, 'cell', null), ON, JSON.stringify(bad))
   }
-})
-
-test('mode: a tick sets its box, on or off, and the last ticked box refuses to untick', () => {
-  for (const on of [true, false]) {
-    assert.deepEqual(tickedMode(modeOf(on, true, false), 'digit', true), modeOf(on, true, true))
-    assert.deepEqual(tickedMode(modeOf(on, false, true), 'cell', true), modeOf(on, true, true))
-    assert.deepEqual(tickedMode(modeOf(on, true, true), 'cell', false), modeOf(on, false, true))
-    assert.deepEqual(tickedMode(modeOf(on, true, true), 'digit', false), modeOf(on, true, false))
-    assert.deepEqual(tickedMode(modeOf(on, true, false), 'cell', false), modeOf(on, true, false))
-    assert.deepEqual(tickedMode(modeOf(on, false, true), 'digit', false), modeOf(on, false, true))
-    assert.deepEqual(tickedMode(modeOf(on, true, false), /** @type {'cell'} */ (/** @type {unknown} */ ('on')), !on), modeOf(!on, true, false))
-  }
-})
-
-test('mode: the word reads from the ticks while on, and is Off while off whatever is ticked', () => {
-  assert.deepEqual(TICKS.map(([cell, digit]) => modeWord(modeOf(true, cell, digit))), ['cell', 'digit', 'both'])
-  assert.deepEqual(TICKS.map(([cell, digit]) => modeWord(modeOf(false, cell, digit))), ['off', 'off', 'off'])
-})
-
-test('mode: the starting mode is the saved one; with none saved, the mode word saved before the ticks, else auto mode\'s on/off, else off with Cell on a fresh install and on with Cell where profiles or groups are saved', () => {
-  assert.deepEqual(startingMode(modeOf(false, false, true), 'both', true), modeOf(false, false, true))
-  assert.deepEqual(startingMode(null, 'cell', false), modeOf(true, true, false))
-  assert.deepEqual(startingMode(null, 'digit', false), modeOf(true, false, true))
-  assert.deepEqual(startingMode(null, 'both', false), modeOf(true, true, true))
-  assert.deepEqual(startingMode(null, 'off', true), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, null, true), modeOf(true, true, false))
-  assert.deepEqual(startingMode(null, null, false), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, 'sideways', false), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, null, 'yes'), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, null, null), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, null, null, { hasProfilesOrGroups: true }), modeOf(true, true, false))
-  assert.deepEqual(startingMode(modeOf(false, true, false), null, null, { hasProfilesOrGroups: true }), modeOf(false, true, false))
-})
-
-test('mode: a saved mode that ticks nothing, or is no mode, reads as never saved', () => {
-  for (const bad of [modeOf(true, false, false), { on: 'yes', cell: true, digit: false }, { on: true, cell: true }, 'cell', [true, true, false]]) {
-    assert.deepEqual(startingMode(bad, 'digit', null), modeOf(true, false, true), JSON.stringify(bad))
-  }
-})
-
-test('mode: digit colors saved off untick Digit, and Cell is ticked in its place, so the board looks as it did', () => {
-  assert.deepEqual(startingMode(null, 'cell', null, { usedDigitColors: false }), modeOf(true, true, false))
-  assert.deepEqual(startingMode(null, 'both', null, { usedDigitColors: false }), modeOf(true, true, false))
-  assert.deepEqual(startingMode(null, 'digit', null, { usedDigitColors: false }), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, 'off', null, { usedDigitColors: false }), modeOf(false, true, false))
-  assert.deepEqual(startingMode(null, null, null, { usedDigitColors: false, hasProfilesOrGroups: true }), modeOf(true, true, false))
-  assert.deepEqual(startingMode(modeOf(true, false, true), 'cell', null, { usedDigitColors: false }), modeOf(true, false, true))
 })
 
 test('mode: planClear takes every listed group color off every cell, digit or not, and leaves colors in no group', () => {
@@ -925,35 +796,31 @@ test('renderProfiles disables delete on the last profile and + New profile at tw
   assert.match(twenty, /data-role="full-note">20 profiles is the most\. Delete one to add another\.</)
 })
 
-test('renderMenu keeps the ticks and Edit profiles outside the area its profile rows scroll in', () => {
-  for (const state of [profileState, { ...profileState, digitActive: 0 }]) {
-    const html = renderMenu(state, colorFor, CELL_ON)
-    const rows = html.indexOf('data-role="menu-rows" style="min-height:0;overflow-y:auto')
-    assert.ok(rows > html.indexOf('data-role="tick-row"'))
-    assert.ok(rows < html.indexOf('data-role="menu-row"'))
-    assert.match(html, /<\/div><\/div><div data-role="menu-foot"[^>]*>.*data-act="edit"/)
-    assert.ok(html.indexOf('data-role="menu-foot"') > html.lastIndexOf('data-role="menu-row"'))
-  }
+test('renderMenu keeps Edit profiles outside the area its profile rows scroll in', () => {
+  const html = renderMenu(profileState, colorFor)
+  assert.ok(html.startsWith('<div data-role="menu-rows" style="min-height:0;overflow-y:auto'))
+  assert.match(html, /<\/div><\/div><div data-role="menu-foot"[^>]*>.*data-act="edit"/)
+  assert.ok(html.indexOf('data-role="menu-foot"') > html.lastIndexOf('data-role="menu-row"'))
 })
 
 test('renderMenu with the settings dialog off draws no Edit profiles, nor the divider above it', () => {
-  const html = renderMenu(profileState, colorFor, CELL_ON, { edit: false })
+  const html = renderMenu(profileState, colorFor, { edit: false })
   assert.doesNotMatch(html, /data-act="edit"|Edit profiles|data-role="menu-foot"/)
   assert.equal(count(html, /data-role="menu-row"/g), 2)
 })
 
 test('the button, renderProfiles and renderMenu all show a profile of six groups as a run of three cells', () => {
   const each = { profiles: [{ name: 'Each', groups: Array.from({ length: 6 }, (_, i) => ({ key: 'k' + i, digits: [String(i + 1)] })) }], active: 0 }
-  for (const html of [renderProfiles(each, colorFor, 0), renderMenu(each, colorFor, CELL_ON), iconHtml('cell', chipsOf(each.profiles[0].groups), colorFor)]) {
+  for (const html of [renderProfiles(each, colorFor, 0), renderMenu(each, colorFor), iconHtml('on', cellChips(each.profiles[0].groups), colorFor)]) {
     assert.equal(count(html, /data-role="chip"/g), 3)
     assert.equal(count(html, /<line /g), 2)
   }
 })
 
-test('renderMenu has no heading: the Cell and Digit ticks, then one dense row per profile in order with the active one marked and highlighted, then Edit profiles', () => {
-  const html = renderMenu(profileState, colorFor, CELL_ON)
+test('renderMenu has no heading: one dense row per profile in order with the active one marked and highlighted, then Edit profiles', () => {
+  const html = renderMenu(profileState, colorFor)
   assert.doesNotMatch(html, /Color by digit profile/i)
-  assert.equal(html.slice(0, html.indexOf('<div data-role="menu-row"')).replace(/<[^>]*>/g, ''), 'CellDigit')
+  assert.equal(html.slice(0, html.indexOf('<div data-role="menu-row"')).replace(/<[^>]*>/g, ''), '')
   assert.match(html, /data-index="1" aria-checked="true" style="[^"]*height:26px[^"]*background:#f1ebfb/)
   assert.match(html, /data-index="0" aria-checked="false" style="[^"]*height:26px/)
   assert.doesNotMatch(html, /data-index="0" aria-checked="false" style="[^"]*background/)
@@ -972,7 +839,7 @@ test('installButton: adds an icon button titled "Color by Digit" in the bottom r
     addAppButton: () => calls.push(['wrong row'])
   }
   const app = { refreshControls: () => calls.push(['refresh']) }
-  installButton(framework, app, 'off', chipsOf(ODD, 'off'), colorFor)
+  installButton(framework, app, 'off', cellChips(ODD), colorFor)
   assert.deepEqual(calls.map((c) => c[0]), ['add', 'refresh'])
   const spec = calls[0][1]
   assert.equal(spec.name, 'colorbydigit')
@@ -1040,7 +907,7 @@ test('entry point: wires the settings entry, the button, refreshControls, saves 
     const savedModes = () => calls.filter((c) => c[0] === 'setData' && c[1] === 'ColorByDigit_ticks').map((c) => c[2])
     assert.deepEqual(savedModes(), [], 'a fresh install keeps the default unsaved')
     press()
-    assert.deepEqual(savedModes(), [modeOf(true, true, false)])
+    assert.deepEqual(savedModes(), [ON])
     assert.deepEqual(calls.filter((c) => c[0] === 'setData' && /^ColorByDigit_(mode|auto)$/.test(c[1])), [])
   })
 })
@@ -1066,7 +933,7 @@ async function startedOn (stored, fn, app = mockApp([{ given: '1' }])) {
   })
 }
 
-test('fresh install: coloring starts off with Cell ticked and colors nothing', async () => {
+test('fresh install: coloring starts off and colors nothing', async () => {
   await startedOn({}, async (app, stored) => {
     assert.equal(app.buttonTitle, 'Color by Digit: Off')
     assert.deepEqual(app.puzzle.cells[0].colours, [])
@@ -1074,10 +941,10 @@ test('fresh install: coloring starts off with Cell ticked and colors nothing', a
   })
 })
 
-test('no saved mode: an install with saved profiles or groups stays on with Cell', async () => {
+test('no saved mode: an install with saved profiles or groups stays on', async () => {
   for (const saved of [{ ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0 } }, { ColorByDigit_groups: ODD }]) {
     await startedOn({ ...saved }, async (app) => {
-      assert.equal(app.buttonTitle, 'Color by Digit: Cell', JSON.stringify(saved))
+      assert.equal(app.buttonTitle, 'Color by Digit: On', JSON.stringify(saved))
       assert.notDeepEqual(app.puzzle.cells[0].colours, [], JSON.stringify(saved))
     })
   }
@@ -1088,7 +955,7 @@ test('fresh install: a profile pick saves the mode with the profiles, so a reloa
   await startedOn(stored, async () => {
     pickRow('cells', 1)
     assert.ok(stored.ColorByDigit_profiles, 'the pick saved the profiles')
-    assert.deepEqual(stored.ColorByDigit_ticks, modeOf(false, true, false))
+    assert.deepEqual(stored.ColorByDigit_ticks, OFF)
   })
   await startedOn(stored, async (app) => {
     assert.equal(app.buttonTitle, 'Color by Digit: Off')
@@ -1100,7 +967,7 @@ test('fresh install: a saved mode that is no mode is saved over by the first pro
   const stored = { ColorByDigit_ticks: 'sideways' }
   await startedOn(stored, async () => {
     pickRow('cells', 1)
-    assert.deepEqual(stored.ColorByDigit_ticks, modeOf(false, true, false))
+    assert.deepEqual(stored.ColorByDigit_ticks, OFF)
   })
   await startedOn(stored, async (app) => {
     assert.equal(app.buttonTitle, 'Color by Digit: Off')
@@ -1235,7 +1102,7 @@ test('mode: in Off, saved or from auto mode saved off, a digit entry passes stra
   }
 })
 
-test('mode: in Cell, profiles with no mode saved or auto mode saved on, loading colors the givens', async () => {
+test('mode: on, profiles with no mode saved or auto mode saved on, loading colors the givens', async () => {
   for (const saved of [{}, { ColorByDigit_auto: true }, { ColorByDigit_mode: 'cell', ColorByDigit_auto: false }]) {
     await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
       assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
@@ -1243,63 +1110,52 @@ test('mode: in Cell, profiles with no mode saved or auto mode saved on, loading 
   }
 })
 
-test('upgrade: digit colors saved off load Both as Cell, coloring the givens, and Digit as Off, coloring nothing; Digit is unticked and the digit profile Same as cell', async () => {
-  const profiles = { profiles: [{ name: 'Odd/Even', groups: ODD }, { name: 'Low/5/High', groups: LOW }], active: 0, digitActive: 1, useDigitColors: false }
-  for (const [savedWord, label, colours, ticks] of /** @type {Array<[string, string, string[][], typeof DEFAULT]>} */ ([['both', 'Cell', [['1'], ['2']], DEFAULT], ['digit', 'Off', [[], []], modeOf(false, true, false)]])) {
+test('upgrade: saved ticks, an old mode word, auto mode or digit colors off load Cell and Both on, coloring the givens, and Digit and Off off, coloring nothing; the on/off is saved once and a press saves over it', async () => {
+  const profiles = { profiles: [{ name: 'Odd/Even', groups: ODD }, { name: 'Low/5/High', groups: LOW }], active: 0, digitActive: 1 }
+  const cases = [
+    ...OLD_TICKS.map(([ticks, mode, word]) => [{ ColorByDigit_ticks: ticks }, mode, word]),
+    ...OLD_WORDS.map(([word, mode]) => [{ ColorByDigit_mode: word }, mode, word]),
+    ...OLD_WORDS.map(([word, mode]) => [{ ColorByDigit_mode: word, ColorByDigit_profiles: { ...profiles, useDigitColors: false } }, mode, `${word}, digit colors off`]),
+    [{ ColorByDigit_auto: true }, ON, 'auto on'],
+    [{ ColorByDigit_auto: false }, OFF, 'auto off']
+  ]
+  for (const [saved, mode, word] of /** @type {Array<[Record<string, unknown>, typeof ON, string]>} */ (cases)) {
     await startedWith(mockApp([{ given: '1' }, { given: '2' }]), async (app) => {
-      assert.equal(app.buttonTitle, `Color by Digit: ${label}`, savedWord)
-      assert.deepEqual(app.puzzle.cells.map((c) => c.colours), colours, savedWord)
-      assert.deepEqual(app.stored.ColorByDigit_ticks, ticks, savedWord)
-      assert.deepEqual(app.stored.ColorByDigit_profiles.data, { profiles: profiles.profiles, active: 0 }, savedWord)
-      assert.equal(app.stored.ColorByDigit_mode, savedWord, 'the old word is left as it was')
-    }, { ColorByDigit_profiles: profiles, ColorByDigit_mode: savedWord, ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true })
-  }
-})
-
-test('upgrade: an old mode word, auto mode or digit colors saved off is read once, saved under the ticks, and a press saves over it', async () => {
-  for (const [saved, ticks] of [[{ ColorByDigit_mode: 'cell' }, DEFAULT], [{ ColorByDigit_auto: false }, modeOf(false, true, false)],
-    [{ ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }], active: 0, useDigitColors: false } }, DEFAULT]]) {
-    await startedWith(mockApp([{ given: '1' }]), async (app) => {
-      assert.deepEqual(app.stored.ColorByDigit_ticks, ticks, JSON.stringify(saved))
+      assert.equal(app.buttonTitle, `Color by Digit: ${mode.on ? 'On' : 'Off'}`, word)
+      assert.deepEqual(app.puzzle.cells.map((c) => c.colours), mode.on ? [['1'], ['2']] : [[], []], word)
+      assert.deepEqual(app.stored.ColorByDigit_ticks, mode, word)
       press()
-      assert.deepEqual(app.stored.ColorByDigit_ticks, { ...ticks, on: !ticks.on }, JSON.stringify(saved))
-    }, saved)
+      assert.deepEqual(app.stored.ColorByDigit_ticks, pressedMode(mode), word)
+      for (const key of ['ColorByDigit_mode', 'ColorByDigit_auto']) assert.equal(app.stored[key], saved[key], `${word}: ${key} is left as it was`)
+    }, { ColorByDigit_profiles: profiles, ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true, ...saved })
   }
 })
 
-test('upgrade: a mode saved under the ticks wins over an older word, and is not saved again at load', async () => {
-  const ticks = modeOf(true, false, true)
+test('upgrade: a digit pick or digit colors off in saved profiles is ignored, not rewritten', async () => {
+  const profiles = { profiles: [{ name: 'Odd/Even', groups: ODD }, { name: 'Low/5/High', groups: LOW }], active: 0, digitActive: 1, useDigitColors: false }
   await startedWith(mockApp([{ given: '1' }]), async (app) => {
-    assert.equal(app.buttonTitle, 'Color by Digit: Digit')
-    assert.deepEqual(app.puzzle.cells[0].colours, [])
-    assert.equal(app.stored.ColorByDigit_ticks, ticks, 'the very object seeded, never written over')
-  }, { ColorByDigit_ticks: ticks, ColorByDigit_mode: 'cell' })
+    assert.deepEqual(app.stored.ColorByDigit_profiles, profiles)
+  }, { ColorByDigit_profiles: profiles, ColorByDigit_ticks: ON, ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true })
 })
 
-test('press: with only Digit ticked, turning on leaves every color the solver painted, group colors included, and makes no undo step', async () => {
-  await startedWith(mockApp([{ value: '1', colours: ['2'] }, { value: '4', colours: ['1'] }, { colours: ['1'] }]), async (app) => {
-    app.calls.length = 0
-    press()
-    assert.equal(app.buttonTitle, 'Color by Digit: Off', 'the title the button was added with')
-    assert.deepEqual(app.stored.ColorByDigit_ticks, modeOf(true, false, true))
-    assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['2'], ['1'], ['1']])
-    assert.deepEqual(app.calls, [])
-    press()
-    assert.deepEqual(app.stored.ColorByDigit_ticks, modeOf(false, false, true))
-    assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['2'], ['1'], ['1']])
-    assert.deepEqual(app.calls, [])
-  }, { ColorByDigit_ticks: modeOf(false, false, true) })
+test('upgrade: an on/off mode saved wins over an older word, and is not saved again at load', async () => {
+  for (const mode of [ON, OFF]) {
+    await startedWith(mockApp([{ given: '1' }]), async (app) => {
+      assert.equal(app.buttonTitle, `Color by Digit: ${mode.on ? 'On' : 'Off'}`)
+      assert.equal(app.stored.ColorByDigit_ticks, mode, 'the very object seeded, never written over')
+    }, { ColorByDigit_ticks: mode, ColorByDigit_mode: mode.on ? 'off' : 'cell' })
+  }
 })
 
-test('press: with Cell ticked, turning on colors the cells in one undo step', async () => {
+test('press: turning on colors the cells in one undo step', async () => {
   await startedWith(mockApp([{ value: '1' }, { value: '4' }]), async (app) => {
     assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [[], []])
     app.calls.length = 0
     press()
-    assert.deepEqual(app.stored.ColorByDigit_ticks, modeOf(true, true, true))
+    assert.deepEqual(app.stored.ColorByDigit_ticks, ON)
     assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], ['2']])
     assert.deepEqual(types(app).filter((t) => t.startsWith('group')), ['groupstart', 'groupend'])
-  }, { ColorByDigit_ticks: modeOf(false, true, true) })
+  }, { ColorByDigit_ticks: OFF })
 })
 
 test('cell coloring: a restart colors the givens again', async () => {
@@ -1311,27 +1167,13 @@ test('cell coloring: a restart colors the givens again', async () => {
   })
 })
 
-const UNSYNCED_BOTH = { ColorByDigit_mode: 'both', ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }, { name: 'Low/5/High', groups: LOW }], active: 0, digitActive: 0 } }
-
-test('sync: unsynced in Both, a Digits pick saves the digit profile and leaves every cell alone, hand-altered ones included, with no action', async () => {
-  // Cell 0 is empty with a group color painted by hand; cell 1's group color, given at load, is then taken off by hand.
-  await startedWith(mockApp([{ colours: ['1'] }, { value: '3' }]), async (app) => {
-    app.puzzle.cells[1].colours = []
-    app.calls.length = 0
-    pickRow('digits', 1)
-    assert.equal(app.stored.ColorByDigit_profiles.data.digitActive, 1)
-    assert.deepEqual(app.calls, [])
-    assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['1'], []])
-  }, UNSYNCED_BOTH)
-})
-
-test('sync: unsynced in Both, a Cells pick recolors the cells: a 6 goes from Odd/Even\'s even color to Low/5/High\'s high one', async () => {
+test('a profile pick while on recolors the cells: a 6 goes from Odd/Even\'s even color to Low/5/High\'s high one', async () => {
   await startedWith(mockApp([{ value: '6' }]), async (app) => {
     assert.deepEqual(app.puzzle.cells[0].colours, ['2'])
     pickRow('cells', 1)
     assert.equal(app.stored.ColorByDigit_profiles.data.active, 1)
     assert.deepEqual(app.puzzle.cells[0].colours, ['q'])
-  }, UNSYNCED_BOTH)
+  }, { ColorByDigit_ticks: ON, ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups: ODD }, { name: 'Low/5/High', groups: LOW }], active: 0 } })
 })
 
 test('mode: leaving cell coloring keeps a hand color in no group on a cell that held a group color too, Multi-color on or off, in one undo step', async () => {
@@ -1342,7 +1184,7 @@ test('mode: leaving cell coloring keeps a hand color in no group on a cell that 
       app.puzzle.cells[0].colours = ['1', '9']
       app.calls.length = 0
       press()
-      assert.deepEqual(app.stored.ColorByDigit_ticks, modeOf(false, true, true))
+      assert.deepEqual(app.stored.ColorByDigit_ticks, OFF)
       assert.deepEqual(app.puzzle.cells.map((c) => c.colours), [['9'], []], `single ${single}`)
       assert.deepEqual(types(app).filter((t) => t.startsWith('group')), ['groupstart', 'groupend'], `single ${single}`)
       assert.equal(app.puzzle.inGroup, false)
@@ -1684,159 +1526,60 @@ test('rowAfterKey: Enter and Space stay, the arrows step and wrap at both ends, 
 })
 
 test('copiedSettings: the profiles and the mode in force, groups saved before profiles included, and no older mode', () => {
-  const saved = { ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups }], active: 0 }, ColorByDigit_ticks: modeOf(true, false, true), ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true, ColorByDigit_groups: [{ key: 'z', digits: ['1'] }], ColorByDigit_mode: 'cell', ColorByDigit_auto: true, Other_key: 1 }
+  const saved = { ColorByDigit_profiles: { profiles: [{ name: 'Odd/Even', groups }], active: 0 }, ColorByDigit_ticks: OFF, ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true, ColorByDigit_groups: [{ key: 'z', digits: ['1'] }], ColorByDigit_mode: 'cell', ColorByDigit_auto: true, Other_key: 1 }
   const { ColorByDigit_groups: _legacy, ColorByDigit_mode: _word, ColorByDigit_auto: _auto, Other_key: _other, ...ours } = saved
   assert.deepEqual(JSON.parse(copiedSettings(fakeStore(saved))), structuredClone(ours))
   const legacyOnly = { ColorByDigit_groups: [{ key: '3', digits: ['1', '2'] }] }
   const copied = JSON.parse(copiedSettings(fakeStore(legacyOnly)))
   assert.deepEqual(copied.ColorByDigit_profiles, structuredClone(fromStored(null, legacyOnly.ColorByDigit_groups)))
   assert.equal(copied.ColorByDigit_profiles.profiles[copied.ColorByDigit_profiles.active].groups[0].key, '3')
-  assert.deepEqual(copied.ColorByDigit_ticks, DEFAULT)
+  assert.deepEqual(copied.ColorByDigit_ticks, ON)
   assert.equal('ColorByDigit_mode' in copied, false)
   assert.equal('ColorByDigit_auto' in copied, false)
   assert.equal('ColorByDigit_addedPreloads' in copied, false, 'a preload mark not set is left out, so a paste never removes the target\'s mark')
   assert.equal('ColorByDigit_addedEachDigit' in copied, false)
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ ColorByDigit_auto: false }))).ColorByDigit_ticks, modeOf(false, true, false))
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ ColorByDigit_mode: 'both' }))).ColorByDigit_ticks, BOTH)
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ ColorByDigit_auto: false }))).ColorByDigit_ticks, OFF)
+  for (const [word, mode] of OLD_WORDS) assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ ColorByDigit_mode: word }))).ColorByDigit_ticks, mode, word)
+  for (const [ticks, mode, word] of OLD_TICKS) assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ ColorByDigit_ticks: ticks }))).ColorByDigit_ticks, mode, word)
 })
 
 test('pastedSettings: a state that keeps every profile is kept, one that loses a profile is skipped and counted, other keys are ignored', () => {
   const profiles = { profiles: [{ name: ' Odd/Even ', groups }], active: 0 }
-  const pasted = readPaste(JSON.stringify({ ColorByDigit_profiles: profiles, ColorByDigit_ticks: modeOf(true, false, false), ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true, DarkPage_color: '#ffffff' }))
+  const pasted = readPaste(JSON.stringify({ ColorByDigit_profiles: profiles, ColorByDigit_ticks: ticksOf(true, false, false), ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true, DarkPage_color: '#ffffff' }))
   assert.deepEqual(pasted.values, { ColorByDigit_profiles: fromStored(profiles), ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true })
   assert.equal(pasted.skipped, 1)
   const oneBad = { profiles: [{ name: 'Odd/Even', groups }, { name: 'bad' }], active: 0 }
-  assert.deepEqual(readPaste(JSON.stringify({ ColorByDigit_profiles: oneBad, ColorByDigit_ticks: BOTH })), { values: { ColorByDigit_ticks: BOTH }, skipped: 1 })
+  assert.deepEqual(readPaste(JSON.stringify({ ColorByDigit_profiles: oneBad, ColorByDigit_ticks: ON })), { values: { ColorByDigit_ticks: ON }, skipped: 1 })
   assert.deepEqual(readPaste(JSON.stringify({ ColorByDigit_profiles: { profiles: [] } })), { values: {}, skipped: 1 })
 })
 
-test('pastedSettings: a mode word copied before the ticks, or auto mode before it, maps as a saved one upgrades; a word that is no mode is skipped', () => {
-  const ticksOfPaste = (data) => readPaste(JSON.stringify(data))
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_mode: 'cell' }), { values: { ColorByDigit_ticks: DEFAULT }, skipped: 0 })
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_mode: 'digit' }), { values: { ColorByDigit_ticks: modeOf(true, false, true) }, skipped: 0 })
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_mode: 'both' }), { values: { ColorByDigit_ticks: BOTH }, skipped: 0 })
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_mode: 'off' }), { values: { ColorByDigit_ticks: modeOf(false, true, false) }, skipped: 0 })
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_auto: true }), { values: { ColorByDigit_ticks: DEFAULT }, skipped: 0 })
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_auto: false }), { values: { ColorByDigit_ticks: modeOf(false, true, false) }, skipped: 0 })
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_auto: 'yes' }), { values: {}, skipped: 1 })
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_mode: 'sideways' }), { values: {}, skipped: 1 })
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_mode: 'cell', ColorByDigit_auto: false }), { values: { ColorByDigit_ticks: DEFAULT }, skipped: 0 })
-  assert.deepEqual(ticksOfPaste({ ColorByDigit_ticks: modeOf(false, false, true), ColorByDigit_mode: 'cell' }), { values: { ColorByDigit_ticks: modeOf(false, false, true) }, skipped: 0 })
+test('pastedSettings: old ticks, a mode word copied before them, or auto mode before that, give on or off by the upgrade table; a word that is no mode is skipped', () => {
+  const paste = (data) => readPaste(JSON.stringify(data))
+  for (const [ticks, mode, word] of OLD_TICKS) assert.deepEqual(paste({ ColorByDigit_ticks: ticks }), { values: { ColorByDigit_ticks: mode }, skipped: 0 }, word)
+  for (const [word, mode] of OLD_WORDS) assert.deepEqual(paste({ ColorByDigit_mode: word }), { values: { ColorByDigit_ticks: mode }, skipped: 0 }, word)
+  assert.deepEqual(paste({ ColorByDigit_auto: true }), { values: { ColorByDigit_ticks: ON }, skipped: 0 })
+  assert.deepEqual(paste({ ColorByDigit_auto: false }), { values: { ColorByDigit_ticks: OFF }, skipped: 0 })
+  assert.deepEqual(paste({ ColorByDigit_auto: 'yes' }), { values: {}, skipped: 1 })
+  assert.deepEqual(paste({ ColorByDigit_mode: 'sideways' }), { values: {}, skipped: 1 })
+  assert.deepEqual(paste({ ColorByDigit_mode: 'cell', ColorByDigit_auto: false }), { values: { ColorByDigit_ticks: ON }, skipped: 0 })
+  assert.deepEqual(paste({ ColorByDigit_ticks: ticksOf(true, false, true), ColorByDigit_mode: 'cell' }), { values: { ColorByDigit_ticks: OFF }, skipped: 0 })
+  assert.deepEqual(paste({ ColorByDigit_ticks: OFF, ColorByDigit_mode: 'cell' }), { values: { ColorByDigit_ticks: OFF }, skipped: 0 })
 })
 
-test('pastedSettings: digit colors copied off untick Digit and take the digit profile back to Same as cell; the digit pick otherwise pastes as copied', () => {
-  const two = { profiles: [{ name: 'A', groups }, { name: 'B', groups: [] }], active: 0, digitActive: 1 }
-  const upgraded = readPaste(JSON.stringify({ ColorByDigit_profiles: { ...two, useDigitColors: false }, ColorByDigit_mode: 'both' })).values
-  assert.deepEqual(upgraded.ColorByDigit_ticks, DEFAULT)
-  assert.equal(isSynced(upgraded.ColorByDigit_profiles), true)
-  assert.equal('useDigitColors' in upgraded.ColorByDigit_profiles, false)
-  const copied = copiedSettings(fakeStore({ ColorByDigit_profiles: two }))
-  assert.equal(readPaste(copied).values.ColorByDigit_profiles.digitActive, 1)
-  const old = readPaste(JSON.stringify({ ColorByDigit_profiles: { profiles: [{ name: 'A', groups }], active: 0 } })).values.ColorByDigit_profiles
-  assert.equal(isSynced(old), true)
-})
-
-test('pastedSettings: digit colors copied off with no mode word upgrade the mode in force as the startup upgrade does, and take the digit profile back to Same as cell', () => {
-  const two = { profiles: [{ name: 'A', groups }, { name: 'B', groups: [] }], active: 0, digitActive: 1, useDigitColors: false }
-  const paste = (current) => pastedSettings(JSON.stringify({ ColorByDigit_profiles: two }), READERS, (data) => withUpgradedMode(data, current)).values
-  for (const [current, ticks] of [[modeOf(true, true, true), DEFAULT], [modeOf(true, false, true), modeOf(false, true, false)],
-    [modeOf(false, false, true), modeOf(false, true, false)], [DEFAULT, DEFAULT]]) {
-    const values = paste(current)
-    assert.deepEqual(values.ColorByDigit_ticks, ticks, JSON.stringify(current))
-    assert.equal(isSynced(values.ColorByDigit_profiles), true)
-    assert.equal('useDigitColors' in values.ColorByDigit_profiles, false)
+test('pastedSettings: profiles copied with a digit pick or digit colors off are accepted, with neither kept, and leave the mode in force alone', () => {
+  const two = { profiles: [{ name: 'A', groups }, { name: 'B', groups: [] }], active: 1 }
+  for (const extra of [{ digitActive: 0 }, { useDigitColors: false }, { digitActive: 0, useDigitColors: false }]) {
+    const { values, skipped } = readPaste(JSON.stringify({ ColorByDigit_profiles: { ...two, ...extra } }))
+    assert.equal(skipped, 0, JSON.stringify(extra))
+    assert.deepEqual(values, { ColorByDigit_profiles: fromStored(two) }, JSON.stringify(extra))
   }
-  assert.equal('ColorByDigit_ticks' in readPaste(JSON.stringify({ ColorByDigit_profiles: { ...two, useDigitColors: true } })).values, false, 'digit colors on leave the mode alone')
+  const withWord = readPaste(JSON.stringify({ ColorByDigit_profiles: { ...two, digitActive: 0, useDigitColors: false }, ColorByDigit_mode: 'both' })).values
+  assert.deepEqual(withWord.ColorByDigit_ticks, ON)
 })
 
 test('pastedSettings: text with none of this script\'s keys pastes and skips nothing', () => {
   assert.deepEqual(readPaste('{}'), { values: {}, skipped: 0 })
   assert.deepEqual(readPaste(JSON.stringify({ DarkPage_color: '#ffffff' })), { values: {}, skipped: 0, from: 'Dark Page' })
-})
-
-// The palette the puzzle shows, as paletteKeyColor resolves it: key b unreadable.
-const SHOWN = { a: 'rgb(61, 153, 245)', c: 'rgb(245, 58, 55)', b: '' }
-const shownColor = (key) => SHOWN[key] ?? ''
-const digitsNamed = (css) => [...new Set([...css.matchAll(/="(\d)"/g)].map((m) => m[1]))]
-const fillOf = (css, selector) => (new RegExp(`${selector.replace(/[[\]().*]/g, '\\$&')}\\s*{\\s*fill:\\s*(#[0-9a-f]{6})`).exec(css) || [])[1]
-
-test('buildDigitCss gives each grouped digit the darker shade of its group\'s shown color, on entered digits, corner marks and centre marks', () => {
-  const css = buildDigitCss([{ key: 'a', digits: ['1', '7'] }, { key: 'c', digits: ['2'] }], shownColor)
-  for (const [digit, color] of [['1', 'rgb(61, 153, 245)'], ['7', 'rgb(61, 153, 245)'], ['2', 'rgb(245, 58, 55)']]) {
-    const shade = darkenColor(parseColor(color))
-    assert.equal(fillOf(css, `#cell-values [${DIGIT_ATTR}="${digit}"]`), shade, digit)
-    assert.equal(fillOf(css, `#svgrenderer #cell-pencilmarks .cell-pencilmark[data-val="${digit}"]`), shade, digit)
-    assert.equal(fillOf(css, `#svgrenderer #cell-candidates tspan[data-val="${digit}"]`), shade, digit)
-  }
-})
-
-test('shadeOnCell darkens a shade first, even on a cell where white contrasts a little more than black', () => {
-  // A color of 25 gray at 60% over white is gray 117 on the board.
-  const shade = shadeOnCell('#8c8c8c', [25, 25, 25])
-  assert.ok(parseColor(shade)[0] < 0x8c, shade)
-})
-
-test('buildDigitCss reads the palette it is given, so a puzzle\'s own palette gets its own shades', () => {
-  const own = buildDigitCss([{ key: 'a', digits: ['1'] }], () => 'rgb(232, 124, 241)')
-  assert.equal(fillOf(own, `#cell-values [${DIGIT_ATTR}="1"]`), darkenColor([232, 124, 241]))
-})
-
-test('buildDigitCss leaves out a group whose color is unreadable, so its digits keep SudokuPad\'s color, and never names givens', () => {
-  const css = buildDigitCss([{ key: 'a', digits: ['1'] }, { key: 'b', digits: ['3'] }], shownColor)
-  assert.match(css, /"1"/)
-  assert.doesNotMatch(css, /"3"/)
-  assert.doesNotMatch(css, /cell-given/)
-})
-
-test('buildDigitCss leaves out a digit in no group, even where every key, an absent one included, reads as a color', () => {
-  const css = buildDigitCss([{ key: 'a', digits: ['1'] }], () => 'rgb(61, 153, 245)')
-  assert.deepEqual(digitsNamed(css), ['1'])
-  assert.equal(buildDigitCss([], () => 'rgb(61, 153, 245)'), '')
-})
-
-test('buildDigitCss keeps a conflicting mark on its shade: no rule outlines it or names the conflict state', () => {
-  const css = buildDigitCss([{ key: 'a', digits: ['7'] }], shownColor)
-  assert.equal(css.split('}').filter((r) => r.includes('data-val')).length, 2)
-  assert.doesNotMatch(css, /stroke|conflict/)
-})
-
-test('the circle CSS shows the circles only while SudokuPad shows conflicts, never takes a pointer event, and fills with a translucent color', () => {
-  assert.match(CIRCLE_CSS, /#color-by-digit-circles\s*{[^}]*display:\s*none/)
-  assert.match(CIRCLE_CSS, /\.setting-checkpencilmarks #color-by-digit-circles\s*{[^}]*display:\s*inline/)
-  assert.match(CIRCLE_CSS, /#color-by-digit-circles\s*{[^}]*pointer-events:\s*none/)
-  assert.match(CIRCLE_CSS, /#color-by-digit-circles circle\s*{[^}]*fill:\s*#[0-9a-f]{6}/i)
-  assert.match(CIRCLE_CSS, /#color-by-digit-circles circle\s*{[^}]*fill-opacity:\s*0?\.\d/)
-})
-
-test('circleFor centres on the mark\'s middle and is sized by its width', () => {
-  // A corner mark measured on sudokupad.app: a digit 10 units wide, middle at (352, 35.8).
-  const c = circleFor({ x: 352, y: 35.8, width: 10 })
-  assert.equal(c.cx, 352)
-  assert.equal(c.cy, 35.8)
-  assert.ok(c.r >= 7 && c.r <= 10, `r ${c.r}`)
-  assert.equal(circleFor({ x: 352, y: 35.8, width: 20 }).r, 2 * c.r)
-})
-
-test('inkMiddle centres on the digit\'s ink, not on its advance box or its font\'s em box', () => {
-  // A character whose advance box starts at x 100 and whose em box starts at y 20, with a font
-  // ascent of 10: the baseline is at y 30. The ink starts 1 right of the origin and reaches 5 right of it, and 7
-  // above and 0 below the baseline.
-  const middle = inkMiddle({ x: 100, y: 20 }, { left: -1, right: 5, ascent: 7, descent: 0, fontAscent: 10 })
-  assert.equal(middle.x, 103)
-  assert.equal(middle.y, 26.5)
-  assert.equal(inkMiddle({ x: 100, y: 20 }, { left: -1, right: 5, ascent: 7, descent: 1, fontAscent: 10 }).y, 27)
-  assert.equal(inkMiddle({ x: 100, y: 20 }, { left: 1, right: 5, ascent: 7, descent: 0, fontAscent: 10 }).x, 102)
-})
-
-test('inkMiddle throws when the browser lacks the font ascent, instead of giving NaN (inkReader checks the rest, lib/ink.test.js)', () => {
-  const whole = { left: -1, right: 5, ascent: 7, descent: 0, fontAscent: 10 }
-  assert.throws(() => inkMiddle({ x: 100, y: 20 }, { ...whole, fontAscent: undefined }), /no fontAscent measure/)
-})
-
-test('digitOfText reads a single digit and nothing else', () => {
-  assert.equal(digitOfText('5'), '5')
-  assert.equal(digitOfText(' 5 '), '5')
-  for (const bad of ['', '12', 'x', '-1', null, undefined]) assert.equal(digitOfText(bad), null, String(bad))
 })
 
 const runCells = (svg) => [...svg.matchAll(/<g data-role="chip" data-key="([^"]*)">(?:<rect data-role="chip-base"[^>]*fill="#fff"\/>)?<rect x="([\d.]+)" y="0" width="([\d.]+)" height="[\d.]+" fill="([^"]*)"(?: fill-opacity="([\d.]+)")?\/><text[^>]*fill="([^"]*)"[^>]*>([^<]*)<\/text><\/g>/g)]
@@ -1845,7 +1588,7 @@ const runCells = (svg) => [...svg.matchAll(/<g data-role="chip" data-key="([^"]*
 test('renderChips draws a joined run of square cells: one outer outline, n-1 single dividers, no rounded corners and no gaps', () => {
   for (const n of [1, 2, 3]) {
     const groups = Array.from({ length: n }, (_, i) => ({ key: 'k' + i, digits: [String(i + 1)] }))
-    const svg = renderChips(chipsOf(groups), colorFor, { size: 16 })
+    const svg = renderChips(cellChips(groups), colorFor, { size: 16 })
     assert.equal(count(svg, /<rect [^>]*fill="none"/g), 1, `${n} cells: ${svg}`)
     assert.equal(count(svg, /<line /g), n - 1)
     assert.doesNotMatch(svg, /rx=/)
@@ -1856,56 +1599,45 @@ test('renderChips draws a joined run of square cells: one outer outline, n-1 sin
   }
 })
 
-test('renderChips draws each mode the way it colors the board: Cell fills with blue digits, Digit white with shades, Both fills with shades, Off white and grey', () => {
+test('renderChips draws each mode the way it colors the board: On fills with blue digits, Off white and grey', () => {
   const groups = [{ key: 'a', digits: ['3'] }, { key: 'b', digits: ['7'] }]
-  const shadeA = darkenColor([10, 10, 10])
   const look = (style) => {
-    const svg = renderChips(chipsOf(groups, style), colorFor, { size: 16, style })
+    const svg = renderChips(cellChips(groups), colorFor, { size: 16, style })
     const outline = /<rect [^>]*fill="none" stroke="([^"]*)"/.exec(svg)[1]
     const dividers = [...svg.matchAll(/<line [^>]*stroke="([^"]*)"/g)].map((m) => m[1])
     return { cells: runCells(svg).map((c) => [c.fill, c.ink]), outline, dividers }
   }
-  // A pale group's shade in Digit is darkened until it reads at 3:1, and the blue on the near-black chip is lightened until it does (the next test); on the pale one it stays SudokuPad's.
-  // Both shows the board's shade on that cell, at 4.5:1: lightened on the near-black cell, where black falls short, and darkened on the pale one.
-  assert.deepEqual(look('cell'), { cells: [['rgb(10, 10, 10)', 'rgb(10, 33, 70)'], ['rgb(240, 240, 240)', 'rgb(29, 106, 229)']], outline: '#000', dividers: ['#000'] })
-  assert.deepEqual(look('digit'), { cells: [['#fff', shadeA], ['#fff', 'rgb(147, 147, 147)']], outline: '#000', dividers: ['#000'] })
-  assert.deepEqual(look('both'), { cells: [['rgb(10, 10, 10)', '#eeeeed'], ['rgb(240, 240, 240)', '#727171']], outline: '#000', dividers: ['#000'] })
+  // The blue on the near-black chip is lightened until it reads at 3:1 (the next test); on the pale one it stays SudokuPad's.
+  assert.deepEqual(look('on'), { cells: [['rgb(10, 10, 10)', 'rgb(10, 33, 70)'], ['rgb(240, 240, 240)', 'rgb(29, 106, 229)']], outline: '#000', dividers: ['#000'] })
   assert.deepEqual(look('off'), { cells: [['#fff', '#888'], ['#fff', '#888']], outline: '#aaa', dividers: ['#aaa'] })
 })
 
-test('renderChips gives a group whose palette color is unreadable a grey cell, and in Digit and Both SudokuPad\'s own digit color, as the board keeps it', () => {
-  const look = (style) => runCells(renderChips(chipsOf([{ key: 'q', digits: ['2'] }], style), () => '', { size: 16, style })).map((c) => [c.fill, c.ink])
-  assert.deepEqual(look('cell'), [['#ccc', 'rgb(29, 106, 229)']])
-  assert.deepEqual(look('digit'), [['#fff', 'rgb(29, 106, 229)']])
-  assert.deepEqual(look('both'), [['#ccc', 'rgb(29, 106, 229)']])
+test('renderChips gives a group whose palette color is unreadable a grey cell with SudokuPad\'s own digit color', () => {
+  assert.deepEqual(runCells(renderChips(cellChips([{ key: 'q', digits: ['2'] }]), () => '', { size: 16, style: 'on' })).map((c) => [c.fill, c.ink]), [['#ccc', 'rgb(29, 106, 229)']])
 })
 
 test('renderChips draws a group color at SudokuPad\'s 60% cell opacity, and a white cell whole', () => {
   const groups = [{ key: 'a', digits: ['3'] }]
-  const opacities = (style) => runCells(renderChips(chipsOf(groups, style), colorFor, { size: 16, style })).map((c) => c.opacity)
-  assert.deepEqual(opacities('cell'), ['0.6'])
-  assert.deepEqual(opacities('both'), ['0.6'])
-  assert.deepEqual(opacities('digit'), [undefined])
+  const opacities = (style) => runCells(renderChips(cellChips(groups), colorFor, { size: 16, style })).map((c) => c.opacity)
+  assert.deepEqual(opacities('on'), ['0.6'])
   assert.deepEqual(opacities('off'), [undefined])
-  // A digit in no cell group is a white chip, not a grey tinted one.
-  const uncovered = runCells(renderChips([{ digit: '8', cellKey: undefined, digitProfileKey: undefined }], colorFor, { size: 16 }))
+  // A digit in no group is a white chip, not a grey tinted one.
+  const uncovered = runCells(renderChips([{ digit: '8', cellKey: undefined }], colorFor, { size: 16 }))
   assert.deepEqual(uncovered.map((c) => [c.fill, c.opacity]), [['#fff', undefined]])
 })
 
 test('renderChips draws a tinted chip over a white base, so it looks the same on any button color, and no base under a whole chip', () => {
-  const bases = (style) => count(renderChips(chipsOf([{ key: 'a', digits: ['3'] }], style), colorFor, { size: 16, style }), /data-role="chip-base"/g)
-  assert.equal(bases('cell'), 1)
-  assert.equal(bases('both'), 1)
-  assert.equal(bases('digit'), 0)
+  const bases = (style) => count(renderChips(cellChips([{ key: 'a', digits: ['3'] }]), colorFor, { size: 16, style }), /data-role="chip-base"/g)
+  assert.equal(bases('on'), 1)
   assert.equal(bases('off'), 0)
-  assert.match(renderChips(chipsOf([{ key: 'a', digits: ['3'] }]), colorFor, { size: 16 }), /<rect data-role="chip-base"[^>]*fill="#fff"\/><rect [^>]*fill-opacity="0.6"/)
+  assert.match(renderChips(cellChips([{ key: 'a', digits: ['3'] }]), colorFor, { size: 16 }), /<rect data-role="chip-base"[^>]*fill="#fff"\/><rect [^>]*fill-opacity="0.6"/)
 })
 
 test('renderChips draws every chip digit at 3:1 or more against its chip over white, in every mode, for colors from pale to dark', () => {
   const { contrastRatio } = require('./contrast.js')
   for (const color of ['rgb(238, 119, 0)', 'rgb(255, 255, 0)', 'rgb(10, 10, 10)', 'rgb(240, 240, 240)', 'rgb(120, 200, 120)', 'rgb(200, 60, 60)']) {
-    for (const style of ['cell', 'digit', 'both', 'off']) {
-      const [cell] = runCells(renderChips(chipsOf([{ key: 'a', digits: ['3'] }], style), () => color, { size: 16, style }))
+    for (const style of ['on', 'off']) {
+      const [cell] = runCells(renderChips(cellChips([{ key: 'a', digits: ['3'] }]), () => color, { size: 16, style }))
       const opacity = Number(cell.opacity ?? 1)
       const shown = parseColor(cell.fill).map((c) => opacity * c + (1 - opacity) * 255)
       assert.equal(contrastRatio(parseColor(cell.ink), shown) >= 3, true, `${style} on ${color}: ${cell.ink} on ${shown}`)
@@ -1914,7 +1646,7 @@ test('renderChips draws every chip digit at 3:1 or more against its chip over wh
 })
 
 test('renderChips draws three blank dashed cells for a profile with no groups, in a run as wide as three chips', () => {
-  const svg = renderChips(chipsOf([]), colorFor, { size: 16 })
+  const svg = renderChips(cellChips([]), colorFor, { size: 16 })
   assert.match(svg, /^<svg data-role="chips" width="48" height="16" /)
   assert.equal(count(svg, /<rect data-role="blank-chip"[^>]*fill="#fff"/g), 3)
   assert.equal(count(svg, /<line [^>]*stroke-dasharray=/g), 2)
@@ -1923,39 +1655,37 @@ test('renderChips draws three blank dashed cells for a profile with no groups, i
 })
 
 test('iconHtml centres the three blank cells of a profile with no groups', () => {
-  const svg = /<svg data-role="chips"[\s\S]*?<\/svg>/.exec(iconHtml('cell', chipsOf([]), colorFor))[0]
+  const svg = /<svg data-role="chips"[\s\S]*?<\/svg>/.exec(iconHtml('on', cellChips([]), colorFor))[0]
   assert.match(svg, /width="114" height="38" x="-7" y="31"/)
   assert.equal(count(svg, /data-role="blank-chip"/g), 3)
 })
 
 test('iconHtml draws the run of cells in the mode\'s look with the switch and no state word, and keeps the menu arrow box', () => {
   const groups = [{ key: 'a', digits: ['3'] }, { key: 'b', digits: ['7'] }]
-  for (const mode of ['cell', 'digit', 'both', 'off']) {
-    const html = iconHtml(mode, chipsOf(groups, mode), colorFor)
+  for (const mode of ['on', 'off']) {
+    const html = iconHtml(mode, cellChips(groups), colorFor)
     const run = /<svg data-role="chips"[\s\S]*?<\/svg>/.exec(html)[0]
-    assert.deepEqual(runCells(run), runCells(renderChips(chipsOf(groups, mode), colorFor, { size: 1, style: mode })), mode)
+    assert.deepEqual(runCells(run), runCells(renderChips(cellChips(groups), colorFor, { size: 1, style: mode })), mode)
     assert.match(html, new RegExp(`data-role="switch" data-on="${mode !== 'off'}"`), mode)
-    assert.doesNotMatch(html, />(CELL|DIGIT|BOTH|OFF)</, mode)
+    assert.doesNotMatch(html, />(ON|OFF)</, mode)
     assert.match(html, /aria-label="Color by Digit profiles"/)
     assert.match(html, /data-role="menu"[^>]*aria-haspopup="menu"[^>]*right:[^;"]*;bottom:/)
   }
 })
 
 test('the button is titled and labelled with its mode in words', () => {
-  assert.deepEqual(['cell', 'digit', 'both', 'off'].map(buttonLabel), ['Color by Digit: Cell', 'Color by Digit: Digit', 'Color by Digit: Both', 'Color by Digit: Off'])
+  assert.deepEqual(['on', 'off'].map(buttonLabel), ['Color by Digit: On', 'Color by Digit: Off'])
   let spec
-  installButton({ addControlButton: (x) => { spec = x } }, { refreshControls: () => {} }, 'both', chipsOf(ODD, 'both'), colorFor)
-  assert.equal(spec.title, 'Color by Digit: Both')
+  installButton({ addControlButton: (x) => { spec = x } }, { refreshControls: () => {} }, 'on', cellChips(ODD), colorFor)
+  assert.equal(spec.title, 'Color by Digit: On')
 })
 
-test('renderMenu puts every row\'s chips, a run of cells in the Cell look, in a column of one fixed width, so the names line up', () => {
-  for (const state of [synced, apart]) {
-    const rows = menuRows(renderMenu(state, colorFor, CELL_ON))
-    assert.equal(new Set(rows.map((r) => r.chipWidth)).size, 1)
-    assert.match(rows[0].chipWidth, /width:\d+px/)
-  }
-  const html = renderMenu(profileState, colorFor, CELL_ON)
-  assert.deepEqual(runCells(/<svg data-role="chips"[\s\S]*?<\/svg>/.exec(html)[0]), runCells(renderChips(chipsOf(LOW), colorFor, { size: 16 })))
+test('renderMenu puts every row\'s chips, a run of cells in the On look, in a column of one fixed width, so the names line up', () => {
+  const rows = menuRows(renderMenu(synced, colorFor))
+  assert.equal(new Set(rows.map((r) => r.chipWidth)).size, 1)
+  assert.match(rows[0].chipWidth, /width:\d+px/)
+  const html = renderMenu(profileState, colorFor)
+  assert.deepEqual(runCells(/<svg data-role="chips"[\s\S]*?<\/svg>/.exec(html)[0]), runCells(renderChips(cellChips(LOW), colorFor, { size: 16 })))
 })
 
 const rulesFor = (css, selector) => [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
@@ -1965,10 +1695,10 @@ const declarationsOf = (selector) => rulesFor(STYLE_CSS, selector)
 // One property's value in a selector's rule, so a check reads it alone and a neighbour's change cannot fail it.
 const propertyOf = (selector, property) => new RegExp(`(?:^|;) *${property}: *([^;]+)`).exec(rulesFor(STYLE_CSS, selector))?.[1].trim()
 
-test('renderProfiles draws each row\'s chips as a run of cells in the Cell look', () => {
+test('renderProfiles draws each row\'s chips as a run of cells in the On look', () => {
   const html = renderProfiles(profileState, colorFor, 0)
   const runs = [...html.matchAll(/<svg data-role="chips"[\s\S]*?<\/svg>/g)].map((m) => runCells(m[0]))
-  assert.deepEqual(runs, [runCells(renderChips(chipsOf(LOW), colorFor, { size: 16 })), runCells(renderChips(chipsOf(ODD), colorFor, { size: 16 }))])
+  assert.deepEqual(runs, [runCells(renderChips(cellChips(LOW), colorFor, { size: 16 })), runCells(renderChips(cellChips(ODD), colorFor, { size: 16 }))])
 })
 
 test('under the list, Move up is disabled for the first profile and Move down for the last', () => {
@@ -1987,74 +1717,10 @@ test('the profile list\'s delete and + New profile are plain text buttons, not b
   assert.match(plain, /border: none/)
 })
 
-// shownChips: the digits the button's chips show, per mode (#389). Each chip names the cell group and digit group its digit falls in.
-const digitsOf = (chips) => chips.map((c) => c.digit)
-
-test('shownChips: Cell and Off pick one digit per cell-profile group, Digit one per digit-profile group', () => {
-  for (const mode of ['cell', 'off']) assert.deepEqual(digitsOf(shownChips(mode, LOW, ODD)), ['1', '5', '9'], mode)
-  assert.deepEqual(digitsOf(shownChips('digit', LOW, ODD)), ['5', '4'])
-})
-
-test('shownChips: Both names each chip\'s cell group and digit group, the lowest of the tied sets covering three cell and two digit groups', () => {
-  assert.deepEqual(shownChips('both', LOW, ODD), [
-    { digit: '1', cellKey: '6', digitProfileKey: '1' }, { digit: '5', cellKey: '5', digitProfileKey: '1' }, { digit: '6', cellKey: 'q', digitProfileKey: '2' }])
-})
-
-test('shownChips: Both with a synced profile shows the Cell strip', () => {
-  for (const groups of [LOW, ODD, ENTROPIC, MODULAR, EACH_DIGIT]) {
-    assert.deepEqual(digitsOf(shownChips('both', groups, groups)), digitsOf(shownChips('cell', groups, groups)))
-  }
-})
-
-test('shownChips: Both with a one-group digit profile takes k from the larger profile and still covers every cell group', () => {
-  const one = [{ key: 'z', digits: ['1', '2', '3', '4', '5', '6', '7', '8', '9'] }]
-  assert.deepEqual(digitsOf(shownChips('both', LOW, one)), ['1', '5', '9'])
-  // the one cell group shows 5; with k = 2 the set needs an even digit too, and {2,5} is the lowest to keep the 5
-  assert.deepEqual(digitsOf(shownChips('both', one, ODD)), ['2', '5'])
-})
-
-test('shownChips: Both breaks a tie by the most digits shared with the Cell strip before the lowest digits', () => {
-  // Cell strip is 1 5. Every one-from-each pair scores 4; {1,4} is the lowest, {1,5} shares two digits with the strip.
-  const cells = [{ key: 'a', digits: ['1', '2', '3'] }, { key: 'b', digits: ['4', '5', '6'] }]
-  const digits = [{ key: 'c', digits: ['1', '2', '3'] }, { key: 'd', digits: ['4', '5', '6'] }]
-  assert.deepEqual(digitsOf(shownChips('cell', cells, digits)), ['1', '5'])
-  assert.deepEqual(digitsOf(shownChips('both', cells, digits)), ['1', '5'])
-})
-
-test('shownChips: Both takes the lowest sorted set when the tied sets share equally with the Cell strip', () => {
-  // Cell strip is 1 7. {1,8} and {2,7} both score 4 and share one digit with it; {1,7} scores 3.
-  const cells = [{ key: 'a', digits: ['1', '2', '3', '4'] }, { key: 'b', digits: ['5', '6', '7', '8', '9'] }]
-  const digits = [{ key: 'c', digits: ['1', '7'] }, { key: 'd', digits: ['2', '8'] }]
-  assert.deepEqual(digitsOf(shownChips('cell', cells, digits)), ['1', '7'])
-  assert.deepEqual(digitsOf(shownChips('both', cells, digits)), ['1', '8'])
-})
-
-test('shownChips caps at three chips', () => {
-  assert.deepEqual(digitsOf(shownChips('cell', EACH_DIGIT, EACH_DIGIT)), ['1', '2', '3'])
-  assert.deepEqual(digitsOf(shownChips('both', EACH_DIGIT, ODD)), ['1', '2', '3'])
-})
-
-test('iconHtml with separate profiles shows each mode\'s own digits: Cell and Off the cell profile, Digit the digit profile, Both the most variety', () => {
-  const cells = (mode) => runCells(/<svg data-role="chips"[\s\S]*?<\/svg>/.exec(iconHtml(mode, chipsOf(LOW, mode, ODD), colorFor))[0]).map((c) => c.digit)
-  assert.deepEqual(['cell', 'off', 'digit', 'both'].map(cells), [['1', '5', '9'], ['1', '5', '9'], ['5', '4'], ['1', '5', '6']])
-})
-
-test('iconHtml draws a Both chip for a digit in no cell group white, and centres a run of two chips differently from three', () => {
-  const palette = { 1: 'rgb(200, 0, 0)', 9: 'rgb(0, 0, 200)' }
-  const cells = [{ key: '1', digits: ['1'] }]
-  const run = (mode, g, d) => /<svg data-role="chips"[^>]*>/.exec(iconHtml(mode, chipsOf(g, mode, d), (k) => palette[k]))[0]
-  assert.deepEqual(runCells(/<svg data-role="chips"[\s\S]*?<\/svg>/.exec(iconHtml('both', chipsOf(cells, 'both', [{ key: '1', digits: ['1'] }, { key: '9', digits: ['2'] }]), (k) => palette[k]))[0]).map((c) => c.fill), [palette[1], '#fff'])
-  assert.match(run('digit', LOW, ODD), /x="12"/)
-  assert.match(run('both', LOW, ODD), /x="-7"/)
-})
-
-test('shownChips: Both with unsynced profiles lists its chips in ascending digit order, and may pick 0', () => {
-  const cells = [{ key: 'a', digits: ['7', '8', '9'] }, { key: 'b', digits: ['1', '2', '3'] }]
-  const digits = [{ key: 'c', digits: ['1', '2', '3', '4', '5'] }, { key: 'd', digits: ['6', '7', '8', '9'] }]
-  assert.deepEqual(digitsOf(shownChips('cell', cells, digits)), ['9', '1'])
-  assert.deepEqual(digitsOf(shownChips('both', cells, digits)), ['1', '9'])
-  // A cell group of only 0 is reached: k is 2, and 0 is the one digit of the group a.
-  assert.deepEqual(digitsOf(shownChips('both', [{ key: 'a', digits: ['0'] }, { key: 'b', digits: ['1', '2'] }], ODD)), ['0', '1'])
+test('cellChips shows one digit per group of the profile, its first three, each with its group\'s key', () => {
+  assert.deepEqual(cellChips(LOW), [{ digit: '1', cellKey: '6' }, { digit: '5', cellKey: '5' }, { digit: '9', cellKey: 'q' }])
+  assert.deepEqual(cellChips(ODD).map((c) => c.digit), ['5', '4'])
+  assert.deepEqual(cellChips(EACH_DIGIT).map((c) => c.digit), ['1', '2', '3'])
 })
 
 const completeRoots = () => {
@@ -2094,12 +1760,12 @@ test('a document listener of the mode button whose own code throws turns the but
   }
 })
 
-test('with cell coloring off, the icon and the digit shades are drawn once the puzzle has loaded, and not before', async () => {
+test('with cell coloring off, the icon is drawn once the puzzle has loaded, and not before', async () => {
   const listeners = []
   const cells = []
   const icon = { outerHTML: 'old icon' }
   const appended = []
-  // No `act`: SudokuPad has no cell coloring to wait for, so only the icon and the digit shades wait on the load.
+  // No `act`: SudokuPad has no cell coloring to wait for, so only the icon waits on the load.
   const app = { puzzle: { cells, selectedCells: [], undoStack: [], redoStack: [], replayStack: [], saveProgress: () => {}, addEventListener: (type, fn) => listeners.push({ type, fn }), removeEventListener: (type, fn) => { const i = listeners.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) listeners.splice(i, 1) }, on: () => {} }, deselect: () => {}, select: () => {}, on: () => {}, refreshControls: () => {} }
   const document = pageDocument({
     querySelector: (selector) => (selector === '#control-colorbydigit .icon' ? icon : null),
@@ -2107,7 +1773,7 @@ test('with cell coloring off, the icon and the digit shades are drawn once the p
   })
   const Framework = {
     getApp: () => Promise.resolve(app),
-    getData: (key) => (key === 'ColorByDigit_mode' ? 'digit' : null),
+    getData: (key) => (key === 'ColorByDigit_mode' ? 'off' : null),
     setData () {},
     removeData () {},
     addControlButton () {},
@@ -2120,12 +1786,11 @@ test('with cell coloring off, the icon and the digit shades are drawn once the p
     await new Promise((resolve) => setImmediate(resolve))
     const loaded = listeners.filter(({ type }) => type === 'progressloaded')
     assert.equal(loaded.length, 1, 'one listener waits for the load')
-    assert.equal(appended.some((el) => el.id === 'color-by-digit-digits'), false, 'no digit shades before the load')
     assert.equal(icon.outerHTML, 'old icon', 'the icon is not drawn before the load')
     cells.push({ given: '1', colours: [], propVisible: () => false, propGet: () => [] })
     loaded[0].fn()
     assert.match(icon.outerHTML, /^<div class="icon"/, 'the icon is drawn again')
-    assert.equal(appended.some((el) => el.id === 'color-by-digit-digits'), true, 'the digit shades are added')
+    assert.equal(appended.some((el) => el.id === 'color-by-digit-digits'), false, 'no digit shades')
     assert.equal(listeners.filter(({ type }) => type === 'progressloaded').length, 0, 'the listener is gone once it has run, since SudokuPad ignores { once: true }')
   })
 })
@@ -2178,13 +1843,13 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
 })
 
 const dialogState = () => ({ profiles: [{ name: 'A', groups: [g('a2', ['1'])] }, { name: 'B', groups: [g('b3', ['2'])] }, { name: 'C', groups: [] }], active: 1 })
-const opened = (state = dialogState(), mode = DEFAULT) => openingDraft(state, mode, twoPages())
+const opened = (state = dialogState(), mode = ON) => openingDraft(state, mode, twoPages())
 const run = (draft, ...events) => events.reduce(reduceDraft, draft)
 const shownGroups = (draft) => draft.state.profiles[draft.selected].groups
 
 test('openingDraft selects the active profile, keeps its name, and starts the brush on its lowest group\'s color and page', () => {
-  const draft = opened(dialogState(), BOTH)
-  assert.deepEqual({ selected: draft.selected, keptName: draft.keptName, brush: draft.brush, page: draft.page, mode: draft.mode }, { selected: 1, keptName: 'B', brush: 'b3', page: 1, mode: BOTH })
+  const draft = opened(dialogState(), OFF)
+  assert.deepEqual({ selected: draft.selected, keptName: draft.keptName, brush: draft.brush, page: draft.page, mode: draft.mode }, { selected: 1, keptName: 'B', brush: 'b3', page: 1, mode: OFF })
   assert.deepEqual(draft.state, dialogState())
 })
 
@@ -2229,11 +1894,11 @@ test('reduceDraft rename: the typed name renames the selected profile, and a bla
   assert.equal(run(typed, { type: 'rename', name: '   ' }).state.profiles[1].name, 'B')
 })
 
-test('reduceDraft choose and tick: Cell sets the active profile, Digit the digit profile, and a tick the draft mode, refusing the last untick', () => {
+test('reduceDraft choose and tick: Cell sets the active profile, and the On tick the draft mode', () => {
   assert.equal(run(opened(), { type: 'choose', role: 'cell-profile', value: '2' }).state.active, 2)
-  assert.equal(run(opened(), { type: 'choose', role: 'digit-profile', value: '0' }).state.digitActive, 0)
-  assert.deepEqual(run(opened(), { type: 'tick', box: 'digit', ticked: true }, { type: 'tick', box: 'cell', ticked: false }, { type: 'tick', box: 'on', ticked: false }).mode, modeOf(false, false, true))
-  assert.deepEqual(run(opened(), { type: 'tick', box: 'cell', ticked: false }).mode, DEFAULT)
+  assert.deepEqual(run(opened(), { type: 'tick', ticked: false }).mode, OFF)
+  assert.deepEqual(run(opened(), { type: 'tick', ticked: false }, { type: 'tick', ticked: true }).mode, ON)
+  assert.throws(() => reduceDraft(opened(), { type: 'choose', role: 'digit-profile', value: '0' }), /no pulldown digit-profile/)
   assert.throws(() => reduceDraft(opened(), { type: 'choose', role: 'color-choice', value: '0' }), /no pulldown color-choice/)
 })
 
@@ -2252,15 +1917,14 @@ test('reduceDraft delete: the row goes and the selection stays on the same profi
   assert.equal(reduceDraft(one, { type: 'delete', index: 0 }), one)
 })
 
-test('reduceDraft restore: the draft holds the preloaded profiles and the pulldowns\' starting picks with the first profile selected, the mode off with Cell ticked, and a draft already there is the same draft', () => {
-  const own = { ...dialogState(), digitActive: 1 }
-  const restored = run(opened(own, BOTH), { type: 'restore' })
+test('reduceDraft restore: the draft holds the preloaded profiles and the pulldown\'s starting pick with the first profile selected, the mode off, and a draft already there is the same draft', () => {
+  const restored = run(opened(dialogState(), ON), { type: 'restore' })
   assert.deepEqual(restored.state.profiles.map((p) => p.name), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
   assert.deepEqual(restored.state.profiles.map((p) => p.groups), Object.values(PRELOADS))
-  assert.deepEqual({ selected: restored.selected, active: restored.state.active, digitActive: restored.state.digitActive, mode: restored.mode }, { selected: 0, active: 0, digitActive: undefined, mode: modeOf(false, true, false) })
+  assert.deepEqual({ selected: restored.selected, state: Object.keys(restored.state), active: restored.state.active, mode: restored.mode }, { selected: 0, state: ['profiles', 'active'], active: 0, mode: OFF })
   assert.deepEqual(shownGroups(restored), PRELOADS['Low/5/High'])
   assert.equal(reduceDraft(restored, { type: 'restore' }), restored)
-  assert.deepEqual(reduceDraft({ ...restored, mode: BOTH }, { type: 'restore' }).mode, modeOf(false, true, false), 'a draft of the preloads alone still takes the default mode')
+  assert.deepEqual(reduceDraft({ ...restored, mode: ON }, { type: 'restore' }).mode, OFF, 'a draft of the preloads alone still takes the default mode')
 })
 
 test('reduceDraft move: a dragged row moves, the selection follows its profile, and a drop on its own place is the same draft', () => {
@@ -2273,23 +1937,17 @@ test('reduceDraft move: a dragged row moves, the selection follows its profile, 
 
 test('reduceDraft paste: pasted profiles replace the draft\'s, selecting their active profile, and a draft mode edit stays when no mode was pasted', () => {
   const pasted = { profiles: [{ name: 'X', groups: [g('a5', ['9'])] }, { name: 'Y', groups: [] }], active: 0 }
-  const edited = run(opened(), { type: 'brush', key: 'b9' }, { type: 'tick', box: 'on', ticked: false })
+  const edited = run(opened(), { type: 'brush', key: 'b9' }, { type: 'tick', ticked: false })
   const draft = reduceDraft(edited, { type: 'paste', state: pasted })
-  assert.deepEqual({ state: draft.state, mode: draft.mode, selected: draft.selected, keptName: draft.keptName, brush: draft.brush, page: draft.page }, { state: pasted, mode: modeOf(false, true, false), selected: 0, keptName: 'X', brush: 'a5', page: 0 })
-  assert.deepEqual(reduceDraft(edited, { type: 'paste', state: pasted, mode: BOTH }).mode, BOTH, 'a pasted mode wins')
+  assert.deepEqual({ state: draft.state, mode: draft.mode, selected: draft.selected, keptName: draft.keptName, brush: draft.brush, page: draft.page }, { state: pasted, mode: OFF, selected: 0, keptName: 'X', brush: 'a5', page: 0 })
+  assert.deepEqual(reduceDraft(edited, { type: 'paste', state: pasted, mode: ON }).mode, ON, 'a pasted mode wins')
 })
 
 test('reduceDraft paste: a pasted mode alone changes the mode and leaves the draft\'s unsaved profile edits', () => {
   const edited = run(opened(), { type: 'rename', name: 'Mine' }, { type: 'select', index: 2 })
   assert.notEqual(edited.selected, opened().selected, 'the draft selects a profile other than the active one')
-  const draft = reduceDraft(edited, { type: 'paste', mode: BOTH })
-  assert.deepEqual({ state: draft.state, selected: draft.selected, mode: draft.mode }, { state: edited.state, selected: 2, mode: BOTH })
-})
-
-test('the menu\'s Cell and Digit dots pick from the whole column, not the 16 px dot', () => {
-  const html = renderMenu({ ...profileState, active: 0, digitActive: 1 }, colorFor, CELL_ON)
-  assert.match(html, /data-role="dot-column"[^>]*data-act="pick" data-target="cells" data-index="0" aria-checked="true"/)
-  assert.doesNotMatch(html, /<span data-act="pick"/)
+  const draft = reduceDraft(edited, { type: 'paste', mode: OFF })
+  assert.deepEqual({ state: draft.state, selected: draft.selected, mode: draft.mode }, { state: edited.state, selected: 2, mode: OFF })
 })
 
 test('gridTarget: arrows move by one along a row and by a row down a column, skip an empty slot, and stop at the edges', () => {

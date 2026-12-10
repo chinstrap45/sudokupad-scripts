@@ -133,7 +133,6 @@ export const PROFILE_EDITS = {
     await digitKey(p, a).click()
   },
   'cell profile': pickFromPulldown('cell-profile'),
-  'digit profile': pickFromPulldown('digit-profile'),
   'swatch key': async (p, a, b) => {
     const swatch = await swatchAt(p, a)
     await swatch.focus()
@@ -184,7 +183,7 @@ async function editProfiles (p, edits, save, fromMenu) {
   await closeDialogWith(p, save ? 'Save' : 'Cancel', PROFILE_EDITOR)
 }
 
-// Picks the profile at row `i` (wrapped) for the cells from the menu on the Color by Digit button's arrow; with a separate digit profile the menu has a dot column per target, and the cells' one is picked.
+// Picks the profile at row `i` (wrapped) for the cells from the menu on the Color by Digit button's arrow.
 async function pickProfileFromMenu (p, i) {
   await openPadMenu(p)
   const picks = p.locator(`${PROFILE_MENU} [data-act=pick][data-target=cells]`)

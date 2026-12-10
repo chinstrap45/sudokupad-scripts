@@ -3,7 +3,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, MAX_PROFILES, allFillsOn, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './color-by-digit-fixtures.mjs'
+import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, MAX_PROFILES, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './color-by-digit-fixtures.mjs'
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton, savedState } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
@@ -19,7 +19,8 @@ const SWATCHES = `${EDITOR} .cbd-swatches > *`
 const SWATCH = `${EDITOR} button[data-role=swatch]`
 const DIGIT = (digit) => `${EDITOR} button[data-act=digit][data-digit="${digit}"]`
 const ROWS = `${EDITOR} [data-role=profile-row]`
-const APART = { profiles: PLANTED_PROFILES.profiles, active: 1, digitActive: 0 }
+// Low/5/High active, so a pick of the first row shows.
+const SECOND_ACTIVE = { profiles: PLANTED_PROFILES.profiles, active: 1 }
 
 const browser = useBrowser()
 
@@ -200,7 +201,7 @@ describe('the dialog', { concurrency: false }, () => {
 describe('the mode button and its menu', { concurrency: false }, () => {
   let context, p
   before(async () => {
-    ({ context, p } = await openSession(browser(), script, { saved: { ...savedProfiles(APART), [MODE_STORAGE_KEY]: SAVED_MODE.Both } }))
+    ({ context, p } = await openSession(browser(), script, { saved: { ...savedProfiles(SECOND_ACTIVE), [MODE_STORAGE_KEY]: SAVED_MODE.On } }))
   })
   after(async () => { await context?.close() })
 
@@ -237,21 +238,20 @@ describe('the mode button and its menu', { concurrency: false }, () => {
     await p.locator(MENU).waitFor({ state: 'visible' })
   })
 
-  it('C5: a press in the corner of a Cell or Digit dot\'s column, far from the dot, picks it', async () => {
-    const column = p.locator(`${MENU} [data-act=pick][data-target=digits][data-index="1"]`)
-    assert.equal(await column.count(), 1, await p.locator(MENU).innerHTML())
-    const box = await column.boundingBox()
+  it('C5: a press in the corner of a profile row, far from its name, picks it', async () => {
+    const row = p.locator(`${MENU} [data-act=pick][data-index="0"]`)
+    assert.equal(await row.count(), 1, await p.locator(MENU).innerHTML())
+    const box = await row.boundingBox()
     assert.ok(box.width >= MIN_TARGET_PX && box.height >= MIN_TARGET_PX, `${box.width} by ${box.height}`)
-    const digitProfile = async () => savedState(JSON.parse(await p.evaluate((key) => window.localStorage.getItem(key), PROFILES_STORAGE_KEY))).digitActive
-    assert.equal(await digitProfile(), 0)
+    const cellProfile = async () => savedState(JSON.parse(await p.evaluate((key) => window.localStorage.getItem(key), PROFILES_STORAGE_KEY))).active
+    assert.equal(await cellProfile(), 1)
     await p.mouse.click(box.x + 3, box.y + 3)
-    assert.equal(await settle(digitProfile, 1), 1)
+    assert.equal(await settle(cellProfile, 0), 0)
   })
 })
 
 // The grid draws a cell color at 60% opacity (SudokuPad's own, `CELL_COLOR_OPACITY` in `color-by-digit.user.js`).
 const CELL_OPACITY = 0.6
-const WHITE = [255, 255, 255]
 const channelsOf = (css) => (css.match(/[\d.]+/g) || []).map(Number)
 const rgbChannels = (css) => channelsOf(css).slice(0, 3)
 const onWhite = (channels) => channels.map((c) => CELL_OPACITY * c + (1 - CELL_OPACITY) * 255)
@@ -267,13 +267,7 @@ describe('a fresh install\'s Low/5/High contrast', { concurrency: false }, () =>
     } finally { await context.close() }
   }
 
-  it('Digit: a low digit on white reads at 4.5:1 or more', () => withDigit('digit', '3', async (p) => {
-    const fills = await readUntil(allFillsOn(p, 'entered', '3'), (v) => v.length === 1 && v[0] !== DEFAULT_FILL)
-    const ratio = contrastRatio(rgbChannels(fills[0]), WHITE)
-    assert.equal(ratio >= 4.5, true, `${ratio}`)
-  }))
-
-  it('Cell: SudokuPad\'s blue entered digit on a High cell reads at 3.5:1 or more', () => withDigit('cell', '7', async (p) => {
+  it('On: SudokuPad\'s blue entered digit on a High cell reads at 3.5:1 or more', () => withDigit('on', '7', async (p) => {
     const key = await readUntil(() => p.evaluate(() => Framework.app.puzzle.cells[2].colours?.[0]), (v) => v !== undefined)
     const ratio = contrastRatio(rgbChannels(DEFAULT_FILL), onWhite(rgbChannels(await paletteColorOn(p, key))))
     assert.equal(ratio >= 3.5, true, `key ${key}: ${ratio}`)
@@ -283,7 +277,7 @@ describe('a fresh install\'s Low/5/High contrast', { concurrency: false }, () =>
 describe('the button with Dark Page installed', { concurrency: false }, () => {
   const darkPage = scriptSource('dark-page.user.js')
 
-  for (const mode of ['cell', 'digit', 'both', 'off']) {
+  for (const mode of ['on', 'off']) {
     it(`${mode}: each chip digit reads at 3:1 or more against its chip as drawn over the dark button`, async () => {
       const { context, p } = await openSession(browser(), script, { saved: { [MODE_STORAGE_KEY]: savedModeOf(mode) }, also: [darkPage] })
       try {
@@ -310,7 +304,7 @@ describe('the button with Dark Page installed', { concurrency: false }, () => {
 })
 
 const LONG_NAME = 'Mmmmmmmmmmmmmmmmmmmmmmmm'
-const LONG = { profiles: [{ name: 'Odd/Even', groups: PLANTED_PROFILES.profiles[0].groups }, { name: LONG_NAME, groups: PLANTED_PROFILES.profiles[1].groups }], active: 0, digitActive: 0 }
+const LONG = { profiles: [{ name: 'Odd/Even', groups: PLANTED_PROFILES.profiles[0].groups }, { name: LONG_NAME, groups: PLANTED_PROFILES.profiles[1].groups }], active: 0 }
 const TWENTY_PROFILES = { ...LONG, profiles: Array.from({ length: MAX_PROFILES }, (_, i) => ({ name: `P${i}`, groups: PLANTED_PROFILES.profiles[i % 2].groups })) }
 // The longest name a fresh install shows: the menu's normal width is the one it has with it.
 const SHORT_NAME = 'Low/5/High'
@@ -379,8 +373,8 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
       await p.keyboard.press('Tab')
       presses++
     }
-    // The mode's On, Cell and Digit checkboxes are three of the stops.
-    assert.equal(presses <= 16, true, `${presses} presses`)
+    // Three stops fewer than when the mode had Cell and Digit boxes and a Digit pulldown beside the On box and the Cell pulldown.
+    assert.equal(presses <= 13, true, `${presses} presses`)
   })
 
   it('the Tab stop follows the arrow keys, so a grid is left and re-entered where it was', async () => {

@@ -88,11 +88,11 @@ const textOrCopy = (texts) => fc.oneof({ weight: COPY_WEIGHT, arbitrary: fc.cons
 export const UI_TWEAKS_TEXTS = [null, '{"UiTweaks_hideSelect":true}', '{"UiTweaks_wrapButtons":true,"UiTweaks_hideSelect":false}', '{"UiTweaks_tab":true,"UiTweaks_hideSelect":true,"UiTweaks_wrapButtons":true}', '{"UiTweaks_hideSelect":"yes"}', '{"Other_key":1}', '[]', 'not json', '']
 export const DARK_PAGE_TEXTS = [null, '{"DarkPage_color":"#101030"}', '{"DarkPage_color":"#002010"}', '{"DarkPage_color":"#000000","Other_key":1}', '{"DarkPage_color":"blue"}', '{"Other_key":1}', '[]', 'not json', '']
 // The texts of the other four dialogs (#928), each a Copy press (null), settings its own reader takes (the shapes its Copy writes) and texts it takes none from;
-// `actions.test.mjs` checks each against the script's `pastedSettings`. Color by Digit's `ColorByDigit_mode` and `ColorByDigit_auto` are the mode word and the on/off the ticks replaced (`withUpgradedMode`),
+// `actions.test.mjs` checks each against the script's `pastedSettings`. Color by Digit's `ColorByDigit_mode` and `ColorByDigit_auto` are the mode word and the on/off the ticks replaced (`withUpgradedMode`), and the ticks' own `{ on, cell, digit }` the on/off mode replaced (#1619),
 // a preload mark pasted at its default removes the key (the store's `removeData`), and a limit of null is no limit (`savedLimit`).
 const PROFILES_TEXT = '{"ColorByDigit_profiles":{"profiles":[{"name":"Mine","groups":[{"key":"1","digits":["1","3","5","7","9"]},{"key":"2","digits":["0","2","4","6","8"]}]}],"active":0}}'
 const NOTE_COLORS_TEXT = `{"TextAnywhere_colors":{${Array.from({ length: 9 }, (_, i) => `"${i + 1}":"#${String(i + 1).repeat(2)}33aa"`).join(',')}}}`
-export const COLOR_BY_DIGIT_TEXTS = [null, '{"ColorByDigit_mode":"digit"}', '{"ColorByDigit_mode":"off","ColorByDigit_addedPreloads":true}', '{"ColorByDigit_addedPreloads":false,"ColorByDigit_addedEachDigit":false}', '{"ColorByDigit_auto":true}', PROFILES_TEXT, '{"ColorByDigit_mode":"sideways"}', '{"Other_key":1}', '[]', 'not json', '']
+export const COLOR_BY_DIGIT_TEXTS = [null, '{"ColorByDigit_mode":"digit"}', '{"ColorByDigit_ticks":{"on":true,"cell":true,"digit":true}}', '{"ColorByDigit_mode":"off","ColorByDigit_addedPreloads":true}', '{"ColorByDigit_addedPreloads":false,"ColorByDigit_addedEachDigit":false}', '{"ColorByDigit_auto":true}', PROFILES_TEXT, '{"ColorByDigit_mode":"sideways"}', '{"Other_key":1}', '[]', 'not json', '']
 export const TEXT_ANYWHERE_TEXTS = [null, '{"TextAnywhere_width":3.5,"TextAnywhere_opacity":50}', '{"TextAnywhere_outline":"thin","TextAnywhere_frame":true,"TextAnywhere_font":"fixed"}', '{"TextAnywhere_box":"yellow"}', NOTE_COLORS_TEXT, '{"TextAnywhere_width":500}', '{"TextAnywhere_colors":{"1":"red"}}', '{"Other_key":1}', '[]', 'not json', '']
 export const PEN_TOOL_EXTRAS_TEXTS = [null, '{"PenColor_thickness":9}', '{"PenColor_colors":{"3":"#123456"}}', '{"EdgeMarks_marks":{"x":true,"circle":true}}', '{"PenColor_opacity":7}', '{"PenColor_thickness":"thick"}', '{"Other_key":1}', '[]', 'not json', '']
 export const AUTO_RULES_RESIZER_TEXTS = [null, '{"AutoRulesResizer_maxWidth":640,"AutoRulesResizer_maxHeight":480}', '{"AutoRulesResizer_maxWidth":null}', '{"AutoRulesResizer_maxHeight":300}', '{"AutoRulesResizer_maxWidth":"tall"}', '{"AutoRulesResizer_maxHeight":0}', '{"Other_key":1}', '[]', 'not json', '']
@@ -196,7 +196,6 @@ export const PROFILE_EDIT_WORDS = {
   select: (a) => `select profile ${a}`,
   paint: (a, b) => `paint digit ${DIGITS[a]} with swatch ${b}`,
   'cell profile': (a) => `cell profile ${a}`,
-  'digit profile': (a) => `digit profile ${a}`,
   'swatch key': (a, b) => `press ${SWATCH_KEYS[b]} on swatch ${a}`,
   'digit key': (a, b) => `press ${DIGIT_KEYS[b]} on digit ${DIGITS[a]}`,
   'row key': (a, b) => `press ${ROW_KEYS[b]} on profile row ${a}`,
@@ -214,7 +213,7 @@ function buildKinds () {
   const color = fc.integer({ min: 1, max: 9 })
   const toolKey = fc.constantFrom(...TOOL_KEYS)
   const row = fc.nat(MAX_PROFILES - 1)
-  // One edit of the profiles dialog: `[op, ...numbers]`. `cell profile` and `digit profile` choose a pulldown's option, counted from 0 and wrapped to the options there are; the digit pulldown lists Same as cell, then the profiles, then None.
+  // One edit of the profiles dialog: `[op, ...numbers]`. `cell profile` chooses the Cell pulldown's option, counted from 0 and wrapped to the options there are.
   const profileEdit = fc.oneof(
     fc.constant(['new']),
     fc.tuple(fc.constant('rename'), fc.nat(PROFILE_NAMES.length - 1)),
@@ -223,7 +222,6 @@ function buildKinds () {
     fc.tuple(fc.constant('select'), row),
     fc.tuple(fc.constant('paint'), fc.nat(DIGITS.length - 1), fc.nat(PROFILE_BRUSHES - 1)),
     fc.tuple(fc.constant('cell profile'), row),
-    fc.tuple(fc.constant('digit profile'), fc.nat(MAX_PROFILES + 1)),
     fc.tuple(fc.constant('swatch key'), fc.nat(PROFILE_BRUSHES - 1), fc.nat(SWATCH_KEYS.length - 1)),
     fc.tuple(fc.constant('digit key'), fc.nat(DIGITS.length - 1), fc.nat(DIGIT_KEYS.length - 1)),
     fc.tuple(fc.constant('row key'), row, fc.nat(ROW_KEYS.length - 1)),
@@ -957,7 +955,7 @@ function buildKinds () {
       scripts: [COLOR_BY_DIGIT],
       start: true,
       weight: 2,
-      // A digit, then a corner or centre mark of the same digit in another cell of its row: the mark conflicts, and Color by Digit draws a circle round it while digits are colored.
+      // A digit, then a corner or centre mark of the same digit in another cell of its row: the mark conflicts, and a centre mark alone in its cell is one Color by Digit colors by.
       // A cell alone in its row (the nearly solved puzzle's) takes the mark in another free cell, which conflicts only when they share a column or box.
       arg: (puzzle) => fc.tuple(fc.nat(puzzle.free.length - 1), fc.nat(), digit(puzzle), fc.boolean()).map(([i, n, d, centre]) => {
         const others = puzzle.free.flatMap((_, j) => (j === i ? [] : [j]))

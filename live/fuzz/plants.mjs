@@ -39,7 +39,7 @@ export const PLANTS = [
     id: 'mode-not-saved',
     file: 'color-by-digit.user.js',
     kind: 'rule',
-    bug: 'Color by Digit saves the default mode, off with Cell ticked, whichever mode was picked, so a reload changes the mode',
+    bug: 'Color by Digit saves the default mode, off, whichever mode was picked, so a reload changes the mode',
     find: 'savedData.setData(MODE_KEY, next)',
     replace: 'savedData.setData(MODE_KEY, DEFAULT_MODE)',
     expect: /mode-change-saved|reload-changes-nothing/

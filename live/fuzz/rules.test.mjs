@@ -39,22 +39,18 @@ describe('the rules', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, penDrawn: ['pen-1 pencolor-2'] }), ['the undo stack is empty but a pen stroke is still drawn: pen-1 pencolor-2'])
     })
     it('fails when the undo stack is empty and a cell is still colored', () => {
-      const colored = colorByDigit('Cell', [[''], ['', ['5']]])
+      const colored = colorByDigit('On', [[''], ['', ['5']]])
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, colorByDigit: colored }), ['the undo stack is empty but cell 1 is still colored 5'])
     })
-    it("allows the givens' opening colors in Cell and Both, which are the board Undo rebuilds from", () => {
-      for (const mode of ['Cell', 'Both']) {
-        assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///59', '', ''], colorByDigit: colorByDigit(mode, [['5', ['5', '9'], true], [''], ['']]) }), [], mode)
-      }
+    it("allows the givens' opening colors in On mode, which are the board Undo rebuilds from", () => {
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///59', '', ''], colorByDigit: colorByDigit('On', [['5', ['5', '9'], true], [''], ['']]) }), [])
     })
-    it('fails for a colored given in Off or Digit mode', () => {
-      for (const mode of ['Off', 'Digit']) {
-        assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///5', '', ''], colorByDigit: colorByDigit(mode, [['5', ['5'], true], [''], ['']]) }),
-          ['the undo stack is empty but cell 0 still holds "///5"', 'the undo stack is empty but cell 0 is still colored 5'], mode)
-      }
+    it('fails for a colored given in Off mode', () => {
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///5', '', ''], colorByDigit: colorByDigit('Off', [['5', ['5'], true], [''], ['']]) }),
+        ['the undo stack is empty but cell 0 still holds "///5"', 'the undo stack is empty but cell 0 is still colored 5'])
     })
     it('fails for a colored given that holds anything besides its colors', () => {
-      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///5//12', '', ''], colorByDigit: colorByDigit('Cell', [['5', ['5'], true], [''], ['']]) }),
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///5//12', '', ''], colorByDigit: colorByDigit('On', [['5', ['5'], true], [''], ['']]) }),
         ['the undo stack is empty but cell 0 still holds "///5//12"', 'the undo stack is empty but cell 0 is still colored 5'])
     })
     it('leaves the notes alone, which this rule does not read', () => {
@@ -142,7 +138,7 @@ describe('the rules', () => {
   })
 
   describe('reload-changes-nothing', () => {
-    const board = { cells: ['5///5', '', ''], penState: ['pen-1 pencolor-2'], penDrawn: ['pen-1 pencolor-2'], pageColor: 'rgb(0, 0, 32)', colorByDigit: colorByDigit('Digit', [['5', ['5']], [''], ['']]) }
+    const board = { cells: ['5///5', '', ''], penState: ['pen-1 pencolor-2'], penDrawn: ['pen-1 pencolor-2'], pageColor: 'rgb(0, 0, 32)', colorByDigit: colorByDigit('Off', [['5', ['5']], [''], ['']]) }
     it('holds when the page after a reload is the page before it', () => {
       assert.deepEqual(check('reload-changes-nothing', board, { before: board, action: 'reload' }), [])
     })
@@ -162,7 +158,7 @@ describe('the rules', () => {
     it('fails when a reload changes the pen strokes drawn, the page color or the Color by Digit mode', () => {
       assert.equal(check('reload-changes-nothing', { ...board, penDrawn: [] }, { before: board, action: 'reload' }).length, 1)
       assert.equal(check('reload-changes-nothing', { ...board, pageColor: 'rgb(0, 0, 0)' }, { before: board, action: 'reload' }).length, 1)
-      assert.equal(check('reload-changes-nothing', { ...board, colorByDigit: colorByDigit('Off', [['5', ['5']], [''], ['']]) }, { before: board, action: 'reload' }).length, 1)
+      assert.ok(check('reload-changes-nothing', { ...board, colorByDigit: colorByDigit('On', [['5', ['5']], [''], ['']]) }, { before: board, action: 'reload' }).includes('colorMode was "Off" and is now "On"'))
     })
     const settings = { penTool: { selected: '5', lineMode: 'centeronly' }, penColors: ['#111', '#222'], noteLooks: { color: '4', background: 'true' }, noteColors: ['#333', '#444'] }
     const set = { ...board, ...settings }
@@ -183,42 +179,36 @@ describe('the rules', () => {
       assert.deepEqual(check('reload-changes-nothing', { ...two, penState: [...two.penState].reverse(), penDrawn: [...two.penDrawn].reverse() }, { before: two, action: 'reload' }), [])
     })
     // SudokuPad serializes a pen entry, color included, after its cell's fifth slash.
-    const penned = (color, mode = 'Digit') => ({ ...board, cells: ['5///5', `/////2${color}`, ''], penState: [`pen-2 pencolor-${color}`], penDrawn: [`pen-2 pencolor-${color}`], colorByDigit: colorByDigit(mode, [['5', ['5']], [''], ['']]) })
+    const penned = (color, mode = 'Off') => ({ ...board, cells: ['5///5', `/////2${color}`, ''], penState: [`pen-2 pencolor-${color}`], penDrawn: [`pen-2 pencolor-${color}`], colorByDigit: colorByDigit(mode, [['5', ['5']], [''], ['']]) })
     it('fails when a reload gives a stroke another color (#1557)', () => {
       for (const color of [1, 3]) assert.equal(check('reload-changes-nothing', penned(color), { before: penned(2), action: 'reload' }).length, 3, `color ${color}`)
     })
     it('fails when a reload changes a digit', () => {
-      assert.equal(check('reload-changes-nothing', { ...board, colorByDigit: colorByDigit('Digit', [['6', ['5']], [''], ['']]) }, { before: board, action: 'reload' }).length, 1)
+      assert.equal(check('reload-changes-nothing', { ...board, colorByDigit: colorByDigit('Off', [['6', ['5']], [''], ['']]) }, { before: board, action: 'reload' }).length, 1)
     })
-    it('fails when a reload changes the cell colors in Digit mode, which colors no cell', () => {
-      assert.equal(check('reload-changes-nothing', { ...board, colorByDigit: colorByDigit('Digit', [['5', []], [''], ['']]) }, { before: board, action: 'reload' }).length, 1)
+    it('fails when a reload changes the cell colors in Off mode, which colors no cell', () => {
+      assert.equal(check('reload-changes-nothing', { ...board, colorByDigit: colorByDigit('Off', [['5', []], [''], ['']]) }, { before: board, action: 'reload' }).length, 1)
     })
-    it('holds when a reload colors the cells in Cell or Both mode, which Color by Digit does every time the page opens', () => {
-      for (const mode of ['Cell', 'Both']) {
-        const bare = { cells: ['', '', ''], colorByDigit: colorByDigit(mode, [['5'], [''], ['']]) }
-        const colored = { cells: ['5///5', '', ''], colorByDigit: colorByDigit(mode, [['5', ['5']], [''], ['']]) }
-        assert.deepEqual(check('reload-changes-nothing', colored, { before: bare, action: 'reload' }), [], mode)
-      }
+    it('holds when a reload colors the cells in On mode, which Color by Digit does every time the page opens', () => {
+      const bare = { cells: ['', '', ''], colorByDigit: colorByDigit('On', [['5'], [''], ['']]) }
+      const colored = { cells: ['5///5', '', ''], colorByDigit: colorByDigit('On', [['5', ['5']], [''], ['']]) }
+      assert.deepEqual(check('reload-changes-nothing', colored, { before: bare, action: 'reload' }), [])
     })
-    // An Undo that bares the givens shows Off (or Digit) on that page only and keeps the saved mode, which the reload opens with (#1496, #1600).
+    // An Undo that bares the givens shows Off on that page only and keeps the saved mode, which the reload opens with (#1496, #1600).
     const bareGiven = (mode, savedMode, colours = []) => ({ cells: ['', '', ''], colorByDigit: { ...colorByDigit(mode, [['', colours, true], [''], ['']]), savedMode } })
     const reopened = (mode) => ({ cells: ['///5', '', ''], colorByDigit: { ...colorByDigit(mode, [['', ['5'], true], [''], ['']]), savedMode: mode } })
     it('holds when a reload goes back to the saved mode after an Undo took the colors off the givens', () => {
-      for (const [shown, saved] of [['Off', 'Cell'], ['Digit', 'Both']]) {
-        assert.deepEqual(check('reload-changes-nothing', reopened(saved), { before: bareGiven(shown, saved), action: 'reload' }), [], shown)
-      }
+      assert.deepEqual(check('reload-changes-nothing', reopened('On'), { before: bareGiven('Off', 'On'), action: 'reload' }), [])
     })
     it('reports a reload that does not go back to the saved mode after that Undo', () => {
-      assert.equal(check('reload-changes-nothing', bareGiven('Off', 'Cell'), { before: bareGiven('Off', 'Cell'), action: 'reload' })[0], 'colorMode was "Cell" and is now "Off"')
+      assert.equal(check('reload-changes-nothing', bareGiven('Off', 'On'), { before: bareGiven('Off', 'On'), action: 'reload' })[0], 'colorMode was "On" and is now "Off"')
     })
     it('reports a mode change that no Undo of the givens\' coloring explains', () => {
       /** @type {[any, string][]} */
       const unexplained = [
-        [bareGiven('Off', 'Off'), 'Cell'],
-        [bareGiven('Digit', 'Cell'), 'Cell'],
-        [bareGiven('Off', 'Both'), 'Both'],
-        [bareGiven('Off', 'Cell', ['5']), 'Cell'],
-        [{ cells: ['', '', ''], colorByDigit: { ...colorByDigit('Off', [[''], [''], ['']]), savedMode: 'Cell' } }, 'Cell']
+        [bareGiven('Off', 'Off'), 'On'],
+        [bareGiven('Off', 'On', ['5']), 'On'],
+        [{ cells: ['', '', ''], colorByDigit: { ...colorByDigit('Off', [[''], [''], ['']]), savedMode: 'On' } }, 'On']
       ]
       for (const [before, after] of unexplained) {
         const found = check('reload-changes-nothing', reopened(after), { before, action: 'reload' })
@@ -234,8 +224,8 @@ describe('the rules', () => {
   })
 
   describe('undo-redo-restores', () => {
-    const board = { undoDepth: 2, cells: ['5///5', '', ''], penState: ['pen-1 pencolor-2'], penDrawn: ['pen-1 pencolor-2'], colorByDigit: colorByDigit('Cell', [['5', ['5']], [''], ['']]) }
-    const undone = { undoDepth: 1, cells: ['', '', ''], penState: [], penDrawn: [], colorByDigit: colorByDigit('Cell', [[''], [''], ['']]) }
+    const board = { undoDepth: 2, cells: ['5///5', '', ''], penState: ['pen-1 pencolor-2'], penDrawn: ['pen-1 pencolor-2'], colorByDigit: colorByDigit('On', [['5', ['5']], [''], ['']]) }
+    const undone = { undoDepth: 1, cells: ['', '', ''], penState: [], penDrawn: [], colorByDigit: colorByDigit('On', [[''], [''], ['']]) }
     const undoThenRedo = (now, earlierPage = board) => check('undo-redo-restores', now, { before: undone, action: 'redo', earlier: { action: 'undo', page: earlierPage } })
     it('holds when a redo right after an undo gives back the page from before the undo', () => {
       assert.deepEqual(undoThenRedo(board), [])
@@ -298,53 +288,51 @@ describe('the rules', () => {
     const shown = (mode, savedMode) => ({ colorByDigit: { ...colorByDigit(mode, [['']]), savedMode } })
     it('reports a mode the player changed that is not the saved one (#1600)', () => {
       for (const action of ['color mode', 'profile switch', 'pen line']) {
-        assert.deepEqual(check('mode-change-saved', shown('Off', 'Cell'), { before: shown('Cell', 'Cell'), action }), ['the mode went from Cell to Off, but Cell is saved'], action)
+        assert.deepEqual(check('mode-change-saved', shown('Off', 'On'), { before: shown('On', 'On'), action }), ['the mode went from On to Off, but On is saved'], action)
       }
     })
     it('holds when the change is saved, and when the mode did not change', () => {
-      assert.deepEqual(check('mode-change-saved', shown('Off', 'Off'), { before: shown('Cell', 'Cell'), action: 'color mode' }), [])
-      assert.deepEqual(check('mode-change-saved', shown('Off', 'Cell'), { before: shown('Off', 'Cell'), action: 'pen line' }), [])
+      assert.deepEqual(check('mode-change-saved', shown('Off', 'Off'), { before: shown('On', 'On'), action: 'color mode' }), [])
+      assert.deepEqual(check('mode-change-saved', shown('Off', 'On'), { before: shown('Off', 'On'), action: 'pen line' }), [])
     })
     it('leaves an Undo, which may move the button alone (#1496), and a reload, which reload-changes-nothing reads', () => {
       for (const action of ['undo', 'undo all', 'redo', 'pen drag, undo', 'note drag, undo', 'restart', 'reload']) {
-        assert.deepEqual(check('mode-change-saved', shown('Off', 'Cell'), { before: shown('Cell', 'Cell'), action }), [], action)
+        assert.deepEqual(check('mode-change-saved', shown('Off', 'On'), { before: shown('On', 'On'), action }), [], action)
       }
     })
   })
 
   describe('digit-cells-colored', () => {
-    it('holds when a digit just entered has its group color, in Cell and in Both mode', () => {
-      for (const mode of ['Cell', 'Both']) {
-        assert.deepEqual(check('digit-cells-colored', { colorByDigit: colorByDigit(mode, [['5', ['5']], ['']]) }, { before: { colorByDigit: colorByDigit(mode, [[''], ['']]) } }), [], mode)
-      }
+    it('holds when a digit just entered has its group color, in On mode', () => {
+      assert.deepEqual(check('digit-cells-colored', { colorByDigit: colorByDigit('On', [['5', ['5']], ['']]) }, { before: { colorByDigit: colorByDigit('On', [[''], ['']]) } }), [])
     })
     it('fails when a digit just entered has no color, naming the cell and the color it should have', () => {
       assert.deepEqual(
-        check('digit-cells-colored', { colorByDigit: colorByDigit('Cell', [['7', ['5']], ['']]) }, { before: { colorByDigit: colorByDigit('Cell', [[''], ['']]) } }),
-        ['cell 0 holds 7 in Cell mode and has colors 5, not its group\'s 9'])
+        check('digit-cells-colored', { colorByDigit: colorByDigit('On', [['7', ['5']], ['']]) }, { before: { colorByDigit: colorByDigit('On', [[''], ['']]) } }),
+        ['cell 0 holds 7 in On mode and has colors 5, not its group\'s 9'])
     })
     it('fails for a digit with no color at all', () => {
-      assert.equal(check('digit-cells-colored', { colorByDigit: colorByDigit('Both', [['6', []]]) }, { before: { colorByDigit: colorByDigit('Both', [['']]) } }).length, 1)
+      assert.equal(check('digit-cells-colored', { colorByDigit: colorByDigit('On', [['6', []]]) }, { before: { colorByDigit: colorByDigit('On', [['']]) } }).length, 1)
     })
-    it('holds in Digit and Off modes, which color no cell', () => {
-      for (const mode of ['Digit', 'Off']) assert.deepEqual(check('digit-cells-colored', { colorByDigit: colorByDigit(mode, [['7', []]]) }, { before: { colorByDigit: colorByDigit(mode, [['']]) } }), [], mode)
+    it('holds in Off mode, which colors no cell', () => {
+      assert.deepEqual(check('digit-cells-colored', { colorByDigit: colorByDigit('Off', [['7', []]]) }, { before: { colorByDigit: colorByDigit('Off', [['']]) } }), [])
     })
     it('holds for a cell whose digit did not change, so a color taken off by hand stays off', () => {
-      const same = colorByDigit('Cell', [['7', []]])
+      const same = colorByDigit('On', [['7', []]])
       assert.deepEqual(check('digit-cells-colored', { colorByDigit: same }, { before: { colorByDigit: same } }), [])
     })
     it('checks every cell when the mode just changed', () => {
-      assert.equal(check('digit-cells-colored', { colorByDigit: colorByDigit('Cell', [['7', []]]) }, { before: { colorByDigit: colorByDigit('Off', [['7', []]]) } }).length, 1)
+      assert.equal(check('digit-cells-colored', { colorByDigit: colorByDigit('On', [['7', []]]) }, { before: { colorByDigit: colorByDigit('Off', [['7', []]]) } }).length, 1)
     })
     it('checks every cell when the groups just changed, as a profile switch or a saved dialog does (#814)', () => {
       const cells = [['7', ['9']]]
-      const now = colorByDigit('Cell', cells)
+      const now = colorByDigit('On', cells)
       const switched = { ...now, groups: [{ key: '5', digits: ['7'] }] }
       assert.equal(check('digit-cells-colored', { colorByDigit: switched }, { before: { colorByDigit: now } }).length, 1)
       assert.deepEqual(check('digit-cells-colored', { colorByDigit: now }, { before: { colorByDigit: now } }), [])
     })
     it('leaves a color taken off by hand alone when an undo or redo changed the groups, since the board it brings back is the player\'s (#1143)', () => {
-      const now = colorByDigit('Cell', [['7', []]])
+      const now = colorByDigit('On', [['7', []]])
       const switchedBack = { ...now, groups: [{ key: '5', digits: ['7'] }] }
       for (const action of ['undo', 'undo all', 'redo', 'pen drag, undo', 'note drag, undo']) {
         assert.deepEqual(check('digit-cells-colored', { colorByDigit: switchedBack }, { before: { colorByDigit: now }, action }), [], action)
@@ -354,10 +342,10 @@ describe('the rules', () => {
       assert.deepEqual(UNDOING_KINDS.filter((kind) => !KINDS.some((k) => k.kind === kind)), [])
     })
     it('still checks the digits an undo changed', () => {
-      assert.equal(check('digit-cells-colored', { colorByDigit: colorByDigit('Cell', [['7', []]]) }, { before: { colorByDigit: colorByDigit('Cell', [['']]) }, action: 'undo' }).length, 1)
+      assert.equal(check('digit-cells-colored', { colorByDigit: colorByDigit('On', [['7', []]]) }, { before: { colorByDigit: colorByDigit('On', [['']]) }, action: 'undo' }).length, 1)
     })
     it('leaves a given and a digit no group holds alone', () => {
-      assert.deepEqual(check('digit-cells-colored', { colorByDigit: colorByDigit('Cell', [['7', [], true], ['1', []]]) }, { before: { colorByDigit: colorByDigit('Cell', [[''], ['']]) } }), [])
+      assert.deepEqual(check('digit-cells-colored', { colorByDigit: colorByDigit('On', [['7', [], true], ['1', []]]) }, { before: { colorByDigit: colorByDigit('On', [[''], ['']]) } }), [])
     })
   })
 

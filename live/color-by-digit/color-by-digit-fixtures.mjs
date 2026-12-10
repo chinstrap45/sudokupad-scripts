@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { reloadWith, openWith } from '../session.mjs'
 import { CLASSIC_GRID } from '../puzzles.mjs'
-import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_CELL_MODE, COLOR_BY_DIGIT_DIALOG, COLOR_BY_DIGIT_MODE_KEY, COLOR_BY_DIGIT_MODE_STORAGE_KEY, group, labelOn, modeLabel, ODD_EVEN } from '../scripts.mjs'
+import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_ON, COLOR_BY_DIGIT_DIALOG, COLOR_BY_DIGIT_MODE_KEY, COLOR_BY_DIGIT_MODE_STORAGE_KEY, group, labelOn, modeLabel, ODD_EVEN } from '../scripts.mjs'
 import { POLL_MS, settle } from '../settle.mjs'
 import { middleOf } from '../input.mjs'
 import { closeDialogWith, savedState } from '../settings.mjs'
@@ -39,19 +39,21 @@ const ADDED_EACH_DIGIT_STORAGE_KEY = storedAt('ColorByDigit_addedEachDigit')
 // Saved profiles with the one-time adds (Entropic and Modular, then Each digit) already done, so a test sees exactly the profiles it planted.
 /** @type {(state: unknown) => Record<string, unknown>} */
 export const savedProfiles = (state) => ({ [PROFILES_STORAGE_KEY]: state, [ADDED_PRELOADS_STORAGE_KEY]: true, [ADDED_EACH_DIGIT_STORAGE_KEY]: true })
-// The mode: coloring on or off, and the Cell and Digit ticks.
+// The mode: coloring on or off.
 export const MODE_KEY = COLOR_BY_DIGIT_MODE_KEY
 export const MODE_STORAGE_KEY = COLOR_BY_DIGIT_MODE_STORAGE_KEY
-// The mode as the script saves it, by the word the button shows for it; Off with Cell ticked, as a fresh install turned off has it.
-export const SAVED_MODE = {
-  Cell: COLOR_BY_DIGIT_CELL_MODE,
+// The mode as the script saves it, by the word the button shows for it.
+export const SAVED_MODE = { On: COLOR_BY_DIGIT_ON, Off: { on: false } }
+// The same by the mode's lower-case name, as the suites that loop over the modes name them.
+/** @type {(name: string) => { on: boolean }} */
+export const savedModeOf = (name) => SAVED_MODE[name[0].toUpperCase() + name.slice(1)]
+// The ticks saved while the script also colored digits (#1619), by the word the button showed: Cell and Both read as on, Digit and Off as off.
+export const OLD_TICKS = {
+  Cell: { on: true, cell: true, digit: false },
   Digit: { on: true, cell: false, digit: true },
   Both: { on: true, cell: true, digit: true },
   Off: { on: false, cell: true, digit: false }
 }
-// The same by the mode's lower-case name, as the suites that loop over the modes name them.
-/** @type {(name: string) => { on: boolean, cell: boolean, digit: boolean }} */
-export const savedModeOf = (name) => SAVED_MODE[name[0].toUpperCase() + name.slice(1)]
 // The mode word saved before the ticks, and auto mode's on/off from before that: read for the starting mode when no mode is saved.
 export const MODE_WORD_KEY = 'ColorByDigit_mode'
 export const MODE_WORD_STORAGE_KEY = storedAt(MODE_WORD_KEY)
@@ -175,38 +177,17 @@ export async function pressTo (p, want) {
   assert.equal(await settle(() => labelOn(p), want), want)
 }
 
-// The settings dialog's mode checkboxes: On, Cell and Digit.
+// The settings dialog's one mode checkbox, On.
 /** @type {(box: string) => string} */
 export const modeTick = (box) => `${EDITOR} input[data-role="mode-tick"][data-box="${box}"]`
 /** @type {(p: Page) => Promise<Record<string, boolean>>} */
 export const modeTicksOn = (p) => p.$$eval(`${EDITOR} input[data-role="mode-tick"]`, (es) => Object.fromEntries(es.map((/** @type {HTMLInputElement} */ e) => [e.dataset.box, e.checked])))
 
-// Ticks the open dialog's checkboxes as SAVED_MODE's `word` has them. Ticks go on before any comes off, since the last ticked box refuses to untick.
+// Ticks the open dialog's On box as SAVED_MODE's `word` has it.
 /** @param {Page} p @param {string} word */
-export async function tickMode (p, word) {
-  const want = SAVED_MODE[word]
-  for (const box of ['cell', 'digit', 'on'].sort((a, b) => Number(want[b]) - Number(want[a]))) await p.locator(modeTick(box)).setChecked(want[box])
-}
+export const tickMode = (p, word) => p.locator(modeTick('on')).setChecked(SAVED_MODE[word].on)
 
-// The profile menu's Cell and Digit checkboxes, each read from its aria-checked and its box, which must agree.
-/** @type {(box: string) => string} */
-export const menuTick = (box) => `${MENU} [data-act="tick"][data-box="${box}"]`
-/** @type {(p: Page) => Promise<Record<string, boolean>>} */
-export const menuTicksOn = (p) => p.$$eval(`${MENU} [data-act="tick"]`, (es) => Object.fromEntries(es.map((/** @type {HTMLElement} */ e) => {
-  const ticked = e.getAttribute('aria-checked') === 'true'
-  if (ticked !== /** @type {HTMLInputElement} */ (e.querySelector('input[type=checkbox]')).checked) throw new Error(`${e.dataset.box}: aria-checked and the box disagree`)
-  return [e.dataset.box, ticked]
-})))
-
-// A click on the open menu's `box` checkbox; the menu stays open, ticked as `want` (`{ cell, digit }`) after it.
-/** @param {Page} p @param {string} box @param {Record<string, boolean>} want */
-export async function tickMenuOn (p, box, want) {
-  await p.click(menuTick(box))
-  assert.deepEqual(await settle(() => menuTicksOn(p), want), want)
-  assert.equal(await p.locator(MENU).isVisible(), true, 'the menu stays open after a tick')
-}
-
-// Sets the mode to the one the button shows as `word` through the dialog's checkboxes and Save, the way a press cannot reach every mode.
+// Sets the mode to the one the button shows as `word` through the dialog's On box and Save.
 /** @param {Page} p @param {string} word */
 export async function modeTo (p, word) {
   await openEditorOn(p)
@@ -244,8 +225,6 @@ export async function paintByHandOn (p) {
 // SudokuPad's own color for an entered digit or a mark, read off the page with no script installed.
 export const DEFAULT_FILL = 'rgb(29, 106, 229)'
 
-const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
-
 /** @type {(p: Page, key: string | number) => Promise<string>} */
 export const paletteColorOn = (p, key) => p.evaluate((key) => {
   const probe = document.createElement('span')
@@ -255,19 +234,6 @@ export const paletteColorOn = (p, key) => p.evaluate((key) => {
   probe.remove()
   return color
 }, key)
-// The shade a digit of a group on a color shows (`shadeOf`), on palette key `key` (`shadeOn`), and in Both on a cell of palette key
-// `cellKey` (`shadeInCell`). The shade's math is the unit tests'; the caller passes the script's own exports, since these fixtures
-// import nothing from the script (ADR 0001).
-/** @param {{ darkenColor: (rgb: any) => string, parseColor: (color: string) => any, shadeOnCell?: (shade: string, under: any) => string }} script */
-export function shadeReaders ({ darkenColor, parseColor, shadeOnCell }) {
-  const shadeOf = (color) => rgbOf(darkenColor(parseColor(color)))
-  return {
-    shadeOf,
-    shadeOn: async (p, key) => shadeOf(await paletteColorOn(p, key)),
-    shadeInCell: async (p, key, cellKey) => rgbOf(shadeOnCell(darkenColor(parseColor(await paletteColorOn(p, key))), parseColor(await paletteColorOn(p, cellKey))))
-  }
-}
-
 // `conflict` picks marks in SudokuPad's conflict state; entered digits never get one.
 /** @type {(p: Page, property: string, place: string, digit: string, conflict?: boolean) => Promise<string[]>} */
 export const styleOn = (p, property, place, digit, conflict = false) => p.evaluate(([property, place, digit, conflict]) => {
@@ -376,9 +342,9 @@ export async function typeProfileName (p, text) {
   else await p.locator(PROFILE_NAME_FIELD).pressSequentially(text)
 }
 
-// Saves the Odd/Even profile in Cell mode before the page loads, so odd digits take one color and even digits another.
+// Saves the Odd/Even profile with coloring on before the page loads, so odd digits take one color and even digits another.
 /** @type {(p: Page) => Promise<unknown>} */
 export const plantOddEvenCells = (p) => {
-  const entries = Object.entries({ ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.Cell }).map(([k, v]) => [k, JSON.stringify(v)])
+  const entries = Object.entries({ ...savedProfiles(PLANTED_PROFILES), [MODE_STORAGE_KEY]: SAVED_MODE.On }).map(([k, v]) => [k, JSON.stringify(v)])
   return p.addInitScript((list) => list.forEach(([k, v]) => window.localStorage.setItem(k, v)), entries)
 }
