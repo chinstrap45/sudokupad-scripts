@@ -297,7 +297,7 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
 - **The rules** (`rules.mjs`, #594) say what "working" means for each script, as pure functions over a snapshot of the page (`page-state.mjs` reads it) checked after
   every action, and once more after the last. They are: after undoing back to the start (an empty undo stack, which a new action `undo back to the start`
   reaches) SudokuPad's state holds nothing but the colors Color by Digit gave an unplayed puzzle's givens; Pen Tool Extras: every pen entry in the state is drawn and nothing else is; Text Anywhere: the saved notes are the
-  drawn ones, and a reload keeps them; Color by Digit: in Cell or Both mode a cell whose digit just changed (every cell when the mode just changed, except after an Undo or Redo, which brings back the board as the player left it, #1143) has its
+  drawn ones, and a reload keeps them; Color by Digit: in On mode a cell whose digit just changed (every cell when the mode just changed, except after an Undo or Redo, which brings back the board as the player left it, #1143) has its
   group's color, and (`mode-change-saved`, #1600) a mode changed by anything but an Undo, a Restart or a reload is the mode saved; Dark Page: the page color stays dark; Auto Rules Resizer: the rules fit their pane, unless the text is already at 70% of SudokuPad's font; UI
   Tweaks: Tab never turns the number pad to letters; Text Anywhere (`note-box-color`, #713): every note with a box is filled with the box color the script has saved (`boxFill` of the stored value and the note's own color, resolved by the page). Each fuzz page therefore has the letter tool on, and a puzzle with rules text shows it (the long text on most puzzles). A broken rule fails the run like a
   crash signal, named `rule broken after "<step>": <rule>: <what>`. The resizer and Tab rules are read from the scripts, not from the ticket's wording: the resizer
@@ -308,14 +308,14 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
     Read only when the undo took steps off the stack and the redo put the same number back. Leaves out an undo on an empty stack, which does nothing and leaves
     the redo stack for the next redo; an undo that also drops SudokuPad's selection entry, which a redo does not bring back; the rules pane (layout); the order
     strokes sit in on the page; and a redo after anything but an undo (`undo back to the start` included).
-  - `reload-changes-nothing`: a reload keeps the pen strokes (state and drawn, as a set), the page color, the pen colors and Text Anywhere's note colors (as the page computes them), Color by Digit's mode, groups and digits, the selected pen and line mode (while the pen tool is current, which a reload rarely leaves it) and Text Anywhere's note color and Background button (while its tool is current with no note selected or open; #935), and, in Digit
-    and Off mode, the cells and their colors. Where the button reads Off or Digit over a bare given while Cell or Both is saved, the saved mode is what the reload must show:
-    an Undo that takes the colors off the givens moves the button on that page only (#1496, #1600). Leaves out, in Cell and Both mode, every cell's colors and the serialized cells, which hold them with the pencil marks:
+  - `reload-changes-nothing`: a reload keeps the pen strokes (state and drawn, as a set), the page color, the pen colors and Text Anywhere's note colors (as the page computes them), Color by Digit's mode, groups and digits, the selected pen and line mode (while the pen tool is current, which a reload rarely leaves it) and Text Anywhere's note color and Background button (while its tool is current with no note selected or open; #935), and, in Off
+    mode, the cells and their colors. Where the button reads Off over a bare given while On is saved, the saved mode is what the reload must show:
+    an Undo that takes the colors off the givens moves the button on that page only (#1496, #1600). Leaves out, in On mode, every cell's colors and the serialized cells, which hold them with the pencil marks:
     Color by Digit colors the entered cells every time the page opens, so a coloring undone before the reload returns by design, and the colors and the marks
     sit in one serialized string that the rule does not parse. Also leaves out the notes' position and look (`notes-survive-reload` counts their text), the cells selected (SudokuPad saves no progress for a selection, #943), the undo
     stack depth and the letter pad, which a reload does not promise to keep, and the rules pane. The fuzz's reload saves SudokuPad's settings first (#1557): SudokuPad saves them late, and a page
     that loads with the pen tool off replays every stroke in color 1 (`docs/research/pen-reload-color.md`).
-  - `undo-to-start` also checks that no pen stroke is drawn and no cell is colored, but for a given colored in Cell or Both, which is Color by Digit's
+  - `undo-to-start` also checks that no pen stroke is drawn and no cell is colored, but for a given colored in On mode, which is Color by Digit's
     coloring of an unplayed puzzle (#1496). Text Anywhere's notes ride no undo step, so they stay.
 - **A failure** is shrunk (for 10 minutes at most) and printed with the seed, the shortest list that still fails as numbered steps, the one command that
   replays it (`npm run test:fuzz -- --seed <n> --path <path>`, which runs that one list and does not shrink) and the newest records of the shared error log
@@ -461,7 +461,7 @@ trip from the browser to the script, and a change in it is a change in kind only
 | `pen-line-full-board` | the same drag on attack 78's board: 200 notes and a line along every row and column | the line is in the cells |
 | `undo-full-board` | a click on Undo on that board | the line is gone |
 | `note-move-200-notes` | a drag of one note by a cell, among the 200 | the note is drawn somewhere else |
-| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Color by Digit's Cell mode, saved before the page loads) |
+| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Color by Digit's On mode, saved before the page loads) |
 
 Attack 78's board and its drags are `live/crowded-board.mjs`'s, which that attack uses too, so the two measure one board. The
 drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. It leaves out the

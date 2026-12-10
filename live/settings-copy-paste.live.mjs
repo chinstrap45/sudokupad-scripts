@@ -103,9 +103,9 @@ const FAILED_PASTES = [
   },
   {
     file: 'color-by-digit.user.js',
-    pasted: { ColorByDigit_profiles: settingsScript('color-by-digit.user.js').saved, ColorByDigit_ticks: { on: true, cell: false, digit: true } },
+    pasted: { ColorByDigit_profiles: settingsScript('color-by-digit.user.js').saved, ColorByDigit_ticks: { on: true } },
     failing: 'ColorByDigit_ticks',
-    shows: ['input[data-role="mode-tick"][data-box="digit"]']
+    shows: ['input[data-role="mode-tick"][data-box="on"]']
   },
   {
     file: 'text-anywhere.user.js',
@@ -160,8 +160,10 @@ describe('color-by-digit.user.js: a Paste replaces only the pasted settings in t
     const active = await p.locator(CELL_PROFILE).inputValue()
     const chosen = await p.locator(`${CELL_PROFILE} option`).evaluateAll((options, current) => options.find((o) => o.value !== current).value, active)
     await p.selectOption(CELL_PROFILE, chosen)
+    // Old Both ticks, which the paste reads as On (#1619).
+    assert.equal(await tick('on').isChecked(), false)
     assert.equal(await paste(p, JSON.stringify({ ColorByDigit_ticks: { on: true, cell: true, digit: true } })), 'Pasted 1 setting.')
-    assert.equal(await tick('digit').isChecked(), true, 'the pasted mode is in the draft')
+    assert.equal(await tick('on').isChecked(), true, 'the pasted mode is in the draft')
     assert.equal(await p.locator(CELL_PROFILE).inputValue(), chosen, 'the unsaved profile choice is still in the draft')
     await closeDialogWith(p, 'Cancel', editor)
   })

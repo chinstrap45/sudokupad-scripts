@@ -1,11 +1,11 @@
 /* global Framework */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUTTON, coloredCountOn, labelOn, menuTick, MENU, MODE_STORAGE_KEY, openMenuOn, openSession, PLANTED_OFF, SAVED_MODE, tickMenuOn } from './color-by-digit-fixtures.mjs'
+import { BUTTON, coloredCountOn, MENU, MODE_STORAGE_KEY, openMenuOn, openSession, PLANTED_OFF, SAVED_MODE } from './color-by-digit-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { missingBefore, scriptSource, useBrowser } from '../session.mjs'
 import { buttonLook, pressMiddle } from '../off-button.mjs'
-import { SWITCH_OFF, SWITCH_ON, switchOn } from '../button-switch.mjs'
+import { SWITCH_OFF, switchOn } from '../button-switch.mjs'
 
 const script = scriptSource('color-by-digit.user.js')
 const SKIPS = [/^color-by-digit: cell coloring skipped /]
@@ -15,12 +15,12 @@ const press = (p) => pressMiddle(p, BUTTON)
 
 const browser = useBrowser()
 
-describe('Color by Digit\'s button with cell coloring off and only Cell ticked', { concurrency: false }, () => {
+describe('Color by Digit\'s button with cell coloring off and saved on', { concurrency: false }, () => {
   let context, p, errors
 
   before(async () => {
     ;({ context, p, errors } = await openSession(browser(), `${missingBefore('Framework.app', 'act')}${script}`, {
-      saved: { ...PLANTED_OFF, [MODE_STORAGE_KEY]: SAVED_MODE.Cell }, expectedSkips: SKIPS
+      saved: { ...PLANTED_OFF, [MODE_STORAGE_KEY]: SAVED_MODE.On }, expectedSkips: SKIPS
     }))
   })
   after(async () => { await context.close() })
@@ -41,22 +41,12 @@ describe('Color by Digit\'s button with cell coloring off and only Cell ticked',
     assert.equal(await coloredCountOn(p), 0)
   })
 
-  it('its menu still opens, and ticking Digit brings the button back', async () => {
+  it('its menu still opens and lists the profiles', async () => {
     await openMenuOn(p)
-    await tickMenuOn(p, 'digit', { cell: true, digit: true })
-    assert.deepEqual(await settle(() => buttonLook(p, BUTTON), { title: 'Color by Digit: Both', label: 'Color by Digit: Both', disabled: null, grayed: false }),
-      { title: 'Color by Digit: Both', label: 'Color by Digit: Both', disabled: null, grayed: false })
-    assert.deepEqual(await switchOn(p, BUTTON), SWITCH_ON, 'the switch is on again with the button')
+    assert.equal(await p.locator(`${MENU} [data-act="pick"]`).count(), 2)
     await p.keyboard.press('Escape')
     await p.locator(MENU).waitFor({ state: 'detached' })
-    await press(p)
-    assert.equal(await settle(() => labelOn(p), 'Off'), 'Off')
-  })
-
-  it('unticking Digit grays it again', async () => {
-    await openMenuOn(p)
-    await p.click(menuTick('digit'))
-    assert.equal(await settle(async () => (await buttonLook(p, BUTTON)).label, NOTE), NOTE)
+    assert.equal((await buttonLook(p, BUTTON)).label, NOTE)
     assert.deepEqual(errors, [])
   })
 })

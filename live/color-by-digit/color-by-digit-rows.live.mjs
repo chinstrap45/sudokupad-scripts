@@ -50,7 +50,7 @@ for (const viewport of VIEWPORTS) {
 
       it('a press turns coloring on or off, and the arrow box opens the menu', async () => {
         const start = await labelOn(p)
-        await pressTo(p, start === 'Off' ? 'Cell' : 'Off')
+        await pressTo(p, start === 'Off' ? 'On' : 'Off')
         await p.click(ARROW)
         await p.locator(MENU).waitFor({ state: 'visible' })
         assert.equal(await p.locator(BUTTON).count(), 1)

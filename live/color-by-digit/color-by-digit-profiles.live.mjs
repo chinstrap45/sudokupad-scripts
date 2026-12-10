@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, menuTick, menuTicksOn, tickMenuOn, tools as pageTools } from './color-by-digit-fixtures.mjs'
+import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, tools as pageTools } from './color-by-digit-fixtures.mjs'
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
@@ -20,7 +20,7 @@ const FOUR_PROFILES = {
 
 const browser = useBrowser()
 
-// With no mode saved the page starts in Cell where `saved` holds profiles or groups, and off where it holds neither; `savedOff` saves the mode Off beside `saved`.
+// With no mode saved the page starts on where `saved` holds profiles or groups, and off where it holds neither; `savedOff` saves the mode Off beside `saved`.
 const openProfiles = (saved, contextOptions = {}) => openSession(browser(), script, { saved, contextOptions })
 const savedOff = (saved) => ({ ...saved, [MODE_STORAGE_KEY]: SAVED_MODE.Off })
 
@@ -63,7 +63,7 @@ describe('profiles on a fresh install, injected after Start Puzzle', { concurren
   it('a fresh install starts off and colors nothing, and a press colors every given by Low/5/High, as the active profile', async () => {
     assert.equal(await t.label(), 'Off')
     assert.deepEqual(await watch(t.coloredCount), [0])
-    await pressTo(p, 'Cell')
+    await pressTo(p, 'On')
     assert.equal(await settle(() => t.wrongCount(PRELOADED_LOW_FIVE_HIGH), 0), 0)
     assert.notEqual(await t.coloredCount(), 0)
   })
@@ -257,15 +257,15 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
     await p.keyboard.press('Escape')
   })
 
-  it('a short press on the button turns coloring on with Cell, colors the grid and opens no menu', async () => {
-    await pressTo(p, 'Cell')
+  it('a short press on the button turns coloring on, colors the grid and opens no menu', async () => {
+    await pressTo(p, 'On')
     assert.equal(await settle(() => t.wrongCount(ODD_EVEN), 0), 0)
     assert.equal(await t.menu().count(), 0)
   })
 
   let oddEvenIcon
 
-  it('a pick in Cell removes the old colors and colors every pure cell by the new profile, as one undo step', async () => {
+  it('a pick while on removes the old colors and colors every pure cell by the new profile, as one undo step', async () => {
     const before = await t.coloursOf()
     oddEvenIcon = await t.iconShownDigits()
     await openMenuOn(p)
@@ -302,7 +302,7 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
     await openMenuOn(p)
     await t.pick('Odd/Even')
     assert.equal((await t.getState()).active, 0)
-    await modeTo(p, 'Both')
+    await modeTo(p, 'On')
     assert.equal(await settle(() => t.wrongCount(ODD_EVEN), 0), 0)
   })
 
@@ -350,8 +350,8 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
   })
 
   it('the button\'s run of cells stays inside the button and clear of the arrow box, at most three cells, for profiles of 2, 3, 4 and 6 groups', async () => {
-    assert.equal(await t.label(), 'Both')
-    await modeTo(p, 'Digit')
+    assert.equal(await t.label(), 'On')
+    await modeTo(p, 'Off')
     const overlaps = () => p.evaluate(({ button, arrow }) => {
       const rect = (e) => e.getBoundingClientRect()
       const cells = [...document.querySelectorAll(`${button} [data-role=chip] rect`)].map(rect)
@@ -391,10 +391,9 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
 // A `touchEnd` carries no touch points.
 const touch = (cdp, type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
 
-describe('the menu\'s Cell and Digit ticks, injected after Start Puzzle', { concurrency: false }, () => {
+describe('the menu with coloring off, injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, t
   const cellColors = () => cellColorsOn(p)
-  const savedMode = () => savedModeOn(p)
 
   before(async () => {
     ({ context, p, errors } = await openProfiles(savedOff(savedProfiles(PLANTED_PROFILES))))
@@ -402,38 +401,22 @@ describe('the menu\'s Cell and Digit ticks, injected after Start Puzzle', { conc
   })
   after(async () => { await context.close() })
 
-  it('the menu\'s first row is the Cell and Digit checkboxes, above the profile rows, ticked as the mode saved Off has them', async () => {
+  it('the menu holds the profile rows and Edit profiles…, with no checkbox and no heading row above the profiles', async () => {
     await openMenuOn(p)
-    assert.deepEqual(await menuTicksOn(p), { cell: true, digit: false })
-    const [ticks, firstRow] = await Promise.all([p.locator(`${MENU} [data-role=tick-row]`).boundingBox(), p.locator(`${MENU} [data-role=menu-row]`).first().boundingBox()])
-    assert.equal(ticks.y + ticks.height <= firstRow.y, true, JSON.stringify({ ticks, firstRow }))
+    assert.equal(await p.locator(`${MENU} input[type=checkbox], ${MENU} [data-act=tick], ${MENU} [data-role=tick-row], ${MENU} [data-role=column-head]`).count(), 0)
+    assert.deepEqual(await p.$$eval(`${MENU} [data-act]`, (es) => es.map((e) => /** @type {HTMLElement} */ (e).dataset.act)), ['pick', 'pick', 'edit'])
     await p.keyboard.press('Escape')
     await t.menu().waitFor({ state: 'detached' })
   })
 
-  it('with the solver\'s own colors on cells, ticks made while off change only the saved ticks; Digit alone turned on leaves every color, and its tick refuses to come off', async () => {
+  it('with the solver\'s own colors on cells, a pick while off closes the menu, leaves every color and keeps coloring off', async () => {
     const painted = await paintByHandOn(p)
     await openMenuOn(p)
-    await tickMenuOn(p, 'digit', { cell: true, digit: true })
-    await tickMenuOn(p, 'cell', { cell: false, digit: true })
-    assert.deepEqual(await settle(savedMode, { on: false, cell: false, digit: true }), { on: false, cell: false, digit: true })
-    assert.equal(await t.label(), 'Off')
-    assert.deepEqual(await watch(cellColors), [painted])
-    await p.keyboard.press('Escape')
-    await pressTo(p, 'Digit')
-    assert.deepEqual(await watch(cellColors), [painted])
-    await openMenuOn(p)
-    await tickMenuOn(p, 'digit', { cell: false, digit: true })
-    assert.deepEqual(await savedMode(), { on: true, cell: false, digit: true })
-    assert.equal(await t.label(), 'Digit')
-    assert.deepEqual(await watch(cellColors), [painted])
-  })
-
-  it('the menu a tick kept open closes on a profile pick', async () => {
-    assert.equal(await t.menu().isVisible(), true)
     await t.pick('Low/5/High')
     assert.equal(await t.menu().count(), 0, 'the menu closed')
     assert.equal((await t.getState()).active, 1)
+    assert.equal(await t.label(), 'Off')
+    assert.deepEqual(await watch(cellColors), [painted])
   })
 
   it('no uncaught page errors', () => {
@@ -441,33 +424,7 @@ describe('the menu\'s Cell and Digit ticks, injected after Start Puzzle', { conc
   })
 })
 
-describe('the menu\'s ticks with a separate digit profile, injected after Start Puzzle', { concurrency: false }, () => {
-  let context, p, errors
-
-  before(async () => {
-    ({ context, p, errors } = await openProfiles(savedOff(savedProfiles({ ...PLANTED_PROFILES, digitActive: 1 }))))
-  })
-  after(async () => { await context.close() })
-
-  it('each checkbox heads its own column of dots, centred over them, with its word under it', async () => {
-    await openMenuOn(p)
-    const boxes = await p.$$eval(`${MENU} [data-role=column-head] [data-act=tick] input`, (es) => es.map((e) => { const r = e.getBoundingClientRect(); return { key: e.parentNode.dataset.box, x: r.x + r.width / 2 } }))
-    const dots = await p.$$eval(`${MENU} [data-role=dot-column]`, (es) => es.map((e) => { const r = e.getBoundingClientRect(); return { key: e.dataset.target, x: r.x + r.width / 2 } }))
-    assert.deepEqual(boxes.map((b) => b.key), ['cell', 'digit'])
-    assert.deepEqual(await p.$$eval(`${MENU} [data-role=column-head]`, (es) => es.map((e) => e.textContent)), ['Cell', 'Digit'])
-    assert.deepEqual(dots.map((d) => d.key).sort(), ['cells', 'cells', 'digits', 'digits'], 'two profiles, a dot for each target')
-    for (const [box, target] of [['cell', 'cells'], ['digit', 'digits']]) {
-      const x = boxes.find((b) => b.key === box).x
-      for (const dot of dots.filter((d) => d.key === target)) assert.equal(Math.abs(dot.x - x) <= 1, true, `${box} over its dots: ${JSON.stringify([x, dot])}`)
-    }
-  })
-
-  it('no uncaught page errors', () => {
-    assert.deepEqual(errors, [])
-  })
-})
-
-// What the focused element is: the button, its arrow, or a menu item as `tick cell`, `pick cells 0` or `edit`.
+// What the focused element is: the button, its arrow, or a menu item as `pick cells 0` or `edit`.
 const focusOn = (p) => p.evaluate((/** @type {string[]} */ [button, arrow, menu]) => {
   const el = /** @type {HTMLElement} */ (document.activeElement)
   if (el.matches(button)) return 'button'
@@ -493,7 +450,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
     await focusSettles(p, 'arrow')
     await keys(p, key)
     await t.menu().waitFor({ state: 'visible' })
-    await focusSettles(p, 'tick cell')
+    await focusSettles(p, 'pick cells 0')
   }
 
   it('Tab goes from the button to its arrow; Enter or Space there opens the menu on its first item, and Escape closes it and gives the focus back to the button', async () => {
@@ -508,7 +465,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
   it('the Menu key on the focused button opens it on its first item too', async () => {
     await p.locator(BUTTON).focus()
     await keys(p, 'ContextMenu')
-    await focusSettles(p, 'tick cell')
+    await focusSettles(p, 'pick cells 0')
     await keys(p, 'Escape')
     await focusSettles(p, 'button')
   })
@@ -519,7 +476,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
     const before = await selected()
     assert.deepEqual(before, [[4, 4]])
     await openFromArrow('Enter')
-    for (const [key, want] of [['ArrowDown', 'tick digit'], ['ArrowDown', 'pick cells 0'], ['Tab', 'pick cells 1'], ['ArrowRight', 'edit'], ['ArrowDown', 'tick cell'], ['ArrowUp', 'edit'], ['ArrowLeft', 'pick cells 1']]) {
+    for (const [key, want] of [['ArrowDown', 'pick cells 1'], ['ArrowRight', 'edit'], ['ArrowDown', 'pick cells 0'], ['ArrowUp', 'edit'], ['ArrowLeft', 'pick cells 1'], ['ArrowUp', 'pick cells 0'], ['Tab', 'pick cells 1']]) {
       await keys(p, key)
       assert.equal(await focusOn(p), want, key)
     }
@@ -529,21 +486,10 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
     await keys(p, 'Escape')
   })
 
-  it('Space ticks and unticks a box, keeps the menu open and the focus on the box', async () => {
-    await openFromArrow('Enter')
-    await keys(p, 'ArrowDown', 'Space')
-    assert.deepEqual(await settle(() => menuTicksOn(p), { cell: true, digit: true }), { cell: true, digit: true })
-    await focusSettles(p, 'tick digit')
-    await keys(p, 'Enter')
-    assert.deepEqual(await settle(() => menuTicksOn(p), { cell: true, digit: false }), { cell: true, digit: false })
-    await focusSettles(p, 'tick digit')
-    await keys(p, 'Escape')
-  })
-
   it('Enter on a profile picks it, closes the menu and gives the focus back to the button', async () => {
     assert.equal((await t.getState()).active, 0)
     await openFromArrow('Enter')
-    await keys(p, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter')
+    await keys(p, 'ArrowDown', 'Enter')
     await t.menu().waitFor({ state: 'detached' })
     assert.equal((await t.getState()).active, 1)
     await focusSettles(p, 'button')
@@ -560,32 +506,11 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
     await p.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur())
     await openMenuOn(p)
     assert.equal(await focusOn(p), 'BODY')
-    await p.click(menuTick('digit'))
-    assert.equal(await focusOn(p), 'BODY')
     await keys(p, 'Escape')
   })
 
   it('no uncaught page errors', () => {
     assert.deepEqual(errors, [])
-  })
-})
-
-describe('the menu from the keyboard with a separate digit profile, injected after Start Puzzle', { concurrency: false }, () => {
-  it('the arrow keys reach each row\'s Cell dot and then its Digit dot, and Space on a Digit dot picks it', async () => {
-    const { context, p, errors } = await openProfiles(savedOff(savedProfiles({ ...PLANTED_PROFILES, digitActive: 1 })))
-    try {
-      const t = tools(p)
-      await p.locator(`${ARROW}`).focus()
-      await keys(p, 'Enter', 'ArrowDown', 'ArrowDown')
-      await focusSettles(p, 'pick cells 0')
-      await keys(p, 'ArrowDown')
-      await focusSettles(p, 'pick digits 0')
-      await keys(p, 'Space')
-      await t.menu().waitFor({ state: 'detached' })
-      const { active, digitActive } = await t.getState()
-      assert.deepEqual([active, digitActive], [0, 0])
-      assert.deepEqual(errors, [])
-    } finally { await context.close() }
   })
 })
 
@@ -619,11 +544,11 @@ describe('the menu on a touch screen, injected after Start Puzzle', { concurrenc
     await t.menu().waitFor({ state: 'detached' })
   })
 
-  it('a short tap on the button turns coloring on with Cell and colors the grid', async () => {
+  it('a short tap on the button turns coloring on and colors the grid', async () => {
     const { x, y } = await buttonPoint(p)
     await touch(cdp, 'touchStart', x, y)
     await touch(cdp, 'touchEnd', x, y)
-    assert.equal(await settle(t.label, 'Cell'), 'Cell')
+    assert.equal(await settle(t.label, 'On'), 'On')
     assert.equal(await settle(async () => (await t.coloredCount()) > 0, true), true)
   })
 
@@ -658,14 +583,13 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await touch(cdp, 'touchEnd', x, y)
   }
 
-  it('the dialog lists each profile with its colors and shown digits (three at most) and the selected radio, no count, with no tag, and the pulldowns name the same profiles', async () => {
+  it('the dialog lists each profile with its colors and shown digits (three at most) and the selected radio, no count, with no tag, and the Cell pulldown names the same profiles', async () => {
     await openEditorOn(p)
     assert.deepEqual(await t.rowNames(), ['Odd/Even', 'Low/5/High', 'Four'])
     assert.equal(await t.selectedRow(), 0)
     assert.equal(await t.cellProfile(), '0')
     assert.equal(await p.locator(`${PROFILE_ROWS} button:not([data-act=delete])`).count(), 0)
     assert.deepEqual(await t.pulldownNames('cell-profile'), ['Odd/Even', 'Low/5/High', 'Four'])
-    assert.deepEqual(await t.pulldownNames('digit-profile'), ['Same as cell', 'Odd/Even', 'Low/5/High', 'Four'])
     assert.doesNotMatch(await heading(), /\d+ of \d+/)
     assert.equal(await p.inputValue(NAME_FIELD), 'Odd/Even')
     assert.deepEqual(await p.$$eval(`${PROFILE_ROWS} [data-role=chip]`, (es) => es.map((e) => e.textContent)), ['5', '4', '1', '5', '9', '1', '3', '5'])
@@ -820,13 +744,12 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.deepEqual(await t.names(), ['Four', 'Odd/Even', 'Low/5/High'])
   })
 
-  it('typing in the name in the selected row renames the profile, its row and the pulldowns\' options, a box emptied a key at a time keeps the old name, and Cancel drops it', async () => {
+  it('typing in the name in the selected row renames the profile, its row and the Cell pulldown\'s option, a box emptied a key at a time keeps the old name, and Cancel drops it', async () => {
     await openEditorOn(p)
     await p.click(`${PROFILE_ROWS}:nth-child(1)`, ROW_CORNER)
     await typeName('Mine')
     assert.deepEqual(await t.rowNames(), ['Mine', 'Odd/Even', 'Low/5/High'])
     assert.deepEqual(await t.pulldownNames('cell-profile'), ['Mine', 'Odd/Even', 'Low/5/High'])
-    assert.deepEqual(await t.pulldownNames('digit-profile'), ['Same as cell', 'Mine', 'Odd/Even', 'Low/5/High'])
     await p.click(`${PROFILE_ROWS}:nth-child(3)`, ROW_CORNER)
     assert.deepEqual(await t.rowNames(), ['Mine', 'Odd/Even', 'Low/5/High'])
     await p.click(`${PROFILE_ROWS}:nth-child(1)`, ROW_CORNER)
@@ -892,9 +815,8 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     const answer = (name) => ask.getByRole('button', { name }).click()
     await openEditorOn(p)
     await p.locator(modeTick('on')).check()
-    await p.locator(modeTick('digit')).check()
     await closeDialogWith(p, 'Save', EDITOR)
-    assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE.Both), SAVED_MODE.Both, 'the saved mode is Both before Restore defaults')
+    assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE.On), SAVED_MODE.On, 'the saved mode is On before Restore defaults')
     await openEditorOn(p)
     await dialogButton(p, 'Restore defaults').click()
     assert.match(await ask.innerText(), /own profiles/)
@@ -904,7 +826,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await answer('Restore defaults')
     assert.deepEqual(await t.rowNames(), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
     assert.equal(await t.selectedRow(), 0)
-    assert.deepEqual(await modeTicksOn(p), { on: false, cell: true, digit: false }, 'the draft holds the default mode')
+    assert.deepEqual(await modeTicksOn(p), { on: false }, 'the draft holds the default mode')
     const savedMode = await savedModeOn(p)
     await closeDialogWith(p, 'Cancel', EDITOR)
     assert.deepEqual(await t.names(), before, 'Restore defaults saves nothing by itself')

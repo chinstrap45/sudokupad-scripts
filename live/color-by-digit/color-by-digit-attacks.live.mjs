@@ -42,7 +42,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
 
   beforeEach(async () => {
     ;({ context, p, errors } = await openSession(browser(), script, { seed: captureConsoleErrors }))
-    await pressTo(p, 'Cell')
+    await pressTo(p, 'On')
     await settle(() => wrongCount(ODD_EVEN), 0)
   })
   afterEach(async () => {
@@ -56,7 +56,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
   it('attack 42: press the button on and off, ten clicks with no pause', async () => {
     await enter(p, ROW, 0, '3')
     await enter(p, ROW, 1, '4')
-    assert.equal(await label(), 'Cell', 'the presses start at Cell')
+    assert.equal(await label(), 'On', 'the presses start on')
     // Every handled press saves the mode once; ten presses land where they started, so the saves are what show a dropped one.
     await read((key) => {
       const set = Framework.setData
@@ -70,7 +70,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
     for (let i = 0; i < 10; i++) await p.mouse.click(x, y)
     const handled = Array.from({ length: 10 }, (_, i) => i % 2 === 1)
     assert.deepEqual(await settle(() => read(() => window.savedOns), handled), handled, 'each of the ten presses turned coloring off or on')
-    assert.equal(await label(), 'Cell', 'ten presses from Cell land on Cell')
+    assert.equal(await label(), 'On', 'ten presses from On land on On')
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'every digit has its group color')
   })
 
@@ -78,11 +78,11 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
     await enter(p, ROW, 0, '3')
     await enter(p, ROW, 1, '4')
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0)
-    assert.notEqual(await coloredCount(), 0, 'Cell colors the board')
+    assert.notEqual(await coloredCount(), 0, 'coloring on colors the board')
     await pressTo(p, 'Off')
     assert.equal(await settle(coloredCount, 0), 0, 'Off takes the cell colors off')
     await undo()
-    assert.equal(await settle(label, 'Cell'), 'Cell', 'one undo undoes the mode change')
+    assert.equal(await settle(label, 'On'), 'On', 'one undo undoes the mode change')
     assert.equal(await settle(() => wrongCount(ODD_EVEN), 0), 0, 'the cell colors are back, digits included')
     assert.deepEqual((await valuesInRow()).slice(0, 2), ['3', '4'], 'both digits are still there')
     await undoUntilGone(1)
@@ -198,7 +198,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
     assert.equal((await getState()).profiles.length, 1)
     await reloadSession(p, script)
     assert.equal((await getState()).profiles.length, 1, 'a reload keeps the one profile')
-    assert.equal(await settle(label, 'Cell'), 'Cell')
+    assert.equal(await settle(label, 'On'), 'On')
   })
 
   it('attack 47: with the editor open, restart the puzzle; with it open, reload', async () => {
@@ -214,7 +214,7 @@ describe('attacks on Color by Digit', { concurrency: false }, () => {
     await openEditorOn(p)
     await p.click(NEW_PROFILE)
     await reloadSession(p, script)
-    assert.equal(await label(), 'Cell')
+    assert.equal(await label(), 'On')
     assert.deepEqual((await getState()).profiles.map((x) => x.name), PLANTED_PROFILES.profiles.map((x) => x.name), 'the draft was never saved')
     await openEditorOn(p)
     assert.deepEqual(await rowNames(), PLANTED_PROFILES.profiles.map((x) => x.name), 'the saved profiles open as they were')

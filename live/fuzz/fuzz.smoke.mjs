@@ -233,7 +233,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
   })
 
   it('a reload after Undo back to the start took the colors off the givens goes back to the saved Color by Digit mode (#1600)', async () => {
-    // Seed 1557's shrink: the button read Off before the last reload, on that page only, and Cell, the saved mode, after it.
+    // Seed 1557's shrink: the button read Off before the last reload, on that page only, and On (then Cell), the saved mode, after it.
     const puzzle = puzzleByName('16x16')
     const at = (row, col) => targetAt(puzzle, row - 1, col - 1)
     const steps = [['pen drag, undo', [at(1, 2), at(1, 2), 1, null]], ['pen line mode', [1, at(16, 11), at(6, 14), 3]], ['reload', null], ['undo all', null],
@@ -651,7 +651,8 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
 
     it('a pasted text is applied on the spot in each of the four dialogs, and Copy settings changes nothing', async () => {
       const after = (script, text, ...keys) => afterSteps(puzzle, [paste(script, text)], data(...keys))
-      assert.deepEqual(await after('color by digit', '{"ColorByDigit_ticks":{"on":true,"cell":false,"digit":true}}', 'ColorByDigit_ticks'), [{ on: true, cell: false, digit: true }])
+      assert.deepEqual(await after('color by digit', '{"ColorByDigit_ticks":{"on":true}}', 'ColorByDigit_ticks'), [{ on: true }])
+      assert.deepEqual(await after('color by digit', '{"ColorByDigit_ticks":{"on":true,"cell":false,"digit":true}}', 'ColorByDigit_ticks'), [{ on: false }], 'old Digit ticks are read as off (#1619)')
       assert.deepEqual(await after('text anywhere', '{"TextAnywhere_width":3.5,"TextAnywhere_frame":true}', 'TextAnywhere_width', 'TextAnywhere_frame'), [3.5, true])
       assert.deepEqual(await after('pen tool extras', '{"PenColor_thickness":9}', 'PenColor_thickness'), [9])
       assert.deepEqual((await after('auto rules resizer', '{"AutoRulesResizer_maxWidth":640,"AutoRulesResizer_maxHeight":480}', 'AutoRulesResizer_maxWidth', 'AutoRulesResizer_maxHeight')).map((v) => v.data), [640, 480])
@@ -741,7 +742,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     })
   })
 
-  describe("Color by Digit's profile editor keys, paint drag, Clear all, a held button and a conflict mark (#931)", () => {
+  describe("Color by Digit's profile editor keys, paint drag, Clear all and a held button (#931)", () => {
     const puzzle = puzzleByName('4x4')
     const profiles = (p) => p.evaluate(() => Framework.getData('ColorByDigit_profiles'))
     // A Save that changed nothing saves nothing, so a key that did nothing fails here, in its own words.
@@ -778,19 +779,6 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     it('a hold that stays opens the pad menu and the Escape closes it, and a hold that drifts off opens none and leaves the mode', async () => {
       await fuzzScripted({ browser: browser(), puzzle, steps: [['color button hold', false], ['color button hold', true]] })
       assert.equal(await afterSteps(puzzle, [['color button hold', true]], labelOn), await afterSteps(puzzle, [], labelOn))
-    })
-
-    it('a corner mark and a centre mark that conflict with a digit in their row each get a circle while digits are colored', async () => {
-      const digitMode = ['color by digit settings text', ['{"ColorByDigit_ticks":{"on":true,"cell":false,"digit":true}}', true]]
-      const CIRCLE = '#color-by-digit-circles circle'
-      // A circle is drawn a moment after the mark; a page with no conflict draws none, which is read at once.
-      const circles = (p) => p.locator(CIRCLE).count()
-      const circlesAfterMark = async (p) => {
-        await p.locator(CIRCLE).first().waitFor({ state: 'attached' })
-        return circles(p)
-      }
-      assert.equal(await afterSteps(puzzle, [digitMode], circles), 0)
-      for (const centre of [false, true]) assert.equal(await afterSteps(puzzle, [digitMode, ['conflict mark', [0, 1, puzzle.keys[0], centre]]], circlesAfterMark), 1, centre ? 'centre' : 'corner')
     })
   })
 

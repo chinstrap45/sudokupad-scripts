@@ -58,7 +58,7 @@ for (const [order, files] of INSTALL_ORDERS) {
     after(async () => { await context.close() })
 
     it('setup: a short solve of digits, marks, colors, pen lines and a Text Anywhere note', async () => {
-    // digits, which Color by Digit colors in Cell mode
+    // digits, which Color by Digit colors in On mode
       await pickTool(p, 'normal')
       for (const [r, c, d] of /** @type {[number, number, string][]} */ ([[0, 2, '4'], [0, 3, '6'], [1, 1, '7']])) {
         await clickCell(p, r, c)
@@ -99,7 +99,7 @@ for (const [order, files] of INSTALL_ORDERS) {
       assert.deepEqual(cell(2, 0)[3], ['1', '2'])
       assert.deepEqual(cell(2, 3)[4], ['3', '5'])
       assert.deepEqual(cell(4, 4)[5], ['3'])
-      // Color by Digit in Cell mode colors the givens and the entered digits
+      // Color by Digit in On mode colors the givens and the entered digits
       assert.deepEqual(cell(0, 2)[5], ['2'])
       // a solid line over two cells, a dashed one, an arrow line, and an X on a cell's right edge; and the note's undo mark, which the replay plays (ADR 0010) and which draws nothing
       assert.deepEqual([...solved.pen].sort(), ['11', '11', '1a', '1a', '1j', '1j', '31', `${UNDO_MARK_PEN}1`])

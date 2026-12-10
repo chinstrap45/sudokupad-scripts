@@ -21,7 +21,7 @@ const NOTE_TOOL = 'textanywhere'
 // A note selected (its outline) or open for typing (its box): Text Anywhere's panel then shows that note's look, not the next note's.
 const NOTE_BUSY = `${SELECTION}, ${TEXT_BOX}`
 const COLOR_BUTTON_TITLE = /^Color by Digit: (\w+)$/
-// Every key `storedMode` reads: the ticks, what was saved before them, and the profiles and groups that tell an old install.
+// Every key `storedMode` reads: the mode (under the ticks' key), what was saved before it, and the profiles and groups that tell an old install.
 const MODE_KEYS = [COLOR_BY_DIGIT_MODE_KEY, 'ColorByDigit_mode', 'ColorByDigit_auto', PROFILES_KEY, 'ColorByDigit_groups']
 // Auto Rules Resizer refits 100 ms after the last resize, and the rules are read once they fit or this long has passed: a wait on a condition, so a slow box
 // reads the finished fit, and a pane that never fits is still read and reported.
