@@ -54,7 +54,7 @@ export const rulesScroll = (p) => p.evaluate(() => { const r = document.querySel
 /** @param {import('playwright').Page} p */
 export async function reloadWithScripts (p) {
   await reloadWith(p, FILES)
-  await p.locator(scriptRecord('color-by-digit.user.js').button).waitFor({ state: 'visible' })
+  await p.locator(scriptRecord('auto-color-cells.user.js').button).waitFor({ state: 'visible' })
 }
 
 /** @param {import('playwright').Page} p @param {string[]} errors */

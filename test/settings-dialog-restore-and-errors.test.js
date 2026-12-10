@@ -1,5 +1,5 @@
 'use strict'
-// Color by Digit stands in as a script that hands the dialog a restore.
+// Auto Color Cells stands in as a script that hands the dialog a restore.
 // Blind to real SudokuPad: rendering (the dialog fitting at 1280x720) and the Framework calls. `npm run test:live` covers them on sudokupad.app.
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -9,7 +9,7 @@ const { SETTINGS_DIALOG_MODULES } = require('./settings-dialog-modules.js')
 const { fakeClaimDocument, fakePress } = require('./fake-press.js')
 
 const ROOT = join(__dirname, '..')
-const colorByDigit = require(join(ROOT, 'color-by-digit.user.js'))
+const colorByDigit = require(join(ROOT, 'auto-color-cells.user.js'))
 const { showSettingsDialog } = loadLib(SETTINGS_DIALOG_MODULES, ['showSettingsDialog'], { Framework: {}, document: fakeClaimDocument() })
 
 // The shared dialog, with SudokuPad's showDialog and the page faked: Save, Cancel and the extra buttons are the options showDialog is given.

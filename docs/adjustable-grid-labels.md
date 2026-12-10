@@ -130,24 +130,24 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
 ## The button and its menu
 
 One button in SudokuPad's bottom row (`#control-adjustablegridlabels`, added with `Framework.addControlButton` and `app.refreshControls`,
-as Color by Digit's is, and sharing the row's width cap from `lib/bottom-row.js`):
+as Auto Color Cells's is, and sharing the row's width cap from `lib/bottom-row.js`):
 
 - While the `labels` feature is off the button is grayed, its switch off, and says so ([What every script shares](shared.md)); a press
   changes nothing, and the menu still opens, its numbering rows and resets disabled.
 - A **click on its body** turns the labels on and off: the saved Show labels. A switch at the button's top left
-  (`lib/button-switch.js`, the same one Color by Digit's has) is filled with its knob right while they show and outlined with its knob
+  (`lib/button-switch.js`, the same one Auto Color Cells's has) is filled with its knob right while they show and outlined with its knob
   left while they do not (`aria-pressed` says the same); the button keeps an unselected SudokuPad button's face either way, since a
   purple fill means a selected tool in SudokuPad (Chris, 2026-12-05). SudokuPad runs a bottom-row button's handler on press, so a press on the body never reaches it: the
   release of a short press acts (a hold that opened the menu does not).
-- Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Color by Digit's has) opens the menu above the button;
+- Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Auto Color Cells's has) opens the menu above the button;
   the arrow toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are
-  `lib/arrow-menu.js`, shared with Color by Digit, so both open and close alike. A press outside the menu, Escape, a resize of the
+  `lib/arrow-menu.js`, shared with Auto Color Cells, so both open and close alike. A press outside the menu, Escape, a resize of the
   window or a lost focus closes it. From the keyboard, Enter or Space on the arrow, or the Menu key on the focused button, opens
   it on its first row; the arrow keys move between its rows, and the button has the focus again once it closes. The board's refit
   that the menu's own Sides row or Size slider asks for only places the menu again, once a press on the slider ends. The menu
   holds the shared press marker while open, so a press that only closes it reaches no other script, and the click that press ends
   with is dropped.
-- The menu is one list of rows under three headings, **Sides**, **Look** and **Numbering**, in Color by Digit's row style
+- The menu is one list of rows under three headings, **Sides**, **Look** and **Numbering**, in Auto Color Cells's row style
   (`lib/arrow-menu.js`), with a **⚙ Settings…** row last, under a line. It holds no tile button and no link (Chris, 2026-12-05).
 - **Sides** are two radio rows, **2 sides** (the top and the left) and **4 sides** (all four), exactly one chosen. A click
   on the other saves the choice

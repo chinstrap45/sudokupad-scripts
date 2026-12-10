@@ -1,4 +1,4 @@
-// Like Color by Digit's button menu (lib/arrow-menu.js).
+// Like Auto Color Cells's button menu (lib/arrow-menu.js).
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { useBrowser } from '../session.mjs'
@@ -9,7 +9,7 @@ const browser = useBrowser()
 const SIZE = `${MENU} [data-setting="size"]`
 const labelsDrawn = (p) => p.locator(`#${GROUP_ID}`).count()
 
-describe('Adjustable Grid Labels\' menu opens and closes like Color by Digit\'s', { concurrency: false }, () => {
+describe('Adjustable Grid Labels\' menu opens and closes like Auto Color Cells\'s', { concurrency: false }, () => {
   let context, p, errors
 
   beforeEach(async () => { ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall })) })

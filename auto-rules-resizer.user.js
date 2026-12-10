@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.100
+// @version      0.7.101
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.100'
+  const VERSION = '0.7.101'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -803,7 +803,7 @@
       viewport
     })
     if (applied.x > 0) {
-      // A shrink moves the column right by as much, and a column wider than the shrunk pane (Color by Digit's button makes it so) then runs past the
+      // A shrink moves the column right by as much, and a column wider than the shrunk pane (Auto Color Cells's button makes it so) then runs past the
       // window's edge: the shrink gives back what passes EDGE_PX from it, or where SudokuPad had the column's edge, if that was further out.
       setPaneWidth(rules, draggedPane({ width, room: autoRoom, box: applied, scale }).width, natural)
       controls.style.translate = `${applied.x}px ${-lift}px`
@@ -1327,7 +1327,7 @@
   const COPY_OWNERS = {
     AdjustableGridLabels_: 'Adjustable Grid Labels',
     AutoRulesResizer_: 'Auto Rules Resizer',
-    ColorByDigit_: 'Color by Digit',
+    ColorByDigit_: 'Auto Color Cells',
     DarkPage_: 'Dark Page',
     PenColor_: 'Pen Tool Extras',
     EdgeMarks_: 'Pen Tool Extras',

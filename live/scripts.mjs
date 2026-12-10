@@ -32,8 +32,8 @@ export const GRID_LABELS_BUTTON = '#control-adjustablegridlabels'
 export const GRID_LABELS_MENU = '#adjustable-grid-labels-menu'
 // SudokuPad's own Show Row/Col Labels group, which Adjustable Grid Labels hides.
 export const SUDOKUPAD_LABELS = '#labels-rowcol'
-// Color by Digit's aria-label, `Color by Digit: ` and then the mode's word, and the mode read back off the label.
-const LABEL_PREFIX = 'Color by Digit: '
+// Auto Color Cells's aria-label, `Auto Color Cells: ` and then the mode's word, and the mode read back off the label.
+const LABEL_PREFIX = 'Auto Color Cells: '
 /** @param {string} mode */
 export const modeLabel = (mode) => `${LABEL_PREFIX}${mode}`
 /** @param {import('playwright').Page} p */
@@ -52,11 +52,11 @@ const settingsEntry = async (p, text) => {
 export const group = (key, digits) => ({ key, digits })
 export const ODD_EVEN = [group('1', ['1', '3', '5', '7', '9']), group('2', ['0', '2', '4', '6', '8'])]
 
-// Color by Digit's saved mode, the localStorage key Framework.setData stores it at, and the mode on (docs/adr/0001-live-tests-type-storage-keys.md).
+// Auto Color Cells's saved mode, the localStorage key Framework.setData stores it at, and the mode on (docs/adr/0001-live-tests-type-storage-keys.md).
 export const COLOR_BY_DIGIT_MODE_KEY = 'ColorByDigit_ticks'
 export const COLOR_BY_DIGIT_MODE_STORAGE_KEY = `svencodes_${COLOR_BY_DIGIT_MODE_KEY}`
 export const COLOR_BY_DIGIT_ON = { on: true }
-// Color by Digit starts off on a fresh install (#1465), so a run that is about every script at work saves it on before the page loads, and only
+// Auto Color Cells starts off on a fresh install (#1465), so a run that is about every script at work saves it on before the page loads, and only
 // while no mode is saved, so a reload keeps the run's own.
 /** @param {import('playwright').Page} p */
 export const seedColorByDigitOn = (p) => p.addInitScript(([key, value]) => {
@@ -69,8 +69,8 @@ export const seedColorByDigitOn = (p) => p.addInitScript(([key, value]) => {
 // `ready` runs after Start Puzzle and the injection, `act` and then `control` after `ready`.
 export const SCRIPTS = [
   {
-    name: 'Color by Digit',
-    file: 'color-by-digit.user.js',
+    name: 'Auto Color Cells',
+    file: 'auto-color-cells.user.js',
     button: COLOR_BY_DIGIT_BUTTON,
     dialog: { owns: /^ColorByDigit_/, editor: '#color-by-digit-editor', key: 'ColorByDigit_profiles', saved: { profiles: [{ name: 'Mine', groups: ODD_EVEN }], active: 0 }, enveloped: true, badKey: COLOR_BY_DIGIT_MODE_KEY, bad: 'sideways' },
     ready: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'attached' }),
@@ -224,4 +224,4 @@ export const SETTINGS_SCRIPTS = SCRIPTS.filter((script) => script.dialog).map(({
 /** @param {string} file */
 export const settingsScript = (file) => SETTINGS_SCRIPTS.find((script) => script.file === file)
 
-export const COLOR_BY_DIGIT_DIALOG = settingsScript('color-by-digit.user.js')
+export const COLOR_BY_DIGIT_DIALOG = settingsScript('auto-color-cells.user.js')

@@ -6,7 +6,7 @@ const assert = require('node:assert/strict')
 const { join } = require('node:path')
 
 const ROOT = join(__dirname, '..')
-const SCRIPTS = ['adjustable-grid-labels', 'auto-rules-resizer', 'color-by-digit', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
+const SCRIPTS = ['adjustable-grid-labels', 'auto-color-cells', 'auto-rules-resizer', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
 const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(join(ROOT, `${name}.user.js`))]))
 
 // A SudokuPad holding every internal `needs` names, but for `omit`; a leaf takes the least value its kind accepts.

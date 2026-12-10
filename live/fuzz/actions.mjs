@@ -22,8 +22,8 @@
 //   env.useArrowPen(color)                   opens the pen tool, turns it to the arrow lines page (page 3) and picks its pen color 1 to 9
 //   env.placeNote(text, i)                   a note with `text` at cell `i`, finished with Escape
 //   env.noteCentre() -> [x, y] | null        the middle of the first note drawn
-//   env.profileEditor(edits, save, fromMenu) opens Color by Digit's settings dialog (from the pad menu's Edit profiles when `fromMenu`, else from the settings), makes each edit (`[op, ...numbers]`, `PROFILE_EDIT_WORDS`) and presses Save or Cancel
-//   env.holdColorMode(drift)                 holds the left button on the Color by Digit button: until its menu opens, then lets go and presses Escape; or, with `drift`, moves off the button past the hold's slop, waits out the hold, lets go and checks no menu opened
+//   env.profileEditor(edits, save, fromMenu) opens Auto Color Cells's settings dialog (from the pad menu's Edit profiles when `fromMenu`, else from the settings), makes each edit (`[op, ...numbers]`, `PROFILE_EDIT_WORDS`) and presses Save or Cancel
+//   env.holdColorMode(drift)                 holds the left button on the Auto Color Cells button: until its menu opens, then lets go and presses Escape; or, with `drift`, moves off the button past the hold's slop, waits out the hold, lets go and checks no menu opened
 //   env.pickProfile(i)                       picks profile `i` (counted from 0, wrapped to the profiles there are) from the pad button's menu
 //   env.restartPuzzle()                      restarts the puzzle, as SudokuPad's own Restart does
 //   env.noteHandle(corner) -> [x, y] | null  the middle of the resize handle at `corner` (0 to 3) of the one note selected; null when the page shows no four handles
@@ -48,7 +48,7 @@
 //   env.rulesDialog({ maxWidth, maxHeight, restore }, save)   opens Auto Rules Resizer's dialog, types both limits (text, as a user types them), presses Restore defaults when `restore`, and presses Save or Cancel
 //   env.resize({ width, height })  env.blurFocus()  env.reload()
 //   env.darkPage(color, save, restore)       opens Dark Page's dialog, picks `color`, presses Restore defaults when `restore`, and presses Save or Cancel
-//   env.restoreDefaults(script, save)        opens the dialog of `script` ('color by digit' or 'text anywhere'), presses Restore defaults, and presses Save or Cancel
+//   env.restoreDefaults(script, save)        opens the dialog of `script` ('auto color cells' or 'text anywhere'), presses Restore defaults, and presses Save or Cancel
 //   env.errorLogButton(script, clear)        opens the dialog of `script` (`ERROR_LOG_SCRIPTS`) and presses Clear when `clear`, else Copy error log, and waits for its answer
 //   env.noteColorPreset(pick, save)          opens Text Anywhere's dialog, picks the Text color preset at position `pick` (wrapped to the pulldown's options), and presses Save or Cancel
 //   env.noteDialogFromMenu(save)             opens Text Anywhere's dialog from SudokuPad's settings menu, and presses Save or Cancel
@@ -68,7 +68,7 @@ const scriptFile = (name) => `${name}.user.js`
 /** @type {(file: string) => string} */
 export const scriptName = (file) => file.replace(/\.user\.js$/, '')
 const AUTO_RULES_RESIZER = scriptFile('auto-rules-resizer')
-const COLOR_BY_DIGIT = scriptFile('color-by-digit')
+const COLOR_BY_DIGIT = scriptFile('auto-color-cells')
 const DARK_PAGE = scriptFile('dark-page')
 const PEN_TOOL_EXTRAS = scriptFile('pen-tool-extras')
 const TEXT_ANYWHERE = scriptFile('text-anywhere')
@@ -88,7 +88,7 @@ const textOrCopy = (texts) => fc.oneof({ weight: COPY_WEIGHT, arbitrary: fc.cons
 export const UI_TWEAKS_TEXTS = [null, '{"UiTweaks_hideSelect":true}', '{"UiTweaks_wrapButtons":true,"UiTweaks_hideSelect":false}', '{"UiTweaks_tab":true,"UiTweaks_hideSelect":true,"UiTweaks_wrapButtons":true}', '{"UiTweaks_hideSelect":"yes"}', '{"Other_key":1}', '[]', 'not json', '']
 export const DARK_PAGE_TEXTS = [null, '{"DarkPage_color":"#101030"}', '{"DarkPage_color":"#002010"}', '{"DarkPage_color":"#000000","Other_key":1}', '{"DarkPage_color":"blue"}', '{"Other_key":1}', '[]', 'not json', '']
 // The texts of the other four dialogs (#928), each a Copy press (null), settings its own reader takes (the shapes its Copy writes) and texts it takes none from;
-// `actions.test.mjs` checks each against the script's `pastedSettings`. Color by Digit's `ColorByDigit_mode` and `ColorByDigit_auto` are the mode word and the on/off the ticks replaced (`withUpgradedMode`), and the ticks' own `{ on, cell, digit }` the on/off mode replaced (#1619),
+// `actions.test.mjs` checks each against the script's `pastedSettings`. Auto Color Cells's `ColorByDigit_mode` and `ColorByDigit_auto` are the mode word and the on/off the ticks replaced (`withUpgradedMode`), and the ticks' own `{ on, cell, digit }` the on/off mode replaced (#1619),
 // a preload mark pasted at its default removes the key (the store's `removeData`), and a limit of null is no limit (`savedLimit`).
 const PROFILES_TEXT = '{"ColorByDigit_profiles":{"profiles":[{"name":"Mine","groups":[{"key":"1","digits":["1","3","5","7","9"]},{"key":"2","digits":["0","2","4","6","8"]}]}],"active":0}}'
 const NOTE_COLORS_TEXT = `{"TextAnywhere_colors":{${Array.from({ length: 9 }, (_, i) => `"${i + 1}":"#${String(i + 1).repeat(2)}33aa"`).join(',')}}}`
@@ -119,7 +119,7 @@ const SLIDER_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Home', 
 // The dialog's thickness slider moves in steps of `THICKNESS.step`, so it is drawn as a count of steps.
 const THICKNESS_STEPS = { min: THICKNESS.min / THICKNESS.step, max: THICKNESS.max / THICKNESS.step }
 
-// Color by Digit's profile editor (#814): the names a rename types, and the edits a dialog action makes before it saves or cancels. A row, a brush and a profile
+// Auto Color Cells's profile editor (#814): the names a rename types, and the edits a dialog action makes before it saves or cancels. A row, a brush and a profile
 // are counted from 0 and wrapped by the env to what the dialog holds (a row is drawn below `MAX_PROFILES`), so a list replays on a dialog of any size.
 // The last name holds the four characters `escapeHtml` replaces (#931).
 export const PROFILE_NAMES = ['Mine', 'Tens', 'A B', 'x', 'Twenty four letters long!', 'R&D <b> "q"']
@@ -925,7 +925,7 @@ function buildKinds () {
       start: true,
       weight: 1,
       arg: () => fc.tuple(fc.array(profileEdit, { maxLength: MAX_PROFILE_EDITS, size: 'max' }), fc.boolean(), fc.boolean()),
-      label: ([edits, save, fromMenu]) => `Color by Digit profiles dialog${fromMenu ? ' from the pad menu' : ''}: ${edits.map(profileEditWords).map((w) => `${w} then `).join('')}${save ? 'Save' : 'Cancel'}`,
+      label: ([edits, save, fromMenu]) => `Auto Color Cells profiles dialog${fromMenu ? ' from the pad menu' : ''}: ${edits.map(profileEditWords).map((w) => `${w} then `).join('')}${save ? 'Save' : 'Cancel'}`,
       run: (env, [edits, save, fromMenu]) => env.profileEditor(edits, save, fromMenu)
     },
     {
@@ -946,7 +946,7 @@ function buildKinds () {
       weight: 1,
       // A press that stays opens the pad menu; one that drifts past the slop is no click, so it opens nothing and changes no mode.
       arg: () => fc.boolean(),
-      label: (drift) => drift ? 'hold the Color by Digit button then drift off it and let go' : 'hold the Color by Digit button until its menu opens and press Escape',
+      label: (drift) => drift ? 'hold the Auto Color Cells button then drift off it and let go' : 'hold the Auto Color Cells button until its menu opens and press Escape',
       run: (env, drift) => env.holdColorMode(drift)
     },
     {
@@ -955,7 +955,7 @@ function buildKinds () {
       scripts: [COLOR_BY_DIGIT],
       start: true,
       weight: 2,
-      // A digit, then a corner or centre mark of the same digit in another cell of its row: the mark conflicts, and a centre mark alone in its cell is one Color by Digit colors by.
+      // A digit, then a corner or centre mark of the same digit in another cell of its row: the mark conflicts, and a centre mark alone in its cell is one Auto Color Cells colors by.
       // A cell alone in its row (the nearly solved puzzle's) takes the mark in another free cell, which conflicts only when they share a column or box.
       arg: (puzzle) => fc.tuple(fc.nat(puzzle.free.length - 1), fc.nat(), digit(puzzle), fc.boolean()).map(([i, n, d, centre]) => {
         const others = puzzle.free.flatMap((_, j) => (j === i ? [] : [j]))
@@ -974,7 +974,7 @@ function buildKinds () {
         model.selected = true
       }
     },
-    { kind: 'color mode', group: 'ordinary', scripts: [COLOR_BY_DIGIT], start: true, weight: 2, arg: () => fc.constant(null), label: () => 'press the Color by Digit button', run: (env) => env.clickColorMode() },
+    { kind: 'color mode', group: 'ordinary', scripts: [COLOR_BY_DIGIT], start: true, weight: 2, arg: () => fc.constant(null), label: () => 'press the Auto Color Cells button', run: (env) => env.clickColorMode() },
 
     penDrag('pen drag, Escape', [PEN_TOOL_EXTRAS], () => 'Escape', press('Escape')),
     penDrag('pen drag, tool key', [PEN_TOOL_EXTRAS], (k) => `press ${k}`, (env, arg) => env.page.keyboard.press(arg[3]), toolKey),
@@ -1091,19 +1091,19 @@ function buildKinds () {
       run: (env, [color, save]) => env.darkPage(color, save, true)
     },
     settingsTextKind('dark page', DARK_PAGE, DARK_PAGE_TEXTS, 'page'),
-    settingsTextKind('color by digit', COLOR_BY_DIGIT, COLOR_BY_DIGIT_TEXTS),
+    settingsTextKind('auto color cells', COLOR_BY_DIGIT, COLOR_BY_DIGIT_TEXTS),
     settingsTextKind('text anywhere', TEXT_ANYWHERE, TEXT_ANYWHERE_TEXTS),
     settingsTextKind('pen tool extras', PEN_TOOL_EXTRAS, PEN_TOOL_EXTRAS_TEXTS),
     settingsTextKind('auto rules resizer', AUTO_RULES_RESIZER, AUTO_RULES_RESIZER_TEXTS),
     {
-      kind: 'color by digit defaults',
+      kind: 'auto color cells defaults',
       group: 'ordinary',
       scripts: [COLOR_BY_DIGIT],
       start: true,
       weight: 1,
       arg: () => fc.boolean(),
-      label: (save) => `Color by Digit dialog: Restore defaults ${save ? 'Save' : 'Cancel'}`,
-      run: (env, save) => env.restoreDefaults('color by digit', save)
+      label: (save) => `Auto Color Cells dialog: Restore defaults ${save ? 'Save' : 'Cancel'}`,
+      run: (env, save) => env.restoreDefaults('auto color cells', save)
     },
     {
       kind: 'text anywhere defaults',
@@ -1235,7 +1235,7 @@ const startArbitrary = (puzzle, weights, kinds) => fc.array(actionArbitrary(puzz
 
 export const DEFAULT_MAX_COMMANDS = 20
 
-// The kinds that save a setting or an index, whose deleted save shows only after a reload (#936): Color by Digit's mode, Pen Tool Extras' line mode, Text Anywhere's note color, background, the
+// The kinds that save a setting or an index, whose deleted save shows only after a reload (#936): Auto Color Cells's mode, Pen Tool Extras' line mode, Text Anywhere's note color, background, the
 // color presets and restyle, and the two that can remove the last note (they write the notes index). `reloadAfterSettings` draws a reload after them.
 export const SETTINGS_KINDS = ['color mode', 'pen line mode', 'note box color', 'note background', 'note color preset', 'note restyle', 'clear notes', 'note erase']
 

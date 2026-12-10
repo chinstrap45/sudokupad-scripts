@@ -142,8 +142,9 @@ describe('selectLiveFiles', () => {
     assert.deepEqual(pick('logic-masters-puzzle-preview.user.js'), ['live/logic-masters-puzzle-preview/lm.live.mjs'])
   })
 
-  it('selects only the folder of a script that is not a SudokuPad one', () => {
+  it('selects only the folder of a script that is not a SudokuPad one, and nothing for the frozen handover', () => {
     assert.deepEqual(select('logic-masters-puzzle-preview.user.js'), { files: ['live/logic-masters-puzzle-preview/lm.live.mjs'], widenedBy: null })
+    assert.deepEqual(select('color-by-digit.user.js'), { files: [], widenedBy: null })
   })
 
   it('selects the live files whose references reach a changed helper, however deep', () => {
@@ -280,9 +281,9 @@ describe('the real tree', () => {
   it('maps a script table to the top-level live files only, and a table with a script to that script\'s folder too', () => {
     const topLevel = liveFilesIn().filter((f) => !f.slice('live/'.length).includes('/'))
     for (const table of TABLES) assert.deepEqual(pick(table), { files: topLevel, widenedBy: null, total: liveFilesIn().length }, table)
-    const { files } = pick(...TABLES, 'color-by-digit.user.js')
-    assert.deepEqual(files, pick('color-by-digit.user.js').files)
-    assert.ok(files.some((f) => f.startsWith('live/color-by-digit/')))
+    const { files } = pick(...TABLES, 'auto-color-cells.user.js')
+    assert.deepEqual(files, pick('auto-color-cells.user.js').files)
+    assert.ok(files.some((f) => f.startsWith('live/auto-color-cells/')))
     assert.ok(!files.some((f) => f.startsWith('live/pen-tool-extras/')))
   })
 

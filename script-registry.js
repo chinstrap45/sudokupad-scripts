@@ -4,13 +4,18 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 
+// A script's old install address, which every copy installed from it still checks for updates, to its new one. The old file stays
+// frozen at one handover version whose @updateURL and @downloadURL name the new file, so those copies' next update leads there (#1620;
+// docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md, and docs/research/tooling/tampermonkey-in-playwright.md § Driving
+// an update check has what is known of how).
+const HANDOVERS = { 'color-by-digit.user.js': 'auto-color-cells.user.js' }
 // Scripts for another site than SudokuPad: published like the others (install link on the homepage; @version raised on a change) but
 // with no Framework, guard, lib blocks or settings dialog, so every loop over SudokuPad's scripts (scriptFiles) leaves them out.
 const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js']
 // Scripts not in prod yet (#1348): build-site.js leaves their homepage entry off the prod site and keeps it on the dev site, and the
 // README's table never lists them. They keep their root path and @updateURL, so copies already installed still update.
 const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
-const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js')).sort()
+const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))
 
 // The text of a SudokuPad script, by its file name.
@@ -30,4 +35,4 @@ const guardIds = () => scriptFiles().map((file) => guardId(scriptSource(file)))
 // The scripts that copy in the welcome bar (lib/welcome-bar.js).
 const welcomeBarScripts = () => scriptFiles().filter((file) => scriptSource(file).includes('// <lib:welcome-bar>'))
 
-module.exports = { OTHER_SITE_SCRIPTS, DEV_SCRIPTS, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
+module.exports = { HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

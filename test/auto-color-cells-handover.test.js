@@ -1,0 +1,39 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const crypto = require('node:crypto')
+const fs = require('node:fs')
+const path = require('node:path')
+const { compareVersions, headerField, headerVersion } = require('../userscript-header.js')
+const { RAW } = require('../tag-pictures.js')
+const { HANDOVERS } = require('../script-registry.js')
+
+// color-by-digit.user.js, Auto Color Cells' old install address, stays frozen as its handover (#1620,
+// docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md): a copy installed from it updates to this file, whose @updateURL and
+// @downloadURL send every later update to auto-color-cells.user.js. `npm run test:tampermonkey` follows the move in a real Tampermonkey.
+const OLD_ADDRESS = 'color-by-digit.user.js'
+const NEW_ADDRESS = 'auto-color-cells.user.js'
+// The last @version main served from the old address, before the move.
+const LAST_OLD_VERSION = '0.27.64'
+const HANDOVER_VERSION = '0.28.1'
+// The SHA-256 of color-by-digit.user.js as the handover shipped it: Color by Digit 0.28.0 (#1619) with its version raised and its
+// addresses moved. Auto Color Cells' later changes never reach it: nobody installs from it.
+const HANDOVER_SHA256 = '244578ef403cb6164ec4539be796581ba6a6851a59017a012ad56618b5da7ba0'
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
+const newerThan = (a, b) => compareVersions(a, b) > 0
+
+test('color-by-digit.user.js is the frozen handover: it sends updates to auto-color-cells.user.js under the same @namespace', () => {
+  const handover = read(OLD_ADDRESS)
+  const script = read(NEW_ADDRESS)
+  assert.deepEqual(HANDOVERS, { [OLD_ADDRESS]: NEW_ADDRESS })
+  for (const source of [handover, script]) {
+    for (const field of ['updateURL', 'downloadURL']) assert.equal(headerField(source, field), RAW + NEW_ADDRESS, field)
+  }
+  assert.equal(headerField(handover, 'namespace'), headerField(script, 'namespace'), 'a new @namespace installs a second copy')
+  assert.equal(headerField(handover, 'name'), 'SudokuPad Color by Digit')
+  assert.equal(headerField(script, 'name'), 'SudokuPad Auto Color Cells')
+  assert.equal(headerVersion(handover), HANDOVER_VERSION, 'the handover is frozen at one version')
+  assert.equal(crypto.createHash('sha256').update(handover).digest('hex'), HANDOVER_SHA256, 'color-by-digit.user.js is byte for byte the handover: never mirror Auto Color Cells into it')
+  assert.ok(newerThan(HANDOVER_VERSION, LAST_OLD_VERSION), 'a copy from the old address updates to the handover')
+  assert.ok(newerThan(headerVersion(script), HANDOVER_VERSION), 'the handover updates to auto-color-cells.user.js')
+})

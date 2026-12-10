@@ -247,12 +247,12 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
   }
 })
 
-// The fuzz's seed 1335312343: the fuzz's long rules, which the fit widens to the window's edge at 1200 px, then the dl corner shrunk by 241 px. With Color by Digit's
+// The fuzz's seed 1335312343: the fuzz's long rules, which the fit widens to the window's edge at 1200 px, then the dl corner shrunk by 241 px. With Auto Color Cells's
 // button the controls column is wider than the shrunk pane, and the shrink moved it right, past the window's edge, with the button's pad-menu arrow half off the page.
 describe('a dl corner drag that shrinks a pane at the window\'s edge', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   const columnRight = (p) => p.evaluate(() => document.getElementById('controls').getBoundingClientRect().right)
-  for (const [name, scripts] of /** @type {[name: string, scripts: string[]][]} */ ([['with Color by Digit\'s button in the column', [SCRIPT_FILE, 'color-by-digit.user.js']], ['with nothing wider than the pane in the column', [SCRIPT_FILE]]])) {
+  for (const [name, scripts] of /** @type {[name: string, scripts: string[]][]} */ ([['with Auto Color Cells\'s button in the column', [SCRIPT_FILE, 'auto-color-cells.user.js']], ['with nothing wider than the pane in the column', [SCRIPT_FILE]]])) {
     it(`narrows the pane and keeps the column 8 px inside the window at the most, ${name}`, async () => {
       const { context, p, errors } = await rulesPage(window, undefined, RULES_TEXT)
       try {
@@ -275,12 +275,12 @@ describe('a dl corner drag that shrinks a pane at the window\'s edge', { concurr
 // The fuzz's seed 1198984770 (#1015): the fuzz's long rules in a 1200 x 900 window, the ur corner dragged 241 px down and the small A pressed 3 times. Each press shortens the fitted pane the
 // shrink is taken from, until the pane's floor holds it taller than the shrink asks; the column kept the whole move, ended below the window's bottom and the button's pad-menu arrow
 // had no press point, so its menu never opened.
-describe('a ur corner drag that shrinks a pane, then the small A, with Color by Digit\'s button in the column', { concurrency: false }, () => {
+describe('a ur corner drag that shrinks a pane, then the small A, with Auto Color Cells\'s button in the column', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }
   it('keeps the column inside the window, and the button\'s arrow opens the menu', async () => {
     const { context, p, errors } = await rulesPage(window, undefined, RULES_TEXT)
     try {
-      await inject(p, [SCRIPT_FILE, 'color-by-digit.user.js'])
+      await inject(p, [SCRIPT_FILE, 'auto-color-cells.user.js'])
       await settle(async () => (await fontPx(p)) > 0, true)
       await dragCorner(p, 'ur', 0, 241)
       for (let i = 0; i < 3; i++) await pressFont(p, -1) // the font reaches its floor on the way, where the button grays

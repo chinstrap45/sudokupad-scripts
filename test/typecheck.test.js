@@ -45,9 +45,10 @@ function assertWrongArgument ({ status, output }, file, line = '\\d+') {
 }
 
 describe('the type check in npm run lint (#1368)', () => {
-  it('passes over the tree, reading no copied lib block', () => {
+  it('passes over the tree, reading neither a copied lib block nor the frozen color-by-digit.user.js', () => {
     const { status, output } = lintCopy({
-      [SCRIPT]: (text) => text.replace(/^ *\/\/ <\/lib:wrap-index>$/m, (close) => `  ${WRONG_LIB_ARGUMENT}${close}`)
+      [SCRIPT]: (text) => text.replace(/^ *\/\/ <\/lib:wrap-index>$/m, (close) => `  ${WRONG_LIB_ARGUMENT}${close}`),
+      'color-by-digit.user.js': append("Math.abs('one')\n")
     })
     assert.equal(status, 0, output)
   })

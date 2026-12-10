@@ -31,7 +31,7 @@ const SWITCH_ROWS = {
 }
 // The columns of a dialog that has more than the one; a field starts at the edge of the column it is in.
 const COLUMNS = {
-  'color-by-digit.user.js': '.cbd-column',
+  'auto-color-cells.user.js': '.cbd-column',
   'pen-tool-extras.user.js': '.pen-tool-extras-cell',
   'text-anywhere.user.js': '.text-anywhere-slider-column'
 }

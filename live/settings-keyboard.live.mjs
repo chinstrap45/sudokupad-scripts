@@ -147,7 +147,7 @@ for (const script of SETTINGS_SCRIPTS) {
         await p.locator('.dialog').waitFor({ state: 'detached' })
         assert.notDeepEqual(await ownedSettings(p, script), saved)
         assert.equal(await p.evaluate(() => window.__closes), 1)
-        // Color by Digit's own colors may follow what it saved; the digits and marks may not.
+        // Auto Color Cells's own colors may follow what it saved; the digits and marks may not.
         const withoutColors = (state) => JSON.stringify(JSON.parse(state).map(([value, marks]) => [value, marks]))
         assert.equal(withoutColors(await boardState(p)), withoutColors(board))
         assert.equal(await currentTool(p), tool)

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.131
+// @version      1.32.132
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.131'
+  const VERSION = '1.32.132'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1167,7 +1167,7 @@
   const COPY_OWNERS = {
     AdjustableGridLabels_: 'Adjustable Grid Labels',
     AutoRulesResizer_: 'Auto Rules Resizer',
-    ColorByDigit_: 'Color by Digit',
+    ColorByDigit_: 'Auto Color Cells',
     DarkPage_: 'Dark Page',
     PenColor_: 'Pen Tool Extras',
     EdgeMarks_: 'Pen Tool Extras',

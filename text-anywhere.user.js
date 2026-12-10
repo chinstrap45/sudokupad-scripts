@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.161
+// @version      0.46.162
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -20,7 +20,7 @@
 (function () {
   'use strict'
 
-  const VERSION = '0.46.161'
+  const VERSION = '0.46.162'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -2686,7 +2686,7 @@
   const COPY_OWNERS = {
     AdjustableGridLabels_: 'Adjustable Grid Labels',
     AutoRulesResizer_: 'Auto Rules Resizer',
-    ColorByDigit_: 'Color by Digit',
+    ColorByDigit_: 'Auto Color Cells',
     DarkPage_: 'Dark Page',
     PenColor_: 'Pen Tool Extras',
     EdgeMarks_: 'Pen Tool Extras',
@@ -3613,7 +3613,7 @@
    */
   const isUndoMark = (entry, pen) => typeof entry === 'string' && entry.startsWith(`pe:${pen}`)
 
-  // What the pen tool sends for one stroke, in a group of its own, with the player's selection put back inside it (Color by Digit's `inOneUndoStep` pattern).
+  // What the pen tool sends for one stroke, in a group of its own, with the player's selection put back inside it (Auto Color Cells's `inOneUndoStep` pattern).
   /**
    * @param {{ pen: string, cell: unknown, selected: unknown[] }} mark
    */

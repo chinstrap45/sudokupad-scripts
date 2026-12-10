@@ -5,7 +5,7 @@ import { openPage, startPuzzle } from '../page.mjs'
 import { boardState, mouseDrag, placeNote, restart, selectCell, undoAll, undoDepth } from '../board.mjs'
 import { openPenTool, penEntries } from '../pen.mjs'
 import { CLASSIC_GIVENS, installAll, NOTE_POINT, openPuzzleId, puzzleData, puzzleIdFor, resumeAfterHistory, startWithTools } from '../puzzles.mjs'
-import { plantOddEvenCells } from '../color-by-digit/color-by-digit-fixtures.mjs'
+import { plantOddEvenCells } from '../auto-color-cells/auto-color-cells-fixtures.mjs'
 import { flushSave } from '../all-scripts.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
@@ -69,7 +69,7 @@ describe('Text Anywhere\'s undo marks beside the other scripts', { concurrency: 
     })
   })
 
-  describe('with Pen Tool Extras and Color by Digit', () => {
+  describe('with Pen Tool Extras and Auto Color Cells', () => {
     it('the mark draws nothing and changes no colors', async () => {
       const before = await boardState(p)
       await placeNote(p, NOTE_POINT, '15')

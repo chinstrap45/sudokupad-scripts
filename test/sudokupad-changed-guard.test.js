@@ -48,8 +48,8 @@ test('no script calls SudokuPad outside a feature\'s guard: when SudokuPad chang
   assert.ok(taken >= 100, `${taken} ways back in`)
 })
 
-// Color by Digit reads its saved profiles while it builds the dialog, so it gets a SudokuPad with nothing saved.
-const nothingSaved = { 'color-by-digit.user.js': (roots) => { roots.Framework.getData = () => null } }
+// Auto Color Cells reads its saved profiles while it builds the dialog, so it gets a SudokuPad with nothing saved.
+const nothingSaved = { 'auto-color-cells.user.js': (roots) => { roots.Framework.getData = () => null } }
 
 test('every listener a script adds to its settings dialog as it opens runs under the guard: a throw in one stays in the script and closes the dialog', () => {
   const reached = {}

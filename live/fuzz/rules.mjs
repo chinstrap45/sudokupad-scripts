@@ -96,7 +96,7 @@ const asReopened = (page) => {
   return bared ? { ...page, colorByDigit: { ...shown, mode: shown.savedMode } } : page
 }
 
-// What a reload must leave as it was, but for that mode. Color by Digit colors the entered cells every time the page opens in On mode, as one undo step, so a coloring
+// What a reload must leave as it was, but for that mode. Auto Color Cells colors the entered cells every time the page opens in On mode, as one undo step, so a coloring
 // undone before the reload comes back by design: in those modes the cells' colors (and the serialized cells that hold them) are left out. Not read: the notes
 // (notes-survive-reload counts a note still open for typing), the cells selected, the undo stack depth and the letter pad, none of which a reload promises to keep. Read too: the settings the scripts save
 // (the selected pen, the pen line mode and the pen colors; the note color, background and colors), as the page shows them, since a deleted save shows only after a reload (#935).
@@ -122,7 +122,7 @@ export const RULES = [
   {
     name: 'undo-to-start',
     // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo
-    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). One exception: Color by Digit's coloring of an unplayed puzzle is the board Undo
+    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). One exception: Auto Color Cells's coloring of an unplayed puzzle is the board Undo
     // rebuilds from, so in On mode a given may hold colors and nothing else.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []
@@ -199,7 +199,7 @@ export const RULES = [
   },
   {
     name: 'mode-change-saved',
-    // Color by Digit: a mode change is saved as it is made. An Undo (a Restart's own among them) may move the button and keep the saved mode (#1496), and a reload
+    // Auto Color Cells: a mode change is saved as it is made. An Undo (a Restart's own among them) may move the button and keep the saved mode (#1496), and a reload
     // is `reload-changes-nothing`'s.
     check: ({ now, before, action }) => {
       if (UNDOING_KINDS.includes(action) || action === 'restart' || action === 'reload') return []
@@ -210,7 +210,7 @@ export const RULES = [
   },
   {
     name: 'digit-cells-colored',
-    // Color by Digit: in On mode a cell that has an entered digit holds its group's color. Checked on the cells whose digit just changed and, when the
+    // Auto Color Cells: in On mode a cell that has an entered digit holds its group's color. Checked on the cells whose digit just changed and, when the
     // mode or the groups (a profile switch, a saved dialog) just changed, on every cell, except after an Undo or Redo: it brings back a board as it was, hand-colored cells
     // included (#1143). A color taken off by hand with the color tool is the player's, and stays.
     check: ({ now, before, action }) => {

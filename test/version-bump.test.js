@@ -80,6 +80,7 @@ describe(`this checkout against ${BASE_REF}`, () => {
       return t.skip(`${BASE_REF} is not fetched`)
     }
     const mergeBase = git('merge-base', BASE_REF, 'HEAD').trim()
+    // A handover is frozen at one version (#711, #1620), so it is not one of the scripts whose bump is checked.
     const tracked = new Set(git('ls-files', '*.user.js').split('\n').filter(Boolean))
     const files = publishedScriptFiles().filter((file) => tracked.has(file))
     assert.notEqual(files.length, 0, 'git ls-files found no *.user.js')

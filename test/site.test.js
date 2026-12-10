@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { RAW, PICTURES, TAG_LENGTH, TAGGED_PATH, pictureTags, pictureAddress, pictureFile, tagOf } = require('../tag-pictures.js')
-const { scriptFiles, publishedScriptFiles, DEV_SCRIPTS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
 const { headerField } = require('../userscript-header.js')
 const SCRIPT_SUFFIX = '.user.js'
 // penpa-edit's Redirect script lives in chinstrap45/penpa-edit, not here (#1174): its entry links out and no file of this repo backs it.
@@ -23,7 +23,7 @@ test('SITE_ADDRESS matches a link to the site by its full address', () => {
 const HOME = 'index.html'
 const DETAILS = 'pen-tool-extras.html'
 const DRAW = 'text-anywhere.html'
-const CBD = 'color-by-digit.html'
+const CBD = 'auto-color-cells.html'
 const LABELS = 'adjustable-grid-labels.html'
 const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
@@ -76,10 +76,12 @@ test('every picture the site loads is in a script folder of docs/research/ or in
   }
 })
 
+// A handover (color-by-digit.user.js) is an old address kept so installed copies move on, and is never linked.
 // A dev script's entry is on this homepage too: build-site.js leaves it off the prod site.
 test('every script in the repo root has an install link on the homepage (Chris: no script is left off the site)', () => {
   const home = scriptLinks(read(HOME))
   for (const s of publishedScriptFiles()) assert.ok(home.includes(RAW + s), `${s} has no install link on site/${HOME}`)
+  for (const old of Object.keys(HANDOVERS)) assert.ok(!home.includes(RAW + old), `site/${HOME} links the handover ${old}`)
 })
 
 test('the README script table lists no dev script', () => {
@@ -169,7 +171,7 @@ test(`the one redirect page is a meta refresh and a plain link to ${DRAW}`, () =
 const DETAIL_PAGES = [
   { page: DETAILS, script: 'pen-tool-extras', name: 'Pen Tool Extras' },
   { page: DRAW, script: 'text-anywhere', name: 'Text Anywhere' },
-  { page: CBD, script: 'color-by-digit', name: 'Color by Digit' },
+  { page: CBD, script: 'auto-color-cells', name: 'Auto Color Cells' },
   { page: LABELS, script: 'adjustable-grid-labels', name: 'Adjustable Grid Labels' }
 ]
 
@@ -278,7 +280,8 @@ test('the theme fonts, Fredoka and Nunito, are served from site/ beside their OF
   }
 })
 
-test('every SudokuPad script names ChinStrap as its @author', () => {
+test('every SudokuPad script but the frozen handover names ChinStrap as its @author', () => {
+  // scriptFiles() leaves out the handover, color-by-digit.user.js, which stays frozen (#1620).
   for (const s of scriptFiles()) {
     assert.equal(headerField(fs.readFileSync(path.join(ROOT, s), 'utf8'), 'author'), 'ChinStrap', s)
   }
@@ -315,7 +318,7 @@ test(`${DETAILS} good to know names every mark others need the script to see`, (
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
 const ROWS = [
-  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Color by Digit', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], [PENPA_REDIRECT_NAME, undefined]
+  ['Pen Tool Extras', DETAILS], ['Text Anywhere', DRAW], ['Auto Color Cells', CBD], ['Dark Page', undefined], ['Auto Rules Resizer', undefined], ['UI Tweaks', undefined], ['Adjustable Grid Labels', LABELS], ['Logic Masters Puzzle Preview', undefined], ['Logic Masters List Tools', undefined], [PENPA_REDIRECT_NAME, undefined]
 ]
 const rowsOf = html => html.split(/<section class="row"(?: id="[^"]*")?>/).slice(1)
 
@@ -342,7 +345,7 @@ test('the Install button is styled once, in style.css, and shared by every page'
 })
 
 test(`${HOME}'s other rows show one picture and no pager`, () => {
-  for (const row of rowsOf(read(HOME)).filter(r => !r.includes('<h2>Text Anywhere</h2>') && !r.includes('<h2>Pen Tool Extras</h2>') && !r.includes('<h2>Color by Digit</h2>') && !r.includes('<h2>Adjustable Grid Labels</h2>'))) {
+  for (const row of rowsOf(read(HOME)).filter(r => !r.includes('<h2>Text Anywhere</h2>') && !r.includes('<h2>Pen Tool Extras</h2>') && !r.includes('<h2>Auto Color Cells</h2>') && !r.includes('<h2>Adjustable Grid Labels</h2>'))) {
     assert.equal(imgs(row).length, 1)
     assert.doesNotMatch(row, /slide-caption|slideshow/)
   }
@@ -373,7 +376,7 @@ test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and
   const html = read(HOME)
   const groups = [...html.matchAll(/<h2 class="group">([^<]*)<\/h2>([\s\S]*?)(?=<h2 class="group">|<footer>)/g)].map(m => [m[1], rowsOf(m[2]).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])])
   assert.deepEqual(groups, [
-    ['SudokuPad', ['Pen Tool Extras', 'Text Anywhere', 'Color by Digit', 'Dark Page', 'Auto Rules Resizer', 'UI Tweaks', 'Adjustable Grid Labels']],
+    ['SudokuPad', ['Pen Tool Extras', 'Text Anywhere', 'Auto Color Cells', 'Dark Page', 'Auto Rules Resizer', 'UI Tweaks', 'Adjustable Grid Labels']],
     ['Other', ['Logic Masters Puzzle Preview', 'Logic Masters List Tools', PENPA_REDIRECT_NAME]]
   ])
 })
@@ -381,7 +384,7 @@ test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and
 // Each slideshow's pictures, alt text and captions live once, in site/slideshows.json; `node sync-slides.js` writes them into the pages.
 const { SHOWS: SOURCE, slidesOn, syncText, escape: escapeHtml } = require('../sync-slides.js')
 const SHOWS = [
-  { heading: 'Color by Digit', page: CBD, id: 'color-by-digit' },
+  { heading: 'Auto Color Cells', page: CBD, id: 'auto-color-cells' },
   { heading: 'Pen Tool Extras', page: DETAILS, id: 'pen-tool-extras' },
   { heading: 'Text Anywhere', page: DRAW, id: 'text-anywhere' },
   { heading: 'Adjustable Grid Labels', page: LABELS, id: 'adjustable-grid-labels' }
@@ -684,7 +687,7 @@ test(`${CBD} shows the settings dialog as one annotated picture whose alt text n
   assert.ok(m, `site/${CBD} has no <h2>The settings dialog</h2>`)
   const found = imgs(m[1])
   assert.equal(found.length, 1, 'the settings dialog section is not one picture')
-  assert.ok(withoutTag(found[0]).includes(`src="${RAW}docs/research/color-by-digit/color-by-digit-dialog-annotated.png"`))
+  assert.ok(withoutTag(found[0]).includes(`src="${RAW}docs/research/auto-color-cells/auto-color-cells-dialog-annotated.png"`))
   const alt = (found[0].match(/alt="([^"]*)"/) || [])[1] || ''
   for (const label of ['Settings icons', 'Mode and pulldown', 'Selected profile', 'Profile list', 'Palette and digits', 'Bottom row']) {
     assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)
@@ -754,17 +757,17 @@ shared({
 
 shared({
   page: CBD,
-  script: 'color-by-digit',
-  name: 'Color by Digit',
+  script: 'auto-color-cells',
+  name: 'Auto Color Cells',
   summary: CBD_SUMMARY,
-  homePicture: 'color-by-digit-lead.png'
+  homePicture: 'auto-color-cells-lead.png'
 })
 
 // #1516: a card's first picture is the script's result, in the 16:10 of the homepage's slide frame, so it fills the frame.
 const RESULTS = [
   ['Pen Tool Extras', 'pen-tool-extras/pen-tool-extras-lead.png'],
   ['Text Anywhere', 'text-anywhere/text-anywhere-lead.png'],
-  ['Color by Digit', 'color-by-digit/color-by-digit-lead.png'],
+  ['Auto Color Cells', 'auto-color-cells/auto-color-cells-lead.png'],
   ['Dark Page', 'dark-page/dark-page-split.png'],
   ['UI Tweaks', 'ui-tweaks/ui-tweaks.png'],
   ['Auto Rules Resizer', 'auto-rules-resizer/auto-rules-resizer.png'],
@@ -805,7 +808,7 @@ const README = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
 const SUMMARY_SCRIPTS = [
   { name: 'Pen Tool Extras', details: DETAILS },
   { name: 'Text Anywhere', details: DRAW },
-  { name: 'Color by Digit', details: CBD },
+  { name: 'Auto Color Cells', details: CBD },
   { name: 'Dark Page' },
   { name: 'Auto Rules Resizer' },
   { name: 'UI Tweaks' }
@@ -901,10 +904,10 @@ test('every details page links its script\'s reference page from a More detail l
   }
 })
 
-test("Color by Digit's long notes are on its reference page, not in the README", () => {
-  const notes = README.match(/### Color by Digit\n([\s\S]*?)\n### /)[1]
-  assert.ok(notes.length < 1500, `the README's Color by Digit notes are ${notes.length} characters`)
-  assert.match(notes, /docs\/color-by-digit\.md/)
+test("Auto Color Cells's long notes are on its reference page, not in the README", () => {
+  const notes = README.match(/### Auto Color Cells\n([\s\S]*?)\n### /)[1]
+  assert.ok(notes.length < 1500, `the README's Auto Color Cells notes are ${notes.length} characters`)
+  assert.match(notes, /docs\/auto-color-cells\.md/)
 })
 
 test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anywhere tool, and keep "white outline" to Pen Tool Extras', () => {

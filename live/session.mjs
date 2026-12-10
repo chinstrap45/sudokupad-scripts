@@ -26,7 +26,7 @@ import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-regis
 /** @typedef {PageOptions & { contextOptions?: import('playwright').BrowserContextOptions }} OpenOptions */
 
 const ROOT = new URL('../', import.meta.url)
-// SudokuPad's scripts at the repo root, by file name.
+// The scripts at the repo root, by file name; a handover (script-registry.js) is none.
 export const SCRIPT_FILES = scriptFiles()
 // Every published script, SudokuPad's and other sites' (SCRIPT_FILES is SudokuPad's alone).
 export const PUBLISHED_FILES = publishedScriptFiles()

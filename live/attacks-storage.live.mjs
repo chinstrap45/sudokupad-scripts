@@ -9,7 +9,7 @@ import { openPenTool, penEntries, setSlider } from './pen.mjs'
 import { actButton, closeDialogWith, ownedSettings, paste, STATUS } from './settings.mjs'
 import { scriptRecord, SETTINGS_SCRIPTS } from './scripts.mjs'
 import { readUntil } from './settle.mjs'
-import { labelOn } from './color-by-digit/color-by-digit-fixtures.mjs'
+import { labelOn } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import * as textAnywhere from './text-anywhere/text-anywhere-fixtures.mjs'
 import { addPage, openWith, useBrowser } from './session.mjs'
 import { slideTo } from './slider.mjs'
@@ -37,7 +37,7 @@ describe('attacks on storage', { concurrency: false }, () => {
     it('attack 73: a full store (setItem throws QuotaExceededError) on the scripts\' own keys leaves every feature working in the session, tells the user in plain words and turns no saved data off', async () => {
       // Only the scripts' keys refuse: SudokuPad's own writes (its tool and progress) throw uncaught on a full store with no script installed.
       // The keys are the three scripts', as SETTINGS_SCRIPTS names them, behind the site's own prefix.
-      const owns = SETTINGS_SCRIPTS.filter((script) => ['text-anywhere.user.js', 'pen-tool-extras.user.js', 'color-by-digit.user.js'].includes(script.file)).map((script) => script.owns.source)
+      const owns = SETTINGS_SCRIPTS.filter((script) => ['text-anywhere.user.js', 'pen-tool-extras.user.js', 'auto-color-cells.user.js'].includes(script.file)).map((script) => script.owns.source)
       await p.evaluate((patterns) => {
         const set = Storage.prototype.setItem
         Storage.prototype.setItem = function (key, value) {
@@ -63,13 +63,13 @@ describe('attacks on storage', { concurrency: false }, () => {
       assert.equal(withoutUndoMarks(await penEntries(p), textAnywhere.UNDO_MARK_PEN).length, 3, 'Pen Tool Extras draws the line')
 
       const before = await labelOn(p)
-      await p.click(scriptRecord('color-by-digit.user.js').button)
-      assert.notEqual(await readUntil(() => labelOn(p), (label) => label !== before), before, 'Color by Digit changes its mode')
+      await p.click(scriptRecord('auto-color-cells.user.js').button)
+      assert.notEqual(await readUntil(() => labelOn(p), (label) => label !== before), before, 'Auto Color Cells changes its mode')
 
       assert.deepEqual(errors, [])
       const told = await p.locator(NOTICE_BAR).allTextContents()
       assert.deepEqual(told.map((text) => text.replace('×', '')).sort(), [
-        'Color by Digit: the browser has no room left, so saved settings could not be saved.',
+        'Auto Color Cells: the browser has no room left, so saved settings could not be saved.',
         'Pen Tool Extras: the browser has no room left, so saved settings could not be saved.',
         'Text Anywhere: the browser has no room left, so saved notes and settings could not be saved.'
       ], 'each bar names the browser, not SudokuPad')
@@ -147,7 +147,7 @@ describe('attacks on storage', { concurrency: false }, () => {
     // The other tab changes three settings, one of each script, the way a user does.
     await setSlider(other.p, THICKNESS, OTHER_TAB_THICKNESS)
     const modeBefore = await labelOn(other.p)
-    await other.p.click(scriptRecord('color-by-digit.user.js').button)
+    await other.p.click(scriptRecord('auto-color-cells.user.js').button)
     const modeThere = await readUntil(() => labelOn(other.p), (label) => label !== modeBefore)
     await pickTool(other.p, 'textanywhere')
     await slideTo(other.p, textAnywhere.SIZE_SLIDER, 40)

@@ -155,7 +155,7 @@ describe('the rules', () => {
       assert.deepEqual(check('reload-changes-nothing', { ...board, cells: ['5////1', '', ''] }, { before: selected, action: 'reload' }), ['cells was ["5///5","",""] and is now ["5","",""]'])
       assert.equal(check('reload-changes-nothing', { ...board, cells: ['', '', ''] }, { before: { ...board, cells: ['5////1', '', ''] }, action: 'reload' }).length, 1)
     })
-    it('fails when a reload changes the pen strokes drawn, the page color or the Color by Digit mode', () => {
+    it('fails when a reload changes the pen strokes drawn, the page color or the Auto Color Cells mode', () => {
       assert.equal(check('reload-changes-nothing', { ...board, penDrawn: [] }, { before: board, action: 'reload' }).length, 1)
       assert.equal(check('reload-changes-nothing', { ...board, pageColor: 'rgb(0, 0, 0)' }, { before: board, action: 'reload' }).length, 1)
       assert.ok(check('reload-changes-nothing', { ...board, colorByDigit: colorByDigit('On', [['5', ['5']], [''], ['']]) }, { before: board, action: 'reload' }).includes('colorMode was "Off" and is now "On"'))
@@ -189,7 +189,7 @@ describe('the rules', () => {
     it('fails when a reload changes the cell colors in Off mode, which colors no cell', () => {
       assert.equal(check('reload-changes-nothing', { ...board, colorByDigit: colorByDigit('Off', [['5', []], [''], ['']]) }, { before: board, action: 'reload' }).length, 1)
     })
-    it('holds when a reload colors the cells in On mode, which Color by Digit does every time the page opens', () => {
+    it('holds when a reload colors the cells in On mode, which Auto Color Cells does every time the page opens', () => {
       const bare = { cells: ['', '', ''], colorByDigit: colorByDigit('On', [['5'], [''], ['']]) }
       const colored = { cells: ['5///5', '', ''], colorByDigit: colorByDigit('On', [['5', ['5']], [''], ['']]) }
       assert.deepEqual(check('reload-changes-nothing', colored, { before: bare, action: 'reload' }), [])

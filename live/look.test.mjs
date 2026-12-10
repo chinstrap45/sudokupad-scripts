@@ -4,7 +4,7 @@ import { openOptions, parseArgs, useReplayEnv, USAGE } from './look.mjs'
 import { modeFor } from './cache.mjs'
 import { suiteRunEnv } from './watch.mjs'
 
-const FILES = ['color-by-digit.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js']
+const FILES = ['auto-color-cells.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js']
 
 describe('parseArgs', () => {
   it('takes every script, no settings and the normal tool by default', () => {
@@ -19,7 +19,7 @@ describe('parseArgs', () => {
   })
 
   it('refuses a script it does not know, listing the ones it does', () => {
-    assert.throws(() => parseArgs(['--scripts', 'nope', '--eval', 's.js'], FILES), /no script "nope".*color-by-digit/)
+    assert.throws(() => parseArgs(['--scripts', 'nope', '--eval', 's.js'], FILES), /no script "nope".*auto-color-cells/)
   })
 
   it('splits a setting at its first =, so the value may hold one', () => {

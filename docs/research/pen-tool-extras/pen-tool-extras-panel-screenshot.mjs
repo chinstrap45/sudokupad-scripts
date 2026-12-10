@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 
 const url = readFileSync(new URL('../../../live/puzzle-url.txt', import.meta.url), 'utf8').trim()
 const script = readFileSync(new URL('../../../pen-tool-extras.user.js', import.meta.url), 'utf8')
-const colorByDigit = readFileSync(new URL('../../../color-by-digit.user.js', import.meta.url), 'utf8')
+const colorByDigit = readFileSync(new URL('../../../auto-color-cells.user.js', import.meta.url), 'utf8')
 const out = (name) => new URL(`./${name}`, import.meta.url).pathname
 
 const browser = await chromium.launch()

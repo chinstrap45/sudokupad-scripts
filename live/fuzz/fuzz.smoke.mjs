@@ -12,7 +12,7 @@ import { rulesWidth } from '../all-scripts.mjs'
 import { FONT_BAR } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { penDrawnCount } from '../pen.mjs'
 import { ERROR_LOG_SCRIPTS, MORE_TEXT, PROFILE_NAMES, RICH_NOTES, scriptedList } from './actions.mjs'
-import { labelOn } from '../color-by-digit/color-by-digit-fixtures.mjs'
+import { labelOn } from '../auto-color-cells/auto-color-cells-fixtures.mjs'
 import { ownedSettings } from '../settings.mjs'
 import { settingsScript } from '../scripts.mjs'
 import { COLOR_PICKERS, fuzz, fuzzScripted, openTarget } from './fuzz.mjs'
@@ -56,7 +56,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('cages 9x9, long rules'), steps })
   })
 
-  it('a bottom-left rules drag after a top-right shrink and the large A keeps the Color by Digit arrow in the window, so the pad menu opens (#1189)', async () => {
+  it('a bottom-left rules drag after a top-right shrink and the large A keeps the Auto Color Cells arrow in the window, so the pad menu opens (#1189)', async () => {
     // Seed 1446087884's shrink: the shrink moved the column down, the large A lifted it to the window's bottom, and the grow left it 27 px below the window.
     const steps = [['rules drag', ['ur', 0, 27]], ['rules font', [1, 3]], ['rules drag', ['dl', 146, 44]], ['profile switch', 0]]
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
@@ -108,7 +108,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
       ['note drag, Escape', [4, 68]], ['erase held, tool key', [90, 98, 'x']], ['error log', [3, false]], ['color mode', null],
       ['note drag held still', [1, 94]], ['hide all notes', false], ['note drag, resize', [1, 4]], ['profile switch', 2],
       ['tool key', 'v'], ['enter digit', [74, '7']], ['note drag, undo', [0, 129]], ['type digit', '0'],
-      ['color by digit settings text', ['[]', true]], ['color button hold', true], ['erase held, Escape', [65, 135, null]], ['size key', [[2, 120], false, 1, 1]]
+      ['auto color cells settings text', ['[]', true]], ['color button hold', true], ['erase held, Escape', [65, 135, null]], ['size key', [[2, 120], false, 1, 1]]
     ]
     // The seventeenth step is any one: the note is cleared before an action starts.
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('12x12'), steps: [...steps, ['undo', null]] })
@@ -221,18 +221,18 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     }
   })
 
-  it('a reload after Color by Digit, a Restart and a UI Tweaks Cancel changes nothing the player sees (#943)', async () => {
+  it('a reload after Auto Color Cells, a Restart and a UI Tweaks Cancel changes nothing the player sees (#943)', async () => {
     // Seed 2066036500's shrink: two cells showed a color before the reload and none after it.
     const steps = [['color mode', null], ['restart', false], ['ui tweaks dialog', [false, true, true, true, false]], ['reload', null]]
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('recorded 9x9'), steps })
   })
 
-  it('a reload after a Restart and Undo back to the start under Color by Digit changes nothing the player sees (#1032)', async () => {
+  it('a reload after a Restart and Undo back to the start under Auto Color Cells changes nothing the player sees (#1032)', async () => {
     // Four givens came back colored 6 after the reload, though every cell was empty before it.
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['restart', false], ['undo all', null], ['reload', null]] })
   })
 
-  it('a reload after Undo back to the start took the colors off the givens goes back to the saved Color by Digit mode (#1600)', async () => {
+  it('a reload after Undo back to the start took the colors off the givens goes back to the saved Auto Color Cells mode (#1600)', async () => {
     // Seed 1557's shrink: the button read Off before the last reload, on that page only, and On (then Cell), the saved mode, after it.
     const puzzle = puzzleByName('16x16')
     const at = (row, col) => targetAt(puzzle, row - 1, col - 1)
@@ -651,8 +651,8 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
 
     it('a pasted text is applied on the spot in each of the four dialogs, and Copy settings changes nothing', async () => {
       const after = (script, text, ...keys) => afterSteps(puzzle, [paste(script, text)], data(...keys))
-      assert.deepEqual(await after('color by digit', '{"ColorByDigit_ticks":{"on":true}}', 'ColorByDigit_ticks'), [{ on: true }])
-      assert.deepEqual(await after('color by digit', '{"ColorByDigit_ticks":{"on":true,"cell":false,"digit":true}}', 'ColorByDigit_ticks'), [{ on: false }], 'old Digit ticks are read as off (#1619)')
+      assert.deepEqual(await after('auto color cells', '{"ColorByDigit_ticks":{"on":true}}', 'ColorByDigit_ticks'), [{ on: true }])
+      assert.deepEqual(await after('auto color cells', '{"ColorByDigit_ticks":{"on":true,"cell":false,"digit":true}}', 'ColorByDigit_ticks'), [{ on: false }], 'old Digit ticks are read as off (#1619)')
       assert.deepEqual(await after('text anywhere', '{"TextAnywhere_width":3.5,"TextAnywhere_frame":true}', 'TextAnywhere_width', 'TextAnywhere_frame'), [3.5, true])
       assert.deepEqual(await after('pen tool extras', '{"PenColor_thickness":9}', 'PenColor_thickness'), [9])
       assert.deepEqual((await after('auto rules resizer', '{"AutoRulesResizer_maxWidth":640,"AutoRulesResizer_maxHeight":480}', 'AutoRulesResizer_maxWidth', 'AutoRulesResizer_maxHeight')).map((v) => v.data), [640, 480])
@@ -660,14 +660,14 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
       assert.deepEqual(await after('text anywhere', null, 'TextAnywhere_width'), [null], 'Copy settings saves nothing')
     })
 
-    it('Restore defaults then Save puts Color by Digit\'s profiles back to the preloaded ones, and Text Anywhere\'s frame back to off', async () => {
+    it('Restore defaults then Save puts Auto Color Cells\'s profiles back to the preloaded ones, and Text Anywhere\'s frame back to off', async () => {
       const profileCount = async (p) => (await data('ColorByDigit_profiles')(p))[0]?.data?.profiles?.length ?? null
       // The preloaded profiles are the default, so a page that never saved them reads null and a Save of one more makes the count.
       const added = await afterSteps(puzzle, [['profile editor', [[['new']], true, false]]], profileCount)
       assert.ok(added > 1, `a new profile saved, with the preloaded ones (${added})`)
-      const restored = await afterSteps(puzzle, [['profile editor', [[['new']], true, false]], ['color by digit defaults', true]], profileCount)
+      const restored = await afterSteps(puzzle, [['profile editor', [[['new']], true, false]], ['auto color cells defaults', true]], profileCount)
       assert.ok(restored === null || restored === added - 1, `Restore defaults then Save took the new profile away (${restored})`)
-      assert.equal(await afterSteps(puzzle, [['profile editor', [[['new']], true, false]], ['color by digit defaults', false]], profileCount), added, 'Cancel kept it')
+      assert.equal(await afterSteps(puzzle, [['profile editor', [[['new']], true, false]], ['auto color cells defaults', false]], profileCount), added, 'Cancel kept it')
       const frame = [paste('text anywhere', '{"TextAnywhere_frame":true}')]
       // Off is the frame's default, which Text Anywhere saves as no key (#1131).
       assert.deepEqual(await afterSteps(puzzle, [...frame, ['text anywhere defaults', true]], data('TextAnywhere_frame')), [null], 'the frame is off again')
@@ -742,7 +742,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     })
   })
 
-  describe("Color by Digit's profile editor keys, paint drag, Clear all and a held button (#931)", () => {
+  describe("Auto Color Cells's profile editor keys, paint drag, Clear all and a held button (#931)", () => {
     const puzzle = puzzleByName('4x4')
     const profiles = (p) => p.evaluate(() => Framework.getData('ColorByDigit_profiles'))
     // A Save that changed nothing saves nothing, so a key that did nothing fails here, in its own words.
