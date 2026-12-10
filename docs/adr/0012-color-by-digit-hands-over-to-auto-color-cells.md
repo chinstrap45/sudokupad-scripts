@@ -6,7 +6,8 @@ Status: accepted, 2026-12-10 (Chris, spec #1618; #1620). Applies the handover of
 
 Color by Digit lost its digit coloring (#1619) and was renamed Auto Color Cells, at `auto-color-cells.user.js`. Every installed copy
 checks `color-by-digit.user.js` on `main` for updates, so that file stays as the **handover**: Color by Digit 0.28.0 raised to 0.28.1,
-with `@updateURL` and `@downloadURL` naming `auto-color-cells.user.js`, the old `@name` `SudokuPad Color by Digit` and the same
+with `@updateURL` and `@downloadURL` naming `auto-color-cells.user.js`, its `@homepageURL` and its dialog's help link naming
+`auto-color-cells.html`, the old `@name` `SudokuPad Color by Digit` and the same
 `@namespace`. A copy installed from the old address updates to the handover, and its next check fetches the new file into the same
 dashboard row under the new `@name`. `npm run test:tampermonkey`'s old-copy case follows both steps.
 

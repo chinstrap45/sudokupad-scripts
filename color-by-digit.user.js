@@ -3818,7 +3818,7 @@
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
       version: VERSION,
-      detailsPage: 'color-by-digit.html',
+      detailsPage: 'auto-color-cells.html',
       off: guard.off,
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,

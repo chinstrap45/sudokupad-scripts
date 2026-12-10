@@ -16,9 +16,9 @@ const NEW_ADDRESS = 'auto-color-cells.user.js'
 // The last @version main served from the old address, before the move.
 const LAST_OLD_VERSION = '0.27.64'
 const HANDOVER_VERSION = '0.28.1'
-// The SHA-256 of color-by-digit.user.js as the handover shipped it: Color by Digit 0.28.0 (#1619) with its version raised and its
-// addresses moved. Auto Color Cells' later changes never reach it: nobody installs from it.
-const HANDOVER_SHA256 = '244578ef403cb6164ec4539be796581ba6a6851a59017a012ad56618b5da7ba0'
+// The SHA-256 of color-by-digit.user.js as the handover shipped it: Color by Digit 0.28.0 (#1619) with its version raised, and its
+// addresses and its dialog's help link moved to Auto Color Cells'. Auto Color Cells' later changes never reach it: nobody installs from it.
+const HANDOVER_SHA256 = 'e23126425d99a432f2b41400579c61b60c471728e7650a25f9e86f7f12baf18f'
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 const newerThan = (a, b) => compareVersions(a, b) > 0
 
