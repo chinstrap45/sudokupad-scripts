@@ -20,3 +20,7 @@ The cost accepted: now and then a worker merges `dev` again to settle a version 
 ## Prior requests
 
 - #716 — "sync-lib version bumps clash between lib-changing PRs"
+- #1617 — "Evaluate load-order permutation fuzzing and esbuild script bundling": release-time `@version` raises through an esbuild
+  bundle in place of the `// <lib:name>` blocks, which would also add a dependency and reverse
+  `docs/adr/0002-shared-code-copied-into-marked-blocks.md`. Its load-order half cited no load-order bug that happened. Closed by
+  Chris on 2026-12-10.
