@@ -4,5 +4,5 @@
     "types": ["node"]
   },
   "include": ["lib/**/*.js", "types/**/*.d.ts", "*.user.js", "live/**/*.mjs", "test/**/*.js", "test/**/*.mjs"],
-  "exclude": ["lib/**/*.test.js"]
+  "exclude": ["lib/**/*.test.js", "color-by-digit.user.js"]
 }

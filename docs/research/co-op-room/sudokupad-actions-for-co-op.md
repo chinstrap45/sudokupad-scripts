@@ -89,7 +89,7 @@ non-conflict check; then it calls `puzzle.act` and fires the app's own `act` eve
 
 **Groups.** The pen tool sends each stroke as `gs, ds, [pc], sl, pe…, ds, ge` (`ToolPen.actSend`, the `sl`/`pe` pairs from
 `actAdd`), so a pen stroke clears the selection. Restart (`App.restartPuzzle`) is one group of selects, clears and deselects.
-Color by Digit uses the same pattern from a script (`inOneUndoStep` and `runColorOps` in `color-by-digit.user.js`: save the
+Color by Digit uses the same pattern from a script (`inOneUndoStep` and `runColorOps` in `auto-color-cells.user.js`: save the
 selection, deselect, select the target cells, act, then restore the selection).
 
 ### Checkpoints

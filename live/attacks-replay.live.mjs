@@ -4,7 +4,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { buttonIds, pickTextAnywhere, TOOL_KEYS, texts as noteTexts, tool, UNDO_MARK_PEN } from './text-anywhere/text-anywhere-fixtures.mjs'
-import { plantOddEvenCells } from './color-by-digit/color-by-digit-fixtures.mjs'
+import { plantOddEvenCells } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { openWith, SCRIPT_FILES, useBrowser } from './session.mjs'
 import { cellCentre, clickCell, mouseDrag, pickTool, placeNote } from './board.mjs'
 import { goToPenPage, openPenTool, PAGE_ONE, PAGE_THREE, PAGE_TWO, penStrings } from './pen.mjs'
@@ -58,7 +58,7 @@ for (const [order, files] of INSTALL_ORDERS) {
     after(async () => { await context.close() })
 
     it('setup: a short solve of digits, marks, colors, pen lines and a Text Anywhere note', async () => {
-    // digits, which Color by Digit colors in On mode
+    // digits, which Auto Color Cells colors in On mode
       await pickTool(p, 'normal')
       for (const [r, c, d] of /** @type {[number, number, string][]} */ ([[0, 2, '4'], [0, 3, '6'], [1, 1, '7']])) {
         await clickCell(p, r, c)
@@ -99,7 +99,7 @@ for (const [order, files] of INSTALL_ORDERS) {
       assert.deepEqual(cell(2, 0)[3], ['1', '2'])
       assert.deepEqual(cell(2, 3)[4], ['3', '5'])
       assert.deepEqual(cell(4, 4)[5], ['3'])
-      // Color by Digit in On mode colors the givens and the entered digits
+      // Auto Color Cells in On mode colors the givens and the entered digits
       assert.deepEqual(cell(0, 2)[5], ['2'])
       // a solid line over two cells, a dashed one, an arrow line, and an X on a cell's right edge; and the note's undo mark, which the replay plays (ADR 0010) and which draws nothing
       assert.deepEqual([...solved.pen].sort(), ['11', '11', '1a', '1a', '1j', '1j', '31', `${UNDO_MARK_PEN}1`])
@@ -129,7 +129,7 @@ for (const [order, files] of INSTALL_ORDERS) {
       assert.deepEqual(played.pen, solved.pen, 'pen entries')
       assert.deepEqual(played.penDrawn, solved.penDrawn, 'pen lines as drawn')
       assert.deepEqual(played.cells.map((c) => c[5]), solved.cells.map((c) => c[5]), 'cell colors')
-      // Color by Digit only adds a color that is missing, so a coloring of its own during playback ends on the same colors;
+      // Auto Color Cells only adds a color that is missing, so a coloring of its own during playback ends on the same colors;
       // the replay's action count shows it, since it would add actions.
       assert.equal(played.actions, solved.actions, 'playback adds no action beyond what the replay holds')
       assert.deepEqual(played.notes, solved.notes, 'the Text Anywhere notes are not part of the replay, and playback leaves it')

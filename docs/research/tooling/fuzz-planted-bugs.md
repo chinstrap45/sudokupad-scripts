@@ -179,7 +179,7 @@ mutants than the sample:
 | `ui-tweaks.user.js` | 335 | 81 | 30 |
 | `dark-page.user.js` | 365 | 134 | 30 |
 | `auto-rules-resizer.user.js` | 595 | 209 | 30 |
-| `color-by-digit.user.js` | 1347 | 430 | 30 |
+| `auto-color-cells.user.js` | 1347 | 430 | 30 |
 | `pen-tool-extras.user.js` | 1165 | 772 | 30 |
 | `text-anywhere.user.js` | 2092 | 1216 | 30 |
 
@@ -210,7 +210,7 @@ conditional  10       1       3       5            1           2/8           > 3
 deletion     10       0       7       1            2           0/14          > 30 s
 total        30       2       18      6            4           4/40          > 30 s
 
-color-by-digit.user.js
+auto-color-cells.user.js
 family       mutants  caught  missed  unreachable  load-error  seeds caught  median
 -----------  -------  ------  ------  -----------  ----------  ------------  ------
 relational   10       3       5       1            1           6/16          > 30 s

@@ -6,8 +6,9 @@ import { addPage, addScripts, installAtIdle, openWith, reloadWith, PUBLISHED_FIL
 const untouched = /** @type {any} */ (new Proxy({}, { get: (_, name) => () => assert.fail(`${String(name)} was called`) }))
 
 describe('PUBLISHED_FILES', () => {
-  it('is every script a user installs: SudokuPad\'s, and the two Logic Masters scripts', () => {
+  it('is every script a user installs: SudokuPad\'s, the two Logic Masters scripts, and no handover', () => {
     assert.deepEqual(PUBLISHED_FILES, [...SCRIPT_FILES, 'logic-masters-list-tools.user.js', 'logic-masters-puzzle-preview.user.js'].sort())
+    assert.ok(!PUBLISHED_FILES.includes('color-by-digit.user.js'))
   })
 
   it('reads a published file as it is on disk, and refuses anything else', () => {

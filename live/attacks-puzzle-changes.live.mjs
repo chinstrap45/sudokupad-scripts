@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from './page.mjs'
-import { EDITOR as COLOR_BY_DIGIT_EDITOR } from './color-by-digit/color-by-digit-fixtures.mjs'
+import { EDITOR as COLOR_BY_DIGIT_EDITOR } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { SETTINGS_EDITOR, tool } from './text-anywhere/text-anywhere-fixtures.mjs'
 import { clickCell, mouseDrag, pickTool, placeNote } from './board.mjs'
 import { draw, penEntries } from './pen.mjs'
@@ -15,7 +15,7 @@ import { EXTRAS_EDITOR } from './scripts.mjs'
 
 const CONGRATS = 'Congrats'
 const OK = /^\s*OK\s*$/
-const SCRIPT_DIALOGS = [['Pen Tool Extras', EXTRAS_EDITOR], ['Color by Digit', COLOR_BY_DIGIT_EDITOR], ['Text Anywhere', SETTINGS_EDITOR], ['Dark Page', '.dialog input[type=color]'], ['Auto Rules Resizer', '#auto-rules-resizer-max-width']]
+const SCRIPT_DIALOGS = [['Pen Tool Extras', EXTRAS_EDITOR], ['Auto Color Cells', COLOR_BY_DIGIT_EDITOR], ['Text Anywhere', SETTINGS_EDITOR], ['Dark Page', '.dialog input[type=color]'], ['Auto Rules Resizer', '#auto-rules-resizer-max-width']]
 const COLORED = [4, 4]
 
 const browser = useBrowser()

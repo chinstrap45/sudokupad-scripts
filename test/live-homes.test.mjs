@@ -58,18 +58,18 @@ test('input.mjs is the only home of middleOf and the hold-for-pickers gesture', 
   assert.deepEqual(liveFiles.filter(holding), ['live/input.mjs'], 'a press, a wait for the pickers and a release in finally, written again')
 })
 
-test('settings.mjs is the only home of the saved-value reads, and no other script\'s suite imports Color by Digit\'s fixtures', () => {
+test('settings.mjs is the only home of the saved-value reads, and no other script\'s suite imports Auto Color Cells\'s fixtures', () => {
   for (const name of ['savedState', 'savedValue']) assert.deepEqual(declarersOf(name), ['live/settings.mjs'], name)
   const savedRead = /(?:evaluate|read)\((?:\w+, )?\(\w+\) => Framework\.getData\(\w+\) \?\? null, \w+\)/
   assert.deepEqual(liveFiles.filter((file) => savedRead.test(read(file))), ['live/settings.mjs'])
   const penSuites = liveFiles.filter((file) => file.startsWith('live/pen-tool-extras/'))
   assert.ok(penSuites.length > 0)
-  assert.deepEqual(penSuites.filter((file) => /color-by-digit-fixtures/.test(read(file))), [])
-  assert.deepEqual(liveFiles.filter((file) => /import \{[^}]*\bsavedState\b[^}]*\} from '[^']*color-by-digit-fixtures\.mjs'/.test(read(file))), [])
+  assert.deepEqual(penSuites.filter((file) => /auto-color-cells-fixtures/.test(read(file))), [])
+  assert.deepEqual(liveFiles.filter((file) => /import \{[^}]*\bsavedState\b[^}]*\} from '[^']*auto-color-cells-fixtures\.mjs'/.test(read(file))), [])
 })
 
-test('Color by Digit\'s profiles suite drags rows and types names through its fixtures', () => {
-  const suite = read('live/color-by-digit/color-by-digit-profiles.live.mjs')
+test('Auto Color Cells\'s profiles suite drags rows and types names through its fixtures', () => {
+  const suite = read('live/auto-color-cells/auto-color-cells-profiles.live.mjs')
   assert.doesNotMatch(suite, /pressSequentially|DROP_PAST_MIDDLE_PX/, 'the suite types or places a drag of its own')
   assert.match(suite, /\bdragProfileRow\b/)
   assert.match(suite, /\btypeProfileName\b/)

@@ -6,8 +6,10 @@ import { SETTINGS_SCRIPTS } from './scripts.mjs'
 import { headerField } from '../userscript-header.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
+// Auto Color Cells' frozen handover (AGENTS.md): it still copies the module in, has no live check of its own, and is never edited.
+const FROZEN = ['color-by-digit.user.js']
 const copiesSettingsDialog = (file) => readFileSync(ROOT + file, 'utf8').includes('// <lib:settings-dialog>')
-const installable = () => readdirSync(ROOT).filter((file) => file.endsWith('.user.js'))
+const installable = () => readdirSync(ROOT).filter((file) => file.endsWith('.user.js') && !FROZEN.includes(file))
 
 describe('the live settings-dialog records', () => {
   it('every script that copies in lib:settings-dialog has a record', () => {

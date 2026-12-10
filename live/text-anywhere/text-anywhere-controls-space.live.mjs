@@ -6,7 +6,7 @@ import { openWithAllScripts, rulesWidth, setLongRules } from '../all-scripts.mjs
 import { useBrowser } from '../session.mjs'
 import { boxOpen } from '../board.mjs'
 import { TEXT_ANYWHERE_BUTTON } from '../scripts.mjs'
-import { ARROW, MENU } from '../color-by-digit/color-by-digit-fixtures.mjs'
+import { ARROW, MENU } from '../auto-color-cells/auto-color-cells-fixtures.mjs'
 
 const { SLIDERS, TEXT_BOX, pickTextAnywhere } = textAnywhere
 const WINDOW = { width: 1920, height: 1080 }
@@ -103,7 +103,7 @@ describe('Text Anywhere and the empty space in SudokuPad\'s controls box', { con
     assert.equal(await boxOpen(p), false, 'the copy-rules icon opened a note')
   })
 
-  it('a press on a row of Color by Digit\'s profile menu opens no note and leaves Text Anywhere\'s button on top (#829)', async () => {
+  it('a press on a row of Auto Color Cells\'s profile menu opens no note and leaves Text Anywhere\'s button on top (#829)', async () => {
     await p.locator(ARROW).click()
     await p.locator(MENU).waitFor({ state: 'visible' })
     await p.locator(`${MENU} [data-act=pick][data-target=cells]`).nth(1).click()

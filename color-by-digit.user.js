@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         SudokuPad Color by Digit
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.28.0
+// @version      0.28.1
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
-// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/color-by-digit.html
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
 // @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
 // @license      MIT
 // @match        https://sudokupad.app/*
@@ -13,15 +13,15 @@
 // @match        https://*.crackingthecryptic.com/*
 // @grant        none
 // @run-at       document-idle
-// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js
-// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/color-by-digit.user.js
+// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-color-cells.user.js
+// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-color-cells.user.js
 // ==/UserScript==
 
 (function () {
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.28.0'
+  const VERSION = '0.28.1'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Color by Digit'
@@ -3818,7 +3818,7 @@
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
       version: VERSION,
-      detailsPage: 'color-by-digit.html',
+      detailsPage: 'auto-color-cells.html',
       off: guard.off,
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,

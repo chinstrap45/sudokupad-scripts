@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.100
+// @version      0.7.102
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -27,7 +27,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.100'
+  const VERSION = '0.7.102'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -803,7 +803,7 @@
       viewport
     })
     if (applied.x > 0) {
-      // A shrink moves the column right by as much, and a column wider than the shrunk pane (Color by Digit's button makes it so) then runs past the
+      // A shrink moves the column right by as much, and a column wider than the shrunk pane (Auto Color Cells' button makes it so) then runs past the
       // window's edge: the shrink gives back what passes EDGE_PX from it, or where SudokuPad had the column's edge, if that was further out.
       setPaneWidth(rules, draggedPane({ width, room: autoRoom, box: applied, scale }).width, natural)
       controls.style.translate = `${applied.x}px ${-lift}px`
@@ -1327,7 +1327,7 @@
   const COPY_OWNERS = {
     AdjustableGridLabels_: 'Adjustable Grid Labels',
     AutoRulesResizer_: 'Auto Rules Resizer',
-    ColorByDigit_: 'Color by Digit',
+    ColorByDigit_: 'Auto Color Cells',
     DarkPage_: 'Dark Page',
     PenColor_: 'Pen Tool Extras',
     EdgeMarks_: 'Pen Tool Extras',
@@ -1813,9 +1813,11 @@
   // SudokuPad's own button purple, as its icons draw it: the one purple of every script's bar, panel and focus ring.
   const SUDOKUPAD_PURPLE = '#6a1b9a'
   const REPORT_URL = 'https://github.com/chinstrap45/sudokupad-scripts/issues/new'
-  // A script's install address, its header's `@downloadURL`: every script's id is its file's name.
+  // A script's install address, its header's `@downloadURL`. A script's id is its file's name, but where the file moved and the id
+  // kept the old name so saved settings carry over (#1620).
+  const MOVED_FILES = { 'color-by-digit': 'auto-color-cells' }
   /** @param {string} script */
-  const installUrl = (script) => `https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/${script}.user.js`
+  const installUrl = (script) => `https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/${MOVED_FILES[script] ?? script}.user.js`
   /**
    * @param {string} name
    * @param {string[]} labels

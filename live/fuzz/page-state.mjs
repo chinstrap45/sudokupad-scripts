@@ -2,14 +2,14 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import { createRequire } from 'node:module'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { PROFILES_KEY } from '../color-by-digit/color-by-digit-fixtures.mjs'
+import { PROFILES_KEY } from '../auto-color-cells/auto-color-cells-fixtures.mjs'
 import { TEXT_BOX } from '../board.mjs'
 import { BACKGROUND_BUTTON, BOX_KEY, KEYPAD, saved as savedNotes, SEEN_TEXTS, SELECTION, TEXT_BGS, TEXTS } from '../text-anywhere/text-anywhere-fixtures.mjs'
 import { POLL_MS } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_MODE_KEY } from '../scripts.mjs'
 import { rulesPaneFits } from './rules.mjs'
 
-const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../color-by-digit.user.js')
+const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../auto-color-cells.user.js')
 const { boxFill, readBoxColor, noteBackdrop, NOTE_OWN_COLOR_VAR } = createRequire(import.meta.url)('../../text-anywhere.user.js')
 // A note whose middle is this close to the board's edge may be read on either side of it: the page's box and the script's own differ by a fraction of a pixel.
 const EDGE_PX = 2
@@ -20,7 +20,7 @@ const PEN_TOOL = 'pen'
 const NOTE_TOOL = 'textanywhere'
 // A note selected (its outline) or open for typing (its box): Text Anywhere's panel then shows that note's look, not the next note's.
 const NOTE_BUSY = `${SELECTION}, ${TEXT_BOX}`
-const COLOR_BUTTON_TITLE = /^Color by Digit: (\w+)$/
+const COLOR_BUTTON_TITLE = /^Auto Color Cells: (\w+)$/
 // Every key `storedMode` reads: the mode (under the ticks' key), what was saved before it, and the profiles and groups that tell an old install.
 const MODE_KEYS = [COLOR_BY_DIGIT_MODE_KEY, 'ColorByDigit_mode', 'ColorByDigit_auto', PROFILES_KEY, 'ColorByDigit_groups']
 // Auto Rules Resizer refits 100 ms after the last resize, and the rules are read once they fit or this long has passed: a wait on a condition, so a slow box
@@ -117,7 +117,7 @@ export async function readPageState (p, { expectRules }) {
   }
   const notesSaved = await savedNotes(p)
   const mode = COLOR_BUTTON_TITLE.exec(dom.buttonTitle ?? '')?.[1]
-  if (!mode) throw new Error(`Color by Digit's button has no mode in its title: ${JSON.stringify(dom.buttonTitle)}`)
+  if (!mode) throw new Error(`Auto Color Cells' button has no mode in its title: ${JSON.stringify(dom.buttonTitle)}`)
   const { profiles, modeData, digits, buttonTitle, boxedNotes, savedBox, board, ...rest } = dom
   const noteBoxes = await withExpectedFills(p, boxedNotes.filter(({ middle }) => !nearEdge(middle, board)), readBoxColor(savedBox), board)
   const savedMode = COLOR_BUTTON_TITLE.exec(buttonLabel(modeWord(storedMode({ getData: (key) => modeData[key] }))))?.[1]

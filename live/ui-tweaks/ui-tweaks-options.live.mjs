@@ -185,32 +185,32 @@ describe('the choices survive a reload', { concurrency: false }, () => {
   })
 })
 
-describe('with Color by Digit, Pen Tool Extras and Text Anywhere in the row', { concurrency: false }, () => {
+describe('with Auto Color Cells, Pen Tool Extras and Text Anywhere in the row', { concurrency: false }, () => {
   let context, p, errors
 
   before(async () => {
-    ;({ context, p, errors } = await open(['color-by-digit.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', SCRIPT_FILE]))
+    ;({ context, p, errors } = await open(['auto-color-cells.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', SCRIPT_FILE]))
     await p.evaluate(() => Framework.setSetting('toolpen', true))
     await p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' })
   })
   after(async () => { await context.close() })
 
-  // Color by Digit caps the row itself, so this shows the two do not conflict; the option's own effect is checked above, without it.
-  it('with Wrap buttons on, five buttons are on the first line, Color by Digit\'s among them, and the rest are on the second', async () => {
+  // Auto Color Cells caps the row itself, so this shows the two do not conflict; the option's own effect is checked above, without it.
+  it('with Wrap buttons on, five buttons are on the first line, Auto Color Cells\'s among them, and the rest are on the second', async () => {
     await chooseAndSave(p, { wrapButtons: true })
     const buttons = await settle(() => belowFirst(p), [false, false, false, false, false, true, true, true])
     assert.deepEqual(buttons, [false, false, false, false, false, true, true, true])
     assert.equal((await rowButtons(p))[4].id, 'control-colorbydigit')
   })
 
-  it('with Color by Digit also capping the row, Wrap buttons on still breaks it after five under an inline max-width', async () => {
+  it('with Auto Color Cells also capping the row, Wrap buttons on still breaks it after five under an inline max-width', async () => {
     await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.controls-aux')).style.maxWidth = '482px' })
     const buttons = await settle(() => belowFirst(p), [false, false, false, false, false, true, true, true])
     await p.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector('.controls-aux')).style.maxWidth = '' })
     assert.deepEqual(buttons, [false, false, false, false, false, true, true, true])
   })
 
-  it('Hide the Toggle Selection button leaves Color by Digit\'s button and the others', async () => {
+  it('Hide the Toggle Selection button leaves Auto Color Cells\'s button and the others', async () => {
     await chooseAndSave(p, { hideSelect: true })
     await p.locator(SELECT).waitFor({ state: 'hidden' })
     const ids = (await rowButtons(p)).map((b) => b.id)

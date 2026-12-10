@@ -15,8 +15,8 @@
   "sample": [
     {
       "group": "save-deletion",
-      "id": "mutant:color-by-digit.user.js:136743-136776:deletion",
-      "file": "color-by-digit.user.js",
+      "id": "mutant:auto-color-cells.user.js:136743-136776:deletion",
+      "file": "auto-color-cells.user.js",
       "line": 2499,
       "description": "line 2499: deletion, `savedData.setData(MODE_KEY, next)` becomes `;`"
     },
@@ -120,15 +120,15 @@
     },
     {
       "group": "boundary-flip",
-      "id": "mutant:color-by-digit.user.js:130548-130549:relational",
-      "file": "color-by-digit.user.js",
+      "id": "mutant:auto-color-cells.user.js:130548-130549:relational",
+      "file": "auto-color-cells.user.js",
       "line": 2351,
       "description": "line 2351: relational, `>` becomes `>=`"
     },
     {
       "group": "boundary-flip",
-      "id": "mutant:color-by-digit.user.js:9801-9802:relational",
-      "file": "color-by-digit.user.js",
+      "id": "mutant:auto-color-cells.user.js:9801-9802:relational",
+      "file": "auto-color-cells.user.js",
       "line": 190,
       "description": "line 190: relational, `>` becomes `>=`"
     },
@@ -148,8 +148,8 @@
     },
     {
       "group": "boundary-flip",
-      "id": "mutant:color-by-digit.user.js:102843-102845:relational",
-      "file": "color-by-digit.user.js",
+      "id": "mutant:auto-color-cells.user.js:102843-102845:relational",
+      "file": "auto-color-cells.user.js",
       "line": 1917,
       "description": "line 1917: relational, `<=` becomes `<`"
     }

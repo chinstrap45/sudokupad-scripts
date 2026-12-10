@@ -11,5 +11,5 @@ closes; Pen Tool Extras' two listeners return at once while `pressIsClaimed()`. 
 
 Any later mode that takes one press off the grid (Adjustable Grid Labels' "Pick r1c1", #1264) claims the press the same way.
 
-Checked live: `live/color-by-digit/color-by-digit-press-claim.live.mjs` (both scripts loaded; menu and edit mode; right press over a drawn line and
+Checked live: `live/auto-color-cells/auto-color-cells-press-claim.live.mjs` (both scripts loaded; menu and edit mode; right press over a drawn line and
 a slid left click).

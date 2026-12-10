@@ -13,7 +13,7 @@ import { closeExtrasEditorWith, COLOR_BY_DIGIT_DIALOG, EXTRAS_EDITOR, openExtras
 import { CORNER, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, REFUSAL, RULES_PANE } from '../auto-rules-resizer/auto-rules-resizer-fixtures.mjs'
 import { HOLD_WAIT_MS } from '../pen-tool-extras/pen-tool-extras-fixtures.mjs'
 import { BACKGROUND_BUTTON, BOX_CUSTOM_INPUT, BOX_PICKS, CHECK_BOXES, CLEAR_BUTTON, DIALOG, HANDLES, HIDE_BUTTON, KEYPAD, PICKER_BOX, OPACITY_SLIDER as NOTE_OPACITY_SLIDER, SELECTED, SETTINGS_BUTTON, SETTINGS_EDITOR, SIZE_SLIDER as NOTE_SIZE_SLIDER, pickTextAnywhere, TEXT_BOX, TEXTS, tool as noteTool } from '../text-anywhere/text-anywhere-fixtures.mjs'
-import { ARROW, BUTTON as COLOR_BUTTON, buttonPoint, deleteProfileRow, dragProfileRow, EDITOR as PROFILE_EDITOR, MENU as PROFILE_MENU, PROFILE_ROWS, ROW_CORNER, typeProfileName } from '../color-by-digit/color-by-digit-fixtures.mjs'
+import { ARROW, BUTTON as COLOR_BUTTON, buttonPoint, deleteProfileRow, dragProfileRow, EDITOR as PROFILE_EDITOR, MENU as PROFILE_MENU, PROFILE_ROWS, ROW_CORNER, typeProfileName } from '../auto-color-cells/auto-color-cells-fixtures.mjs'
 import { installAll, puzzleIdFor, openPuzzleId, resumeAfterHistory, startWithTools } from '../puzzles.mjs'
 import { configOptions, DEFAULT_CONFIG } from './configs.mjs'
 import { runFuzz, runScript } from './engine.mjs'
@@ -167,7 +167,7 @@ export async function makeProfileEdits (p, edits) {
   for (const [op, ...numbers] of edits) await choiceIn(PROFILE_EDITS, op, 'profile edit')(p, ...numbers)
 }
 
-// Color by Digit's profiles dialog (#814): opens it the way a user finds it, makes each edit of `actions.mjs`'s `profileEdit` on the dialog as it stands (a row, a
+// Auto Color Cells' profiles dialog (#814): opens it the way a user finds it, makes each edit of `actions.mjs`'s `profileEdit` on the dialog as it stands (a row, a
 // swatch or an option is counted from 0 and wrapped to how many there are, an edit the dialog's state does not allow, such as a delete of the only profile, is
 // not made), and presses Save or Cancel.
 async function editProfiles (p, edits, save, fromMenu) {
@@ -183,7 +183,7 @@ async function editProfiles (p, edits, save, fromMenu) {
   await closeDialogWith(p, save ? 'Save' : 'Cancel', PROFILE_EDITOR)
 }
 
-// Picks the profile at row `i` (wrapped) for the cells from the menu on the Color by Digit button's arrow.
+// Picks the profile at row `i` (wrapped) for the cells from the menu on the Auto Color Cells button's arrow.
 async function pickProfileFromMenu (p, i) {
   await openPadMenu(p)
   const picks = p.locator(`${PROFILE_MENU} [data-act=pick][data-target=cells]`)
@@ -271,7 +271,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
           await p.mouse.move(x, y + COLOR_HOLD_DRIFT_PX, { steps: 4 })
           // A "nothing happened in N ms" check: the hold timer would have fired by now.
           await sleep(COLOR_HOLD_DRIFT_WAIT_MS)
-          if (await p.locator(PROFILE_MENU).count() > 0) throw new Error('a hold that drifted off the Color by Digit button opened its menu')
+          if (await p.locator(PROFILE_MENU).count() > 0) throw new Error('a hold that drifted off the Auto Color Cells button opened its menu')
         } else {
           await p.locator(PROFILE_MENU).waitFor({ state: 'visible', timeout: HOLD_WAIT_MS })
         }
@@ -459,7 +459,7 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       const { editor, open } = SETTINGS_DIALOGS[script]
       await open(p)
       await dialogButton(p, 'Restore defaults').click()
-      // Color by Digit asks first, inside its dialog, when the draft holds profiles of the player's own: the player says Restore defaults, or the restore is skipped.
+      // Auto Color Cells asks first, inside its dialog, when the draft holds profiles of the player's own: the player says Restore defaults, or the restore is skipped.
       const ask = p.locator(`${editor} [data-role="restore-confirm"]`)
       if (await ask.count()) await ask.getByRole('button', { name: 'Restore defaults' }).click()
       await closeDialogWith(p, save ? 'Save' : 'Cancel', editor)

@@ -8,7 +8,7 @@ import { openPenTool, penEntries } from './pen.mjs'
 import { keydownDefaults, setInputValue } from './input.mjs'
 import { settle, stable } from './settle.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, openSettings } from './settings.mjs'
-import { EDITOR as CBD_EDITOR } from './color-by-digit/color-by-digit-fixtures.mjs'
+import { EDITOR as CBD_EDITOR } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { pickTextAnywhere, SETTINGS_EDITOR as TEXT_EDITOR } from './text-anywhere/text-anywhere-fixtures.mjs'
 import { useBrowser } from './session.mjs'
 
@@ -32,7 +32,7 @@ describe('clashes between scripts', { concurrency: 4 }, () => {
       ['SudokuPad settings dialog', () => openSettings(p), '.dialog', () => p.keyboard.press('Escape')],
       ['Pen Tool Extras dialog', () => openExtrasEditor(p), EXTRAS_EDITOR, close(EXTRAS_EDITOR)],
       ['Text Anywhere dialog', () => openScriptDialog(p, 'Text Anywhere', TEXT_EDITOR), TEXT_EDITOR, close(TEXT_EDITOR)],
-      ['Color by Digit editor', () => openScriptDialog(p, 'Color by Digit', CBD_EDITOR), CBD_EDITOR, close(CBD_EDITOR)],
+      ['Auto Color Cells editor', () => openScriptDialog(p, 'Auto Color Cells', CBD_EDITOR), CBD_EDITOR, close(CBD_EDITOR)],
       ['Dark Page dialog', () => openScriptDialog(p, 'Dark Page', DARK_EDITOR), DARK_EDITOR, close(DARK_EDITOR)],
       ['Auto Rules Resizer dialog', () => openScriptDialog(p, 'Auto Rules Resizer', RULES_EDITOR), RULES_EDITOR, close(RULES_EDITOR)]
     ])
@@ -114,9 +114,9 @@ describe('clashes between scripts', { concurrency: 4 }, () => {
     assert.equal(await pad(), DIGITS, 'the number pad stayed on digits')
   }))
 
-  it('60 Color by Digit\'s editor open while the pen tool is current: a drag with the pen draws nothing', () => attack(browser(), async (p) => {
+  it('60 Auto Color Cells\'s editor open while the pen tool is current: a drag with the pen draws nothing', () => attack(browser(), async (p) => {
     await openPenTool(p)
-    await openScriptDialog(p, 'Color by Digit', CBD_EDITOR)
+    await openScriptDialog(p, 'Auto Color Cells', CBD_EDITOR)
     assert.equal(await p.evaluate(() => Framework.app.tool), 'pen', 'the pen is still the tool')
     await mouseDrag(p, [[3.5, 3.5], [3.5, 6.5]])
     // A "nothing happened" check: the board gets a moment to show a line it should not have.

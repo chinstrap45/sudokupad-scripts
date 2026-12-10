@@ -14,20 +14,20 @@ they are filled. The kinds:
 A change the test cannot see is not listed: a write through another name for the same object (`const p = app.puzzle; p.x = 1`) or by
 `obj['x'] = ...`, and a call to a SudokuPad method that changes its state (`undoStack.pop()`, `replayStack.unshift()`). A `.wrap(` or
 `withOwnProperty(` call whose member is not a quoted name makes the test throw. `types/sudokupad.d.ts` lists the members the scripts
-only read.
+only read. `color-by-digit.user.js` is frozen and left out.
 
 Each row is a candidate for reading SudokuPad's own state instead of replacing it.
 
 | Script | Owner | Member | Kind | Why |
 |---|---|---|---|---|
 | `auto-rules-resizer.user.js` | `app` | `resize` | replaces | Measures the controls column with its fit off, so the taller rules pane does not shrink the column. |
-| `color-by-digit.user.js` | `app` | `act` | replaces | Colors the cells an entry changed inside that action's undo step, and shows Undo past a Restart its empty stack. |
-| `color-by-digit.user.js` | `app.puzzle` | `logReplayAct` | replaces | Holds the replay's selection entries back until a real action follows, so the opening color pass leaves no entry. |
-| `color-by-digit.user.js` | `app.puzzle` | `replayPlay` | replaces | Puts the held selection entries back before SudokuPad plays a replay or saved progress. |
-| `color-by-digit.user.js` | `app.puzzle` | `saveProgress` | replaces | Cuts a Restart's coloring back out of the replay at the forced save its undo makes. |
-| `color-by-digit.user.js` | `app.puzzle` | `inGroup` | writes | Opens an undo group around the opening color pass, so SudokuPad records it as no step. |
-| `color-by-digit.user.js` | `app.puzzle` | `stateStack` | writes | Empties the saved states, so the colored opening board is the first state, and clears a held opening when another puzzle loads. |
-| `color-by-digit.user.js` | `app.puzzle` | `undoStack` | writes | Empties the undo stack after the opening color pass, so Undo cannot step back past the colored board. |
+| `auto-color-cells.user.js` | `app` | `act` | replaces | Colors the cells an entry changed inside that action's undo step, and shows Undo past a Restart its empty stack. |
+| `auto-color-cells.user.js` | `app.puzzle` | `logReplayAct` | replaces | Holds the replay's selection entries back until a real action follows, so the opening color pass leaves no entry. |
+| `auto-color-cells.user.js` | `app.puzzle` | `replayPlay` | replaces | Puts the held selection entries back before SudokuPad plays a replay or saved progress. |
+| `auto-color-cells.user.js` | `app.puzzle` | `saveProgress` | replaces | Cuts a Restart's coloring back out of the replay at the forced save its undo makes. |
+| `auto-color-cells.user.js` | `app.puzzle` | `inGroup` | writes | Opens an undo group around the opening color pass, so SudokuPad records it as no step. |
+| `auto-color-cells.user.js` | `app.puzzle` | `stateStack` | writes | Empties the saved states, so the colored opening board is the first state, and clears a held opening when another puzzle loads. |
+| `auto-color-cells.user.js` | `app.puzzle` | `undoStack` | writes | Empties the undo stack after the opening color pass, so Undo cannot step back past the colored board. |
 | `pen-tool-extras.user.js` | pen tool | `_actList` | writes | Empties the actions a probe click queued, so the probe sends nothing. |
 | `pen-tool-extras.user.js` | pen tool | `actSend` | replaces | Rewrites the queued actions of a dragged line to its arrow-line character, and for one click holds them back to see what a mark click queued. |
 | `pen-tool-extras.user.js` | pen tool | `clickCell` | replaces | Makes a corner click a mark and steps a mark on a right click, and drops the click of a press that was not over the grid. |

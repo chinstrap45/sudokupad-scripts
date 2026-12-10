@@ -58,7 +58,7 @@ Windows used: 1024x600, 1200x900, 1366x650 and 1920x1080 (the repo states no sup
 
 ### 1.2 Color by Digit records its own opening coloring as the player's moves
 
-`color-by-digit.user.js`
+`auto-color-cells.user.js`
 
 - **Trying to:** Open a new puzzle, then take back my first digit
 - **What happened:** On an untouched puzzle the opening dialog reads "Resume Puzzle" (with no script, or with Text Anywhere or Adjustable Grid Labels, it reads "Start Puzzle"), progress is saved, and 11 entries are already in the undo history. After typing one 4, the first Undo took the 4 away and the second took the colors off all 30 givens; the button still said "Color by Digit: Cell". The next 4 typed was the only colored cell.
@@ -205,7 +205,7 @@ Windows used: 1024x600, 1200x900, 1366x650 and 1920x1080 (the repo states no sup
 
 ### 2.4 The button carries a word, three colored chips with digits, and an arrow, and none of them can be read at normal size
 
-`color-by-digit.user.js`
+`auto-color-cells.user.js`
 
 - **Trying to:** Work out what the new button does
 - **What happened:** At 1200x900 the button is 66 px: the word CELL, chips 1 5 9, and an arrow box of 14 px. With all scripts and long rules on a small laptop it is 33 px and the arrow is about 7 px. Every other button in the row is one symbol. With all scripts installed it is also pushed alone onto a second row.
@@ -217,7 +217,7 @@ Windows used: 1024x600, 1200x900, 1366x650 and 1920x1080 (the repo states no sup
 
 ### 2.5 You can add one profile of your own, then you are told to delete one
 
-`color-by-digit.user.js`
+`auto-color-cells.user.js`
 
 - **Trying to:** Make two profiles of my own
 - **What happened:** The list opens at "5 of 6". After one New profile (a copy of the current one) the button grays out and the dialog says "6 profiles is the most. Delete one to add another."
@@ -229,7 +229,7 @@ Windows used: 1024x600, 1200x900, 1366x650 and 1920x1080 (the repo states no sup
 
 ### 2.6 When a part is switched off because SudokuPad changed, its button still looks switched on
 
-`color-by-digit.user.js`
+`auto-color-cells.user.js`
 
 - **Trying to:** Keep solving after a SudokuPad update broke a script
 - **What happened:** With the function that coloring needs missing, the bar reads "Color by Digit: cell coloring is off because SudokuPad changed. Report ×". The button below still shows CELL with its three colored chips and the board is uncolored.
@@ -303,7 +303,7 @@ Windows used: 1024x600, 1200x900, 1366x650 and 1920x1080 (the repo states no sup
 
 ### 3.2 Unticking the last of Cell and Digit does nothing and says nothing
 
-`color-by-digit.user.js`
+`auto-color-cells.user.js`
 
 - **Trying to:** Turn cell coloring off from the menu
 - **What happened:** Clicked the ticked Cell box with Digit unticked: it stayed ticked, with no change and no message. After ticking Digit, Cell could be unticked.
@@ -315,7 +315,7 @@ Windows used: 1024x600, 1200x900, 1366x650 and 1920x1080 (the repo states no sup
 
 ### 3.3 In Both, a digit is drawn in a shade of its own cell's color
 
-`color-by-digit.user.js`
+`auto-color-cells.user.js`
 
 - **Trying to:** Color cells and digits together
 - **What happened:** An entered 4 is brown on orange and an entered 6 is gray-blue on pale blue, each about 3 to 1. The givens beside them stay black.

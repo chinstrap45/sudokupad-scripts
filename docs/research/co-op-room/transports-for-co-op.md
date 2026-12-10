@@ -75,7 +75,7 @@ about 31 rooms (94 sockets) open at once, and peaks are higher. These are assump
 ### This repo
 
 `grep -n '@grant\|@connect' *.user.js` on 2026-11-23: all 8 scripts (`dark-page.user.js`, `logic-masters-puzzle-preview.user.js`,
-`auto-rules-resizer.user.js`, `color-by-digit.user.js`, `ui-tweaks.user.js`, `draw-tool.user.js`, `pen-tool-extras.user.js`,
+`auto-rules-resizer.user.js`, `auto-color-cells.user.js`, `ui-tweaks.user.js`, `draw-tool.user.js`, `pen-tool-extras.user.js`,
 `text-anywhere.user.js`) have `// @grant        none` and none has `@connect`. No script here makes a network request today.
 
 ## The options

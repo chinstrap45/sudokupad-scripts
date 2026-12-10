@@ -168,6 +168,30 @@ async function clickAction (ask) {
 // which have no version.
 const INSTALLED_VERSION = 'tr.scripttr td.script_version'
 const DASHBOARD = (id) => `chrome-extension://${id}/options.html#nav=dashboard`
+// A script's "last updated" time on the dashboard, which checks that script for an update when clicked.
+const CHECK_FOR_UPDATE = 'tr.scripttr span.script_update .clickable[title="Check for updates"]'
+
+// Clicks "Check for updates" on the dashboard's one installed script, as a user does, and clicks the action of the
+// install page Tampermonkey opens for an update whose @updateURL changed. An update that keeps its address installs
+// with no page, and so does none at all, so the caller reads the dashboard for the version it expects.
+/** @param {Pick<Tampermonkey, 'context' | 'id'>} tampermonkey */
+export async function checkForUpdate ({ context, id }) {
+  const page = await context.newPage()
+  try {
+    await page.goto(DASHBOARD(id))
+    const check = page.locator(CHECK_FOR_UPDATE)
+    await check.waitFor({ state: 'visible', timeout: PAGE_MS })
+    // Only the wait running out means no page opened; any other failure is thrown.
+    const shown = context.waitForEvent('page', { predicate: isAsk(id), timeout: ASK_MS })
+      .catch((error) => { if (error instanceof errors.TimeoutError) return null; throw error })
+    await check.click()
+    const ask = await shown
+    if (ask) await clickAction(ask)
+  } finally {
+    await page.close()
+  }
+}
+
 /** @param {Pick<Tampermonkey, 'context' | 'id'>} tampermonkey */
 export async function installedScripts ({ context, id }) {
   const page = await context.newPage()
