@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BUTTON, DEVICE_SCALE, exampleClip, openExample, showMode, SETTLE_MS, typeInto } from './auto-color-cells-example.mjs'
 
-const out = (name) => new URL(`./color-by-digit-slide-${name}.png`, import.meta.url).pathname
+const out = (name) => new URL(`./auto-color-cells-slide-${name}.png`, import.meta.url).pathname
 // The slide's width in pixels: the page shows it at half that, at two pixels to one.
 const SLIDE_WIDTH = 900
 // The pixels between the boxes and the menu's space, after scaling.

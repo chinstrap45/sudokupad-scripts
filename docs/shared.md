@@ -39,7 +39,7 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   changed: …", and shows nothing when all is well.
 - **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A plain on/off row is
   SudokuPad's own toggle switch (a checkbox with SudokuPad's `setting-toggle` class, #1538). A checkbox stays where a row of ticks
-  belongs together: Pen Tool Extras' marks table, and Auto Color Cells' Mode box, a lone On tick since #1619 dropped Cell and Digit. A SudokuPad without the switch leaves the
+  belongs together: Pen Tool Extras' marks table. Auto Color Cells' Mode On is the one lone checkbox: #1618 changed only what the row holds, not its control. A SudokuPad without the switch leaves the
   dialog plain checkboxes. A checkbox sits inside its label, which is its click area. Every dropdown is outlined in SudokuPad's
   purple. A click area is at least 24 px each way. A field starts at the edge of its column, and one under another is 46 px in,
   where a switch's label starts. A label that is hard to understand has one line of small text under it. Row spacing is each
@@ -53,8 +53,8 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
 
 ## The color block and edit mode
 
-- **The color block** is the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Color by
-  Digit: a pulldown (the presets or the cell color page) above a grid of swatches, three to a row. Text Anywhere's and Pen Tool
+- **The color block** is the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Auto
+  Color Cells: a pulldown (the presets or the cell color page) above a grid of swatches, three to a row. Text Anywhere's and Pen Tool
   Extras' swatches are color inputs, one per pen or ink color. The block's palette mode, used by Auto Color Cells, makes them
   buttons.
 - **Edit mode** starts with a hold of 1000 ms on a color button, the delay SudokuPad's color tool uses, which
@@ -117,5 +117,5 @@ Framework's `getData` or `setData` missing, or the settings dialog off, it does 
 - **An unreadable value** is one its script's reader refuses (`lib/store.js`), as a later version's shape would be after a
   downgrade. The script goes on with its defaults, and the value as it was is copied under the same key with `_unreadable` added
   (`_unreadable2` and on for a second, different one) before any save can write over it. A kept copy is never replaced.
-- With an unreadable value, Text Anywhere shows no notes and saves none on that puzzle until Clear all or Restart, and Color by
-  Digit's dialog shows one line saying saved profiles could not be read and are kept, for as long as a copy is kept.
+- With an unreadable value, Text Anywhere shows no notes and saves none on that puzzle until Clear all or Restart, and Auto
+  Color Cells' dialog shows one line saying saved profiles could not be read and are kept, for as long as a copy is kept.

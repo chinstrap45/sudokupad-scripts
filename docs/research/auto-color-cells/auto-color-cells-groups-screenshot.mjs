@@ -1,5 +1,5 @@
 // Takes the Color by Digit dialog pictures for the compact group rows (#306): Each digit selected, all rows closed, then one
-// group open, at 1200x900 and 390x800. Writes color-by-digit-groups-<closed|open>-<desktop|phone>.png beside this file.
+// group open, at 1200x900 and 390x800. Writes auto-color-cells-groups-<closed|open>-<desktop|phone>.png beside this file.
 // Run from the repo root: node docs/research/auto-color-cells/auto-color-cells-groups-screenshot.mjs
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
@@ -7,7 +7,7 @@ import { openSettings } from '../../../live/settings.mjs'
 
 const url = readFileSync(new URL('../../../live/puzzle-url.txt', import.meta.url), 'utf8').trim()
 const script = readFileSync(new URL('../../../auto-color-cells.user.js', import.meta.url), 'utf8')
-const out = (name) => new URL(`./color-by-digit-groups-${name}.png`, import.meta.url).pathname
+const out = (name) => new URL(`./auto-color-cells-groups-${name}.png`, import.meta.url).pathname
 const eachDigit = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => ({ key: d, digits: d === '5' ? ['5', '0'] : [d] }))
 const state = { profiles: [{ name: 'Each digit', groups: eachDigit }], active: 0 }
 

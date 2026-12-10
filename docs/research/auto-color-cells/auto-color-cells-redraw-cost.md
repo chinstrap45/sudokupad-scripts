@@ -51,6 +51,6 @@ Circle nodes touched: 51 in total, one per event (was 2,775). The marks row's ti
 (`getExtentOfChar`, `measureText`, `getCTM`), which still runs for every conflicting mark on each change. That is 0.5 ms with 51 circles, and
 the ticket's bar is 16 ms, so it stays.
 
-The test that fails if the circles go back to being rebuilt, or if a circle already drawn has an attribute written:
-`live/auto-color-cells/auto-color-cells-digits.live.mjs`, "a new conflicting mark adds its own circle; the circles already drawn stay the same
-nodes and have no attribute rewritten".
+The test that guarded this, until #1619 removed the conflict circles with the rest of digit coloring:
+`live/color-by-digit/color-by-digit-digits.live.mjs` (at eaccac6a), "a new conflicting mark adds its own circle; the circles already drawn stay the same
+nodes and have no attribute rewritten". The script draws no circles now, so nothing guards it.

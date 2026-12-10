@@ -13,6 +13,7 @@ const { HANDOVERS } = require('../script-registry.js')
 // @downloadURL send every later update to auto-color-cells.user.js. `npm run test:tampermonkey` follows the move in a real Tampermonkey.
 const OLD_ADDRESS = 'color-by-digit.user.js'
 const NEW_ADDRESS = 'auto-color-cells.user.js'
+const OLD_PAGE = 'site/color-by-digit.html'
 // The last @version main served from the old address, before the move.
 const LAST_OLD_VERSION = '0.27.64'
 const HANDOVER_VERSION = '0.28.1'
@@ -40,17 +41,18 @@ test('color-by-digit.user.js is the frozen handover: it sends updates to auto-co
 
 // "Color by Digit", Auto Color Cells' old name, stays only in the handover, which is its old copy, in the ADRs and docs/research, which record
 // history, and in the glossary's line saying what the script was called. The ColorByDigit_ keys, the script id color-by-digit and the
-// DOM ids built from it stay too (#1620): renaming them would lose saved data. No tracked path but the handover's is named for the old name.
+// DOM ids built from it stay too (#1620): renaming them would lose saved data. No tracked path but the handover's and the old details page's
+// redirect (site/color-by-digit.html, so an old copy's help link still lands) is named for the old name.
 const OLD_NAME = /color by digit/i
 const KEPT_LINES = [/Called Color by Digit before 0\.29\.0/]
 const BINARY = /\.(png|jpe?g|gif|webp|ico|har)$/
 const isRecord = (file) => file.startsWith('docs/research/') || file.startsWith('docs/adr/')
 
-test('nothing but the handover and the records of the old name says Color by Digit, and no path but the handover\'s is named for it', () => {
+test('nothing but the handover and the records of the old name says Color by Digit, and no path but the handover\'s and the old page\'s redirect is named for it', () => {
   const root = path.join(__dirname, '..')
   const files = require('node:child_process').execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n')
     .filter((file) => file && fs.existsSync(path.join(root, file)))
-  assert.deepEqual(files.filter((file) => /color-by-digit/.test(file) && !isRecord(file)), [OLD_ADDRESS])
+  assert.deepEqual(files.filter((file) => /color-by-digit/.test(file) && !isRecord(file)).sort(), [OLD_ADDRESS, OLD_PAGE].sort())
   const checker = path.relative(root, __filename)
   const found = files
     .filter((file) => file !== OLD_ADDRESS && file !== checker && file !== 'package-lock.json' && !BINARY.test(file) && !isRecord(file))

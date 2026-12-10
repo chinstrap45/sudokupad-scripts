@@ -156,16 +156,21 @@ test('each details page is named for its h1: lower-case words joined by hyphens'
   }
 })
 
-test(`the one redirect page is a meta refresh and a plain link to ${DRAW}`, () => {
-  assert.equal(REDIRECTS.length, 1, `redirect pages: ${REDIRECTS.join(', ') || 'none'}`)
-  const [redirect] = REDIRECTS
-  const page = read(redirect)
-  assert.match(page, new RegExp(`<meta http-equiv="refresh" content="0; url=${DRAW.replace('.', '\\.')}">`))
-  assert.deepEqual(siteLinks(page), [DRAW, DRAW])
-  assert.match(page, /<html lang="en">/)
-  assert.match(page, new RegExp(`<link rel="canonical" href="${DRAW.replace('.', '\\.')}">`))
-  assert.doesNotMatch(page, /<script\b/i)
-  for (const t of targets(page)) assert.doesNotMatch(t, SITE_ADDRESS, `site/${redirect} links ${t} by its absolute address`)
+// Each old page name that moved, and the page it sends a visitor to: Draw Tool's (#711) and Auto Color Cells' old page (#1620).
+const REDIRECT_TARGETS = { 'draw-tool.html': DRAW, 'color-by-digit.html': CBD }
+
+test('each redirect page is a meta refresh and a plain link to the page that took its place', () => {
+  assert.deepEqual([...REDIRECTS].sort(), Object.keys(REDIRECT_TARGETS).sort(), `redirect pages: ${REDIRECTS.join(', ') || 'none'}`)
+  for (const redirect of REDIRECTS) {
+    const to = REDIRECT_TARGETS[redirect]
+    const page = read(redirect)
+    assert.match(page, new RegExp(`<meta http-equiv="refresh" content="0; url=${to.replace('.', '\\.')}">`), redirect)
+    assert.deepEqual(siteLinks(page), [to, to], redirect)
+    assert.match(page, /<html lang="en">/)
+    assert.match(page, new RegExp(`<link rel="canonical" href="${to.replace('.', '\\.')}">`), redirect)
+    assert.doesNotMatch(page, /<script\b/i)
+    for (const t of targets(page)) assert.doesNotMatch(t, SITE_ADDRESS, `site/${redirect} links ${t} by its absolute address`)
+  }
 })
 
 const DETAIL_PAGES = [

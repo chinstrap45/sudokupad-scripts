@@ -24,6 +24,6 @@ Measured 2026-11-03 on sudokupad.app in headless Chromium (font fallback
 Not covered: a real Tampermonkey install, `crackingthecryptic.com`, and Windows
 Tahoma, whose metrics differ from the fallback font above.
 
-Pictures: [digit-color-centred-circles.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/auto-color-cells/digit-color-centred-circles.png) (board at real size) and
-[digit-color-centred-circles-zoom.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/auto-color-cells/digit-color-centred-circles-zoom.png) (4x crop of corner and centre marks, after the fix) and
-[digit-color-centred-circles-before-zoom.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/auto-color-cells/digit-color-centred-circles-before-zoom.png) (the same crop and marks with `main`'s script, digits sitting high in their circles).
+Pictures: [digit-color-centred-circles.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/digit-color-centred-circles.png) (board at real size) and
+[digit-color-centred-circles-zoom.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/digit-color-centred-circles-zoom.png) (4x crop of corner and centre marks, after the fix) and
+[digit-color-centred-circles-before-zoom.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/digit-color-centred-circles-before-zoom.png) (the same crop and marks with `main`'s script, digits sitting high in their circles).

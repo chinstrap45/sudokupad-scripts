@@ -17,8 +17,8 @@ as one read-only Opus subagent with the prompt below, then puts the findings to 
 >   open note vs selected notes vs next note, click vs drag, Save vs live apply, what goes on SudokuPad's undo stack and
 >   what does not, what is saved and what is not, what Escape does in each state);
 > - across scripts: Text Anywhere vs Pen Tool Extras especially (both have a panel with colors and sliders, a right-click
->   erase, an edit mode by holding a color button, a settings dialog with Copy/Paste/Restore defaults); also Color by
->   Digit, Dark Page, UI Tweaks, Auto Rules Resizer's and Adjustable Grid Labels' dialogs and buttons;
+>   erase, an edit mode by holding a color button, a settings dialog with Copy/Paste/Restore defaults); also Auto
+>   Color Cells, Dark Page, UI Tweaks, Auto Rules Resizer's and Adjustable Grid Labels' dialogs and buttons;
 > - a setting that persists per puzzle in one script and globally in another for no stated reason;
 > - a feature with a preview, fade, cursor or confirm in one script but not its twin.
 >

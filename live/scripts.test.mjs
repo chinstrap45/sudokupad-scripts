@@ -2,12 +2,13 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
 import { headerField } from '../userscript-header.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-// Auto Color Cells' frozen handover (AGENTS.md): it still copies the module in, has no live check of its own, and is never edited.
-const FROZEN = ['color-by-digit.user.js']
+// The frozen handovers (AGENTS.md): each still copies the module in, has no live check of its own, and is never edited.
+const FROZEN = Object.keys(createRequire(import.meta.url)('../script-registry.js').HANDOVERS)
 const copiesSettingsDialog = (file) => readFileSync(ROOT + file, 'utf8').includes('// <lib:settings-dialog>')
 const installable = () => readdirSync(ROOT).filter((file) => file.endsWith('.user.js') && !FROZEN.includes(file))
 

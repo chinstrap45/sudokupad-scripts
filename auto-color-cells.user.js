@@ -126,14 +126,14 @@
   const sameMode = (a, b) => a.on === b.on
   /** @param {Mode} mode */
   const pressedMode = (mode) => ({ on: !mode.on })
-  // The ticks saved while the script also colored digits, `{ on, cell, digit }` with a box ticked, as the word they showed.
-  const tickedWord = (data) => (!data.on ? 'off' : data.cell && data.digit ? 'both' : data.cell ? 'cell' : 'digit')
+  // The ticks saved while the script also colored digits, `{ on, cell, digit }` with a box ticked: on only while it colored cells,
+  // so Cell and Both read as on and Digit and Off as off, as MODE_FROM_WORD reads their words.
   const isOldTicks = (data) => [data.on, data.cell, data.digit].every((b) => typeof b === 'boolean') && (data.cell || data.digit)
   /** @param {any} data */
   const savedMode = (data) => {
     if (!isPlainObject(data) || typeof data.on !== 'boolean') return undefined
     if (!Object.hasOwn(data, 'cell') && !Object.hasOwn(data, 'digit')) return { on: data.on }
-    return isOldTicks(data) ? { ...MODE_FROM_WORD[tickedWord(data)] } : undefined
+    return isOldTicks(data) ? { on: data.on && data.cell } : undefined
   }
   // Whether `data` is saved in the mode's own shape, so the load need not save it again.
   const isOnOffMode = (data) => isPlainObject(data) && typeof data.on === 'boolean' && Object.keys(data).length === 1
@@ -2189,7 +2189,7 @@
   const CHIP_INK_CONTRAST = 3
 
   // A chip's digit, darkened until it reads at 3:1 on the chip's color, which sits on white; on a chip too dark for that it is lightened instead.
-  // The board's own blue and shades fall just short on orange.
+  // The board's own digit blue falls just short on orange.
   function chipInk (ink, fill, opacity) {
     const under = parseColor(fill)
     const rgb = parseColor(ink)
@@ -3027,7 +3027,7 @@
   const MENU_ROWS = `[data-role="${MENU_ROWS_ROLE}"]`
   const chipColumn = (chips, colorOf) =>
     `<span data-role="chip-column" style="display:flex;flex:none;width:${CHIP_COLUMN_PX}px">${renderChips(chips, colorOf, { size: CHIP_PX })}</span>`
-  // The column also shrinks in a narrow window, so the dots stay on screen.
+  // The column also shrinks in a narrow window, so the row stays on screen.
   const menuName = (name) => `<span data-role="name" title="${escapeHtml(name)}" style="flex:0 1 auto;width:${MENU_NAME_EM}em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}</span>`
   /**
    * @param {ProfileState} state
@@ -3523,7 +3523,7 @@
   const modeHistory = createModeHistory()
 
   // A step that changes no cell profile still holds the one in force, by name only: the board an Undo brings back is colored by it, even after a pick that left no undo step,
-  // and its groups stay as saved, since a Save in Off or Digit mode leaves no undo step to take them back.
+  // and its groups stay as saved, since a Save in Off mode leaves no undo step to take them back.
   function recordingModeStep (app, from, to, step, profiles) {
     const inForce = cellProfile(loadState())
     profiles ??= { from: inForce, to: inForce }

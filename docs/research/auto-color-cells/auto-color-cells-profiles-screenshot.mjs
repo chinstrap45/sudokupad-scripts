@@ -1,13 +1,13 @@
 // Takes the pictures for the Color by Digit profiles PR (#105) from the real script on sudokupad.app:
 // the button with auto mode on and off and with 2, 3 and 4 groups, the profile menu above it, and the
-// dialog's profile list. Writes color-by-digit-profiles-*.png beside this file. Run from the repo root:
+// dialog's profile list. Writes auto-color-cells-profiles-*.png beside this file. Run from the repo root:
 // node docs/research/auto-color-cells/auto-color-cells-profiles-screenshot.mjs
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
 
 const url = readFileSync(new URL('../../../live/puzzle-url.txt', import.meta.url), 'utf8').trim()
 const script = readFileSync(new URL('../../../auto-color-cells.user.js', import.meta.url), 'utf8')
-const out = (name) => new URL(`./color-by-digit-profiles-${name}.png`, import.meta.url).pathname
+const out = (name) => new URL(`./auto-color-cells-profiles-${name}.png`, import.meta.url).pathname
 
 const group = (key, digits) => ({ key, digits })
 const state = {

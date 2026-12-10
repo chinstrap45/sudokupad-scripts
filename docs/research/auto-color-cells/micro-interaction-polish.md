@@ -89,7 +89,7 @@ shared `lib/` code with a test. L is more.
 **Script and repo, read:** `auto-color-cells.user.js` (all; the `lib:` blocks for color-picker, settings-dialog and
 color-math); `lib/color-math.js` L5 and L84; `lib/color-picker.js` L37-47; `lib/settings-dialog.js` L90-94;
 `site/auto-color-cells.html` (text and image list); pictures `auto-color-cells-dialog-annotated.png`,
-[auto-color-cells-mode-labels.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/auto-color-cells/auto-color-cells-mode-labels.png), `auto-color-cells-slide-8-menu.png` and [auto-color-cells-button-row.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/auto-color-cells/auto-color-cells-button-row.png) (an older picture);
+[auto-color-cells-mode-labels.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/color-by-digit-mode-labels.png), `auto-color-cells-slide-8-menu.png` and [auto-color-cells-button-row.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/color-by-digit-button-row.png) (an older picture);
 `docs/research/auto-color-cells/auto-color-cells-redraw-cost.md` and `auto-color-cells-profiles-notes.md`;
 `docs/research/sudokupad-dialog-slide-in.md`, `sudokupad-color-tool.md` and `sudokupad-theme-colors.md`; the issue list
 (`--search "Color by Digit"`, all open issues, a keyword search) and #535's body.

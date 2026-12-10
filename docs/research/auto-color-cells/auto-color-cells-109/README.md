@@ -3,6 +3,6 @@
 Screenshots taken with Playwright on sudokupad.app, the script injected after Start Puzzle
 (Low/5/High and Odd/Even saved, Low/5/High active, auto mode on), at device scale 2.
 
-- [dialog.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/auto-color-cells/auto-color-cells-109/dialog.png): the settings dialog: dividers between sections, light grey inner buttons, the numpad (1 to 9, 0 under 8),
+- [dialog.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/color-by-digit-109/dialog.png): the settings dialog: dividers between sections, light grey inner buttons, the numpad (1 to 9, 0 under 8),
   the active profile row highlighted, Cancel and Save under a divider.
-- [button-auto-on.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/auto-color-cells/auto-color-cells-109/button-auto-on.png): the button with auto mode on; the X sits in the middle of the AUTO box.
+- [button-auto-on.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/color-by-digit/color-by-digit-109/button-auto-on.png): the button with auto mode on; the X sits in the middle of the AUTO box.

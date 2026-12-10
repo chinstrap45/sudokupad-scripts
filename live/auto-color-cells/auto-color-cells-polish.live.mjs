@@ -373,7 +373,7 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
       await p.keyboard.press('Tab')
       presses++
     }
-    // Three stops fewer than when the mode had Cell and Digit boxes and a Digit pulldown beside the On box and the Cell pulldown.
+    // Counted from the On box: the Cell pulldown, the profile list and its buttons, one stop per grid and the buttons before Cancel.
     assert.equal(presses <= 13, true, `${presses} presses`)
   })
 
