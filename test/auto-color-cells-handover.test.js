@@ -37,3 +37,26 @@ test('color-by-digit.user.js is the frozen handover: it sends updates to auto-co
   assert.ok(newerThan(HANDOVER_VERSION, LAST_OLD_VERSION), 'a copy from the old address updates to the handover')
   assert.ok(newerThan(headerVersion(script), HANDOVER_VERSION), 'the handover updates to auto-color-cells.user.js')
 })
+
+// "Color by Digit", Auto Color Cells' old name, stays only in the handover, which is its old copy, in the ADRs and docs/research, which record
+// history, and in the glossary's line saying what the script was called. The ColorByDigit_ keys, the script id color-by-digit and the
+// DOM ids built from it stay too (#1620): renaming them would lose saved data. No tracked path but the handover's is named for the old name.
+const OLD_NAME = /color by digit/i
+const KEPT_LINES = [/Called Color by Digit before 0\.29\.0/]
+const BINARY = /\.(png|jpe?g|gif|webp|ico|har)$/
+const isRecord = (file) => file.startsWith('docs/research/') || file.startsWith('docs/adr/')
+
+test('nothing but the handover and the records of the old name says Color by Digit, and no path but the handover\'s is named for it', () => {
+  const root = path.join(__dirname, '..')
+  const files = require('node:child_process').execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n')
+    .filter((file) => file && fs.existsSync(path.join(root, file)))
+  assert.deepEqual(files.filter((file) => /color-by-digit/.test(file) && !file.startsWith('docs/research/')), [OLD_ADDRESS])
+  const checker = path.relative(root, __filename)
+  const found = files
+    .filter((file) => file !== OLD_ADDRESS && file !== checker && file !== 'package-lock.json' && !BINARY.test(file) && !isRecord(file))
+    .flatMap((file) => fs.readFileSync(path.join(root, file), 'utf8').split('\n')
+      .map((line, i) => [`${file}:${i + 1}`, line])
+      .filter(([, line]) => OLD_NAME.test(line) && !KEPT_LINES.some((kept) => kept.test(line)))
+      .map(([at]) => at))
+  assert.deepEqual(found, [])
+})

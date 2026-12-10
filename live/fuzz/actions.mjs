@@ -22,7 +22,7 @@
 //   env.useArrowPen(color)                   opens the pen tool, turns it to the arrow lines page (page 3) and picks its pen color 1 to 9
 //   env.placeNote(text, i)                   a note with `text` at cell `i`, finished with Escape
 //   env.noteCentre() -> [x, y] | null        the middle of the first note drawn
-//   env.profileEditor(edits, save, fromMenu) opens Auto Color Cells's settings dialog (from the pad menu's Edit profiles when `fromMenu`, else from the settings), makes each edit (`[op, ...numbers]`, `PROFILE_EDIT_WORDS`) and presses Save or Cancel
+//   env.profileEditor(edits, save, fromMenu) opens Auto Color Cells' settings dialog (from the pad menu's Edit profiles when `fromMenu`, else from the settings), makes each edit (`[op, ...numbers]`, `PROFILE_EDIT_WORDS`) and presses Save or Cancel
 //   env.holdColorMode(drift)                 holds the left button on the Auto Color Cells button: until its menu opens, then lets go and presses Escape; or, with `drift`, moves off the button past the hold's slop, waits out the hold, lets go and checks no menu opened
 //   env.pickProfile(i)                       picks profile `i` (counted from 0, wrapped to the profiles there are) from the pad button's menu
 //   env.restartPuzzle()                      restarts the puzzle, as SudokuPad's own Restart does
@@ -88,7 +88,7 @@ const textOrCopy = (texts) => fc.oneof({ weight: COPY_WEIGHT, arbitrary: fc.cons
 export const UI_TWEAKS_TEXTS = [null, '{"UiTweaks_hideSelect":true}', '{"UiTweaks_wrapButtons":true,"UiTweaks_hideSelect":false}', '{"UiTweaks_tab":true,"UiTweaks_hideSelect":true,"UiTweaks_wrapButtons":true}', '{"UiTweaks_hideSelect":"yes"}', '{"Other_key":1}', '[]', 'not json', '']
 export const DARK_PAGE_TEXTS = [null, '{"DarkPage_color":"#101030"}', '{"DarkPage_color":"#002010"}', '{"DarkPage_color":"#000000","Other_key":1}', '{"DarkPage_color":"blue"}', '{"Other_key":1}', '[]', 'not json', '']
 // The texts of the other four dialogs (#928), each a Copy press (null), settings its own reader takes (the shapes its Copy writes) and texts it takes none from;
-// `actions.test.mjs` checks each against the script's `pastedSettings`. Auto Color Cells's `ColorByDigit_mode` and `ColorByDigit_auto` are the mode word and the on/off the ticks replaced (`withUpgradedMode`), and the ticks' own `{ on, cell, digit }` the on/off mode replaced (#1619),
+// `actions.test.mjs` checks each against the script's `pastedSettings`. Auto Color Cells' `ColorByDigit_mode` and `ColorByDigit_auto` are the mode word and the on/off the ticks replaced (`withUpgradedMode`), and the ticks' own `{ on, cell, digit }` the on/off mode replaced (#1619),
 // a preload mark pasted at its default removes the key (the store's `removeData`), and a limit of null is no limit (`savedLimit`).
 const PROFILES_TEXT = '{"ColorByDigit_profiles":{"profiles":[{"name":"Mine","groups":[{"key":"1","digits":["1","3","5","7","9"]},{"key":"2","digits":["0","2","4","6","8"]}]}],"active":0}}'
 const NOTE_COLORS_TEXT = `{"TextAnywhere_colors":{${Array.from({ length: 9 }, (_, i) => `"${i + 1}":"#${String(i + 1).repeat(2)}33aa"`).join(',')}}}`
@@ -119,7 +119,7 @@ const SLIDER_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Home', 
 // The dialog's thickness slider moves in steps of `THICKNESS.step`, so it is drawn as a count of steps.
 const THICKNESS_STEPS = { min: THICKNESS.min / THICKNESS.step, max: THICKNESS.max / THICKNESS.step }
 
-// Auto Color Cells's profile editor (#814): the names a rename types, and the edits a dialog action makes before it saves or cancels. A row, a brush and a profile
+// Auto Color Cells' profile editor (#814): the names a rename types, and the edits a dialog action makes before it saves or cancels. A row, a brush and a profile
 // are counted from 0 and wrapped by the env to what the dialog holds (a row is drawn below `MAX_PROFILES`), so a list replays on a dialog of any size.
 // The last name holds the four characters `escapeHtml` replaces (#931).
 export const PROFILE_NAMES = ['Mine', 'Tens', 'A B', 'x', 'Twenty four letters long!', 'R&D <b> "q"']
@@ -1235,7 +1235,7 @@ const startArbitrary = (puzzle, weights, kinds) => fc.array(actionArbitrary(puzz
 
 export const DEFAULT_MAX_COMMANDS = 20
 
-// The kinds that save a setting or an index, whose deleted save shows only after a reload (#936): Auto Color Cells's mode, Pen Tool Extras' line mode, Text Anywhere's note color, background, the
+// The kinds that save a setting or an index, whose deleted save shows only after a reload (#936): Auto Color Cells' mode, Pen Tool Extras' line mode, Text Anywhere's note color, background, the
 // color presets and restyle, and the two that can remove the last note (they write the notes index). `reloadAfterSettings` draws a reload after them.
 export const SETTINGS_KINDS = ['color mode', 'pen line mode', 'note box color', 'note background', 'note color preset', 'note restyle', 'clear notes', 'note erase']
 

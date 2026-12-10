@@ -212,7 +212,7 @@ describe('the action vocabulary', () => {
     })
   })
 
-  describe("Auto Color Cells's profile editor, menu and Restart (#814)", () => {
+  describe("Auto Color Cells' profile editor, menu and Restart (#814)", () => {
     const calls = (log, name) => log.filter(([n]) => n === name)
     const kindOf = kindsDrawn(21, 600)
     const editorCalls = async (pool = kindOf('profile editor').slice(0, 200)) => {

@@ -117,7 +117,7 @@ export async function readPageState (p, { expectRules }) {
   }
   const notesSaved = await savedNotes(p)
   const mode = COLOR_BUTTON_TITLE.exec(dom.buttonTitle ?? '')?.[1]
-  if (!mode) throw new Error(`Auto Color Cells's button has no mode in its title: ${JSON.stringify(dom.buttonTitle)}`)
+  if (!mode) throw new Error(`Auto Color Cells' button has no mode in its title: ${JSON.stringify(dom.buttonTitle)}`)
   const { profiles, modeData, digits, buttonTitle, boxedNotes, savedBox, board, ...rest } = dom
   const noteBoxes = await withExpectedFills(p, boxedNotes.filter(({ middle }) => !nearEdge(middle, board)), readBoxColor(savedBox), board)
   const savedMode = COLOR_BUTTON_TITLE.exec(buttonLabel(modeWord(storedMode({ getData: (key) => modeData[key] }))))?.[1]

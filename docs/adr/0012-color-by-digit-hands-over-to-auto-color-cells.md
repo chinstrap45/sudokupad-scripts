@@ -1,0 +1,23 @@
+# Color by Digit hands over to Auto Color Cells at its old install address
+
+Status: accepted, 2026-12-10 (Chris, spec #1618; #1620). Applies the handover of
+`docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md` again, which
+`docs/adr/0011-the-old-install-address-is-removed.md` had retired for Text Anywhere.
+
+Color by Digit lost its digit coloring (#1619) and was renamed Auto Color Cells, at `auto-color-cells.user.js`. Every installed copy
+checks `color-by-digit.user.js` on `main` for updates, so that file stays as the **handover**: Color by Digit 0.28.0 raised to 0.28.1,
+with `@updateURL` and `@downloadURL` naming `auto-color-cells.user.js`, the old `@name` `SudokuPad Color by Digit` and the same
+`@namespace`. A copy installed from the old address updates to the handover, and its next check fetches the new file into the same
+dashboard row under the new `@name`. `npm run test:tampermonkey`'s old-copy case follows both steps.
+
+Nobody edits it: `test/auto-color-cells-handover.test.js` fails when its bytes change, and `script-registry.js` (`HANDOVERS`) keeps it
+off every list of published scripts, so `sync-lib.js`, the site, the fuzz and the version check pass it by. A finding raised inside it
+is acted on in `auto-color-cells.user.js` or `lib/`.
+
+`SCRIPT_ID` stays `color-by-digit`, and every `ColorByDigit_` key and DOM id built from the id stays, so saved profiles carry over
+with no copy.
+
+What it costs: one frozen 4,000-line file at the root. Installed copies reach the handover only on a promotion to `main`
+(`docs/agents/promotion.md`). Tampermonkey's own scheduled check, rather than the dashboard's button the test clicks, is not known to
+accept the changed `@updateURL` by itself (`docs/research/tooling/tampermonkey-in-playwright.md` § Driving an update check): the spec
+owes one check in Chris's own Tampermonkey after the promotion. Removing the handover is a later decision, as ADR 0011 was.

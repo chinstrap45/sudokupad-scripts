@@ -122,7 +122,7 @@ export const RULES = [
   {
     name: 'undo-to-start',
     // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo
-    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). One exception: Auto Color Cells's coloring of an unplayed puzzle is the board Undo
+    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). One exception: Auto Color Cells' coloring of an unplayed puzzle is the board Undo
     // rebuilds from, so in On mode a given may hold colors and nothing else.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []

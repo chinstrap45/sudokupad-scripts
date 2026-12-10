@@ -819,7 +819,7 @@ test('the button, renderProfiles and renderMenu all show a profile of six groups
 
 test('renderMenu has no heading: one dense row per profile in order with the active one marked and highlighted, then Edit profiles', () => {
   const html = renderMenu(profileState, colorFor)
-  assert.doesNotMatch(html, /Color by digit profile/i)
+  assert.doesNotMatch(html, /auto color cells profile/i)
   assert.equal(html.slice(0, html.indexOf('<div data-role="menu-row"')).replace(/<[^>]*>/g, ''), '')
   assert.match(html, /data-index="1" aria-checked="true" style="[^"]*height:26px[^"]*background:#f1ebfb/)
   assert.match(html, /data-index="0" aria-checked="false" style="[^"]*height:26px/)

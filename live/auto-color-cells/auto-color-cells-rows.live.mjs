@@ -33,7 +33,7 @@ const ORDERS = [{ name: 'before', after: false }, { name: 'after', after: true }
 
 for (const viewport of VIEWPORTS) {
   for (const order of ORDERS) {
-    describe(`with two other buttons added ${order.name} Auto Color Cells's, at ${viewport.width}x${viewport.height}`, { concurrency: false }, () => {
+    describe(`with two other buttons added ${order.name} Auto Color Cells', at ${viewport.width}x${viewport.height}`, { concurrency: false }, () => {
       let context, p
       before(async () => {
         ({ context, p } = await openSession(browser(), (order.after ? script : addStandIns + script), { contextOptions: { viewport } }))

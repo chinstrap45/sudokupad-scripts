@@ -71,7 +71,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     assert.equal(await labelOn(p), 'On', 'Auto Color Cells kept its mode')
   }))
 
-  // #590: after undoing back to the start the puzzle state equals the start; Auto Color Cells's colors are part of the history, so the givens are uncolored while the button reads On.
+  // #590: after undoing back to the start the puzzle state equals the start; Auto Color Cells' colors are part of the history, so the givens are uncolored while the button reads On.
   it('50 Undo back to the start gives the starting state', { todo: '#606' }, () => attack(browser(), async (p) => {
     const start = await cellsState(p)
     await fillBoard(p, start)
@@ -140,7 +140,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
       for (const sel of selectors) await p.locator(sel).waitFor({ state: 'visible' })
       assert.equal(await settle(() => rulesScroll(p), false), false, `${name}: the rules do not scroll at 1024x600`)
       assert.equal(await settle(async () => (await rulesWidth(p)) < roomyWidth, true), true, `${name}: the rules pane is narrower in the smaller window`)
-      assert.equal(await p.locator(CBD_BUTTON).isVisible(), true, `${name}: Auto Color Cells's button shows at 1024x600`)
+      assert.equal(await p.locator(CBD_BUTTON).isVisible(), true, `${name}: Auto Color Cells' button shows at 1024x600`)
       await p.setViewportSize({ width: 1200, height: 900 })
       // A box may differ by a pixel after the rules refit: layout rounds a fractional height.
       const near = async () => (await boxes([...selectors, CBD_BUTTON])).every((box, i) => box.every((side, j) => Math.abs(side - roomy[i][j]) <= 1))

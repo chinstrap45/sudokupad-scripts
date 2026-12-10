@@ -6,7 +6,7 @@ Each entry is a definition. What a thing does (ranges, saved keys, Undo rules) i
 
 Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 
-- **button switch** — the small on/off switch at the top left of Auto Color Cells's and Adjustable Grid Labels' buttons, in the shape of
+- **button switch** — the small on/off switch at the top left of Auto Color Cells' and Adjustable Grid Labels' buttons, in the shape of
   SudokuPad's own settings toggle.
 - **closing test** — the test a spec's last ticket once added to pin the whole spec's rules against the tree, retired in #1029;
   those rules now live in `test/repo-conventions.test.mjs`.
@@ -90,15 +90,20 @@ Behavior: `docs/auto-rules-resizer.md` and the README's script notes.
 
 Behavior: `docs/auto-color-cells.md`.
 
+- **Auto Color Cells** — the script `auto-color-cells.user.js`. It colors cells by digit, with the colors of the **groups** of a
+  **profile**, and keeps the colors in step as the puzzle is solved.
+  Called Color by Digit before 0.29.0, when it also colored digits; its old install address `color-by-digit.user.js` stays as its
+  **handover**, frozen at 0.28.1. Its script id `color-by-digit`, its `ColorByDigit_` keys and the DOM ids built from the id kept
+  the old name, so saved settings carry over.
 - **brush** — the palette color picked in the dialog, which a click on a **digit key** paints with.
 - **chips** — a profile's colors drawn as a run of joined square board cells, three at most, each with its **shown digit**. The
   button draws them in the **mode**'s look (filled while on, white and gray while off); the profile menu and the dialog draw
   them as on does.
-- **Auto Color Cells** — the script `auto-color-cells.user.js`. It colors cells by digit, with the colors of the **groups** of a
-  **profile**, and keeps the colors in step as the puzzle is solved.
 - **digit key** — one of the ten buttons in the dialog's pad (1 to 9, then 0 under 7), filled with its digit's group color.
 - **group** — the digits that share one palette color in a profile. A digit is in at most one group.
-- **mode** — Auto Color Cells's saved setting: on or off, `{ on }`, as the button's tooltip says it (On or Off) and the **button
+- **handover** — `color-by-digit.user.js`, the old install address kept so copies installed from it update to
+  `auto-color-cells.user.js` (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md`).
+- **mode** — Auto Color Cells' saved setting: on or off, `{ on }`, as the button's tooltip says it (On or Off) and the **button
   switch** shows. The button's press turns it on or off; the settings dialog's On checkbox sets it. Saved settings from before
   #1619, when it also colored digits, held Cell and Digit ticks: Cell and Both read as on, Digit and Off as off.
 - **preload** — one of the five ready-made **profiles**: Low/5/High, Odd/Even, Entropic, Modular and Each digit.

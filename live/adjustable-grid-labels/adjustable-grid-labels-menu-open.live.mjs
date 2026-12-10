@@ -1,4 +1,4 @@
-// Like Auto Color Cells's button menu (lib/arrow-menu.js).
+// Like Auto Color Cells' button menu (lib/arrow-menu.js).
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { useBrowser } from '../session.mjs'

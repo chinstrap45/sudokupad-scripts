@@ -247,7 +247,7 @@ describe('a sideways corner drag keeps the pane\'s height and never raises its f
   }
 })
 
-// The fuzz's seed 1335312343: the fuzz's long rules, which the fit widens to the window's edge at 1200 px, then the dl corner shrunk by 241 px. With Auto Color Cells's
+// The fuzz's seed 1335312343: the fuzz's long rules, which the fit widens to the window's edge at 1200 px, then the dl corner shrunk by 241 px. With Auto Color Cells'
 // button the controls column is wider than the shrunk pane, and the shrink moved it right, past the window's edge, with the button's pad-menu arrow half off the page.
 describe('a dl corner drag that shrinks a pane at the window\'s edge', { concurrency: false }, () => {
   const window = { width: 1200, height: 900 }

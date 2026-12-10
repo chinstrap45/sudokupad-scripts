@@ -67,7 +67,7 @@ export const EDITOR = COLOR_BY_DIGIT_DIALOG.editor
 export const ARROW = `${BUTTON} [data-role="menu"]`
 export const MENU = '#color-by-digit-menu'
 
-// Opens Auto Color Cells's settings dialog and the button's pulldown menu.
+// Opens Auto Color Cells' settings dialog and the button's pulldown menu.
 /** @type {(p: Page) => Promise<void>} */
 export const openEditorOn = (p) => COLOR_BY_DIGIT_DIALOG.open(p)
 /** @param {Page} p */

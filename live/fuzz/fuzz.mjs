@@ -167,7 +167,7 @@ export async function makeProfileEdits (p, edits) {
   for (const [op, ...numbers] of edits) await choiceIn(PROFILE_EDITS, op, 'profile edit')(p, ...numbers)
 }
 
-// Auto Color Cells's profiles dialog (#814): opens it the way a user finds it, makes each edit of `actions.mjs`'s `profileEdit` on the dialog as it stands (a row, a
+// Auto Color Cells' profiles dialog (#814): opens it the way a user finds it, makes each edit of `actions.mjs`'s `profileEdit` on the dialog as it stands (a row, a
 // swatch or an option is counted from 0 and wrapped to how many there are, an edit the dialog's state does not allow, such as a delete of the only profile, is
 // not made), and presses Save or Cancel.
 async function editProfiles (p, edits, save, fromMenu) {

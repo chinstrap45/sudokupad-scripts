@@ -742,7 +742,7 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     })
   })
 
-  describe("Auto Color Cells's profile editor keys, paint drag, Clear all and a held button (#931)", () => {
+  describe("Auto Color Cells' profile editor keys, paint drag, Clear all and a held button (#931)", () => {
     const puzzle = puzzleByName('4x4')
     const profiles = (p) => p.evaluate(() => Framework.getData('ColorByDigit_profiles'))
     // A Save that changed nothing saves nothing, so a key that did nothing fails here, in its own words.

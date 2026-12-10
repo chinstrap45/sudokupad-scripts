@@ -1,4 +1,4 @@
-// A press that only closes Auto Color Cells's profile menu, or ends color edit mode, reaches nothing of Pen Tool Extras' (#1249).
+// A press that only closes Auto Color Cells' profile menu, or ends color edit mode, reaches nothing of Pen Tool Extras' (#1249).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'

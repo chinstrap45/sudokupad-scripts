@@ -803,7 +803,7 @@
       viewport
     })
     if (applied.x > 0) {
-      // A shrink moves the column right by as much, and a column wider than the shrunk pane (Auto Color Cells's button makes it so) then runs past the
+      // A shrink moves the column right by as much, and a column wider than the shrunk pane (Auto Color Cells' button makes it so) then runs past the
       // window's edge: the shrink gives back what passes EDGE_PX from it, or where SudokuPad had the column's edge, if that was further out.
       setPaneWidth(rules, draggedPane({ width, room: autoRoom, box: applied, scale }).width, natural)
       controls.style.translate = `${applied.x}px ${-lift}px`

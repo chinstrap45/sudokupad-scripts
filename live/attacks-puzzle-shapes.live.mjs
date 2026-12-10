@@ -18,7 +18,7 @@ const NOTE_GUIDE_X = '#text-anywhere-layer .text-anywhere-snap-guide[data-axis="
 const OUTLINE_MIDDLE_PX = 3
 const NEAR_PX = 0.6
 const SMALLER_NOTE_STEPS = 18
-// Auto Color Cells's groups hold the digits 0 to 9 only, the keys SudokuPad's keypad has even on a 16x16, so the givens 12 and 16 are in no group.
+// Auto Color Cells' groups hold the digits 0 to 9 only, the keys SudokuPad's keypad has even on a 16x16, so the givens 12 and 16 are in no group.
 // Odd digits take one Auto Color Cells color and even digits another (`plantOddEvenCells`).
 const ODD = 1
 const EVEN = 2

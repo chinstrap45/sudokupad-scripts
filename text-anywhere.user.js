@@ -3613,7 +3613,7 @@
    */
   const isUndoMark = (entry, pen) => typeof entry === 'string' && entry.startsWith(`pe:${pen}`)
 
-  // What the pen tool sends for one stroke, in a group of its own, with the player's selection put back inside it (Auto Color Cells's `inOneUndoStep` pattern).
+  // What the pen tool sends for one stroke, in a group of its own, with the player's selection put back inside it (Auto Color Cells' `inOneUndoStep` pattern).
   /**
    * @param {{ pen: string, cell: unknown, selected: unknown[] }} mark
    */

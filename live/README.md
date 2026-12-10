@@ -308,14 +308,14 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
     Read only when the undo took steps off the stack and the redo put the same number back. Leaves out an undo on an empty stack, which does nothing and leaves
     the redo stack for the next redo; an undo that also drops SudokuPad's selection entry, which a redo does not bring back; the rules pane (layout); the order
     strokes sit in on the page; and a redo after anything but an undo (`undo back to the start` included).
-  - `reload-changes-nothing`: a reload keeps the pen strokes (state and drawn, as a set), the page color, the pen colors and Text Anywhere's note colors (as the page computes them), Auto Color Cells's mode, groups and digits, the selected pen and line mode (while the pen tool is current, which a reload rarely leaves it) and Text Anywhere's note color and Background button (while its tool is current with no note selected or open; #935), and, in Off
+  - `reload-changes-nothing`: a reload keeps the pen strokes (state and drawn, as a set), the page color, the pen colors and Text Anywhere's note colors (as the page computes them), Auto Color Cells' mode, groups and digits, the selected pen and line mode (while the pen tool is current, which a reload rarely leaves it) and Text Anywhere's note color and Background button (while its tool is current with no note selected or open; #935), and, in Off
     mode, the cells and their colors. Where the button reads Off over a bare given while On is saved, the saved mode is what the reload must show:
     an Undo that takes the colors off the givens moves the button on that page only (#1496, #1600). Leaves out, in On mode, every cell's colors and the serialized cells, which hold them with the pencil marks:
     Auto Color Cells colors the entered cells every time the page opens, so a coloring undone before the reload returns by design, and the colors and the marks
     sit in one serialized string that the rule does not parse. Also leaves out the notes' position and look (`notes-survive-reload` counts their text), the cells selected (SudokuPad saves no progress for a selection, #943), the undo
     stack depth and the letter pad, which a reload does not promise to keep, and the rules pane. The fuzz's reload saves SudokuPad's settings first (#1557): SudokuPad saves them late, and a page
     that loads with the pen tool off replays every stroke in color 1 (`docs/research/pen-reload-color.md`).
-  - `undo-to-start` also checks that no pen stroke is drawn and no cell is colored, but for a given colored in On mode, which is Auto Color Cells's
+  - `undo-to-start` also checks that no pen stroke is drawn and no cell is colored, but for a given colored in On mode, which is Auto Color Cells'
     coloring of an unplayed puzzle (#1496). Text Anywhere's notes ride no undo step, so they stay.
 - **A failure** is shrunk (for 10 minutes at most) and printed with the seed, the shortest list that still fails as numbered steps, the one command that
   replays it (`npm run test:fuzz -- --seed <n> --path <path>`, which runs that one list and does not shrink) and the newest records of the shared error log
@@ -461,7 +461,7 @@ trip from the browser to the script, and a change in it is a change in kind only
 | `pen-line-full-board` | the same drag on attack 78's board: 200 notes and a line along every row and column | the line is in the cells |
 | `undo-full-board` | a click on Undo on that board | the line is gone |
 | `note-move-200-notes` | a drag of one note by a cell, among the 200 | the note is drawn somewhere else |
-| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Auto Color Cells's On mode, saved before the page loads) |
+| `color-by-digit-digit` | the key 5 in an empty cell | the cell has a color (Auto Color Cells' On mode, saved before the page loads) |
 
 Attack 78's board and its drags are `live/crowded-board.mjs`'s, which that attack uses too, so the two measure one board. The
 drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. It leaves out the
@@ -496,4 +496,9 @@ so they never start. The recipe and its caveats are `docs/research/tooling/tampe
 - It runs when a change touches a `// ==UserScript==` header line other than `@version` or adds a script (`AGENTS.md` § End-to-end seam),
   and every night in the daily watch, after `watch:live`, so a new Tampermonkey shows up within a day. Chromium changes
   only when `package-lock.json`'s Playwright does. A red nightly run files one `bug` issue, and none while it is open.
+- In a Tampermonkey of its own, it follows Auto Color Cells' move (#1620): the last copy main served from `color-by-digit.user.js`,
+  fetched at its commit, installs; two clicks on the dashboard's "Check for updates" take it to the handover and then to
+  the checkout's `auto-color-cells.user.js`, in the same row, under the new `@name`. Each copy is served from `127.0.0.1` with its
+  raw GitHub addresses pointed there, so the updates fetch the checkout's files; `test/auto-color-cells-handover.test.js` holds the
+  handover's real addresses.
 - It does not cover the Chrome Web Store install, the browser's own prompts or Tampermonkey's scheduled update check.

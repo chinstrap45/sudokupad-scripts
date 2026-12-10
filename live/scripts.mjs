@@ -32,7 +32,7 @@ export const GRID_LABELS_BUTTON = '#control-adjustablegridlabels'
 export const GRID_LABELS_MENU = '#adjustable-grid-labels-menu'
 // SudokuPad's own Show Row/Col Labels group, which Adjustable Grid Labels hides.
 export const SUDOKUPAD_LABELS = '#labels-rowcol'
-// Auto Color Cells's aria-label, `Auto Color Cells: ` and then the mode's word, and the mode read back off the label.
+// Auto Color Cells' aria-label, `Auto Color Cells: ` and then the mode's word, and the mode read back off the label.
 const LABEL_PREFIX = 'Auto Color Cells: '
 /** @param {string} mode */
 export const modeLabel = (mode) => `${LABEL_PREFIX}${mode}`
@@ -52,7 +52,7 @@ const settingsEntry = async (p, text) => {
 export const group = (key, digits) => ({ key, digits })
 export const ODD_EVEN = [group('1', ['1', '3', '5', '7', '9']), group('2', ['0', '2', '4', '6', '8'])]
 
-// Auto Color Cells's saved mode, the localStorage key Framework.setData stores it at, and the mode on (docs/adr/0001-live-tests-type-storage-keys.md).
+// Auto Color Cells' saved mode, the localStorage key Framework.setData stores it at, and the mode on (docs/adr/0001-live-tests-type-storage-keys.md).
 export const COLOR_BY_DIGIT_MODE_KEY = 'ColorByDigit_ticks'
 export const COLOR_BY_DIGIT_MODE_STORAGE_KEY = `svencodes_${COLOR_BY_DIGIT_MODE_KEY}`
 export const COLOR_BY_DIGIT_ON = { on: true }

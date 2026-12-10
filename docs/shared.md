@@ -28,7 +28,7 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   size, is no Restore defaults. Restore defaults asks nothing first, since Cancel drops it, even where it drops Custom colors.
   Auto Color Cells alone asks, before it removes profiles you made: a profile holds a name and its groups, more than a color picked again.
 - **Copy settings** carries the saved settings only. **Paste settings** saves the pasted keys at once and puts only those into the
-  dialog's draft, so an unsaved edit of any setting the pasted text lacks stays there for Save or Cancel. Auto Color Cells's paste
+  dialog's draft, so an unsaved edit of any setting the pasted text lacks stays there for Save or Cancel. Auto Color Cells' paste
   rule for profiles and mode is on its page. Text that is no copy of settings, a copy cut off part way included, is refused as
   "not a copy of these settings", and a copy of another script's settings is answered with that script's name.
 - **A failed Save, Copy or Paste**: any throw in a dialog's Save, Copy or Paste, whether a write or the script's own step, leaves
@@ -39,7 +39,7 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   changed: …", and shows nothing when all is well.
 - **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A plain on/off row is
   SudokuPad's own toggle switch (a checkbox with SudokuPad's `setting-toggle` class, #1538). A checkbox stays where a row of ticks
-  belongs together: Pen Tool Extras' marks table, and Auto Color Cells's Mode box, a lone On tick since #1619 dropped Cell and Digit. A SudokuPad without the switch leaves the
+  belongs together: Pen Tool Extras' marks table, and Auto Color Cells' Mode box, a lone On tick since #1619 dropped Cell and Digit. A SudokuPad without the switch leaves the
   dialog plain checkboxes. A checkbox sits inside its label, which is its click area. Every dropdown is outlined in SudokuPad's
   purple. A click area is at least 24 px each way. A field starts at the edge of its column, and one under another is 46 px in,
   where a switch's label starts. A label that is hard to understand has one line of small text under it. Row spacing is each
@@ -89,7 +89,7 @@ The guard is `lib/sudokupad.js`.
   accessible name are the notice bar's sentence for that feature; pressing it changes nothing. Its corner arrow stays as it was,
   so a menu that still works stays reachable. Text Anywhere's is a SudokuPad tool button, so it is grayed as its tool turns off
   (or added grayed, when the tool never started) and its press is stopped before SudokuPad; the others skip their own press.
-  Pen Tool Extras' page button is grayed with its pen pages. Auto Color Cells's, Adjustable Grid Labels', Text Anywhere's and Pen Tool
+  Pen Tool Extras' page button is grayed with its pen pages. Auto Color Cells', Adjustable Grid Labels', Text Anywhere's and Pen Tool
   Extras' pages say what each button runs. A button whose own wiring failed (a `button` feature) is taken off the page instead.
 - **The error log** records every feature the guard turns off, shown on the notice bar or not: one list in the page's
   `localStorage` shared by every script, the newest 50 records, each with the time, script and version, SudokuPad's version, the
@@ -111,7 +111,7 @@ Framework's `getData` or `setData` missing, or the settings dialog off, it does 
 
 ## Saved values
 
-- **Versioned values**: Auto Color Cells's profiles, Auto Rules Resizer's two limits and sizings, Text Anywhere's notes, and
+- **Versioned values**: Auto Color Cells' profiles, Auto Rules Resizer's two limits and sizings, Text Anywhere's notes, and
   Adjustable Grid Labels' settings, picked r1c1 cells and labelled ranges are saved as `{ v, data }`. A value saved before that
   is version 0, and a version above the script's own is unreadable.
 - **An unreadable value** is one its script's reader refuses (`lib/store.js`), as a later version's shape would be after a

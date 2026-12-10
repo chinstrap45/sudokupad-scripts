@@ -904,7 +904,7 @@ test('every details page links its script\'s reference page from a More detail l
   }
 })
 
-test("Auto Color Cells's long notes are on its reference page, not in the README", () => {
+test("Auto Color Cells' long notes are on its reference page, not in the README", () => {
   const notes = README.match(/### Auto Color Cells\n([\s\S]*?)\n### /)[1]
   assert.ok(notes.length < 1500, `the README's Auto Color Cells notes are ${notes.length} characters`)
   assert.match(notes, /docs\/auto-color-cells\.md/)

@@ -305,7 +305,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     assert.equal(await settle(async () => (await board(p)) !== before, true), true, 'the next press on the cell selects it')
   })
 
-  // A press the pick takes is stopped at the window, so Auto Color Cells's button never sees it and its mode does not step on the release.
+  // A press the pick takes is stopped at the window, so Auto Color Cells' button never sees it and its mode does not step on the release.
   it('a press on Auto Color Cells\'s button ends pick mode and leaves its mode alone', async () => {
     await open(RING)
     const mode = await labelOn(p)
