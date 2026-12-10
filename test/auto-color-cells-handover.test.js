@@ -50,7 +50,7 @@ test('nothing but the handover and the records of the old name says Color by Dig
   const root = path.join(__dirname, '..')
   const files = require('node:child_process').execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n')
     .filter((file) => file && fs.existsSync(path.join(root, file)))
-  assert.deepEqual(files.filter((file) => /color-by-digit/.test(file) && !file.startsWith('docs/research/')), [OLD_ADDRESS])
+  assert.deepEqual(files.filter((file) => /color-by-digit/.test(file) && !isRecord(file)), [OLD_ADDRESS])
   const checker = path.relative(root, __filename)
   const found = files
     .filter((file) => file !== OLD_ADDRESS && file !== checker && file !== 'package-lock.json' && !BINARY.test(file) && !isRecord(file))

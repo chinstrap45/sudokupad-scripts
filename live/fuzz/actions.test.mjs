@@ -1018,12 +1018,12 @@ describe('focusing the actions on a script (#724)', () => {
 describe('the edit endings and profile edits (#1377)', () => {
   const EDIT_KINDS = ['pen color edit', 'note color edit', 'profile editor']
 
-  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays; retaken when the digit profile edit went (#1619).
+  // The digest was taken on the base, before the endings became tables, so a seed printed there still replays; retaken when the digit profile edit went (#1619) and for the new name (#1620).
   it('a recorded seed replays to the same steps and the same calls', async () => {
     const actions = actionsOf(sample(41, 800)).filter((a) => EDIT_KINDS.includes(a.kind))
     const replayed = []
     for (const a of actions) replayed.push([String(a), (await runOn(a)).log])
-    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), 'e8e64212acf23999880a2e49374a1e59c28a94a6')
+    assert.equal(createHash('sha1').update(JSON.stringify(replayed)).digest('hex'), '4fb675dd34945723ae24dbabed9ec2eefc5757fc')
   })
 
   const stepOf = (kind, arg) => scriptedList(puzzleByName('4x4'), [[kind, arg]])[0]
@@ -1428,10 +1428,10 @@ describe('a reload drawn after the settings actions (#936)', () => {
     assert.ok(afterOthers(drawn) < 0.15, `rate ${afterOthers(drawn)}`)
   })
 
-  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, and for the On/Off Auto Color Cells, #1619)', () => {
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '7bb37b7e14170dad39c35719bec7469f8045b33a')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '99b1d623f7e687c0d1de8d2bc226bac491c9e60f')
-    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '7bb37b7e14170dad39c35719bec7469f8045b33a')
+  it('without the option the lists are the ones origin/main drew (the digests taken there, retaken for the new font step labels, #1514, for the On/Off Auto Color Cells, #1619, and for its new name, #1620)', () => {
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS }), { seed: 936, numRuns: 30 })), '99a1af78eeaaf7348e9255bed3552eac896ffd3f')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, busyStart: true }), { seed: 936, numRuns: 30 })), '62727cc178f4e9e0c042e8e26995f78c135f191c')
+    assert.equal(digest(fc.sample(actionList(FUZZ_PUZZLES, { kinds: KINDS, reloadAfterSettings: false }), { seed: 936, numRuns: 30 })), '99a1af78eeaaf7348e9255bed3552eac896ffd3f')
   })
 
   it('without the option a failure shrinks along the path it did on origin/main, so a printed path still replays', () => {
