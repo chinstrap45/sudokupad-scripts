@@ -280,7 +280,7 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
 
   it('the dialog opens with the On box above the Cell pulldown, ticked as the mode in force, and Cancel leaves the mode as it was', async () => {
     await openEditorOn(p)
-    assert.deepEqual(await p.locator(`${EDITOR} select`).evaluateAll((es) => es.slice(0, 2).map((e) => e.dataset.role)), ['cell-profile'])
+    assert.deepEqual(await p.locator(`${EDITOR} .cbd-pulldowns select`).evaluateAll((es) => es.map((e) => e.dataset.role)), ['cell-profile'])
     assert.equal(await p.locator(`${EDITOR} [data-role="mode-draft"]`).count(), 0)
     assert.deepEqual(await modeTicksOn(p), { on: true })
     const above = await p.locator(modeTick('on')).evaluate((box, sel) => box.getBoundingClientRect().bottom <= document.querySelector(sel).getBoundingClientRect().top, `${EDITOR} select[data-role="cell-profile"]`)
