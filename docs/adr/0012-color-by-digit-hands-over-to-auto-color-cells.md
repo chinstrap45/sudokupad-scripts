@@ -29,4 +29,5 @@ with no copy.
 What it costs: one frozen 4,000-line file at the root. Installed copies reach the handover only on a promotion to `main`
 (`docs/agents/promotion.md`). Tampermonkey's own scheduled check, rather than the dashboard's button the test clicks, is not known to
 accept the changed `@updateURL` by itself (`docs/research/tooling/tampermonkey-in-playwright.md` § Driving an update check): the spec
-owes one check in Chris's own Tampermonkey after the promotion. Removing the handover is a later decision, as ADR 0011 was.
+owed one check in Chris's own Tampermonkey after the promotion, which Chris waived (2026-12-11): the dashboard-button path
+passed in real Tampermonkey, and his own copy is a dev copy, which gets no handover. Removing the handover is a later decision, as ADR 0011 was.
