@@ -1,4 +1,4 @@
-// The throw comes before the mode step, which runs under guards that swallow a throw, so the mode restore has no failing step to witness it.
+// With no mode saved, a Save writes it beside the profiles, so a Save that fails has to take it away again.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { EDITOR, MODE_KEY, openSession, PROFILES_KEY, savedProfiles, PLANTED_PROFILES, openEditorOn } from './auto-color-cells-fixtures.mjs'

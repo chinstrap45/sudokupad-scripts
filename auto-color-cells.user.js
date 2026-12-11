@@ -3780,7 +3780,8 @@
   }
 
   // Cells a failed Save already colored or cleared stay as they are, an undo step of their own.
-  const snapshotSave = () => snapshotStore(savedData, [PROFILES_KEY, ...tableKeys(PRELOAD_ROWS)], () => redraw)
+  // The mode's key is among them: a Save of the profiles writes it where none is saved (`saveState`).
+  const snapshotSave = () => snapshotStore(savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => redraw)
 
   function openDialog (app) {
     let savedState = loadState()
