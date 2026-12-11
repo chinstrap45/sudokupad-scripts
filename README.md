@@ -2,6 +2,8 @@
 
 > [!WARNING]
 > **These scripts can break at any time, and there are no guarantees.** They rely on SudokuPad's internals, which aren't a public API, so any SudokuPad update can break them without notice. They aren't made or supported by SudokuPad.
+>
+> They are designed by ChinStrap and coded with Claude, an AI.
 
 Tampermonkey userscripts for [SudokuPad](https://sudokupad.app) and for other puzzle sites: the [Logic Masters](https://logic-masters.de/Raetselportal/) puzzle portal so far.
 
