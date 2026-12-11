@@ -13,6 +13,7 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
   [sudokupad-already-solved-dialog.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/sudokupad-already-solved-dialog.png).
 - `docs/research/sudokupad-settings-groups.md` — SudokuPad's settings groups (2026-12-03, #1469). How a script adds a section to the settings
   dialog, and why it must stand before the `hidden` group. Read from framework.js and run live.
+- `docs/research/sudokupad-digit-size.md` — The font size of givens, entered digits and marks on the board (2026-12-11): one CSS rule each, and what Large digits changes.
 - `docs/research/sudokupad-text-stroke.md` — The white stroke SudokuPad gives text in the board SVG (2026-11-28): `#svgrenderer text`'s `stroke`, `stroke-width` and `paint-order`, and its Outlines on digits setting that gives the width.
 - `docs/research/sudokupad-color-tool.md` — SudokuPad's color tool, for a script that colors cells (2026-11-02). What a cell
   stores and how the color tool paints it, read from 0.611.0's source. Read only; also see
