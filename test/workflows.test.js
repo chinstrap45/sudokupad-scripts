@@ -394,3 +394,11 @@ describe('watch.yml (#1026)', () => {
     assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
   })
 })
+
+describe('watch.yml', () => {
+  // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main (#1624).
+  it('fetches origin/main in the Tampermonkey step, before the test', () => {
+    const step = stepWith(read('watch.yml'), 'npm run test:tampermonkey\n')
+    assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
+  })
+})
