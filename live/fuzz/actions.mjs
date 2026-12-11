@@ -213,7 +213,7 @@ function buildKinds () {
   const color = fc.integer({ min: 1, max: 9 })
   const toolKey = fc.constantFrom(...TOOL_KEYS)
   const row = fc.nat(MAX_PROFILES - 1)
-  // One edit of the profiles dialog: `[op, ...numbers]`. `cell profile` chooses the Cell pulldown's option, counted from 0 and wrapped to the options there are.
+  // One edit of the profiles dialog: `[op, ...numbers]`. `cell profile` chooses the Profile pulldown's option, counted from 0 and wrapped to the options there are.
   const profileEdit = fc.oneof(
     fc.constant(['new']),
     fc.tuple(fc.constant('rename'), fc.nat(PROFILE_NAMES.length - 1)),

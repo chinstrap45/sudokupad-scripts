@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_STORAGE_KEY, MODE_WORD_STORAGE_KEY, OLD_TICKS, savedModeOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, savedProfiles, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
+import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_STORAGE_KEY, MODE_WORD_STORAGE_KEY, OLD_TICKS, savedModeOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, savedProfiles, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn, NOTHING_TO_PASTE } from './auto-color-cells-fixtures.mjs'
 import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { MODES } from '../page.mjs'
 import { colorCell, restart, selectCell } from '../board.mjs'
@@ -278,13 +278,20 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.equal(await givensColored(), GIVEN_COUNT)
   })
 
-  it('the dialog has the Profile pulldown and no On box, and Save leaves coloring on', async () => {
+  it('the dialog has the Profile pulldown and no On box, and a Save that changes the profile leaves coloring on', async () => {
     await openEditorOn(p)
+    const select = p.locator(`${EDITOR} select[data-role=cell-profile]`)
+    const active = Number(await select.inputValue())
     assert.deepEqual(await p.locator(`${EDITOR} .cbd-pulldowns select`).evaluateAll((es) => es.map((e) => e.dataset.role)), ['cell-profile'])
     assert.equal(await p.locator(`${EDITOR} input[type=checkbox]`).count(), 0)
+    await chooseProfile(1 - active)
     await closeDialogWith(p, 'Save', EDITOR)
     assert.equal(await label(), 'On')
     assert.deepEqual(await getMode(), SAVED_MODE.On)
+    await openEditorOn(p)
+    await chooseProfile(active)
+    await closeDialogWith(p, 'Save', EDITOR)
+    assert.equal(await label(), 'On')
   })
 
   it('in Off, Save with changed groups colors nothing and leaves coloring off', async () => {
@@ -433,8 +440,6 @@ for (const mode of MODES) {
     })
   })
 }
-
-const NOTHING_TO_PASTE = 'Nothing to paste: the text holds none of this script\'s settings.'
 
 describe('a fresh install\'s mode, saved by the button and left alone by a paste, survives a reload (#1465)', { concurrency: false }, () => {
   const ways = {

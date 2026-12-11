@@ -44,10 +44,11 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   with no digits is no group, and the groups run in order of their lowest digit, with 0 after 9. Clear all clears every digit.
   Groups saved with two entries in one color, which the old group editor allowed, are merged into one when the dialog opens.
   Selecting a row changes no color and sets no profile: the list is only for editing, and the **Profile** pulldown at the top of
-  the dialog does the picking. The row of the profile it names is tagged **in use**. + New profile, under the list, adds a copy of the selected profile named
-  after it with " copy", selects it and puts the cursor in its name; it is disabled at twenty profiles, with a line under the
-  list that says so. The list is as tall as six rows and scrolls past them: a new, selected or dragged row is scrolled into
-  view, and a drag held at or past the list's top or bottom scrolls it. Save applies every change at once; Cancel drops them.
+  the dialog does the picking. The row of the profile it names is tagged **in use**. + New profile, under the list, adds a copy
+  of the selected profile named after it with " copy", selects it and puts the cursor in its name; it is disabled at twenty
+  profiles, with a line under the list that says so. The list is as tall as six rows and scrolls past them: a new, selected or
+  dragged row is scrolled into view, and a drag held at or past the list's top or bottom scrolls it. Save applies every change
+  at once; Cancel drops them.
 - **Restore defaults**, in the settings dialog's button row, brings back the five preloads, with the first one picked in the Profile
   pulldown, as a draft that Cancel drops. It asks first when the profiles in the dialog include one of your own.
 - **The Profile pulldown**, at the top of the settings dialog, picks the active profile, the one that colors

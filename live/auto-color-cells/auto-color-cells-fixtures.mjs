@@ -177,6 +177,9 @@ export async function pressTo (p, want) {
   assert.equal(await settle(() => labelOn(p), want), want)
 }
 
+// What Paste settings says of a text it takes no setting from.
+export const NOTHING_TO_PASTE = 'Nothing to paste: the text holds none of this script\'s settings.'
+
 // Sets the mode to the one the button shows as `word`, by a press where it shows the other.
 /** @param {Page} p @param {string} word */
 export async function modeTo (p, word) {

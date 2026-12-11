@@ -1,6 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { actButton, closeDialogWith, dialogButton, openScriptDialog, ownedSettings, paste, STATUS } from './settings.mjs'
+import { NOTHING_TO_PASTE } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { SETTINGS_SCRIPTS, settingsScript, labelOn } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
@@ -159,7 +160,7 @@ describe('auto-color-cells.user.js: a Paste replaces only the pasted settings in
     const active = await p.locator(CELL_PROFILE).inputValue()
     const chosen = await p.locator(`${CELL_PROFILE} option`).evaluateAll((options, current) => options.find((o) => o.value !== current).value, active)
     await p.selectOption(CELL_PROFILE, chosen)
-    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_ticks: { on: true } })), 'Nothing to paste: the text holds none of this script\'s settings.')
+    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_ticks: { on: true } })), NOTHING_TO_PASTE)
     assert.equal(await p.locator(CELL_PROFILE).inputValue(), chosen, 'the unsaved profile choice is still in the draft')
     await closeDialogWith(p, 'Cancel', editor)
     assert.equal(await labelOn(p), 'Off')

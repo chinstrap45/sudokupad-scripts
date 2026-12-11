@@ -3776,7 +3776,7 @@
     if (mode.on && !sameGroups(oldGroups, groups)) {
       recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
     }
-    showModeOnPage(mode)
+    redraw()
   }
 
   // Cells a failed Save already colored or cleared stay as they are, an undo step of their own.

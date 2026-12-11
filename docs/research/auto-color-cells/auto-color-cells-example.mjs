@@ -5,7 +5,7 @@
 // is cut at the grid lines, so no part of a third box shows.
 import { readFileSync } from 'node:fs'
 import { openPage, startPuzzle } from '../../../live/page.mjs'
-import { modeLabel, modeTo, savedProfiles } from '../../../live/auto-color-cells/auto-color-cells-fixtures.mjs'
+import { modeTo, savedProfiles } from '../../../live/auto-color-cells/auto-color-cells-fixtures.mjs'
 
 // The pixel density every picture is taken at.
 export const DEVICE_SCALE = 2
@@ -73,19 +73,9 @@ export async function typeInto (p, tool, row, col, keys) {
 // Color by Digit gives no signal that its styles are applied, so a change gets this long to show.
 export const SETTLE_MS = 500
 
-// Shows mode `want` on the button, then waits for the colors to settle: a press turns coloring off, and the settings dialog's
-// On box turns it on.
+// Shows mode `want` on the button, then waits for the colors to settle.
 export async function showMode (p, want) {
-  const button = p.locator(BUTTON)
-  if (await button.getAttribute('aria-label') !== modeLabel(want)) {
-    if (want === 'Off') {
-      const box = await button.boundingBox()
-      await p.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6)
-    } else {
-      await modeTo(p, want)
-    }
-  }
-  await p.waitForFunction(([selector, label]) => document.querySelector(selector).getAttribute('aria-label') === label, [BUTTON, modeLabel(want)])
+  await modeTo(p, want)
   await p.waitForTimeout(SETTLE_MS)
 }
 

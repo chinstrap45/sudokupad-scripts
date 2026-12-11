@@ -26,9 +26,9 @@ const kindsDrawn = (seed, count) => (kind) => {
   if (!drawn.has(key)) drawn.set(key, actionsOf(sample(seed, count)))
   return drawn.get(key).filter((a) => a.kind === kind)
 }
-// What each script takes is its own reader's say: how many settings its `pastedSettings` takes from `text`, through the upgrade its Paste passes. A refused text is one it takes none from.
+// What each script takes is its own reader's say: how many settings its `pastedSettings` takes from `text`, through the upgrade its Paste passes where it has one. A refused text is one it takes none from.
 const taken = (script, text) => {
-  try { return Object.keys(script.pastedSettings(text, script.READERS, script.withUpgradedMode ?? script.withNewKeys).values).length } catch (error) {
+  try { return Object.keys(script.pastedSettings(text, script.READERS, script.withNewKeys).values).length } catch (error) {
     if (!/^that is not a copy of these settings/.test(error.message)) throw error
     return 0
   }
