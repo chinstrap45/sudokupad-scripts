@@ -8,7 +8,7 @@ import { CLASSIC_GRID } from '../puzzles.mjs'
 import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_ON, COLOR_BY_DIGIT_DIALOG, COLOR_BY_DIGIT_MODE_KEY, COLOR_BY_DIGIT_MODE_STORAGE_KEY, group, labelOn, modeLabel, ODD_EVEN } from '../scripts.mjs'
 import { POLL_MS, settle } from '../settle.mjs'
 import { middleOf } from '../input.mjs'
-import { closeDialogWith, savedState } from '../settings.mjs'
+import { savedState } from '../settings.mjs'
 import { colorCell, selectCell } from '../board.mjs'
 
 /** @typedef {import('playwright').Page} Page */
@@ -177,23 +177,13 @@ export async function pressTo (p, want) {
   assert.equal(await settle(() => labelOn(p), want), want)
 }
 
-// The settings dialog's one mode checkbox, On.
-/** @type {(box: string) => string} */
-export const modeTick = (box) => `${EDITOR} input[data-role="mode-tick"][data-box="${box}"]`
-/** @type {(p: Page) => Promise<Record<string, boolean>>} */
-export const modeTicksOn = (p) => p.$$eval(`${EDITOR} input[data-role="mode-tick"]`, (es) => Object.fromEntries(es.map((/** @type {HTMLInputElement} */ e) => [e.dataset.box, e.checked])))
+// What Paste settings says of a text it takes no setting from.
+export const NOTHING_TO_PASTE = 'Nothing to paste: the text holds none of this script\'s settings.'
 
-// Ticks the open dialog's On box as SAVED_MODE's `word` has it.
-/** @param {Page} p @param {string} word */
-export const tickMode = (p, word) => p.locator(modeTick('on')).setChecked(SAVED_MODE[word].on)
-
-// Sets the mode to the one the button shows as `word` through the dialog's On box and Save.
+// Sets the mode to the one the button shows as `word`, by a press where it shows the other.
 /** @param {Page} p @param {string} word */
 export async function modeTo (p, word) {
-  await openEditorOn(p)
-  await tickMode(p, word)
-  await closeDialogWith(p, 'Save', EDITOR)
-  assert.equal(await settle(() => labelOn(p), word), word)
+  if (await labelOn(p) !== word) await pressTo(p, word)
 }
 
 /** @type {(p: Page) => Promise<number>} */

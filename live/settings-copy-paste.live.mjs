@@ -1,7 +1,8 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { actButton, closeDialogWith, dialogButton, openScriptDialog, ownedSettings, paste, STATUS } from './settings.mjs'
-import { SETTINGS_SCRIPTS, settingsScript } from './scripts.mjs'
+import { NOTHING_TO_PASTE } from './auto-color-cells/auto-color-cells-fixtures.mjs'
+import { SETTINGS_SCRIPTS, settingsScript, labelOn } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
 const browser = useBrowser()
@@ -103,9 +104,9 @@ const FAILED_PASTES = [
   },
   {
     file: 'auto-color-cells.user.js',
-    pasted: { ColorByDigit_profiles: settingsScript('auto-color-cells.user.js').saved, ColorByDigit_ticks: { on: true } },
-    failing: 'ColorByDigit_ticks',
-    shows: ['input[data-role="mode-tick"][data-box="on"]']
+    pasted: { ColorByDigit_addedPreloads: true, ColorByDigit_profiles: settingsScript('auto-color-cells.user.js').saved },
+    failing: 'ColorByDigit_profiles',
+    shows: ['input[data-role="profile-name"]']
   },
   {
     file: 'text-anywhere.user.js',
@@ -144,10 +145,9 @@ for (const failedPaste of FAILED_PASTES) {
   })
 }
 
-describe('auto-color-cells.user.js: a Paste replaces only the pasted settings in the dialog\'s draft', { concurrency: false }, () => {
+describe('auto-color-cells.user.js: a Paste replaces only the pasted settings in the dialog\'s draft, and never turns coloring on or off', { concurrency: false }, () => {
   const dialog = settingsScript('auto-color-cells.user.js')
   const { editor, saved } = dialog
-  const tick = (box) => p.locator(`${editor} input[data-role="mode-tick"][data-box="${box}"]`)
   const CELL_PROFILE = `${editor} select[data-role="cell-profile"]`
   let context, p, errors
   before(async () => {
@@ -155,27 +155,23 @@ describe('auto-color-cells.user.js: a Paste replaces only the pasted settings in
   })
   after(async () => { await context?.close() })
 
-  it('a pasted mode leaves the draft\'s unsaved choice of profile as it is', async () => {
+  it('a pasted mode is ignored, and the draft\'s unsaved choice of profile stays', async () => {
     await dialog.open(p)
     const active = await p.locator(CELL_PROFILE).inputValue()
     const chosen = await p.locator(`${CELL_PROFILE} option`).evaluateAll((options, current) => options.find((o) => o.value !== current).value, active)
     await p.selectOption(CELL_PROFILE, chosen)
-    // Old Both ticks, which the paste reads as On (#1619).
-    assert.equal(await tick('on').isChecked(), false)
-    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_ticks: { on: true, cell: true, digit: true } })), 'Pasted 1 setting.')
-    assert.equal(await tick('on').isChecked(), true, 'the pasted mode is in the draft')
+    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_ticks: { on: true } })), NOTHING_TO_PASTE)
     assert.equal(await p.locator(CELL_PROFILE).inputValue(), chosen, 'the unsaved profile choice is still in the draft')
     await closeDialogWith(p, 'Cancel', editor)
+    assert.equal(await labelOn(p), 'Off')
   })
 
-  it('pasted profiles leave the draft\'s unsaved mode as it is', async () => {
+  it('pasted profiles with a mode paste the profiles alone, and coloring stays off', async () => {
     await dialog.open(p)
-    await tick('on').setChecked(!await tick('on').isChecked())
-    const unsaved = await tick('on').isChecked()
-    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: saved })), 'Pasted 1 setting.')
-    assert.equal(await tick('on').isChecked(), unsaved, 'the unsaved mode edit is still in the draft')
+    assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: saved, ColorByDigit_ticks: { on: true } })), 'Pasted 1 setting.')
     assert.equal(await p.locator(`${editor} .cbd-profile`).count(), 1, 'the pasted profiles are in the draft')
     await closeDialogWith(p, 'Cancel', editor)
+    assert.equal(await labelOn(p), 'Off')
   })
 
   it('the page raised no error', () => {

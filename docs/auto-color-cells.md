@@ -43,26 +43,25 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   or start the drag on a digit already in the brush color to clear instead. A group is the digits that share a color, so a color
   with no digits is no group, and the groups run in order of their lowest digit, with 0 after 9. Clear all clears every digit.
   Groups saved with two entries in one color, which the old group editor allowed, are merged into one when the dialog opens.
-  Selecting a row changes no color and sets no profile: the list is only for editing, and the mode's **On** checkbox and the
-  **Cell** pulldown at the top of the dialog do the picking. + New profile, under the list, adds a copy of the selected profile named
-  after it with " copy", selects it and puts the cursor in its name; it is disabled at twenty profiles, with a line under the
-  list that says so. The list is as tall as six rows and scrolls past them: a new, selected or dragged row is scrolled into
-  view, and a drag held at or past the list's top or bottom scrolls it. Save applies every change at once; Cancel drops them.
-- **Restore defaults**, in the settings dialog's button row, brings back the five preloads, with the first one picked in the Cell
-  pulldown, and unticks On, as a draft that Cancel drops. It asks first when the profiles in the dialog include one of your own.
-- **The Cell pulldown**, at the top of the settings dialog under the On checkbox, picks the active profile, the one that colors
+  Selecting a row changes no color and sets no profile: the list is only for editing, and the **Profile** pulldown at the top of
+  the dialog does the picking. The row of the profile it names is tagged **in use**. + New profile, under the list, adds a copy
+  of the selected profile named after it with " copy", selects it and puts the cursor in its name; it is disabled at twenty
+  profiles, with a line under the list that says so. The list is as tall as six rows and scrolls past them: a new, selected or
+  dragged row is scrolled into view, and a drag held at or past the list's top or bottom scrolls it. Save applies every change
+  at once; Cancel drops them.
+- **Restore defaults**, in the settings dialog's button row, brings back the five preloads, with the first one picked in the Profile
+  pulldown, as a draft that Cancel drops. It asks first when the profiles in the dialog include one of your own.
+- **The Profile pulldown**, at the top of the settings dialog, picks the active profile, the one that colors
   the cells.
-- **The pulldown and the On checkbox are drafts**: Save applies them, Cancel drops them. Copy settings and Paste settings carry
-  the mode and the profiles. A paste replaces the draft's profiles with the pasted ones, and the draft's mode stays unless one was
-  pasted. Settings copied before this version are accepted: their mode, in any of the shapes listed under Saved below, pastes as
-  on or off by the same table, and a separate digit profile or digit colors set off in them are ignored.
+- **The pulldown is a draft**: Save applies it, Cancel drops it. Copy settings carries the profiles and the mode (older versions
+  read it). A paste replaces the draft's profiles with the pasted ones and ignores a pasted mode, so it never turns coloring on
+  or off. Settings copied before this version are accepted: a separate digit profile or digit colors set off in them are ignored.
 - **The mode** is on or off. A switch at the button's top left (`lib/button-switch.js`) is filled with its knob right while
   coloring is on and outlined with its knob left while it is off or the button is grayed. The chips draw the mode the way it
   colors the board: on fills the cells with their group colors and SudokuPad's blue digits; off draws them white and gray. The
   button's tooltip names the mode too, `Auto Color Cells: On` or `Auto Color Cells: Off`. A short press on the button turns
-  coloring on or off: turning on colors the grid and turning off takes the active profile's group colors off. The settings
-  dialog sets the mode with its **On** checkbox; Save applies a changed mode as a press would. Restore defaults puts the default
-  mode, off, in the draft.
+  coloring on or off: turning on colors the grid and turning off takes the active profile's group colors off. Only the button
+  does this: the settings dialog's Save, Restore defaults and Paste settings leave coloring on or off as it was.
 - **A grayed button**: when cell coloring is off because SudokuPad changed, the button is grayed and says so
   ([What every script shares](shared.md)), and a press changes nothing. The profile menu still opens.
 - **Saved**, the mode is `ColorByDigit_ticks`, `{ on }`. A fresh install starts off, so installing the script changes nothing

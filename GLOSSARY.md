@@ -104,7 +104,7 @@ Behavior: `docs/auto-color-cells.md`.
 - **handover** — `color-by-digit.user.js`, the old install address kept so copies installed from it update to
   `auto-color-cells.user.js` (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md`).
 - **mode** — Auto Color Cells' saved setting: on or off, `{ on }`, as the button's tooltip says it (On or Off) and the **button
-  switch** shows. The button's press turns it on or off; the settings dialog's On checkbox sets it. Saved settings from before
+  switch** shows. The button's press turns it on or off, and nothing in the settings dialog does. Saved settings from before
   #1619, when it also colored digits, held Cell and Digit ticks: Cell and Both read as on, Digit and Off as off.
 - **preload** — one of the five ready-made **profiles**: Low/5/High, Odd/Even, Entropic, Modular and Each digit.
 - **profile** — a named list of **groups**. There are one to twenty profiles, of which exactly one is active. A fresh install has
@@ -113,8 +113,8 @@ Behavior: `docs/auto-color-cells.md`.
   Edit profiles….
 - **pure cell** — a cell that belongs to exactly one group: its digit is in that group or, with no digit, all its centre marks are.
 - **selected profile** — the profile the settings dialog is editing. Selecting one changes no color.
-- **settings pulldown** — the **Cell** pulldown at the top of the settings dialog, under the **mode**'s On checkbox: a draft of
-  the active profile.
+- **settings pulldown** — the **Profile** pulldown at the top of the settings dialog: a draft of the active profile, whose row
+  in the profile list is tagged **in use**.
 - **shown digit** — the one digit that stands for a group on its cell of the **chips**.
 
 ## Dark Page

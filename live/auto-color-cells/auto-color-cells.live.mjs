@@ -44,10 +44,6 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   const wrongCount = (expected) => wrongColorCountOn(p, expected)
 
   const label = () => labelOn(p)
-  // Undo moves the mode back with the board, so a test that undid a mode step goes on from the mode it is at now, through the dialog's On box.
-  const stepTo = async (want) => {
-    if ((await label()) !== want) await modeTo(p, want)
-  }
   const undo = () => p.click('#control-undo')
   const redo = () => p.click('#control-redo')
   const paint = (r, c, key) => colorCell(p, [r, c], key)
@@ -166,7 +162,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       await setMultiColor(true)
       await paint(0, 0, '3')
       assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
-      await stepTo('Off')
+      await modeTo(p, 'Off')
       assert.deepEqual(await settle(() => colorsAt(0, 0), ['3']), ['3'])
       await modeTo(p, 'On')
       assert.deepEqual((await settle(async () => [...await colorsAt(0, 0)].sort(), ['1', '3'])), ['1', '3'])
@@ -312,7 +308,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     })
 
     it('the saved list, the mode and the button survive a reload, and a step to On uses the saved list', async () => {
-      await stepTo('Off')
+      await modeTo(p, 'Off')
       const saved = await getData()
       await reloadSession(p, script)
       assert.deepEqual(await getData(), saved)
@@ -326,12 +322,12 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       })
       assert.equal(await settle(coloredCount, 0), 0)
       assert.equal(await label(), 'Off')
-      await stepTo('On')
+      await modeTo(p, 'On')
       assert.equal(await settle(() => wrongCount(lowFiveHigh), 0), 0)
       assert.equal(await coloredCount() > 0, true)
       await undo()
       assert.equal(await settle(coloredCount, 0), 0)
-      await stepTo('Off')
+      await modeTo(p, 'Off')
     })
 
     // Saved groups are Low/5/High here, so centre marks 6, 7 and 9 all belong to key 9.
@@ -343,7 +339,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       await p.click('#control-normal')
       const marks = () => read(() => [[8, 0], [8, 1]].map(([r, c]) => Framework.app.grid.getCell(r, c).propGet('centre').join('')))
       assert.deepEqual(await settle(marks, ['679', '17']), ['679', '17'])
-      await stepTo('On')
+      await modeTo(p, 'On')
       assert.equal(await settle(coloredCount, DIGIT_CELLS + 1), DIGIT_CELLS + 1)
       const s = await cellsState()
       assert.deepEqual(at(s, 8, 0).colours, ['9'])
@@ -368,7 +364,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
       assert.deepEqual(await getGroups(), [{ key: '1', digits: ['0', '1', '2', '3', '4'] }, { key: free, digits: ['5'] }, { key: '9', digits: ['6', '7', '8', '9'] }])
       assert.equal(await settle(() => wrongCount(withMarks(expectedColours((d) => (Number(d) < 5 ? '1' : d === '5' ? free : '9')))), 0), 0)
       // Back to Off, which takes the cell colors off again.
-      await stepTo('Off')
+      await modeTo(p, 'Off')
       assert.equal(await settle(coloredCount, 0), 0)
     })
 

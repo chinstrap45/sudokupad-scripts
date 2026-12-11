@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, modeTick, modeTicksOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
+import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
@@ -583,19 +583,21 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await touch(cdp, 'touchEnd', x, y)
   }
 
-  it('the dialog lists each profile with its colors and shown digits (three at most) and the selected radio, no count, with no tag, and the Cell pulldown names the same profiles', async () => {
+  it('the dialog lists each profile with its colors and shown digits (three at most) and the selected radio, no count, the in use tag on the pulldown\'s row, and the Profile pulldown names the same profiles', async () => {
     await openEditorOn(p)
     assert.deepEqual(await t.rowNames(), ['Odd/Even', 'Low/5/High', 'Four'])
     assert.equal(await t.selectedRow(), 0)
     assert.equal(await t.cellProfile(), '0')
     assert.equal(await p.locator(`${PROFILE_ROWS} button:not([data-act=delete])`).count(), 0)
     assert.deepEqual(await t.pulldownNames('cell-profile'), ['Odd/Even', 'Low/5/High', 'Four'])
+    assert.deepEqual(await inUse(), ['0'])
     assert.doesNotMatch(await heading(), /\d+ of \d+/)
     assert.equal(await p.inputValue(NAME_FIELD), 'Odd/Even')
     assert.deepEqual(await p.$$eval(`${PROFILE_ROWS} [data-role=chip]`, (es) => es.map((e) => e.textContent)), ['5', '4', '1', '5', '9', '1', '3', '5'])
   })
 
   const groupCount = () => groupCountOn(p)
+  const inUse = () => p.$$eval(PROFILE_ROWS, (rows) => rows.filter((row) => row.querySelector('.cbd-in-use')?.textContent === 'in use').map((row) => row.getAttribute('data-index')))
 
   it('a click anywhere on a row but its handle, name field and × selects it without making it the cell profile: one row is highlighted, the name field and the groups follow it', async () => {
     assert.equal(await groupCount(), 2)
@@ -610,10 +612,11 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.equal(await t.cellProfile(), '0')
   })
 
-  it('the Cell pulldown makes a profile the cell profile without selecting its row', async () => {
+  it('the Profile pulldown makes a profile the cell profile without selecting its row', async () => {
     await p.selectOption(`${EDITOR} select[data-role=cell-profile]`, '1')
     assert.equal(await t.cellProfile(), '1')
     assert.equal(await t.selectedRow(), 2)
+    assert.deepEqual(await inUse(), ['1'], 'the tag follows the pulldown, not the selected row')
     await p.selectOption(`${EDITOR} select[data-role=cell-profile]`, '0')
     assert.equal(await t.cellProfile(), '0')
   })
@@ -744,7 +747,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.deepEqual(await t.names(), ['Four', 'Odd/Even', 'Low/5/High'])
   })
 
-  it('typing in the name in the selected row renames the profile, its row and the Cell pulldown\'s option, a box emptied a key at a time keeps the old name, and Cancel drops it', async () => {
+  it('typing in the name in the selected row renames the profile, its row and the Profile pulldown\'s option, a box emptied a key at a time keeps the old name, and Cancel drops it', async () => {
     await openEditorOn(p)
     await p.click(`${PROFILE_ROWS}:nth-child(1)`, ROW_CORNER)
     await typeName('Mine')
@@ -813,20 +816,18 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     p.on('dialog', count)
     const ask = p.locator(`${EDITOR} [data-role=restore-confirm]`)
     const answer = (name) => ask.getByRole('button', { name }).click()
-    await openEditorOn(p)
-    await p.locator(modeTick('on')).check()
-    await closeDialogWith(p, 'Save', EDITOR)
+    await modeTo(p, 'On')
     assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE.On), SAVED_MODE.On, 'the saved mode is On before Restore defaults')
     await openEditorOn(p)
     await dialogButton(p, 'Restore defaults').click()
     assert.match(await ask.innerText(), /own profiles/)
+    assert.doesNotMatch(await ask.innerText(), /unticked/, 'Restore defaults leaves coloring as it is, so the question says nothing of it')
     await answer('Keep my profiles')
     assert.deepEqual(await t.rowNames(), before)
     await dialogButton(p, 'Restore defaults').click()
     await answer('Restore defaults')
     assert.deepEqual(await t.rowNames(), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
     assert.equal(await t.selectedRow(), 0)
-    assert.deepEqual(await modeTicksOn(p), { on: false }, 'the draft holds the default mode')
     const savedMode = await savedModeOn(p)
     await closeDialogWith(p, 'Cancel', EDITOR)
     assert.deepEqual(await t.names(), before, 'Restore defaults saves nothing by itself')
@@ -835,7 +836,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await dialogButton(p, 'Restore defaults').click()
     await answer('Restore defaults')
     await closeDialogWith(p, 'Save', EDITOR)
-    assert.deepEqual(await settle(() => savedModeOn(p), SAVED_MODE.Off), SAVED_MODE.Off, 'Save writes the default mode')
+    assert.deepEqual(await watch(() => savedModeOn(p)), [SAVED_MODE.On], 'Save leaves coloring on')
     assert.deepEqual(await settle(t.names, ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit']), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
     await openEditorOn(p)
     await dialogButton(p, 'Restore defaults').click()

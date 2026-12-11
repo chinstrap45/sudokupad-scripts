@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_STORAGE_KEY, MODE_WORD_STORAGE_KEY, OLD_TICKS, savedModeOn, modeTick, modeTicksOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, savedProfiles, tickMode, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
+import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, coloredCountOn, DEFAULT_FILL, EDITOR, GIVEN_COUNT, givensColoredOn, labelOn, LOW_FIVE_HIGH, MENU, MODE_KEY, MODE_STORAGE_KEY, MODE_WORD_STORAGE_KEY, OLD_TICKS, savedModeOn, modeTo, ODD_EVEN, openSession, paletteColorOn, pressTo, PROFILES_KEY, PROFILES_STORAGE_KEY, SAVED_MODE, PLANTED_PROFILES, savedProfiles, watch, cellsStateOn, wrongColorCountOn, reloadSession, openEditorOn, openMenuOn, NOTHING_TO_PASTE } from './auto-color-cells-fixtures.mjs'
 import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { MODES } from '../page.mjs'
 import { colorCell, restart, selectCell } from '../board.mjs'
@@ -278,53 +278,34 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     assert.equal(await givensColored(), GIVEN_COUNT)
   })
 
-  it('the dialog opens with the On box above the Cell pulldown, ticked as the mode in force, and Cancel leaves the mode as it was', async () => {
+  it('the dialog has the Profile pulldown and no On box, and a Save that changes the profile leaves coloring on', async () => {
     await openEditorOn(p)
+    const select = p.locator(`${EDITOR} select[data-role=cell-profile]`)
+    const active = Number(await select.inputValue())
     assert.deepEqual(await p.locator(`${EDITOR} .cbd-pulldowns select`).evaluateAll((es) => es.map((e) => e.dataset.role)), ['cell-profile'])
-    assert.equal(await p.locator(`${EDITOR} [data-role="mode-draft"]`).count(), 0)
-    assert.deepEqual(await modeTicksOn(p), { on: true })
-    const above = await p.locator(modeTick('on')).evaluate((box, sel) => box.getBoundingClientRect().bottom <= document.querySelector(sel).getBoundingClientRect().top, `${EDITOR} select[data-role="cell-profile"]`)
-    assert.equal(above, true, 'the On box sits above the pulldown')
-    await tickMode(p, 'Off')
-    assert.deepEqual(await modeTicksOn(p), { on: false })
-    await closeDialogWith(p, 'Cancel', EDITOR)
+    assert.equal(await p.locator(`${EDITOR} input[type=checkbox]`).count(), 0)
+    await chooseProfile(1 - active)
+    await closeDialogWith(p, 'Save', EDITOR)
     assert.equal(await label(), 'On')
     assert.deepEqual(await getMode(), SAVED_MODE.On)
-  })
-
-  it('Save with On unticked turns coloring off as a press would: every group color comes off, in one undo step', async () => {
     await openEditorOn(p)
-    await tickMode(p, 'Off')
+    await chooseProfile(active)
     await closeDialogWith(p, 'Save', EDITOR)
-    assert.equal(await settle(label, 'Off'), 'Off')
-    assert.deepEqual(await getMode(), SAVED_MODE.Off)
-    assert.equal(await settle(coloredCount, 0), 0)
-    await undo()
-    assert.equal(await settle(givensColored, GIVEN_COUNT), GIVEN_COUNT)
-    await redo()
-    assert.equal(await settle(coloredCount, 0), 0)
+    assert.equal(await label(), 'On')
   })
 
-  it('in Off, Save with changed groups colors nothing', async () => {
+  it('in Off, Save with changed groups colors nothing and leaves coloring off', async () => {
+    await pressTo(p, 'Off')
     await openEditorOn(p)
     await chooseProfile(1)
     await closeDialogWith(p, 'Save', EDITOR)
     assert.deepEqual(await settle(getGroups, LOW_FIVE_HIGH), LOW_FIVE_HIGH)
     assert.deepEqual(await watch(coloredCount), [0])
-  })
-
-  it('Save with On ticked turns coloring on and colors the givens', async () => {
-    await openEditorOn(p)
-    await tickMode(p, 'On')
-    await closeDialogWith(p, 'Save', EDITOR)
-    assert.equal(await settle(label, 'On'), 'On')
-    assert.deepEqual(await settle(getMode, SAVED_MODE.On), SAVED_MODE.On)
-    // Every given is colored, and r1c1 holds 5, which is key 5 in Low/5/High.
-    assert.equal(await settle(givensColored, GIVEN_COUNT), GIVEN_COUNT)
-    assert.deepEqual(await colorsAt(0, 0), ['5'])
+    assert.equal(await label(), 'Off')
   })
 
   it('while on, Save with changed groups recolors every cell in one undo step', async () => {
+    await pressTo(p, 'On')
     const before = await allColors()
     await openEditorOn(p)
     await chooseProfile(0)
@@ -341,61 +322,6 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     await redo()
     assert.equal(await settle(wrong, 0), 0)
     assert.deepEqual(await settle(getGroups, ODD_EVEN), ODD_EVEN, 'and the redo the new one')
-  })
-
-  it('one Save that turns coloring on and changes the groups recolors every pure cell, not only the givens', async () => {
-    await modeTo(p, 'Off')
-    await selectCell(p, 0, 6); await p.keyboard.press('8')
-    assert.equal(await settle(() => valueAt(0, 6), '8'), '8')
-    assert.deepEqual(await watch(() => colorsAt(0, 6)), [[]])
-    await openEditorOn(p)
-    await chooseProfile(1)
-    await tickMode(p, 'On')
-    await closeDialogWith(p, 'Save', EDITOR)
-    assert.equal(await settle(label, 'On'), 'On')
-    assert.deepEqual(await settle(() => colorsAt(0, 6), ['9']), ['9'])
-  })
-
-  it('one Save that turns coloring off and changes the groups takes the old groups\' colors off too', async () => {
-    // Low/5/High is active, with keys 1, 5 and 9 on the board; Odd/Even has only 1 and 2.
-    assert.deepEqual(await colorsAt(0, 0), ['5'])
-    await openEditorOn(p)
-    await chooseProfile(0)
-    await tickMode(p, 'Off')
-    await closeDialogWith(p, 'Save', EDITOR)
-    assert.equal(await settle(label, 'Off'), 'Off')
-    assert.equal(await settle(coloredCount, 0), 0)
-  })
-
-  it('Undo of a Save that turns coloring off and changes the profile brings the mode and the profile back, and Redo puts both again', async () => {
-    await pressTo(p, 'On')
-    assert.equal(await settle(label, 'On'), 'On')
-    const before = await getGroups()
-    await openEditorOn(p)
-    await chooseProfile(1)
-    await tickMode(p, 'Off')
-    await closeDialogWith(p, 'Save', EDITOR)
-    assert.equal(await settle(label, 'Off'), 'Off')
-    await undo()
-    assert.equal(await settle(label, 'On'), 'On')
-    assert.deepEqual(await settle(getGroups, before), before)
-    await redo()
-    assert.equal(await settle(label, 'Off'), 'Off')
-    assert.deepEqual(await settle(getGroups, LOW_FIVE_HIGH), LOW_FIVE_HIGH)
-  })
-
-  it('Undo of a Save that turns coloring on and changes the profile ends in Off with the old profile, and Redo on with the new one', async () => {
-    await openEditorOn(p)
-    await chooseProfile(0)
-    await tickMode(p, 'On')
-    await closeDialogWith(p, 'Save', EDITOR)
-    assert.equal(await settle(label, 'On'), 'On')
-    await undo()
-    assert.equal(await settle(label, 'Off'), 'Off')
-    assert.deepEqual(await settle(getGroups, LOW_FIVE_HIGH), LOW_FIVE_HIGH)
-    await redo()
-    assert.equal(await settle(label, 'On'), 'On')
-    assert.deepEqual(await settle(getGroups, ODD_EVEN), ODD_EVEN)
   })
 
   it('no uncaught page errors', () => {
@@ -515,28 +441,28 @@ for (const mode of MODES) {
   })
 }
 
-describe('a fresh install\'s mode, saved by each way of saving, survives a reload (#1465)', { concurrency: false }, () => {
+describe('a fresh install\'s mode, saved by the button and left alone by a paste, survives a reload (#1465)', { concurrency: false }, () => {
   const ways = {
     'the button': (p, word) => pressTo(p, word),
-    'the dialog\'s Save': (p, word) => modeTo(p, word),
     'Paste settings': async (p, word) => {
       await openEditorOn(p)
-      assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: SAVED_MODE[word] })), 'Pasted 1 setting.')
+      const other = SAVED_MODE[word === 'On' ? 'Off' : 'On']
+      assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: other })), NOTHING_TO_PASTE)
       await closeDialogWith(p, 'Cancel', EDITOR)
     },
-    // Text copied before #1619, with the ticks of Both or Digit: read as on or off and saved that way.
+    // Text copied before #1619, with the ticks of Both or Digit, is a mode too.
     'Paste settings of old ticks': async (p, word) => {
       await openEditorOn(p)
-      assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: OLD_TICKS[word === 'On' ? 'Both' : 'Digit'] })), 'Pasted 1 setting.')
+      assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: OLD_TICKS[word === 'On' ? 'Digit' : 'Both'] })), NOTHING_TO_PASTE)
       await closeDialogWith(p, 'Save', EDITOR)
     }
   }
-  // Each run goes from `start`, saved by a press, to `word` by `way`.
+  // Each run goes from `start`, saved by a press, to `word` by `way`; a paste of the other mode changes nothing.
   const runs = [
     ['the button', 'Off', 'On'], ['the button', 'On', 'Off'],
-    ['the dialog\'s Save', 'Off', 'On'], ['the dialog\'s Save', 'On', 'Off'],
-    ['Paste settings', 'Off', 'On'], ['Paste settings', 'On', 'Off'],
-    ['Paste settings of old ticks', 'Off', 'On'], ['Paste settings of old ticks', 'On', 'Off']
+    // A fresh install has no mode saved, and a paste saves none.
+    ['Paste settings', 'Off', 'Off', null], ['Paste settings', 'On', 'On'],
+    ['Paste settings of old ticks', 'Off', 'Off', null], ['Paste settings of old ticks', 'On', 'On']
   ]
 
   for (const [way, start, word, saved = SAVED_MODE[word]] of runs) {
@@ -550,7 +476,7 @@ describe('a fresh install\'s mode, saved by each way of saving, survives a reloa
         await reloadSession(p, script)
         assert.equal(await settle(() => labelOn(p), word), word)
         assert.deepEqual(await savedModeOn(p), saved)
-        if (saved.on) assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+        if (saved?.on) assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
         else assert.deepEqual(await watch(() => coloredCountOn(p)), [0])
         assert.deepEqual(errors, [])
       } finally { await context.close() }

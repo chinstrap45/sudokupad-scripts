@@ -10,9 +10,9 @@ const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 // SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, withUpgradedMode, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, parseColor, MAX_PROFILES, MAX_NAME_LENGTH } = require('../auto-color-cells.user.js')
+const { restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, parseColor, MAX_PROFILES, MAX_NAME_LENGTH } = require('../auto-color-cells.user.js')
 
-const readPaste = (text) => pastedSettings(text, READERS, withUpgradedMode)
+const readPaste = (text) => pastedSettings(text, READERS)
 
 const groups = [{ key: 'a', digits: ['1', '2'] }, { key: 'b', digits: ['3'] }]
 // The planners take the one plan-cell shape `toPlanCell` builds; a test names only what it sets.
@@ -401,10 +401,10 @@ test('profiles saved with a digit pick or digit colors off read as any other: bo
   }
 })
 
-test('the right column has no name box: the digit keys come straight after the Digits heading', () => {
+test('the right column has no name box: the digit keys come straight after the Colors heading', () => {
   const html = renderEditor({ groups: [], pages: [], page: 0, brush: null })
   assert.doesNotMatch(html, /profile-name/)
-  assert.match(html, /<div class="cbd-column"><div class="cbd-heading">Digits/)
+  assert.match(html, /<div class="cbd-column"><div class="cbd-heading">Colors/)
 })
 
 test('renderEditor shows one line, first, saying saved profiles could not be read and naming every slot they are kept under, only while a copy is kept', () => {
@@ -418,26 +418,19 @@ const hostile = renameProfile(synced, 0, 'Low <b>')
 const selectOf = (html, role) => html.match(new RegExp(`<select class="cbd-color-choice" data-role="${role}">(.*?)</select>`, 's'))[1]
 const optionsOf = (html, role) => [...selectOf(html, role).matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)<\/option>/g)].map((m) => `${m[1]}|${m[3]}${m[2].includes(' selected') ? '*' : ''}`)
 
-test('the dialog\'s top rows: the mode\'s On checkbox, then the Cell pulldown, with no Digit pulldown, no mode pulldown and no mode button', () => {
-  const html = renderPulldowns(hostile, ON)
+test('the dialog\'s top row is the Profile pulldown alone, with no Mode row and no On box', () => {
+  const html = renderPulldowns(hostile)
   assert.deepEqual([...html.matchAll(/<select class="cbd-color-choice" data-role="([\w-]+)"/g)].map((m) => m[1]), ['cell-profile'])
-  assert.deepEqual([...html.matchAll(/class="cbd-pulldown"[^>]*><span>(\w+)<\/span>/g)].map((m) => m[1]), ['Mode', 'Cell'])
-  assert.doesNotMatch(html, /Digit|digit-profile|Same as cell|mode-draft|<button|data-mode=/)
+  assert.deepEqual([...html.matchAll(/class="cbd-pulldown"[^>]*><span>(\w+)<\/span>/g)].map((m) => m[1]), ['Profile'])
+  assert.doesNotMatch(html, /Mode|mode-tick|checkbox|<button/)
 })
 
-const modeTicksOf = (html) => [...html.matchAll(/<label><input type="checkbox" data-role="mode-tick" data-box="(\w+)"( checked)?>(\w+)<\/label>/g)].map((m) => `${m[1]}|${m[3]}${m[2] ? '*' : ''}`)
-
-test('the mode\'s one checkbox is On, ticked as the draft mode says', () => {
-  assert.deepEqual(modeTicksOf(renderPulldowns(hostile, ON)), ['on|On*'])
-  assert.deepEqual(modeTicksOf(renderPulldowns(hostile, OFF)), ['on|On'])
-})
-
-test('the Cell pulldown lists every profile by name, escaped, selecting the cell profile', () => {
-  assert.deepEqual(optionsOf(renderPulldowns(hostile, ON), 'cell-profile'), ['0|Low &lt;b&gt;', '1|B*', '2|C'])
+test('the Profile pulldown lists every profile by name, escaped, selecting the cell profile', () => {
+  assert.deepEqual(optionsOf(renderPulldowns(hostile), 'cell-profile'), ['0|Low &lt;b&gt;', '1|B*', '2|C'])
 })
 
 test('each pulldown option that names a profile carries its index, so a rename can update the text in place', () => {
-  assert.equal(count(renderPulldowns(hostile, ON), /<option value="\d" data-index="\d"/g), 3)
+  assert.equal(count(renderPulldowns(hostile), /<option value="\d" data-index="\d"/g), 3)
 })
 
 test('the pulldowns sit above the profile list', () => {
@@ -448,7 +441,7 @@ test('the pulldowns sit above the profile list', () => {
 
 test('the profile list is the first column and the paint editor the second', () => {
   const html = renderEditor({ groups: [], pages: [], page: 0, brush: null, profilesHtml: '<div id="mark-profiles"></div>' })
-  assert.match(html, /<div class="cbd-columns cbd-divider"><div class="cbd-column"><div id="mark-profiles"><\/div><\/div><div class="cbd-column">.*Digits</s)
+  assert.match(html, /<div class="cbd-columns cbd-divider"><div class="cbd-column"><div id="mark-profiles"><\/div><\/div><div class="cbd-column">.*Colors</s)
 })
 
 test('the dialog is never wider than the window', () => {
@@ -763,6 +756,14 @@ test('renderProfiles marks the selected row by aria-checked, not the active one,
   assert.match(STYLE_CSS, /\[aria-checked="true"\] \{[^}]*background: #f1ebfb/)
   assert.match(declarationsOf('#color-by-digit-editor [data-role="profile-name"]'), /font-weight: 600/)
   assert.match(declarationsOf('#color-by-digit-editor .cbd-name'), /font-weight: 400/)
+})
+
+test('renderProfiles tags the profile that colors the grid in use, apart from the selected row', () => {
+  const rows = renderProfiles(profileState, colorFor, 0).split('data-role="profile-row"').slice(1)
+  assert.deepEqual(rows.map((row) => />in use</.test(row)), [false, true])
+  assert.deepEqual(rows.map((row) => /aria-description="in use"/.test(row)), [false, true])
+  const selected = renderProfiles(profileState, colorFor, 1)
+  assert.equal(count(selected, />in use</g), 1, 'the selected row keeps the tag')
 })
 
 test('renderProfiles rows have no Cells, Digits or Active tags, whatever the state', () => {
@@ -1547,23 +1548,17 @@ test('pastedSettings: a state that keeps every profile is kept, one that loses a
   const profiles = { profiles: [{ name: ' Odd/Even ', groups }], active: 0 }
   const pasted = readPaste(JSON.stringify({ ColorByDigit_profiles: profiles, ColorByDigit_ticks: ticksOf(true, false, false), ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true, DarkPage_color: '#ffffff' }))
   assert.deepEqual(pasted.values, { ColorByDigit_profiles: fromStored(profiles), ColorByDigit_addedPreloads: true, ColorByDigit_addedEachDigit: true })
-  assert.equal(pasted.skipped, 1)
+  assert.equal(pasted.skipped, 0)
   const oneBad = { profiles: [{ name: 'Odd/Even', groups }, { name: 'bad' }], active: 0 }
-  assert.deepEqual(readPaste(JSON.stringify({ ColorByDigit_profiles: oneBad, ColorByDigit_ticks: ON })), { values: { ColorByDigit_ticks: ON }, skipped: 1 })
+  assert.deepEqual(readPaste(JSON.stringify({ ColorByDigit_profiles: oneBad, ColorByDigit_ticks: ON })), { values: {}, skipped: 1 })
   assert.deepEqual(readPaste(JSON.stringify({ ColorByDigit_profiles: { profiles: [] } })), { values: {}, skipped: 1 })
 })
 
-test('pastedSettings: old ticks, a mode word copied before them, or auto mode before that, give on or off by the upgrade table; a word that is no mode is skipped', () => {
+test('pastedSettings: a pasted mode, in any shape a copy has carried it, is ignored and not counted (#1625)', () => {
   const paste = (data) => readPaste(JSON.stringify(data))
-  for (const [ticks, mode, word] of OLD_TICKS) assert.deepEqual(paste({ ColorByDigit_ticks: ticks }), { values: { ColorByDigit_ticks: mode }, skipped: 0 }, word)
-  for (const [word, mode] of OLD_WORDS) assert.deepEqual(paste({ ColorByDigit_mode: word }), { values: { ColorByDigit_ticks: mode }, skipped: 0 }, word)
-  assert.deepEqual(paste({ ColorByDigit_auto: true }), { values: { ColorByDigit_ticks: ON }, skipped: 0 })
-  assert.deepEqual(paste({ ColorByDigit_auto: false }), { values: { ColorByDigit_ticks: OFF }, skipped: 0 })
-  assert.deepEqual(paste({ ColorByDigit_auto: 'yes' }), { values: {}, skipped: 1 })
-  assert.deepEqual(paste({ ColorByDigit_mode: 'sideways' }), { values: {}, skipped: 1 })
-  assert.deepEqual(paste({ ColorByDigit_mode: 'cell', ColorByDigit_auto: false }), { values: { ColorByDigit_ticks: ON }, skipped: 0 })
-  assert.deepEqual(paste({ ColorByDigit_ticks: ticksOf(true, false, true), ColorByDigit_mode: 'cell' }), { values: { ColorByDigit_ticks: OFF }, skipped: 0 })
-  assert.deepEqual(paste({ ColorByDigit_ticks: OFF, ColorByDigit_mode: 'cell' }), { values: { ColorByDigit_ticks: OFF }, skipped: 0 })
+  for (const data of [{ ColorByDigit_ticks: ON }, { ColorByDigit_ticks: OFF }, { ColorByDigit_ticks: ticksOf(true, true, true) }, { ColorByDigit_mode: 'both' }, { ColorByDigit_auto: false }, { ColorByDigit_ticks: 'sideways' }]) {
+    assert.deepEqual(paste(data), { values: {}, skipped: 0 }, JSON.stringify(data))
+  }
 })
 
 test('pastedSettings: profiles copied with a digit pick or digit colors off are accepted, with neither kept, and leave the mode in force alone', () => {
@@ -1574,7 +1569,7 @@ test('pastedSettings: profiles copied with a digit pick or digit colors off are 
     assert.deepEqual(values, { ColorByDigit_profiles: fromStored(two) }, JSON.stringify(extra))
   }
   const withWord = readPaste(JSON.stringify({ ColorByDigit_profiles: { ...two, digitActive: 0, useDigitColors: false }, ColorByDigit_mode: 'both' })).values
-  assert.deepEqual(withWord.ColorByDigit_ticks, ON)
+  assert.deepEqual(Object.keys(withWord), ['ColorByDigit_profiles'])
 })
 
 test('pastedSettings: text with none of this script\'s keys pastes and skips nothing', () => {
@@ -1843,13 +1838,13 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
 })
 
 const dialogState = () => ({ profiles: [{ name: 'A', groups: [g('a2', ['1'])] }, { name: 'B', groups: [g('b3', ['2'])] }, { name: 'C', groups: [] }], active: 1 })
-const opened = (state = dialogState(), mode = ON) => openingDraft(state, mode, twoPages())
+const opened = (state = dialogState()) => openingDraft(state, twoPages())
 const run = (draft, ...events) => events.reduce(reduceDraft, draft)
 const shownGroups = (draft) => draft.state.profiles[draft.selected].groups
 
 test('openingDraft selects the active profile, keeps its name, and starts the brush on its lowest group\'s color and page', () => {
-  const draft = opened(dialogState(), OFF)
-  assert.deepEqual({ selected: draft.selected, keptName: draft.keptName, brush: draft.brush, page: draft.page, mode: draft.mode }, { selected: 1, keptName: 'B', brush: 'b3', page: 1, mode: OFF })
+  const draft = opened(dialogState())
+  assert.deepEqual({ selected: draft.selected, keptName: draft.keptName, brush: draft.brush, page: draft.page, hasMode: 'mode' in draft }, { selected: 1, keptName: 'B', brush: 'b3', page: 1, hasMode: false })
   assert.deepEqual(draft.state, dialogState())
 })
 
@@ -1894,10 +1889,9 @@ test('reduceDraft rename: the typed name renames the selected profile, and a bla
   assert.equal(run(typed, { type: 'rename', name: '   ' }).state.profiles[1].name, 'B')
 })
 
-test('reduceDraft choose and tick: Cell sets the active profile, and the On tick the draft mode', () => {
+test('reduceDraft choose: the Profile pulldown sets the active profile, and no event changes the mode', () => {
   assert.equal(run(opened(), { type: 'choose', role: 'cell-profile', value: '2' }).state.active, 2)
-  assert.deepEqual(run(opened(), { type: 'tick', ticked: false }).mode, OFF)
-  assert.deepEqual(run(opened(), { type: 'tick', ticked: false }, { type: 'tick', ticked: true }).mode, ON)
+  assert.throws(() => reduceDraft(opened(), { type: 'tick', ticked: false }), /no edit tick/)
   assert.throws(() => reduceDraft(opened(), { type: 'choose', role: 'digit-profile', value: '0' }), /no pulldown digit-profile/)
   assert.throws(() => reduceDraft(opened(), { type: 'choose', role: 'color-choice', value: '0' }), /no pulldown color-choice/)
 })
@@ -1917,14 +1911,13 @@ test('reduceDraft delete: the row goes and the selection stays on the same profi
   assert.equal(reduceDraft(one, { type: 'delete', index: 0 }), one)
 })
 
-test('reduceDraft restore: the draft holds the preloaded profiles and the pulldown\'s starting pick with the first profile selected, the mode off, and a draft already there is the same draft', () => {
-  const restored = run(opened(dialogState(), ON), { type: 'restore' })
+test('reduceDraft restore: the draft holds the preloaded profiles and the pulldown\'s starting pick with the first profile selected, and a draft already there is the same draft', () => {
+  const restored = run(opened(dialogState()), { type: 'restore' })
   assert.deepEqual(restored.state.profiles.map((p) => p.name), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
   assert.deepEqual(restored.state.profiles.map((p) => p.groups), Object.values(PRELOADS))
-  assert.deepEqual({ selected: restored.selected, state: Object.keys(restored.state), active: restored.state.active, mode: restored.mode }, { selected: 0, state: ['profiles', 'active'], active: 0, mode: OFF })
+  assert.deepEqual({ selected: restored.selected, state: Object.keys(restored.state), active: restored.state.active }, { selected: 0, state: ['profiles', 'active'], active: 0 })
   assert.deepEqual(shownGroups(restored), PRELOADS['Low/5/High'])
   assert.equal(reduceDraft(restored, { type: 'restore' }), restored)
-  assert.deepEqual(reduceDraft({ ...restored, mode: ON }, { type: 'restore' }).mode, OFF, 'a draft of the preloads alone still takes the default mode')
 })
 
 test('reduceDraft move: a dragged row moves, the selection follows its profile, and a drop on its own place is the same draft', () => {
@@ -1935,19 +1928,16 @@ test('reduceDraft move: a dragged row moves, the selection follows its profile, 
   assert.equal(reduceDraft(draft, { type: 'move', from: 1, to: 1 }), draft)
 })
 
-test('reduceDraft paste: pasted profiles replace the draft\'s, selecting their active profile, and a draft mode edit stays when no mode was pasted', () => {
+test('reduceDraft paste: pasted profiles replace the draft\'s, selecting their active profile', () => {
   const pasted = { profiles: [{ name: 'X', groups: [g('a5', ['9'])] }, { name: 'Y', groups: [] }], active: 0 }
-  const edited = run(opened(), { type: 'brush', key: 'b9' }, { type: 'tick', ticked: false })
-  const draft = reduceDraft(edited, { type: 'paste', state: pasted })
-  assert.deepEqual({ state: draft.state, mode: draft.mode, selected: draft.selected, keptName: draft.keptName, brush: draft.brush, page: draft.page }, { state: pasted, mode: OFF, selected: 0, keptName: 'X', brush: 'a5', page: 0 })
-  assert.deepEqual(reduceDraft(edited, { type: 'paste', state: pasted, mode: ON }).mode, ON, 'a pasted mode wins')
+  const draft = run(opened(), { type: 'brush', key: 'b9' }, { type: 'paste', state: pasted })
+  assert.deepEqual({ state: draft.state, selected: draft.selected, keptName: draft.keptName, brush: draft.brush, page: draft.page }, { state: pasted, selected: 0, keptName: 'X', brush: 'a5', page: 0 })
 })
 
-test('reduceDraft paste: a pasted mode alone changes the mode and leaves the draft\'s unsaved profile edits', () => {
+test('reduceDraft paste: a paste with no profiles leaves the draft\'s unsaved profile edits', () => {
   const edited = run(opened(), { type: 'rename', name: 'Mine' }, { type: 'select', index: 2 })
   assert.notEqual(edited.selected, opened().selected, 'the draft selects a profile other than the active one')
-  const draft = reduceDraft(edited, { type: 'paste', mode: OFF })
-  assert.deepEqual({ state: draft.state, selected: draft.selected, mode: draft.mode }, { state: edited.state, selected: 2, mode: OFF })
+  assert.equal(reduceDraft(edited, { type: 'paste' }), edited)
 })
 
 test('gridTarget: arrows move by one along a row and by a row down a column, skip an empty slot, and stop at the edges', () => {

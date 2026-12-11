@@ -72,7 +72,7 @@ export const SCRIPTS = [
     name: 'Auto Color Cells',
     file: 'auto-color-cells.user.js',
     button: COLOR_BY_DIGIT_BUTTON,
-    dialog: { owns: /^ColorByDigit_/, editor: '#color-by-digit-editor', key: 'ColorByDigit_profiles', saved: { profiles: [{ name: 'Mine', groups: ODD_EVEN }], active: 0 }, enveloped: true, badKey: COLOR_BY_DIGIT_MODE_KEY, bad: 'sideways' },
+    dialog: { owns: /^ColorByDigit_/, editor: '#color-by-digit-editor', key: 'ColorByDigit_profiles', saved: { profiles: [{ name: 'Mine', groups: ODD_EVEN }], active: 0 }, enveloped: true, badKey: 'ColorByDigit_addedPreloads', bad: 'sideways' },
     ready: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'attached' }),
     control: (p) => p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' }),
     // A fresh install starts off, so the board is as it was, and a press turns coloring on, which colors the board's givens.
