@@ -377,6 +377,12 @@ describe('watch.yml (#1026)', () => {
     assert.match(section(yml, 'permissions'), /^ {2}actions: read$/m)
   })
 
+  // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main (#1624).
+  it('fetches origin/main in the Tampermonkey step, before the test', () => {
+    const step = stepWith(yml, 'npm run test:tampermonkey\n')
+    assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
+  })
+
   it('never cancels a run in progress, so two nights do not each file the bug', () => {
     assert.equal(cancelInProgress(yml), 'false')
   })
@@ -392,13 +398,5 @@ describe('watch.yml (#1026)', () => {
     const upload = stepWith(yml, 'uses: actions/upload-artifact@')
     assert.ok(upload.split('\n').some((line) => line.trim() === `path: ${dir}`), 'the upload takes that folder')
     assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
-  })
-})
-
-describe('watch.yml', () => {
-  // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main (#1624).
-  it('fetches origin/main in the Tampermonkey step, before the test', () => {
-    const step = stepWith(read('watch.yml'), 'npm run test:tampermonkey\n')
-    assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
   })
 })

@@ -66,7 +66,7 @@ jobs:
         uses: ./.github/actions/file-issue-once
         with:
           title: 'Tampermonkey test fails: a script does not install or run in real Tampermonkey'
-          body: "`npm run test:tampermonkey` failed in the nightly watch. A new Tampermonkey, or an outage at tampermonkey.net, raw.githubusercontent.com or Google's CRX endpoint, fails it too. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+          body: "`npm run test:tampermonkey` failed in the nightly watch. A new Tampermonkey, or an outage at tampermonkey.net, raw.githubusercontent.com or Google's CRX endpoint, fails it too. So does a failed fetch of origin/main, which the step runs before the test. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
       # The shipped-runtime timings (live/README.md § The timing script, #1156): the median of five runs, six metrics, printed in the log and the run's summary
       # to read against perf-baseline.json. Never the PR seam. A step that fails to run goes red here, and files no issue: a slow night is no bug.
       - name: Time the shipped steps
