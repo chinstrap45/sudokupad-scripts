@@ -245,10 +245,14 @@ test('every details page links it beside its Install button', () => {
   }
 })
 
-test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Scripts, then the one-line intro as its subtitle`, () => {
+test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Scripts, then the one-line intro as its subtitle and the smaller AI credit`, () => {
   const home = read(HOME)
-  const m = home.match(/<body>\s*<header class="banner">\s*<h1>([^<]*)<\/h1>\s*<p class="lede">([\s\S]*?)<\/p>\s*<\/header>/)
-  assert.ok(m, `site/${HOME} does not open with a <header class="banner"> holding the <h1> and then the lede alone`)
+  const m = home.match(/<body>\s*<header class="banner">\s*<h1>([^<]*)<\/h1>\s*<p class="lede">([\s\S]*?)<\/p>\s*<p class="credit">([^<]*)<\/p>\s*<\/header>/)
+  assert.ok(m, `site/${HOME} does not open with a <header class="banner"> holding the <h1>, then the lede, then the credit`)
+  assert.equal(m[3], 'Designed by ChinStrap; the code is written by Claude, an AI.')
+  const rem = (text, selector) => Number(text.match(new RegExp(`\\n\\s*\\${selector} \\{[^}]*font-size: ([\\d.]+)rem`))?.[1])
+  assert.ok(rem(STYLE(), '.banner .credit') < rem(home, '.banner .lede'), 'the credit is not set smaller than the intro')
+  assert.doesNotMatch(home, /\.credit\b[^{}<]*\{/, `site/${HOME} styles the credit itself, over the size style.css gives it`)
   assert.equal(m[1], "ChinStrap's Puzzle Scripts")
   assert.match(m[2], /<a href="https:\/\/sudokupad\.app">SudokuPad<\/a>/)
   assert.match(m[2], /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
