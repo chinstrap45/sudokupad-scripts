@@ -52,6 +52,7 @@ p { margin: 0 0 .5rem; }
 
 body.details { max-width: 62rem; margin: 2rem auto; padding: 1.5rem 2rem; background: #fff; border: 12px solid var(--lavender); border-radius: 30px; box-shadow: var(--card-ring); }
 .banner, .details h1 { background: var(--lavender-fill); border: 10px solid var(--lavender); border-radius: 24px; box-shadow: var(--title-ring); }
+.banner .credit { margin: .3rem 0 0; font-size: .85rem; }
 .details h1 { display: inline-block; padding: .6rem 1.4rem; }
 .details .back { font-size: .95rem; margin: .25rem 0 1rem; }
 .details .slide-caption { font-size: 1.25rem; }
