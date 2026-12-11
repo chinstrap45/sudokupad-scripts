@@ -651,7 +651,8 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
 
     it('a pasted text is applied on the spot in each of the four dialogs, and Copy settings changes nothing', async () => {
       const after = (script, text, ...keys) => afterSteps(puzzle, [paste(script, text)], data(...keys))
-      assert.deepEqual(await after('auto color cells', '{"ColorByDigit_ticks":{"on":true}}', 'ColorByDigit_ticks'), [null], 'a pasted mode is ignored (#1625)')
+      // The run starts with coloring saved on.
+      assert.deepEqual(await after('auto color cells', '{"ColorByDigit_ticks":{"on":false}}', 'ColorByDigit_ticks'), [{ on: true }], 'a pasted mode is ignored (#1625)')
       assert.deepEqual(await after('auto color cells', '{"ColorByDigit_addedPreloads":true}', 'ColorByDigit_addedPreloads'), [true])
       assert.deepEqual(await after('text anywhere', '{"TextAnywhere_width":3.5,"TextAnywhere_frame":true}', 'TextAnywhere_width', 'TextAnywhere_frame'), [3.5, true])
       assert.deepEqual(await after('pen tool extras', '{"PenColor_thickness":9}', 'PenColor_thickness'), [9])
