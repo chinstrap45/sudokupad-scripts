@@ -821,6 +821,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await openEditorOn(p)
     await dialogButton(p, 'Restore defaults').click()
     assert.match(await ask.innerText(), /own profiles/)
+    assert.doesNotMatch(await ask.innerText(), /unticked/, 'Restore defaults leaves coloring as it is, so the question says nothing of it')
     await answer('Keep my profiles')
     assert.deepEqual(await t.rowNames(), before)
     await dialogButton(p, 'Restore defaults').click()
