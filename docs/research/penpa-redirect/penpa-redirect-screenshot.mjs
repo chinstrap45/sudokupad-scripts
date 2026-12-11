@@ -19,6 +19,9 @@ const page = await (await browser.newContext({ viewport: { width: WIDTH, height:
 await page.goto(`${SITE}solve.html${puzzle.link}`, { waitUntil: 'networkidle' })
 const skip = page.getByText('Skip tour')
 if (await skip.count()) await skip.click()
+// The first visit's welcome dialog (Penpa+ late 2026) covers the board.
+const start = page.getByRole('button', { name: 'Start solving' })
+if (await start.count()) await start.click()
 await page.evaluate(() => document.fonts.ready)
 await page.waitForTimeout(1000)
 await page.screenshot({ path: new URL('./penpa-redirect.png', import.meta.url).pathname })
