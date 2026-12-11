@@ -455,8 +455,9 @@ describe('a fresh install\'s mode, saved by the button and left alone by a paste
   // Each run goes from `start`, saved by a press, to `word` by `way`; a paste of the other mode changes nothing.
   const runs = [
     ['the button', 'Off', 'On'], ['the button', 'On', 'Off'],
-    ['Paste settings', 'Off', 'Off'], ['Paste settings', 'On', 'On'],
-    ['Paste settings of old ticks', 'Off', 'Off'], ['Paste settings of old ticks', 'On', 'On']
+    // A fresh install has no mode saved, and a paste saves none.
+    ['Paste settings', 'Off', 'Off', null], ['Paste settings', 'On', 'On'],
+    ['Paste settings of old ticks', 'Off', 'Off', null], ['Paste settings of old ticks', 'On', 'On']
   ]
 
   for (const [way, start, word, saved = SAVED_MODE[word]] of runs) {
@@ -470,7 +471,7 @@ describe('a fresh install\'s mode, saved by the button and left alone by a paste
         await reloadSession(p, script)
         assert.equal(await settle(() => labelOn(p), word), word)
         assert.deepEqual(await savedModeOn(p), saved)
-        if (saved.on) assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
+        if (saved?.on) assert.equal(await settle(() => givensColoredOn(p), GIVEN_COUNT), GIVEN_COUNT)
         else assert.deepEqual(await watch(() => coloredCountOn(p)), [0])
         assert.deepEqual(errors, [])
       } finally { await context.close() }
