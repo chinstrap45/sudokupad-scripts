@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.29.2
+// @version      0.30.0
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.29.2'
+  const VERSION = '0.30.0'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Auto Color Cells'
@@ -85,7 +85,7 @@
    * @typedef {{ digit: string, cellKey?: string }} Chip
    * @typedef {{ key: string, value: string }} Slot
    * @typedef {{ page: number, current: boolean, slots: Array<Slot | null> }} LaidPage
-   * @typedef {{ mode: Mode, pages: LaidPage[], paintKey: string | null | undefined, state: ProfileState, selected: number, keptName: string, brush: string | null, page: number }} Draft
+   * @typedef {{ pages: LaidPage[], paintKey: string | null | undefined, state: ProfileState, selected: number, keptName: string, brush: string | null, page: number }} Draft
    */
 
   const cloneGroups = (groups) => groups.map((g) => ({ key: g.key, digits: [...g.digits] }))
@@ -119,11 +119,6 @@
 
   /** @param {Mode} mode */
   const modeWord = (mode) => (mode.on ? 'on' : 'off')
-  /**
-   * @param {Mode} a
-   * @param {Mode} b
-   */
-  const sameMode = (a, b) => a.on === b.on
   /** @param {Mode} mode */
   const pressedMode = (mode) => ({ on: !mode.on })
   // The ticks saved while the script also colored digits, `{ on, cell, digit }` with a box ticked: on only while it colored cells,
@@ -622,16 +617,8 @@
   const PRELOAD_ROWS = ADDED_PRELOADS.map(({ key }) => ({ name: key, key, fallback: false, read: savedBoolean }))
   const SETTING_ROWS = [MODE_ROW, ...PRELOAD_ROWS]
   // The profiles are no row: their fallback comes from the groups saved before them, and they are saved in the store's envelope, with their own read.
-  const READERS = { [PROFILES_KEY]: savedProfiles, ...pasteReaders(SETTING_ROWS) }
-  // Settings copied before the ticks carry the mode word, or before that auto mode's on/off, in their place. A word that is no mode is kept for the reader to refuse.
-  // Old ticks are read by the mode's reader, and a digit pick or digit colors copied off by the profiles' reader, which ignores them.
-  /** @param {any} data */
-  function withUpgradedMode (data) {
-    const hasWord = Object.hasOwn(data, MODE_WORD_KEY) || Object.hasOwn(data, AUTO_KEY)
-    if (Object.hasOwn(data, MODE_KEY) || !hasWord) return data
-    const word = Object.hasOwn(data, MODE_WORD_KEY) ? data[MODE_WORD_KEY] : modeFromAuto(data[AUTO_KEY])
-    return { ...data, [MODE_KEY]: typeof word === 'string' && Object.hasOwn(MODE_FROM_WORD, word) ? startingMode(null, word, null) : word }
-  }
+  // A paste reads no mode, since only the button turns coloring on or off; a copy keeps writing it, for the versions that read it.
+  const READERS = { [PROFILES_KEY]: savedProfiles, ...pasteReaders(PRELOAD_ROWS) }
   // An old mode, of any of the three shapes, is read once at load and saved in the mode's own shape.
   /** @param {Pick<Store, 'getData'>} store */
   function savesOldMode (store) {
@@ -2089,15 +2076,14 @@
     const brush = startingBrush(groups, draft.pages)
     return { ...draft, state, selected, keptName: state.profiles[selected].name, brush, page: initialPage(draft.pages, brush) }
   }
-  // The settings dialog's draft: the profiles (`state`) and mode Save would apply, the selected profile, its name when it was selected
+  // The settings dialog's draft: the profiles (`state`) Save would apply, the selected profile, its name when it was selected
   // (an emptied name field keeps it), the brush, the color page shown, and the current stroke's paint key (undefined before its first
   // digit, null for a stroke that clears).
   /**
    * @param {ProfileState} state
-   * @param {Mode} mode
    * @param {LaidPage[]} pages
    */
-  const openingDraft = (state, mode, pages) => showingProfile({ mode, pages, paintKey: undefined }, state, state.active)
+  const openingDraft = (state, pages) => showingProfile({ pages, paintKey: undefined }, state, state.active)
 
   // An edit that changes nothing may still return a new object, so edit()'s changed answer is exact only for the events whose callers read it.
   /**
@@ -2117,8 +2103,7 @@
       case 'clear': return withGroups([])
       case 'restore': {
         const preloaded = preloadedState()
-        const withMode = sameMode(draft.mode, DEFAULT_MODE) ? draft : { ...draft, mode: { ...DEFAULT_MODE } }
-        return JSON.stringify(state) === JSON.stringify(preloaded) ? withMode : showingProfile(withMode, preloaded, 0)
+        return JSON.stringify(state) === JSON.stringify(preloaded) ? draft : showingProfile(draft, preloaded, 0)
       }
       case 'press': return draft.paintKey === undefined ? draft : { ...draft, paintKey: undefined }
       case 'paint': {
@@ -2131,18 +2116,13 @@
       case 'choose':
         if (event.role === 'cell-profile') return { ...draft, state: setActive(state, Number(event.value)) }
         throw new Error(`reduceDraft: no pulldown ${event.role}`)
-      case 'tick': return { ...draft, mode: { on: event.ticked } }
       case 'new-profile': {
         const next = copyProfile(state, selected)
         return showing(next, next.profiles.length - 1)
       }
       case 'delete': return showing(deleteProfile(state, event.index), indexAfterDelete(selected, event.index, state.profiles.length))
       case 'move': return event.from === event.to ? draft : showing(moveProfile(state, event.from, event.to), indexAfterMove(selected, event.from, event.to))
-      case 'paste': {
-        const next = event.state ?? state
-        const pasted = { ...draft, mode: event.mode ?? draft.mode }
-        return event.state ? showingProfile(pasted, next, next.active) : pasted
-      }
+      case 'paste': return event.state ? showingProfile(draft, event.state, event.state.active) : draft
     }
     throw new Error(`reduceDraft: no edit ${event.type}`)
   }
@@ -3003,10 +2983,12 @@
     const only = state.profiles.length <= 1
     const rows = state.profiles.map((profile, i) => {
       const chosen = i === selected
-      return `<div class="${CLASS_PREFIX}profile" data-role="profile-row" data-act="select" data-index="${i}" role="radio" aria-checked="${chosen}" tabindex="${chosen ? 0 : -1}" aria-label="${escapeHtml(profile.name)}">` +
+      const inUse = i === state.active
+      return `<div class="${CLASS_PREFIX}profile" data-role="profile-row" data-act="select" data-index="${i}" role="radio" aria-checked="${chosen}" tabindex="${chosen ? 0 : -1}" aria-label="${escapeHtml(profile.name)}"${inUse ? ' aria-description="in use"' : ''}>` +
         `<span data-role="handle" data-index="${i}" title="Drag to reorder">&#8942;&#8942;</span>` +
         `<span class="${CLASS_PREFIX}chips">${renderChips(cellChips(profile.groups), colorOf, { size: CHIP_PX })}</span>` +
         (chosen ? `<input type="text" data-role="profile-name" maxlength="${MAX_NAME_LENGTH}" value="${escapeHtml(profile.name)}" aria-label="Profile name">` : `<span class="${CLASS_PREFIX}name" title="${escapeHtml(profile.name)}">${escapeHtml(profile.name)}</span>`) +
+        (inUse ? `<span class="${CLASS_PREFIX}in-use">in use</span>` : '') +
         `<button type="button" class="${CLASS_PREFIX}text-button" data-act="delete" data-index="${i}" aria-label="Delete profile ${escapeHtml(profile.name)}"${only ? ' disabled' : ''}>&#215;</button></div>`
     }).join('')
     const full = state.profiles.length >= MAX_PROFILES
@@ -3065,20 +3047,15 @@
   const optionHtml = (value, label, selected, index) =>
     `<option value="${value}"${index === undefined ? '' : ` data-index="${index}"`}${selected ? ' selected' : ''}>${escapeHtml(label)}</option>`
 
-  /**
-   * @param {ProfileState} state
-   * @param {Mode} mode
-   */
-  function renderPulldowns (state, mode) {
+  /** @param {ProfileState} state */
+  function renderPulldowns (state) {
     const profiles = state.profiles.map((p, i) => optionHtml(i, p.name, i === state.active, i)).join('')
     return `<div class="${CLASS_PREFIX}pulldowns">` +
-      `<div class="${CLASS_PREFIX}pulldown" role="group" aria-label="Mode"><span>Mode</span><span class="${CLASS_PREFIX}ticks">` +
-      `<label><input type="checkbox" data-role="mode-tick" data-box="on"${mode.on ? ' checked' : ''}>On</label></span></div>` +
-      `<label class="${CLASS_PREFIX}pulldown"><span>Cell</span><select class="${CLASS_PREFIX}color-choice" data-role="cell-profile">${profiles}</select></label>` +
+      `<label class="${CLASS_PREFIX}pulldown"><span>Profile</span><select class="${CLASS_PREFIX}color-choice" data-role="cell-profile">${profiles}</select></label>` +
       '</div>'
   }
 
-  const RESTORE_ASK = 'Restore the preloaded profiles? Your own profiles and edits are removed, and On is unticked, when you Save.'
+  const RESTORE_ASK = 'Restore the preloaded profiles? Your own profiles and edits are removed when you Save.'
   const renderRestoreConfirm = () => `<div class="${CLASS_PREFIX}note ${CLASS_PREFIX}confirm" role="alertdialog" aria-label="Restore defaults" data-role="restore-confirm">` +
     `<div>${RESTORE_ASK}</div><div class="${CLASS_PREFIX}confirm-buttons"><button type="button" class="${CLASS_PREFIX}button" data-act="restore-keep">Keep my profiles</button>` +
     `<button type="button" class="${CLASS_PREFIX}button" data-act="restore-go">Restore defaults</button></div></div>`
@@ -3102,7 +3079,7 @@
     const kept = unreadableSlots.length ? `<div class="${CLASS_PREFIX}note" data-role="unreadable">Profiles saved earlier could not be read; they are kept under ${unreadableSlots.join(' and ')}.</div>` : ''
     return `${kept}${confirmHtml}${pulldownsHtml}` +
       `<div class="${CLASS_PREFIX}columns ${CLASS_PREFIX}divider"><div class="${CLASS_PREFIX}column">${profilesHtml}</div>` +
-      `<div class="${CLASS_PREFIX}column">${heading('Digits', clear)}${paint}</div></div>`
+      `<div class="${CLASS_PREFIX}column">${heading('Colors', clear)}${paint}</div></div>`
   }
 
   // The editor's id in a dialog rule's selector outranks SudokuPad's own rules for the dialog's selects, buttons and labels, so their sizes need no !important.
@@ -3128,7 +3105,7 @@
     [`${EDITOR} .${CLASS_PREFIX}confirm-buttons`, 'display: flex; gap: 8px; margin-top: 8px'],
     [`${EDITOR} .${CLASS_PREFIX}pulldowns`, 'display: grid; gap: 8px; margin: 0 0 10px'],
     [`${EDITOR} .${CLASS_PREFIX}pulldown`, `display: grid; grid-template-columns: ${PULLDOWN_LABEL_WIDTH}px minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; margin: 0; padding: 0; font-weight: 600; text-align: left`],
-    [`${EDITOR} .${CLASS_PREFIX}ticks`, 'display: flex; flex-wrap: wrap; gap: 4px 18px; font-weight: 400'],
+    [`${EDITOR} .${CLASS_PREFIX}in-use`, `flex: none; color: ${MENU_MUTED}; border: 1px solid ${DIALOG_RULE}; border-radius: 8px; padding: 0 6px; font-size: .7rem; line-height: 1.5; white-space: nowrap`],
     [`${EDITOR} .${CLASS_PREFIX}columns`, `display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(${COLUMN_MIN}px, 1fr))`],
     [`${EDITOR} .${CLASS_PREFIX}column`, 'min-width: 0'],
     [`${EDITOR} .${CLASS_PREFIX}button`, `background: ${DIALOG_BUTTON_FACE}; color: ${DIALOG_BUTTON_INK}; border: 1px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; font-size: .9rem; font-weight: 500; padding: 0 14px; height: 34px; line-height: 32px; margin: 0; cursor: pointer`],
@@ -3332,7 +3309,7 @@
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
   const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, withUpgradedMode, buttonLabel, parseColor, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
+    module.exports = { VERSION, restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, parseColor, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
   // The match also covers other crackingthecryptic.com pages, which have no Framework.
   if (typeof Framework === 'undefined') return
@@ -3535,13 +3512,13 @@
     })
   }
 
-  function setMode (app, next, keys = groupKeys(loadGroups()), profiles) {
+  function setMode (app, next) {
     const was = mode
     showMode(next)
     recordingModeStep(app, was, next, () => {
       if (next.on && !was.on) colorEnteredCells(app)
-      if (!next.on && was.on) recolor(app, (plans) => planClear(plans, keys, restoredAt))
-    }, profiles)
+      if (!next.on && was.on) recolor(app, (plans) => planClear(plans, groupKeys(loadGroups()), restoredAt))
+    })
   }
 
   // Undo and Redo move the mode and the cell profile with the board: a step that colored or cleared cells is an undo step, so taking it back or putting it again changes them too.
@@ -3791,31 +3768,25 @@
     buttonMenu.listen()
   }
 
-  function saveDialog (app, oldState, draft, next) {
+  function saveDialog (app, oldState, draft) {
     saveState(draft)
     const oldGroups = activeGroups(oldState)
     const groups = activeGroups(draft)
     const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) }
-    if (next.on && !sameGroups(oldGroups, groups)) {
-      recordingModeStep(app, mode, next, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
+    if (mode.on && !sameGroups(oldGroups, groups)) {
+      recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
     }
-    setMode(app, next, groupKeys([...oldGroups, ...groups]), profiles)
+    showModeOnPage(mode)
   }
 
   // Cells a failed Save already colored or cleared stay as they are, an undo step of their own.
-  const snapshotSave = () => snapshotStore(savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => {
-    const was = mode
-    return () => {
-      mode = was
-      redraw()
-    }
-  })
+  const snapshotSave = () => snapshotStore(savedData, [PROFILES_KEY, ...tableKeys(PRELOAD_ROWS)], () => redraw)
 
   function openDialog (app) {
     let savedState = loadState()
     const keptSlots = unreadableSlots(savedData, PROFILES_KEY)
     const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: '' }))
-    let draft = openingDraft(savedState, mode, palette.pages)
+    let draft = openingDraft(savedState, palette.pages)
     const box = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -3825,20 +3796,19 @@
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
       css: STYLE_CSS,
-      changed: () => !sameMode(draft.mode, mode) || JSON.stringify(draft.state) !== JSON.stringify(savedState),
+      changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
       snapshot: snapshotSave,
       feature: editor,
-      save: () => saveDialog(app, savedState, draft.state, draft.mode),
+      save: () => saveDialog(app, savedState, draft.state),
       copyPaste: {
         // A copy with the saved settings off says so, rather than copy the defaults as if they were saved.
         copied: () => storage.runInDialog(() => copiedSettings(savedData)),
         readers: READERS,
-        upgrade: withUpgradedMode,
         apply: (values) => {
           saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values)
-          saveDialog(app, savedState, values[PROFILES_KEY] ?? savedState, values[MODE_KEY] ?? mode)
+          saveDialog(app, savedState, values[PROFILES_KEY] ?? savedState)
           savedState = loadState()
-          edit({ type: 'paste', ...(PROFILES_KEY in values ? { state: savedState } : {}), ...(MODE_KEY in values ? { mode: values[MODE_KEY] } : {}) })
+          edit({ type: 'paste', ...(PROFILES_KEY in values ? { state: savedState } : {}) })
           drawAtSelected()
         }
       },
@@ -3859,9 +3829,9 @@
     }
     const setStop = (grid, stop) => grid.querySelectorAll('button').forEach((button) => { button.tabIndex = button === stop ? 0 : -1 })
     const draw = () => {
-      const { state, mode: draftMode, selected, pages, page, brush } = draft
+      const { state, selected, pages, page, brush } = draft
       const scrolled = box.querySelector(PROFILE_LIST)?.scrollTop ?? 0
-      box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state, draftMode), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' })
+      box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' })
       box.querySelector(PROFILE_LIST).scrollTop = scrolled
       box.querySelectorAll(PAINT_GRIDS).forEach((grid) => setStop(grid, grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')))
     }
@@ -3910,10 +3880,6 @@
     }))
     box.addEventListener('change', editor.bind((event) => {
       if (event.target.matches('[data-role="profile-name"]')) { settleName(event.target); return }
-      if (event.target.matches('[data-role="mode-tick"]')) {
-        edit({ type: 'tick', ticked: event.target.checked })
-        return
-      }
       const pulldown = event.target.closest('select[data-role]')
       if (!pulldown) return
       const role = pulldown.dataset.role

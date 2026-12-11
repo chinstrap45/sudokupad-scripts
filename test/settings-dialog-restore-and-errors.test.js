@@ -51,7 +51,7 @@ test('Restore defaults changes only the draft, so Cancel undoes it and Save appl
   const { openingDraft, reduceDraft, layoutPages } = colorByDigit
   const saved = { profiles: [{ name: 'Mine', groups: [{ key: '1', digits: ['1'] }] }], active: 0 }
   const kept = structuredClone(saved)
-  const restored = reduceDraft(openingDraft(saved, 'cell', layoutPages([['1', '6', 'q'].map((key) => ({ key }))], 1, () => '#fff')), { type: 'restore' })
+  const restored = reduceDraft(openingDraft(saved, layoutPages([['1', '6', 'q'].map((key) => ({ key }))], 1, () => '#fff')), { type: 'restore' })
   assert.deepEqual(restored.state.profiles.map((profile) => profile.name), ['Low/5/High', 'Odd/Even', 'Entropic', 'Modular', 'Each digit'])
   assert.deepEqual(saved, kept, 'the saved profiles are untouched until Save')
   const writes = []

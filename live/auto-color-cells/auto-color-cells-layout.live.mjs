@@ -22,24 +22,17 @@ describe(`the dialog at ${DESKTOP.width} px`, { concurrency: false }, () => {
   })
   after(async () => { await context?.close() })
 
-  it('lays the Mode checkbox and the Cell pulldown one per row, each label left of its controls in one label column, with no mode pulldown and no mode button', async () => {
+  it('lays the Profile pulldown on a row of its own, its label left of it, with no Mode row and no mode button', async () => {
     const boxes = await p.locator(`${EDITOR} .cbd-pulldown`).evaluateAll((es) => es.map((e) => {
-      const control = e.querySelector('select, .cbd-ticks')
+      const control = e.querySelector('select')
       const label = e.querySelector('span').getBoundingClientRect(); const select = control.getBoundingClientRect()
-      return { role: control.dataset.role ?? [...control.querySelectorAll('input')].map((i) => i.dataset.box).join(' '), labelX: Math.round(label.x), labelRight: Math.round(label.right), labelY: label.y + label.height / 2, selectX: Math.round(select.x), selectRight: Math.round(select.right), selectY: select.y + select.height / 2, top: Math.round(select.y) }
+      return { role: control.dataset.role, text: e.querySelector('span').textContent, labelRight: Math.round(label.right), labelY: label.y + label.height / 2, selectX: Math.round(select.x), selectRight: Math.round(select.right), selectY: select.y + select.height / 2 }
     }))
-    assert.deepEqual(boxes.map((b) => b.role), ['on', 'cell-profile'])
-    assert.equal(await p.locator(`${EDITOR} [data-role="mode-draft"]`).count(), 0)
-    assert.equal(new Set(boxes.map((b) => b.top)).size, 2, `one row each: ${JSON.stringify(boxes)}`)
-    assert.equal(new Set(boxes.map((b) => b.labelX)).size, 1, `labels share a left edge: ${JSON.stringify(boxes)}`)
-    assert.equal(new Set(boxes.map((b) => b.selectX)).size, 1, `selects line up: ${JSON.stringify(boxes)}`)
-    assert.equal(new Set(boxes.map((b) => b.selectRight)).size, 1, `selects share a width: ${JSON.stringify(boxes)}`)
-    const dialog = await rect('.dialog')
-    for (const b of boxes) {
-      assert.equal(b.labelRight <= b.selectX, true, `label left of its select: ${JSON.stringify(b)}`)
-      assert.equal(Math.abs(b.labelY - b.selectY) <= NEAR_PX, true, `label centred on its row: ${JSON.stringify(b)}`)
-      assert.equal(b.selectRight <= dialog.right, true, `inside the dialog: ${JSON.stringify(b)}`)
-    }
+    assert.deepEqual(boxes.map((b) => [b.role, b.text]), [['cell-profile', 'Profile']])
+    const [b] = boxes
+    assert.equal(b.labelRight <= b.selectX, true, `label left of its select: ${JSON.stringify(b)}`)
+    assert.equal(Math.abs(b.labelY - b.selectY) <= NEAR_PX, true, `label centred on its row: ${JSON.stringify(b)}`)
+    assert.equal(b.selectRight <= (await rect('.dialog')).right, true, `inside the dialog: ${JSON.stringify(b)}`)
   })
 
   it('has 2 columns, the list left of the editor, and no sideways overflow', async () => {

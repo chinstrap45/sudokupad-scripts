@@ -367,14 +367,14 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
       digits: /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${editor} button[data-act=digit]`)]).filter((b) => b.tabIndex >= 0).length
     }), EDITOR)
     assert.deepEqual(stops, { swatches: 1, digits: 1 })
-    await keyboardFocus(p, p.locator(`${EDITOR} input[data-role=mode-tick][data-box=on]`))
+    await keyboardFocus(p, p.locator(`${EDITOR} select[data-role=cell-profile]`))
     let presses = 0
     while (presses < 40 && await p.evaluate(() => document.activeElement.textContent.trim()) !== 'Cancel') {
       await p.keyboard.press('Tab')
       presses++
     }
-    // Counted from the On box: the Cell pulldown, the profile list and its buttons, one stop per grid and the buttons before Cancel.
-    assert.equal(presses <= 13, true, `${presses} presses`)
+    // Counted from the Profile pulldown: the profile list and its buttons, one stop per grid and the buttons before Cancel.
+    assert.equal(presses <= 12, true, `${presses} presses`)
   })
 
   it('the Tab stop follows the arrow keys, so a grid is left and re-entered where it was', async () => {

@@ -1100,17 +1100,15 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     }
   })
 
-  it('a text only the upgrade turns into a setting counts as taken, old ticks included (#1619)', () => {
-    assert.ok(COLOR_BY_DIGIT_TEXTS.includes('{"ColorByDigit_auto":true}'))
-    assert.equal(taken(requireScript('auto-color-cells.user.js'), '{"ColorByDigit_auto":true}'), 1)
-    const oldTicks = COLOR_BY_DIGIT_TEXTS.find((t) => t && /"cell":/.test(t))
-    assert.ok(oldTicks, 'an old ticks text')
-    assert.equal(taken(requireScript('auto-color-cells.user.js'), oldTicks), 1)
+  it('a text of a mode alone, in any shape a copy has carried it, counts as taking none, and a retired key counts as taken', () => {
+    const modeAlone = COLOR_BY_DIGIT_TEXTS.filter((t) => t && /^\{"ColorByDigit_(mode|auto|ticks)":(\{[^}]*\}|[^,{}]*)\}$/.test(t))
+    assert.equal(modeAlone.length, 4)
+    for (const text of modeAlone) assert.equal(taken(requireScript('auto-color-cells.user.js'), text), 0, text)
     assert.equal(taken(requireScript('text-anywhere.user.js'), '{"DrawTool_width":3.5}'), 1)
   })
 
   it('the texts reach what the ticket names: a legacy auto mode, a pasted limit of none, a pasted palette and a foreign key', () => {
-    assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /ColorByDigit_auto/.test(t)), 'withUpgradedMode')
+    assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /ColorByDigit_auto/.test(t)), 'a mode a paste ignores')
     assert.ok(COLOR_BY_DIGIT_TEXTS.some((t) => t && /addedPreloads":false/.test(t)), 'a preload mark at its default')
     assert.ok(AUTO_RULES_RESIZER_TEXTS.some((t) => t && /maxWidth":null/.test(t)), 'savedLimit on none')
     assert.ok(TEXT_ANYWHERE_TEXTS.some((t) => t && /TextAnywhere_colors/.test(t)), 'readPastedColors')

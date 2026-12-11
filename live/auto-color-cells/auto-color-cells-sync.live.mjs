@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { allFillsOn, BUTTON, DEFAULT_FILL, EDITOR, group, MENU, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, modeTick, pressTo, ROW_CORNER, savedProfiles, watch, reloadSession, openEditorOn, openMenuOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
+import { allFillsOn, BUTTON, DEFAULT_FILL, EDITOR, group, MENU, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, ROW_CORNER, savedProfiles, watch, reloadSession, openEditorOn, openMenuOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
 import { enter, markMode } from '../board.mjs'
 import { closeDialogWith } from '../settings.mjs'
 import { settle } from '../settle.mjs'
@@ -106,7 +106,7 @@ describe('the profile picks, saved on, injected after Start Puzzle', { concurren
   })
 })
 
-describe('the dialog\'s Cell pulldown, saved on, injected after Start Puzzle', { concurrency: false }, () => {
+describe('the dialog\'s Profile pulldown, saved on, injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, t
   const ROW = (index) => `${EDITOR} [data-role=profile-row][data-index="${index}"]`
 
@@ -116,27 +116,28 @@ describe('the dialog\'s Cell pulldown, saved on, injected after Start Puzzle', {
   })
   after(async () => { await context.close() })
 
-  it('the dialog shows On and the Cell pulldown, with no Digit pulldown', async () => {
+  it('the dialog shows the Profile pulldown, with no On box and no Digit pulldown', async () => {
     await openEditorOn(p)
-    assert.deepEqual(await p.$$eval(`${EDITOR} input[data-role="mode-tick"]`, (es) => es.map((e) => /** @type {HTMLElement} */ (e).dataset.box)), ['on'])
+    assert.equal(await p.locator(`${EDITOR} input[type=checkbox]`).count(), 0)
     assert.deepEqual(await p.$$eval(`${EDITOR} select[data-role$="-profile"]`, (es) => es.map((e) => /** @type {HTMLElement} */ (e).dataset.role)), ['cell-profile'])
     assert.doesNotMatch(await p.locator(EDITOR).innerText(), /Digit\b(?!s)|Same as cell/)
     await closeDialogWith(p, 'Cancel', EDITOR)
   })
 
-  it('selecting a row changes no color and saves no pick, and a row has no tag', async () => {
+  it('selecting a row changes no color and saves no pick, and the in use tag stays on the pulldown\'s row', async () => {
     assert.deepEqual(await settle(t.cells, SPLIT_CELLS), SPLIT_CELLS)
     await openEditorOn(p)
     assert.equal(await p.locator(`${ROW(1)} button:not([data-act=delete])`).count(), 0)
     await p.click(ROW(1), ROW_CORNER)
     assert.equal(await p.locator(`${ROW(1)}[aria-checked=true]`).count(), 1)
+    assert.deepEqual([await p.locator(`${ROW(0)} .cbd-in-use`).count(), await p.locator(`${ROW(1)} .cbd-in-use`).count()], [1, 0])
     assert.equal(await p.locator(CELL_SELECT).inputValue(), '0')
     await t.save()
     assert.equal((await t.getState()).active, 0)
     assert.deepEqual(await watch(t.cells), [SPLIT_CELLS])
   })
 
-  it('the Cell pulldown sets the cell profile, and Save recolors the cells', async () => {
+  it('the Profile pulldown sets the cell profile, and Save recolors the cells', async () => {
     await openEditorOn(p)
     await p.selectOption(CELL_SELECT, '1')
     await t.save()
@@ -144,10 +145,9 @@ describe('the dialog\'s Cell pulldown, saved on, injected after Start Puzzle', {
     assert.deepEqual(await settle(t.cells, ODD_EVEN_CELLS), ODD_EVEN_CELLS)
   })
 
-  it('Cancel drops the pulldown and the On tick', async () => {
+  it('Cancel drops the pulldown\'s pick', async () => {
     await openEditorOn(p)
     await p.selectOption(CELL_SELECT, '0')
-    await p.locator(modeTick('on')).setChecked(false)
     await closeDialogWith(p, 'Cancel', EDITOR)
     assert.equal((await t.getState()).active, 1)
     assert.equal(await t.label(), 'On')

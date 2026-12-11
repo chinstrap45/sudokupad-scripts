@@ -44,7 +44,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   const wrongCount = (expected) => wrongColorCountOn(p, expected)
 
   const label = () => labelOn(p)
-  // Undo moves the mode back with the board, so a test that undid a mode step goes on from the mode it is at now, through the dialog's On box.
+  // Undo moves the mode back with the board, so a test that undid a mode step goes on from the mode it is at now, through the button.
   const stepTo = async (want) => {
     if ((await label()) !== want) await modeTo(p, want)
   }

@@ -60,9 +60,9 @@ test('Auto Color Cells and Text Anywhere report a bad palette the same way: one 
   assert.match(byScript['text-anywhere'][0], /^text-anywhere: /)
 })
 
-test('Auto Color Cells\'s Cell pulldown takes the lib\'s select rule and the editor holds no copy of it', () => {
+test('Auto Color Cells\'s Profile pulldown takes the lib\'s select rule and the editor holds no copy of it', () => {
   const state = colorByDigit.stateFromStored(fakeStore())
-  const selects = colorByDigit.renderPulldowns(state, { on: true }).match(/<select [^>]*>/g)
+  const selects = colorByDigit.renderPulldowns(state).match(/<select [^>]*>/g)
   assert.equal(selects.length, 1)
   for (const select of selects) assert.match(select, /class="cbd-color-choice"/)
   assert.doesNotMatch(colorByDigit.STYLE_CSS, /\.cbd-pulldown select/)
