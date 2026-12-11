@@ -496,6 +496,8 @@ so they never start. The recipe and its caveats are `docs/research/tooling/tampe
 - It runs when a change touches a `// ==UserScript==` header line other than `@version` or adds a script (`AGENTS.md` § End-to-end seam),
   and every night in the daily watch, after `watch:live`, so a new Tampermonkey shows up within a day. Chromium changes
   only when `package-lock.json`'s Playwright does. A red nightly run files one `bug` issue, and none while it is open.
+- A script that answers 404 on `raw.githubusercontent.com` is looked up with git on `origin/main`. The watch checks out only
+  `dev`, so its step fetches `origin/main` first (#1624).
 - In a Tampermonkey of its own, it follows Auto Color Cells' move (#1620): the last copy main served from `color-by-digit.user.js`,
   fetched at its commit, installs; two clicks on the dashboard's "Check for updates" take it to the handover and then to
   the checkout's `auto-color-cells.user.js`, in the same row, under the new `@name`. Each copy is served from `127.0.0.1` with its
