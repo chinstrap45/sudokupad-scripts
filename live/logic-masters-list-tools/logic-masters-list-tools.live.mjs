@@ -16,6 +16,7 @@ const GAP_LINE = 'const UNOBSERVE_GAP_MS = 2000'
 const TEST_GAP_MS = 60 // stands in for the script's 2 s, so a run takes a second; the script's own value is asserted below
 const SEARCH = `${PORTAL}Suche/erweitert.php?suchbewvergl=leer&suchazvergl=gr&suchaz=12`
 const OBSERVATION_OVERVIEW = `${PORTAL}Statistik/uebersicht.php?suchliste=beobachtung`
+const OBSERVATION_SEARCH = `${PORTAL}Suche/erweitert.php?suchliste=beobachtung`
 const SCRIPT = SOURCE.replace(GAP_LINE, `const UNOBSERVE_GAP_MS = ${TEST_GAP_MS}`)
 assert.ok(SOURCE.includes(GAP_LINE), `${GAP_LINE} is not in the script, so it is not shortened`)
 
@@ -48,6 +49,7 @@ async function session (profile, { overviews = {}, answers = {}, random = null, 
       return links ? html(overviewHtml(links)) : route.fulfill({ status: 404, body: '' })
     }
     if (url.pathname === `${PORTAL}Einstellungen/listen.php`) {
+      if (!url.searchParams.has('aktion')) return html(plainHtml) // the list page itself, which changes nothing
       hits.actions.push(url.search)
       hits.times.push(Date.now())
       if (actionDelay) await sleep(actionDelay)
@@ -81,6 +83,8 @@ async function session (profile, { overviews = {}, answers = {}, random = null, 
 
 const openMenu = async (page) => { await page.click('#lm-list-tools-button'); await page.waitForSelector('#lm-list-tools-menu button') }
 const entry = (page, text) => page.locator('#lm-list-tools-menu button', { hasText: text })
+const visit = (page, path) => page.goto(`https://${HOST}${path}`, { waitUntil: 'domcontentloaded' })
+const unobserveButton = (page) => page.locator('#lm-list-tools .lm-list-tools-unobserve')
 // The page's own handler, which keeps the event from any listener further up.
 const stopAtBody = (page, type) => page.evaluate((type) => document.body.addEventListener(type, (event) => event.stopPropagation()), type)
 const currentId = (page) => new URL(page.url()).searchParams.get('id')
@@ -94,9 +98,47 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   it('a corner button on a portal page opens a menu with the observation list from the start', async () => {
     const { page, errors } = await session(join(dir, 'menu'))
     await openMenu(page)
-    assert.deepEqual(await page.$$eval('#lm-list-tools-menu button', (buttons) => buttons.map((b) => b.textContent)), ['Observation list', 'Unobserve all solveds'])
+    assert.deepEqual(await page.$$eval('#lm-list-tools-menu button', (buttons) => buttons.map((b) => b.textContent)), ['Observation list'])
+    assert.equal(await unobserveButton(page).count(), 0)
     assert.deepEqual(errors, [])
   })
+
+  for (const path of [
+    OBSERVATION_SEARCH,
+    `${PORTAL}Suche/erweitert.php?sort=zufall&suchliste=beobachtung&suchverhalt=geloest`,
+    OBSERVATION_OVERVIEW,
+    `${PORTAL}Einstellungen/listen.php?list=beobachtung`,
+    `${PORTAL}Einstellungen/listen.php?start=20&list=beobachtung`
+  ]) {
+    it(`Unobserve all solveds is its own button beside Random, outside the menu, on ${path}`, async () => {
+      const { page, errors } = await session(join(dir, `observe-${path.replace(/\W/g, '-')}`), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] } })
+      await visit(page, path)
+      const button = unobserveButton(page)
+      assert.equal(await button.textContent(), 'Unobserve all solveds')
+      const beside = await button.boundingBox()
+      const random = await page.locator('#lm-list-tools-button').boundingBox()
+      assert.ok(beside.x + beside.width <= random.x && Math.abs(beside.y - random.y) < 2, `${JSON.stringify(beside)} is not beside ${JSON.stringify(random)}`)
+      await openMenu(page)
+      assert.deepEqual(await page.$$eval('#lm-list-tools-menu button', (buttons) => buttons.map((b) => b.textContent)), ['Observation list'])
+      assert.deepEqual(errors, [])
+    })
+  }
+
+  for (const path of [
+    SEARCH,
+    `${PORTAL}Suche/erweitert.php?suchliste=favorit`,
+    `${PORTAL}Statistik/uebersicht.php?suchliste=ignore`,
+    `${PORTAL}Einstellungen/listen.php?list=ignoriert`,
+    `${PORTAL}Raetsel/zeigen.php?id=ZZ&suchliste=beobachtung`
+  ]) {
+    it(`there is no Unobserve all solveds button on ${path}`, async () => {
+      const { page } = await session(join(dir, `absent-${path.replace(/\W/g, '-')}`), { overviews: { [`${PORTAL}Statistik/uebersicht.php?suchliste=ignore`]: [] } })
+      await visit(page, path)
+      await openMenu(page)
+      assert.equal(await unobserveButton(page).count(), 0)
+      assert.equal(await entry(page, 'Unobserve all solveds').count(), 0)
+    })
+  }
 
   for (const [how, close] of /** @type {[how: string, close: (page: import('playwright').Page) => unknown][]} */ ([
     ['a second click', (page) => page.click('#lm-list-tools-button')],
@@ -162,7 +204,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await page.click('#lm-list-tools-save')
     await page.goto(`https://${HOST}${PORTAL}`, { waitUntil: 'domcontentloaded' })
     await openMenu(page)
-    assert.equal(await page.locator('#lm-list-tools-menu button').count(), 2)
+    assert.equal(await page.locator('#lm-list-tools-menu button').count(), 1)
   })
 
   it('Next on a puzzle the script opened passes over what this tab was offered, until every one has been offered', async () => {
@@ -235,9 +277,9 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     const { page, hits } = await session(join(dir, 'unobserve'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['notsolved', 'N1'], ['bewmiss', 'U1'], ['mine', 'M1'], ['solved', 'S2']] } })
     let asked
     page.once('dialog', (dialog) => { asked = dialog.message(); return dialog.accept() })
-    await openMenu(page)
-    await entry(page, 'Unobserve all solveds').click()
-    await entry(page, 'Removed 3 solved puzzles').waitFor()
+    await visit(page, OBSERVATION_SEARCH)
+    await unobserveButton(page).click()
+    await unobserveButton(page).filter({ hasText: 'Removed 3 solved puzzles' }).waitFor()
     assert.equal(asked, 'Remove 3 solved puzzles from your observation list?')
     assert.deepEqual(hits.actions, ['S1', 'U1', 'S2'].map((id) => `?list=beobachtung&id=${id}&aktion=delete`))
     for (let i = 1; i < hits.times.length; i++) assert.ok(hits.times[i] - hits.times[i - 1] >= TEST_GAP_MS - 10, `request ${i} came ${hits.times[i] - hits.times[i - 1]} ms after the one before`)
@@ -246,8 +288,8 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   it('Unobserve all solveds that is declined requests nothing', async () => {
     const { page, hits } = await session(join(dir, 'decline'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] } })
     const asked = new Promise((resolve) => page.once('dialog', (dialog) => { dialog.dismiss(); resolve(dialog.message()) }))
-    await openMenu(page)
-    await entry(page, 'Unobserve all solveds').click()
+    await visit(page, OBSERVATION_SEARCH)
+    await unobserveButton(page).click()
     assert.equal(await asked, 'Remove 1 solved puzzle from your observation list?')
     await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.querySelector('.lm-list-tools-unobserve'))).disabled) // the run is over, and a request would have been answered before it
     assert.deepEqual(hits.actions, [])
@@ -259,17 +301,17 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
       answers: { '?list=beobachtung&id=S3&aktion=delete': 503 }
     })
     page.once('dialog', (dialog) => dialog.accept())
-    await openMenu(page)
-    await entry(page, 'Unobserve all solveds').click()
-    await entry(page, 'Removed 2 of 4, then stopped: HTTP 503').waitFor()
+    await visit(page, OBSERVATION_SEARCH)
+    await unobserveButton(page).click()
+    await unobserveButton(page).filter({ hasText: 'Removed 2 of 4, then stopped: HTTP 503' }).waitFor()
     assert.equal(hits.actions.length, 3)
   })
 
   it('with no solved puzzle on the list it asks nothing and removes nothing', async () => {
     const { page, hits } = await session(join(dir, 'no-solved'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
-    await openMenu(page)
-    await entry(page, 'Unobserve all solveds').click()
-    await entry(page, 'No solved puzzles to remove').waitFor()
+    await visit(page, OBSERVATION_SEARCH)
+    await unobserveButton(page).click()
+    await unobserveButton(page).filter({ hasText: 'No solved puzzles to remove' }).waitFor()
     assert.deepEqual(hits.actions, [])
   })
 
@@ -298,19 +340,18 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await page.locator('#lm-list-tools-ignore', { hasText: 'Ignored, but the next pick failed: HTTP 404' }).waitFor()
   })
 
-  it('closing and opening the menu during Unobserve all solveds keeps its status and starts no second run', async () => {
+  it('a menu opened during Unobserve all solveds has its entries, and the run keeps its status and starts no second one', async () => {
     const { page, hits } = await session(join(dir, 'reopen'), {
       overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2'], ['solved', 'S3']] },
       actionDelay: 300
     })
     page.once('dialog', (dialog) => dialog.accept())
-    await openMenu(page)
-    await entry(page, 'Unobserve all solveds').click()
-    await page.click('#lm-list-tools-button')
-    assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
-    await page.click('#lm-list-tools-button')
-    assert.equal(await page.locator('.lm-list-tools-unobserve').isDisabled(), true, 'the run cannot be started again')
-    await entry(page, 'Removed 3 solved puzzles').waitFor()
+    await visit(page, OBSERVATION_SEARCH)
+    await unobserveButton(page).click()
+    await openMenu(page) // the first opening, with the run already going
+    assert.equal(await entry(page, 'Observation list').count(), 1)
+    assert.equal(await unobserveButton(page).isDisabled(), true, 'the run cannot be started again')
+    await unobserveButton(page).filter({ hasText: 'Removed 3 solved puzzles' }).waitFor()
     assert.equal(hits.actions.length, 3)
   })
 

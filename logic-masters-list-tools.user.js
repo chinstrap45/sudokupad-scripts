@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.0.3
-// @description  A random unsolved puzzle from any saved Logic Masters search, and one click to take every solved puzzle off your observation list
+// @version      1.0.4
+// @description  A random unsolved puzzle from any saved Logic Masters search, and, on your observation list, a button that takes every solved puzzle off it
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
 // @grant        none
@@ -29,18 +29,26 @@
   const SEARCH_PAGE = 'Suche/erweitert.php'
   const OVERVIEW_PAGE = 'Statistik/uebersicht.php'
   const PUZZLE_PAGE = 'Raetsel/zeigen.php'
+  const LIST_PAGE = 'Einstellungen/listen.php'
   const UNOBSERVE_LABEL = 'Unobserve all solveds'
   const NOTHING_UNSOLVED = 'Nothing unsolved here'
 
   // ---- what the site's pages and links look like ----
   /** @param {string} id */
   const puzzleUrl = (id) => `${PORTAL}${PUZZLE_PAGE}?id=${encodeURIComponent(id)}`
-  const listActionUrl = (list, id, action) => `${PORTAL}Einstellungen/listen.php?list=${list}&id=${encodeURIComponent(id)}&aktion=${action}`
+  const listActionUrl = (list, id, action) => `${PORTAL}${LIST_PAGE}?list=${list}&id=${encodeURIComponent(id)}&aktion=${action}`
   /** @param {string} id */
   const ignoreUrl = (id) => listActionUrl('ignoriert', id, 'add')
   /** @param {string} id */
   const stopObservingUrl = (id) => listActionUrl('beobachtung', id, 'delete')
   const puzzles = (count) => `${count} solved puzzle${count === 1 ? '' : 's'}`
+
+  // The observation list is shown by the search filtered to it, that search's overview and the list's own page.
+  function isObservationPage ({ pathname, search }) {
+    const params = new URLSearchParams(search)
+    const shows = (page, name) => pathname === PORTAL + page && params.get(name) === 'beobachtung'
+    return shows(SEARCH_PAGE, 'suchliste') || shows(OVERVIEW_PAGE, 'suchliste') || shows(LIST_PAGE, 'list')
+  }
 
   // A search's overview lists every result in one request: the search's own address with the page swapped.
   /** @param {string} searchUrl */
@@ -216,10 +224,18 @@
       if (random) entry.addEventListener('click', () => withStatus(entry, label, () => goToRandom(random.url, null, null)))
       menu.append(entry)
     }
+  }
+
+  // The Random button, with "Unobserve all solveds" beside it on the observation list.
+  function cornerRow (random) {
+    if (!isObservationPage(location)) return random
     const unobserve = makeButton(UNOBSERVE_LABEL)
     unobserve.className = 'lm-list-tools-unobserve'
     unobserve.addEventListener('click', () => withStatus(unobserve, UNOBSERVE_LABEL, unobserveSolved))
-    menu.append(unobserve)
+    const row = document.createElement('div')
+    row.style.cssText = 'display: flex; gap: 6px;'
+    row.append(unobserve, random)
+    return row
   }
 
   function addCornerMenu () {
@@ -237,7 +253,7 @@
     show(false)
     const button = makeButton('Random', 'lm-list-tools-button')
     button.addEventListener('click', () => {
-      if (menu.hidden && running === 0) fillMenu(menu)
+      if (menu.hidden && (running === 0 || !menu.firstChild)) fillMenu(menu) // an empty menu has no status to lose
       show(menu.hidden)
     })
     // Both on the way down, so a page handler that stops the event does not keep the menu open.
@@ -246,7 +262,7 @@
       // The corner is as wide as the open menu, so the empty strip beside its button is the corner itself.
       if (event.target === corner || !corner.contains(/** @type {Node} */ (event.target))) show(false)
     }, true)
-    corner.append(menu, button)
+    corner.append(menu, cornerRow(button))
     document.body.append(corner)
     return corner
   }
