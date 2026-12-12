@@ -34,6 +34,7 @@
   const LIST_PAGE = 'Einstellungen/listen.php'
   const UNOBSERVE_LABEL = 'Unobserve all solveds'
   const NOTHING_UNSOLVED = 'Nothing unsolved here'
+  const ADD_LABEL = '+ Add this search'
 
   // ---- what the site's pages and links look like ----
   /** @param {string} id */
@@ -145,7 +146,7 @@
     const text = String(address).trim()
     if (!text) throw new Error('An empty link is not an extended search address')
     const url = new URL(text, ORIGIN)
-    overviewUrl(url.href) // throws for anything but an extended search
+    overviewUrl(url.href)
     const saved = savedAs(storage, url.pathname + url.search)
     if (saved) throw new Error(`Already saved as "${saved.name}"`)
     const lists = allLists(storage)
@@ -176,7 +177,6 @@
     saveLists(storage, lists)
   }
 
-  // The list the main button opens.
   /** @param {Pick<Storage, 'getItem'>} storage */
   function defaultList (storage) {
     const lists = allLists(storage)
@@ -257,6 +257,7 @@
 
   // ---- the page's own controls ----
   // The look of the site's own buttons and boxes (/css/base.css), on the script's own classes only, so nothing of the site's is restyled.
+  // The lm-lt-* classes carry that look and lm-list-tools-* names say which control an element is; layout is set on the element itself.
   const CSS = `
     .lm-lt-button { box-sizing: border-box; margin: 0; font: bold 12px sans-serif; line-height: 16px; color: #000; background: #fff; border: 1px solid #000; border-radius: 5px; padding: 5px 10px; cursor: pointer; text-align: center; }
     .lm-lt-button.lm-lt-current { background: #ccf; }
@@ -306,7 +307,6 @@
     }
   }
 
-  // The page's permanent link to an extended search, when it is a search page.
   const permanentLink = () => /** @type {HTMLAnchorElement | null} */ (document.querySelector('.rp_permalink a[href*="erweitert.php"]'))
 
   function searchOnPage () {
@@ -322,7 +322,7 @@
     running--
   }
 
-  const mainLabel = () => `Random: ${readLists().current.name}`
+  const mainLabel = (list = readLists().current) => `Random: ${list.name}`
 
   function relabelMain () {
     const main = /** @type {HTMLButtonElement | null} */ (document.querySelector('#lm-list-tools-button'))
@@ -340,12 +340,12 @@
       return slot
     }
     const url = searchOnPage()
-    if (url === null) return disabled('+ Add this search', 'Open a search to add it.')
+    if (url === null) return disabled(ADD_LABEL, 'Open a search to add it.')
     const { unreadable } = readLists()
-    if (unreadable) return disabled('+ Add this search')
+    if (unreadable) return disabled(ADD_LABEL)
     const saved = savedAs(localStorage, url)
     if (saved) return disabled(`Saved as "${saved.name}"`)
-    const add = makeButton('+ Add this search')
+    const add = makeButton(ADD_LABEL)
     add.addEventListener('click', () => {
       // The search page states none of its criteria (docs/research/logic-masters-observation-list), so there is no name to suggest.
       const name = element('input', { type: 'text', className: 'lm-lt-input', placeholder: 'Name' })
@@ -383,7 +383,10 @@
       entry.addEventListener('click', () => {
         try {
           setDefault(localStorage, list.url)
-        } catch {} // storage full: the random still opens, and the default stays as it was
+        } catch (error) {
+          entry.textContent = `${list.name}: not made the default: ${error.message}`
+          return
+        }
         relabelMain()
         for (const other of menu.querySelectorAll('.lm-list-tools-random')) {
           other.classList.toggle('lm-lt-current', other === entry)
@@ -521,7 +524,7 @@
     // A status stays on the button until the menu is next opened.
     main.addEventListener('click', () => {
       const { current } = readLists()
-      runRandom(main, `Random: ${current.name}`, current.url)
+      runRandom(main, mainLabel(current), current.url)
     })
     const caret = makeButton('▾', 'lm-list-tools-menu-button')
     caret.setAttribute('aria-label', 'Lists')
@@ -538,7 +541,8 @@
     }
     show(false)
     caret.addEventListener('click', () => {
-      if (menu.hidden && running === 0) {
+      // A pick still loading keeps a filled menu as it is; a menu never filled is filled all the same.
+      if (menu.hidden && (running === 0 || !menu.childElementCount)) {
         fillMenu(menu)
         relabelMain() // the lists may have changed in another tab
       }

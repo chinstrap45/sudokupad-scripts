@@ -106,6 +106,8 @@ test('a search is the same search whatever its sort order, page, language or par
   const storage = withTwo()
   assert.equal(savedAs(storage, '/Raetselportal/Suche/erweitert.php?suchaz=5&lang=en&start=20').name, 'Hard ones')
   assert.equal(savedAs(storage, '/Raetselportal/Suche/erweitert.php?sort=zufall&suchliste=beobachtung').name, 'Observation list')
+  addList(storage, 'Two filters', '/Raetselportal/Suche/erweitert.php?suchazvergl=gr&suchaz=12')
+  assert.equal(savedAs(storage, '/Raetselportal/Suche/erweitert.php?suchaz=12&suchazvergl=gr').name, 'Two filters')
   assert.equal(savedAs(storage, '/Raetselportal/Suche/erweitert.php?suchaz=6'), undefined)
 })
 
@@ -113,6 +115,7 @@ test('renaming changes the name only, the observation list\'s too, and refuses a
   const storage = withTwo()
   renameList(storage, { name: 'Easy', url: EASY }, ' Gentle ')
   renameList(storage, OBSERVATION_LIST, 'Watched')
+  renameList(storage, { name: 'Gentle', url: EASY }, 'Gentle ') // its own name is not one in use
   assert.deepEqual(names(storage), ['Watched', 'Hard ones', 'Gentle'])
   assert.equal(allLists(storage)[0].url, OBSERVATION_LIST.url)
   assert.throws(() => renameList(storage, { name: 'Gentle', url: EASY }, 'Watched'), /already named/)

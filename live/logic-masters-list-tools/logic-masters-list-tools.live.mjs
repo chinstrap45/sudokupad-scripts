@@ -33,7 +33,7 @@ const open = []
 // returns them or null for a 404, or to LOGIN for an answer that comes from the login page; `answers` maps a listen.php request's query to its status;
 // `actionDelay` holds each listen.php answer that long; `random` is what Math.random returns, so a pick is not left to chance.
 const LOGIN = 'login'
-async function session (profile, { overviews = {}, answers = {}, random = null, actionDelay = 0 } = {}) {
+async function session (profile, { overviews = {}, answers = {}, random = null, actionDelay = 0, overviewDelay = 0 } = {}) {
   const context = await launchPersistent(profile, { headless: true })
   open.push(context)
   const hits = { overviews: [], actions: [], aborted: [], times: [] }
@@ -44,6 +44,7 @@ async function session (profile, { overviews = {}, answers = {}, random = null, 
     if (url.pathname === `${PORTAL}Suche/erweitert.php`) return html(searchHtml())
     if (url.pathname === `${PORTAL}Statistik/uebersicht.php`) {
       hits.overviews.push(url.pathname + url.search)
+      if (overviewDelay) await sleep(overviewDelay)
       const entry = overviews[url.pathname + url.search]
       if (entry === LOGIN) return html(plainHtml)
       const links = typeof entry === 'function' ? entry(hits.overviews.length - 1) : entry
@@ -247,6 +248,31 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(hits.overviews, [SEARCH_OVERVIEW, SEARCH_OVERVIEW])
   })
 
+  it('a menu first opened while a pick is loading has its lists', async () => {
+    const { page } = await session(join(dir, 'open-mid-pick'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] }, overviewDelay: 2000 })
+    await main(page).click()
+    await openMenu(page)
+    assert.deepEqual(await menuLabels(page), ['Observation list'])
+  })
+
+  it('a list that cannot be made the default says so, opens nothing and is not marked', async () => {
+    const { page, hits } = await session(join(dir, 'default-fails'))
+    await visit(page, SEARCH)
+    await saveSearch(page, 'Played')
+    await page.evaluate(() => {
+      const real = window.Storage.prototype.setItem
+      window.Storage.prototype.setItem = function (key, value) {
+        if (key === 'lm-list-tools:default') throw new Error('storage full')
+        real.call(this, key, value)
+      }
+    })
+    await entry(page, 'Played').click()
+    await entry(page, 'Played: not made the default: storage full').waitFor()
+    assert.equal(await page.locator('#lm-list-tools-menu [aria-current]').textContent(), 'Observation list')
+    assert.equal(await main(page).textContent(), 'Random: Observation list')
+    assert.deepEqual(hits.overviews, [])
+  })
+
   it('"Random from this search" beside the permanent link opens a random from the search and saves nothing', async () => {
     const { page, hits } = await session(join(dir, 'from-search'), { overviews: { [SEARCH_OVERVIEW]: [['solved', 'S1'], ['notsolved', 'Q7']] } })
     await visit(page, SEARCH)
@@ -318,6 +344,13 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
       const { page } = await session(join(dir, `manage-close-${how}`))
       await openManage(page)
       await rows(page).nth(0).locator('input').fill('Watched')
+      // Stands in for a browser that sends no change when a focused box is removed, which Chromium does.
+      await page.$eval('#lm-list-tools-dialog', (dialog) => {
+        dialog.remove = () => {
+          window.addEventListener('change', (event) => event.stopImmediatePropagation(), true)
+          window.Element.prototype.remove.call(dialog)
+        }
+      })
       await close(page)
       assert.equal(await page.locator('#lm-list-tools-dialog').count(), 0)
       assert.equal(await main(page).textContent(), 'Random: Watched')
