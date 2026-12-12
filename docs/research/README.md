@@ -15,6 +15,9 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
   dialog, and why it must stand before the `hidden` group. Read from framework.js and run live.
 - `docs/research/digit-outline-halo/README.md` — Digit outlines as one SVG filter halo per text layer (2026-12-12, #1630). A wide stroke eats center
   marks from inside their own element. Verdict: keep the stroke and halo only the center marks.
+- `docs/research/center-marks-on-colored-cells/README.md` — Reading center marks on colored cells (2026-12-12, #1635). Color is the
+  cause, not the outline or crowding: the mid-blue marks are under 4.5:1 on 26 of 27 cell colors. Verdict: a UI Tweaks option for
+  black center marks with a 2px outline.
 - `docs/research/sudokupad-digit-size.md` — The font size of givens, entered digits and marks on the board (2026-12-11): one CSS rule each, and what Large digits changes.
 - `docs/research/sudokupad-text-stroke.md` — The white stroke SudokuPad gives text in the board SVG (2026-11-28): `#svgrenderer text`'s `stroke`, `stroke-width` and `paint-order`, and its Outlines on digits setting that gives the width.
 - `docs/research/sudokupad-color-tool.md` — SudokuPad's color tool, for a script that colors cells (2026-11-02). What a cell
