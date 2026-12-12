@@ -110,15 +110,20 @@ describe('a drag from a line or mark takes its pen', { concurrency: false }, () 
     assert.equal(hint, 'penhint pencolor-3')
   })
 
-  // Each mark is put down by a click with pen 3: a cell circle in a cell's middle, an edge mark on the right edge of the same cell.
-  /** @type {[string, [number, number]][]} */
-  const marks = [['a cell mark', [2.5, 2.5]], ['an edge mark', [2.5, 3.0]]]
-  for (const [name, at] of marks) {
+  // Each mark is put down by clicks with pen 3: a cell's circle, cross and dot are one, two and three clicks in its middle.
+  /** @type {[string, [number, number], number][]} */
+  const marks = [['a cell circle', [2.5, 2.5], 1], ['a cell cross', [2.5, 2.5], 2], ['a cell dot', [2.5, 2.5], 3], ['an edge mark', [2.5, 3.0], 1], ['a corner mark', [3.0, 3.0], 1]]
+  for (const [name, at, clicks] of marks) {
     it(`a drag from ${name} draws in its pen`, async () => {
       await setBox(true)
       await selectPenOnPage(p, 1, 3)
-      await clickAt(p, at)
-      const mark = await settle(async () => (await penEntries(p)).length, 1) && await penEntries(p)
+      for (let i = 0; i < clicks; i++) {
+        const held = JSON.stringify(await penEntries(p))
+        await clickAt(p, at)
+        assert.equal(await settle(async () => JSON.stringify(await penEntries(p)) !== held, true), true)
+        await apart()
+      }
+      const mark = await penEntries(p)
       await selectPenOnPage(p, 1, 1)
       await apart()
       await drag(p, [at, [at[0] + 2, at[1]]])

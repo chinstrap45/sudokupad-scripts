@@ -1576,10 +1576,9 @@
    * @param {string} key
    * @param {() => void} [effect]
    * @param {DialogRow} [dialog]
-   * @param {boolean} [fallback]
    */
-  function flag (key, effect, dialog, fallback = true) {
-    return { key, fallback, read: savedBoolean, effect, dialog }
+  function flag (key, effect, dialog) {
+    return { key, fallback: true, read: savedBoolean, effect, dialog }
   }
 
   /**
@@ -1604,7 +1603,7 @@
     outline: flag('PenColor_outline', adoptOutline, { label: 'White outlines', section: 'Other' }),
     // The saved key predates the right click: it keeps its name so old saves read the same.
     eraseClicks: flag('PenColor_middleerase', doNothing, { label: 'Right click erase', section: 'Other' }),
-    dragColor: flag('PenColor_dragcolor', doNothing, { label: 'Drag from a line uses its color', section: 'Other' }, false),
+    dragColor: { ...flag('PenColor_dragcolor', doNothing, { label: 'Drag from a line uses its color', section: 'Other' }), fallback: false },
     lineStyles: flags('PenColor_linestyles', ['dashed', 'arrows'], adoptLineStyles,
       { section: 'Line styles', labels: { dashed: 'Dashed lines', arrows: 'Directional arrow lines' } }),
     show: flags('PenColor_sliders', ['thickness', 'opacity'], adoptShow, { title: 'Show this slider in the pen panel' }),
@@ -3697,6 +3696,11 @@
     return { segments: lineSegmentsOf(Framework.app.puzzle.cells), lines: new Set(), marks: new Map(), at: firstPoint }
   }
 
+  // The line a press at `point` hits.
+  function lineAtPoint (segments, point, cellPx) {
+    return segmentNear([point.r, point.c], segments, hitRadiusAt(LINE_HIT_RADIUS, LINE_HIT_RADIUS_MAX, cellPx))
+  }
+
   /** @typedef {{ segments: Segment[], lines: Set<Segment>, marks: Map<any, Set<string>>, at: Rc }} Erase What a right drag has crossed so far. */
   /**
    * @param {(point: Rc) => HeldMarks | null} marksAt
@@ -3705,7 +3709,7 @@
    * @param {number} cellPx
    */
   function crossPoint (marksAt, erase, point, cellPx) {
-    const hit = segmentNear([point.r, point.c], erase.segments, hitRadiusAt(LINE_HIT_RADIUS, LINE_HIT_RADIUS_MAX, cellPx))
+    const hit = lineAtPoint(erase.segments, point, cellPx)
     if (hit !== null) {
       connectedLine(erase.segments, hit).forEach((segment) => erase.lines.add(segment))
       return
@@ -3800,9 +3804,9 @@
     }, resetErase), true)
   }
 
-  // The color character of the line or mark at `point`, a line first as the right click erase takes it, or null.
-  function colorAtPoint (tool, stockClick, point) {
-    const line = segmentNear([point.r, point.c], lineSegmentsOf(Framework.app.puzzle.cells), hitRadiusAt(LINE_HIT_RADIUS, LINE_HIT_RADIUS_MAX, cellPixels()))
+  // The pen of the line or mark at `point`, a line first as the right click erase takes it, or null.
+  function penAtPoint (tool, stockClick, point) {
+    const line = lineAtPoint(lineSegmentsOf(Framework.app.puzzle.cells), point, cellPixels())
     if (line !== null) return lineIdentityOf(line.color) || null
     const mark = heldMarksAt(tool, stockClick, point)
     if (mark === null) return null
@@ -3815,16 +3819,18 @@
   // after the other wraps, so the arrow lines read the lent pen too.
   function installDragColor (app, tool, sudokupadClick) {
     let lent = null
-    function borrow (stock, args, dragging) {
-      return lent === null || !dragging ? stock(...args) : withOwnProperty(tool, 'selectedColor', lent, () => stock(...args))
-    }
-    steps.dragColor.wrap(tool, 'drawLineHint', (stock, ...args) => borrow(stock, args, true))
-    // A click's send has no path.
-    steps.dragColor.wrap(tool, 'actSend', (stock, ...args) => borrow(stock, args, Array.isArray(tool.currentPath)))
+    const borrow = (stock, ...args) => lent === null ? stock(...args) : withOwnProperty(tool, 'selectedColor', lent, () => stock(...args))
+    steps.dragColor.wrap(tool, 'drawLineHint', borrow)
+    steps.dragColor.wrap(tool, 'actSend', borrow)
+    // A press that ends in a click drew nothing, so the click is the selected pen's.
+    steps.dragColor.wrap(tool, 'clickCell', (stock, ...args) => {
+      lent = null
+      return stock(...args)
+    })
     window.addEventListener('pointerdown', steps.dragColor.bind((event) => {
       lent = null
       if (!inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return
-      lent = colorAtPoint(tool, sudokupadClick, pointerRc(event))
+      lent = penAtPoint(tool, sudokupadClick, pointerRc(event))
     }, () => { lent = null }), true)
   }
 
