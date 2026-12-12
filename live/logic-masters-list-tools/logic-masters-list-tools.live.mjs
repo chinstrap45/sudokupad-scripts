@@ -85,6 +85,7 @@ const openMenu = async (page) => { await page.click('#lm-list-tools-button'); aw
 const entry = (page, text) => page.locator('#lm-list-tools-menu button', { hasText: text })
 const visit = (page, path) => page.goto(`https://${HOST}${path}`, { waitUntil: 'domcontentloaded' })
 const unobserveButton = (page) => page.locator('#lm-list-tools .lm-list-tools-unobserve')
+const menuLabels = (page) => page.$$eval('#lm-list-tools-menu button', (buttons) => buttons.map((b) => b.textContent))
 // The page's own handler, which keeps the event from any listener further up.
 const stopAtBody = (page, type) => page.evaluate((type) => document.body.addEventListener(type, (event) => event.stopPropagation()), type)
 const currentId = (page) => new URL(page.url()).searchParams.get('id')
@@ -98,7 +99,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   it('a corner button on a portal page opens a menu with the observation list from the start', async () => {
     const { page, errors } = await session(join(dir, 'menu'))
     await openMenu(page)
-    assert.deepEqual(await page.$$eval('#lm-list-tools-menu button', (buttons) => buttons.map((b) => b.textContent)), ['Observation list'])
+    assert.deepEqual(await menuLabels(page), ['Observation list'])
     assert.equal(await unobserveButton(page).count(), 0)
     assert.deepEqual(errors, [])
   })
@@ -119,7 +120,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
       const random = await page.locator('#lm-list-tools-button').boundingBox()
       assert.ok(beside.x + beside.width <= random.x && Math.abs(beside.y - random.y) < 2, `${JSON.stringify(beside)} is not beside ${JSON.stringify(random)}`)
       await openMenu(page)
-      assert.deepEqual(await page.$$eval('#lm-list-tools-menu button', (buttons) => buttons.map((b) => b.textContent)), ['Observation list'])
+      assert.deepEqual(await menuLabels(page), ['Observation list'])
       assert.deepEqual(errors, [])
     })
   }
@@ -353,6 +354,29 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.equal(await unobserveButton(page).isDisabled(), true, 'the run cannot be started again')
     await unobserveButton(page).filter({ hasText: 'Removed 3 solved puzzles' }).waitFor()
     assert.equal(hits.actions.length, 3)
+  })
+
+  it('a click on Unobserve all solveds closes the open menu', async () => {
+    const { page } = await session(join(dir, 'close-on-unobserve'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
+    await visit(page, OBSERVATION_SEARCH)
+    await openMenu(page)
+    await unobserveButton(page).click()
+    assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
+  })
+
+  it('a random saved during Unobserve all solveds is in the menu at its next opening', async () => {
+    const { page } = await session(join(dir, 'save-during-run'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2']] }, actionDelay: 1500 })
+    await visit(page, OBSERVATION_SEARCH)
+    await openMenu(page)
+    await page.click('#lm-list-tools-button')
+    page.once('dialog', (dialog) => dialog.accept())
+    await unobserveButton(page).click()
+    await unobserveButton(page).filter({ hasText: 'Removing' }).waitFor()
+    page.once('dialog', (dialog) => dialog.accept('Saved mid-run'))
+    await page.click('#lm-list-tools-save')
+    await openMenu(page)
+    assert.deepEqual(await menuLabels(page), ['Observation list', 'Saved mid-run'])
+    assert.equal(await unobserveButton(page).isDisabled(), true, 'the run is still going')
   })
 
   it('a Save link that cannot read the saved randoms says so', async () => {

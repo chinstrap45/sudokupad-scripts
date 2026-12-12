@@ -25,7 +25,8 @@
   const OFFERED_KEY = 'lm-list-tools:offered:'
   const UNOBSERVE_GAP_MS = 2000 // from one "Stop observing" request to the next: the site answers 503 to a burst
   const REQUEST_TIMEOUT_MS = 20 * 1000 // a request that never answers would leave its button waiting for good
-  const OBSERVATION_LIST = { name: 'Observation list', url: PORTAL + 'Suche/erweitert.php?suchliste=beobachtung' }
+  const OBSERVATION_KEY = 'beobachtung' // the site's name for the observation list, in its addresses
+  const OBSERVATION_LIST = { name: 'Observation list', url: `${PORTAL}Suche/erweitert.php?suchliste=${OBSERVATION_KEY}` }
   const SEARCH_PAGE = 'Suche/erweitert.php'
   const OVERVIEW_PAGE = 'Statistik/uebersicht.php'
   const PUZZLE_PAGE = 'Raetsel/zeigen.php'
@@ -40,13 +41,13 @@
   /** @param {string} id */
   const ignoreUrl = (id) => listActionUrl('ignoriert', id, 'add')
   /** @param {string} id */
-  const stopObservingUrl = (id) => listActionUrl('beobachtung', id, 'delete')
+  const stopObservingUrl = (id) => listActionUrl(OBSERVATION_KEY, id, 'delete')
   const puzzles = (count) => `${count} solved puzzle${count === 1 ? '' : 's'}`
 
   // The observation list is shown by the search filtered to it, that search's overview and the list's own page.
   function isObservationPage ({ pathname, search }) {
     const params = new URLSearchParams(search)
-    const shows = (page, name) => pathname === PORTAL + page && params.get(name) === 'beobachtung'
+    const shows = (page, name) => pathname === PORTAL + page && params.get(name) === OBSERVATION_KEY
     return shows(SEARCH_PAGE, 'suchliste') || shows(OVERVIEW_PAGE, 'suchliste') || shows(LIST_PAGE, 'list')
   }
 
@@ -188,10 +189,9 @@
     return button
   }
 
-  let running = 0 // actions in progress: the menu is not rebuilt under them, which would lose their status and let a second run start beside the first
+  let running = 0 // menu entries at work: the menu is not rebuilt under them, which would lose their status and let a second run start beside the first
 
   async function withStatus (button, label, work) {
-    running++
     button.disabled = true
     let shown
     try {
@@ -201,7 +201,6 @@
     }
     button.textContent = shown === undefined ? label : shown
     button.disabled = false
-    running--
   }
 
   /** @returns {{ label: string, random?: { name: string, url: string }, disabled?: boolean }[]} */
@@ -221,13 +220,18 @@
       const entry = makeButton(label)
       entry.className = 'lm-list-tools-random'
       entry.disabled = Boolean(disabled)
-      if (random) entry.addEventListener('click', () => withStatus(entry, label, () => goToRandom(random.url, null, null)))
+      if (random) {
+        entry.addEventListener('click', async () => {
+          running++
+          await withStatus(entry, label, () => goToRandom(random.url, null, null))
+          running--
+        })
+      }
       menu.append(entry)
     }
   }
 
-  // The Random button, with "Unobserve all solveds" beside it on the observation list.
-  function cornerRow (random) {
+  function withUnobserveBeside (random) {
     if (!isObservationPage(location)) return random
     const unobserve = makeButton(UNOBSERVE_LABEL)
     unobserve.className = 'lm-list-tools-unobserve'
@@ -253,16 +257,15 @@
     show(false)
     const button = makeButton('Random', 'lm-list-tools-button')
     button.addEventListener('click', () => {
-      if (menu.hidden && (running === 0 || !menu.firstChild)) fillMenu(menu) // an empty menu has no status to lose
+      if (menu.hidden && running === 0) fillMenu(menu)
       show(menu.hidden)
     })
     // Both on the way down, so a page handler that stops the event does not keep the menu open.
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) }, true)
     document.addEventListener('click', (event) => {
-      // The corner is as wide as the open menu, so the empty strip beside its button is the corner itself.
-      if (event.target === corner || !corner.contains(/** @type {Node} */ (event.target))) show(false)
+      if (event.target !== button && !menu.contains(/** @type {Node} */ (event.target))) show(false)
     }, true)
-    corner.append(menu, cornerRow(button))
+    corner.append(menu, withUnobserveBeside(button))
     document.body.append(corner)
     return corner
   }
