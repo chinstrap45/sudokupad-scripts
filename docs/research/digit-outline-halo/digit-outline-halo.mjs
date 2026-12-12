@@ -107,7 +107,7 @@ async function sheet (browser, path, columns, rows) {
   const p = await context.newPage()
   await p.setContent(`<body style="margin:0;font:13px sans-serif;background:#888"><table style="border-spacing:6px">
     <tr><th></th>${columns.map((c) => `<th>${c}</th>`).join('')}</tr>
-    ${rows.map(([label, shots, shown = 1]) => `<tr><th style="text-align:left">${label}</th>${shots.map((s) => `<td><img style="display:block;zoom:${shown}" src="data:image/png;base64,${s}"></td>`).join('')}</tr>`).join('')}
+    ${rows.map(([label, shots]) => `<tr><th style="text-align:left">${label}</th>${shots.map((s) => `<td><img style="display:block" src="data:image/png;base64,${s}"></td>`).join('')}</tr>`).join('')}
   </table></body>`)
   await p.locator('table').screenshot({ path: `${HERE}${path}` })
   await context.close()
