@@ -35,6 +35,9 @@ const MARKS = '#svgrenderer #cell-candidates'
 const halo = `${MARKS} { filter: url(#halo); }`
 const BLACK = `${MARKS} text, ${MARKS} tspan { fill: #000 !important; }`
 const BOLD = `${MARKS} text { font-weight: 700 !important; }`
+// The README's recommended rules, word for word, so what it recommends is what is measured.
+const RECOMMENDED = `#svgrenderer #cell-candidates tspan:not(.conflict) { fill: #000; }
+#svgrenderer #cell-candidates text { stroke: var(--puzzle-outlines); stroke-width: 2px; }`
 const stroke = (width) => `${MARKS} text { stroke: var(--puzzle-outlines) !important; stroke-width: ${width}px !important; }`
 const NO_STROKE = `${MARKS} text { stroke: none !important; }`
 // `halo` is the width of the CSS stroke whose reach the halo matches, in board units (digit-outline-halo.mjs).
@@ -45,11 +48,12 @@ const VARIANTS = [
   { name: 'halo 6px', css: NO_STROKE + halo, halo: 6 },
   { name: 'bold', css: NO_STROKE + BOLD },
   { name: 'black', css: NO_STROKE + BLACK },
-  { name: 'black, stroke 2px', css: stroke(2) + BLACK },
+  { name: 'black, stroke 2px', css: RECOMMENDED },
   { name: 'black, halo 4px', css: NO_STROKE + BLACK + halo, halo: 4 }
 ]
 
-// The blur halo of docs/research/digit-outline-halo/digit-outline-halo.mjs, on the center marks' group.
+// Puts one variant's rules on the page in place of the last one's, with the blur halo filter of
+// docs/research/digit-outline-halo/digit-outline-halo.mjs when the variant has a `halo`.
 async function apply (p, { css, halo: width = 0 }) {
   await p.evaluate(({ css, width }) => {
     document.getElementById('cm-style')?.remove()
@@ -98,7 +102,7 @@ async function board (browser, rows, scale) {
 
 // The screen rectangle of the four marked cells of row `r`.
 const rowRect = (p, r, rows = 1) => p.evaluate(([r, rows]) => {
-  const at = (row, col) => Framework.app.puzzle.cells.find((x) => x.row === row && x.col === col).elem.getBoundingClientRect()
+  const at = (row, col) => Framework.app.grid.getCell(row, col).elem.getBoundingClientRect()
   const a = at(r, 0)
   const b = at(r + rows - 1, 3)
   return { x: a.left, y: a.top, width: b.right - a.left, height: b.bottom - a.top }
@@ -177,7 +181,7 @@ const contrasts = (p, images, cells, scale) => p.evaluate(async ({ images, cells
         }
       }
     }
-    if (core.length < 100) throw new Error(`only ${core.length} digit pixels in a cell`)
+    if (core.length < 100 || !around.size) throw new Error(`only ${core.length} digit pixels and ${around.size} pixels around them in a cell`)
     const ink = [0, 1, 2].map((c) => median(core.map((i) => rgb(i)[c])))
     const inkLum = lum(...ink) + 0.05
     const ratios = [...around].map((i) => {
@@ -241,9 +245,29 @@ async function measureSize (browser) {
   return result
 }
 
+// Under the recommended rules, the fill of a center mark that conflicts with a given in its row and of one that does not.
+async function measureConflict (browser) {
+  const { context, p } = await openPage(browser)
+  await startPuzzle(p)
+  const id = await puzzleIdFor(p, puzzleData({ id: 'cm-conflict', givens: [[0, 8, 5]] }))
+  await p.goto(`https://sudokupad.app/${id}`, { waitUntil: 'load' })
+  await startPuzzle(p)
+  await p.evaluate(() => {
+    const a = Framework.app
+    a.select(a.grid.getCell(0, 0))
+    for (const arg of ['4', '5']) a.act({ type: 'candidates', arg })
+    a.deselect()
+  })
+  await apply(p, { css: RECOMMENDED })
+  const fills = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#cell-candidates tspan')]
+    .map((t) => [`${t.dataset.val}${t.classList.contains('conflict') ? ' conflicting' : ''}`, window.getComputedStyle(t).fill])))
+  await closeRouted(context)
+  return fills
+}
+
 const STEPS = {
   pictures,
-  measure: async (browser) => console.log(JSON.stringify({ size: await measureSize(browser), contrast: await measureContrast(browser) }))
+  measure: async (browser) => console.log(JSON.stringify({ size: await measureSize(browser), conflict: await measureConflict(browser), contrast: await measureContrast(browser) }))
 }
 const wanted = process.argv.slice(2)
 if (wanted.some((name) => !STEPS[name])) throw new Error(`the steps are ${Object.keys(STEPS).join(', ')}`)

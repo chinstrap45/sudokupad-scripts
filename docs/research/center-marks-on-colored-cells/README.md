@@ -17,8 +17,8 @@ On the palette it measures 13.3:1 or better, in two CSS rules and no filter.
   - `halo 4px`, `halo 6px`: the blur halo of `digit-outline-halo.mjs`, at the reach of a 4px or 6px stroke.
   - `bold`: `font-weight: 700`, no outline.
   - `black`, `black, stroke 2px`, `black, halo 4px`: black digits. The ticket did not ask for these; they test the color.
-- **Backgrounds:** the 27 visible colors of `ToolColor_tool.DefaultPalette` (keys `0`, `a` and `k` are transparent), cells with two
-  or three of them, Auto Color Cells' colors, and puzzle underlays. The underlay colors are made up: they are not taken from real
+- **Backgrounds:** the 27 visible colors of `ToolColor_tool.DefaultPalette` (keys `0`, `a` and `k` are transparent), cells with
+  two or three of them, Auto Color Cells' colors, and puzzle underlays. The underlay colors are made up: they are not taken from real
   puzzles.
 - **Pictures:** the picture options' viewport and device scale. Each row is center marks of 6, 7, 8 and 9 digits.
 - **Contrast:** the WCAG ratio of the digits' ink (median of their solid pixels) to the pixels within one screen pixel of a digit
@@ -44,8 +44,9 @@ the cell (71 px wide here).
 
 - **Outline (stroke or halo):** puts white at 0.7 between the digit and the cell, so the ratio rises to at least 3.1:1 on the
   palette. It cannot pass the 4.95:1 the blue has on white, and 22 or 23 of the 27 colors stay under 4.5:1. Halo 4px and 6px
-  measure the same within one pixel of the digit and barely above the 2px stroke. On a black underlay an outline lowers the ratio
-  (4.25 to 2.36).
+  and the 2px stroke all fill that pixel, so on a cell of one color they measure the same: the ratio cannot show what a wider
+  halo adds. On cells with more than one color they differ by up to 0.16, in both directions. On a black underlay an outline
+  lowers the ratio (4.25 to 2.36).
 - **Bold:** no change to the ratio. Digits are heavier, and an 8-digit mark fills the cell from line to line.
 - **Black alone:** 4.5:1 or better on 26 of 27 palette colors (key `3` is 3.66). On a black underlay the mark disappears.
 - **Black with an outline:** 13.3:1 or better on the palette with the 2px stroke, 13.75:1 with the 4px halo; on black, 9.4:1 and
@@ -134,11 +135,13 @@ A UI Tweaks option, off by default, **Dark center marks**: black digits and Sudo
 #svgrenderer #cell-candidates text { stroke: var(--puzzle-outlines); stroke-width: 2px; }
 ```
 
-The rules above are the shape of it, not the tested text: the prototype set the fill on every mark with `!important`.
+These are the rules the `black, stroke 2px` column measures, word for word, with no `!important`.
 
 - **A conflicting mark must stay red**, hence `:not(.conflict)` (`docs/research/sudokupad-color-tool.md` § Conflicting marks keep
-  the digit color). Not tried here.
-- **Stroke, not halo:** they measure the same here, and the stroke needs no filter. At 2px it takes 0.1% of the ink of a 9-digit
+  the digit color). Run here with a given 5 in the row: the mark 4 computes to black and the conflicting 5 stays
+  `rgb(179, 58, 58)`.
+- **Stroke, not halo:** the stroke needs no filter, and with black digits it measures within 0.5 of the halo on the palette. The
+  halo reaches further, which this ratio does not measure. At 2px the stroke takes 0.1% of the ink of a 9-digit
   mark (`digit-outline-halo/README.md` § 1).
 - **Color by Digit** colors center marks too. Which of the two wins is for the spec.
 - **Not bold,** and no bigger font: an 8- or 9-digit mark has no room to grow.
