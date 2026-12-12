@@ -29,16 +29,17 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `auto-color-cells.user.js` | `app.puzzle` | `stateStack` | writes | Empties the saved states, so the colored opening board is the first state, and clears a held opening when another puzzle loads. |
 | `auto-color-cells.user.js` | `app.puzzle` | `undoStack` | writes | Empties the undo stack after the opening color pass, so Undo cannot step back past the colored board. |
 | `pen-tool-extras.user.js` | pen tool | `_actList` | writes | Empties the actions a probe click queued, so the probe sends nothing. |
-| `pen-tool-extras.user.js` | pen tool | `actSend` | replaces | Rewrites the queued actions of a dragged line to its arrow-line character, and for one click holds them back to see what a mark click queued. |
-| `pen-tool-extras.user.js` | pen tool | `clickCell` | replaces | Makes a corner click a mark and steps a mark on a right click, and drops the click of a press that was not over the grid. |
+| `pen-tool-extras.user.js` | pen tool | `actSend` | replaces | Rewrites the queued actions of a dragged line to its arrow-line character, sends a drag from a line or mark in its pen, and for one click holds them back to see what a mark click queued. |
+| `pen-tool-extras.user.js` | pen tool | `clickCell` | replaces | Makes a corner click a mark and steps a mark on a right click, drops the click of a press that was not over the grid, and keeps a click in the selected pen after a press on a line or mark. |
 | `pen-tool-extras.user.js` | pen tool | `currentPath` | replaces | Empties the tool's path for the length of one erase send, so the arrow lines' send does not split the erase along it. |
 | `pen-tool-extras.user.js` | pen tool | `getInputRc` | replaces | Answers the cell a press began on for the length of one `clickCell`, in place of SudokuPad's cached pointer position. |
-| `pen-tool-extras.user.js` | pen tool | `drawLineHint` | replaces | Moves the drag highlight to a layer of its own, so the pen layer's opacity and outline leave it alone. |
+| `pen-tool-extras.user.js` | pen tool | `drawLineHint` | replaces | Moves the drag highlight to a layer of its own, so the pen layer's opacity and outline leave it alone, and draws it in the pen of the line or mark the drag started on. |
 | `pen-tool-extras.user.js` | pen tool | `handleKeydown` | replaces | Takes a digit or Tab for a pen page before the pen tool's own digit handler sees it. |
 | `pen-tool-extras.user.js` | pen tool | `handleKeydown` | writes | Gives a pen tool that has none a handler that answers false, so the wrap has a method to replace. |
 | `pen-tool-extras.user.js` | pen tool | `handleToolEnter` | replaces | Reads the saved pen before SudokuPad's own enter replaces it, then shows that pen's page. |
 | `pen-tool-extras.user.js` | pen tool | `handleToolExit` | replaces | Cancels a pen erase in progress, and returns the pen pad to its first page when the tool is left. |
 | `pen-tool-extras.user.js` | pen tool | `lineMode` | writes | Sets the line mode where SudokuPad saves it, so its hidden pulldown shows it when the pen tool is on. |
+| `pen-tool-extras.user.js` | pen tool | `selectedColor` | replaces | Lends the tool the pen of the line or mark a drag started on, for the length of the drag's preview and send. |
 | `pen-tool-extras.user.js` | pen tool | `setSelectedColor` | replaces | Shows the pad page of the chosen pen, and saves the pen and, as the color number, `ToolPen_color`. |
 | `pen-tool-extras.user.js` | svg renderer prototype | `renderPen` | replaces | Draws the mark values and the arrow lines, which SudokuPad's `renderPen` has no case for. |
 | `text-anywhere.user.js` | `app` | `getToolNames` | replaces | Adds the text tool to the tool list for the current event. |

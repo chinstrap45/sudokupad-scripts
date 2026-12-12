@@ -26,7 +26,7 @@ const DROPDOWN = {
 const SWITCH_ROWS = {
   'adjustable-grid-labels.user.js': 4,
   'ui-tweaks.user.js': 6,
-  'pen-tool-extras.user.js': 6,
+  'pen-tool-extras.user.js': 7,
   'text-anywhere.user.js': 2
 }
 // The columns of a dialog that has more than the one; a field starts at the edge of the column it is in.

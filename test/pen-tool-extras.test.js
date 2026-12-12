@@ -856,6 +856,7 @@ const editorState = (over = {}) => /** @type {Parameters<typeof renderEditor>[0]
   arrowSpacing: 7,
   lineStyles: { dashed: true, arrows: true },
   eraseClicks: true,
+  dragColor: false,
   outline: true,
   outlineWidth: 1,
   ...over
@@ -1028,7 +1029,7 @@ test('every checkbox the dialog draws names its setting path, and the path reads
   const state = editorState({ show: { thickness: false, opacity: true }, lineStyles: { dashed: true, arrows: false }, outline: false, marks: { ...ALL, circle: false } })
   const html = renderEditor(state)
   const boxes = [...html.matchAll(/<input type="checkbox"[^>]*>/g)].map((m) => m[0])
-  assert.equal(boxes.length, 14)
+  assert.equal(boxes.length, 15)
   for (const box of boxes) {
     const path = /data-box="([^"]+)"/.exec(box)
     assert.ok(path, box)
@@ -1575,6 +1576,11 @@ test('right click erase is on unless saved as the boolean false', () => {
   for (const ok of [true, undefined, null, 0, 'false', {}, []]) assert.equal(savedAs('eraseClicks', ok), true, JSON.stringify(ok))
 })
 
+test('a drag takes a line\'s color only when saved as the boolean true', () => {
+  assert.equal(savedAs('dragColor', true), true)
+  for (const off of [false, undefined, null, 1, 'true', {}, []]) assert.equal(savedAs('dragColor', off), false, JSON.stringify(off))
+})
+
 test('both line styles are enabled unless saved as the boolean false, each on its own; saved junk enables both', () => {
   assert.deepEqual(savedAs('lineStyles', undefined), { dashed: true, arrows: true })
   assert.deepEqual(savedAs('lineStyles', { dashed: false }), { dashed: false, arrows: true })
@@ -1748,7 +1754,7 @@ test('eraseActs removes a cell\'s marks after the lines, each cell in its own gr
 test('every settings table row with a section is drawn in the dialog, so a section whose rows went astray fails here', () => {
   const html = renderEditor(editorState())
   const sectioned = Object.entries(SETTINGS).filter(([, row]) => row.dialog.section).map(([name]) => name)
-  assert.deepEqual(sectioned, ['thickness', 'opacity', 'outline', 'eraseClicks', 'lineStyles'], 'the loop has its rows')
+  assert.deepEqual(sectioned, ['thickness', 'opacity', 'outline', 'eraseClicks', 'dragColor', 'lineStyles'], 'the loop has its rows')
   for (const [name, row] of Object.entries(SETTINGS)) {
     if (!row.dialog.section) continue
     assert.ok(html.includes(row.range ? `data-row="${name}"` : `data-box="${name}`), name)
@@ -1765,6 +1771,7 @@ test('the table holds each setting\'s saved key and default', () => {
     outlineWidth: ['PenColor_outlinewidth', 1],
     outline: ['PenColor_outline', true],
     eraseClicks: ['PenColor_middleerase', true],
+    dragColor: ['PenColor_dragcolor', false],
     lineStyles: ['PenColor_linestyles', { dashed: true, arrows: true }],
     show: ['PenColor_sliders', { thickness: true, opacity: true }],
     marks: ['EdgeMarks_marks', ALL]
@@ -1980,24 +1987,24 @@ test('a complete SudokuPad lacks nothing', () => {
 /** @typedef {[internal: string, remove: (roots: any) => void, featureNames: string[]]} Lacking A SudokuPad internal, how to remove it, and the features then lacking. */
 /** @type {Lacking[]} */
 const LACKING_ALONE = [
-  ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['arrowLines', 'marks', 'penErase']]),
-  ['ToolPen.tool.getInputRc', (s) => { delete s.ToolPen.tool.getInputRc }, ['marks', 'penErase']],
+  ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['arrowLines', 'marks', 'penErase', 'dragColor']]),
+  ['ToolPen.tool.getInputRc', (s) => { delete s.ToolPen.tool.getInputRc }, ['marks', 'penErase', 'dragColor']],
   ['ToolPen.tool.setSelectedColor', (s) => { delete s.ToolPen.tool.setSelectedColor }, ['pages']],
   ['ToolPen.tool.handleToolEnter', (s) => { delete s.ToolPen.tool.handleToolEnter }, ['pages']],
   ['ToolPen.tool.handleToolExit', (s) => { delete s.ToolPen.tool.handleToolExit }, ['pages']],
-  ['ToolPen.tool.drawLineHint', (s) => { delete s.ToolPen.tool.drawLineHint }, ['dragHint']],
-  ['Framework.app.grid.getCell', (s) => { delete s.Framework.app.grid.getCell }, ['marks', 'penErase']],
-  ['Framework.app.puzzle.cells', (s) => { delete s.Framework.app.puzzle.cells }, ['arrowLines', 'marks', 'penErase']],
-  ['Framework.app.grid.rows', (s) => { s.Framework.app.grid.rows = '9' }, ['marks', 'penErase']],
-  ['Framework.app.grid.cols', (s) => { s.Framework.app.grid.cols = 9.5 }, ['marks', 'penErase']],
+  ['ToolPen.tool.drawLineHint', (s) => { delete s.ToolPen.tool.drawLineHint }, ['dragHint', 'dragColor']],
+  ['Framework.app.grid.getCell', (s) => { delete s.Framework.app.grid.getCell }, ['marks', 'penErase', 'dragColor']],
+  ['Framework.app.puzzle.cells', (s) => { delete s.Framework.app.puzzle.cells }, ['arrowLines', 'marks', 'penErase', 'dragColor']],
+  ['Framework.app.grid.rows', (s) => { s.Framework.app.grid.rows = '9' }, ['marks', 'penErase', 'dragColor']],
+  ['Framework.app.grid.cols', (s) => { s.Framework.app.grid.cols = 9.5 }, ['marks', 'penErase', 'dragColor']],
   ['Framework.app.constructor.DoubleInputDistance', (s) => { delete s.Framework.app.constructor.DoubleInputDistance }, ['marks']],
   ['Framework.app.svgRenderer.constructor.CellSize', (s) => { delete s.Framework.app.svgRenderer.constructor.CellSize }, ['marks']],
   ['Framework.app.svgRenderer.constructor.rcToPathData', (s) => { delete s.Framework.app.svgRenderer.constructor.rcToPathData }, ['marks']],
   ['Framework.app.svgRenderer.renderPen', (s) => { delete Object.getPrototypeOf(s.Framework.app.svgRenderer).renderPen }, ['arrowLines', 'marks']],
   ['Framework.app.svgRenderer.renderPart', (s) => { delete s.Framework.app.svgRenderer.renderPart }, ['arrowLines']],
-  ['Framework.app.xyToRCExact', (s) => { delete s.Framework.app.xyToRCExact }, ['marks', 'penErase']],
+  ['Framework.app.xyToRCExact', (s) => { delete s.Framework.app.xyToRCExact }, ['marks', 'penErase', 'dragColor']],
   ['Framework.app.tools.colour', (s) => { delete s.Framework.app.tools.colour }, ['colors']],
-  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'dragHint', 'marks', 'penPanel', 'penErase', 'penTool']],
+  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'dragHint', 'marks', 'penPanel', 'penErase', 'dragColor', 'penTool']],
   ...['getData', 'removeData'].map(/** @returns {Lacking} */ (name) => [`Framework.${name}`, (s) => { delete s.Framework[name] }, ['saved']]),
   // The install save writes the colors with setData.
   ['Framework.setData', (s) => { delete s.Framework.setData }, ['saved', 'colorSave']],
@@ -2023,7 +2030,7 @@ test('without a pen tool, every step that needs it is reported under the first i
   delete roots.ToolPen.tool
   assert.deepEqual(lackingInternals(FEATURES, roots), new Map([
     ['ToolPen.tool.setSelectedColor', ['pages']],
-    ['ToolPen.tool.actStart', ['arrowLines', 'marks', 'penErase']],
+    ['ToolPen.tool.actStart', ['arrowLines', 'marks', 'penErase', 'dragColor']],
     ['ToolPen.tool.drawLineHint', ['dragHint']],
     ['ToolPen.tool', ['penPanel']]
   ]))
@@ -2051,7 +2058,7 @@ test('a Framework with no getApp turns every install step off in one warning nam
   delete framework.getApp
   const entries = []
   framework.addSetting = (setting) => entries.push(setting.name)
-  const steps = ['colors', 'color save', 'pen pages', 'arrow lines', 'line preview', 'marks', 'pen panel', 'pen erase', 'automatic pen tool']
+  const steps = ['colors', 'color save', 'pen pages', 'arrow lines', 'line preview', 'marks', 'pen panel', 'pen erase', 'line color pickup', 'automatic pen tool']
   const warnings = withPage(() => loadWithFramework(framework))
   assert.deepEqual(warnings, [`pen-tool-extras: ${steps.join(', ')} skipped because SudokuPad has no Framework.getApp`])
   assert.deepEqual(entries, ['pentoolextras'])

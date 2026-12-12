@@ -35,7 +35,7 @@ Pen Tool Extras in SudokuPad's settings, or the settings button in the pen panel
 1. **Pen colors** (left), with the preset pulldown above a 3 by 3 grid of square color inputs.
 2. **Line settings** (right, top): Thickness and Opacity, each with a "Slider in panel" box on a line under it. Under a divider, **Line styles**: a box before each of Dashed lines and Directional arrow lines, with a slider under it.
 3. **Marks to cycle** (left, below): a line saying they are what clicks step through, then one table, rows Edge, Corner and Cell, columns X, circle, up and down arrow heads (Directions) and a filled dot.
-4. **Other** (right, below): White outlines (with Outline width under it) and Right click erase.
+4. **Other** (right, below): White outlines (with Outline width under it), Right click erase and Drag from a line uses its color.
 
 The title row ends with two buttons, Copy (two overlapping squares) and Paste (a clipboard), each a picture with a word; their status message shows to their left. Under the grid, one row of buttons at the right, the same row in every script's dialog: Save (filled purple), Cancel, then Restore defaults, the last two plain. Every slider and box in it is a draft that takes effect on Save, and Cancel leaves what was in force. All five sliders start at the same x and are 96px long. On a screen too narrow for two columns, the sections stack in one column in the same order.
 
@@ -221,6 +221,19 @@ A click in a cell's middle cycles SudokuPad's own circle (pen value `5`), then i
 - The Cell row of the Marks table has a Cell Cross, a Cell Circle and a Cell Dot box, in the X, circle and dot columns, all ticked by default. An unticked mark is skipped. With all three off, a click in a cell's middle does nothing, as an edge click does with the Edge row all off.
 - Settings saved before the Cell row existed read as all three ticked.
 
+## Drag from a line uses its color
+
+The dialog's Drag from a line uses its color box is off by default and saved under `PenColor_dragcolor` (removed when off,
+`true` when on). Ticked, a drag that starts on a pen line or a pen mark (an edge or corner mark, a cell circle, cross or dot)
+takes that line's or mark's pen, page included, so a dashed line goes on dashed and an arrow line as arrows. No modifier key.
+A line is taken as the right click erase takes it: within the same distance, and before a mark under the same point. A cell's
+color from the color tool is not a line.
+
+The drag then does what SudokuPad's pen does with that pen. Dragged along the line it started on, it erases it. Dragged off the
+line, it draws a new one. Either way it is one undo step. The selected pen does not change and the color buttons do not move, so
+the next drag from an empty spot draws in it. A press released without leaving the line or mark clicks with the selected pen, as
+with the box off.
+
 ## Right click
 
 The dialog's Right click erase box is on by default and saved under `PenColor_middleerase` (the key is older than the right click and keeps its name so old saves read the same; removed when on, `false` when off). Off, the right button is left wholly to SudokuPad and the browser: no erase, no default prevented, and SudokuPad's own right click (which acts as a left click, so it steps a mark forward) and menu.
@@ -255,11 +268,11 @@ choice.
 
 ## Restore defaults
 
-The dialog's Restore defaults picks the Darker page 1 preset, or SudokuPad colors when the color tool has no page 1 to read. It also sets the dialog's Thickness, Opacity, Dash length (3) and Arrow spacing (5) sliders, the Slider in panel and line style boxes, the White outlines box (on), the Outline width slider (1) and the Right click erase box (on) back to their defaults, and ticks all eight mark boxes. All of it waits for Save, and Cancel leaves what was in force.
+The dialog's Restore defaults picks the Darker page 1 preset, or SudokuPad colors when the color tool has no page 1 to read. It also sets the dialog's Thickness, Opacity, Dash length (3) and Arrow spacing (5) sliders, the Slider in panel and line style boxes, the White outlines box (on), the Outline width slider (1), the Right click erase box (on) and the Drag from a line uses its color box (off) back to their defaults, and ticks all eight mark boxes. All of it waits for Save, and Cancel leaves what was in force.
 
 ## If SudokuPad changes
 
-The script installs itself in steps, and each step checks at startup that the SudokuPad internals it needs are there. A step whose internals are gone is not installed, and the browser console says so once: `pen-tool-extras: marks, pen erase skipped because SudokuPad has no getCell`. A step that throws later, in its own code, is skipped from then on: SudokuPad's own function answers in its place on that call and every later one, and the console says so once as `pen-tool-extras: <step> skipped because SudokuPad changed:` with the error. A throw in SudokuPad's own function is SudokuPad's, and skips nothing. A failure outside every step turns off one more part, startup, the same way: `pen-tool-extras: startup skipped because SudokuPad changed:` with the error, in the error log and on the bar. The other steps keep working, and a bar at the bottom of the page names what is off, with a Check for an update link and a Report link.
+The script installs itself in steps, and each step checks at startup that the SudokuPad internals it needs are there. A step whose internals are gone is not installed, and the browser console says so once: `pen-tool-extras: marks, pen erase, line color pickup skipped because SudokuPad has no getCell`. A step that throws later, in its own code, is skipped from then on: SudokuPad's own function answers in its place on that call and every later one, and the console says so once as `pen-tool-extras: <step> skipped because SudokuPad changed:` with the error. A throw in SudokuPad's own function is SudokuPad's, and skips nothing. A failure outside every step turns off one more part, startup, the same way: `pen-tool-extras: startup skipped because SudokuPad changed:` with the error, in the error log and on the bar. The other steps keep working, and a bar at the bottom of the page names what is off, with a Check for an update link and a Report link.
 
 The settings dialog names the skipped steps in one line under its title (every script's settings dialog does the same for its own parts), for example `Off because SudokuPad changed: arrow lines`, and shows nothing when all is well. Its controls stay; a control of a skipped step does nothing until the page loads with the step installed. Reload after updating the script.
 
@@ -273,6 +286,7 @@ The settings dialog names the skipped steps in one line under its title (every s
 | marks | the pen tool's `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the renderer's `renderPen`, `rcToPathData` or `CellSize`, the grid's `getCell`, `rows` or `cols`, or the app's `xyToRCExact` or `puzzle.cells` | A click on an edge or a corner is SudokuPad's own edge click (its X), and a click in a cell's middle is SudokuPad's own circle and cross. The arrows, circles, corner marks and dots you drew stay stored in the puzzle and its replay, and draw as nothing |
 | pen panel | the pen tool (`ToolPen.tool`), or the `.penlinemode` element in its panel (checked a second after the panel shows) | SudokuPad's own line mode pulldown stays in the panel, and the sliders, the tray and the three control buttons (line mode, line type and settings), which would take its rows, are left out. Tab still turns pages |
 | pen erase | the pen tool's `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the app's `xyToRCExact` or `puzzle.cells`, the grid's `getCell`, `rows` or `cols` | A right click is SudokuPad's own click, and the browser's menu opens |
+| line color pickup | the pen tool's `drawLineHint`, `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the app's `xyToRCExact` or `puzzle.cells`, the grid's `getCell`, `rows` or `cols` | A drag that starts on a line or mark draws in the selected pen, ticked or not |
 | automatic pen tool | Framework's `getSetting` or `setSetting`; also skipped when SudokuPad has not read its settings within 10 seconds | The script leaves SudokuPad's pen tool as you set it. Turn it on in SudokuPad's settings |
 | saved settings | Framework's `getData`, `setData` or `removeData` | The settings and pen colors start from their defaults, and nothing is kept |
 | settings | Framework's `addSetting`, `showDialog` or `closeDialog` | SudokuPad's settings menu has no Pen Tool Extras entry, and the pen panel has no settings button |
