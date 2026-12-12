@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, addRandom, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST } = require('../logic-masters-list-tools.user.js')
+const { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, allLists, addList, renameList, moveList, removeList, defaultList, setDefault, savedAs, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST } = require('../logic-masters-list-tools.user.js')
 
 // The page's own markup (docs/research/logic-masters-observation-list/observation-list-page.md), with synthetic ids and titles.
 const link = (kind, id) => `<a class="rp_uebersicht_${kind}" href="/Raetselportal/Raetsel/zeigen.php?id=${id}" title="Puzzle ${id}">${id}</a>`
@@ -63,17 +63,93 @@ test('pickPuzzle with nothing unsolved picks nothing', () => {
   assert.equal(pickPuzzle([], ['a'], 'a'), null)
 })
 
-test('saved randoms: none at first, the name and search kept, a repeated name takes the new search, a blank name saves nothing', () => {
+const HARD = '/Raetselportal/Suche/erweitert.php?sort=schwer&suchaz=5'
+const EASY = '/Raetselportal/Suche/erweitert.php?suchaz=9'
+const names = (storage) => allLists(storage).map((list) => list.name)
+const withTwo = () => {
   const storage = memoryStorage()
-  assert.deepEqual(savedRandoms(storage), [])
-  assert.equal(addRandom(storage, '  Hard ones ', '/Raetselportal/Suche/erweitert.php?sort=schwer'), true)
-  assert.equal(addRandom(storage, 'Easy', '/Raetselportal/Suche/erweitert.php?sort=leicht'), true)
-  assert.equal(addRandom(storage, 'Hard ones', '/Raetselportal/Suche/erweitert.php?sort=schwer&suchaz=5'), true)
-  assert.equal(addRandom(storage, '   ', '/Raetselportal/Suche/erweitert.php'), false)
-  assert.deepEqual(savedRandoms(storage), [
-    { name: 'Easy', url: '/Raetselportal/Suche/erweitert.php?sort=leicht' },
-    { name: 'Hard ones', url: '/Raetselportal/Suche/erweitert.php?sort=schwer&suchaz=5' }
-  ])
+  addList(storage, '  Hard ones ', HARD)
+  addList(storage, 'Easy', EASY)
+  return storage
+}
+
+test('the lists are the observation list alone at first, then each added one, its name trimmed', () => {
+  assert.deepEqual(allLists(memoryStorage()), [OBSERVATION_LIST])
+  const storage = withTwo()
+  assert.deepEqual(allLists(storage), [OBSERVATION_LIST, { name: 'Hard ones', url: HARD }, { name: 'Easy', url: EASY }])
+})
+
+test('randoms saved by the version before keep working, after the observation list', () => {
+  const storage = memoryStorage()
+  storage.setItem(RANDOMS_KEY, JSON.stringify([{ name: 'Old', url: HARD }]))
+  assert.deepEqual(names(storage), ['Observation list', 'Old'])
+  assert.deepEqual(savedRandoms(storage), [{ name: 'Old', url: HARD }])
+})
+
+test('a full address is stored as the site\'s own path and query', () => {
+  const storage = memoryStorage()
+  addList(storage, 'Pasted', `  https://logic-masters.de${HARD}  `)
+  assert.equal(allLists(storage)[1].url, HARD)
+})
+
+test('adding refuses a blank name, a name in use, a search already saved and a link that is not an extended search', () => {
+  const storage = withTwo()
+  assert.throws(() => addList(storage, '   ', '/Raetselportal/Suche/erweitert.php?suchaz=1'), /Give the list a name/)
+  assert.throws(() => addList(storage, 'Easy', '/Raetselportal/Suche/erweitert.php?suchaz=1'), /already named "Easy"/)
+  assert.throws(() => addList(storage, 'Again', HARD), /Already saved as "Hard ones"/)
+  assert.throws(() => addList(storage, 'Puzzle', '/Raetselportal/Raetsel/zeigen.php?id=1'), /not an extended search address/)
+  assert.throws(() => addList(storage, 'Nothing', ''), /not an extended search address/)
+  assert.deepEqual(names(storage), ['Observation list', 'Hard ones', 'Easy'])
+})
+
+test('a search is the same search whatever its sort order, page, language or parameter order', () => {
+  const storage = withTwo()
+  assert.equal(savedAs(storage, '/Raetselportal/Suche/erweitert.php?suchaz=5&lang=en&start=20').name, 'Hard ones')
+  assert.equal(savedAs(storage, '/Raetselportal/Suche/erweitert.php?sort=zufall&suchliste=beobachtung').name, 'Observation list')
+  addList(storage, 'Two filters', '/Raetselportal/Suche/erweitert.php?suchazvergl=gr&suchaz=12')
+  assert.equal(savedAs(storage, '/Raetselportal/Suche/erweitert.php?suchaz=12&suchazvergl=gr').name, 'Two filters')
+  assert.equal(savedAs(storage, '/Raetselportal/Suche/erweitert.php?suchaz=6'), undefined)
+})
+
+test('renaming changes the name only, the observation list\'s too, and refuses a blank or used one', () => {
+  const storage = withTwo()
+  renameList(storage, { name: 'Easy', url: EASY }, ' Gentle ')
+  renameList(storage, OBSERVATION_LIST, 'Watched')
+  renameList(storage, { name: 'Gentle', url: EASY }, 'Gentle ') // its own name is not one in use
+  assert.deepEqual(names(storage), ['Watched', 'Hard ones', 'Gentle'])
+  assert.equal(allLists(storage)[0].url, OBSERVATION_LIST.url)
+  assert.throws(() => renameList(storage, { name: 'Gentle', url: EASY }, 'Watched'), /already named/)
+  assert.throws(() => renameList(storage, { name: 'Gentle', url: EASY }, ' '), /Give the list a name/)
+  assert.deepEqual(names(storage), ['Watched', 'Hard ones', 'Gentle'])
+})
+
+test('moving swaps a list with its neighbour, the observation list included, and stops at the ends', () => {
+  const storage = withTwo()
+  moveList(storage, OBSERVATION_LIST, 1)
+  assert.deepEqual(names(storage), ['Hard ones', 'Observation list', 'Easy'])
+  moveList(storage, { name: 'Easy', url: EASY }, -1)
+  assert.deepEqual(names(storage), ['Hard ones', 'Easy', 'Observation list'])
+  moveList(storage, { name: 'Hard ones', url: HARD }, -1)
+  moveList(storage, OBSERVATION_LIST, 1)
+  assert.deepEqual(names(storage), ['Hard ones', 'Easy', 'Observation list'])
+})
+
+test('removing takes a list off, and never the observation list', () => {
+  const storage = withTwo()
+  removeList(storage, { name: 'Hard ones', url: HARD })
+  assert.throws(() => removeList(storage, OBSERVATION_LIST), /cannot be removed/)
+  assert.deepEqual(names(storage), ['Observation list', 'Easy'])
+})
+
+test('the default is the observation list until one is picked, and again once the picked one is removed, even if it is added back', () => {
+  const storage = withTwo()
+  assert.equal(defaultList(storage).name, 'Observation list')
+  setDefault(storage, EASY)
+  assert.equal(defaultList(storage).name, 'Easy')
+  removeList(storage, { name: 'Easy', url: EASY })
+  assert.equal(defaultList(storage).name, 'Observation list')
+  addList(storage, 'Easy', EASY)
+  assert.equal(defaultList(storage).name, 'Observation list')
 })
 
 test('a saved list that cannot be read throws and is not taken for an empty one', () => {

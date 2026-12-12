@@ -137,7 +137,9 @@ the first version.
 ### Logic Masters List Tools
 
 No note of its own: the pages and links it uses are in `docs/research/logic-masters-observation-list/observation-list-page.md`.
-`docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the picture on the homepage entry, which only the dev site keeps, from made-up pages.
+`docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the picture on the homepage entry, which only the dev site keeps, from made-up pages, and three for review beside it:
+`docs/research/logic-masters-list-tools/corner-closed.png`, `docs/research/logic-masters-list-tools/inline-add.png` and
+`docs/research/logic-masters-list-tools/manage-lists.png`.
 
 ### Pen Tool Extras
 
