@@ -1,0 +1,209 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway: button styles for the chosen List Tools design (split button + "Random from this search", add from the menu, manage dialog). ?style= and ?page=. Mock page, no requests. -->
+<html><head><meta charset="utf-8"><title>PROTOTYPE List Tools: button styles</title>
+<style>
+  body { margin: 0; font: 14px Verdana, sans-serif; background: #e9e9e9; color: #222; }
+  .site-head { background: #2d4f7c; color: #fff; padding: 14px 24px; font-size: 20px; position: relative; }
+  .site-nav { background: #c9d6e6; padding: 6px 24px; font-size: 12px; }
+  .site-nav span { margin-right: 18px; color: #1d3a63; text-decoration: underline; }
+  .content { background: #fff; max-width: 900px; margin: 16px auto; padding: 16px 24px 80px; min-height: 70vh; }
+  h1 { font-size: 18px; margin: 4px 0 6px; }
+  .criteria { font-size: 12px; color: #555; margin-bottom: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  td, th { border-bottom: 1px solid #ddd; padding: 4px 6px; text-align: left; }
+  .rp_permalink { font-size: 12px; margin: 10px 0; }
+  .rp_permalink a { color: #1d3a63; }
+  .grid { width: 300px; height: 300px; border: 2px solid #000; background: repeating-linear-gradient(0deg,#0000 0 32px,#ccc 32px 33px), repeating-linear-gradient(90deg,#0000 0 32px,#ccc 32px 33px); }
+  .corner { position: fixed; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 10; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .col { display: flex; flex-direction: column; gap: 2px; }
+  .split { display: inline-flex; }
+  .hint { font: 11px sans-serif; color: #777; padding: 0 6px 2px; max-width: 240px; }
+  .check { display: inline-block; width: 16px; }
+  .modal-back { position: fixed; inset: 0; background: #0005; z-index: 60; display: flex; align-items: center; justify-content: center; }
+  .modal { background: #fff; border-radius: 6px; padding: 14px 16px; width: 520px; font: 13px sans-serif; box-shadow: 0 6px 20px #0004; }
+  .modal h2 { font-size: 15px; margin: 0 0 10px; }
+  .mrow { display: flex; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid #eee; }
+  .mrow input { flex: 1; }
+  .lt-input { font: 13px sans-serif; padding: 5px 8px; border: 1px solid #999; border-radius: 4px; }
+
+  /* ---- the four styles: every control has class b plus a role ---- */
+  .b { font: 13px sans-serif; cursor: pointer; text-align: left; white-space: nowrap; }
+  .b:disabled { cursor: default; opacity: .5; }
+  .menu { min-width: 250px; }
+  .menu .item { display: block; width: 100%; }
+
+  /* 1 Today: plain grey-bordered white */
+  .s1 .b { padding: 6px 10px; border: 1px solid #888; border-radius: 4px; background: #fff; color: #000; }
+  .s1 .b:hover:not(:disabled) { background: #f2f2f2; }
+  .s1 .split .main { border-radius: 4px 0 0 4px; } .s1 .split .caret { border-radius: 0 4px 4px 0; border-left: none; }
+  .s1 .menu { background: #fff; border: 1px solid #888; border-radius: 4px; padding: 4px; }
+  .s1 .menu .item { margin: 2px 0; }
+  .s1 .sep { border-top: 1px solid #ddd; margin: 4px 0; }
+
+  /* 2 Portal blue: filled in the site's header blue, menu as a list */
+  .s2 .b { padding: 7px 12px; border: 1px solid #1f3a5f; border-radius: 3px; background: #2d4f7c; color: #fff; box-shadow: 0 1px 2px #0003; }
+  .s2 .b:hover:not(:disabled) { background: #3a6399; }
+  .s2 .split .main { border-radius: 3px 0 0 3px; } .s2 .split .caret { border-radius: 0 3px 3px 0; border-left: 1px solid #6f8db5; }
+  .s2 .b.warn { background: #fff; color: #8a1f1f; border-color: #b55; }
+  .s2 .b.warn:hover:not(:disabled) { background: #fff1f1; }
+  .s2 .b.quiet { background: #fff; color: #1d3a63; border-color: #8aa3c4; }
+  .s2 .menu { background: #fff; border: 1px solid #8aa3c4; border-radius: 3px; box-shadow: 0 4px 12px #0003; padding: 4px 0; }
+  .s2 .menu .item { background: none; border: none; box-shadow: none; color: #1d3a63; border-radius: 0; padding: 6px 12px; }
+  .s2 .menu .item:hover:not(:disabled) { background: #e8eef7; }
+  .s2 .sep { border-top: 1px solid #dde4ee; margin: 4px 0; }
+  .s2 .menu-head { font: 11px sans-serif; color: #667; padding: 2px 12px 4px; text-transform: uppercase; letter-spacing: .04em; }
+
+  /* 3 Soft pills: rounded, light, shadowed, icon-led */
+  .s3 .b { padding: 7px 14px; border: none; border-radius: 999px; background: #fff; color: #222; box-shadow: 0 1px 3px #0003, 0 0 0 1px #0000000d; transition: transform .08s, box-shadow .08s; }
+  .s3 .b:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 3px 8px #0003, 0 0 0 1px #0000000d; }
+  .s3 .split { box-shadow: 0 1px 3px #0003; border-radius: 999px; }
+  .s3 .split .b { box-shadow: none; } .s3 .split .b:hover { transform: none; background: #f4f4f4; }
+  .s3 .split .main { border-radius: 999px 0 0 999px; padding-right: 10px; } .s3 .split .caret { border-radius: 0 999px 999px 0; border-left: 1px solid #e5e5e5; padding: 7px 11px; }
+  .s3 .b.warn { color: #a12; }
+  .s3 .menu { background: #fff; border-radius: 12px; box-shadow: 0 6px 20px #0003; padding: 6px; }
+  .s3 .menu .item { box-shadow: none; border-radius: 8px; padding: 7px 10px; }
+  .s3 .menu .item:hover:not(:disabled) { transform: none; background: #f1f4f8; }
+  .s3 .sep { border-top: 1px solid #eee; margin: 4px 6px; }
+  .s3 .menu-head { font: 11px sans-serif; color: #888; padding: 2px 10px 4px; }
+
+  /* 4 Dark compact: one dark toolbar, small text */
+  .s4 .b { padding: 5px 9px; border: none; border-radius: 4px; background: #262a30; color: #eef; font-size: 12px; }
+  .s4 .b:hover:not(:disabled) { background: #3a404a; }
+  .s4 .corner > .row, .s4 .corner > .split { background: #262a30; border-radius: 6px; padding: 3px; box-shadow: 0 2px 8px #0005; }
+  .s4 .split .caret { border-left: 1px solid #444; border-radius: 0 4px 4px 0; } .s4 .split .main { border-radius: 4px 0 0 4px; }
+  .s4 .b.warn { color: #ffb3b3; }
+  .s4 .menu { background: #262a30; border-radius: 6px; padding: 4px; box-shadow: 0 4px 14px #0006; }
+  .s4 .menu .item { padding: 6px 9px; }
+  .s4 .sep { border-top: 1px solid #444; margin: 4px 0; }
+  .s4 .menu-head { font: 10px sans-serif; color: #99a; padding: 2px 9px 4px; }
+  .s4 .hint { color: #99a; }
+
+  .s1 .menu-head { font: 11px sans-serif; color: #666; padding: 2px 4px; }
+  .proto { position: fixed; left: 12px; bottom: 12px; background: #111; color: #fff; border-radius: 22px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; font: 13px sans-serif; box-shadow: 0 3px 10px #0006; z-index: 100; }
+  .proto button { background: #333; color: #fff; border: none; border-radius: 12px; padding: 4px 10px; cursor: pointer; }
+  .proto select { background: #333; color: #fff; border: none; border-radius: 10px; padding: 3px 6px; }
+  .toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #ffd; border: 1px solid #cc9; padding: 6px 12px; font: 12px sans-serif; border-radius: 4px; display: none; z-index: 200; }
+  .note { position: absolute; top: 6px; right: 12px; width: 520px; max-height: 64px; overflow: auto; background: #fffbe6; color: #222; border: 1px solid #e0d48a; padding: 6px 10px; font: 12px sans-serif; }
+</style></head>
+<body>
+<div class="site-head">Puzzle Portal (mock)<div class="note" id="note"></div></div>
+<div class="site-nav"><span>Home</span><span>Search</span><span>Observation list</span><span>Statistics</span><span>Settings</span></div>
+<div class="content" id="content"></div>
+<div id="ui"></div>
+<div id="modal"></div>
+<div class="toast" id="toast"></div>
+<div class="proto">
+  <button id="prev">←</button><span id="label"></span><button id="next">→</button>
+  <span style="opacity:.6">page:</span>
+  <select id="page">
+    <option value="search">A search result</option>
+    <option value="observe">Observation list</option>
+    <option value="puzzle">Puzzle opened by Random</option>
+    <option value="portal">Any portal page</option>
+  </select>
+</div>
+<script>
+const STYLES = { 1: 'Today (plain)', 2: 'Portal blue', 3: 'Soft pills', 4: 'Dark compact' }
+const NOTES = {
+  1: 'Today\'s button look, with the chosen design: split button (one click repeats the last list), "+ Add this search" and "Manage lists..." in the menu, "Random from this search" beside the permanent link.',
+  2: 'Filled in the portal\'s own header blue so it reads as part of the site; the menu is a flat list, not a stack of bordered buttons. Unobserve is outlined in red so it never looks like the main action.',
+  3: 'Light, rounded and shadowed, with a die on the main button and a gear on Manage. Floats above the page without matching it; hover lifts the button.',
+  4: 'One small dark toolbar: everything the script adds is visibly a tool, not part of the site, and takes the least room. Same layout, smaller text.',
+}
+const ICON = { 1: { die: '', gear: '', plus: '+ ' }, 2: { die: '', gear: '', plus: '+ ' }, 3: { die: '🎲 ', gear: '⚙ ', plus: '＋ ' }, 4: { die: '🎲 ', gear: '⚙ ', plus: '+ ' } }
+const SEARCH = { url: '/Suche/erweitert.php?typ=killer&groesse=9', title: 'Extended search: 214 results', criteria: 'Type: Killer · Size: 9x9', suggest: 'Killer 9x9' }
+let saved = [{ name: 'Observation list', url: '/Suche/erweitert.php?suchliste=beobachtung', fixed: true }, { name: 'Easy classics', url: '/Suche/erweitert.php?typ=classic' }, { name: 'Unrated, played often', url: '/Suche/erweitert.php?x=1' }]
+const params = new URLSearchParams(location.search)
+let style = STYLES[params.get('style')] ? params.get('style') : '1'
+let page = params.get('page') || 'search'
+let lastUsed = 'Observation list', open = !!params.get('open'), adding = false, manage = !!params.get('manage')
+const $ = (s) => document.querySelector(s)
+const toast = (t) => { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { e.style.display = 'none' }, 1800) }
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k === 'class' ? e.className = v : k === 'value' ? e.value = v : e.setAttribute(k, v); e.append(...kids); return e }
+const btn = (label, on, cls = '') => el('button', { class: 'b ' + cls, type: 'button', onclick: on }, label)
+const isSearch = () => page === 'search' || page === 'observe'
+const hereUrl = () => page === 'observe' ? saved[0].url : page === 'search' ? SEARCH.url : null
+const savedHere = () => saved.find((s) => s.url === hereUrl())
+const goRandom = (name) => { lastUsed = name; open = false; toast(`Would open a random unsolved puzzle from "${name}"`); render() }
+const add = (name, url) => { name = name.trim(); if (!name) return false; saved = saved.filter((s) => s.name !== name); saved.push({ name, url }); toast(`Added "${name}"`); return true }
+document.addEventListener('click', (e) => { if (open && !$('#ui').contains(e.target)) { open = false; adding = false; render() } })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { open = adding = manage = false; render() } })
+
+function content () {
+  const c = $('#content'); c.replaceChildren()
+  if (page === 'portal') { c.append(el('h1', {}, 'Welcome to the portal'), el('p', {}, 'Recent puzzles, news, etc.')); return }
+  if (page === 'puzzle') { c.append(el('h1', {}, 'Puzzle: Some Killer (by someone)'), el('div', { class: 'grid' })); return }
+  c.append(el('h1', {}, page === 'observe' ? 'Observation list: 37 puzzles' : SEARCH.title), el('div', { class: 'criteria' }, page === 'observe' ? '' : SEARCH.criteria))
+  c.append(el('p', { class: 'rp_permalink' }, el('a', { href: '#' }, 'permanent link to this search'), ' | ', el('a', { href: '#', onclick: (e) => { e.preventDefault(); goRandom(page === 'observe' ? 'Observation list' : 'this search') } }, 'Random from this search')))
+  const t = el('table', {}, el('tr', {}, el('th', {}, 'Puzzle'), el('th', {}, 'Author'), el('th', {}, 'Status')))
+  for (let i = 1; i <= 10; i++) t.append(el('tr', {}, el('td', {}, `Puzzle ${i}`), el('td', {}, 'setter'), el('td', {}, i % 3 ? 'unsolved' : 'solved')))
+  c.append(t)
+}
+function unobserve () {
+  const b = btn('Unobserve all solveds', async () => {
+    if (!confirm('Remove 3 solved puzzles from your observation list?')) return
+    b.disabled = true
+    for (let i = 1; i <= 3; i++) { await new Promise((r) => setTimeout(r, 700)); b.textContent = `Removing... ${i} of 3` }
+    b.textContent = 'Removed 3 solved puzzles'; b.disabled = false
+  }, 'warn')
+  return b
+}
+function menu () {
+  const I = ICON[style]
+  const m = el('div', { class: 'menu col' }, el('div', { class: 'menu-head' }, 'Random from'))
+  for (const s of saved) m.append(btn(el('span', {}, el('span', { class: 'check' }, s.name === lastUsed ? '✓' : ''), s.name), () => goRandom(s.name), 'item'))
+  m.append(el('div', { class: 'sep' }))
+  if (!isSearch()) { const b = btn(I.plus + 'Add this search', null, 'item'); b.disabled = true; m.append(b, el('div', { class: 'hint' }, 'Open a search to add it.')) }
+  else if (savedHere()) { const b = btn(`✓ Saved as "${savedHere().name}"`, null, 'item'); b.disabled = true; m.append(b) }
+  else if (adding) {
+    const i = el('input', { class: 'lt-input', value: SEARCH.suggest, style: 'width:150px' })
+    const save = () => { if (add(i.value, SEARCH.url)) { adding = false; render() } }
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') save() })
+    setTimeout(() => { i.focus(); i.select() })
+    m.append(el('div', { class: 'hint' }, 'Name for this search:'), el('div', { class: 'row', style: 'padding:0 6px 4px' }, i, btn('Save', save, 'quiet')))
+  } else m.append(btn(I.plus + 'Add this search', (e) => { e.stopPropagation(); adding = true; render() }, 'item'))
+  m.append(btn(I.gear + 'Manage lists...', () => { open = false; manage = true; render() }, 'item'))
+  return m
+}
+function manageDialog () {
+  const d = $('#modal'); d.replaceChildren()
+  if (!manage) return
+  const box = el('div', { class: 'modal ' }, el('h2', {}, 'Random buttons'))
+  saved.forEach((s, i) => {
+    const name = el('input', { class: 'lt-input', value: s.name })
+    name.addEventListener('change', () => { if (name.value.trim()) s.name = name.value.trim(); render() })
+    const move = (d) => { const j = i + d; if (j < 0 || j >= saved.length) return; [saved[i], saved[j]] = [saved[j], saved[i]]; render() }
+    const rm = btn('Remove', () => { saved = saved.filter((x) => x !== s); render() }, 'quiet'); if (s.fixed) rm.disabled = true
+    box.append(el('div', { class: 'mrow' }, name, btn('↑', () => move(-1), 'quiet'), btn('↓', () => move(1), 'quiet'), rm))
+  })
+  const n = el('input', { class: 'lt-input', placeholder: 'Name', value: page === 'search' && !savedHere() ? SEARCH.suggest : '', style: 'width:130px' })
+  const u = el('input', { class: 'lt-input', placeholder: 'Paste a search\'s permanent link', value: page === 'search' && !savedHere() ? SEARCH.url : '', style: 'flex:1' })
+  box.append(el('div', { style: 'margin-top:12px;font-weight:bold' }, 'Add'), el('div', { class: 'row', style: 'margin-top:4px' }, n, u, btn('Add', () => { if (!/erweitert\.php/.test(u.value)) { toast('That is not an extended search link'); return } if (add(n.value, u.value)) render() })))
+  box.append(el('div', { style: 'text-align:right;margin-top:10px' }, btn('Done', () => { manage = false; render() })))
+  d.append(el('div', { class: 'modal-back s' + style, onclick: (e) => { if (e.target === e.currentTarget) { manage = false; render() } } }, box))
+}
+function corner () {
+  const ui = $('#ui'); ui.replaceChildren()
+  const c = el('div', { class: 'corner' })
+  if (page === 'puzzle') c.append(el('div', { class: 'row' }, btn('Ignore', () => toast('Would ignore, then pick again'), 'quiet'), btn('Next', () => toast('Would pick another'))))
+  if (open) c.append(menu())
+  const split = el('div', { class: 'split' }, btn(`${ICON[style].die}Random: ${lastUsed}`, () => goRandom(lastUsed), 'main'), btn('▾', (e) => { e.stopPropagation(); open = !open; adding = false; render() }, 'caret'))
+  c.append(page === 'observe' ? el('div', { class: 'row' }, unobserve(), split) : split)
+  ui.append(c)
+}
+function render () {
+  document.body.className = 's' + style
+  $('#label').textContent = `${style} (${STYLES[style]})`
+  $('#note').textContent = NOTES[style]
+  $('#page').value = page
+  content(); corner(); manageDialog()
+}
+function setParam (k, v) { const p = new URLSearchParams(location.search); p.set(k, v); history.replaceState(null, '', '?' + p) }
+const keys = Object.keys(STYLES)
+const step = (d) => { style = keys[(keys.indexOf(style) + d + keys.length) % keys.length]; setParam('style', style); render() }
+$('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1)
+$('#page').onchange = (e) => { page = e.target.value; setParam('page', page); render() }
+document.addEventListener('keydown', (e) => { if (e.target.closest('input,textarea,select,[contenteditable]')) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1) })
+render()
+</script></body></html>
