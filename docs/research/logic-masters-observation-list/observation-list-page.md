@@ -78,6 +78,10 @@ search needs a login), the last element of the page, after the pager:
 
 Its address carries the search's filters and not the page (`start`); a `sort` the person chose is in it only when the search had one.
 
+The page states none of the search's criteria (one public search page, English UI, read 2026-12-12, one request): it is the heading
+"Advanced Search", the number of entries, the result table, the pager and this link, with no form, and the title is the same for
+every search. List Tools therefore suggests no name for a search (#1636).
+
 So a random pick over any search is one fetch of the overview, a random choice among its links, and a jump to
 `zeigen.php?id=<id>`. No page walking and no cache.
 

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.0.4
-// @description  A random unsolved puzzle from any saved Logic Masters search, and, on your observation list, a button that takes every solved puzzle off it
+// @version      1.1.0
+// @description  One click opens a random unsolved puzzle from your default Logic Masters list; add and manage lists from its menu; take solved puzzles off your observation list
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
 // @grant        none
@@ -21,6 +21,7 @@
   const PORTAL = '/Raetselportal/'
   const ORIGIN = 'https://logic-masters.de'
   const RANDOMS_KEY = 'lm-list-tools:randoms'
+  const DEFAULT_KEY = 'lm-list-tools:default'
   const OPENED_KEY = 'lm-list-tools:opened'
   const OFFERED_KEY = 'lm-list-tools:offered:'
   const UNOBSERVE_GAP_MS = 2000 // from one "Stop observing" request to the next: the site answers 503 to a burst
@@ -97,29 +98,106 @@
     return { id, offered: [...kept, id] }
   }
 
-  // ---- the saved randoms ----
+  // ---- the lists ----
   /** @param {Pick<Storage, 'getItem'>} storage */
   const savedRandoms = (storage) => {
     const raw = storage.getItem(RANDOMS_KEY)
     return raw === null ? [] : JSON.parse(raw)
   }
 
+  // The observation list is stored only once it has been renamed or moved, or another list added after it; until then it comes first.
+  /** @param {Pick<Storage, 'getItem'>} storage */
+  function allLists (storage) {
+    const saved = savedRandoms(storage)
+    return saved.some((list) => list.url === OBSERVATION_LIST.url) ? saved : [OBSERVATION_LIST, ...saved]
+  }
+
+  const saveLists = (storage, lists) => storage.setItem(RANDOMS_KEY, JSON.stringify(lists))
+
+  // What a search finds: its sort order, result page and language change nothing about which puzzles a random picks from.
+  /** @param {string} searchUrl */
+  function searchKey (searchUrl) {
+    const url = new URL(searchUrl, ORIGIN)
+    for (const name of ['sort', 'start', 'lang']) url.searchParams.delete(name)
+    url.searchParams.sort()
+    return url.pathname + url.search
+  }
+
+  /**
+   * @param {Pick<Storage, 'getItem'>} storage
+   * @param {string} searchUrl
+   */
+  const savedAs = (storage, searchUrl) => allLists(storage).find((list) => searchKey(list.url) === searchKey(searchUrl))
+
+  const cleanName = (lists, name) => {
+    const clean = String(name).trim()
+    if (!clean) throw new Error('Give the list a name')
+    if (lists.some((list) => list.name === clean)) throw new Error(`A list is already named "${clean}"`)
+    return clean
+  }
+
   /**
    * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
    * @param {string} name
-   * @param {string} url
+   * @param {string} address a search's permanent link, whole or from the path on
    */
-  function addRandom (storage, name, url) {
-    const clean = String(name).trim()
-    if (!clean) return false
-    storage.setItem(RANDOMS_KEY, JSON.stringify([...savedRandoms(storage).filter((random) => random.name !== clean), { name: clean, url }]))
-    return true
+  function addList (storage, name, address) {
+    const text = String(address).trim()
+    if (!text) throw new Error('An empty link is not an extended search address')
+    const url = new URL(text, ORIGIN)
+    overviewUrl(url.href) // throws for anything but an extended search
+    const saved = savedAs(storage, url.pathname + url.search)
+    if (saved) throw new Error(`Already saved as "${saved.name}"`)
+    const lists = allLists(storage)
+    saveLists(storage, [...lists, { name: cleanName(lists, name), url: url.pathname + url.search }])
+  }
+
+  const indexOfList = (lists, { name, url }) => {
+    const at = lists.findIndex((list) => list.name === name && list.url === url)
+    if (at < 0) throw new Error(`"${name}" is no longer saved`)
+    return at
+  }
+
+  function renameList (storage, list, name) {
+    const lists = allLists(storage)
+    const at = indexOfList(lists, list)
+    const clean = cleanName(lists.filter((_, i) => i !== at), name)
+    saveLists(storage, lists.map((other, i) => (i === at ? { name: clean, url: other.url } : other)))
+    return { name: clean, url: list.url }
+  }
+
+  /** @param {-1 | 1} step */
+  function moveList (storage, list, step) {
+    const lists = [...allLists(storage)]
+    const at = indexOfList(lists, list)
+    const to = at + step
+    if (to < 0 || to >= lists.length) return
+    ;[lists[at], lists[to]] = [lists[to], lists[at]]
+    saveLists(storage, lists)
+  }
+
+  // The list the main button opens.
+  /** @param {Pick<Storage, 'getItem'>} storage */
+  function defaultList (storage) {
+    const lists = allLists(storage)
+    const url = storage.getItem(DEFAULT_KEY)
+    return lists.find((list) => list.url === url) || lists.find((list) => list.url === OBSERVATION_LIST.url)
+  }
+
+  const setDefault = (storage, url) => storage.setItem(DEFAULT_KEY, url)
+
+  function removeList (storage, list) {
+    if (list.url === OBSERVATION_LIST.url) throw new Error('The observation list cannot be removed')
+    const lists = allLists(storage)
+    const at = indexOfList(lists, list)
+    if (storage.getItem(DEFAULT_KEY) === list.url) setDefault(storage, OBSERVATION_LIST.url)
+    saveLists(storage, lists.filter((_, i) => i !== at))
   }
 
   const offeredIn = (storage, url) => JSON.parse(storage.getItem(OFFERED_KEY + url) || '[]')
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, addRandom, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST }
+    module.exports = { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, allLists, savedAs, addList, renameList, moveList, removeList, defaultList, setDefault, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST }
   }
   if (typeof document === 'undefined') return
 
@@ -178,18 +256,34 @@
   }
 
   // ---- the page's own controls ----
-  const BUTTON_CSS = 'font: 13px sans-serif; padding: 6px 10px; border: 1px solid #888; border-radius: 4px; background: #fff; color: #000; cursor: pointer; text-align: left;'
+  // The look of the site's own buttons and boxes (/css/base.css), on the script's own classes only, so nothing of the site's is restyled.
+  const CSS = `
+    .lm-lt-button { box-sizing: border-box; margin: 0; font: bold 12px sans-serif; line-height: 16px; color: #000; background: #fff; border: 1px solid #000; border-radius: 5px; padding: 5px 10px; cursor: pointer; text-align: center; }
+    .lm-lt-button.lm-lt-current { background: #ccf; }
+    .lm-lt-button:hover:not(:disabled) { background: #88f; }
+    .lm-lt-button:disabled { color: #888; cursor: default; }
+    .lm-lt-shadow { box-shadow: 5px 5px 10px #000; }
+    .lm-lt-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .lm-lt-box { box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 8px 10px 10px; font: 12px sans-serif; color: #000; background: #fff; border: 1px solid #000; border-radius: 5px; box-shadow: 5px 5px 10px #000; overflow-y: auto; }
+    .lm-lt-title { margin: 0 0 3px; padding: 0; font: bold 15px sans-serif; text-align: center; color: #000; }
+    .lm-lt-separator { flex: none; border-top: 1px solid #000; margin: 3px 0; }
+    .lm-lt-hint { font-size: 11px; font-style: italic; color: #555; text-align: center; }
+    .lm-lt-input { box-sizing: border-box; min-width: 0; margin: 0; font: 12px sans-serif; color: #000; background: #fff; border: 1px solid #000; border-radius: 3px; padding: 4px 6px; }
+  `
 
-  function makeButton (label, id) {
-    const button = document.createElement('button')
-    button.type = 'button'
+  function element (tag, properties = {}, ...children) {
+    const made = Object.assign(document.createElement(tag), properties)
+    made.append(...children)
+    return made
+  }
+
+  function makeButton (label, id, extra = '') {
+    const button = element('button', { type: 'button', textContent: label, className: `lm-lt-button ${extra}`.trim() })
     if (id) button.id = id
-    button.textContent = label
-    button.style.cssText = BUTTON_CSS
     return button
   }
 
-  let running = 0 // menu entries at work: the menu is not rebuilt under them, which would lose their status and let a second run start beside the first
+  let running = 0 // random picks at work: the menu is not rebuilt under them, which would lose their status and let a second run start beside the first
 
   async function withStatus (button, label, work) {
     button.disabled = true
@@ -203,80 +297,270 @@
     button.disabled = false
   }
 
-  /** @returns {{ label: string, random?: { name: string, url: string }, disabled?: boolean }[]} */
-  function menuEntries () {
-    let saved
+  // The lists as saved, or the observation list alone beside what went wrong, so a list that cannot be read is never written over.
+  function readLists () {
     try {
-      saved = savedRandoms(localStorage)
+      return { lists: allLists(localStorage), current: defaultList(localStorage) }
     } catch (error) {
-      return [{ label: `Saved randoms unreadable: ${error.message}`, disabled: true }, { label: OBSERVATION_LIST.name, random: OBSERVATION_LIST }]
+      return { lists: [OBSERVATION_LIST], current: OBSERVATION_LIST, unreadable: `Saved lists unreadable: ${error.message}` }
     }
-    return [OBSERVATION_LIST, ...saved].map((random) => ({ label: random.name, random }))
+  }
+
+  // The page's permanent link to an extended search, when it is a search page.
+  const permanentLink = () => /** @type {HTMLAnchorElement | null} */ (document.querySelector('.rp_permalink a[href*="erweitert.php"]'))
+
+  function searchOnPage () {
+    const link = permanentLink()
+    if (!link) return null
+    const url = new URL(link.href, location.href)
+    return url.pathname + url.search
+  }
+
+  async function runRandom (button, label, url, skip = null) {
+    running++
+    await withStatus(button, label, () => goToRandom(url, null, skip))
+    running--
+  }
+
+  const mainLabel = () => `Random: ${readLists().current.name}`
+
+  function relabelMain () {
+    const main = /** @type {HTMLButtonElement | null} */ (document.querySelector('#lm-list-tools-button'))
+    if (main && !main.disabled) main.textContent = mainLabel()
+  }
+
+  function addSlot (menu) {
+    const slot = element('div', { className: 'lm-list-tools-add' })
+    slot.style.cssText = 'display: flex; flex-direction: column; gap: 4px;'
+    const disabled = (label, hint) => {
+      const button = makeButton(label)
+      button.disabled = true
+      slot.replaceChildren(button)
+      if (hint) slot.append(element('div', { className: 'lm-lt-hint', textContent: hint }))
+      return slot
+    }
+    const url = searchOnPage()
+    if (url === null) return disabled('+ Add this search', 'Open a search to add it.')
+    const { unreadable } = readLists()
+    if (unreadable) return disabled('+ Add this search')
+    const saved = savedAs(localStorage, url)
+    if (saved) return disabled(`Saved as "${saved.name}"`)
+    const add = makeButton('+ Add this search')
+    add.addEventListener('click', () => {
+      // The search page states none of its criteria (docs/research/logic-masters-observation-list), so there is no name to suggest.
+      const name = element('input', { type: 'text', className: 'lm-lt-input', placeholder: 'Name' })
+      name.setAttribute('aria-label', 'Name for this search')
+      name.style.flex = '1'
+      const save = makeButton('Save')
+      const failure = element('div', { className: 'lm-lt-hint' })
+      const submit = () => {
+        try {
+          addList(localStorage, name.value, url)
+        } catch (error) {
+          failure.textContent = error.message
+          return
+        }
+        if (running === 0) fillMenu(menu)
+        else slot.replaceWith(addSlot(menu))
+      }
+      save.addEventListener('click', submit)
+      name.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit() })
+      slot.replaceChildren(element('div', { className: 'lm-lt-row' }, name, save), failure)
+      name.focus()
+    })
+    slot.append(add)
+    return slot
   }
 
   function fillMenu (menu) {
-    menu.replaceChildren()
-    for (const { label, random, disabled } of menuEntries()) {
-      const entry = makeButton(label)
-      entry.className = 'lm-list-tools-random'
-      entry.disabled = Boolean(disabled)
-      if (random) {
-        entry.addEventListener('click', async () => {
-          running++
-          await withStatus(entry, label, () => goToRandom(random.url, null, null))
-          running--
-        })
-      }
+    const { lists, current, unreadable } = readLists()
+    menu.replaceChildren(element('h3', { className: 'lm-lt-title', textContent: 'Random from' }))
+    if (unreadable) menu.append(element('div', { className: 'lm-lt-hint', textContent: unreadable }))
+    for (const list of lists) {
+      const isCurrent = list.url === current.url
+      const entry = makeButton(list.name, undefined, `lm-list-tools-random${isCurrent ? ' lm-lt-current' : ''}`)
+      if (isCurrent) entry.setAttribute('aria-current', 'true')
+      entry.addEventListener('click', () => {
+        try {
+          setDefault(localStorage, list.url)
+        } catch {} // storage full: the random still opens, and the default stays as it was
+        relabelMain()
+        for (const other of menu.querySelectorAll('.lm-list-tools-random')) {
+          other.classList.toggle('lm-lt-current', other === entry)
+          other.toggleAttribute('aria-current', other === entry)
+        }
+        runRandom(entry, list.name, list.url)
+      })
       menu.append(entry)
     }
+    const manage = makeButton('Manage lists...', undefined, 'lm-list-tools-manage')
+    manage.disabled = Boolean(unreadable)
+    manage.addEventListener('click', () => {
+      menu.dispatchEvent(new Event('lm-close'))
+      openManageDialog()
+    })
+    menu.append(element('div', { className: 'lm-lt-separator' }), addSlot(menu), manage)
   }
 
-  function withUnobserveBeside (random) {
-    if (!isObservationPage(location)) return random
-    const unobserve = makeButton(UNOBSERVE_LABEL)
-    unobserve.className = 'lm-list-tools-unobserve'
+  function openManageDialog () {
+    const backdrop = element('div', { id: 'lm-list-tools-dialog' })
+    backdrop.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4);'
+    const rows = element('div')
+    rows.style.cssText = 'display: flex; flex-direction: column; gap: 5px;'
+    const failure = element('div', { className: 'lm-lt-hint', id: 'lm-list-tools-failure' })
+    failure.setAttribute('role', 'alert')
+    // Every change reads the saved lists afresh, so one made in another tab is kept.
+    const attempt = (change) => {
+      failure.textContent = ''
+      try {
+        change()
+        relabelMain()
+        return true
+      } catch (error) {
+        failure.textContent = error.message
+        return false
+      }
+    }
+
+    const fillRows = () => {
+      const lists = allLists(localStorage)
+      rows.replaceChildren(...lists.map((saved, i) => {
+        let list = saved
+        const name = element('input', { type: 'text', className: 'lm-lt-input', value: list.name })
+        name.setAttribute('aria-label', 'Name')
+        name.style.flex = '1'
+        // A rename leaves the rows standing: rebuilding them here would swallow the click that moved the focus off the name.
+        name.addEventListener('change', () => {
+          if (!attempt(() => { list = renameList(localStorage, list, name.value) })) name.value = list.name
+        })
+        const act = (label, title, off, change) => {
+          const button = makeButton(label)
+          button.title = title
+          button.setAttribute('aria-label', title)
+          button.disabled = off
+          button.addEventListener('click', () => { if (attempt(change)) fillRows() })
+          return button
+        }
+        const row = element('div', { className: 'lm-lt-row lm-list-tools-row' }, name,
+          act('↑', 'Move up', i === 0, () => moveList(localStorage, list, -1)),
+          act('↓', 'Move down', i === lists.length - 1, () => moveList(localStorage, list, 1)),
+          act('Remove', 'Remove', list.url === OBSERVATION_LIST.url, () => removeList(localStorage, list)))
+        return row
+      }))
+    }
+
+    const newName = element('input', { type: 'text', className: 'lm-lt-input', id: 'lm-list-tools-new-name', placeholder: 'Name' })
+    newName.setAttribute('aria-label', 'New list name')
+    newName.style.width = '130px'
+    const onPage = searchOnPage()
+    const newLink = element('input', { type: 'text', className: 'lm-lt-input', id: 'lm-list-tools-new-link', placeholder: 'Paste a search\'s permanent link', value: onPage === null ? '' : ORIGIN + onPage })
+    newLink.setAttribute('aria-label', 'New list link')
+    newLink.style.flex = '1'
+    const add = makeButton('Add', 'lm-list-tools-new-add')
+    const submit = () => {
+      if (!attempt(() => addList(localStorage, newName.value, newLink.value))) return
+      newName.value = newLink.value = ''
+      fillRows()
+    }
+    add.addEventListener('click', submit)
+    for (const input of [newName, newLink]) input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit() })
+
+    const done = makeButton('Done', 'lm-list-tools-done')
+    const box = element('div', { className: 'lm-lt-box' },
+      element('h3', { className: 'lm-lt-title', textContent: 'Random buttons' }),
+      rows,
+      element('div', { className: 'lm-lt-separator' }),
+      element('b', { textContent: 'Add' }),
+      element('div', { className: 'lm-lt-row' }, newName, newLink, add),
+      failure,
+      element('div', { className: 'lm-lt-row' }, done))
+    box.style.cssText = 'width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px);'
+    box.tabIndex = -1
+    box.setAttribute('role', 'dialog')
+    box.setAttribute('aria-modal', 'true')
+    box.setAttribute('aria-label', 'Random buttons')
+    backdrop.append(box)
+
+    const close = () => {
+      const focused = /** @type {HTMLElement | null} */ (document.activeElement)
+      if (focused && box.contains(focused)) focused.blur() // a name still being typed is saved by its change event
+      window.removeEventListener('keydown', onKey, true)
+      backdrop.remove()
+    }
+    const onKey = (event) => { if (event.key === 'Escape') close() }
+    window.addEventListener('keydown', onKey, true)
+    done.addEventListener('click', close)
+    // A click on the backdrop, and not the end of a text selection dragged out of the box.
+    let pressed = null
+    backdrop.addEventListener('mousedown', (event) => { pressed = event.target })
+    backdrop.addEventListener('click', (event) => { if (event.target === backdrop && pressed === backdrop) close() })
+
+    attempt(fillRows)
+    document.body.append(backdrop)
+    box.focus()
+  }
+
+  function withUnobserveBeside (split) {
+    const row = element('div', { className: 'lm-lt-row' }, split)
+    if (!isObservationPage(location)) return row
+    const unobserve = makeButton(UNOBSERVE_LABEL, undefined, 'lm-list-tools-unobserve lm-lt-shadow')
+    unobserve.style.color = '#c00'
     unobserve.addEventListener('click', () => withStatus(unobserve, UNOBSERVE_LABEL, unobserveSolved))
-    const row = document.createElement('div')
-    row.style.cssText = 'display: flex; gap: 6px;'
-    row.append(unobserve, random)
+    row.prepend(unobserve)
     return row
   }
 
   function addCornerMenu () {
-    const corner = document.createElement('div')
-    corner.id = 'lm-list-tools'
-    corner.style.cssText = 'position: fixed; right: 12px; bottom: 12px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;'
-    const menu = document.createElement('div')
-    menu.id = 'lm-list-tools-menu'
-    menu.style.cssText = 'flex-direction: column; gap: 4px;'
+    const corner = element('div', { id: 'lm-list-tools' })
+    corner.style.cssText = 'position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;'
+    const menu = element('div', { id: 'lm-list-tools-menu', className: 'lm-lt-box' })
+    menu.style.cssText = 'width: 230px; max-height: calc(100vh - 110px);'
+
+    const main = makeButton(mainLabel(), 'lm-list-tools-button')
+    main.style.borderRadius = '5px 0 0 5px'
+    // A status stays on the button until the menu is next opened.
+    main.addEventListener('click', () => {
+      const { current } = readLists()
+      runRandom(main, `Random: ${current.name}`, current.url)
+    })
+    const caret = makeButton('▾', 'lm-list-tools-menu-button')
+    caret.setAttribute('aria-label', 'Lists')
+    caret.style.borderRadius = '0 5px 5px 0'
+    caret.style.borderLeft = 'none'
+    const split = element('div', { className: 'lm-lt-shadow' }, main, caret)
+    split.style.cssText = 'display: flex; border-radius: 5px;'
+
     // The inline display overrides the hidden attribute, so both are set.
     const show = (open) => {
       menu.hidden = !open
       menu.style.display = open ? 'flex' : 'none'
+      caret.setAttribute('aria-expanded', String(open))
     }
     show(false)
-    const button = makeButton('Random', 'lm-list-tools-button')
-    button.addEventListener('click', () => {
-      if (menu.hidden && running === 0) fillMenu(menu)
+    caret.addEventListener('click', () => {
+      if (menu.hidden && running === 0) {
+        fillMenu(menu)
+        relabelMain() // the lists may have changed in another tab
+      }
       show(menu.hidden)
     })
+    menu.addEventListener('lm-close', () => show(false))
     // Both on the way down, so a page handler that stops the event does not keep the menu open.
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) }, true)
     document.addEventListener('click', (event) => {
-      if (event.target !== button && !menu.contains(/** @type {Node} */ (event.target))) show(false)
+      const target = /** @type {Node} */ (event.target)
+      if (target !== caret && !menu.contains(target)) show(false)
     }, true)
-    corner.append(menu, withUnobserveBeside(button))
+    corner.append(menu, withUnobserveBeside(split))
+    document.head.append(element('style', { textContent: CSS }))
     document.body.append(corner)
     return corner
   }
 
   function addPuzzleButtons (corner, opened, id) {
-    const bar = document.createElement('div')
-    bar.id = 'lm-list-tools-puzzle'
-    bar.style.cssText = 'display: flex; gap: 6px;'
-    const next = makeButton('Next', 'lm-list-tools-next')
+    const next = makeButton('Next', 'lm-list-tools-next', 'lm-lt-shadow')
     next.addEventListener('click', () => withStatus(next, 'Next', () => goToRandom(opened.url, id, null)))
-    const ignore = makeButton('Ignore', 'lm-list-tools-ignore')
+    const ignore = makeButton('Ignore', 'lm-list-tools-ignore', 'lm-lt-shadow')
     ignore.addEventListener('click', () => withStatus(ignore, 'Ignore', async () => {
       await request(ignoreUrl(id))
       try {
@@ -285,8 +569,7 @@
         return `Ignored, but the next pick failed: ${error.message}`
       }
     }))
-    bar.append(ignore, next)
-    corner.prepend(bar)
+    corner.prepend(element('div', { id: 'lm-list-tools-puzzle', className: 'lm-lt-row' }, ignore, next))
   }
 
   function openedPuzzle () {
@@ -296,32 +579,21 @@
     return id && opened && opened.id === id ? { opened, id } : null
   }
 
-  function addSaveLink () {
-    const permalink = /** @type {HTMLAnchorElement | null} */ (document.querySelector('.rp_permalink a[href*="erweitert.php"]'))
-    if (!permalink) return
-    const save = document.createElement('a')
-    save.href = '#'
-    save.id = 'lm-list-tools-save'
-    save.textContent = 'Save as random button'
-    save.addEventListener('click', (event) => {
-      event.preventDefault()
-      const name = window.prompt('Name for this random button:')
-      if (name === null) return
-      const url = new URL(permalink.href, location.href)
-      try {
-        save.textContent = addRandom(localStorage, name, url.pathname + url.search) ? 'Saved as a random button' : 'Save as random button'
-      } catch (error) {
-        save.textContent = `Not saved: ${error.message}`
-      }
-    })
-    permalink.parentElement.append(' | ', save)
+  function addSearchRandom () {
+    const url = searchOnPage()
+    if (url === null) return
+    const label = 'Random from this search'
+    const button = makeButton(label, 'lm-list-tools-search')
+    button.style.marginLeft = '8px'
+    button.addEventListener('click', () => runRandom(button, label, url))
+    permanentLink().after(button)
   }
 
   function init () {
     const corner = addCornerMenu()
     const puzzle = openedPuzzle()
     if (puzzle) addPuzzleButtons(corner, puzzle.opened, puzzle.id)
-    addSaveLink()
+    addSearchRandom()
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init)
