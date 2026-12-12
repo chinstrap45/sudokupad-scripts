@@ -45,6 +45,12 @@ Message me on Discord, [@ChinStrap](https://discord.com/users/184770560356646923
 
 ## Script notes
 
+### Pen Tool Extras
+
+With **Drag from a line uses its color** ticked in its settings (off at first), a drag that starts on a pen line or mark takes
+that pen: along the line it erases it, and off the line it draws a new one. The pen you had selected stays selected. The full
+reference is [docs/pen-tool-extras.md](docs/pen-tool-extras.md).
+
 ### Auto Color Cells
 
 While coloring is on, every cell holding a digit, and every empty cell whose center marks all belong to one group, takes its group's color and keeps it in step as you solve. Coloring starts off. The button turns it on and off, its switch showing which, and the arrow on it opens the profile menu, which lists the profiles to pick from. You set the groups, and the profiles' order, in the settings dialog. The profile menu works from the keyboard too: Enter on the button's arrow opens it, the arrow keys move, and Enter or Space picks.

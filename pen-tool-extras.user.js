@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.32.133
+// @version      1.33.0
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.32.133'
+  const VERSION = '1.33.0'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1576,9 +1576,10 @@
    * @param {string} key
    * @param {() => void} [effect]
    * @param {DialogRow} [dialog]
+   * @param {boolean} [fallback]
    */
-  function flag (key, effect, dialog) {
-    return { key, fallback: true, read: savedBoolean, effect, dialog }
+  function flag (key, effect, dialog, fallback = true) {
+    return { key, fallback, read: savedBoolean, effect, dialog }
   }
 
   /**
@@ -1603,6 +1604,7 @@
     outline: flag('PenColor_outline', adoptOutline, { label: 'White outlines', section: 'Other' }),
     // The saved key predates the right click: it keeps its name so old saves read the same.
     eraseClicks: flag('PenColor_middleerase', doNothing, { label: 'Right click erase', section: 'Other' }),
+    dragColor: flag('PenColor_dragcolor', doNothing, { label: 'Drag from a line uses its color', section: 'Other' }, false),
     lineStyles: flags('PenColor_linestyles', ['dashed', 'arrows'], adoptLineStyles,
       { section: 'Line styles', labels: { dashed: 'Dashed lines', arrows: 'Directional arrow lines' } }),
     show: flags('PenColor_sliders', ['thickness', 'opacity'], adoptShow, { title: 'Show this slider in the pen panel' }),
@@ -1752,6 +1754,10 @@
     penErase: {
       label: 'pen erase',
       needs: { ...APP, ...PEN_ACTIONS, 'ToolPen.tool.getInputRc': 'function', 'Framework.app.xyToRCExact': 'function', ...GRID_SIZE, ...CELLS }
+    },
+    dragColor: {
+      label: 'line color pickup',
+      needs: { ...APP, ...PEN_ACTIONS, 'ToolPen.tool.drawLineHint': 'function', 'ToolPen.tool.getInputRc': 'function', 'Framework.app.xyToRCExact': 'function', ...GRID_SIZE, ...CELLS }
     },
     penTool: {
       label: 'automatic pen tool',
@@ -3794,6 +3800,34 @@
     }, resetErase), true)
   }
 
+  // The color character of the line or mark at `point`, a line first as the right click erase takes it, or null.
+  function colorAtPoint (tool, stockClick, point) {
+    const line = segmentNear([point.r, point.c], lineSegmentsOf(Framework.app.puzzle.cells), hitRadiusAt(LINE_HIT_RADIUS, LINE_HIT_RADIUS_MAX, cellPixels()))
+    if (line !== null) return lineIdentityOf(line.color) || null
+    const mark = heldMarksAt(tool, stockClick, point)
+    if (mark === null) return null
+    const held = mark.cell.pen.find((valueColor) => valueColor[0] === mark.values[0])
+    return lineIdentityOf(held.slice(1)) || null
+  }
+
+  // SudokuPad reads `selectedColor` when it draws a drag's preview and when it sends the drag, so the pressed line's pen is lent to
+  // the tool for those two calls alone: the selected pen never changes, and a press that draws nothing clicks with it. Installed
+  // after the other wraps, so the arrow lines read the lent pen too.
+  function installDragColor (app, tool, sudokupadClick) {
+    let lent = null
+    function borrow (stock, args, dragging) {
+      return lent === null || !dragging ? stock(...args) : withOwnProperty(tool, 'selectedColor', lent, () => stock(...args))
+    }
+    steps.dragColor.wrap(tool, 'drawLineHint', (stock, ...args) => borrow(stock, args, true))
+    // A click's send has no path.
+    steps.dragColor.wrap(tool, 'actSend', (stock, ...args) => borrow(stock, args, Array.isArray(tool.currentPath)))
+    window.addEventListener('pointerdown', steps.dragColor.bind((event) => {
+      lent = null
+      if (!inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return
+      lent = colorAtPoint(tool, sudokupadClick, pointerRc(event))
+    }, () => { lent = null }), true)
+  }
+
   // 8. Line look: thickness, opacity, white outline and the hint layer
   // The drag highlight (`.penhint`, also the erase highlight) is moved here, right above the pen layer, so the pen layer's opacity does not fade it.
   const HINT_LAYER_ID = `${CLASS_PREFIX}hint`
@@ -4559,6 +4593,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     steps.marks.run(() => installMarks(app, ToolPen.tool, sudokupadClick))
     steps.pages.run(() => installPenPages(ToolPen.tool))
     steps.dragHint.run(() => installHintLayer(ToolPen.tool))
+    steps.dragColor.run(() => installDragColor(app, ToolPen.tool, sudokupadClick))
     steps.colors.run(installPenPickers)
     steps.penPanel.run(installPenPanel)
     watchControls()

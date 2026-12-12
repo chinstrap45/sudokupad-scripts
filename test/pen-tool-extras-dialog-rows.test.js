@@ -31,6 +31,6 @@ test('every Pen Tool Extras step names a requirement, the dialog draws each slid
   // Saved data: the storage keys are the ones shipped installs wrote.
   assert.deepEqual(Object.values(SETTINGS).map((row) => row.key), [
     'PenColor_thickness', 'PenColor_opacity', 'PenColor_dash', 'PenColor_arrowspacing', 'PenColor_outlinewidth',
-    'PenColor_outline', 'PenColor_middleerase', 'PenColor_linestyles', 'PenColor_sliders', 'EdgeMarks_marks'
+    'PenColor_outline', 'PenColor_middleerase', 'PenColor_dragcolor', 'PenColor_linestyles', 'PenColor_sliders', 'EdgeMarks_marks'
   ])
 })
