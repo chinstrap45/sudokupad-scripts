@@ -1,5 +1,5 @@
-// Takes docs/research/logic-masters-list-tools/logic-masters-list-tools.png, the homepage's picture of Logic Masters List Tools: a search result
-// page with "Save as random button" beside the permanent link, and the corner menu open. Every request is answered by this file's own routes or
+// Takes docs/research/logic-masters-list-tools/logic-masters-list-tools.png, the homepage's picture of Logic Masters List Tools: the observation list's
+// search with "Save as random button" beside the permanent link, the corner menu open and "Unobserve all solveds" beside the Random button. Every request is answered by this file's own routes or
 // aborted, so nothing reaches logic-masters.de (AGENTS.md): the results, titles and authors are made up here. 760 x 421 px, the
 // homepage's picture frame. Run from the repo root:
 // node docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs
@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 
 const SCRIPT = readFileSync(new URL('../../../logic-masters-list-tools.user.js', import.meta.url), 'utf8')
 const HOST = 'logic-masters.de'
-const SEARCH = `https://${HOST}/Raetselportal/Suche/erweitert.php?suchbewvergl=leer&suchazvergl=gr&suchaz=12`
+const SEARCH = `https://${HOST}/Raetselportal/Suche/erweitert.php?suchliste=beobachtung`
 const out = new URL('./logic-masters-list-tools.png', import.meta.url).pathname
 
 const RESULTS = [
@@ -21,7 +21,7 @@ const RESULTS = [
 const searchHtml = () => `<!doctype html><meta charset="utf-8"><title>Search</title>
 <body style="margin:0;padding:16px 24px;font:15px/1.4 Verdana,sans-serif;background:#fafafa">
 <h3 style="margin:0 0 4px">Extended search</h3>
-<p style="margin:0 0 12px;color:#444">373 entries have been found.</p>
+<p style="margin:0 0 12px;color:#444">89 entries have been found.</p>
 <table style="border-collapse:collapse;width:100%;background:#fff">${RESULTS.map(([title, author, state]) => `
 <tr style="border-bottom:1px solid #ddd"><td style="padding:8px"><a href="#">${title}</a><br><small style="color:#666">by ${author}</small></td><td style="padding:8px;color:#666">${state}</td></tr>`).join('')}
 </table>
