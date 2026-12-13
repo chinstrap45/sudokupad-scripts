@@ -254,3 +254,125 @@ describe('Center mark size and Corner mark size on the recording, with no reload
 
   it('no page error', () => { assert.deepEqual(errors, []) })
 })
+
+const SAMPLE = `${DIALOG} #ui-tweaks-sample`
+const SAMPLE_FILTER = '#ui-tweaks-sample-halo'
+
+// One of each kind of text on the board, as the sample has: a given (BOARD's), an entered digit, 4 and 9-digit center marks, corner marks and a cage total.
+const putSampleMarks = (p) => p.evaluate(() => {
+  const a = Framework.app
+  const put = (row, col, type, args) => {
+    a.deselect()
+    a.select(a.grid.getCell(row, col))
+    for (const arg of args) a.act({ type, arg })
+  }
+  put(0, 2, 'candidates', '123456789')
+  put(1, 2, 'candidates', '4567')
+  put(1, 1, 'pencilmarks', '123')
+  put(3, 1, 'value', '7')
+  a.deselect()
+})
+
+// What each kind of text computes to: the board's by selector, the sample's by class, the filter's blur and alpha behind a `url(#id)`.
+const KINDS = [
+  ['given', '#svgrenderer #cell-givens text', '.sample-given'],
+  ['value', '#svgrenderer #cell-values text', '.sample-value'],
+  ['center mark, 9 digits', '#svgrenderer #cell-candidates text[data-count="9"]', '.sample-candidate[data-count="9"]'],
+  ['center mark, 4 digits', '#svgrenderer #cell-candidates text[data-count="4"]', '.sample-candidate[data-count="4"]'],
+  ['corner mark', '#svgrenderer #cell-pencilmarks text', '.sample-pencilmark'],
+  ['cage total', '#svgrenderer #cages text', '.sample-label']
+]
+const looks = (p) => p.evaluate(([kinds, sampleSel, filterId, boardFilterId]) => {
+  const filterOf = (id) => {
+    const el = document.querySelector(`#${id}`)
+    return el && { blur: el.querySelector('feGaussianBlur').getAttribute('stdDeviation'), alpha: el.querySelector('feFlood').getAttribute('style') }
+  }
+  const read = (text, group) => {
+    const style = window.getComputedStyle(text)
+    const own = style.filter
+    const grouped = group ? window.getComputedStyle(text.parentElement).filter : 'none'
+    const filter = own !== 'none' ? own : grouped
+    return { fontSize: style.fontSize, fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth, haloed: filter !== 'none' }
+  }
+  const out = { board: {}, sample: {}, boardFilter: filterOf(boardFilterId), sampleFilter: filterOf(filterId) }
+  for (const [name, boardSel, sampleClass] of kinds) {
+    const board = document.querySelector(boardSel)
+    const sample = document.querySelector(`${sampleSel} ${sampleClass}`)
+    out.board[name] = board && read(board, true)
+    out.sample[name] = sample && read(sample, false)
+  }
+  return out
+}, [KINDS, SAMPLE, SAMPLE_FILTER.slice(1), FILTER.slice(1)])
+
+async function pick (p, selects) {
+  for (const [select, label] of selects) await p.locator(`${DIALOG} select[data-option="${select}"]`).selectOption({ label })
+}
+
+describe('The sample board in Board text, with no reload between checks', { concurrency: false }, () => {
+  let context, p, errors
+  before(async () => {
+    ;({ context, p, errors } = await openWith(browser(), []))
+    await p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
+    await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
+    await startPuzzle(p)
+    await addScripts(p, [SCRIPT_FILE])
+    await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
+    await putSampleMarks(p)
+  })
+  after(async () => { await context.close() })
+
+  it('sits at the top of Board text, with five cells and one text of each kind', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-heading + .ui-tweaks-sample-holder > #ui-tweaks-sample`).count(), 1)
+    assert.equal(await p.locator(`${SAMPLE} > rect`).count() >= 5, true)
+    for (const [name, , sampleClass] of KINDS) assert.ok(await p.locator(`${SAMPLE} ${sampleClass}`).count() >= 1, name)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('each select redraws it, the real board does not change until Save, and Cancel leaves it as it was', async () => {
+    const before = await looks(p)
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    const shown = await looks(p)
+    assert.equal(shown.sample.given.haloed, false)
+    await pick(p, [['markHalo', '8 px']])
+    assert.equal((await looks(p)).sample.given.haloed, true, 'Halo size')
+    await pick(p, [['haloStrength', '100%']])
+    assert.match((await looks(p)).sampleFilter.alpha, /flood-opacity: 1/, 'Halo strength')
+    await pick(p, [['centerMarkSize', '130%']])
+    const bigger = await looks(p)
+    assert.ok(parseFloat(bigger.sample['center mark, 4 digits'].fontSize) > parseFloat(shown.sample['center mark, 4 digits'].fontSize), 'Center mark size')
+    await pick(p, [['cornerMarkSize', '130%']])
+    assert.ok(parseFloat((await looks(p)).sample['corner mark'].fontSize) > parseFloat(shown.sample['corner mark'].fontSize), 'Corner mark size')
+    assert.deepEqual(await looks(p), { ...(await looks(p)), board: before.board, boardFilter: before.boardFilter }, 'the real board while the dialog is open')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.deepEqual((await looks(p)).board, before.board)
+    assert.equal((await looks(p)).boardFilter, null)
+  })
+
+  it('at the same settings its font size, fill and halo match the real board\'s for each kind of text, with and without Large digits', async () => {
+    for (const large of [false, true]) {
+      await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
+      for (const [halo, strength, center, corner] of [['Off', '70%', '100%', '100%'], ['6 px', '85%', '120%', '130%']]) {
+        await openScriptDialog(p, 'UI Tweaks', DIALOG)
+        await pick(p, [['markHalo', halo], ['haloStrength', strength], ['centerMarkSize', center], ['cornerMarkSize', corner]])
+        await closeDialogWith(p, 'Save', DIALOG)
+        await openScriptDialog(p, 'UI Tweaks', DIALOG)
+        const now = await looks(p)
+        for (const [name] of KINDS) {
+          const [board, sample] = [now.board[name], now.sample[name]]
+          const where = `${name}, ${halo}, ${center}/${corner}, large ${large}`
+          assert.ok(board && sample, `${where}: both exist`)
+          assert.equal(sample.fontSize, board.fontSize, `${where}: font size`)
+          assert.equal(sample.fill, board.fill, `${where}: fill`)
+          assert.equal(sample.haloed, board.haloed, `${where}: halo`)
+          assert.equal(sample.stroke, board.stroke, `${where}: stroke`)
+          assert.equal(sample.strokeWidth, board.strokeWidth, `${where}: stroke width`)
+        }
+        assert.deepEqual(now.sampleFilter, now.boardFilter, `${halo}: the filter's blur and alpha`)
+        await closeDialogWith(p, 'Cancel', DIALOG)
+      }
+    }
+  })
+
+  it('no page error', () => { assert.deepEqual(errors, []) })
+})
