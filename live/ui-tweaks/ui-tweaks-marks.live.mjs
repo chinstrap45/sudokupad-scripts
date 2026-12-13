@@ -1,3 +1,4 @@
+/* global Framework */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
@@ -13,7 +14,7 @@ const MARK_GROUPS = ['cell-candidates', 'cell-pencilmarks']
 const browser = useBrowser()
 
 // A center mark, a corner mark and an entered digit, through SudokuPad's own actions as the number pad does.
-const enter = (p) => p.evaluate(() => {
+const putMarks = (p) => p.evaluate(() => {
   const a = Framework.app
   for (const [row, col, type, arg] of [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6']]) {
     a.deselect()
@@ -28,9 +29,9 @@ const state = (p) => p.evaluate((groups) => {
   const read = (selector) => {
     const element = document.querySelector(selector)
     if (!element) return null
-    const style = getComputedStyle(element)
+    const style = window.getComputedStyle(element)
     const text = element.querySelector('text')
-    return { filter: style.filter, stroke: text ? getComputedStyle(text).stroke : 'no text' }
+    return { filter: style.filter, stroke: text ? window.getComputedStyle(text).stroke : 'no text' }
   }
   return {
     groups: Object.fromEntries(groups.map((id) => [id, read(`#svgrenderer #${id}`)])),
@@ -51,7 +52,7 @@ describe('Halo size on the recording, with no reload between choices', { concurr
   before(async () => {
     ;({ context, p, errors } = await openWith(browser(), [SCRIPT_FILE]))
     await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
-    await enter(p)
+    await putMarks(p)
     plain = await state(p)
   })
   after(async () => { await context.close() })

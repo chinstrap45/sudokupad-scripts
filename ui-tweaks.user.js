@@ -407,6 +407,7 @@
    * @param {Document} [doc]
    */
   function writeMarkHaloFilter (size, doc = document) {
+    /** @type {Element | null} */
     let holder = doc.getElementById(MARK_HALO_SVG_ID)
     if (!size) {
       if (holder) holder.remove()
@@ -417,7 +418,7 @@
       holder.id = MARK_HALO_SVG_ID
       holder.setAttribute('width', '0')
       holder.setAttribute('height', '0')
-      holder.style.position = 'absolute'
+      holder.setAttribute('style', 'position: absolute')
       doc.body.appendChild(holder)
     }
     holder.innerHTML = `<defs>${markHaloFilter(size)}</defs>`
