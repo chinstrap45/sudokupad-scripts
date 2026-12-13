@@ -209,10 +209,14 @@ Includes No Tab Letters, once its own script.
   `Framework.app.resize`.
 - `docs/research/ui-tweaks/no-tab-letters-micro-interaction-polish.md` — No Tab Letters: small touches (2026-11-08). Research
   only, against 0.1.4. See `docs/research/sudokupad-letter-tool.md`.
+- `docs/research/ui-tweaks/slow-board-text-choices.md` — Which Board text choices add more than 100 ms to an entry's redraw on Sudokuvania 2 (#1652, 2026-12-13): the table of each choice's added time, how it was taken, and why it is an upper bound.
+- `docs/research/ui-tweaks/ui-tweaks-marks-timing.mjs` — Takes that timing: an entry until the board is painted, with each choice saved alone, one page load from sudokupad.app.
 - `docs/research/ui-tweaks/ui-tweaks-marks-screenshot.mjs` — Takes the Halo size pictures (#1645, #1644):
-  `marks-halo-<size>-page-<n>.png`, each size on each of SudokuPad's three palette pages, and `docs/research/ui-tweaks/marks-halo-dark-page.png`.
+  `marks-halo-<size>-page-<n>.png`, each size (2 to 8 px, at 70%) on each of SudokuPad's three palette pages, `marks-halo-strength-<percent>-page-1.png` for each strength at 4 px, `marks-halo-board-<size>.png` and `marks-halo-board-strength-<percent>.png` on a puzzle with cages, an overlay and an underlay carrying text, and `docs/research/ui-tweaks/marks-halo-dark-page.png`.
 - `docs/research/ui-tweaks/ui-tweaks-mark-sizes-screenshot.mjs` — Takes the Center mark size and Corner mark size pictures
   (#1646): `marks-size-<percent>.png`, a cell with a 9-digit center mark and 8 corner marks at each step.
+- `docs/research/ui-tweaks/ui-tweaks-sample-screenshot.mjs` — Takes `docs/research/ui-tweaks/marks-sample-vs-board.png` (#1653): the sample board in
+  Board text above the real board's first row set up the same way, at Halo size 6 px, Halo strength 85% and both mark sizes 120%.
 
 ## Co-op room
 

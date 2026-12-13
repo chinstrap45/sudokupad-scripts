@@ -3,17 +3,48 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
-import { openWith, useBrowser } from '../session.mjs'
+import { addScripts, openWith, useBrowser } from '../session.mjs'
+import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
+import { startPuzzle } from '../page.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
 const DIALOG = UI_TWEAKS_DIALOG
 const HALO = `${DIALOG} select[data-option="markHalo"]`
+const STRENGTH = `${DIALOG} select[data-option="haloStrength"]`
 const FILTER = '#ui-tweaks-mark-halo'
-const MARK_GROUPS = ['cell-candidates', 'cell-pencilmarks']
+const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
 // The width SudokuPad's Outlines on digits gives every text's stroke (--text-stroke-width); with it off the stroke has no width.
 const OUTLINE_WIDTH = '2px'
 
+// The choices listed as slow, from docs/research/ui-tweaks/slow-board-text-choices.md: the Halo sizes, and no mark size.
+const SLOW_CHOICES = [2, 4, 6, 8].map((size) => ['markHalo', size])
+
 const browser = useBrowser()
+
+// A setter's text with a stroke of its own, as SudokuPad's f-puzzles import gives white text a black one; it comes after the first overlay's text, which `state` reads.
+const SETTER_TEXT = 'W'
+// A puzzle with a given, killer cages, an overlay and an underlay that each carry text, and a rect beside that text (docs/research/sudokupad-board-text-groups.md).
+const BOARD = puzzleData({
+  id: 'ui-tweaks-board-text',
+  givens: [[4, 4, 5]],
+  metadata: { title: 'board text' },
+  cages: [{ cells: [[0, 0], [0, 1]], value: '12' }, { cells: [[2, 2], [2, 3], [3, 3]], value: '15' }],
+  overlays: [{ center: [6, 6], width: 0.8, height: 0.8, rounded: true, backgroundColor: '#ffffff', borderColor: '#000000', borderThickness: 1, text: '7', fontSize: 16, color: '#000000' },
+    { center: [1, 7], width: 0.25, height: 0.25, rounded: false, text: SETTER_TEXT, fontSize: 32, color: '#ffffff', textStroke: '#000' }],
+  underlays: [{ center: [7, 2], width: 0.8, height: 0.8, backgroundColor: '#cccccc', borderColor: '#cccccc', borderThickness: 1, text: '9', fontSize: 16, color: '#000000' }]
+})
+
+// A page on BOARD with UI Tweaks injected and SudokuPad's Outlines on digits on. A second puzzle in the tab makes SudokuPad load Tag Manager again (`answerTagManager`).
+async function openBoard () {
+  const opened = await openWith(browser(), [])
+  const { p } = opened
+  await answerTagManager(p)
+  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
+  await startPuzzle(p)
+  await addScripts(p, [SCRIPT_FILE])
+  await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
+  return opened
+}
 
 // A center mark, a corner mark and an entered digit, through SudokuPad's own actions as the number pad does.
 const putMarks = (p) => p.evaluate(() => {
@@ -26,36 +57,41 @@ const putMarks = (p) => p.evaluate(() => {
   a.deselect()
 })
 
-// The filter, stroke color and stroke width of each group, as the page computes them; a group with no element yet reads null.
-const state = (p) => p.evaluate((groups) => {
-  const read = (selector) => {
-    const element = document.querySelector(selector)
-    if (!element) return null
-    const style = window.getComputedStyle(element)
-    const text = element.querySelector('text')
-    if (!text) return { filter: style.filter, stroke: 'no text', strokeWidth: 'no text' }
-    const textStyle = window.getComputedStyle(text)
-    return { filter: style.filter, stroke: textStyle.stroke, strokeWidth: textStyle.strokeWidth }
+// Each kind of board text as the page computes it: the filter and stroke of the text and of its group, the group's other children, and whether a text of that kind exists.
+const state = (p) => p.evaluate(([groups, setterText]) => {
+  const read = (text) => {
+    const style = window.getComputedStyle(text)
+    const group = window.getComputedStyle(text.parentElement)
+    return { filter: style.filter, groupFilter: group.filter, stroke: style.stroke, strokeWidth: style.strokeWidth }
   }
-  return {
-    groups: Object.fromEntries(groups.map((id) => [id, read(`#svgrenderer #${id}`)])),
-    given: read('#svgrenderer #cell-givens'),
-    value: read('#svgrenderer #cell-values'),
-    filters: document.querySelectorAll('#ui-tweaks-mark-halo').length
+  const out = { cells: {}, filters: document.querySelectorAll('#ui-tweaks-mark-halo').length, shapes: {} }
+  for (const id of groups) {
+    const text = document.querySelector(`#svgrenderer #${id} text`)
+    out.cells[id] = text && read(text)
   }
-}, MARK_GROUPS)
+  for (const id of ['cages', 'overlay', 'underlay']) {
+    const text = document.querySelector(`#svgrenderer #${id} text`)
+    out[id] = text && read(text)
+    out.shapes[id] = [...document.querySelectorAll(`#svgrenderer #${id} > *:not(text), #svgrenderer #${id} :is(rect, path, line, polyline)`)].map((el) => window.getComputedStyle(el).filter)
+  }
+  const setter = [...document.querySelectorAll('#svgrenderer #overlay text')].find((text) => text.textContent === setterText)
+  out.setter = setter && read(setter)
+  const box = document.querySelector('#svgrenderer #cages rect')
+  out.cageBoxFill = box && window.getComputedStyle(box).fill
+  return out
+}, [CELL_GROUPS, SETTER_TEXT])
 
-async function choose (p, label) {
+async function choose (p, label, strength) {
   await openScriptDialog(p, 'UI Tweaks', DIALOG)
   await p.locator(HALO).selectOption({ label })
+  if (strength) await p.locator(STRENGTH).selectOption({ label: strength })
   await closeDialogWith(p, 'Save', DIALOG)
 }
 
-describe('Halo size on the recording, with no reload between choices', { concurrency: false }, () => {
+describe('Halo size on a puzzle with cages, an overlay and an underlay, with no reload between choices', { concurrency: false }, () => {
   let context, p, errors, plain
   before(async () => {
-    ;({ context, p, errors } = await openWith(browser(), [SCRIPT_FILE]))
-    await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
+    ;({ context, p, errors } = await openBoard())
     await putMarks(p)
     plain = await state(p)
   })
@@ -63,49 +99,80 @@ describe('Halo size on the recording, with no reload between choices', { concurr
 
   it('Off by default: no filter element, and SudokuPad\'s Outlines on digits stroke on every text', async () => {
     assert.equal(plain.filters, 0)
-    for (const part of ['given', 'value']) assert.equal(plain[part].strokeWidth, OUTLINE_WIDTH, part)
-    for (const id of MARK_GROUPS) {
-      assert.equal(plain.groups[id].filter, 'none', id)
-      assert.notEqual(plain.groups[id].stroke, 'none', id)
-      assert.equal(plain.groups[id].strokeWidth, OUTLINE_WIDTH, id)
+    for (const id of CELL_GROUPS) {
+      assert.equal(plain.cells[id].filter, 'none', id)
+      assert.equal(plain.cells[id].groupFilter, 'none', id)
+      assert.equal(plain.cells[id].strokeWidth, OUTLINE_WIDTH, id)
+    }
+    for (const id of ['cages', 'overlay', 'underlay']) {
+      assert.ok(plain[id], `the puzzle has text in #${id}`)
+      assert.equal(plain[id].strokeWidth, OUTLINE_WIDTH, id)
     }
   })
 
-  it('the dialog has a Marks heading over a Halo size pulldown set to Off', async () => {
+  it('the dialog has a Board text heading over Halo size at Off and Halo strength at 70%', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(HALO).inputValue(), '0')
-    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-heading`).textContent(), 'Marks')
-    assert.deepEqual(await p.locator(`${HALO} option`).allTextContents(), ['Off', '2 px', '4 px', '6 px', '8 px', '10 px', '12 px'])
+    assert.equal(await p.locator(STRENGTH).inputValue(), '70')
+    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-heading`).textContent(), 'Board text')
+    assert.deepEqual(await p.locator(`${HALO} option`).allTextContents(), ['Off', '2 px *', '4 px *', '6 px *', '8 px *'])
+    assert.deepEqual(await p.locator(`${STRENGTH} option`).allTextContents(), ['50%', '70%', '85%', '100%'])
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
-  it('after Save at 12 px both mark groups carry the filter and no stroke, the filter exists once, givens and entered digits keep their stroke', async () => {
-    await choose(p, '12 px')
+  it('a * follows exactly the listed choices of every size row, and one note says what it means', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    const starred = await p.locator(`${DIALOG} select[data-option]`).evaluateAll((selects) => selects.flatMap((select) => [...select.options].filter((option) => option.textContent.endsWith(' *')).map((option) => `${select.dataset.option}:${option.value}`)))
+    assert.deepEqual(starred, SLOW_CHOICES.map(([name, value]) => `${name}:${value}`))
+    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-slow-note`).allTextContents(), ['* can slow a very large puzzle.'])
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('after Save at 8 px every kind of board text carries the halo and no stroke, the filter exists once, a cage total keeps its white box and no cage line or overlay rect is filtered', async () => {
+    await choose(p, '8 px *')
     const now = await state(p)
     assert.equal(now.filters, 1)
-    for (const id of MARK_GROUPS) {
-      assert.match(now.groups[id].filter, /ui-tweaks-mark-halo/, id)
-      assert.equal(now.groups[id].stroke, 'none', id)
+    for (const id of CELL_GROUPS) {
+      assert.match(now.cells[id].groupFilter, /ui-tweaks-mark-halo/, id)
+      assert.equal(now.cells[id].stroke, 'none', id)
     }
-    for (const part of ['given', 'value']) {
-      assert.equal(now[part].filter, 'none', part)
-      assert.equal(now[part].stroke, plain[part].stroke, part)
-      assert.equal(now[part].strokeWidth, OUTLINE_WIDTH, part)
+    for (const id of ['cages', 'overlay', 'underlay']) {
+      assert.match(now[id].filter, /ui-tweaks-mark-halo/, `text in #${id}`)
+      assert.equal(now[id].groupFilter, 'none', `#${id} itself is not filtered`)
+      assert.equal(now[id].stroke, 'none', id)
+      assert.deepEqual(now.shapes[id].filter((filter) => filter !== 'none'), [], `a shape in #${id} is filtered`)
     }
+    assert.equal(now.cageBoxFill, plain.cageBoxFill)
     assert.equal(await p.locator(FILTER).count(), 1)
   })
 
-  it('another size changes the one filter without adding a second', async () => {
-    await choose(p, '4 px')
+  it('a setter\'s own text stroke (a puzzle\'s textStroke) is the same after Save at 8 px', async () => {
+    assert.equal(plain.setter.stroke, 'rgb(0, 0, 0)')
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await p.locator(HALO).selectOption('8')
+    await closeDialogWith(p, 'Save', DIALOG)
+    const now = await state(p)
+    assert.equal(now.setter.stroke, plain.setter.stroke)
+    assert.equal(now.setter.strokeWidth, plain.setter.strokeWidth)
+  })
+
+  it('another size changes the one filter without adding a second, and a strength changes only its alpha', async () => {
+    await choose(p, '4 px *')
     assert.equal((await state(p)).filters, 1)
     assert.match(await p.locator(`${FILTER} feGaussianBlur`).getAttribute('stdDeviation'), /^1\.33$/)
+    assert.match(await p.locator(`${FILTER} feFlood`).getAttribute('style'), /flood-opacity: 0\.7/)
+    await choose(p, '4 px *', '100%')
+    assert.match(await p.locator(`${FILTER} feFlood`).getAttribute('style'), /flood-opacity: 1/)
+    assert.match(await p.locator(`${FILTER} feGaussianBlur`).getAttribute('stdDeviation'), /^1\.33$/)
+    assert.equal((await state(p)).filters, 1)
   })
 
   it('Off removes the filter and gives SudokuPad\'s stroke back', async () => {
     await choose(p, 'Off')
     const now = await state(p)
     assert.equal(now.filters, 0)
-    for (const id of MARK_GROUPS) assert.deepEqual(now.groups[id], plain.groups[id], id)
+    assert.deepEqual(now.cells, plain.cells)
+    for (const id of ['cages', 'overlay', 'underlay']) assert.deepEqual(now[id], plain[id], id)
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })
@@ -167,11 +234,11 @@ describe('Center mark size and Corner mark size on the recording, with no reload
   })
   after(async () => { await context.close() })
 
-  it('the dialog lists 100 to 150 percent for each, both at 100', async () => {
+  it('the dialog lists 100 to 130 percent for each, both at 100', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     for (const select of [CENTER, CORNER]) {
       assert.equal(await p.locator(select).inputValue(), '100')
-      assert.deepEqual(await p.locator(`${select} option`).allTextContents(), ['100%', '110%', '120%', '130%', '140%', '150%'])
+      assert.deepEqual(await p.locator(`${select} option`).allTextContents(), ['100%', '110%', '120%', '130%'])
     }
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
@@ -184,7 +251,7 @@ describe('Center mark size and Corner mark size on the recording, with no reload
       const plain = await sizes(p)
       assert.ok(Math.abs(plain.center[1].font - BASE_PX.candidate[key]) < 0.05, `1-digit mark at 100%: ${plain.center[1].font}`)
       assert.ok(Math.abs(plain.corner.font - BASE_PX.pencilmark[key]) < 0.05, `corner mark at 100%: ${plain.corner.font}`)
-      for (const step of [110, 120, 130, 140, 150]) {
+      for (const step of [110, 120, 130]) {
         await chooseSizes(p, step, step)
         const now = await sizes(p)
         assert.ok(Math.abs(now.center[1].font - plain.center[1].font * step / 100) < 0.05, `1 digit at ${step}%: ${now.center[1].font}`)
@@ -204,6 +271,124 @@ describe('Center mark size and Corner mark size on the recording, with no reload
     const now = await sizes(p)
     assert.ok(Math.abs(now.center[1].font - BASE_PX.candidate.plain) < 0.05, `1-digit mark: ${now.center[1].font}`)
     assert.ok(Math.abs(now.center[9].font - NINE_DIGIT_PX) < 0.05, `9-digit mark: ${now.center[9].font}`)
+  })
+
+  it('no page error', () => { assert.deepEqual(errors, []) })
+})
+
+const SAMPLE = `${DIALOG} #ui-tweaks-sample`
+const SAMPLE_FILTER = '#ui-tweaks-sample-halo'
+
+// One of each kind of text on the board, as the sample has: a given (BOARD's), an entered digit, 4 and 9-digit center marks, corner marks and a cage total.
+const putSampleMarks = (p) => p.evaluate(() => {
+  const a = Framework.app
+  const put = (row, col, type, args) => {
+    a.deselect()
+    a.select(a.grid.getCell(row, col))
+    for (const arg of args) a.act({ type, arg })
+  }
+  put(0, 2, 'candidates', '123456789')
+  put(1, 2, 'candidates', '4567')
+  put(1, 1, 'pencilmarks', '123')
+  put(3, 1, 'value', '7')
+  a.deselect()
+})
+
+// What each kind of text computes to: the board's by selector, the sample's by class, the filter's blur and alpha behind a `url(#id)`.
+const KINDS = [
+  ['given', '#svgrenderer #cell-givens text', '.sample-given'],
+  ['value', '#svgrenderer #cell-values text', '.sample-value'],
+  ['center mark, 9 digits', '#svgrenderer #cell-candidates text[data-count="9"]', '.sample-candidate[data-count="9"]'],
+  ['center mark, 4 digits', '#svgrenderer #cell-candidates text[data-count="4"]', '.sample-candidate[data-count="4"]'],
+  ['corner mark', '#svgrenderer #cell-pencilmarks text', '.sample-pencilmark'],
+  ['cage total', '#svgrenderer #cages text', '.sample-label']
+]
+const looks = (p) => p.evaluate(([kinds, sampleSel, filterId, boardFilterId]) => {
+  const filterOf = (id) => {
+    const el = document.querySelector(`#${id}`)
+    return el && { blur: el.querySelector('feGaussianBlur').getAttribute('stdDeviation'), alpha: el.querySelector('feFlood').getAttribute('style') }
+  }
+  const read = (text, group) => {
+    const style = window.getComputedStyle(text)
+    const own = style.filter
+    const grouped = group ? window.getComputedStyle(text.parentElement).filter : 'none'
+    const filter = own !== 'none' ? own : grouped
+    return { fontSize: style.fontSize, fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth, haloed: filter !== 'none' }
+  }
+  const out = { board: {}, sample: {}, boardFilter: filterOf(boardFilterId), sampleFilter: filterOf(filterId) }
+  for (const [name, boardSel, sampleClass] of kinds) {
+    const board = document.querySelector(boardSel)
+    const sample = document.querySelector(`${sampleSel} ${sampleClass}`)
+    out.board[name] = board && read(board, true)
+    out.sample[name] = sample && read(sample, false)
+  }
+  return out
+}, [KINDS, SAMPLE, SAMPLE_FILTER.slice(1), FILTER.slice(1)])
+
+async function pick (p, selects) {
+  for (const [select, label] of selects) await p.locator(`${DIALOG} select[data-option="${select}"]`).selectOption({ label })
+}
+
+describe('The sample board in Board text, with no reload between checks', { concurrency: false }, () => {
+  let context, p, errors
+  before(async () => {
+    ;({ context, p, errors } = await openBoard())
+    await putSampleMarks(p)
+  })
+  after(async () => { await context.close() })
+
+  it('sits at the top of Board text, with five cells and one text of each kind', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-heading + .ui-tweaks-sample-holder > #ui-tweaks-sample`).count(), 1)
+    // Five cells and the cage total's label box.
+    assert.equal(await p.locator(`${SAMPLE} > rect`).count(), 6)
+    for (const [name, , sampleClass] of KINDS) assert.ok(await p.locator(`${SAMPLE} ${sampleClass}`).count() >= 1, name)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  it('each select redraws it, the real board does not change until Save, and Cancel leaves it as it was', async () => {
+    const before = await looks(p)
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    const shown = await looks(p)
+    assert.equal(shown.sample.given.haloed, false)
+    await pick(p, [['markHalo', '8 px *']])
+    assert.equal((await looks(p)).sample.given.haloed, true, 'Halo size')
+    await pick(p, [['haloStrength', '100%']])
+    assert.match((await looks(p)).sampleFilter.alpha, /flood-opacity: 1/, 'Halo strength')
+    await pick(p, [['centerMarkSize', '130%']])
+    const bigger = await looks(p)
+    assert.ok(parseFloat(bigger.sample['center mark, 4 digits'].fontSize) > parseFloat(shown.sample['center mark, 4 digits'].fontSize), 'Center mark size')
+    await pick(p, [['cornerMarkSize', '130%']])
+    assert.ok(parseFloat((await looks(p)).sample['corner mark'].fontSize) > parseFloat(shown.sample['corner mark'].fontSize), 'Corner mark size')
+    assert.deepEqual(await looks(p), { ...(await looks(p)), board: before.board, boardFilter: before.boardFilter }, 'the real board while the dialog is open')
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.deepEqual((await looks(p)).board, before.board)
+    assert.equal((await looks(p)).boardFilter, null)
+  })
+
+  it('at the same settings its font size, fill and halo match the real board\'s for each kind of text, with and without Large digits', async () => {
+    for (const large of [false, true]) {
+      await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
+      for (const [halo, strength, center, corner] of [['Off', '70%', '100%', '100%'], ['6 px *', '85%', '120%', '130%']]) {
+        await openScriptDialog(p, 'UI Tweaks', DIALOG)
+        await pick(p, [['markHalo', halo], ['haloStrength', strength], ['centerMarkSize', center], ['cornerMarkSize', corner]])
+        await closeDialogWith(p, 'Save', DIALOG)
+        await openScriptDialog(p, 'UI Tweaks', DIALOG)
+        const now = await looks(p)
+        for (const [name] of KINDS) {
+          const [board, sample] = [now.board[name], now.sample[name]]
+          const where = `${name}, ${halo}, ${center}/${corner}, large ${large}`
+          assert.ok(board && sample, `${where}: both exist`)
+          assert.equal(sample.fontSize, board.fontSize, `${where}: font size`)
+          assert.equal(sample.fill, board.fill, `${where}: fill`)
+          assert.equal(sample.haloed, board.haloed, `${where}: halo`)
+          assert.equal(sample.stroke, board.stroke, `${where}: stroke`)
+          assert.equal(sample.strokeWidth, board.strokeWidth, `${where}: stroke width`)
+        }
+        assert.deepEqual(now.sampleFilter, now.boardFilter, `${halo}: the filter's blur and alpha`)
+        await closeDialogWith(p, 'Cancel', DIALOG)
+      }
+    }
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })
