@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
   assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, haloStrength: 70, centerMarkSize: 100, cornerMarkSize: 100 })
@@ -605,4 +605,35 @@ test('centerMarkScale: every count from 1 to 10, with and without Large digits, 
       assert.ok(top === 1.3 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}): ${top} is not the largest scale that fits`)
     }
   }
+})
+
+test('sampleBoardSvg: five cells (white, then colors 8, 9, r, 3) at the cell-color opacity, one text of each kind', () => {
+  const svg = sampleBoardSvg(DEFAULT_OPTIONS)
+  assert.equal((svg.match(/<rect [^>]*fill-opacity="var\(--cell-color-opacity/g) || []).length, 4)
+  for (const key of ['8', '9', 'r', '3']) assert.match(svg, new RegExp(`var\\(--cell-color-${key},`))
+  for (const cls of ['sample-given', 'sample-value', 'sample-label']) assert.equal((svg.match(new RegExp(`class="${cls}"`, 'g')) || []).length, 1, cls)
+  assert.deepEqual(svg.match(/<text [^>]*data-count="\d+"/g).map((t) => t.match(/data-count="\d+"/)[0]), ['data-count="9"', 'data-count="4"'])
+  assert.equal((svg.match(/class="sample-pencilmark"/g) || []).length, 3)
+})
+
+test('sampleBoardSvg: Halo size Off has no filter and keeps the stroke; a size has the filter of buildCss\'s values and no stroke', () => {
+  const off = sampleBoardSvg(DEFAULT_OPTIONS)
+  assert.ok(!off.includes('<filter'))
+  assert.ok(!off.includes('stroke: none'))
+  const on = sampleBoardSvg({ ...DEFAULT_OPTIONS, markHalo: 6, haloStrength: 85 })
+  assert.ok(on.includes(markHaloFilter(6, 85, SAMPLE_FILTER_ID)))
+  assert.match(on, /#ui-tweaks-sample text \{ stroke: none !important; filter: url\(#ui-tweaks-sample-halo\); \}/)
+})
+
+test('sampleBoardSvg: the mark sizes are the rules buildCss gives the board, on the sample\'s own classes and scope', () => {
+  const css = (options) => sampleBoardSvg({ ...DEFAULT_OPTIONS, ...options })
+  const board = buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 130, cornerMarkSize: 120 })
+  const sample = css({ centerMarkSize: 130, cornerMarkSize: 120 })
+  for (const line of board.split('\n')) {
+    const scoped = line.replace(/\.cell-candidate/, '#ui-tweaks-sample .sample-candidate').replace(/\.cell-pencilmark/, '#ui-tweaks-sample .sample-pencilmark')
+    assert.ok(sample.includes(scoped), scoped)
+  }
+  // At 100% the page needs no rule, and the sample still sizes its marks: SudokuPad's 1.2rem and 1.1rem.
+  assert.match(css({}), /#ui-tweaks-sample \.sample-candidate \{ font-size: calc\(1\.2rem \* 1\) !important; \}/)
+  assert.match(css({}), /#ui-tweaks-sample \.sample-pencilmark \{ font-size: calc\(1\.1rem \* 1\) !important; \}/)
 })
