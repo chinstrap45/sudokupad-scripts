@@ -10,7 +10,7 @@ import { openPage, readyForPicture, startPuzzle } from '../../../live/page.mjs'
 import { puzzleData, puzzleIdFor } from '../../../live/puzzles.mjs'
 
 const HERE = new URL('./', import.meta.url).pathname
-const SIZES = [100, 110, 120, 130, 140, 150]
+const SIZES = [100, 110, 120, 130]
 const read = (file) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8')
 // SudokuPad's board font is Tahoma, which headless Chromium on Linux does not have; Windows' own files are read from WSL.
 const TAHOMA = [['tahoma.ttf', 400], ['tahomabd.ttf', 700]].map(([file, weight]) =>
