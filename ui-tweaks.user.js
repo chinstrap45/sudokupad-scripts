@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.108
+// @version      0.1.109
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.108'
+  const VERSION = '0.1.109'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -76,6 +76,10 @@
   const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
   const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
   const savedMarkSize = (data) => (MARK_SIZES.includes(data) ? data : undefined)
+
+  // The choices that add more than 100 ms on Sudokuvania 2 (docs/research/ui-tweaks/slow-board-text-choices.md, the table of added time), by option.
+  const SLOW_CHOICES = /** @type {Record<string, number[]>} */ ({ [MARK_HALO]: [2, 4, 6, 8] })
+  const SLOW_NOTE = '* can slow a very large puzzle.'
 
   // <lib:plain>
   // Generated from lib/plain.js; edit that file and run node sync-lib.js.
@@ -1940,7 +1944,7 @@
   const { saved, letterKeys, rightDrag, wheel, welcomeBar, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, sampleBoardSvg, sampleBoardCss, SAMPLE_ID, SAMPLE_FILTER_ID, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex }
+    module.exports = { VERSION, sampleBoardSvg, sampleBoardCss, SAMPLE_ID, SAMPLE_FILTER_ID, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex }
   }
   if (typeof document === 'undefined') return
 
@@ -2031,14 +2035,16 @@
    * @param {{ value: number, text: string }[]} choices
    * @param {string} hint
    */
-  const selectRow = (name, label, choices, hint) => `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice">${label}<select data-option="${name}">${choices.map((choice) => `<option value="${choice.value}">${choice.text}</option>`).join('')}</select></label><small>${hint}</small></div>`
+  // A choice listed in SLOW_CHOICES for its option shows a `*`, which the note under the section explains.
+  const selectRow = (name, label, choices, hint) => `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice">${label}<select data-option="${name}">${choices.map((choice) => `<option value="${choice.value}">${choice.text}${(SLOW_CHOICES[name] || []).includes(choice.value) ? ' *' : ''}</option>`).join('')}</select></label><small>${hint}</small></div>`
   const DIGIT_PAD_ROW = selectRow(DIGIT_PAD, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS.map((step) => ({ value: step.percent, text: step.label })), 'Smaller or larger digit buttons. SudokuPad fits the whole controls column to the window, so the digits grow most on a large screen, and on a laptop the other buttons shrink to make room.')
   const MARK_SIZE_CHOICES = MARK_SIZES.map((size) => ({ value: size, text: `${size}%` }))
   const MARKS_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div><div class="${CLASS_PREFIX}sample-holder"></div>` +
     selectRow(MARK_HALO, MARK_HALO_LABEL, MARK_HALO_SIZES.map((size) => ({ value: size, text: size === MARK_HALO_DEFAULT ? 'Off' : `${size} px` })), "A soft outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") +
     selectRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, HALO_STRENGTHS.map((percent) => ({ value: percent, text: `${percent}%` })), 'How solid the halo is. Lower is fainter.') +
     selectRow(CENTER_MARK_SIZE, 'Center mark size', MARK_SIZE_CHOICES, 'Bigger center marks. A mark stops growing where it would run past its cell.') +
-    selectRow(CORNER_MARK_SIZE, 'Corner mark size', MARK_SIZE_CHOICES, 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.')
+    selectRow(CORNER_MARK_SIZE, 'Corner mark size', MARK_SIZE_CHOICES, 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.') +
+    `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>`
   const SELECT_ROWS = [DIGIT_PAD, MARK_HALO, HALO_STRENGTH, CENTER_MARK_SIZE, CORNER_MARK_SIZE]
 
   function openDialog () {
