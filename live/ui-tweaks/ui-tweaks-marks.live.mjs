@@ -10,6 +10,8 @@ const DIALOG = UI_TWEAKS_DIALOG
 const HALO = `${DIALOG} select[data-option="markHalo"]`
 const FILTER = '#ui-tweaks-mark-halo'
 const MARK_GROUPS = ['cell-candidates', 'cell-pencilmarks']
+// The width SudokuPad's Outlines on digits gives every text's stroke (--text-stroke-width); with it off the stroke has no width.
+const OUTLINE_WIDTH = '2px'
 
 const browser = useBrowser()
 
@@ -24,14 +26,16 @@ const putMarks = (p) => p.evaluate(() => {
   a.deselect()
 })
 
-// The filter and stroke of each group, as the page computes them; a group with no element yet reads null.
+// The filter, stroke color and stroke width of each group, as the page computes them; a group with no element yet reads null.
 const state = (p) => p.evaluate((groups) => {
   const read = (selector) => {
     const element = document.querySelector(selector)
     if (!element) return null
     const style = window.getComputedStyle(element)
     const text = element.querySelector('text')
-    return { filter: style.filter, stroke: text ? window.getComputedStyle(text).stroke : 'no text' }
+    if (!text) return { filter: style.filter, stroke: 'no text', strokeWidth: 'no text' }
+    const textStyle = window.getComputedStyle(text)
+    return { filter: style.filter, stroke: textStyle.stroke, strokeWidth: textStyle.strokeWidth }
   }
   return {
     groups: Object.fromEntries(groups.map((id) => [id, read(`#svgrenderer #${id}`)])),
@@ -57,13 +61,13 @@ describe('Halo size on the recording, with no reload between choices', { concurr
   })
   after(async () => { await context.close() })
 
-  it('Off by default: no filter element, and SudokuPad\'s stroke on the marks', async () => {
+  it('Off by default: no filter element, and SudokuPad\'s Outlines on digits stroke on every text', async () => {
     assert.equal(plain.filters, 0)
-    for (const part of ['given', 'value']) assert.notEqual(plain[part].stroke, 'no text', part)
+    for (const part of ['given', 'value']) assert.equal(plain[part].strokeWidth, OUTLINE_WIDTH, part)
     for (const id of MARK_GROUPS) {
       assert.equal(plain.groups[id].filter, 'none', id)
-      assert.notEqual(plain.groups[id].stroke, 'no text', id)
       assert.notEqual(plain.groups[id].stroke, 'none', id)
+      assert.equal(plain.groups[id].strokeWidth, OUTLINE_WIDTH, id)
     }
   })
 
@@ -86,6 +90,7 @@ describe('Halo size on the recording, with no reload between choices', { concurr
     for (const part of ['given', 'value']) {
       assert.equal(now[part].filter, 'none', part)
       assert.equal(now[part].stroke, plain[part].stroke, part)
+      assert.equal(now[part].strokeWidth, OUTLINE_WIDTH, part)
     }
     assert.equal(await p.locator(FILTER).count(), 1)
   })
@@ -110,6 +115,8 @@ const CENTER = `${DIALOG} select[data-option="centerMarkSize"]`
 const CORNER = `${DIALOG} select[data-option="cornerMarkSize"]`
 // SudokuPad's own sizes in px at a 16px root: 1.2rem and 1.3rem for center marks, 1.1rem and 1.3rem for corner marks.
 const BASE_PX = { candidate: { plain: 19.2, large: 20.8 }, pencilmark: { plain: 17.6, large: 20.8 } }
+// SudokuPad's 9-digit center mark at a 16px root without Large digits: 70% of its parent's size.
+const NINE_DIGIT_PX = 11.2
 
 // An empty cell for each mark: a center mark of 1, 5, 6, 9 digits and a corner mark; the recording's puzzle has givens in some cells.
 const putSizedMarks = (p) => p.evaluate(() => {
@@ -170,7 +177,7 @@ describe('Center mark size and Corner mark size on the recording, with no reload
   })
 
   for (const large of [false, true]) {
-    it(`${large ? 'with' : 'without'} Large digits, after Save each step scales the 1-digit center mark and the corner mark, and a 5 to 10 digit center mark stays inside its cell`, async () => {
+    it(`${large ? 'with' : 'without'} Large digits, after Save each step scales the 1-digit center mark and the corner mark, and a 5, 6, 9 or 10 digit center mark stays inside its cell`, async () => {
       await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
       const key = large ? 'large' : 'plain'
       await chooseSizes(p, 100, 100)
@@ -195,8 +202,8 @@ describe('Center mark size and Corner mark size on the recording, with no reload
     await p.evaluate(() => Framework.setSetting('largedigits', false))
     await chooseSizes(p, 100, 100)
     const now = await sizes(p)
-    assert.ok(Math.abs(now.center[1].font - 19.2) < 0.05)
-    assert.ok(Math.abs(now.center[9].font - 11.2) < 0.05)
+    assert.ok(Math.abs(now.center[1].font - BASE_PX.candidate.plain) < 0.05, `1-digit mark: ${now.center[1].font}`)
+    assert.ok(Math.abs(now.center[9].font - NINE_DIGIT_PX) < 0.05, `9-digit mark: ${now.center[9].font}`)
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })

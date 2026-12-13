@@ -480,6 +480,7 @@ test('buildCss: any Halo size filters both mark groups, turns their stroke off, 
     assert.match(css, /#svgrenderer #cell-candidates text, #svgrenderer #cell-pencilmarks text \{ stroke: none !important; \}/)
     assert.match(css, /#svgrenderer #cell-candidates, #svgrenderer #cell-pencilmarks \{ filter: url\(#ui-tweaks-mark-halo\); \}/)
     assert.doesNotMatch(css, /cell-given|cell-value/)
+    for (const rule of css.split('\n')) assert.match(rule.split('{')[0], /^(#svgrenderer #cell-(candidates|pencilmarks)( text)?(, |\s*$))+$/, `a rule outside the mark groups: ${rule}`)
   }
 })
 
@@ -536,9 +537,12 @@ test('buildCss: a center mark size scales 1.2rem (1.3rem under Large digits) and
     assert.match(css, new RegExp(`\\.cell-candidate\\[data-count="${count}"\\] \\{ font-size: calc\\(${percent}% \\* ${centerMarkScale(150, count)}\\) !important; \\}`), String(count))
   }
   assert.match(css, /\.setting-largedigits \.cell-candidate\[data-count="9"\] \{ font-size: calc\(65% \* /)
+  const rules = css.split('\n')
   for (const count of [1, 2, 3, 4, 5]) {
-    assert.ok(css.includes(`.cell-candidate[data-count="${count}"] { font-size: calc(1.2rem * ${centerMarkScale(150, count)}) !important; }`), `${count}`)
-    assert.ok(css.includes(`.setting-largedigits .cell-candidate[data-count="${count}"] { font-size: calc(1.3rem * ${centerMarkScale(150, count, true)}) !important; }`), `${count} large`)
+    for (const rule of [
+      `.cell-candidate[data-count="${count}"] { font-size: calc(1.2rem * ${centerMarkScale(150, count)}) !important; }`,
+      `.setting-largedigits .cell-candidate[data-count="${count}"] { font-size: calc(1.3rem * ${centerMarkScale(150, count, true)}) !important; }`
+    ]) assert.ok(rules.includes(rule), `missing rule: ${rule}`)
   }
   assert.doesNotMatch(css, /cell-pencilmark/)
 })
@@ -553,13 +557,13 @@ test('centerMarkScale: every count from 1 to 10, with and without Large digits, 
     for (let count = 1; count <= 10; count++) {
       for (const size of MARK_SIZES) {
         const scale = centerMarkScale(size, count, large)
-        assert.ok(scale <= size / 100, `${size} ${count}`)
-        assert.ok(widths[count] * scale <= CELL_WIDTH, `${size} ${count} ${large} fits`)
+        assert.ok(scale <= size / 100, `${count} digits at ${size}% (large ${large}): scale ${scale} is above the step`)
+        assert.ok(widths[count] * scale <= CELL_WIDTH, `${count} digits at ${size}% (large ${large}): ${widths[count] * scale} px is past the ${CELL_WIDTH} px cell`)
       }
       assert.equal(centerMarkScale(100, count, large), 1)
       // The cap is the largest 0.01 step that fits, unless the step itself is smaller: one step more would spill.
       const top = centerMarkScale(150, count, large)
-      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} ${large} is the largest`)
+      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}): ${top} is not the largest scale that fits`)
     }
   }
 })
