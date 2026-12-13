@@ -1772,6 +1772,9 @@
   // SudokuPad calls `clickCell` on the release, with no event, so the button is read from the pointer events before it.
   let lastButton = 0
 
+  // The pen of the line or mark the current press started on, which the drag draws in instead of the selected pen; else null.
+  let lentPen = null
+
   const isEraseButton = (button) => button === SECONDARY_BUTTON && inForce.eraseClicks
 
   function trackButton () {
@@ -3203,6 +3206,9 @@
     steps.arrowLines.run(() => redrawCells((valueColor) => LINE_VALUES.includes(valueColor[0]) && arrowLineWayOf(valueColor[1]) !== null))
   }
 
+  // Only a drag leaves a path; a click's and the right click erase's sends have none.
+  const isDrawingDrag = (tool) => !tool.eraseMode && Array.isArray(tool.currentPath)
+
   // The line type is the pen's page, so both ways of an arrow pen are one type; a color no page holds draws solid, as page 1 does.
   const lineTypeOf = (color) => Math.max(0, penPageOf(lineIdentityOf(color)))
 
@@ -3220,31 +3226,29 @@
   function lineReplaceActs (acts) {
     return acts.flatMap((act, i) => {
       const draw = acts[i + 1]
-      if (!(act.type === 'select' && draw && draw.type === 'pen' && LINE_VALUES.includes(draw.arg[0]))) return [act]
+      if (!(act.type === 'select' && draw?.type === 'pen' && LINE_VALUES.includes(draw.arg[0]))) return [act]
       const value = draw.arg[0]
       const held = act.arg.filter((cell) => cell.pen.some((entry) => entry[0] === value))
       return held.length ? [{ type: 'select', arg: held }, { type: 'pen', arg: value }, { type: 'deselect' }, act] : [act]
     })
   }
 
-  // The pen a drag from a line or mark borrows (installDragColor), else null.
-  let lentPen = null
-
   // SudokuPad decides erase or draw, and which segments a drag touches, by `cellHasPen`: for the length of those two calls it asks for the drag's line type too.
-  // Installed before the arrow lines, so `actSend` here sees the actions they have rewritten.
   function installLineReplace (tool) {
     const byType = function (stock, ...args) {
       const stockHasPen = this.cellHasPen
+      const asStock = (cell, value) => stock.sudokupad(() => stockHasPen.call(this, cell, value), false)
+      // `run`, so a throw of the script's own check inside SudokuPad's call turns the step off rather than passing as SudokuPad's.
       const typed = (cell, value) => LINE_VALUES.includes(value)
-        ? holdsLineOfType(cell, value, lentPen ?? selectedPen())
-        : stock.sudokupad(() => stockHasPen.call(this, cell, value), false)
+        ? steps.lineReplace.run(() => holdsLineOfType(cell, value, lentPen ?? selectedPen()), () => asStock(cell, value))
+        : asStock(cell, value)
       return withOwnProperty(this, 'cellHasPen', typed, () => stock(...args))
     }
     steps.lineReplace.wrap(tool, 'getEraseMode', byType)
     steps.lineReplace.wrap(tool, 'handleDragEnd', byType)
-    // Only a drag leaves a path, and one that draws holds a segment only where its type differs.
+    // A drag that draws holds a segment only where its type differs.
     steps.lineReplace.wrap(tool, 'actSend', function (stock, ...args) {
-      if (this.eraseMode === false && Array.isArray(this.currentPath)) this._actList.splice(0, this._actList.length, ...lineReplaceActs(this._actList))
+      if (isDrawingDrag(this)) this._actList.splice(0, this._actList.length, ...lineReplaceActs(this._actList))
       return stock(...args)
     })
   }
@@ -3257,7 +3261,7 @@
       return forward === null ? stock(opts) : renderArrowLine(this, opts, forward)
     })
     steps.arrowLines.wrap(tool, 'actSend', function (stock, ...args) {
-      if (!this.eraseMode && Array.isArray(this.currentPath) && arrowLineWayOf(selectedPen()) !== null) {
+      if (isDrawingDrag(this) && arrowLineWayOf(selectedPen()) !== null) {
         this._actList.splice(0, this._actList.length, ...splitLineActs(this._actList, this.currentPath, selectedPen()))
       }
       return stock(...args)

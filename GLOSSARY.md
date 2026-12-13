@@ -156,6 +156,8 @@ Behavior: `docs/pen-tool-extras.md`.
 - **install step** — one of the parts Pen Tool Extras installs at startup, each a **feature** of the **SudokuPad guard**. Not an
   undo step, a cycle step or a page step.
 - **line mode button** — the first button of the **controls row**, which steps SudokuPad's **line mode**.
+- **line type** — which **pen page** a line's pen is on: solid (page 1), dashed (page 2) or arrow (page 3), in any color and
+  either arrow direction. A drag over a line of another type replaces it.
 - **line style** — one of the two kinds of line the extra pen pages draw, dashed (page 2) and arrow lines (page 3), each with a
   box in the dialog that takes its page out of the rotation.
 - **mark growth** — see **thickness**.

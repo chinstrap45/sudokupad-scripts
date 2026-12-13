@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as extras from './pen-tool-extras-fixtures.mjs'
 import { captureConsoleErrors } from '../page.mjs'
-import { undoAll } from '../board.mjs'
+import { gridPoint, undoAll } from '../board.mjs'
 import { drag, penEntries, selectPenOnPage } from '../pen.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
@@ -15,7 +15,7 @@ describe('a drag over another line type', { concurrency: false }, () => {
 
   const entries = () => penEntries(p)
   const undo = () => p.click('#control-undo')
-  // The row's segments from column 2 to column `to`, dragged in the selected pen. A press exactly on a stroke starts no drag, so it starts a little off.
+  // The row's segments from column `from` to column `to`, dragged in the selected pen. A press exactly on a stroke starts no drag, so it starts a little off.
   const along = (row, from = 2, to = 4) => drag(p, [[row + 0.6, from + 0.6], [row + 0.6, to + 0.6]])
   const pen = (page, key) => selectPenOnPage(p, page, key)
   const drawn = async (page, key, row, from, to) => { await pen(page, key); await along(row, from, to) }
@@ -39,12 +39,13 @@ describe('a drag over another line type', { concurrency: false }, () => {
   ]
   for (const [name, under, was, over, becomes] of CASES) {
     it(`${name} replaces it, and one undo brings it back`, async () => {
+      const first = stored(2, [2, was], [3, was])
       await drawn(...under, 2)
-      assert.deepEqual(await entries(), stored(2, [2, was], [3, was]))
+      assert.deepEqual(await entries(), first)
       await drawn(...over, 2)
       assert.deepEqual(await entries(), stored(2, [2, becomes], [3, becomes]))
       await undo()
-      assert.deepEqual(await settle(entries, stored(2, [2, was], [3, was])), stored(2, [2, was], [3, was]))
+      assert.deepEqual(await settle(entries, first), first)
     })
   }
 
@@ -52,6 +53,7 @@ describe('a drag over another line type', { concurrency: false }, () => {
     await drawn(2, 1, 2, 3, 4) // dashed, pen 1, on col 3
     await drawn(1, 3, 2, 4, 5) // solid, pen 3, on col 4
     const before = stored(2, [3, '1a'], [4, '13'])
+    const replay = () => p.evaluate(() => Framework.app.getReplay())
     assert.deepEqual(await entries(), before)
     await drawn(1, 2, 2, 2, 5) // solid, pen 2, from an empty segment
     const after = stored(2, [2, '12'], [3, '12'], [4, '13'])
@@ -59,6 +61,11 @@ describe('a drag over another line type', { concurrency: false }, () => {
     await undo()
     assert.deepEqual(await settle(entries, before), before)
     await p.click('#control-redo')
+    assert.deepEqual(await settle(entries, after), after)
+    const taken = await replay()
+    await undoAll(p)
+    assert.deepEqual(await settle(entries, []), [])
+    await p.evaluate((r) => Framework.app.loadReplay(r), taken)
     assert.deepEqual(await settle(entries, after), after)
     await extras.reload(p)
     assert.deepEqual(await settle(entries, after), after)
@@ -87,5 +94,22 @@ describe('a drag over another line type', { concurrency: false }, () => {
     await pen(1, 3)
     await along(2)
     assert.deepEqual(await entries(), [])
+  })
+
+  it("a throw in the script's own line type check turns line replace off, and the drag is SudokuPad's own", async () => {
+    await p.evaluate(() => Framework.removeData('PenColor_dragcolor'))
+    await extras.reload(p)
+    const warnings = []
+    p.on('console', (m) => warnings.push(m.text()))
+    // An entry with no `slice`, which the type check reads and SudokuPad's own cellHasPen does not.
+    await p.evaluate(() => Framework.app.grid.getCell(2, 2).pen.push({ 0: '1' }))
+    await pen(1, 1)
+    await p.mouse.move(...await gridPoint(p, [2.6, 2.6]))
+    await p.mouse.down()
+    await p.mouse.move(...await gridPoint(p, [2.6, 4.6]), { steps: 8 })
+    await p.mouse.up()
+    assert.equal(await settle(() => warnings.some((w) => w.startsWith('pen-tool-extras: line replace skipped because SudokuPad changed:')), true), true)
+    // The skip's own warning, and SudokuPad choking on the planted entry, are what the test made happen.
+    errors.length = 0
   })
 })
