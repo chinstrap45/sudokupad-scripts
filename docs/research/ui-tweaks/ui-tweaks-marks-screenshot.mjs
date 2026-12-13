@@ -1,7 +1,7 @@
-// Takes the pictures of UI Tweaks' Halo size (#1645) in docs/research/ui-tweaks/: marks-halo-<size>.png for each size on
-// SudokuPad's first palette page (cell colors 1 to 9, one per row, four center marks of 6, 7, 8 and 9 digits and a corner mark of nine
+// Takes the pictures of UI Tweaks' Halo size (#1645) in docs/research/ui-tweaks/: marks-halo-<size>-page-<n>.png for each size on
+// each of SudokuPad's three palette pages, all 27 cell colors (nine colors a page, one per row, four center marks of 6, 7, 8 and 9 digits and a corner mark of nine
 // digits after them), laid out as docs/research/center-marks-on-colored-cells/center-marks-on-colored-cells.mjs does, and
-// marks-halo-dark-page.png, the 6 px halo under Dark Page. Pictures are taken at the picture options (live/README.md § The picture options).
+// marks-halo-dark-page.png, the 6 px halo under Dark Page on the first page. Pictures are taken at the picture options (live/README.md § The picture options).
 // Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-marks-screenshot.mjs
 /* global Framework */
 import { readFileSync } from 'node:fs'
@@ -13,13 +13,13 @@ import { puzzleData, puzzleIdFor } from '../../../live/puzzles.mjs'
 const HERE = new URL('./', import.meta.url).pathname
 const SIZES = [2, 4, 6, 8, 10, 12]
 const COUNTS = ['124689', '1246789', '12456789', '123456789']
-const KEYS = [...'123456789']
+const PAGES = [[...'123456789'], [...'bcdefghij'], [...'lmnopqrst']]
 const read = (file) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8')
 // SudokuPad's board font is Tahoma, which headless Chromium on Linux does not have; Windows' own files are read from WSL.
 const TAHOMA = [['tahoma.ttf', 400], ['tahomabd.ttf', 700]].map(([file, weight]) =>
   `@font-face { font-family: Tahoma; font-weight: ${weight}; src: url(data:font/ttf;base64,${readFileSync(`/mnt/c/Windows/Fonts/${file}`, 'base64')}); }`).join('')
 
-async function take (browser, { size, dark = false, path }) {
+async function take (browser, { size, keys, dark = false, path }) {
   const { context, p } = await openPage(browser, {
     seed: dark ? (page) => page.addInitScript(() => window.localStorage.setItem('svencodes_DarkPage_color', JSON.stringify('#121212'))) : undefined
   })
@@ -46,7 +46,7 @@ async function take (browser, { size, dark = false, path }) {
       })
     })
     a.deselect()
-  }, { keys: KEYS, counts: COUNTS })
+  }, { keys, counts: COUNTS })
   const clip = await p.evaluate(() => {
     const at = (row, col) => Framework.app.grid.getCell(row, col).elem.getBoundingClientRect()
     const a = at(0, 0)
@@ -59,6 +59,8 @@ async function take (browser, { size, dark = false, path }) {
 }
 
 const browser = await chromium.launch()
-for (const size of SIZES) await take(browser, { size, path: `${HERE}marks-halo-${size}.png` })
-await take(browser, { size: 6, dark: true, path: `${HERE}marks-halo-dark-page.png` })
+for (const size of SIZES) {
+  for (const [i, keys] of PAGES.entries()) await take(browser, { size, keys, path: `${HERE}marks-halo-${size}-page-${i + 1}.png` })
+}
+await take(browser, { size: 6, keys: PAGES[0], dark: true, path: `${HERE}marks-halo-dark-page.png` })
 await browser.close()
