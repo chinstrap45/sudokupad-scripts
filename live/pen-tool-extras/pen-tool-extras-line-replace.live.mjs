@@ -78,4 +78,14 @@ describe('a drag over another line type', { concurrency: false }, () => {
     await drag(p, [[2.6, 4.6], [2.6, 2.6]]) // leftwards, from the arrow line on to the dashed one
     assert.deepEqual(await entries(), stored(2, [2, '1a']))
   })
+
+  it('with line color pickup on, a drag from a line takes its type, so it erases that line and replaces none', async () => {
+    await drawn(2, 1, 2, 2, 4) // dashed
+    await pen(1, 3) // solid
+    await p.evaluate(() => Framework.setData('PenColor_dragcolor', true))
+    await extras.reload(p)
+    await pen(1, 3)
+    await along(2)
+    assert.deepEqual(await entries(), [])
+  })
 })
