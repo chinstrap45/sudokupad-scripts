@@ -105,3 +105,98 @@ describe('Halo size on the recording, with no reload between choices', { concurr
 
   it('no page error', () => { assert.deepEqual(errors, []) })
 })
+
+const CENTER = `${DIALOG} select[data-option="centerMarkSize"]`
+const CORNER = `${DIALOG} select[data-option="cornerMarkSize"]`
+// SudokuPad's own sizes in px at a 16px root: 1.2rem and 1.3rem for center marks, 1.1rem and 1.3rem for corner marks.
+const BASE_PX = { candidate: { plain: 19.2, large: 20.8 }, pencilmark: { plain: 17.6, large: 20.8 } }
+
+// An empty cell for each mark: a center mark of 1, 5, 6, 9 digits and a corner mark; the recording's puzzle has givens in some cells.
+const putSizedMarks = (p) => p.evaluate(() => {
+  const a = Framework.app
+  const cells = []
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (!a.grid.getCell(r, c).given) cells.push(a.grid.getCell(r, c))
+  ;['1', '12345', '123456', '123456789'].forEach((digits, i) => {
+    a.deselect()
+    a.select(cells[i])
+    for (const arg of digits) a.act({ type: 'candidates', arg })
+  })
+  a.deselect()
+  a.select(cells[4])
+  for (const arg of '12345678') a.act({ type: 'pencilmarks', arg })
+  a.deselect()
+  return cells.slice(0, 5).map((cell) => cell.elem.getBoundingClientRect().width)
+})
+
+// The computed font-size of each mark by its count, and for a 10-digit mark (a 9x9 holds no tenth digit) the 9-digit mark's element cloned with data-count 10.
+const sizes = (p) => p.evaluate(() => {
+  document.querySelectorAll('#cell-candidates text.ten').forEach((t) => t.remove())
+  const nine = document.querySelector('#cell-candidates text[data-count="9"]')
+  const ten = nine.cloneNode(true)
+  ten.setAttribute('data-count', '10')
+  ten.classList.add('ten')
+  ten.textContent = '0123456789'
+  nine.parentNode.appendChild(ten)
+  const box = (t) => ({ font: parseFloat(getComputedStyle(t).fontSize), width: t.getBoundingClientRect().width })
+  const cell = Framework.app.grid.getCell(0, 0).elem.getBoundingClientRect().width
+  const out = { cell, center: {}, corner: box(document.querySelector('#cell-pencilmarks text')) }
+  for (const t of document.querySelectorAll('#cell-candidates text')) out.center[t.getAttribute('data-count')] = box(t)
+  return out
+})
+
+async function chooseSizes (p, center, corner) {
+  await openScriptDialog(p, 'UI Tweaks', DIALOG)
+  await p.locator(CENTER).selectOption({ label: `${center}%` })
+  await p.locator(CORNER).selectOption({ label: `${corner}%` })
+  await closeDialogWith(p, 'Save', DIALOG)
+}
+
+describe('Center mark size and Corner mark size on the recording, with no reload between choices', { concurrency: false }, () => {
+  let context, p, errors, cellWidth
+  before(async () => {
+    ;({ context, p, errors } = await openWith(browser(), [SCRIPT_FILE]))
+    await putSizedMarks(p)
+    cellWidth = (await sizes(p)).cell
+  })
+  after(async () => { await context.close() })
+
+  it('the dialog lists 100 to 150 percent for each, both at 100', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    for (const select of [CENTER, CORNER]) {
+      assert.equal(await p.locator(select).inputValue(), '100')
+      assert.deepEqual(await p.locator(`${select} option`).allTextContents(), ['100%', '110%', '120%', '130%', '140%', '150%'])
+    }
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
+  for (const large of [false, true]) {
+    it(`${large ? 'with' : 'without'} Large digits, after Save each step scales the 1-digit center mark and the corner mark, and a 6 to 10 digit center mark stays inside its cell`, async () => {
+      await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
+      const key = large ? 'large' : 'plain'
+      await chooseSizes(p, 100, 100)
+      const plain = await sizes(p)
+      assert.ok(Math.abs(plain.center[1].font - BASE_PX.candidate[key]) < 0.05, `1-digit mark at 100%: ${plain.center[1].font}`)
+      assert.ok(Math.abs(plain.corner.font - BASE_PX.pencilmark[key]) < 0.05, `corner mark at 100%: ${plain.corner.font}`)
+      for (const step of [110, 120, 130, 140, 150]) {
+        await chooseSizes(p, step, step)
+        const now = await sizes(p)
+        for (const count of [1, 5]) assert.ok(Math.abs(now.center[count].font - plain.center[count].font * step / 100) < 0.05, `${count} digits at ${step}%: ${now.center[count].font}`)
+        assert.ok(Math.abs(now.corner.font - plain.corner.font * step / 100) < 0.05, `corner mark at ${step}%: ${now.corner.font}`)
+        for (const count of [6, 9, 10]) {
+          assert.ok(now.center[count].font >= plain.center[count].font - 0.05, `${count} digits at ${step}% is not smaller`)
+          assert.ok(now.center[count].width <= cellWidth + 0.5, `${count} digits at ${step}%: ${now.center[count].width} in a cell of ${cellWidth}`)
+        }
+      }
+    })
+  }
+
+  it('at 100 percent again the page has no sizing rule and SudokuPad\'s own sizes', async () => {
+    await p.evaluate(() => Framework.setSetting('largedigits', false))
+    await chooseSizes(p, 100, 100)
+    const now = await sizes(p)
+    assert.ok(Math.abs(now.center[1].font - 19.2) < 0.05)
+    assert.ok(Math.abs(now.center[9].font - 11.2) < 0.05)
+  })
+
+  it('no page error', () => { assert.deepEqual(errors, []) })
+})
