@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
   assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, haloStrength: 70, centerMarkSize: 100, cornerMarkSize: 100 })
@@ -605,4 +605,22 @@ test('centerMarkScale: every count from 1 to 10, with and without Large digits, 
       assert.ok(top === 1.3 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}): ${top} is not the largest scale that fits`)
     }
   }
+})
+
+test('the * list names only choices that exist in their option, and matches the timing note\'s table', () => {
+  const lists = { markHalo: MARK_HALO_SIZES, centerMarkSize: MARK_SIZES, cornerMarkSize: MARK_SIZES }
+  assert.equal(SLOW_NOTE, '* can slow a very large puzzle.')
+  for (const [option, values] of Object.entries(SLOW_CHOICES)) {
+    assert.ok(lists[option], `${option} is an option with a list of sizes`)
+    for (const value of values) assert.ok(lists[option].includes(value), `${option} ${value}`)
+  }
+  const note = fs.readFileSync(path.join(__dirname, '..', 'docs', 'research', 'ui-tweaks', 'slow-board-text-choices.md'), 'utf8')
+  const rows = [...note.matchAll(/^\| (Halo size|Center mark size|Corner mark size) (\d+)(?: px at \d+%|%) \| (\d+) \|$/gm)]
+  assert.equal(rows.length, 14)
+  const names = { 'Halo size': 'markHalo', 'Center mark size': 'centerMarkSize', 'Corner mark size': 'cornerMarkSize' }
+  // A choice is listed when it adds more than 100 ms at any strength.
+  const over = {}
+  for (const [, label, value, ms] of rows) if (Number(ms) > 100) (over[names[label]] ??= []).push(Number(value))
+  const sorted = (table) => Object.fromEntries(Object.entries(table).filter(([, values]) => values.length).map(([option, values]) => [option, [...new Set(values)].sort((a, b) => a - b)]))
+  assert.deepEqual(sorted(SLOW_CHOICES), sorted(over))
 })

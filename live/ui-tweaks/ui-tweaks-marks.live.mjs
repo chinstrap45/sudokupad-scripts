@@ -16,6 +16,9 @@ const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-penc
 // The width SudokuPad's Outlines on digits gives every text's stroke (--text-stroke-width); with it off the stroke has no width.
 const OUTLINE_WIDTH = '2px'
 
+// The choices listed as slow, from docs/research/ui-tweaks/slow-board-text-choices.md: the Halo sizes, and no mark size.
+const SLOW_CHOICES = [2, 4, 6, 8].map((size) => ['markHalo', size])
+
 const browser = useBrowser()
 
 // A puzzle with a given, killer cages, an overlay and an underlay that each carry text, and a rect beside that text (docs/research/sudokupad-board-text-groups.md).
@@ -101,13 +104,21 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     assert.equal(await p.locator(HALO).inputValue(), '0')
     assert.equal(await p.locator(STRENGTH).inputValue(), '70')
     assert.equal(await p.locator(`${DIALOG} .ui-tweaks-heading`).textContent(), 'Board text')
-    assert.deepEqual(await p.locator(`${HALO} option`).allTextContents(), ['Off', '2 px', '4 px', '6 px', '8 px'])
+    assert.deepEqual(await p.locator(`${HALO} option`).allTextContents(), ['Off', '2 px *', '4 px *', '6 px *', '8 px *'])
     assert.deepEqual(await p.locator(`${STRENGTH} option`).allTextContents(), ['50%', '70%', '85%', '100%'])
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
+  it('a * follows exactly the listed choices of every size row, and one note says what it means', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    const starred = await p.locator(`${DIALOG} select[data-option]`).evaluateAll((selects) => selects.flatMap((select) => [...select.options].filter((option) => option.textContent.endsWith(' *')).map((option) => `${select.dataset.option}:${option.value}`)))
+    assert.deepEqual(starred, SLOW_CHOICES.map(([name, value]) => `${name}:${value}`))
+    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-slow-note`).allTextContents(), ['* can slow a very large puzzle.'])
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+
   it('after Save at 8 px every kind of board text carries the halo and no stroke, the filter exists once, a cage total keeps its white box and no cage line or overlay rect is filtered', async () => {
-    await choose(p, '8 px')
+    await choose(p, '8 px *')
     const now = await state(p)
     assert.equal(now.filters, 1)
     for (const id of CELL_GROUPS) {
@@ -125,11 +136,11 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
   })
 
   it('another size changes the one filter without adding a second, and a strength changes only its alpha', async () => {
-    await choose(p, '4 px')
+    await choose(p, '4 px *')
     assert.equal((await state(p)).filters, 1)
     assert.match(await p.locator(`${FILTER} feGaussianBlur`).getAttribute('stdDeviation'), /^1\.33$/)
     assert.match(await p.locator(`${FILTER} feFlood`).getAttribute('style'), /flood-opacity: 0\.7/)
-    await choose(p, '4 px', '100%')
+    await choose(p, '4 px *', '100%')
     assert.match(await p.locator(`${FILTER} feFlood`).getAttribute('style'), /flood-opacity: 1/)
     assert.match(await p.locator(`${FILTER} feGaussianBlur`).getAttribute('stdDeviation'), /^1\.33$/)
     assert.equal((await state(p)).filters, 1)
