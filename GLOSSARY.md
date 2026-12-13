@@ -233,6 +233,8 @@ Behavior: the README's script notes.
   filter, at the size the **Halo size** row sets. Not a Text Anywhere note's **halo**.
 - **Digit pad size** — see **UI Tweaks**.
 - **Halo size** — UI Tweaks' first row under its Marks heading: Off, 2, 4, 6, 8, 10 or 12 px of **digit halo**, saved as `UiTweaks_markHalo`.
+- **Center mark size**, **Corner mark size** — UI Tweaks' next two rows under Marks: 100 to 150% in steps of ten of SudokuPad's size for that kind of mark, saved as
+  `UiTweaks_centerMarkSize` and `UiTweaks_cornerMarkSize`. A center mark of six digits or more is capped at the width of its cell.
 - **Large Puzzle UI** — SudokuPad's experimental setting "Test Large Puzzle UI" (`Framework.features.largepuzzle`): the wheel zooms a puzzle scaled down to fit and a
   right-drag pans it (`docs/research/large-puzzle-ui-right-drag.md`).
 - **options** — see **UI Tweaks**.

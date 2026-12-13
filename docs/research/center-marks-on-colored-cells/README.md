@@ -40,6 +40,11 @@ the cell (71 px wide here).
 | Mark width, px | 60 | 62 | 62 | 60 |
 | Mark width in bold, px | 66 | 69 | 71 | 69 |
 
+Widths for UI Tweaks' Center mark size cap (#1646), measured in px on a cell 70.59 px across (same board, regular weight, 100%):
+6 digits 59.56, 7 digits 61.77, 8 digits 61.77, 9 digits 59.56, and 10 digits 66.18. A 9x9 board holds no tenth digit, so the
+10-digit width is the 9-digit mark's element with `data-count="10"` and the text `0123456789`, at SudokuPad's 65% rule.
+A mark of 5 digits or fewer is 60.67 px at 5 digits (1.2rem) and is not capped.
+
 ## What each variant does
 
 - **Outline (stroke or halo):** puts white at 0.7 between the digit and the cell, so the ratio rises to at least 3.1:1 on the
