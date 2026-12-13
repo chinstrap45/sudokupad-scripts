@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, MARK_SIZES, CELL_WIDTH, CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, MARK_SIZES, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
   assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, centerMarkSize: 100, cornerMarkSize: 100 })
@@ -528,7 +528,7 @@ test('buildCss: a corner mark size scales SudokuPad\'s 1.1rem, and 1.3rem under 
   assert.doesNotMatch(css, /cell-candidate/)
 })
 
-test('buildCss: a center mark size scales 1.2rem (1.3rem under Large digits) and each data-count percent, capped from 6 digits', () => {
+test('buildCss: a center mark size scales 1.2rem (1.3rem under Large digits) and each data-count percent, capped for every count', () => {
   const css = buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 150 })
   assert.match(css, /\.cell-candidate \{ font-size: calc\(1\.2rem \* 1\.5\) !important; \}/)
   assert.match(css, /\.setting-largedigits \.cell-candidate \{ font-size: calc\(1\.3rem \* 1\.5\) !important; \}/)
@@ -536,23 +536,30 @@ test('buildCss: a center mark size scales 1.2rem (1.3rem under Large digits) and
     assert.match(css, new RegExp(`\\.cell-candidate\\[data-count="${count}"\\] \\{ font-size: calc\\(${percent}% \\* ${centerMarkScale(150, count)}\\) !important; \\}`), String(count))
   }
   assert.match(css, /\.setting-largedigits \.cell-candidate\[data-count="9"\] \{ font-size: calc\(65% \* /)
+  for (const count of [1, 2, 3, 4, 5]) {
+    assert.ok(css.includes(`.cell-candidate[data-count="${count}"] { font-size: calc(1.2rem * ${centerMarkScale(150, count)}) !important; }`), `${count}`)
+    assert.ok(css.includes(`.setting-largedigits .cell-candidate[data-count="${count}"] { font-size: calc(1.3rem * ${centerMarkScale(150, count, true)}) !important; }`), `${count} large`)
+  }
   assert.doesNotMatch(css, /cell-pencilmark/)
 })
 
-test('centerMarkScale: a mark of 1 to 5 digits takes the step in full', () => {
-  for (const size of MARK_SIZES) for (let count = 1; count <= 5; count++) assert.equal(centerMarkScale(size, count), size / 100, `${size} ${count}`)
+test('centerMarkScale: a mark that fits at the step takes it in full', () => {
+  for (const size of MARK_SIZES) for (const count of [1, 2]) assert.equal(centerMarkScale(size, count), size / 100, `${size} ${count}`)
 })
 
-test('centerMarkScale: from 6 digits the capped mark stays within the cell, never above the step, and 100 is never capped', () => {
-  for (let count = 6; count <= 10; count++) {
-    for (const size of MARK_SIZES) {
-      const scale = centerMarkScale(size, count)
-      assert.ok(scale <= size / 100, `${size} ${count}`)
-      assert.ok(CENTER_MARK_WIDTHS[count] * scale <= CELL_WIDTH, `${size} ${count} fits`)
+test('centerMarkScale: every count from 1 to 10, with and without Large digits, stays within the cell, never above the step, and 100 is never capped', () => {
+  for (const large of [false, true]) {
+    const widths = large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS
+    for (let count = 1; count <= 10; count++) {
+      for (const size of MARK_SIZES) {
+        const scale = centerMarkScale(size, count, large)
+        assert.ok(scale <= size / 100, `${size} ${count}`)
+        assert.ok(widths[count] * scale <= CELL_WIDTH, `${size} ${count} ${large} fits`)
+      }
+      assert.equal(centerMarkScale(100, count, large), 1)
+      // The cap is the largest 0.01 step that fits, unless the step itself is smaller: one step more would spill.
+      const top = centerMarkScale(150, count, large)
+      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} ${large} is the largest`)
     }
-    assert.equal(centerMarkScale(100, count), 1)
-    // The cap is the largest 0.01 step that fits: one step more would spill.
-    const top = centerMarkScale(150, count)
-    assert.ok(CENTER_MARK_WIDTHS[count] * (top + 0.01) > CELL_WIDTH, `${count} is the largest`)
   }
 })

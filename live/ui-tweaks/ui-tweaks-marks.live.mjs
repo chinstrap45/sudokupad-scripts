@@ -170,7 +170,7 @@ describe('Center mark size and Corner mark size on the recording, with no reload
   })
 
   for (const large of [false, true]) {
-    it(`${large ? 'with' : 'without'} Large digits, after Save each step scales the 1-digit center mark and the corner mark, and a 6 to 10 digit center mark stays inside its cell`, async () => {
+    it(`${large ? 'with' : 'without'} Large digits, after Save each step scales the 1-digit center mark and the corner mark, and a 5 to 10 digit center mark stays inside its cell`, async () => {
       await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
       const key = large ? 'large' : 'plain'
       await chooseSizes(p, 100, 100)
@@ -180,10 +180,11 @@ describe('Center mark size and Corner mark size on the recording, with no reload
       for (const step of [110, 120, 130, 140, 150]) {
         await chooseSizes(p, step, step)
         const now = await sizes(p)
-        for (const count of [1, 5]) assert.ok(Math.abs(now.center[count].font - plain.center[count].font * step / 100) < 0.05, `${count} digits at ${step}%: ${now.center[count].font}`)
+        assert.ok(Math.abs(now.center[1].font - plain.center[1].font * step / 100) < 0.05, `1 digit at ${step}%: ${now.center[1].font}`)
         assert.ok(Math.abs(now.corner.font - plain.corner.font * step / 100) < 0.05, `corner mark at ${step}%: ${now.corner.font}`)
-        for (const count of [6, 9, 10]) {
+        for (const count of [5, 6, 9, 10]) {
           assert.ok(now.center[count].font >= plain.center[count].font - 0.05, `${count} digits at ${step}% is not smaller`)
+          assert.ok(now.center[count].font <= plain.center[count].font * step / 100 + 0.05, `${count} digits at ${step}% is no larger than the step`)
           assert.ok(now.center[count].width <= cellWidth + 0.5, `${count} digits at ${step}%: ${now.center[count].width} in a cell of ${cellWidth}`)
         }
       }

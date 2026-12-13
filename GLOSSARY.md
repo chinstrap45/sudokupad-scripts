@@ -230,7 +230,7 @@ Behavior: `docs/text-anywhere.md`.
 Behavior: the README's script notes.
 
 - **Center mark size**, **Corner mark size** — UI Tweaks' two rows under Marks after **Halo size**: 100 to 150% in steps of ten of SudokuPad's size for that kind of mark, saved as
-  `UiTweaks_centerMarkSize` and `UiTweaks_cornerMarkSize`. A center mark of six digits or more is capped at the width of its cell.
+  `UiTweaks_centerMarkSize` and `UiTweaks_cornerMarkSize`. A center mark is capped at the width of its cell.
 - **digit halo** — UI Tweaks' soft outline in SudokuPad's outline color behind the center marks and corner marks of a cell, drawn by one SVG
   filter, at the size the **Halo size** row sets. Not a Text Anywhere note's **halo**.
 - **Digit pad size** — see **UI Tweaks**.
