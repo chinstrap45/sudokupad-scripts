@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.102
+// @version      0.1.103
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.102'
+  const VERSION = '0.1.103'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -51,6 +51,13 @@
     return gap < bestGap || (gap === bestGap && Math.abs(size - DIGIT_PAD_DEFAULT) < Math.abs(best - DIGIT_PAD_DEFAULT)) ? size : best
   })
   const savedDigitPad = (data) => (DIGIT_PAD_SIZES.includes(data) || OLD_DIGIT_PAD_PERCENTS.includes(data) ? nearestStep(data) : undefined)
+
+  // The digit halo (docs/research/digit-outline-halo/README.md): a size in px, 0 for Off. Marks are SudokuPad's center marks and corner marks.
+  const MARK_HALO = 'markHalo'
+  const MARK_HALO_LABEL = 'Halo size'
+  const MARK_HALO_SIZES = [0, 2, 4, 6, 8, 10, 12]
+  const MARK_HALO_KEY = 'UiTweaks_markHalo'
+  const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
   // <lib:plain>
   // Generated from lib/plain.js; edit that file and run node sync-lib.js.
@@ -184,7 +191,8 @@
 
   const OPTION_ROWS = [
     ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
-    { name: DIGIT_PAD, key: DIGIT_PAD_KEY, fallback: DIGIT_PAD_DEFAULT, read: savedDigitPad }
+    { name: DIGIT_PAD, key: DIGIT_PAD_KEY, fallback: DIGIT_PAD_DEFAULT, read: savedDigitPad },
+    { name: MARK_HALO, key: MARK_HALO_KEY, fallback: 0, read: savedMarkHalo }
   ]
   const DEFAULT_OPTIONS = tableDefaults(OPTION_ROWS)
 
@@ -378,9 +386,47 @@
   const steppedIndex = (index, count, steps) => wrapIndex(index < 0 && steps < 0 ? 0 : index, steps, count)
   const HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`
 
+  // A halo of `size` reaches size / 2 past a glyph, as SudokuPad's stroke of that width does; the blur is cut at the alpha a straight edge has that far out.
+  const MARK_HALO_FILTER_ID = `${CLASS_PREFIX}mark-halo`
+  const MARK_HALO_SVG_ID = `${CLASS_PREFIX}mark-halo-defs`
+  const MARK_GROUPS = ['#svgrenderer #cell-candidates', '#svgrenderer #cell-pencilmarks']
+  function markHaloCss (size) {
+    if (!size) return false
+    return `${MARK_GROUPS.map((group) => `${group} text`).join(', ')} { stroke: none !important; }\n` +
+      `${MARK_GROUPS.join(', ')} { filter: url(#${MARK_HALO_FILTER_ID}); }`
+  }
+  /** @param {number} size */
+  const markHaloFilter = (size) => `<filter id="${MARK_HALO_FILTER_ID}" filterUnits="userSpaceOnUse" x="-1000" y="-1000" width="10000" height="10000" color-interpolation-filters="sRGB">` +
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="${rem(size / 3)}" result="soft"/>` +
+    '<feComponentTransfer in="soft" result="shape"><feFuncA type="linear" slope="20" intercept="-0.836"/></feComponentTransfer>' +
+    '<feFlood style="flood-color: var(--puzzle-outlines)"/><feComposite in2="shape" operator="in" result="halo"/>' +
+    '<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+  // One hidden <svg> in the page holds the filter; a size of 0 takes it away.
+  /**
+   * @param {number} size
+   * @param {Document} [doc]
+   */
+  function writeMarkHaloFilter (size, doc = document) {
+    /** @type {Element | null} */
+    let holder = doc.getElementById(MARK_HALO_SVG_ID)
+    if (!size) {
+      if (holder) holder.remove()
+      return
+    }
+    if (!holder) {
+      holder = doc.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      holder.id = MARK_HALO_SVG_ID
+      holder.setAttribute('width', '0')
+      holder.setAttribute('height', '0')
+      holder.setAttribute('style', 'position: absolute')
+      doc.body.appendChild(holder)
+    }
+    holder.innerHTML = `<defs>${markHaloFilter(size)}</defs>`
+  }
+
   /** @param {Record<string, any>} options */
   function buildCss (options) {
-    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, digitPadCss(options[DIGIT_PAD])].filter(Boolean).join('\n')
+    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, digitPadCss(options[DIGIT_PAD]), markHaloCss(options[MARK_HALO])].filter(Boolean).join('\n')
   }
 
   // <lib:write-style>
@@ -1771,7 +1817,7 @@
   const { saved, letterKeys, rightDrag, wheel, welcomeBar, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex }
+    module.exports = { VERSION, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex }
   }
   if (typeof document === 'undefined') return
 
@@ -1830,6 +1876,7 @@
     options = next
     if (rightDragTurnedOn) recentreBoard()
     writeStyle(STYLE_ID, buildCss(next))
+    writeMarkHaloFilter(next[MARK_HALO])
     applyLetterKeys(next)
     // SudokuPad fits #controls to its box only on a resize, so a size change is not seen until one.
     if (padChanged) window.dispatchEvent(new Event('resize'))
@@ -1839,7 +1886,8 @@
   const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: flex; align-items: center; gap: 12px; }`
+    `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: flex; align-items: center; gap: 12px; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}heading { margin: 14px 0 4px; font-weight: bold; }`
   ].join('\n')
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the options at startup (lib/settings-dialog.js).
@@ -1853,6 +1901,9 @@
     `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${option.id}"><span>${option.label}<small>${option.hint}</small></span></label>`
 
   const DIGIT_PAD_ROW = `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice">${DIGIT_PAD_LABEL}<select data-option="${DIGIT_PAD}">${DIGIT_PAD_STEPS.map((step) => `<option value="${step.percent}">${step.label}</option>`).join('')}</select></label><small>Smaller or larger digit buttons. SudokuPad fits the whole controls column to the window, so the digits grow most on a large screen, and on a laptop the other buttons shrink to make room.</small></div>`
+
+  const MARKS_ROWS = `<div class="${CLASS_PREFIX}heading">Marks</div><div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice">${MARK_HALO_LABEL}<select data-option="${MARK_HALO}">${MARK_HALO_SIZES.map((size) => `<option value="${size}">${size === 0 ? 'Off' : `${size} px`}</option>`).join('')}</select></label><small>A soft outline in SudokuPad's outline color behind center marks and corner marks, so they read on colored cells. While it is on, SudokuPad's own outline is off on those marks. Larger sizes cost more on big puzzles.</small></div>`
+  const SELECT_ROWS = [DIGIT_PAD, MARK_HALO]
 
   function openDialog () {
     const draft = { ...options }
@@ -1889,18 +1940,18 @@
     if (!body) return
     const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
     const showDraft = (name) => {
-      if (name === DIGIT_PAD) field(name).value = String(draft[name])
+      if (SELECT_ROWS.includes(name)) field(name).value = String(draft[name])
       else field(name).checked = draft[name]
     }
     const restoreDefaults = () => OPTION_ROWS.forEach((row) => {
       draft[row.name] = DEFAULT_OPTIONS[row.name]
       showDraft(row.name)
     })
-    body.innerHTML = OPTIONS.map(optionRow).join('') + DIGIT_PAD_ROW
+    body.innerHTML = OPTIONS.map(optionRow).join('') + DIGIT_PAD_ROW + MARKS_ROWS
     OPTION_ROWS.forEach((row) => {
       showDraft(row.name)
       field(row.name).addEventListener('change', settingsEntry.bind((event) => {
-        draft[row.name] = row.name === DIGIT_PAD ? Number(event.target.value) : event.target.checked
+        draft[row.name] = SELECT_ROWS.includes(row.name) ? Number(event.target.value) : event.target.checked
       }))
     })
   }
