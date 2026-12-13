@@ -72,6 +72,11 @@ Read 2026-11-03 from SudokuPad 0.611.0's `tool-color.js`. Nothing here was run l
 - A digit key does nothing in the pen tool (no pen color change), and arrow keys are handled by
   SudokuPad, so neither shows whether a slider holds the focus; `document.activeElement` does.
 - Dragging a line over an existing line in the same cells erases it.
+- **Erase or draw is decided once per drag, by its first segment, whatever the pen** (read from `tool-pen.js` 0.616.0, 2026-12-13).
+  `getEraseMode` sets `eraseMode` on the drag's first segment, and `cellHasPen(cell, pen)` matches a stored pen by its value
+  alone (`p[0]`), never its color character. So a drag that starts on a line of any pen, page 2 and 3 included, erases, and
+  a drag that starts on an empty segment draws and skips (`eraseMode === cellHasPen(...)`) every segment already holding a line
+  of any pen: a dashed or arrow drag over a solid line either erases it or leaves it as it was, never replaces it.
 - Pictures of the panel: [pen-tool-extras-panel.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-panel.png), [-moved.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-panel-moved.png), [-letter.png](https://github.com/chinstrap45/sudokupad-scripts/blob/eaccac6a9f86802869764750c7fe85aeab662e29/docs/research/pen-tool-extras/pen-tool-extras-panel-letter.png) (the letter
   tool and Color by Digit on) and `-dialog.png`; `pen-tool-extras/pen-tool-extras-panel-screenshot.mjs` takes them.
 
