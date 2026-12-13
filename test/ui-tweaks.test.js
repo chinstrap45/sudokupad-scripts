@@ -5,10 +5,10 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100 })
+  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0 })
   assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
 })
 
@@ -39,9 +39,9 @@ test('readOptions: a saved value that is not a boolean reads as the default', ()
 
 test('saveOptions keeps every option under its own key, and readOptions reads them back', () => {
   const store = fakeStore()
-  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, digitPad: 125 }
+  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, digitPad: 125, markHalo: 6 }
   saveOptions(store, chosen)
-  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_digitPad: 125 })
+  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_digitPad: 125, UiTweaks_markHalo: 6 })
   assert.deepEqual(readOptions(store), chosen)
 })
 
@@ -58,7 +58,7 @@ test('readOptions reads a key saved at its default without removing it', () => {
 })
 
 test('copiedSettings: the options in force, defaults included', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100 })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100, UiTweaks_markHalo: 0 })
 })
 
 test('a paste keeps booleans under this script\'s keys and skips the rest', () => {
@@ -446,5 +446,46 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 7, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 8, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+})
+
+test('Halo size: Off is the default, and each listed size reads back from UiTweaks_markHalo', () => {
+  assert.deepEqual(MARK_HALO_SIZES, [0, 2, 4, 6, 8, 10, 12])
+  assert.equal(readOptions(fakeStore()).markHalo, 0)
+  for (const size of MARK_HALO_SIZES) assert.equal(readOptions(fakeStore({ UiTweaks_markHalo: size })).markHalo, size, String(size))
+})
+
+test('Halo size: a value outside the list reads as Off', () => {
+  for (const bad of [1, 3, 14, -2, 2.5, '4', null, NaN, true, {}, 'Off']) assert.equal(readOptions(fakeStore({ UiTweaks_markHalo: bad })).markHalo, 0, String(bad))
+})
+
+test('Halo size: saved under UiTweaks_markHalo, Off leaves no key, and a paste takes a listed size only', () => {
+  const store = fakeStore()
+  saveOptions(store, { ...DEFAULT_OPTIONS, markHalo: 8 })
+  assert.deepEqual(store.data, { UiTweaks_markHalo: 8 })
+  saveOptions(store, DEFAULT_OPTIONS)
+  assert.deepEqual(store.data, {})
+  assert.deepEqual(pastedSettings(JSON.stringify({ UiTweaks_markHalo: 12 }), READERS), { values: { UiTweaks_markHalo: 12 }, skipped: 0 })
+  assert.deepEqual(pastedSettings(JSON.stringify({ UiTweaks_markHalo: 5 }), READERS), { values: {}, skipped: 1 })
+  assert.equal(pastedOptions(DEFAULT_OPTIONS, { UiTweaks_markHalo: 4 }).markHalo, 4)
+})
+
+test('buildCss: Halo size Off adds no rule', () => {
+  assert.equal(buildCss({ ...DEFAULT_OPTIONS, markHalo: 0 }), '')
+})
+
+test('buildCss: any Halo size filters both mark groups, turns their stroke off, and leaves givens and entered digits alone', () => {
+  for (const size of MARK_HALO_SIZES.filter(Boolean)) {
+    const css = buildCss({ ...DEFAULT_OPTIONS, markHalo: size })
+    assert.match(css, /#svgrenderer #cell-candidates text, #svgrenderer #cell-pencilmarks text \{ stroke: none !important; \}/)
+    assert.match(css, /#svgrenderer #cell-candidates, #svgrenderer #cell-pencilmarks \{ filter: url\(#ui-tweaks-mark-halo\); \}/)
+    assert.doesNotMatch(css, /cell-given|cell-value/)
+  }
+})
+
+test('markHaloFilter: a blur of a third of the size, in the outline color, drawn under the marks', () => {
+  assert.match(markHaloFilter(6), /stdDeviation="2"/)
+  assert.match(markHaloFilter(12), /stdDeviation="4"/)
+  assert.match(markHaloFilter(6), /flood-color: var\(--puzzle-outlines\)/)
+  assert.match(markHaloFilter(6), /id="ui-tweaks-mark-halo"/)
 })
