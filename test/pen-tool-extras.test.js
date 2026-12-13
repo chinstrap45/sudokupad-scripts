@@ -20,7 +20,7 @@ const {
   CORNER_VALUES, cornerAt, cornerStorage, cornerMarks,
   clickedMarks, marksAtPoint, holdsMark, DOT_FILL_CSS,
   PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, buildPagesCss, pageSwatch, renderSettingsButton, PAGE_BUTTON_ANGLE, renderPageIcon, normalizeLineMode, LINE_MODES,
-  LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, arrowLine,
+  LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, holdsLineOfType, lineReplaceActs, arrowLine,
   ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave,
   linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX,
   lackingInternals, FEATURES, arrowHeads,
@@ -1390,6 +1390,39 @@ test('splitLineActs leaves actions that are not line values alone, and refuses a
   assert.throws(() => splitLineActs([{ type: 'select', arg: [cellAt(7, 7)] }, { type: 'pen', arg: '1' }], [pt(2.5, 2.5), pt(2.5, 3.5)], 'j'), RangeError)
 })
 
+const penCell = (...pen) => ({ row: 2, col: 2, pen })
+
+test('holdsLineOfType matches a segment by its value and the line type of its pen, whatever the color or arrow direction', () => {
+  /** @type {[string, string, boolean][]} [stored entry, drag's pen, same type] */
+  const cases = [
+    ['11', '5', true], ['1b', 'a', true], ['1j', 'n', true], ['1k', 'j', true], ['10', 'j', true],
+    ['11', 'a', false], ['1a', '1', false], ['1a', 'j', false], ['1k', '3', false], ['1j', 'b', false],
+    ['1', '4', true], ['21', '1', false]
+  ]
+  for (const [entry, pen, want] of cases) assert.equal(holdsLineOfType(penCell(entry), '1', pen), want, `${entry} under a ${pen} drag`)
+  assert.equal(holdsLineOfType(penCell(), '1', '1'), false)
+})
+
+test('lineReplaceActs takes off the segments the drag is about to draw where a cell still holds them, in the same group, before the add', () => {
+  const held = penCell('1a')
+  const empty = penCell('2a')
+  const acts = [{ type: 'select', arg: [held, empty] }, { type: 'pen', arg: '1' }, { type: 'deselect' }, { type: 'select', arg: [empty] }, { type: 'pen', arg: '7j' }]
+  assert.deepEqual(lineReplaceActs(acts), [
+    { type: 'select', arg: [held] }, { type: 'pen', arg: '1' }, { type: 'deselect' },
+    { type: 'select', arg: [held, empty] }, { type: 'pen', arg: '1' }, { type: 'deselect' },
+    { type: 'select', arg: [empty] }, { type: 'pen', arg: '7j' }
+  ])
+})
+
+test('lineReplaceActs takes off by the bare value when the add carries an arrow direction, and leaves marks alone', () => {
+  const held = penCell('11', '51')
+  assert.deepEqual(lineReplaceActs([{ type: 'select', arg: [held] }, { type: 'pen', arg: '1k' }]), [
+    { type: 'select', arg: [held] }, { type: 'pen', arg: '1' }, { type: 'deselect' }, { type: 'select', arg: [held] }, { type: 'pen', arg: '1k' }
+  ])
+  const mark = [{ type: 'select', arg: [held] }, { type: 'pen', arg: '5' }]
+  assert.deepEqual(lineReplaceActs(mark), mark)
+})
+
 const arrowLineAt = (value, forward, row, col, thickness, spacing = ARROW_SPACING.fallback) => arrowLine(value, forward, row, col, thickness, spacing)
 const numbersOf = (d) => d.match(/-?\d+(?:\.\d+)?/g).map(Number)
 const pointsOf = (d) => { const n = numbersOf(d); const out = []; for (let i = 0; i < n.length; i += 2) out.push([n[i], n[i + 1]]); return out }
@@ -1954,7 +1987,7 @@ test('lineSegmentsOf lists the line values of every cell with their color, and l
 })
 
 const FRAMEWORK_FNS = ['getApp', 'getData', 'setData', 'removeData', 'addSetting', 'showDialog', 'closeDialog', 'getSetting', 'setSetting', 'on', 'off']
-const TOOL_FNS = ['actStart', 'actAdd', 'actSend', 'clickCell', 'getInputRc', 'setSelectedColor', 'handleToolEnter', 'handleToolExit', 'drawLineHint']
+const TOOL_FNS = ['actStart', 'actAdd', 'actSend', 'clickCell', 'getInputRc', 'setSelectedColor', 'handleToolEnter', 'handleToolExit', 'drawLineHint', 'getEraseMode', 'handleDragEnd', 'cellHasPen']
 const completeSudokuPad = () => {
   class Renderer {
     static CellSize = 64
@@ -1987,14 +2020,15 @@ test('a complete SudokuPad lacks nothing', () => {
 /** @typedef {[internal: string, remove: (roots: any) => void, featureNames: string[]]} Lacking A SudokuPad internal, how to remove it, and the features then lacking. */
 /** @type {Lacking[]} */
 const LACKING_ALONE = [
-  ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['arrowLines', 'marks', 'penErase', 'dragColor']]),
+  ...['getEraseMode', 'handleDragEnd', 'cellHasPen'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['lineReplace']]),
+  ...['actStart', 'actAdd', 'actSend', 'clickCell', '_actList'].map(/** @returns {Lacking} */ (name) => [`ToolPen.tool.${name}`, (s) => { delete s.ToolPen.tool[name] }, ['arrowLines', 'marks', 'penErase', 'dragColor', 'lineReplace']]),
   ['ToolPen.tool.getInputRc', (s) => { delete s.ToolPen.tool.getInputRc }, ['marks', 'penErase', 'dragColor']],
   ['ToolPen.tool.setSelectedColor', (s) => { delete s.ToolPen.tool.setSelectedColor }, ['pages']],
   ['ToolPen.tool.handleToolEnter', (s) => { delete s.ToolPen.tool.handleToolEnter }, ['pages']],
   ['ToolPen.tool.handleToolExit', (s) => { delete s.ToolPen.tool.handleToolExit }, ['pages']],
   ['ToolPen.tool.drawLineHint', (s) => { delete s.ToolPen.tool.drawLineHint }, ['dragHint', 'dragColor']],
   ['Framework.app.grid.getCell', (s) => { delete s.Framework.app.grid.getCell }, ['marks', 'penErase', 'dragColor']],
-  ['Framework.app.puzzle.cells', (s) => { delete s.Framework.app.puzzle.cells }, ['arrowLines', 'marks', 'penErase', 'dragColor']],
+  ['Framework.app.puzzle.cells', (s) => { delete s.Framework.app.puzzle.cells }, ['arrowLines', 'marks', 'penErase', 'dragColor', 'lineReplace']],
   ['Framework.app.grid.rows', (s) => { s.Framework.app.grid.rows = '9' }, ['marks', 'penErase', 'dragColor']],
   ['Framework.app.grid.cols', (s) => { s.Framework.app.grid.cols = 9.5 }, ['marks', 'penErase', 'dragColor']],
   ['Framework.app.constructor.DoubleInputDistance', (s) => { delete s.Framework.app.constructor.DoubleInputDistance }, ['marks']],
@@ -2004,7 +2038,7 @@ const LACKING_ALONE = [
   ['Framework.app.svgRenderer.renderPart', (s) => { delete s.Framework.app.svgRenderer.renderPart }, ['arrowLines']],
   ['Framework.app.xyToRCExact', (s) => { delete s.Framework.app.xyToRCExact }, ['marks', 'penErase', 'dragColor']],
   ['Framework.app.tools.colour', (s) => { delete s.Framework.app.tools.colour }, ['colors']],
-  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'dragHint', 'marks', 'penPanel', 'penErase', 'dragColor', 'penTool']],
+  ['Framework.getApp', (s) => { delete s.Framework.getApp }, ['colors', 'colorSave', 'pages', 'arrowLines', 'dragHint', 'marks', 'penPanel', 'penErase', 'dragColor', 'lineReplace', 'penTool']],
   ...['getData', 'removeData'].map(/** @returns {Lacking} */ (name) => [`Framework.${name}`, (s) => { delete s.Framework[name] }, ['saved']]),
   // The install save writes the colors with setData.
   ['Framework.setData', (s) => { delete s.Framework.setData }, ['saved', 'colorSave']],
@@ -2030,7 +2064,7 @@ test('without a pen tool, every step that needs it is reported under the first i
   delete roots.ToolPen.tool
   assert.deepEqual(lackingInternals(FEATURES, roots), new Map([
     ['ToolPen.tool.setSelectedColor', ['pages']],
-    ['ToolPen.tool.actStart', ['arrowLines', 'marks', 'penErase', 'dragColor']],
+    ['ToolPen.tool.actStart', ['arrowLines', 'marks', 'penErase', 'dragColor', 'lineReplace']],
     ['ToolPen.tool.drawLineHint', ['dragHint']],
     ['ToolPen.tool', ['penPanel']]
   ]))
@@ -2058,7 +2092,7 @@ test('a Framework with no getApp turns every install step off in one warning nam
   delete framework.getApp
   const entries = []
   framework.addSetting = (setting) => entries.push(setting.name)
-  const steps = ['colors', 'color save', 'pen pages', 'arrow lines', 'line preview', 'marks', 'pen panel', 'pen erase', 'line color pickup', 'automatic pen tool']
+  const steps = ['colors', 'color save', 'pen pages', 'arrow lines', 'line preview', 'marks', 'pen panel', 'pen erase', 'line color pickup', 'line replace', 'automatic pen tool']
   const warnings = withPage(() => loadWithFramework(framework))
   assert.deepEqual(warnings, [`pen-tool-extras: ${steps.join(', ')} skipped because SudokuPad has no Framework.getApp`])
   assert.deepEqual(entries, ['pentoolextras'])

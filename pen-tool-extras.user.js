@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.33.0
+// @version      1.34.0
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -24,7 +24,7 @@
 
   // 1. Core: the settings table, the install steps, the style writer and shared constants
   // The script cannot read its own header (GM_info is absent without Tampermonkey), so @version is repeated here.
-  const VERSION = '1.33.0'
+  const VERSION = '1.34.0'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'pen-tool-extras'
   const SCRIPT_NAME = 'Pen Tool Extras'
@@ -1758,6 +1758,10 @@
       label: 'line color pickup',
       needs: { ...APP, ...PEN_ACTIONS, 'ToolPen.tool.drawLineHint': 'function', 'ToolPen.tool.getInputRc': 'function', 'Framework.app.xyToRCExact': 'function', ...GRID_SIZE, ...CELLS }
     },
+    lineReplace: {
+      label: 'line replace',
+      needs: { ...APP, ...PEN_ACTIONS, 'ToolPen.tool.getEraseMode': 'function', 'ToolPen.tool.handleDragEnd': 'function', 'ToolPen.tool.cellHasPen': 'function', ...CELLS }
+    },
     penTool: {
       label: 'automatic pen tool',
       needs: { ...APP, 'Framework.getSetting': 'function', 'Framework.setSetting': 'function' }
@@ -3199,6 +3203,52 @@
     steps.arrowLines.run(() => redrawCells((valueColor) => LINE_VALUES.includes(valueColor[0]) && arrowLineWayOf(valueColor[1]) !== null))
   }
 
+  // The line type is the pen's page, so both ways of an arrow pen are one type; a color no page holds draws solid, as page 1 does.
+  const lineTypeOf = (color) => Math.max(0, penPageOf(lineIdentityOf(color)))
+
+  /**
+   * @param {{ pen: string[] }} cell
+   * @param {string} value
+   * @param {string} pen
+   */
+  function holdsLineOfType (cell, value, pen) {
+    return cell.pen.some((entry) => entry[0] === value && lineTypeOf(entry.slice(1)) === lineTypeOf(pen))
+  }
+
+  // SudokuPad's pen action only toggles by value: a segment held by another type is taken off before the drag's own action adds it.
+  /** @param {Act[]} acts */
+  function lineReplaceActs (acts) {
+    return acts.flatMap((act, i) => {
+      const draw = acts[i + 1]
+      if (!(act.type === 'select' && draw && draw.type === 'pen' && LINE_VALUES.includes(draw.arg[0]))) return [act]
+      const value = draw.arg[0]
+      const held = act.arg.filter((cell) => cell.pen.some((entry) => entry[0] === value))
+      return held.length ? [{ type: 'select', arg: held }, { type: 'pen', arg: value }, { type: 'deselect' }, act] : [act]
+    })
+  }
+
+  // The pen a drag from a line or mark borrows (installDragColor), else null.
+  let lentPen = null
+
+  // SudokuPad decides erase or draw, and which segments a drag touches, by `cellHasPen`: for the length of those two calls it asks for the drag's line type too.
+  // Installed before the arrow lines, so `actSend` here sees the actions they have rewritten.
+  function installLineReplace (tool) {
+    const byType = function (stock, ...args) {
+      const stockHasPen = this.cellHasPen
+      const typed = (cell, value) => LINE_VALUES.includes(value)
+        ? holdsLineOfType(cell, value, lentPen ?? selectedPen())
+        : stock.sudokupad(() => stockHasPen.call(this, cell, value), false)
+      return withOwnProperty(this, 'cellHasPen', typed, () => stock(...args))
+    }
+    steps.lineReplace.wrap(tool, 'getEraseMode', byType)
+    steps.lineReplace.wrap(tool, 'handleDragEnd', byType)
+    // Only a drag leaves a path, and one that draws holds a segment only where its type differs.
+    steps.lineReplace.wrap(tool, 'actSend', function (stock, ...args) {
+      if (this.eraseMode === false && Array.isArray(this.currentPath)) this._actList.splice(0, this._actList.length, ...lineReplaceActs(this._actList))
+      return stock(...args)
+    })
+  }
+
   // A line dragged with a page 3 pen is stored with the character of the way each segment was dragged: the tool queues its actions (and its path) before `actSend` sends them, so
   // they are rewritten there. A drag that erases queues the value alone, which removes the line whichever way it was stored, and is left as it is.
   function installArrowLines (app, tool) {
@@ -3818,20 +3868,19 @@
   // the tool for those two calls alone: the selected pen never changes, and a press that draws nothing clicks with it. Installed
   // after the other wraps, so the arrow lines read the lent pen too.
   function installDragColor (app, tool, sudokupadClick) {
-    let lent = null
-    const borrow = (stock, ...args) => lent === null ? stock(...args) : withOwnProperty(tool, 'selectedColor', lent, () => stock(...args))
+    const borrow = (stock, ...args) => lentPen === null ? stock(...args) : withOwnProperty(tool, 'selectedColor', lentPen, () => stock(...args))
     steps.dragColor.wrap(tool, 'drawLineHint', borrow)
     steps.dragColor.wrap(tool, 'actSend', borrow)
     // A press that ends in a click drew nothing, so the click is the selected pen's.
     steps.dragColor.wrap(tool, 'clickCell', (stock, ...args) => {
-      lent = null
+      lentPen = null
       return stock(...args)
     })
     window.addEventListener('pointerdown', steps.dragColor.bind((event) => {
-      lent = null
+      lentPen = null
       if (!inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return
-      lent = penAtPoint(tool, sudokupadClick, pointerRc(event))
-    }, () => { lent = null }), true)
+      lentPen = penAtPoint(tool, sudokupadClick, pointerRc(event))
+    }, () => { lentPen = null }), true)
   }
 
   // 8. Line look: thickness, opacity, white outline and the hint layer
@@ -4580,7 +4629,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
 
   // 12. Startup: the test exports, the Framework guard and Framework.getApp()
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, VERSION, READERS, copiedSettings, pastedSettings, SETTINGS, draftWithBox, slider, flag, flags, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf, readPenColors, presetColorSet, startupPenColors, PRESET_LABELS, parseColor, darkenColor, buildThicknessCss, buildOpacityCss, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH, ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave, MARK_VALUES, MARKS_LAYER_ID, PEN_PAGES, LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, arrowLine, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, normalizeLineMode, LINE_MODES, buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, lackingInternals, FEATURES, markGrowthScale, DASH, normalizeMarkSettings, stepType, addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES, SUDOKUPAD_PEN_COLORS, THICKNESS, OPACITY, FULL_WIDTH_VALUES, HOLD_TO_EDIT_MS, arrowHeads, TRAY_CLASS }
+    module.exports = { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, VERSION, READERS, copiedSettings, pastedSettings, SETTINGS, draftWithBox, slider, flag, flags, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf, readPenColors, presetColorSet, startupPenColors, PRESET_LABELS, parseColor, darkenColor, buildThicknessCss, buildOpacityCss, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH, ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave, MARK_VALUES, MARKS_LAYER_ID, PEN_PAGES, LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, holdsLineOfType, lineReplaceActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, arrowLine, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, normalizeLineMode, LINE_MODES, buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, lackingInternals, FEATURES, markGrowthScale, DASH, normalizeMarkSettings, stepType, addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES, SUDOKUPAD_PEN_COLORS, THICKNESS, OPACITY, FULL_WIDTH_VALUES, HOLD_TO_EDIT_MS, arrowHeads, TRAY_CLASS }
   }
   // A page with no Framework is not SudokuPad (the match covers other pages of crackingthecryptic.com); a Framework without `getApp` holds every install step off, which the probe reports.
   if (typeof Framework === 'undefined') return
@@ -4595,6 +4644,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     // SudokuPad's own clickCell, read once before either wrap, so both wraps call SudokuPad's and not each other's whatever their order.
     const sudokupadClick = typeof ToolPen !== 'undefined' && ToolPen.tool ? ToolPen.tool.clickCell : undefined
     steps.penErase.run(() => installPenErase(app, ToolPen.tool, sudokupadClick))
+    steps.lineReplace.run(() => installLineReplace(ToolPen.tool))
     steps.arrowLines.run(() => installArrowLines(app, ToolPen.tool))
     steps.marks.run(() => installMarks(app, ToolPen.tool, sudokupadClick))
     steps.pages.run(() => installPenPages(ToolPen.tool))
