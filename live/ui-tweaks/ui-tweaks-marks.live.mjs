@@ -131,13 +131,13 @@ const putSizedMarks = (p) => p.evaluate(() => {
 // The computed font-size of each mark by its count, and for a 10-digit mark (a 9x9 holds no tenth digit) the 9-digit mark's element cloned with data-count 10.
 const sizes = (p) => p.evaluate(() => {
   document.querySelectorAll('#cell-candidates text.ten').forEach((t) => t.remove())
-  const nine = document.querySelector('#cell-candidates text[data-count="9"]')
-  const ten = nine.cloneNode(true)
+  const nine = /** @type {SVGTextElement} */ (document.querySelector('#cell-candidates text[data-count="9"]'))
+  const ten = /** @type {SVGTextElement} */ (nine.cloneNode(true))
   ten.setAttribute('data-count', '10')
   ten.classList.add('ten')
   ten.textContent = '0123456789'
   nine.parentNode.appendChild(ten)
-  const box = (t) => ({ font: parseFloat(getComputedStyle(t).fontSize), width: t.getBoundingClientRect().width })
+  const box = (t) => ({ font: parseFloat(window.getComputedStyle(t).fontSize), width: t.getBoundingClientRect().width })
   const cell = Framework.app.grid.getCell(0, 0).elem.getBoundingClientRect().width
   const out = { cell, center: {}, corner: box(document.querySelector('#cell-pencilmarks text')) }
   for (const t of document.querySelectorAll('#cell-candidates text')) out.center[t.getAttribute('data-count')] = box(t)
