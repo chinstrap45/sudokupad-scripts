@@ -10,9 +10,10 @@ import { openWith, useBrowser } from './session.mjs'
 // every other script's dialog leaves no pen mark while the pen tool is on, with Pen Tool Extras installed too.
 const EXTRAS = 'pen-tool-extras.user.js'
 const browser = useBrowser()
-// A window big enough that the bottom row of cells shows below the tallest dialog (UI Tweaks' with its Marks rows is 777 px at the
-// harness's 1200x900, over the whole board), so the pointer can rest on a cell the dialog does not cover.
-const ROOMY = { viewport: { width: 1600, height: 1200 } }
+// A window big enough that the top and bottom rows of cells show outside the tallest dialog, so the pointer can rest on a cell the dialog
+// does not cover. UI Tweaks' with its Board text section fills the harness's 1200x900 and is 922 px at 1600x1200, where the board is
+// narrower than it; at 2400x1600 it is 847 px over a board of 141 px cells, which leaves the first row's centers 121 px above it.
+const ROOMY = { viewport: { width: 2400, height: 1600 } }
 
 for (const { file, entry, editor, open } of SETTINGS_SCRIPTS.filter((script) => script.file !== EXTRAS)) {
   describe(`a press on the dim background of ${entry}'s dialog`, { concurrency: false }, () => {
