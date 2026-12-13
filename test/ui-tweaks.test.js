@@ -5,10 +5,10 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, MARK_SIZES, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0 })
+  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, centerMarkSize: 100, cornerMarkSize: 100 })
   assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
 })
 
@@ -39,9 +39,9 @@ test('readOptions: a saved value that is not a boolean reads as the default', ()
 
 test('saveOptions keeps every option under its own key, and readOptions reads them back', () => {
   const store = fakeStore()
-  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, digitPad: 125, markHalo: 6 }
+  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, digitPad: 125, markHalo: 6, centerMarkSize: 130, cornerMarkSize: 150 }
   saveOptions(store, chosen)
-  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_digitPad: 125, UiTweaks_markHalo: 6 })
+  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_digitPad: 125, UiTweaks_markHalo: 6, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 150 })
   assert.deepEqual(readOptions(store), chosen)
 })
 
@@ -58,7 +58,7 @@ test('readOptions reads a key saved at its default without removing it', () => {
 })
 
 test('copiedSettings: the options in force, defaults included', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100, UiTweaks_markHalo: 0 })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100, UiTweaks_markHalo: 0, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100 })
 })
 
 test('a paste keeps booleans under this script\'s keys and skips the rest', () => {
@@ -446,7 +446,7 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 8, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 10, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 test('Halo size: Off is the default, and each listed size reads back from UiTweaks_markHalo', () => {
@@ -488,4 +488,78 @@ test('markHaloFilter: a blur of a third of the size, in the outline color, drawn
   assert.match(markHaloFilter(12), /stdDeviation="4"/)
   assert.match(markHaloFilter(6), /flood-color: var\(--puzzle-outlines\)/)
   assert.match(markHaloFilter(6), /id="ui-tweaks-mark-halo"/)
+})
+
+const SIZE_KEYS = [['centerMarkSize', 'UiTweaks_centerMarkSize'], ['cornerMarkSize', 'UiTweaks_cornerMarkSize']]
+
+test('Mark sizes: 100, 110, 120, 130, 140 and 150 percent', () => {
+  assert.deepEqual(MARK_SIZES, [100, 110, 120, 130, 140, 150])
+})
+
+test('Mark sizes: 100 is the default, each listed size reads back, and a value outside the list reads as 100', () => {
+  for (const [name, key] of SIZE_KEYS) {
+    assert.equal(readOptions(fakeStore())[name], 100, name)
+    for (const size of MARK_SIZES) assert.equal(readOptions(fakeStore({ [key]: size }))[name], size, `${name} ${size}`)
+    for (const bad of [0, 99, 105, 160, 1.5, '120', null, NaN, true, {}]) assert.equal(readOptions(fakeStore({ [key]: bad }))[name], 100, `${name} ${String(bad)}`)
+  }
+})
+
+test('Mark sizes: saved under their own keys, 100 leaves none, and a paste takes a listed size only', () => {
+  for (const [name, key] of SIZE_KEYS) {
+    const store = fakeStore()
+    saveOptions(store, { ...DEFAULT_OPTIONS, [name]: 140 })
+    assert.deepEqual(store.data, { [key]: 140 })
+    saveOptions(store, DEFAULT_OPTIONS)
+    assert.deepEqual(store.data, {})
+    assert.deepEqual(pastedSettings(JSON.stringify({ [key]: 120 }), READERS), { values: { [key]: 120 }, skipped: 0 })
+    assert.deepEqual(pastedSettings(JSON.stringify({ [key]: 125 }), READERS), { values: {}, skipped: 1 })
+    assert.equal(pastedOptions(DEFAULT_OPTIONS, { [key]: 110 })[name], 110)
+  }
+})
+
+test('buildCss: both mark sizes at 100 add nothing', () => {
+  assert.equal(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 100, cornerMarkSize: 100 }), '')
+})
+
+test('buildCss: a corner mark size scales SudokuPad\'s 1.1rem, and 1.3rem under Large digits, and touches no center mark', () => {
+  const css = buildCss({ ...DEFAULT_OPTIONS, cornerMarkSize: 150 })
+  assert.match(css, /\.cell-pencilmark \{ font-size: calc\(1\.1rem \* 1\.5\) !important; \}/)
+  assert.match(css, /\.setting-largedigits \.cell-pencilmark \{ font-size: calc\(1\.3rem \* 1\.5\) !important; \}/)
+  assert.doesNotMatch(css, /cell-candidate/)
+})
+
+test('buildCss: a center mark size scales 1.2rem (1.3rem under Large digits) and each data-count percent, capped for every count', () => {
+  const css = buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 150 })
+  assert.match(css, /\.cell-candidate \{ font-size: calc\(1\.2rem \* 1\.5\) !important; \}/)
+  assert.match(css, /\.setting-largedigits \.cell-candidate \{ font-size: calc\(1\.3rem \* 1\.5\) !important; \}/)
+  for (const [count, percent] of [[6, 97], [7, 90], [8, 80], [9, 70], [10, 65]]) {
+    assert.match(css, new RegExp(`\\.cell-candidate\\[data-count="${count}"\\] \\{ font-size: calc\\(${percent}% \\* ${centerMarkScale(150, count)}\\) !important; \\}`), String(count))
+  }
+  assert.match(css, /\.setting-largedigits \.cell-candidate\[data-count="9"\] \{ font-size: calc\(65% \* /)
+  for (const count of [1, 2, 3, 4, 5]) {
+    assert.ok(css.includes(`.cell-candidate[data-count="${count}"] { font-size: calc(1.2rem * ${centerMarkScale(150, count)}) !important; }`), `${count}`)
+    assert.ok(css.includes(`.setting-largedigits .cell-candidate[data-count="${count}"] { font-size: calc(1.3rem * ${centerMarkScale(150, count, true)}) !important; }`), `${count} large`)
+  }
+  assert.doesNotMatch(css, /cell-pencilmark/)
+})
+
+test('centerMarkScale: a mark that fits at the step takes it in full', () => {
+  for (const size of MARK_SIZES) for (const count of [1, 2]) assert.equal(centerMarkScale(size, count), size / 100, `${size} ${count}`)
+})
+
+test('centerMarkScale: every count from 1 to 10, with and without Large digits, stays within the cell, never above the step, and 100 is never capped', () => {
+  for (const large of [false, true]) {
+    const widths = large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS
+    for (let count = 1; count <= 10; count++) {
+      for (const size of MARK_SIZES) {
+        const scale = centerMarkScale(size, count, large)
+        assert.ok(scale <= size / 100, `${size} ${count}`)
+        assert.ok(widths[count] * scale <= CELL_WIDTH, `${size} ${count} ${large} fits`)
+      }
+      assert.equal(centerMarkScale(100, count, large), 1)
+      // The cap is the largest 0.01 step that fits, unless the step itself is smaller: one step more would spill.
+      const top = centerMarkScale(150, count, large)
+      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} ${large} is the largest`)
+    }
+  }
 })
