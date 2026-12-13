@@ -10,12 +10,15 @@ import { openWith, useBrowser } from './session.mjs'
 // every other script's dialog leaves no pen mark while the pen tool is on, with Pen Tool Extras installed too.
 const EXTRAS = 'pen-tool-extras.user.js'
 const browser = useBrowser()
+// A window big enough that the bottom row of cells shows below the tallest dialog (UI Tweaks' with its Marks rows is 777 px at the
+// harness's 1200x900, over the whole board), so the pointer can rest on a cell the dialog does not cover.
+const ROOMY = { viewport: { width: 1600, height: 1200 } }
 
 for (const { file, entry, editor, open } of SETTINGS_SCRIPTS.filter((script) => script.file !== EXTRAS)) {
   describe(`a press on the dim background of ${entry}'s dialog`, { concurrency: false }, () => {
     let context, p, errors
     before(async () => {
-      ({ context, p, errors } = await openWith(browser(), [EXTRAS, file]))
+      ({ context, p, errors } = await openWith(browser(), [EXTRAS, file], { contextOptions: ROOMY }))
       await p.evaluate(() => Framework.setSetting('toolpen', true))
       await p.locator('#control-pen').waitFor({ state: 'visible' })
       assert.equal(await openPenTool(p), true, 'the pen tool opened')

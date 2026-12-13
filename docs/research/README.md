@@ -208,6 +208,10 @@ Includes No Tab Letters, once its own script.
   `Framework.app.resize`.
 - `docs/research/ui-tweaks/no-tab-letters-micro-interaction-polish.md` — No Tab Letters: small touches (2026-11-08). Research
   only, against 0.1.4. See `docs/research/sudokupad-letter-tool.md`.
+- `docs/research/ui-tweaks/ui-tweaks-marks-screenshot.mjs` — Takes the Halo size pictures (#1645, #1644):
+  `marks-halo-<size>-page-<n>.png`, each size on each of SudokuPad's three palette pages, and `docs/research/ui-tweaks/marks-halo-dark-page.png`.
+- `docs/research/ui-tweaks/ui-tweaks-mark-sizes-screenshot.mjs` — Takes the Center mark size and Corner mark size pictures
+  (#1646): `marks-size-<percent>.png`, a cell with a 9-digit center mark and 8 corner marks at each step.
 
 ## Co-op room
 

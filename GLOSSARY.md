@@ -229,13 +229,18 @@ Behavior: `docs/text-anywhere.md`.
 
 Behavior: the README's script notes.
 
+- **Center mark size**, **Corner mark size** — UI Tweaks' two rows under Marks after **Halo size**: 100 to 150% in steps of ten of SudokuPad's size for that kind of mark, saved as
+  `UiTweaks_centerMarkSize` and `UiTweaks_cornerMarkSize`. A center mark is capped at the width of its cell.
+- **digit halo** — UI Tweaks' soft outline in SudokuPad's outline color behind the center marks and corner marks of a cell, drawn by one SVG
+  filter, at the size the **Halo size** row sets. Not a Text Anywhere note's **halo**.
 - **Digit pad size** — see **UI Tweaks**.
+- **Halo size** — UI Tweaks' first row under its Marks heading: Off, 2, 4, 6, 8, 10 or 12 px of **digit halo**, saved as `UiTweaks_markHalo`.
 - **Large Puzzle UI** — SudokuPad's experimental setting "Test Large Puzzle UI" (`Framework.features.largepuzzle`): the wheel zooms a puzzle scaled down to fit and a
   right-drag pans it (`docs/research/large-puzzle-ui-right-drag.md`).
 - **options** — see **UI Tweaks**.
-- **UI Tweaks** — the script `ui-tweaks.user.js`. Seven **options** in one dialog: Tab never switches to letters, Only the
+- **UI Tweaks** — the script `ui-tweaks.user.js`. Ten **options** in one dialog: Tab never switches to letters, Only the
   letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in (about **Large
-  Puzzle UI**), Mouse wheel changes mode and the **Digit pad size**.
+  Puzzle UI**), Mouse wheel changes mode, the **Digit pad size** and, under Marks, the **Halo size**, Center mark size and Corner mark size.
 
 ## Adjustable Grid Labels
 
