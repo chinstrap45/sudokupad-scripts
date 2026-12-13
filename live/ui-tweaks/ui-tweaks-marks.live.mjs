@@ -334,7 +334,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     const shown = await looks(p)
     assert.equal(shown.sample.given.haloed, false)
-    await pick(p, [['markHalo', '8 px']])
+    await pick(p, [['markHalo', '8 px *']])
     assert.equal((await looks(p)).sample.given.haloed, true, 'Halo size')
     await pick(p, [['haloStrength', '100%']])
     assert.match((await looks(p)).sampleFilter.alpha, /flood-opacity: 1/, 'Halo strength')
@@ -352,7 +352,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
   it('at the same settings its font size, fill and halo match the real board\'s for each kind of text, with and without Large digits', async () => {
     for (const large of [false, true]) {
       await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
-      for (const [halo, strength, center, corner] of [['Off', '70%', '100%', '100%'], ['6 px', '85%', '120%', '130%']]) {
+      for (const [halo, strength, center, corner] of [['Off', '70%', '100%', '100%'], ['6 px *', '85%', '120%', '130%']]) {
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         await pick(p, [['markHalo', halo], ['haloStrength', strength], ['centerMarkSize', center], ['cornerMarkSize', corner]])
         await closeDialogWith(p, 'Save', DIALOG)
