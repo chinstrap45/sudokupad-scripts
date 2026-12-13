@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.106
+// @version      0.1.107
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.106'
+  const VERSION = '0.1.107'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -52,18 +52,26 @@
   })
   const savedDigitPad = (data) => (DIGIT_PAD_SIZES.includes(data) || OLD_DIGIT_PAD_PERCENTS.includes(data) ? nearestStep(data) : undefined)
 
-  // The digit halo (docs/research/digit-outline-halo/README.md): a size in px, 0 for Off. Marks are SudokuPad's center marks and corner marks.
+  // The digit halo (docs/research/digit-outline-halo/README.md): a size in px, 0 for Off, behind every board text SudokuPad's Outlines on digits strokes (docs/research/sudokupad-board-text-groups.md).
   const MARK_HALO = 'markHalo'
   const MARK_HALO_LABEL = 'Halo size'
-  const MARK_HALO_SIZES = [0, 2, 4, 6, 8, 10, 12]
+  const MARK_HALO_SIZES = [0, 2, 4, 6, 8]
   const MARK_HALO_KEY = 'UiTweaks_markHalo'
   const MARK_HALO_DEFAULT = 0
   const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
+  // How solid the halo is, in percent: the alpha of its color.
+  const HALO_STRENGTH = 'haloStrength'
+  const HALO_STRENGTH_LABEL = 'Halo strength'
+  const HALO_STRENGTHS = [50, 70, 85, 100]
+  const HALO_STRENGTH_KEY = 'UiTweaks_haloStrength'
+  const HALO_STRENGTH_DEFAULT = 70
+  const savedHaloStrength = (data) => (HALO_STRENGTHS.includes(data) ? data : undefined)
+
   // The size of center marks and of corner marks, in percent of SudokuPad's own (docs/research/sudokupad-digit-size.md).
   const CENTER_MARK_SIZE = 'centerMarkSize'
   const CORNER_MARK_SIZE = 'cornerMarkSize'
-  const MARK_SIZES = [100, 110, 120, 130, 140, 150]
+  const MARK_SIZES = [100, 110, 120, 130]
   const MARK_SIZE_DEFAULT = 100
   const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
   const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
@@ -203,6 +211,7 @@
     ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
     { name: DIGIT_PAD, key: DIGIT_PAD_KEY, fallback: DIGIT_PAD_DEFAULT, read: savedDigitPad },
     { name: MARK_HALO, key: MARK_HALO_KEY, fallback: MARK_HALO_DEFAULT, read: savedMarkHalo },
+    { name: HALO_STRENGTH, key: HALO_STRENGTH_KEY, fallback: HALO_STRENGTH_DEFAULT, read: savedHaloStrength },
     { name: CENTER_MARK_SIZE, key: CENTER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize },
     { name: CORNER_MARK_SIZE, key: CORNER_MARK_SIZE_KEY, fallback: MARK_SIZE_DEFAULT, read: savedMarkSize }
   ]
@@ -401,20 +410,29 @@
   // A halo of `size` reaches size / 2 past a glyph, as SudokuPad's stroke of that width does; the blur is cut at the alpha a straight edge has that far out.
   const MARK_HALO_FILTER_ID = `${CLASS_PREFIX}mark-halo`
   const MARK_HALO_SVG_ID = `${CLASS_PREFIX}mark-halo-defs`
-  const MARK_GROUPS = ['#svgrenderer #cell-candidates', '#svgrenderer #cell-pencilmarks']
+  // Each cell group holds only its own text, so the filter goes on the group; #cages, #overlay and #underlay also hold lines and shapes, so it goes on each text (docs/research/sudokupad-board-text-groups.md).
+  const HALO_CELL_GROUPS = ['#svgrenderer #cell-givens', '#svgrenderer #cell-values', '#svgrenderer #cell-candidates', '#svgrenderer #cell-pencilmarks']
+  const HALO_MIXED_TEXTS = ['#svgrenderer #cages text', '#svgrenderer #overlay text', '#svgrenderer #underlay text']
   function markHaloCss (size) {
     if (!size) return false
-    return `${MARK_GROUPS.map((group) => `${group} text`).join(', ')} { stroke: none !important; }\n` +
-      `${MARK_GROUPS.join(', ')} { filter: url(#${MARK_HALO_FILTER_ID}); }`
+    return `${[...HALO_CELL_GROUPS.map((group) => `${group} text`), ...HALO_MIXED_TEXTS].join(', ')} { stroke: none !important; }\n` +
+      `${[...HALO_CELL_GROUPS, ...HALO_MIXED_TEXTS].join(', ')} { filter: url(#${MARK_HALO_FILTER_ID}); }`
   }
-  /** @param {number} size */
-  const markHaloFilter = (size) => `<filter id="${MARK_HALO_FILTER_ID}" filterUnits="userSpaceOnUse" x="-1000" y="-1000" width="10000" height="10000" color-interpolation-filters="sRGB">` +
+  /**
+   * @param {number} size
+   * @param {number} [strength] percent
+   */
+  const markHaloFilter = (size, strength = HALO_STRENGTH_DEFAULT) => `<filter id="${MARK_HALO_FILTER_ID}" filterUnits="userSpaceOnUse" x="-1000" y="-1000" width="10000" height="10000" color-interpolation-filters="sRGB">` +
     `<feGaussianBlur in="SourceAlpha" stdDeviation="${rem(size / 3)}" result="soft"/>` +
     '<feComponentTransfer in="soft" result="shape"><feFuncA type="linear" slope="20" intercept="-0.836"/></feComponentTransfer>' +
-    '<feFlood style="flood-color: var(--puzzle-outlines)"/><feComposite in2="shape" operator="in" result="halo"/>' +
+    `<feFlood style="flood-color: var(--puzzle-outlines); flood-opacity: ${strength / 100}"/>` +
+    '<feComposite in2="shape" operator="in" result="halo"/>' +
     '<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
-  /** @param {number} size */
-  function writeMarkHaloFilter (size) {
+  /**
+   * @param {number} size
+   * @param {number} strength percent
+   */
+  function writeMarkHaloFilter (size, strength) {
     /** @type {Element | null} */
     let holder = document.getElementById(MARK_HALO_SVG_ID)
     if (!size) {
@@ -429,7 +447,7 @@
       holder.setAttribute('style', 'position: absolute')
       document.body.appendChild(holder)
     }
-    holder.innerHTML = `<defs>${markHaloFilter(size)}</defs>`
+    holder.innerHTML = `<defs>${markHaloFilter(size, strength)}</defs>`
   }
 
   // SudokuPad's center mark is 1.2rem (1.3rem under Large digits) up to 5 digits and, from 6, a percent of its parent: 65% at 10 digits and for 9 under Large digits.
@@ -1865,7 +1883,7 @@
   const { saved, letterKeys, rightDrag, wheel, welcomeBar, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, MARK_SIZES, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex }
+    module.exports = { VERSION, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex }
   }
   if (typeof document === 'undefined') return
 
@@ -1924,7 +1942,7 @@
     options = next
     if (rightDragTurnedOn) recentreBoard()
     writeStyle(STYLE_ID, buildCss(next))
-    writeMarkHaloFilter(next[MARK_HALO])
+    writeMarkHaloFilter(next[MARK_HALO], next[HALO_STRENGTH])
     applyLetterKeys(next)
     // SudokuPad fits #controls to its box only on a resize, so a size change is not seen until one.
     if (padChanged) window.dispatchEvent(new Event('resize'))
@@ -1958,11 +1976,12 @@
   const selectRow = (name, label, choices, hint) => `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice">${label}<select data-option="${name}">${choices.map((choice) => `<option value="${choice.value}">${choice.text}</option>`).join('')}</select></label><small>${hint}</small></div>`
   const DIGIT_PAD_ROW = selectRow(DIGIT_PAD, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS.map((step) => ({ value: step.percent, text: step.label })), 'Smaller or larger digit buttons. SudokuPad fits the whole controls column to the window, so the digits grow most on a large screen, and on a laptop the other buttons shrink to make room.')
   const MARK_SIZE_CHOICES = MARK_SIZES.map((size) => ({ value: size, text: `${size}%` }))
-  const MARKS_ROWS = `<div class="${CLASS_PREFIX}heading">Marks</div>` +
-    selectRow(MARK_HALO, MARK_HALO_LABEL, MARK_HALO_SIZES.map((size) => ({ value: size, text: size === MARK_HALO_DEFAULT ? 'Off' : `${size} px` })), "A soft outline in SudokuPad's outline color behind center marks and corner marks, so they read on colored cells. While it is on, SudokuPad's own outline is off on those marks. Larger sizes cost more on big puzzles.") +
+  const MARKS_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div>` +
+    selectRow(MARK_HALO, MARK_HALO_LABEL, MARK_HALO_SIZES.map((size) => ({ value: size, text: size === MARK_HALO_DEFAULT ? 'Off' : `${size} px` })), "A soft outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") +
+    selectRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, HALO_STRENGTHS.map((percent) => ({ value: percent, text: `${percent}%` })), 'How solid the halo is. Lower is fainter.') +
     selectRow(CENTER_MARK_SIZE, 'Center mark size', MARK_SIZE_CHOICES, 'Bigger center marks. A mark stops growing where it would run past its cell.') +
     selectRow(CORNER_MARK_SIZE, 'Corner mark size', MARK_SIZE_CHOICES, 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.')
-  const SELECT_ROWS = [DIGIT_PAD, MARK_HALO, CENTER_MARK_SIZE, CORNER_MARK_SIZE]
+  const SELECT_ROWS = [DIGIT_PAD, MARK_HALO, HALO_STRENGTH, CENTER_MARK_SIZE, CORNER_MARK_SIZE]
 
   function openDialog () {
     const draft = { ...options }
