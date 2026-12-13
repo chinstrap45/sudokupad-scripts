@@ -234,9 +234,9 @@ Behavior: the README's script notes.
 - **digit halo** — UI Tweaks' soft outline in SudokuPad's outline color behind every board text SudokuPad's Outlines on digits strokes (givens, entered
   digits, center and corner marks, cage totals, and the text of overlays and underlays), drawn by one SVG filter, at the size the **Halo size** row sets
   and the alpha **Halo strength** sets. Not a Text Anywhere note's **halo**.
-- **Halo strength** — UI Tweaks' row after **Halo size**: 50, 70, 85 or 100% (70% at first) of the **digit halo**'s alpha, saved as `UiTweaks_haloStrength`.
 - **Digit pad size** — see **UI Tweaks**.
 - **Halo size** — UI Tweaks' first row under its Board text heading: Off, 2, 4, 6 or 8 px of **digit halo**, saved as `UiTweaks_markHalo`.
+- **Halo strength** — UI Tweaks' row after **Halo size**: 50, 70, 85 or 100% (70% at first) of the **digit halo**'s alpha, saved as `UiTweaks_haloStrength`.
 - **Large Puzzle UI** — SudokuPad's experimental setting "Test Large Puzzle UI" (`Framework.features.largepuzzle`): the wheel zooms a puzzle scaled down to fit and a
   right-drag pans it (`docs/research/large-puzzle-ui-right-drag.md`).
 - **options** — see **UI Tweaks**.
