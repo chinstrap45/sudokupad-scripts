@@ -17,6 +17,11 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 // Tag Manager's script is answered with an empty one: the harness aborts it, and SudokuPad loads it again on a second
 // puzzle in a tab (it has saved progress by then) and leaves the abort an uncaught `Event` rejection that no script caused.
 // The two pictures of the solved dialog are answered with an empty one too: the recording never loaded the dialog, and a request it lacks fails the run.
+// Answers SudokuPad's Tag Manager request with an empty script. SudokuPad loads it again on a second puzzle in a tab, and the harness's abort of it
+// leaves an uncaught `Event` rejection no script caused.
+/** @param {Page} p */
+export const answerTagManager = (p) => p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
+
 // `patch(file, code)` returns the text to inject for a script; the files on disk are never touched. `first` names a script to run ahead of the rest,
 // as a userscript manager runs the one installed first.
 /**
@@ -25,7 +30,7 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
  * @param {{ first?: string }} [options]
  */
 export async function installAll (p, patch = (file, code) => code, { first } = {}) {
-  await p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
+  await answerTagManager(p)
   await p.route(/\/images\/(?:sven)?toby-icon\.png/, (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }))
   const files = first ? [first, ...SCRIPT_FILES.filter((file) => file !== first)] : SCRIPT_FILES
   await seedColorByDigitOn(p)
@@ -86,11 +91,10 @@ export async function openPuzzleId (p, id) {
 
 // Loads a puzzle in the tab again through the page's own loader, in place and with no reload, as the puzzle with `id` (none: under its own), and waits for the page's puzzleId to be that id.
 // `source` is the page's first path, which a load in place changes, so a second call on one page passes it; the default is the current one.
-// SudokuPad loads Tag Manager again on a second puzzle in a tab (it has saved progress by then) and the harness aborts it, which leaves an
-// uncaught `Event` rejection no script caused, so Tag Manager is answered with an empty script first, as `installAll` does.
+// Tag Manager is answered first (`answerTagManager`), since SudokuPad loads it again on a second puzzle in a tab once it has saved progress.
 /** @param {Page} p @param {string} [id] @param {{ source?: string }} [options] */
 export async function loadInPlace (p, id, { source = new URL(p.url()).pathname.slice(1) } = {}) {
-  await p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
+  await answerTagManager(p)
   const loaded = await p.evaluate(async ([key, as]) => {
     const { parsePuzzleData, fetchPuzzle } = PuzzleLoader
     const data = await parsePuzzleData(await fetchPuzzle(key))

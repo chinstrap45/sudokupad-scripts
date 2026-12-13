@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
-import { puzzleData, puzzleIdFor } from '../puzzles.mjs'
+import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
@@ -21,15 +21,30 @@ const SLOW_CHOICES = [2, 4, 6, 8].map((size) => ['markHalo', size])
 
 const browser = useBrowser()
 
+// A setter's text with a stroke of its own, as SudokuPad's f-puzzles import gives white text a black one; it comes after the first overlay's text, which `state` reads.
+const SETTER_TEXT = 'W'
 // A puzzle with a given, killer cages, an overlay and an underlay that each carry text, and a rect beside that text (docs/research/sudokupad-board-text-groups.md).
 const BOARD = puzzleData({
   id: 'ui-tweaks-board-text',
   givens: [[4, 4, 5]],
   metadata: { title: 'board text' },
   cages: [{ cells: [[0, 0], [0, 1]], value: '12' }, { cells: [[2, 2], [2, 3], [3, 3]], value: '15' }],
-  overlays: [{ center: [6, 6], width: 0.8, height: 0.8, rounded: true, backgroundColor: '#ffffff', borderColor: '#000000', borderThickness: 1, text: '7', fontSize: 16, color: '#000000' }],
+  overlays: [{ center: [6, 6], width: 0.8, height: 0.8, rounded: true, backgroundColor: '#ffffff', borderColor: '#000000', borderThickness: 1, text: '7', fontSize: 16, color: '#000000' },
+    { center: [1, 7], width: 0.25, height: 0.25, rounded: false, text: SETTER_TEXT, fontSize: 32, color: '#ffffff', textStroke: '#000' }],
   underlays: [{ center: [7, 2], width: 0.8, height: 0.8, backgroundColor: '#cccccc', borderColor: '#cccccc', borderThickness: 1, text: '9', fontSize: 16, color: '#000000' }]
 })
+
+// A page on BOARD with UI Tweaks injected and SudokuPad's Outlines on digits on. A second puzzle in the tab makes SudokuPad load Tag Manager again (`answerTagManager`).
+async function openBoard () {
+  const opened = await openWith(browser(), [])
+  const { p } = opened
+  await answerTagManager(p)
+  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
+  await startPuzzle(p)
+  await addScripts(p, [SCRIPT_FILE])
+  await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
+  return opened
+}
 
 // A center mark, a corner mark and an entered digit, through SudokuPad's own actions as the number pad does.
 const putMarks = (p) => p.evaluate(() => {
@@ -43,7 +58,7 @@ const putMarks = (p) => p.evaluate(() => {
 })
 
 // Each kind of board text as the page computes it: the filter and stroke of the text and of its group, the group's other children, and whether a text of that kind exists.
-const state = (p) => p.evaluate((groups) => {
+const state = (p) => p.evaluate(([groups, setterText]) => {
   const read = (text) => {
     const style = window.getComputedStyle(text)
     const group = window.getComputedStyle(text.parentElement)
@@ -59,10 +74,12 @@ const state = (p) => p.evaluate((groups) => {
     out[id] = text && read(text)
     out.shapes[id] = [...document.querySelectorAll(`#svgrenderer #${id} > *:not(text), #svgrenderer #${id} :is(rect, path, line, polyline)`)].map((el) => window.getComputedStyle(el).filter)
   }
+  const setter = [...document.querySelectorAll('#svgrenderer #overlay text')].find((text) => text.textContent === setterText)
+  out.setter = setter && read(setter)
   const box = document.querySelector('#svgrenderer #cages rect')
   out.cageBoxFill = box && window.getComputedStyle(box).fill
   return out
-}, CELL_GROUPS)
+}, [CELL_GROUPS, SETTER_TEXT])
 
 async function choose (p, label, strength) {
   await openScriptDialog(p, 'UI Tweaks', DIALOG)
@@ -74,13 +91,7 @@ async function choose (p, label, strength) {
 describe('Halo size on a puzzle with cages, an overlay and an underlay, with no reload between choices', { concurrency: false }, () => {
   let context, p, errors, plain
   before(async () => {
-    ;({ context, p, errors } = await openWith(browser(), []))
-    // SudokuPad loads Tag Manager again on a second puzzle in a tab, which the harness aborts and leaves an uncaught Event no script caused (live/puzzles.mjs, loadInPlace).
-    await p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
-    await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
-    await startPuzzle(p)
-    await addScripts(p, [SCRIPT_FILE])
-    await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
+    ;({ context, p, errors } = await openBoard())
     await putMarks(p)
     plain = await state(p)
   })
@@ -133,6 +144,16 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     }
     assert.equal(now.cageBoxFill, plain.cageBoxFill)
     assert.equal(await p.locator(FILTER).count(), 1)
+  })
+
+  it('a setter\'s own text stroke (a puzzle\'s textStroke) is the same after Save at 8 px', async () => {
+    assert.equal(plain.setter.stroke, 'rgb(0, 0, 0)')
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await p.locator(HALO).selectOption('8')
+    await closeDialogWith(p, 'Save', DIALOG)
+    const now = await state(p)
+    assert.equal(now.setter.stroke, plain.setter.stroke)
+    assert.equal(now.setter.strokeWidth, plain.setter.strokeWidth)
   })
 
   it('another size changes the one filter without adding a second, and a strength changes only its alpha', async () => {
@@ -311,12 +332,7 @@ async function pick (p, selects) {
 describe('The sample board in Board text, with no reload between checks', { concurrency: false }, () => {
   let context, p, errors
   before(async () => {
-    ;({ context, p, errors } = await openWith(browser(), []))
-    await p.route(/googletagmanager/, (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }))
-    await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
-    await startPuzzle(p)
-    await addScripts(p, [SCRIPT_FILE])
-    await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
+    ;({ context, p, errors } = await openBoard())
     await putSampleMarks(p)
   })
   after(async () => { await context.close() })
@@ -324,7 +340,8 @@ describe('The sample board in Board text, with no reload between checks', { conc
   it('sits at the top of Board text, with five cells and one text of each kind', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(`${DIALOG} .ui-tweaks-heading + .ui-tweaks-sample-holder > #ui-tweaks-sample`).count(), 1)
-    assert.equal(await p.locator(`${SAMPLE} > rect`).count() >= 5, true)
+    // Five cells and the cage total's label box.
+    assert.equal(await p.locator(`${SAMPLE} > rect`).count(), 6)
     for (const [name, , sampleClass] of KINDS) assert.ok(await p.locator(`${SAMPLE} ${sampleClass}`).count() >= 1, name)
     await closeDialogWith(p, 'Cancel', DIALOG)
   })

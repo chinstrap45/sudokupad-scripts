@@ -81,7 +81,7 @@ Ported from the rules-pane fit of twitch-rules-scroller's stream script, which g
 
 After install, a bar at the bottom of the page says the script is on, with an Open options button. Once you answer it, it is gone for good.
 
-Its dialog has ten options, each applied at once on Save and kept in the browser. Restore defaults sets the boxes back to how they start, as a draft that Cancel drops:
+Its dialog has eleven options, each applied at once on Save and kept in the browser. Restore defaults sets the boxes back to how they start, as a draft that Cancel drops:
 
 - **Tab never switches to letters** (on at first): SudokuPad binds both `/` and Tab to the letter toggle and saves the mode, so a stray Tab left the number pad on letters after a refresh. During play, Tab does what it did before, minus the toggle, and a held Tab is stopped too. The letter button and `/` still toggle, and Tab still moves focus in dialogs. It also covers a held Alt or Shift for letters: SudokuPad saved a broken mode on release, so that every later page opened on letters, and an Alt+Tab to another window left the pad on letters. With this option on, the release or the window losing focus puts the pad and the saved mode back as they were, and a broken saved mode opens on digits. It works whenever you turn the letter tool on in settings.
 - **Only the letter button switches to letters** (off at first): `/`, Tab and a held Alt or Shift, under any "Letter Tool Hotkey" setting, never turn letters on. A click on the letter button switches both ways, `/` still turns letters off, and `/` typed into a text field or a dialog is left alone. Every puzzle opens on digits, a reload included, whatever mode was saved.

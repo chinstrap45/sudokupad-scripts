@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, markHaloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
   assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, haloStrength: 70, centerMarkSize: 100, cornerMarkSize: 100 })
@@ -477,7 +477,7 @@ test('buildCss: Halo size Off adds no rule', () => {
 const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
 const MIXED_GROUPS = ['cages', 'overlay', 'underlay']
 
-test('buildCss: any Halo size filters each cell group by group and the text of #cages, #overlay and #underlay by element, with SudokuPad\'s stroke off on exactly those', () => {
+test('buildCss: any Halo size filters each cell group by group and the text of #cages, #overlay and #underlay by element, with SudokuPad\'s stroke off on exactly those, a setter\'s own stroke kept', () => {
   for (const size of MARK_HALO_SIZES.filter(Boolean)) {
     const [stroke, filter, ...rest] = buildCss({ ...DEFAULT_OPTIONS, markHalo: size }).split('\n')
     assert.deepEqual(rest, [])
@@ -487,7 +487,7 @@ test('buildCss: any Halo size filters each cell group by group and the text of #
     const cell = CELL_GROUPS.map((id) => `#svgrenderer #${id}`)
     const mixed = MIXED_GROUPS.map((id) => `#svgrenderer #${id} text`)
     assert.deepEqual(targets(filter), [...cell, ...mixed], `filter targets at ${size}`)
-    assert.deepEqual(targets(stroke), [...cell.map((group) => `${group} text`), ...mixed], `stroke targets at ${size}`)
+    assert.deepEqual(targets(stroke), [...cell.map((group) => `${group} text`), ...mixed.map((text) => `${text}:not([style*="stroke:"])`)], `stroke targets at ${size}`)
   }
 })
 
@@ -518,16 +518,16 @@ test('Halo strength: saved under UiTweaks_haloStrength, 70 leaves no key, and a 
 test('buildCss: Halo strength changes no CSS, only the filter\'s alpha', () => {
   const at = (haloStrength) => buildCss({ ...DEFAULT_OPTIONS, markHalo: 4, haloStrength })
   assert.equal(at(50), at(100))
-  for (const strength of HALO_STRENGTHS) assert.match(markHaloFilter(4, strength), new RegExp(`flood-opacity: ${strength / 100}"`))
-  assert.equal(markHaloFilter(4, 50).replace('flood-opacity: 0.5', ''), markHaloFilter(4, 100).replace('flood-opacity: 1', ''))
-  assert.match(markHaloFilter(4), /flood-opacity: 0\.7"/)
+  for (const strength of HALO_STRENGTHS) assert.match(haloFilter(4, strength), new RegExp(`flood-opacity: ${strength / 100}"`))
+  assert.equal(haloFilter(4, 50).replace('flood-opacity: 0.5', ''), haloFilter(4, 100).replace('flood-opacity: 1', ''))
+  assert.match(haloFilter(4), /flood-opacity: 0\.7"/)
 })
 
-test('markHaloFilter: a blur of a third of the size, in the outline color, drawn under the marks', () => {
-  assert.match(markHaloFilter(6), /stdDeviation="2"/)
-  assert.match(markHaloFilter(12), /stdDeviation="4"/)
-  assert.match(markHaloFilter(6), /flood-color: var\(--puzzle-outlines\)/)
-  assert.match(markHaloFilter(6), /id="ui-tweaks-mark-halo"/)
+test('haloFilter: a blur of a third of the size, in the outline color at the strength\'s alpha, drawn under the board text', () => {
+  assert.match(haloFilter(6), /stdDeviation="2"/)
+  assert.match(haloFilter(12), /stdDeviation="4"/)
+  assert.match(haloFilter(6), /flood-color: var\(--puzzle-outlines\)/)
+  assert.match(haloFilter(6), /id="ui-tweaks-mark-halo"/)
 })
 
 const SIZE_KEYS = [['centerMarkSize', 'UiTweaks_centerMarkSize'], ['cornerMarkSize', 'UiTweaks_cornerMarkSize']]
@@ -615,7 +615,7 @@ test('the * list names only choices that exist in their option, and matches the 
     for (const value of values) assert.ok(lists[option].includes(value), `${option} ${value}`)
   }
   const note = fs.readFileSync(path.join(__dirname, '..', 'docs', 'research', 'ui-tweaks', 'slow-board-text-choices.md'), 'utf8')
-  const rows = [...note.matchAll(/^\| (Halo size|Center mark size|Corner mark size) (\d+)(?: px at \d+%|%) \| (\d+) \|$/gm)]
+  const rows = [...note.matchAll(/^\| (Halo size|Center mark size|Corner mark size) (\d+)(?: px at \d+%|%) \| (-?\d+) \|$/gm)]
   assert.equal(rows.length, 14)
   const names = { 'Halo size': 'markHalo', 'Center mark size': 'centerMarkSize', 'Corner mark size': 'cornerMarkSize' }
   // A choice is listed when it adds more than 100 ms at any strength.
@@ -636,10 +636,10 @@ test('sampleBoardSvg: five cells (white, then colors 8, 9, r, 3) at the cell-col
 
 test('sampleBoardSvg: Halo size Off has no filter and keeps the stroke; a size has the filter of buildCss\'s values and no stroke', () => {
   const off = sampleBoardSvg(DEFAULT_OPTIONS)
-  assert.ok(!off.includes('<filter'))
-  assert.ok(!off.includes('stroke: none'))
+  assert.doesNotMatch(off, /<filter/)
+  assert.doesNotMatch(off, /stroke: none/)
   const on = sampleBoardSvg({ ...DEFAULT_OPTIONS, markHalo: 6, haloStrength: 85 })
-  assert.ok(on.includes(markHaloFilter(6, 85, SAMPLE_FILTER_ID)))
+  assert.equal(on.includes(haloFilter(6, 85, SAMPLE_FILTER_ID)), true, on)
   assert.match(on, /#ui-tweaks-sample text \{ stroke: none !important; filter: url\(#ui-tweaks-sample-halo\); \}/)
 })
 
