@@ -37,7 +37,7 @@ const LOCK_WAIT_MS = 15 * 60 * 1000
 const RUN_MARKER_MAX_AGE_MS = 60 * 60 * 1000
 export const LOAD_MS = 60000
 
-const SUDOKUPAD_ORIGIN = 'https://sudokupad.app'
+export const SUDOKUPAD_ORIGIN = 'https://sudokupad.app'
 // Hosts the live checks never want: consent and analytics, aborted.
 const TRACKERS = /cookiebot|googletagmanager|plausible/
 // The solve counter, whose URL is named after the puzzle and so cannot be replayed. It is answered, never aborted: an

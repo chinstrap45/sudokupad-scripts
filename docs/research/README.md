@@ -62,7 +62,8 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
   no feature relies on a right-drag (ruled; `AGENTS.md`).
 - `docs/research/sudokupad-row-col-labels.md` — SudokuPad's Show Row/Col Labels (2026-11-28). What it draws, which cell it
   calls 1 (`getMinMaxRC`), and the Penpa UI's four-sided labels; read for Adjustable Grid Labels (#1264), then run live for #1266:
-  label 1, the labels' color and margin, a script's own group through a puzzle load, and the rule that hides them.
+  label 1, the labels' color and margin, a script's own group through a puzzle load, and the rule that hides them; also that fog's
+  `initFog` calls `getElem` on a fog-less puzzle from 0.620.0 (#1660).
 - `docs/research/pen-reload-color.md` — A quick reload brings pen strokes back in color 1 (#681). Verdict (#1557): the reload beat
   SudokuPad's late settings save, and SudokuPad replays pen strokes in color 1 with the pen tool off; no script changes the color.
 - `docs/research/sudokubank-to-sudokupad.md` — SudokuBank to SudokuPad: is a translator feasible? (2026-11-03). Dropped by Chris's
@@ -121,7 +122,7 @@ together.
 - `docs/research/dark-page/dark-page-saved-color.md` — Reading a saved color before the first paint (2026-11-03). Tested with the
   script injected.
 - `docs/research/dark-page/load-flash.md` — The white flash before the dark page applies on load (#544, 2026-11-08). Probed under
-  real Tampermonkey; fixed in 0.6.0 and 0.7.0.
+  real Tampermonkey; fixed in 0.6.0 and 0.7.0. And the white frame from a stale `:has()` restyle (#1660), fixed in 0.7.101.
 - `docs/research/dark-page/micro-interaction-polish.md` — Small touches that would make it feel more polished (2026-11-08).
   Research only.
 

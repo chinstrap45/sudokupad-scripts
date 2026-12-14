@@ -413,7 +413,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   })
 })
 
-// `@run-at document-start`: the script runs before any of the page's own, so the page is never SudokuPad's white. A frame
+// `@run-at document-start`: the script runs before any of the page's own, so the page should never be SudokuPad's white. A frame
 // sampler, installed before the script, records the body's color at every frame the board exists in; a white one is the
 // flash. (A frame between the body and the board, while the parser waits on SudokuPad's blocking scripts, is outside
 // `PAGE` by design and is not sampled: docs/research/dark-page/load-flash.md.) Framework does not exist yet, so the
@@ -427,8 +427,18 @@ describe('at document-start', { concurrency: false }, () => {
       // `document.documentElement` does not exist yet, as in an injector that runs the script first.
       seed: async (page, errors) => {
         captureConsoleErrors(page, errors)
-        await page.addInitScript(([key, color, atLoad, boardId]) => {
+        await page.addInitScript(([key, color, atLoad, boardId, styleId]) => {
           if (color) window.localStorage.setItem(key, color)
+          // How often the script's rules were written with the board on the page, read at DOMContentLoaded before `start` writes them.
+          let written = 0
+          const count = (records) => { written += records.filter((r) => r.target.id === styleId && document.getElementById(boardId)).length }
+          const writes = new window.MutationObserver(count)
+          writes.observe(document, { childList: true, subtree: true })
+          document.addEventListener('DOMContentLoaded', () => {
+            count(writes.takeRecords())
+            writes.disconnect()
+            window.__writtenBeforeStart = written
+          })
           if (atLoad !== false) {
             document.addEventListener('DOMContentLoaded', () => {
               if (atLoad === null) window.localStorage.removeItem(key)
@@ -441,7 +451,7 @@ describe('at document-start', { concurrency: false }, () => {
             if (frames.length < 600) window.requestAnimationFrame(tick)
           }
           window.requestAnimationFrame(tick)
-        }, [LOCAL_DATA_KEY, saved, atLoad, BOARD_ID])
+        }, [LOCAL_DATA_KEY, saved, atLoad, BOARD_ID, STYLE_ID])
         await page.addInitScript({ content: script })
       }
     })
@@ -450,6 +460,7 @@ describe('at document-start', { concurrency: false }, () => {
       return {
         errors,
         frames: await p.evaluate(() => window.__frames),
+        writtenBeforeStart: await p.evaluate(() => window.__writtenBeforeStart),
         color: await p.evaluate(() => window.getComputedStyle(document.body).backgroundColor),
         entries: await settingsEntry(await openSettings(p)).count(),
         stored: await p.evaluate((name) => {
@@ -477,6 +488,11 @@ describe('at document-start', { concurrency: false }, () => {
     assert.deepEqual([...new Set(frames)], ['rgb(51, 102, 153)'])
     assert.equal(color, 'rgb(51, 102, 153)')
     assert.deepEqual(errors, [])
+  })
+
+  // Chrome sometimes leaves `body` unrestyled for `:has()` as the board is parsed, which no test can force; this checks the write that restyles it.
+  it('writes its rules again as the board arrives, before `start`', async () => {
+    assert.ok((await samples('#336699')).writtenBeforeStart >= 1, 'the rules were not written again with the board on the page')
   })
 
   it('the key and the format the early read uses are Framework\'s own', async () => {

@@ -44,6 +44,7 @@ interface Window {
   __copyWatch: MutationObserver
   __countReleases: () => void
   __firstColor: string
+  __writtenBeforeStart: number
   __fits: number
   __frames: any[] // each check keeps its own kind of sample here
   __fwAtIdle: string
