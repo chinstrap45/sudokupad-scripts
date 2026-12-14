@@ -173,8 +173,7 @@ const LOAD_ERROR = /^(?:saveJsonUnzip:|Error in handleDOMContentLoaded > )/
 const LOAD_ERROR_GRACE_MS = 2000
 
 // `gotoPuzzle` for a puzzle from sudokupad.app itself (`--url`), returning once its board has cells. A link that loads none throws
-// one line naming the link and what was seen: a non-200 document at once, SudokuPad's own load error after a short grace, and
-// otherwise an empty board after `frameworkMs`.
+// one line naming the link and what was seen, as soon as that is known.
 /** @param {Page} p @param {string} url @param {{ frameworkMs?: number }} [options] */
 export async function gotoLivePuzzle (p, url, { frameworkMs = FRAMEWORK_MS } = {}) {
   const noPuzzle = (seen) => new Error(`${url} (${url.length} characters) loaded no puzzle: ${seen}; a cut or mistyped scl link loads nothing, so check it is whole, or use the puzzle's short link`)
@@ -187,10 +186,10 @@ export async function gotoLivePuzzle (p, url, { frameworkMs = FRAMEWORK_MS } = {
     logged ??= m.text().split('\n')[0]
     resolve(undefined)
   }))
-  const refused = () => status !== undefined && status !== 200 && noPuzzle(`the page answered HTTP ${status}`)
-  // Chromium fails the navigation itself for an error status with an empty body.
-  await gotoPuzzle(p, url).catch((error) => { throw refused() || error })
-  if (refused()) throw refused()
+  // An error status says more than the navigation's own failure does (Chromium fails some of them outright).
+  const failed = await gotoPuzzle(p, url).then(() => undefined, (error) => `the page did not load (${String(error.message).split('\n')[0]})`)
+  if (status !== undefined && status !== 200) throw noPuzzle(`the page answered HTTP ${status}`)
+  if (failed) throw noPuzzle(failed)
   const hasCells = (timeout) => waitForFramework(p, timeout).then(() => true, (error) => {
     if (error.name !== 'TimeoutError') throw error
     return false

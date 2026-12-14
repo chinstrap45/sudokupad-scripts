@@ -1,7 +1,7 @@
 // A `--url` link that loads no puzzle fails at once with one line saying why (#1661). Every page is the recording's or the test's own:
 // no request reaches sudokupad.app.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, it } from 'node:test'
@@ -12,9 +12,10 @@ import { openWith, useBrowser } from './session.mjs'
 const browser = useBrowser()
 
 const FIX = "a cut or mistyped scl link loads nothing, so check it is whole, or use the puzzle's short link"
-const line = (url, seen) => `${url} (${url.length} characters) loaded no puzzle: ${seen}; ${FIX}`
-// Far under the 30 s the framework wait gets, with room for a slow box.
-const AT_ONCE_MS = 15000
+const head = (url) => `${url} (${url.length} characters) loaded no puzzle: `
+const line = (url, seen) => `${head(url)}${seen}; ${FIX}`
+// A few seconds: the load-error grace is 2 s, and the framework wait 30 s.
+const AT_ONCE_MS = 8000
 
 // The recording, plus the pictures of SudokuPad's "already solved" dialog, which it shows on an empty board and the recording lacks.
 const recorded = async (p) => {
@@ -24,10 +25,7 @@ const recorded = async (p) => {
 
 const served = (answer) => (p) => p.route('https://sudokupad.app/**', (route) => route.fulfill(answer))
 
-const open = async (url, seed) => {
-  const { context, p, errors } = await openWith(browser(), [], { url, seed })
-  return { context, p, errors }
-}
+const open = (url, seed) => openWith(browser(), [], { url, seed })
 
 const failsAtOnce = async (url, seed, expected) => {
   const from = Date.now()
@@ -46,7 +44,7 @@ describe('a --url link that loads no puzzle', () => {
   it('fails at once for a cut scl link, naming the link, its length and what SudokuPad logged', async () => {
     const url = puzzleUrl().slice(0, -10)
     // SudokuPad's line ends in its own JSON parser's words, so only its start is pinned.
-    await failsAtOnce(url, recorded, new RegExp(`^${escaped(`${url} (${url.length} characters) loaded no puzzle: SudokuPad logged "saveJsonUnzip:`)}.*; ${escaped(FIX)}$`))
+    await failsAtOnce(url, recorded, new RegExp(`^${escaped(`${head(url)}SudokuPad logged "saveJsonUnzip:`)}.*; ${escaped(FIX)}$`))
   })
 
   it('fails at once for a document answering 431, naming the status', async () => {
@@ -80,6 +78,7 @@ describe('a --url link that loads no puzzle', () => {
       await pictureOf(p, { path })
       assert.ok(readFileSync(path).length > 0)
       assert.deepEqual(errors, [])
+      rmSync(path)
     } finally {
       await closeRouted(context)
     }
