@@ -177,12 +177,24 @@ A dialog slider from 0 to 8 line widths, under Dashed lines, saved under `PenCol
   than it), so they stick out past it at every value.
 - They follow Opacity, and lines already drawn follow Thickness. They stay inside the rectangle Dark Page keeps at 16.
 - A drag that turns stores the right direction per segment and is one undo step. The replay and a reload keep it.
-- Dragging over a line erases it, whichever way either was drawn.
+- Dragging a page 3 pen over a page 3 line erases it, whichever way either was drawn ([Dragging over a line](#dragging-over-a-line)).
 - A pen value has no direction, so each page 3 pen uses two color characters, one for each way, from `j` to `z` and `0`. The one
   on its button (`j`, `l`, `n`, `p`, `r`, `t`, `v`, `x`, `z`) is for a line dragged the way SudokuPad draws the value (right,
   down, up and right for `d`, down and left for `f`), and the reverse character (`k`, `m`, `o`, `q`, `s`, `u`, `w`, `y`, `0`) for
   the other way. The pen action of a line carries it (`1k` is the line `1` in pen 1's reverse character), so each segment of one
   drag stores its own way. Only the first is ever selected.
+
+## Dragging over a line
+
+Each page of pens is a line type: solid (page 1), dashed (page 2) and arrow (page 3). What a drag does depends on the line
+under its first segment:
+
+- **A line of the drag's own type**, in any color and either arrow direction: the drag erases. It takes the lines of its type
+  that it crosses, and leaves lines of other types as they are.
+- **A line of another type, or no line:** the drag draws. It replaces every segment of another type that it crosses, and leaves
+  segments that already hold its own type, color and all, as they are.
+
+One drag is one undo step, and the replay and a reload keep the result. There is no settings box.
 
 ## Edge marks
 
@@ -287,6 +299,7 @@ The settings dialog names the skipped steps in one line under its title (every s
 | pen panel | the pen tool (`ToolPen.tool`), or the `.penlinemode` element in its panel (checked a second after the panel shows) | SudokuPad's own line mode pulldown stays in the panel, and the sliders, the tray and the three control buttons (line mode, line type and settings), which would take its rows, are left out. Tab still turns pages |
 | pen erase | the pen tool's `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the app's `xyToRCExact` or `puzzle.cells`, the grid's `getCell`, `rows` or `cols` | A right click is SudokuPad's own click, and the browser's menu opens |
 | line color pickup | the pen tool's `drawLineHint`, `clickCell`, `getInputRc`, `actStart`, `actAdd`, `actSend` or `_actList`, the app's `xyToRCExact` or `puzzle.cells`, the grid's `getCell`, `rows` or `cols` | A drag that starts on a line or mark draws in the selected pen, ticked or not |
+| line replace | the pen tool's `getEraseMode`, `handleDragEnd`, `cellHasPen`, `clickCell`, `actStart`, `actAdd`, `actSend` or `_actList`, or the app's `puzzle.cells` | A drag over a line is SudokuPad's own: one that starts on a line of any type erases, and one that starts empty skips the segments already holding a line |
 | automatic pen tool | Framework's `getSetting` or `setSetting`; also skipped when SudokuPad has not read its settings within 10 seconds | The script leaves SudokuPad's pen tool as you set it. Turn it on in SudokuPad's settings |
 | saved settings | Framework's `getData`, `setData` or `removeData` | The settings and pen colors start from their defaults, and nothing is kept |
 | settings | Framework's `addSetting`, `showDialog` or `closeDialog` | SudokuPad's settings menu has no Pen Tool Extras entry, and the pen panel has no settings button |
