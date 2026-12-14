@@ -21,6 +21,7 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
 - `docs/research/sudokupad-digit-size.md` — The font size of givens, entered digits and marks on the board (2026-12-11): one CSS rule each, and what Large digits changes.
 - `docs/research/sudokupad-text-stroke.md` — The white stroke SudokuPad gives text in the board SVG (2026-11-28): `#svgrenderer text`'s `stroke`, `stroke-width` and `paint-order`, and its Outlines on digits setting that gives the width.
 - `docs/research/sudokupad-board-text-groups.md` — Which SVG group holds each kind of board text, read on SudokuPad 0.616.0 (2026-12-13): the cell groups hold only text, while `#cages`, `#overlay` and `#underlay` hold their text beside rects and lines, and a cage total sits on an opaque white label box.
+- `docs/research/sudokupad-0.620.0-changes.md` — What changed from SudokuPad 0.616.0 to 0.620.0 (2026-12-13): fog color and sharp edges as puzzle properties, `initFog` calling `getElem` first, anti-king and anti-knight checked against the solution, hidden clues counted as solved digits.
 - `docs/research/sudokupad-color-tool.md` — SudokuPad's color tool, for a script that colors cells (2026-11-02). What a cell
   stores and how the color tool paints it, read from 0.611.0's source. Read only; also see
   `docs/research/sudokupad-color-tool-paging.md`.
