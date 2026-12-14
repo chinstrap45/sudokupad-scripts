@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, addColorPage, removeColorPage, addedPageCount } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
   assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, haloStrength: 70, centerMarkSize: 100, cornerMarkSize: 100 })
@@ -213,7 +213,8 @@ test('isHeldTabToStop stops only a repeated Tab, while the letter tool is on and
 
 const completeSudokuPad = () => ({
   Framework: { getApp () {}, app: { tools: {} }, features: { largepuzzle: { handleMousemove () {}, handleZoomInOut () {}, updateTransform () {} } }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} },
-  ToolLetter: { tool: { keyHandlers: [], setLetterMode () {} } }
+  ToolLetter: { tool: { keyHandlers: [], setLetterMode () {} } },
+  ToolColor: { tool: { setPalette () {}, savePalette () {} } }
 })
 
 test('a complete SudokuPad lacks nothing, and without one internal only the features that need it are lacking', () => {
@@ -225,6 +226,8 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['saved', 'welcomeBar']],
     ['ToolLetter.tool.keyHandlers', (r) => { delete r.ToolLetter.tool.keyHandlers }, ['letterKeys']],
     ['ToolLetter.tool.setLetterMode', (r) => { delete r.ToolLetter.tool.setLetterMode }, ['letterKeys']],
+    ['ToolColor.tool.setPalette', (r) => { delete r.ToolColor.tool.setPalette }, ['colorPages']],
+    ['ToolColor.tool.savePalette', (r) => { delete r.ToolColor.tool.savePalette }, ['colorPages']],
     ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['letterKeys', 'wheel']],
     ...['handleMousemove', 'handleZoomInOut', 'updateTransform'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']])
   ]
@@ -446,7 +449,7 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 11, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 13, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 test('Halo size: Off is the default, and each listed size reads back from UiTweaks_markHalo', () => {
@@ -654,4 +657,76 @@ test('sampleBoardSvg: the mark sizes are the rules buildCss gives the board, on 
   // At 100% the page needs no rule, and the sample still sizes its marks: SudokuPad's 1.2rem and 1.1rem.
   assert.match(css({}), /#ui-tweaks-sample \.sample-candidate \{ font-size: calc\(1\.2rem \* 1\) !important; \}/)
   assert.match(css({}), /#ui-tweaks-sample \.sample-pencilmark \{ font-size: calc\(1\.1rem \* 1\) !important; \}/)
+})
+
+// SudokuPad's own palette: keys 0-9 and a-t on three pages of ten, slot 0 of each transparent.
+const stockPalette = () => {
+  const keys = [...'0123456789abcdefghijklmnopqrst']
+  return { colors: Object.fromEntries(keys.map((key) => [key, `rgb(${keys.indexOf(key)}, 0, 0)`])), pages: [keys.slice(0, 10), keys.slice(10, 20), keys.slice(20)] }
+}
+
+test('colorPageCss: the stock palette needs no rule', () => {
+  assert.equal(colorPageCss(stockPalette()), '')
+})
+
+test('colorPageCss: an extra key gets a button rule that outranks SudokuPad\'s blank one, and a cell rule', () => {
+  const palette = stockPalette()
+  palette.colors.u = 'rgb(1, 2, 3)'
+  assert.equal(colorPageCss(palette), [
+    '.tool-colour button.digit[data-value="u"]:after { background: var(--cell-color-u); }',
+    '.color-u { fill: var(--cell-color-u); }'
+  ].join('\n'))
+})
+
+test('colorPageCss: a key that is no CSS name is escaped', () => {
+  const palette = stockPalette()
+  palette.colors['"'] = 'red'
+  assert.equal(colorPageCss(palette), [
+    '.tool-colour button.digit[data-value="\\22 "]:after { background: var(--cell-color-\\22 ); }',
+    '.color-\\22  { fill: var(--cell-color-\\22 ); }'
+  ].join('\n'))
+})
+
+const tens = (letter) => Array.from({ length: 10 }, (_, n) => `${letter}${n}`)
+
+// SudokuPad lowercases a color key as it paints a cell, and saves cells with `/` and `,` between keys, so the keys are lowercase and hold neither.
+test('addColorPage: each page takes ten unused keys, u0-u9, v0-v9, w0-w9, slot 0 transparent, nine different colors', () => {
+  const stock = stockPalette()
+  const one = addColorPage(stock)
+  const two = addColorPage(one)
+  const three = addColorPage(two)
+  assert.deepEqual(one.pages[3], tens('u'))
+  assert.deepEqual(two.pages[4], tens('v'))
+  assert.deepEqual(three.pages[5], tens('w'))
+  for (const page of three.pages.slice(3)) {
+    assert.equal(three.colors[page[0]], 'transparent')
+    assert.equal(new Set(page.slice(1).map((key) => three.colors[key])).size, 9)
+  }
+  assert.equal(addColorPage(three), null)
+  assert.deepEqual(stock, stockPalette(), 'the palette handed in is left as it was')
+})
+
+test('addColorPage: a key the palette already holds is not taken again', () => {
+  const palette = stockPalette()
+  palette.colors.u0 = 'red'
+  assert.deepEqual(addColorPage(palette).pages[3], [...tens('u').slice(1), 'v0'])
+})
+
+test('removeColorPage: drops the last added page and its keys, and never a stock key', () => {
+  const two = addColorPage(addColorPage(stockPalette()))
+  const one = removeColorPage(two)
+  assert.deepEqual(one, addColorPage(stockPalette()))
+  assert.deepEqual(removeColorPage(one), stockPalette())
+  assert.equal(removeColorPage(stockPalette()), null)
+  assert.equal(two.pages.length, 5, 'the palette handed in is left as it was')
+})
+
+test('removeColorPage: a key another page shows stays, and a page holding a stock key is not an added one', () => {
+  const palette = stockPalette()
+  Object.assign(palette.colors, { u: 'red', v: 'blue' })
+  palette.pages.push(['0', 'u'], ['v'], ['u', 'v'])
+  const removed = removeColorPage(palette)
+  assert.deepEqual(removed.pages.slice(3), [['0', 'u'], ['v']])
+  assert.deepEqual([removed.colors.u, removed.colors.v], ['red', 'blue'])
+  assert.equal(addedPageCount(removed), 1)
 })

@@ -46,6 +46,7 @@ Each row is a candidate for reading SudokuPad's own state instead of replacing i
 | `pen-tool-extras.user.js` | pen tool | `setSelectedColor` | replaces | Shows the pad page of the chosen pen, and saves the pen and, as the color number, `ToolPen_color`. |
 | `pen-tool-extras.user.js` | svg renderer prototype | `renderPen` | replaces | Draws the mark values and the arrow lines, which SudokuPad's `renderPen` has no case for. |
 | `text-anywhere.user.js` | `app` | `getToolNames` | replaces | Adds the text tool to the tool list for the current event. |
+| `ui-tweaks.user.js` | color tool | `setPalette` | replaces | Writes the stylesheet rules for palette keys past SudokuPad's thirty after each palette change. |
 | `ui-tweaks.user.js` | large puzzle feature | `handleMousemove` | writes | Drops the feature's right-button move at zoom 1, so the board cannot be panned off centre. |
 | `ui-tweaks.user.js` | large puzzle feature | `handleZoomInOut` | writes | Puts the board back at the centre when a zoom returns to 1. |
 | `ui-tweaks.user.js` | large puzzle feature | `panPos` | writes | Sets the pan to the centre when the right-drag limit is in force. |

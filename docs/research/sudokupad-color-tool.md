@@ -31,8 +31,7 @@ was run in a live page.
 - Settings has "Import/Export Color Palette", which reads and writes the same JSON.
 - `tool-color.css` sets `--cell-color-opacity: 0.6`. A chosen hex may therefore
   show blended with the board. Not checked live.
-- A key outside the default 30 was not tested. `style.css` has `.color-<key>`
-  rules, so an unknown key may need its own CSS.
+- A key outside the default 30 needs its own CSS: see "Palette keys past `t`" below.
 
 ## Extension points
 
@@ -316,3 +315,19 @@ From SudokuPad's `tool-color.js` (v0.611.0), copy read from sudokupad.app on 202
 - It does **not** end on Escape or on a click elsewhere. `exitEditMode` removes a window pointer-down handler that
   `enterEditMode` never adds, so a click-outside exit may once have existed and is gone. `handleColorPickerExit`
   (the native picker's `change`) has its `exitEditMode()` commented out, so picking a colour keeps edit mode on.
+
+## Palette keys past `t` (2026-12-14)
+
+Read from SudokuPad 0.620.0's served `tool-color.css`, `tool-color.js` and `script.js`, and run live in headless Chromium (#1666).
+
+- `tool-color.css` has one rule per stock key only, `0-9` and `a-t`: `.tool-colour button[data-value="<k>"]:after`
+  for the button and `.color-<k>` for a cell. Another key's buttons are blank and its cells draw black at 0.6 opacity.
+- **A hand-added button rule of the same shape does nothing.** The base rule `.tool-colour button.digit:after
+  { background: var(--body-bg) }` has the same specificity, and `tool-color.css` is linked after the style elements
+  scripts add, so it wins, even against a rule appended to the end of `<head>`. `.tool-colour button.digit[data-value="<k>"]:after`
+  outranks it. The cell rule has no such rival and works as written.
+- **A key must be lowercase.** `Cell.propSet`, `propContains` and `propUnset` call `toLowerCase` on the value, so
+  painting with `A` stores `a`. The keys also must hold no `/`, `,` or `_`, which saved progress and replays split
+  on. More than one character is fine: UI Tweaks' `u0`-`w9` paint, survive a reload and show in the Alt color picker.
+- The page is in standards mode (`CSS1Compat`), so class selectors are case-sensitive.
+- `setPalette` is what Import, Reset To Default and `init` all call; `setColor` changes only the CSS variable.

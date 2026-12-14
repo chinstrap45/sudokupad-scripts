@@ -32,7 +32,8 @@
     "//": "Framework is the global SudokuPad gives a userscript, and ToolLetter the one its letter tool declares. docs/research/ holds frozen scratch scripts from closed investigations; the gate never reads them.",
     "globals": [
       "Framework",
-      "ToolLetter"
+      "ToolLetter",
+      "ToolColor"
     ],
     "ignore": [
       "docs/research/**"
