@@ -146,6 +146,18 @@ describe('a palette saved with extra keys before the script ran', () => {
     }
   })
 
+  it('renames an uppercase key of a palette set after startup, as Import does', async () => {
+    await p.evaluate(() => {
+      const tool = Framework.app.tools.colour
+      const palette = JSON.parse(JSON.stringify(tool.exportPalette()))
+      palette.colors.B = 'rgb(7, 8, 9)'
+      palette.pages[3].push('B')
+      tool.setPalette(palette)
+    })
+    assert.deepEqual(await p.evaluate(() => Framework.app.tools.colour.palette.pages[3]), ['k', 'z', 'u0', 'u1'])
+    assert.equal(await shown(p, 'u1'), 'rgb(7, 8, 9)')
+  })
+
   it('Remove last added page leaves a page the solver made', async () => {
     await openDialog(p)
     assert.equal(await remove(p).isDisabled(), true)
