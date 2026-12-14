@@ -131,6 +131,8 @@ sample rules by "Tester"), selects a tool, then runs a snippet and/or takes a sc
 | `--screenshot PATH` | a picture of the page, taken with the picture options (`### The picture options`); with `--selector CSS`, of the first element it matches |
 | `--keep-dialog` | leave the dialog the `--eval` snippet opened in the picture; without it the picture closes dialogs |
 
+A `--url` page that loads no puzzle exits 1 with one line naming the link, its length, what was seen (the HTTP status, the error SudokuPad logged, or an empty board) and the likely fix: at once for a non-200 page or a load error, after 30 s for a board that stays empty (`gotoLivePuzzle`, `page.mjs`). The usual cause is a cut or mistyped `scl` link.
+
 At least one of `--eval` and `--screenshot` is required. Every skip line a script logs and every uncaught page error prints on stderr, one
 per line, as `skip or page error: ...`, also when the run fails. `--tool pen` needs `pen-tool-extras`. Relative paths are read from the directory you run it in. It replays the recording (`## The recording`) and never touches the network, even past the
 recording's day of age (with `--url` it loads that one page from sudokupad.app and needs no recording); with no recording it stops and says to run `npm run test:live:files -- live/startup.live.mjs`, which records one.

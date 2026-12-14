@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
 import { chromium } from 'playwright'
-import { gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
+import { gotoLivePuzzle, gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
 import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
 /** @typedef {import('playwright').Page} Page */
@@ -132,7 +132,7 @@ export async function addPage (context, scripts, { mode = 'after-start', seed, e
   const { p, errors } = await newPage(context, { expectedSkips, url, firstRun })
   if (seed) await seed(p, errors)
   if (mode === 'document-idle') await injectAtIdle(p, codes)
-  await gotoPuzzle(p, url)
+  await (url === undefined ? gotoPuzzle(p) : gotoLivePuzzle(p, url))
   await startWith(p, codes, { mode, afterStart })
   return { p, errors }
 }

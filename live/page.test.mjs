@@ -1,7 +1,7 @@
 import { reachOf } from './changed.mjs'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
+import { captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, gotoLivePuzzle, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
 import { openWith } from './session.mjs'
 import { guardIds } from '../script-registry.js'
 
@@ -179,6 +179,38 @@ describe('the picture options', () => {
     await pictureOf(fakePage(calls, 1), { path: 'a.png', keepDialog: true })
     assert.ok(!calls.includes('press Escape'))
     assert.ok(calls.at(-1).startsWith('shot page'))
+  })
+})
+
+// The branches a CI run with no Chromium can reach; `broken-link.live.mjs` has the real pages.
+describe('gotoLivePuzzle', () => {
+  const url = 'https://sudokupad.app/scltoolong'
+  // A page whose navigation answers `status` (none when undefined) and fails with `failure` when given.
+  const answering = (/** @type {{ status?: number, failure?: string }} */ { status, failure }) => {
+    const listeners = {}
+    const frame = {}
+    return /** @type {import('playwright').Page} */ (/** @type {unknown} */ ({
+      on: (event, fn) => { listeners[event] = fn },
+      mainFrame: () => frame,
+      goto: async () => {
+        if (status !== undefined) listeners.response({ request: () => ({ isNavigationRequest: () => true }), frame: () => frame, status: () => status })
+        if (failure !== undefined) throw new Error(failure)
+      }
+    }))
+  }
+  const message = (seen) => `${url} (32 characters) loaded no puzzle: ${seen}; a cut or mistyped scl link loads nothing, so check it is whole, or use the puzzle's short link`
+
+  it('names the status of a navigation Chromium fails outright', async () => {
+    await assert.rejects(gotoLivePuzzle(answering({ status: 431, failure: 'net::ERR_HTTP_RESPONSE_CODE_FAILURE' }), url), { message: message('the page answered HTTP 431') })
+  })
+
+  it('names the status of an error page that loads', async () => {
+    await assert.rejects(gotoLivePuzzle(answering({ status: 404 }), url), { message: message('the page answered HTTP 404') })
+  })
+
+  it('keeps a navigation that fails with no status to one line naming the link', async () => {
+    await assert.rejects(gotoLivePuzzle(answering({ failure: 'page.goto: net::ERR_NAME_NOT_RESOLVED\nCall log:' }), url),
+      { message: message('the page did not load (page.goto: net::ERR_NAME_NOT_RESOLVED)') })
   })
 })
 
