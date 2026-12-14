@@ -331,3 +331,5 @@ Read from SudokuPad 0.620.0's served `tool-color.css`, `tool-color.js` and `scri
   on. More than one character is fine: UI Tweaks' `u0`-`w9` paint, survive a reload and show in the Alt color picker.
 - The page is in standards mode (`CSS1Compat`), so class selectors are case-sensitive.
 - `setPalette` is what Import, Reset To Default and `init` all call; `setColor` changes only the CSS variable.
+- A saved palette can still hold such a key (an import, or `savePalette` from the console): UI Tweaks renames it to a
+  free `u0`-`w9` key. A cell already painted with `A` was stored as `a` and cannot be told apart afterwards.

@@ -17,7 +17,7 @@
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/ui-tweaks.user.js
 // ==/UserScript==
 
-/* global ToolLetter, ToolColor */
+/* global ToolLetter */
 
 (function boot () {
   'use strict'
@@ -1916,10 +1916,10 @@
   }
 
   // SudokuPad's cell color tool takes any number of palette pages, but its stylesheet names only the thirty stock keys (docs/research/sudokupad-color-tool.md).
-  const STOCK_COLOR_KEYS = '0123456789abcdefghijklmnopqrst'
-  // SudokuPad lowercases a key as it paints a cell, and saved progress and replays split on `/`, `,` and `_`. Three pages' worth.
-  const ADDED_COLOR_KEYS = ['u', 'v', 'w'].flatMap((letter) => Array.from({ length: 10 }, (_, n) => `${letter}${n}`))
+  const STOCK_COLOR_KEYS = new Set('0123456789abcdefghijklmnopqrst')
   const ADDED_PAGE_SIZE = 10
+  // SudokuPad lowercases a key as it paints a cell, and saved progress and replays split on `/`, `,` and `_`. Three pages' worth.
+  const ADDED_COLOR_KEYS = ['u', 'v', 'w'].flatMap((letter) => Array.from({ length: ADDED_PAGE_SIZE }, (_, n) => `${letter}${n}`))
   const ADDED_PAGE_PRESETS = [
     ['rgb(255, 179, 186)', 'rgb(255, 223, 186)', 'rgb(255, 255, 186)', 'rgb(186, 255, 201)', 'rgb(186, 225, 255)', 'rgb(213, 186, 255)', 'rgb(255, 186, 240)', 'rgb(196, 164, 132)', 'rgb(176, 196, 196)'],
     ['rgb(128, 0, 0)', 'rgb(154, 99, 36)', 'rgb(128, 128, 0)', 'rgb(70, 153, 144)', 'rgb(0, 0, 117)', 'rgb(230, 25, 75)', 'rgb(60, 180, 75)', 'rgb(67, 99, 216)', 'rgb(245, 130, 49)'],
@@ -1932,7 +1932,7 @@
   // The button rule names `.digit` so that it outranks SudokuPad's blank `button.digit:after`, whose stylesheet is linked after the scripts' styles.
   /** @param {{ colors: Record<string, string> }} palette */
   const colorPageCss = (palette) => Object.keys(palette.colors)
-    .filter((key) => key.length !== 1 || !STOCK_COLOR_KEYS.includes(key))
+    .filter((key) => !STOCK_COLOR_KEYS.has(key))
     .flatMap((key) => {
       const name = cssName(key)
       return [
@@ -1942,12 +1942,31 @@
     })
     .join('\n')
 
+  /** @param {string} key */
+  const canPaint = (key) => key === key.toLowerCase() && !/[/,_]/.test(key)
+
+  // A palette with each key SudokuPad cannot paint with renamed to a free added key, in the palette's own order, so the same palette
+  // always renames the same way. Null when there is nothing to rename, or the value is no palette object.
+  /** @param {any} palette */
+  function paintablePalette (palette) {
+    if (!palette?.colors || !Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) return null
+    const free = ADDED_COLOR_KEYS.filter((key) => !Object.hasOwn(palette.colors, key))
+    const names = new Map(Object.keys(palette.colors).filter((key) => !canPaint(key)).slice(0, free.length).map((key, at) => [key, free[at]]))
+    if (names.size === 0) return null
+    const named = (key) => names.get(key) ?? key
+    return {
+      ...palette,
+      colors: Object.fromEntries(Object.entries(palette.colors).map(([key, color]) => [named(key), color])),
+      pages: palette.pages.map((page) => page.map(named))
+    }
+  }
+
+  // A page the script made, or could have: every key is one it hands out. A page of the solver's own making is left to them.
   /** @param {string[]} page */
-  const isAddedPage = (page) => page.length > 0 && page.every((key) => key.length !== 1 || !STOCK_COLOR_KEYS.includes(key))
+  const isAddedPage = (page) => page.length > 0 && page.every((key) => ADDED_COLOR_KEYS.includes(key))
   /** @param {{ pages: string[][] }} palette */
   const addedPageCount = (palette) => palette.pages.filter(isAddedPage).length
 
-  // Null when too few keys are left for a whole page.
   /** @param {{ colors: Record<string, string>, pages: string[][] }} palette */
   function addColorPage (palette) {
     const keys = ADDED_COLOR_KEYS.filter((key) => !Object.hasOwn(palette.colors, key)).slice(0, ADDED_PAGE_SIZE)
@@ -1961,7 +1980,7 @@
     }
   }
 
-  // Drops the last page holding no stock key, and each of its keys no other page shows. Null when there is no such page.
+  // A key another page shows stays.
   /** @param {{ colors: Record<string, string>, pages: string[][] }} palette */
   function removeColorPage (palette) {
     const at = palette.pages.findLastIndex(isAddedPage)
@@ -1985,7 +2004,7 @@
         'Framework.features.largepuzzle.updateTransform': 'function'
       }
     },
-    colorPages: { label: 'extra color pages', needs: { 'ToolColor.tool.setPalette': 'function', 'ToolColor.tool.savePalette': 'function' } },
+    colorPages: { label: 'extra color pages', needs: { 'Framework.app.tools': 'object', 'Framework.app.tools.colour.setPalette': 'function', 'Framework.app.tools.colour.savePalette': 'function' } },
     wheel: { label: 'mouse wheel', needs: { 'Framework.app.tools': 'object' } },
     welcomeBar: welcomeBarFeature(SCRIPT_ID),
     settings: {
@@ -2004,7 +2023,7 @@
   const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, sampleBoardSvg, SAMPLE_FILTER_ID, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, addColorPage, removeColorPage, addedPageCount }
+    module.exports = { VERSION, sampleBoardSvg, SAMPLE_FILTER_ID, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount }
   }
   if (typeof document === 'undefined') return
 
@@ -2058,23 +2077,28 @@
   const COLOR_STYLE_ID = `${CLASS_PREFIX}color-pages`
   const writeColorRules = (palette) => writeStyle(COLOR_STYLE_ID, colorPageCss(palette))
 
-  // Import, the reset and the two buttons below all go through setPalette; a color picked in SudokuPad's edit mode changes only the variable the rules already read.
+  // setColor, the edit mode's write, changes only the variable the rules already read, so setPalette is the one method to follow.
   function showColorPages () {
     colorPages.run(() => {
-      colorPages.wrap(ToolColor.tool, 'setPalette', function (stock, ...args) {
-        const result = stock(...args)
+      const tool = Framework.app.tools.colour
+      colorPages.wrap(tool, 'setPalette', function (stock, palette) {
+        const result = stock(paintablePalette(palette) ?? palette)
         writeColorRules(this.palette)
         return result
       })
       // SudokuPad may have read the saved palette before this ran.
-      if (ToolColor.tool.palette) writeColorRules(ToolColor.tool.palette)
+      if (!tool.palette) return
+      const renamed = paintablePalette(tool.palette)
+      if (!renamed) return writeColorRules(tool.palette)
+      tool.setPalette(renamed)
+      tool.savePalette(renamed)
     })
   }
 
-  // `change` answers the next palette, or null when there is nothing to do.
+  /** @param {(palette: any) => any} change */
   function changeColorPages (change) {
     colorPages.run(() => {
-      const tool = ToolColor.tool
+      const tool = Framework.app.tools.colour
       const next = change(tool.palette)
       if (!next) return
       tool.setPalette(next)
@@ -2136,6 +2160,7 @@
     selectRow(CENTER_MARK_SIZE, 'Center mark size', MARK_SIZE_CHOICES, 'Bigger center marks. A mark stops growing where it would run past its cell.') +
     selectRow(CORNER_MARK_SIZE, 'Corner mark size', MARK_SIZE_CHOICES, 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.') +
     `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>`
+  // These buttons act at once, outside the Save/Cancel draft: the pages live in SudokuPad's own saved palette, not in UI Tweaks' options.
   const COLOR_PAGE_ROWS = `<div class="${CLASS_PREFIX}heading">Color pages</div><div class="${CLASS_PREFIX}option">` +
     '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +
     "<small>A page of nine more cell colors, after SudokuPad's three. Takes effect at once. Recolor a page with SudokuPad's Alt edit mode.</small></div>"
@@ -2189,14 +2214,14 @@
       showDraft(row.name)
     })
     body.innerHTML = OPTIONS.map(optionRow).join('') + DIGIT_PAD_ROW + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS
-    const pageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
+    const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
     const showPageButtons = () => {
-      const palette = colorPages.run(() => ToolColor.tool.palette, () => undefined)
-      pageButton('add').disabled = !palette || !addColorPage(palette)
-      pageButton('remove').disabled = !palette || !removeColorPage(palette)
+      const palette = colorPages.run(() => Framework.app.tools.colour.palette)
+      colorPageButton('add').disabled = !palette || !addColorPage(palette)
+      colorPageButton('remove').disabled = !palette || !removeColorPage(palette)
     }
     for (const act of ['add', 'remove']) {
-      pageButton(act).addEventListener('click', settingsEntry.bind((event) => {
+      colorPageButton(act).addEventListener('click', settingsEntry.bind((event) => {
         changeColorPages(event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage)
         showPageButtons()
       }))
@@ -2294,5 +2319,5 @@
     addSettingsEntry(dialogs, settingsEntry, { name: 'uitweaks', content: SCRIPT_NAME, open: openDialog })
     offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog })
   }
-  guard.start(start, { roots: () => ({ ToolLetter: typeof ToolLetter === 'undefined' ? undefined : ToolLetter, ToolColor: typeof ToolColor === 'undefined' ? undefined : ToolColor }) })
+  guard.start(start, { roots: () => ({ ToolLetter: typeof ToolLetter === 'undefined' ? undefined : ToolLetter }) })
 })()

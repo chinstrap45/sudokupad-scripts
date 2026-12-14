@@ -47,7 +47,6 @@ declare const Framework: SudokuPadFramework
 
 // SudokuPad's pen and letter tools, which pen-tool-extras and ui-tweaks reach.
 declare const ToolPen: { tool: any }
-declare const ToolColor: { tool: any }
 declare const ToolLetter: { tool: any }
 
 // Tampermonkey's. Every script is `@grant none` and none reads it: GM_info is absent without Tampermonkey.

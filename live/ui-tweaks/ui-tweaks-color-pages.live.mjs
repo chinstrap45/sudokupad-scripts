@@ -6,7 +6,7 @@ import { clickCell, pickTool } from '../board.mjs'
 import { setInputValue } from '../input.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
-import { openWith, reloadWith, useBrowser } from '../session.mjs'
+import { addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { UI_TWEAKS_DIALOG as DIALOG } from '../scripts.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
@@ -55,6 +55,7 @@ describe('color pages', { concurrency: false }, () => {
     await add(p).click()
     assert.equal(await settle(() => pageCount(p), 4), 4)
     assert.equal(await remove(p).isDisabled(), false)
+    assert.equal(await p.evaluate(() => Framework.getData('ToolColor_palette').pages.length), 4, 'Add saves the palette itself')
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
@@ -126,17 +127,47 @@ describe('a palette saved with extra keys before the script ran', () => {
     await p.evaluate(() => {
       const tool = Framework.app.tools.colour
       const palette = JSON.parse(JSON.stringify(tool.exportPalette()))
-      palette.colors.u = 'rgb(1, 2, 3)'
-      palette.pages.push(['k', 'u'])
+      Object.assign(palette.colors, { z: 'rgb(1, 2, 3)', A: 'rgb(4, 5, 6)' })
+      palette.pages.push(['k', 'z', 'A'])
       tool.savePalette(palette)
     })
     await reloadWith(p, [SCRIPT_FILE])
   })
   after(async () => { await context.close() })
 
-  it('shows its colors once the script runs', async () => {
+  it('shows its colors and paints with them, an uppercase key under a new name', async () => {
     await pickTool(p, 'colour')
     await goToPage(p, 3, () => pageButton(p).click())
-    assert.equal(await shown(p, 'u'), 'rgb(1, 2, 3)')
+    for (const [at, [key, color]] of [['z', 'rgb(1, 2, 3)'], ['u0', 'rgb(4, 5, 6)']].entries()) {
+      assert.equal(await shown(p, key), color, `button ${key}`)
+      await clickCell(p, 0, at)
+      await colorButton(p, key).click()
+      assert.equal(await settle(() => fill(p, key), color), color, `cell painted with ${key}`)
+    }
+  })
+
+  it('Remove last added page leaves a page the solver made', async () => {
+    await openDialog(p)
+    assert.equal(await remove(p).isDisabled(), true)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+})
+
+describe('a color tool the script cannot read', () => {
+  const browser = useBrowser()
+  let context, p
+
+  before(async () => {
+    ;({ context, p } = await openWith(browser(), []))
+    await p.evaluate(() => { Framework.app.tools.colour.palette = {} })
+    await addScripts(p, [SCRIPT_FILE])
+  })
+  after(async () => { await context.close() })
+
+  it('turns only the color pages off, and the rest of UI Tweaks still starts', async () => {
+    await openDialog(p)
+    assert.match(await p.locator('.dialog .ui-tweaks-off-note').textContent(), /extra color pages/)
+    assert.equal(await add(p).isDisabled(), true)
+    await closeDialogWith(p, 'Cancel', DIALOG)
   })
 })

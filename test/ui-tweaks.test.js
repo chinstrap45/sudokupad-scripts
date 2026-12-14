@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, addColorPage, removeColorPage, addedPageCount } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
   assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, haloStrength: 70, centerMarkSize: 100, cornerMarkSize: 100 })
@@ -212,9 +212,8 @@ test('isHeldTabToStop stops only a repeated Tab, while the letter tool is on and
 })
 
 const completeSudokuPad = () => ({
-  Framework: { getApp () {}, app: { tools: {} }, features: { largepuzzle: { handleMousemove () {}, handleZoomInOut () {}, updateTransform () {} } }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} },
-  ToolLetter: { tool: { keyHandlers: [], setLetterMode () {} } },
-  ToolColor: { tool: { setPalette () {}, savePalette () {} } }
+  Framework: { getApp () {}, app: { tools: { colour: { setPalette () {}, savePalette () {} } } }, features: { largepuzzle: { handleMousemove () {}, handleZoomInOut () {}, updateTransform () {} } }, addSetting () {}, showDialog () {}, closeDialog () {}, getData () {}, setData () {}, removeData () {} },
+  ToolLetter: { tool: { keyHandlers: [], setLetterMode () {} } }
 })
 
 test('a complete SudokuPad lacks nothing, and without one internal only the features that need it are lacking', () => {
@@ -226,9 +225,8 @@ test('a complete SudokuPad lacks nothing, and without one internal only the feat
     ['Framework.getData', (r) => { delete r.Framework.getData }, ['saved', 'welcomeBar']],
     ['ToolLetter.tool.keyHandlers', (r) => { delete r.ToolLetter.tool.keyHandlers }, ['letterKeys']],
     ['ToolLetter.tool.setLetterMode', (r) => { delete r.ToolLetter.tool.setLetterMode }, ['letterKeys']],
-    ['ToolColor.tool.setPalette', (r) => { delete r.ToolColor.tool.setPalette }, ['colorPages']],
-    ['ToolColor.tool.savePalette', (r) => { delete r.ToolColor.tool.savePalette }, ['colorPages']],
-    ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['letterKeys', 'wheel']],
+    ...['setPalette', 'savePalette'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.app.tools.colour.${name}`, (r) => { delete r.Framework.app.tools.colour[name] }, ['colorPages']]),
+    ['Framework.app.tools', (r) => { delete r.Framework.app.tools }, ['letterKeys', 'colorPages', 'wheel']],
     ...['handleMousemove', 'handleZoomInOut', 'updateTransform'].map(/** @returns {[string, (r: any) => void, string[]]} */ (name) => [`Framework.features.largepuzzle.${name}`, (r) => { delete r.Framework.features.largepuzzle[name] }, ['rightDrag']])
   ]
   for (const [internal, remove, features] of removals) {
@@ -702,6 +700,7 @@ test('addColorPage: each page takes ten unused keys, u0-u9, v0-v9, w0-w9, slot 0
     assert.equal(three.colors[page[0]], 'transparent')
     assert.equal(new Set(page.slice(1).map((key) => three.colors[key])).size, 9)
   }
+  assert.equal(new Set(three.pages.slice(3).map((page) => three.colors[page[1]])).size, 3, 'each added page starts with its own preset')
   assert.equal(addColorPage(three), null)
   assert.deepEqual(stock, stockPalette(), 'the palette handed in is left as it was')
 })
@@ -721,12 +720,27 @@ test('removeColorPage: drops the last added page and its keys, and never a stock
   assert.equal(two.pages.length, 5, 'the palette handed in is left as it was')
 })
 
-test('removeColorPage: a key another page shows stays, and a page holding a stock key is not an added one', () => {
+test('removeColorPage: a key another page shows stays, and a page the solver made is not an added one', () => {
   const palette = stockPalette()
-  Object.assign(palette.colors, { u: 'red', v: 'blue' })
-  palette.pages.push(['0', 'u'], ['v'], ['u', 'v'])
+  Object.assign(palette.colors, { u0: 'red', u1: 'blue', z: 'green' })
+  palette.pages.push(['0', 'u0'], ['u1'], ['u0', 'u1'], ['z', 'u0'])
   const removed = removeColorPage(palette)
-  assert.deepEqual(removed.pages.slice(3), [['0', 'u'], ['v']])
-  assert.deepEqual([removed.colors.u, removed.colors.v], ['red', 'blue'])
+  assert.deepEqual(removed.pages.slice(3), [['0', 'u0'], ['u1'], ['z', 'u0']])
+  assert.deepEqual([removed.colors.u0, removed.colors.u1], ['red', 'blue'])
   assert.equal(addedPageCount(removed), 1)
+})
+
+test('paintablePalette: a key SudokuPad cannot paint with is renamed to a free added key, its color and place kept', () => {
+  const palette = stockPalette()
+  Object.assign(palette.colors, { z: 'red', A: 'blue', B_: 'green', u0: 'black' })
+  palette.pages.push(['z', 'A', 'B_', 'u0'])
+  const renamed = paintablePalette(palette)
+  assert.deepEqual(renamed.pages[3], ['z', 'u1', 'u2', 'u0'])
+  assert.deepEqual(['z', 'u1', 'u2', 'u0'].map((key) => renamed.colors[key]), ['red', 'blue', 'green', 'black'])
+  assert.equal(Object.keys(renamed.colors).length, 34)
+  assert.deepEqual(palette.pages[3], ['z', 'A', 'B_', 'u0'], 'the palette handed in is left as it was')
+})
+
+test('paintablePalette: nothing to rename, or no palette object, is null', () => {
+  for (const given of [stockPalette(), undefined, null, '{}', {}, { colors: {}, pages: 'x' }]) assert.equal(paintablePalette(given), null)
 })
