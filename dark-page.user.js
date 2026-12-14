@@ -1643,7 +1643,8 @@
   if (typeof document === 'undefined') return
 
   // The page color goes in before the first paint, so the page is never SudokuPad's white first. The board's `#svgrenderer`
-  // is in the page's own HTML, so `PAGE` matches as soon as the parser reaches it. A page whose storage cannot be read gets the default.
+  // is in the page's own HTML, so `PAGE` matches as soon as the parser reaches it (the board watch below has the restyle that can
+  // lag). A page whose storage cannot be read gets the default.
   let pageColor = DEFAULT_COLOR
   try {
     pageColor = earlyColor(window.localStorage) || DEFAULT_COLOR

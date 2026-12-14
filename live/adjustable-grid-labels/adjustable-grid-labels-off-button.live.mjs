@@ -2,6 +2,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, FILE, GROUP_ID, MENU, openMenu, savedKeys, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { SUDOKUPAD_ORIGIN } from '../cache.mjs'
 import { buttonLook, pressMiddle } from '../off-button.mjs'
 import { SWITCH_OFF, switchOn } from '../button-switch.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -55,12 +56,14 @@ describe('Adjustable Grid Labels\' button when the labels turn off at a press', 
   after(async () => { await context.close() })
 
   it('is grayed as soon as the labels are off, with no press or setting change', async () => {
-    await p.evaluate(() => {
+    await p.evaluate((origin) => {
       const renderer = Framework.app.svgRenderer
       const { getElem } = renderer
       // SudokuPad reads `getElem` on the same redraw (fog's `initFog`), so only a caller outside its files gets the error.
       renderer.getElem = function () {
-        if (new Error().stack.split('\n')[2].includes('https://sudokupad.app/')) return getElem.call(this)
+        // V8's stack: the message, this function, then its caller.
+        const caller = new Error().stack.split('\n')[2]
+        if (caller.includes(`${origin}/`)) return getElem.call(this)
         throw new Error('planted')
       }
       // The redraw a loaded puzzle asks for, which changes no setting.
@@ -69,7 +72,7 @@ describe('Adjustable Grid Labels\' button when the labels turn off at a press', 
       } finally {
         renderer.getElem = getElem
       }
-    })
+    }, SUDOKUPAD_ORIGIN)
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
     assert.deepEqual(errors, [])
   })

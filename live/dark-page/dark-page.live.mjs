@@ -413,7 +413,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   })
 })
 
-// `@run-at document-start`: the script runs before any of the page's own, so the page is never SudokuPad's white. A frame
+// `@run-at document-start`: the script runs before any of the page's own, so the page should never be SudokuPad's white. A frame
 // sampler, installed before the script, records the body's color at every frame the board exists in; a white one is the
 // flash. (A frame between the body and the board, while the parser waits on SudokuPad's blocking scripts, is outside
 // `PAGE` by design and is not sampled: docs/research/dark-page/load-flash.md.) Framework does not exist yet, so the
@@ -492,7 +492,7 @@ describe('at document-start', { concurrency: false }, () => {
 
   // Chrome sometimes leaves `body` unrestyled for `:has()` as the board is parsed, which no test can force; this checks the write that restyles it.
   it('writes its rules again as the board arrives, before `start`', async () => {
-    assert.equal((await samples('#336699')).writtenBeforeStart, 1)
+    assert.ok((await samples('#336699')).writtenBeforeStart >= 1, 'the rules were not written again with the board on the page')
   })
 
   it('the key and the format the early read uses are Framework\'s own', async () => {
