@@ -5,10 +5,10 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, MARK_SIZES, SLOW_CHOICES, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
-  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, haloStrength: 70, centerMarkSize: 100, cornerMarkSize: 100 })
+  assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100 })
   assert.deepEqual(OPTIONS.map((o) => o.id), ['tab', 'buttonOnly', 'hideSelect', 'wrapButtons', 'rightDrag', 'wheelMode'])
 })
 
@@ -39,9 +39,9 @@ test('readOptions: a saved value that is not a boolean reads as the default', ()
 
 test('saveOptions keeps every option under its own key, and readOptions reads them back', () => {
   const store = fakeStore()
-  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, digitPad: 125, markHalo: 6, haloStrength: 85, centerMarkSize: 130, cornerMarkSize: 120 }
+  const chosen = { tab: false, buttonOnly: true, hideSelect: true, wrapButtons: true, rightDrag: false, wheelMode: true, digitPad: 125, markHalo: 6, haloStrength: 85, digitSize: 110, centerMarkSize: 130, cornerMarkSize: 120 }
   saveOptions(store, chosen)
-  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_digitPad: 125, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120 })
+  assert.deepEqual(store.data, { UiTweaks_tab: false, UiTweaks_buttonOnly: true, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: true, UiTweaks_rightDrag: false, UiTweaks_wheelMode: true, UiTweaks_digitPad: 125, UiTweaks_markHalo: 6, UiTweaks_haloStrength: 85, UiTweaks_digitSize: 110, UiTweaks_centerMarkSize: 130, UiTweaks_cornerMarkSize: 120 })
   assert.deepEqual(readOptions(store), chosen)
 })
 
@@ -58,7 +58,7 @@ test('readOptions reads a key saved at its default without removing it', () => {
 })
 
 test('copiedSettings: the options in force, defaults included', () => {
-  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100 })
+  assert.deepEqual(JSON.parse(copiedSettings(fakeStore({ UiTweaks_hideSelect: true, Other_key: 1 }))), { UiTweaks_tab: true, UiTweaks_buttonOnly: false, UiTweaks_hideSelect: true, UiTweaks_wrapButtons: false, UiTweaks_rightDrag: true, UiTweaks_wheelMode: false, UiTweaks_digitPad: 100, UiTweaks_markHalo: 0, UiTweaks_haloStrength: 70, UiTweaks_digitSize: 100, UiTweaks_centerMarkSize: 100, UiTweaks_cornerMarkSize: 100 })
 })
 
 test('a paste keeps booleans under this script\'s keys and skips the rest', () => {
@@ -447,17 +447,17 @@ test('steppedIndex with the current tool on no button: down goes to the first, u
 })
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
-  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 13, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
+  assertDialogListenersGuarded(path.join(__dirname, '..', 'ui-tweaks.user.js'), FEATURES, { count: 14, warning: /^ui-tweaks: settings skipped because SudokuPad changed: Error: the listener read event\./ })
 })
 
 test('Halo size: Off is the default, and each listed size reads back from UiTweaks_markHalo', () => {
-  assert.deepEqual(MARK_HALO_SIZES, [0, 2, 4, 6, 8])
+  assert.deepEqual(MARK_HALO_SIZES, [0, 2, 4, 6, 8, 10])
   assert.equal(readOptions(fakeStore()).markHalo, 0)
   for (const size of MARK_HALO_SIZES) assert.equal(readOptions(fakeStore({ UiTweaks_markHalo: size })).markHalo, size, String(size))
 })
 
 test('Halo size: a value outside the list reads as Off', () => {
-  for (const bad of [1, 3, 10, 12, 14, -2, 2.5, '4', null, NaN, true, {}, 'Off']) assert.equal(readOptions(fakeStore({ UiTweaks_markHalo: bad })).markHalo, 0, String(bad))
+  for (const bad of [1, 3, 12, 14, -2, 2.5, '4', null, NaN, true, {}, 'Off']) assert.equal(readOptions(fakeStore({ UiTweaks_markHalo: bad })).markHalo, 0, String(bad))
 })
 
 test('Halo size: saved under UiTweaks_markHalo, Off leaves no key, and a paste takes a listed size only', () => {
@@ -524,36 +524,41 @@ test('buildCss: Halo strength changes no CSS, only the filter\'s alpha', () => {
   assert.match(haloFilter(4), /flood-opacity: 0\.7"/)
 })
 
-test('haloFilter: a blur of a third of the size, in the outline color at the strength\'s alpha, drawn under the board text', () => {
+test('haloFilter: a blur of a third of the size, in the outline color with its own alpha dropped, at the strength\'s alpha, drawn under the board text', () => {
   assert.match(haloFilter(6), /stdDeviation="2"/)
   assert.match(haloFilter(12), /stdDeviation="4"/)
-  assert.match(haloFilter(6), /flood-color: var\(--puzzle-outlines\)/)
+  assert.match(haloFilter(6), /flood-color: rgb\(from var\(--puzzle-outlines\) r g b \/ 1\)/)
   assert.match(haloFilter(6), /id="ui-tweaks-mark-halo"/)
 })
 
-const SIZE_KEYS = [['centerMarkSize', 'UiTweaks_centerMarkSize'], ['cornerMarkSize', 'UiTweaks_cornerMarkSize']]
+// Each percent option, its sizes, and a value one step past its list.
+const SIZE_ROWS = [
+  { name: 'digitSize', key: 'UiTweaks_digitSize', sizes: DIGIT_SIZES, off: 130 },
+  { name: 'centerMarkSize', key: 'UiTweaks_centerMarkSize', sizes: MARK_SIZES, off: 140 },
+  { name: 'cornerMarkSize', key: 'UiTweaks_cornerMarkSize', sizes: MARK_SIZES, off: 140 }
+]
 
 test('Mark sizes: 100, 110, 120 and 130 percent', () => {
   assert.deepEqual(MARK_SIZES, [100, 110, 120, 130])
 })
 
 test('Mark sizes: 100 is the default, each listed size reads back, and a value outside the list reads as 100', () => {
-  for (const [name, key] of SIZE_KEYS) {
+  for (const { name, key, sizes, off } of SIZE_ROWS) {
     assert.equal(readOptions(fakeStore())[name], 100, name)
-    for (const size of MARK_SIZES) assert.equal(readOptions(fakeStore({ [key]: size }))[name], size, `${name} ${size}`)
-    for (const bad of [0, 99, 105, 140, 150, 160, 1.5, '120', null, NaN, true, {}]) assert.equal(readOptions(fakeStore({ [key]: bad }))[name], 100, `${name} ${String(bad)}`)
+    for (const size of sizes) assert.equal(readOptions(fakeStore({ [key]: size }))[name], size, `${name} ${size}`)
+    for (const bad of [0, 99, off, 150, 160, 1.5, '120', null, NaN, true, {}]) assert.equal(readOptions(fakeStore({ [key]: bad }))[name], 100, `${name} ${String(bad)}`)
   }
 })
 
 test('Mark sizes: saved under their own keys, 100 leaves none, and a paste takes a listed size only', () => {
-  for (const [name, key] of SIZE_KEYS) {
+  for (const { name, key, sizes, off } of SIZE_ROWS) {
     const store = fakeStore()
-    saveOptions(store, { ...DEFAULT_OPTIONS, [name]: 120 })
-    assert.deepEqual(store.data, { [key]: 120 })
+    saveOptions(store, { ...DEFAULT_OPTIONS, [name]: sizes[2] })
+    assert.deepEqual(store.data, { [key]: sizes[2] })
     saveOptions(store, DEFAULT_OPTIONS)
     assert.deepEqual(store.data, {})
     assert.deepEqual(pastedSettings(JSON.stringify({ [key]: 110 }), READERS), { values: { [key]: 110 }, skipped: 0 })
-    assert.deepEqual(pastedSettings(JSON.stringify({ [key]: 140 }), READERS), { values: {}, skipped: 1 })
+    assert.deepEqual(pastedSettings(JSON.stringify({ [key]: off }), READERS), { values: {}, skipped: 1 })
     assert.equal(pastedOptions(DEFAULT_OPTIONS, { [key]: 110 })[name], 110)
   }
 })
@@ -608,31 +613,32 @@ test('centerMarkScale: every count from 1 to 10, with and without Large digits, 
   }
 })
 
-test('the * list names only choices that exist in their option, and matches the timing note\'s table', () => {
-  const lists = { markHalo: MARK_HALO_SIZES, centerMarkSize: MARK_SIZES, cornerMarkSize: MARK_SIZES }
+test('the * list names options of the Board text section, and matches the timing note\'s table', () => {
+  const names = { 'Halo size': 'markHalo', 'Digit size': 'digitSize', 'Center mark size': 'centerMarkSize', 'Corner mark size': 'cornerMarkSize' }
   assert.equal(SLOW_NOTE, '* can slow a very large puzzle.')
-  for (const [option, values] of Object.entries(SLOW_CHOICES)) {
-    assert.ok(lists[option], `${option} is an option with a list of sizes`)
-    for (const value of values) assert.ok(lists[option].includes(value), `${option} ${value}`)
-  }
+  for (const option of SLOW_OPTIONS) assert.ok(Object.values(names).includes(option), `${option} is a Board text option`)
   const note = fs.readFileSync(path.join(__dirname, '..', 'docs', 'research', 'ui-tweaks', 'slow-board-text-choices.md'), 'utf8')
-  const rows = [...note.matchAll(/^\| (Halo size|Center mark size|Corner mark size) (\d+)(?: px at \d+%|%) \| (-?\d+) \|$/gm)]
-  assert.equal(rows.length, 14)
-  const names = { 'Halo size': 'markHalo', 'Center mark size': 'centerMarkSize', 'Corner mark size': 'cornerMarkSize' }
-  // A choice is listed when it adds more than 100 ms at any strength.
-  const over = {}
-  for (const [, label, value, ms] of rows) if (Number(ms) > 100) (over[names[label]] ??= []).push(Number(value))
-  const sorted = (table) => Object.fromEntries(Object.entries(table).filter(([, values]) => values.length).map(([option, values]) => [option, [...new Set(values)].sort((a, b) => a - b)]))
-  assert.deepEqual(sorted(SLOW_CHOICES), sorted(over))
+  const rows = [...note.matchAll(/^\| (Halo size|Digit size|Center mark size|Corner mark size) (\d+)(?: px at \d+%|%) \| (-?\d+) \|$/gm)]
+  // Halo sizes at two strengths each, then each size option's steps above 100%.
+  assert.equal(rows.length, (MARK_HALO_SIZES.length - 1) * 2 + (DIGIT_SIZES.length - 1) + 2 * (MARK_SIZES.length - 1))
+  // An option is starred when any of its choices adds more than 100 ms.
+  const over = new Set(rows.filter(([, , , ms]) => Number(ms) > 100).map(([, label]) => names[label]))
+  assert.deepEqual([...SLOW_OPTIONS].sort(), [...over].sort())
 })
 
-test('sampleBoardSvg: five cells (white, then colors 8, 9, r, 3) at the cell-color opacity, one text of each kind', () => {
+test('sampleBoardSvg: five cells, each with a cell color (the given\'s included) at the cell-color opacity, one text of each kind', () => {
   const svg = sampleBoardSvg(DEFAULT_OPTIONS)
-  assert.equal((svg.match(/<rect [^>]*fill-opacity="var\(--cell-color-opacity/g) || []).length, 4)
-  for (const key of ['8', '9', 'r', '3']) assert.match(svg, new RegExp(`var\\(--cell-color-${key},`))
+  assert.equal((svg.match(/<rect [^>]*fill-opacity="var\(--cell-color-opacity/g) || []).length, 5)
+  for (const key of ['4', '8', '9', 'r', '3']) assert.match(svg, new RegExp(`var\\(--cell-color-${key},`))
   for (const cls of ['sample-given', 'sample-value', 'sample-label']) assert.equal((svg.match(new RegExp(`class="${cls}"`, 'g')) || []).length, 1, cls)
   assert.deepEqual(svg.match(/<text [^>]*data-count="\d+"/g).map((t) => t.match(/data-count="\d+"/)[0]), ['data-count="9"', 'data-count="4"'])
-  assert.equal((svg.match(/class="sample-pencilmark"/g) || []).length, 3)
+  // SudokuPad places a corner mark by its own `.pm-N` rules, so the sample's marks take those classes.
+  assert.deepEqual(svg.match(/class="sample-pencilmark pm-\d"/g), [0, 1, 2].map((i) => `class="sample-pencilmark pm-${i}"`))
+})
+
+test('sampleBoardSvg: the cage is SudokuPad\'s own killer path, inset 0.08 of a cell, from the top left', () => {
+  const svg = sampleBoardSvg(DEFAULT_OPTIONS)
+  assert.match(svg, /<path class="sample-cage" d="M261\.12 5\.12 H314\.88 V58\.88 H261\.12 Z" [^>]*stroke-width="1\.5" stroke-dasharray="5 3"/)
 })
 
 test('sampleBoardSvg: Halo size Off has no filter and keeps the stroke; a size has the filter of buildCss\'s values and no stroke', () => {
@@ -655,6 +661,14 @@ test('sampleBoardSvg: the mark sizes are the rules buildCss gives the board, on 
   // At 100% the page needs no rule, and the sample still sizes its marks: SudokuPad's 1.2rem and 1.1rem.
   assert.match(css({}), /#ui-tweaks-sample \.sample-candidate \{ font-size: calc\(1\.2rem \* 1\) !important; \}/)
   assert.match(css({}), /#ui-tweaks-sample \.sample-pencilmark \{ font-size: calc\(1\.1rem \* 1\) !important; \}/)
+})
+
+test('Digit size scales givens and entered digits, on the board and in the sample', () => {
+  assert.deepEqual(DIGIT_SIZES, [100, 105, 110, 115, 120])
+  assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 100 }), '')
+  assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 120 }), '.cell-given, .cell-value { font-size: calc(3rem * 1.2) !important; }')
+  assert.ok(sampleBoardSvg({ ...DEFAULT_OPTIONS, digitSize: 115 }).includes('#ui-tweaks-sample .sample-given, #ui-tweaks-sample .sample-value { font-size: calc(3rem * 1.15) !important; }'))
+  assert.ok(sampleBoardSvg(DEFAULT_OPTIONS).includes('{ font-size: calc(3rem * 1) !important; }'))
 })
 
 // SudokuPad's own palette: keys 0-9 and a-t on three pages of ten, slot 0 of each transparent.

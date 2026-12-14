@@ -1,8 +1,11 @@
 # Which Board text choices slow a very large puzzle (#1652, 2026-12-13)
 
-UI Tweaks marks the Board text choices that can slow a big puzzle with a `*` and a note, "* can slow a very large puzzle." The list is
-`SLOW_CHOICES` in `ui-tweaks.user.js`; `test/ui-tweaks.test.js` fails when it and the table below disagree. A choice is listed when it adds more than 100 ms to
-an entry's redraw (Chris, 2026-12-13), and a Halo size when it does at either strength.
+UI Tweaks marks the Board text options that can slow a big puzzle with a `*` on the label and a note, "* can slow a very large puzzle." The list is
+`SLOW_OPTIONS` in `ui-tweaks.user.js`; `test/ui-tweaks.test.js` fails when it and the table below disagree. An option is listed when any of its choices adds
+more than 100 ms to an entry's redraw (Chris, 2026-12-13), a Halo size at either strength.
+
+The Halo size 10 px and Digit size rows were added on 2026-12-14 (#1668), by the same script against SudokuPad 0.620.0, on a box whose 1-minute load average
+was about 9 of 32 cores; their entries with every choice off took 199 to 250 ms. The other rows are the 2026-12-13 run.
 
 ## How it was taken
 
@@ -35,6 +38,12 @@ and was set aside.
 | Halo size 6 px at 100% | 272 |
 | Halo size 8 px at 70% | 67 |
 | Halo size 8 px at 100% | 102 |
+| Halo size 10 px at 70% | 208 |
+| Halo size 10 px at 100% | 270 |
+| Digit size 105% | 3 |
+| Digit size 110% | 19 |
+| Digit size 115% | 12 |
+| Digit size 120% | 27 |
 | Center mark size 110% | -8 |
 | Center mark size 120% | -1 |
 | Center mark size 130% | -13 |
@@ -44,10 +53,10 @@ and was set aside.
 
 ## What it means
 
-Every Halo size adds more than 100 ms at one strength or the other (2 px 210 ms, 4 px 200 ms, 6 px 272 ms, 8 px 102 ms), so every Halo size from 2 to 8 px is
-starred; 8 px is listed by 2 ms. The filter sits on each text group, so an entry redraws its group's halo. The Center and Corner mark sizes add nothing that
-rises above the noise and are not listed.
+Every Halo size adds more than 100 ms at one strength or the other (2 px 210 ms, 4 px 200 ms, 6 px 272 ms, 8 px 102 ms, 10 px 270 ms), so Halo size is
+starred. The filter sits on each text group, so an entry redraws its group's halo. Digit size and the Center and Corner mark sizes add at most 27 ms and are
+not listed.
 
-## Starred choices
+## Starred options
 
-Halo size: 2, 4, 6, 8. Center mark size: none. Corner mark size: none.
+Halo size.

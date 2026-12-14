@@ -1,6 +1,6 @@
 // Takes docs/research/ui-tweaks/marks-sample-vs-board.png (#1653): the sample board in UI Tweaks' Board text section above the real board's first row
-// set up the same way (a given, an entered digit, a 9-digit center mark, corner marks with a 4-digit center mark, a cage total, on white and colors 8, 9, r and 3),
-// at Halo size 6 px, Halo strength 85% and both mark sizes 120%. Taken at the picture options (live/README.md § The picture options).
+// set up the same way (a given, an entered digit, a 9-digit center mark, corner marks with a 4-digit center mark, a cage total, in colors 4, 8, 9, r and 3),
+// at Halo size 6 px, Halo strength 85%, Digit size 110% and both mark sizes 120%. Taken at the picture options (live/README.md § The picture options).
 // Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-sample-screenshot.mjs
 /* global Framework */
 import { readFileSync } from 'node:fs'
@@ -26,13 +26,13 @@ await startPuzzle(p)
 await p.addStyleTag({ content: TAHOMA })
 await p.evaluate(() => Promise.all(['400', '700'].map((weight) => document.fonts.load(`${weight} 12px Tahoma`))))
 await p.evaluate(() => {
-  for (const [key, value] of [['markHalo', 6], ['haloStrength', 85], ['centerMarkSize', 120], ['cornerMarkSize', 120]]) Framework.setData(`UiTweaks_${key}`, value)
+  for (const [key, value] of [['markHalo', 6], ['haloStrength', 85], ['digitSize', 110], ['centerMarkSize', 120], ['cornerMarkSize', 120]]) Framework.setData(`UiTweaks_${key}`, value)
 })
 await p.addScriptTag({ content: read('ui-tweaks.user.js') })
 await p.evaluate(() => {
   const a = Framework.app
   const at = (col) => { a.deselect(); a.select(a.grid.getCell(0, col)) }
-  ;['8', '9', 'r', '3'].forEach((key, i) => { at(i + 1); a.act({ type: 'colour', arg: key }) })
+  ;['4', '8', '9', 'r', '3'].forEach((key, i) => { at(i); a.act({ type: 'colour', arg: key }) })
   at(1); a.act({ type: 'value', arg: '7' })
   at(2); for (const d of '123456789') a.act({ type: 'candidates', arg: d })
   at(3); for (const d of '4567') a.act({ type: 'candidates', arg: d })
