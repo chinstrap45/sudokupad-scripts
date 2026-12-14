@@ -114,7 +114,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(HALO).inputValue(), '0')
     assert.equal(await p.locator(STRENGTH).inputValue(), '70')
-    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-heading`).textContent(), 'Board text')
+    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-heading`).allTextContents(), ['Board text', 'Color pages'])
     assert.deepEqual(await p.locator(`${HALO} option`).allTextContents(), ['Off', '2 px *', '4 px *', '6 px *', '8 px *'])
     assert.deepEqual(await p.locator(`${STRENGTH} option`).allTextContents(), ['50%', '70%', '85%', '100%'])
     await closeDialogWith(p, 'Cancel', DIALOG)
