@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.0
+// @version      0.30.1
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -17,11 +17,11 @@
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-color-cells.user.js
 // ==/UserScript==
 
-(function () {
+(function boot () {
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.30.0'
+  const VERSION = '0.30.1'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'color-by-digit'
   const SCRIPT_NAME = 'Auto Color Cells'
@@ -3311,8 +3311,11 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { VERSION, restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, parseColor, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
   }
-  // The match also covers other crackingthecryptic.com pages, which have no Framework.
-  if (typeof Framework === 'undefined') return
+  if (typeof document === 'undefined') return
+
+  // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
+  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
+  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
 
   // The saved data is read and written only here: with no getData or setData nothing is read, so the preloads and the starting mode show, and nothing is kept.
   const savedData = guard.storeFor(storage)

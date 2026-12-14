@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.110
+// @version      0.1.111
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -19,11 +19,11 @@
 
 /* global ToolLetter */
 
-(function () {
+(function boot () {
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.110'
+  const VERSION = '0.1.111'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -1950,8 +1950,9 @@
   }
   if (typeof document === 'undefined') return
 
-  // The match also covers other crackingthecryptic.com pages, which have no Framework.
-  if (typeof Framework === 'undefined') return
+  // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
+  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
+  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
 
   let options = DEFAULT_OPTIONS
   let swapped = null

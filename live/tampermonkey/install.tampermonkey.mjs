@@ -18,6 +18,11 @@ const NEW_FILE = 'auto-color-cells.user.js'
 // The last copy main served from the old address, before the move (#1620).
 const LAST_OLD_COPY = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/9bc3a81732d615dbf5a2e88f0820d3d39ae2ff1a/color-by-digit.user.js'
 const UPDATE_MS = 30000
+// How long after Start Puzzle Tampermonkey has to have run a script.
+const RUN_MS = 10000
+// The served copy says on the page that it ran, so a script Tampermonkey never ran fails apart from one that ran and did not start.
+const HEADER_END = '// ==/UserScript=='
+const marked = (file) => publishedSource(file).replace(HEADER_END, `${HEADER_END}\n;(window.__ran ||= []).push(${JSON.stringify(file)});`)
 
 // Whether git shows the file on main: only a file that is not there may answer 404 at RAW, so a wrong RAW address cannot pass every file as a fresh install.
 // Only git's own answers that the path is not in origin/main mean no: "does not exist in 'origin/main'", or, for a file this checkout has,
@@ -43,7 +48,7 @@ describe('Tampermonkey', { concurrency: false }, () => {
 
   before(async () => {
     tm = await launchTampermonkey()
-    served = await serveFiles(Object.fromEntries(PUBLISHED_FILES.map((f) => [f, publishedSource(f)])))
+    served = await serveFiles(Object.fromEntries(PUBLISHED_FILES.map((f) => [f, marked(f)])))
   })
   after(async () => {
     await served?.close()
@@ -82,7 +87,10 @@ describe('Tampermonkey', { concurrency: false }, () => {
       try {
         await gotoPuzzle(p)
         await startPuzzle(p)
+        await p.waitForFunction((file) => window.__ran?.includes(file), script.file, { timeout: RUN_MS })
+          .catch((cause) => { throw new Error(`Tampermonkey did not run ${script.file} on the page`, { cause }) })
         await script.ready(p)
+          .catch((cause) => { throw new Error(`${script.file} ran but did not start; the page's errors and skip lines: ${JSON.stringify(errors)}`, { cause }) })
         await script.act(p)
         assert.deepEqual(errors, [], 'the page raised no error')
       } finally {

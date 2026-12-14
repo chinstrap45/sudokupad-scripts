@@ -5,9 +5,10 @@
 //   after-start:   after Start Puzzle, when the controls already exist
 // For each script and time: the page raises no error, the script's control appears, and one representative
 // action works. At document-idle, SudokuPad's `Framework` and `getApp` also exist when the script runs.
+// The last block runs each script before SudokuPad's deferred scripts instead, as real Tampermonkey sometimes does (#1641).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { captureConsoleErrors, MODES, START } from './page.mjs'
+import { captureConsoleErrors, MODES, openPage, START, startPuzzle } from './page.mjs'
 import { SCRIPTS } from './scripts.mjs'
 import { openWith, scriptSource, useBrowser } from './session.mjs'
 
@@ -58,5 +59,29 @@ describe('startup', { concurrency: CONCURRENCY }, () => {
         })
       })
     }
+  }
+})
+
+// Here `Framework` does not exist yet, so a script has to start later.
+describe('startup, run before SudokuPad\'s own scripts', { concurrency: CONCURRENCY }, () => {
+  for (const script of SCRIPTS) {
+    it(`${script.name} starts and works`, async () => {
+      // At 'interactive' and before the deferred scripts, where real Tampermonkey was seen to run them.
+      const code = `document.addEventListener('readystatechange', () => {
+window.__injectedAt = document.readyState + '/' + typeof Framework;
+${scriptSource(script.file)}
+}, { once: true })`
+      const { context, p, errors } = await openPage(browser(), { seed: (page) => page.addInitScript({ content: code }) })
+      try {
+        await startPuzzle(p)
+        await script.ready(p)
+        await script.act(p)
+        await script.control(p)
+        assert.equal(await p.evaluate(() => window.__injectedAt), 'interactive/undefined')
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    })
   }
 })

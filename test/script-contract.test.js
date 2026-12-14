@@ -68,6 +68,19 @@ for (const file of scriptFiles()) {
     assert.deepEqual(startOnPage(file, undefined), [])
   })
 
+  // Tampermonkey can run a script before SudokuPad's deferred scripts have run (#1641).
+  test(`${id}: run before Framework exists, the script starts at DOMContentLoaded`, async () => {
+    const added = []
+    const page = pageStandIn()
+    const atLoad = []
+    Object.assign(page.document, { addEventListener: (/** @type {string} */ type, /** @type {() => void} */ listener) => { if (type === 'DOMContentLoaded') atLoad.push(listener) } })
+    await withScript(path.join(__dirname, '..', file), { ...page, Framework: undefined }, () => {
+      Object.assign(global, { Framework: { addSetting: (/** @type {{ name: string }} */ setting) => added.push(setting.name), showDialog () {}, closeDialog () {}, getData: () => null, setData () {}, removeData () {}, app: { tools: { colour: {} } } } })
+      for (const listener of atLoad) listener()
+    })
+    assert.equal(added.length, 1)
+  })
+
   test(`${id}: a Framework without getApp names getApp in one warning when a feature needs it, and every warning is the script's own`, () => {
     const warnings = startOnPage(file, {})
     const needsGetApp = Object.values(FEATURES).some(({ needs }) => 'Framework.getApp' in needs)

@@ -161,6 +161,18 @@ it only if Tampermonkey's CRX proves unreachable from Actions.
   its connection open.
 - With all six installed, each script's representative action from `live/scripts.mjs` works on its own page.
 
+## `document-idle` can come before SudokuPad's scripts (2026-12-13, #1641)
+
+The nightly's page check timed out about one run in two on the runner, and 2 in 10 here, each time on another script. With each
+served script marking the page (its file, `document.readyState`, `typeof Framework`, `performance.now()`), every failing page read
+the same: all scripts ran at `interactive` with `Framework` `undefined`, 111 to 154 ms in, and `DOMContentLoaded` came after (163
+and 192 ms). SudokuPad's scripts are all `defer`, so they had not run. Each script then returned at its `Framework` check, with no
+message. Dark Page (`document-start`) ran at the same moment and, on such a page, past its `loading` branch.
+
+So a userscript cannot take `document-idle` to mean that the page's deferred scripts have run: with no `Framework`, each script now
+starts again at `DOMContentLoaded`. 80 loads in one long-lived browser showed no miss; only the full test, on a fresh profile, did.
+Not run: the same on the live site, where the scripts come over the network.
+
 ## Driving an update check (2026-11-09, #711)
 
 What a probe found (Tampermonkey 5.5.1, Playwright's Chromium, headless), building the test of Text Anywhere's move from

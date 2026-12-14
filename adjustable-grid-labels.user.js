@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.53
+// @version      0.8.54
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -17,11 +17,11 @@
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js
 // ==/UserScript==
 
-(function () {
+(function boot () {
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.8.53'
+  const VERSION = '0.8.54'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'adjustable-grid-labels'
   const SCRIPT_NAME = 'Adjustable Grid Labels'
@@ -2985,8 +2985,9 @@
   }
   if (typeof document === 'undefined') return
 
-  // The match also covers other crackingthecryptic.com pages, which have no Framework.
-  if (typeof Framework === 'undefined') return
+  // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
+  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
+  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
 
   // `settings` is what the board shows, which a slider's step or a dialog's draft may run ahead of; `savedSettings` is what is saved.
   let settings = DEFAULT_SETTINGS

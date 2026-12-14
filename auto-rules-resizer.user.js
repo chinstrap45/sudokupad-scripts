@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.102
+// @version      0.7.103
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,11 +23,11 @@
 //   - the font + and - buttons;
 //   - the smallest pane a drag allows, 15 x 7 rem.
 
-(function () {
+(function boot () {
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.102'
+  const VERSION = '0.7.103'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'auto-rules-resizer'
   const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -2338,8 +2338,9 @@
   }
   if (typeof document === 'undefined') return
 
-  // The match also covers other crackingthecryptic.com pages, which have no Framework.
-  if (typeof Framework === 'undefined') return
+  // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
+  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
+  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
 
   const CORNER_CLASS = `${CLASS_PREFIX}corner`
   const SHOWN_CLASS = `${CLASS_PREFIX}shown`
