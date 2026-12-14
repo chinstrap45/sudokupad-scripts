@@ -531,34 +531,34 @@ test('haloFilter: a blur of a third of the size, in the outline color with its o
   assert.match(haloFilter(6), /id="ui-tweaks-mark-halo"/)
 })
 
-// Each percent option, its sizes, and a value one step past its list.
+// Each percent option, its sizes, and a size it does not list.
 const SIZE_ROWS = [
-  { name: 'digitSize', key: 'UiTweaks_digitSize', sizes: DIGIT_SIZES, off: 130 },
-  { name: 'centerMarkSize', key: 'UiTweaks_centerMarkSize', sizes: MARK_SIZES, off: 140 },
-  { name: 'cornerMarkSize', key: 'UiTweaks_cornerMarkSize', sizes: MARK_SIZES, off: 140 }
+  { name: 'digitSize', key: 'UiTweaks_digitSize', sizes: DIGIT_SIZES, unlisted: 130 },
+  { name: 'centerMarkSize', key: 'UiTweaks_centerMarkSize', sizes: MARK_SIZES, unlisted: 140 },
+  { name: 'cornerMarkSize', key: 'UiTweaks_cornerMarkSize', sizes: MARK_SIZES, unlisted: 140 }
 ]
 
 test('Mark sizes: 100, 110, 120 and 130 percent', () => {
   assert.deepEqual(MARK_SIZES, [100, 110, 120, 130])
 })
 
-test('Mark sizes: 100 is the default, each listed size reads back, and a value outside the list reads as 100', () => {
-  for (const { name, key, sizes, off } of SIZE_ROWS) {
+test('Digit and mark sizes: 100 is the default, each listed size reads back, and a value outside the list reads as 100', () => {
+  for (const { name, key, sizes, unlisted } of SIZE_ROWS) {
     assert.equal(readOptions(fakeStore())[name], 100, name)
     for (const size of sizes) assert.equal(readOptions(fakeStore({ [key]: size }))[name], size, `${name} ${size}`)
-    for (const bad of [0, 99, off, 150, 160, 1.5, '120', null, NaN, true, {}]) assert.equal(readOptions(fakeStore({ [key]: bad }))[name], 100, `${name} ${String(bad)}`)
+    for (const bad of [0, 99, unlisted, 150, 160, 1.5, '120', null, NaN, true, {}]) assert.equal(readOptions(fakeStore({ [key]: bad }))[name], 100, `${name} ${String(bad)}`)
   }
 })
 
-test('Mark sizes: saved under their own keys, 100 leaves none, and a paste takes a listed size only', () => {
-  for (const { name, key, sizes, off } of SIZE_ROWS) {
+test('Digit and mark sizes: saved under their own keys, 100 leaves none, and a paste takes a listed size only', () => {
+  for (const { name, key, sizes, unlisted } of SIZE_ROWS) {
     const store = fakeStore()
     saveOptions(store, { ...DEFAULT_OPTIONS, [name]: sizes[2] })
     assert.deepEqual(store.data, { [key]: sizes[2] })
     saveOptions(store, DEFAULT_OPTIONS)
     assert.deepEqual(store.data, {})
     assert.deepEqual(pastedSettings(JSON.stringify({ [key]: 110 }), READERS), { values: { [key]: 110 }, skipped: 0 })
-    assert.deepEqual(pastedSettings(JSON.stringify({ [key]: off }), READERS), { values: {}, skipped: 1 })
+    assert.deepEqual(pastedSettings(JSON.stringify({ [key]: unlisted }), READERS), { values: {}, skipped: 1 })
     assert.equal(pastedOptions(DEFAULT_OPTIONS, { [key]: 110 })[name], 110)
   }
 })
@@ -619,7 +619,6 @@ test('the * list names options of the Board text section, and matches the timing
   for (const option of SLOW_OPTIONS) assert.ok(Object.values(names).includes(option), `${option} is a Board text option`)
   const note = fs.readFileSync(path.join(__dirname, '..', 'docs', 'research', 'ui-tweaks', 'slow-board-text-choices.md'), 'utf8')
   const rows = [...note.matchAll(/^\| (Halo size|Digit size|Center mark size|Corner mark size) (\d+)(?: px at \d+%|%) \| (-?\d+) \|$/gm)]
-  // Halo sizes at two strengths each, then each size option's steps above 100%.
   assert.equal(rows.length, (MARK_HALO_SIZES.length - 1) * 2 + (DIGIT_SIZES.length - 1) + 2 * (MARK_SIZES.length - 1))
   // An option is starred when any of its choices adds more than 100 ms.
   const over = new Set(rows.filter(([, , , ms]) => Number(ms) > 100).map(([, label]) => names[label]))
@@ -666,9 +665,9 @@ test('sampleBoardSvg: the mark sizes are the rules buildCss gives the board, on 
 test('Digit size scales givens and entered digits, on the board and in the sample', () => {
   assert.deepEqual(DIGIT_SIZES, [100, 105, 110, 115, 120])
   assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 100 }), '')
-  assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 120 }), '.cell-given, .cell-value { font-size: calc(3rem * 1.2) !important; }')
-  assert.ok(sampleBoardSvg({ ...DEFAULT_OPTIONS, digitSize: 115 }).includes('#ui-tweaks-sample .sample-given, #ui-tweaks-sample .sample-value { font-size: calc(3rem * 1.15) !important; }'))
-  assert.ok(sampleBoardSvg(DEFAULT_OPTIONS).includes('{ font-size: calc(3rem * 1) !important; }'))
+  assert.equal(buildCss({ ...DEFAULT_OPTIONS, digitSize: 120 }), 'body:not([class*="puzzlefont-"]) .cell-given, body:not([class*="puzzlefont-"]) .cell-value { font-size: calc(3rem * 1.2) !important; }')
+  assert.match(sampleBoardSvg({ ...DEFAULT_OPTIONS, digitSize: 115 }), /#ui-tweaks-sample \.sample-given, #ui-tweaks-sample \.sample-value \{ font-size: calc\(3rem \* 1\.15\) !important; \}/)
+  assert.match(sampleBoardSvg(DEFAULT_OPTIONS), /\{ font-size: calc\(3rem \* 1\) !important; \}/)
 })
 
 // SudokuPad's own palette: keys 0-9 and a-t on three pages of ten, slot 0 of each transparent.

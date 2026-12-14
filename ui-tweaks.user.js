@@ -68,7 +68,7 @@
   const HALO_STRENGTH_DEFAULT = 70
   const savedHaloStrength = (data) => (HALO_STRENGTHS.includes(data) ? data : undefined)
 
-  // The size of center marks and of corner marks, in percent of SudokuPad's own (docs/research/sudokupad-digit-size.md).
+  // The sizes of digits (givens and entered) and of center and corner marks, in percent of SudokuPad's own (docs/research/sudokupad-digit-size.md).
   const DIGIT_SIZE = 'digitSize'
   const DIGIT_SIZES = [100, 105, 110, 115, 120]
   const DIGIT_SIZE_DEFAULT = 100
@@ -82,7 +82,7 @@
   const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
   const savedMarkSize = (data) => (MARK_SIZES.includes(data) ? data : undefined)
 
-  // The choices that add more than 100 ms to an entry's redraw on Sudokuvania 2 (docs/research/ui-tweaks/slow-board-text-choices.md, the table of added time), by option.
+  // The options with a choice that adds more than 100 ms to an entry's redraw on Sudokuvania 2 (docs/research/ui-tweaks/slow-board-text-choices.md).
   const SLOW_OPTIONS = [MARK_HALO]
   const SLOW_NOTE = '* can slow a very large puzzle.'
 
@@ -512,23 +512,24 @@
     `.setting-largedigits ${scope ? `${scope} ` : ''}${cls} { font-size: calc(1.3rem * ${percent / 100}) !important; }`
   ].join('\n')
 
-  // SudokuPad draws a given and an entered digit at 3rem, with and without Large digits.
+  // SudokuPad draws a given and an entered digit at 3rem, with and without Large digits. Its Custom Puzzle Font sets a size per font by a class on the body,
+  // which a 3rem rule would override, so under one the digits keep the font's own size.
+  const NO_PUZZLE_FONT = 'body:not([class*="puzzlefont-"])'
   /**
    * @param {number} percent
    * @param {{ classes?: string[], scope?: string, always?: boolean }} [where]
    */
-  const digitSizeCss = (percent, { classes = ['.cell-given', '.cell-value'], scope = '', always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) &&
+  const digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-given`, `${NO_PUZZLE_FONT} .cell-value`], scope = '', always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) &&
     `${classes.map((cls) => `${scope ? `${scope} ` : ''}${cls}`).join(', ')} { font-size: calc(3rem * ${percent / 100}) !important; }`
 
   // The sample board at the top of Board text: one row of five cells, each holding one kind of board text, drawn with the draft options.
-  // SudokuPad's own rules are scoped to #svgrenderer, so the sample carries its own copy of the stroke, fill and sizes (docs/research/sudokupad-digit-size.md,
+  // Most of SudokuPad's board rules are scoped to #svgrenderer, so the sample carries its own copy of the stroke, fill and sizes (docs/research/sudokupad-digit-size.md,
   // sudokupad-text-stroke.md, sudokupad-board-text-groups.md), and its halo filter has an id of its own beside the board's.
   const SAMPLE_ID = `${CLASS_PREFIX}sample`
   const SAMPLE_FILTER_ID = `${CLASS_PREFIX}sample-halo`
   const SAMPLE_CELL = 64
   const SAMPLE_COLORS = ['4', '8', '9', 'r', '3']
-  // SudokuPad's own geometry (docs/research/ui-tweaks/sample-board-geometry.md): a centred digit's text sits 0.06 of a cell below the cell's middle; a
-  // killer cage is inset 0.08 of a cell and its total's text starts 0.035 across and 0.162 down.
+  // SudokuPad's own geometry (docs/research/ui-tweaks/sample-board-geometry.md).
   const SAMPLE_TEXT_Y = 0.56 * SAMPLE_CELL
   const CAGE_INSET = 0.08 * SAMPLE_CELL
   const CAGE_LABEL_X = 0.035 * SAMPLE_CELL
@@ -556,16 +557,16 @@
     const size = SAMPLE_CELL
     const cells = SAMPLE_COLORS.map((key, i) => `<rect x="${i * size}" y="0" width="${size}" height="${size}" fill="var(--cell-color-${key}, #ccc)" fill-opacity="var(--cell-color-opacity, 0.6)" stroke="#888" stroke-width="1"/>`)
     const text = (/** @type {string} */ cls, /** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ content, /** @type {string} */ extra = '') => `<text class="${cls}" x="${x}" y="${y}"${extra}>${content}</text>`
-    const centred = (/** @type {string} */ cls, /** @type {number} */ cell, /** @type {string} */ content, /** @type {string} */ extra = '') => text(cls, rem(cell * size + size / 2), rem(SAMPLE_TEXT_Y), content, extra)
+    const centered = (/** @type {string} */ cls, /** @type {number} */ cell, /** @type {string} */ content, /** @type {string} */ extra = '') => text(cls, rem(cell * size + size / 2), rem(SAMPLE_TEXT_Y), content, extra)
     const left = 4 * size + CAGE_INSET
     const right = 5 * size - CAGE_INSET
     const parts = [
-      centred('sample-given', 0, '5'),
-      centred('sample-value', 1, '7'),
-      centred('sample-candidate', 2, '123456789', ' data-count="9"'),
+      centered('sample-given', 0, '5'),
+      centered('sample-value', 1, '7'),
+      centered('sample-candidate', 2, '123456789', ' data-count="9"'),
       // SudokuPad's own `.pm-N` rules move each corner mark from the middle of its cell, under Large digits too.
-      ...['1', '2', '3'].map((digit, i) => centred(`sample-pencilmark pm-${i}`, 3, digit)),
-      centred('sample-candidate', 3, '4567', ' data-count="4"'),
+      ...['1', '2', '3'].map((digit, i) => centered(`sample-pencilmark pm-${i}`, 3, digit)),
+      centered('sample-candidate', 3, '4567', ' data-count="4"'),
       `<path class="sample-cage" d="M${rem(left)} ${rem(CAGE_INSET)} H${rem(right)} V${rem(size - CAGE_INSET)} H${rem(left)} Z" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="5 3" shape-rendering="geometricPrecision"/>`,
       // Sized from the total's text once it is on the page (fitCageLabelBox).
       `<rect class="${CAGE_LABEL_BOX_CLASS}" fill="rgba(255,255,255,0.9)" stroke="none"/>`,
@@ -579,11 +580,10 @@
   // SudokuPad draws the box behind a cage total from the text's own bounds, 2 px lower at the top and 3 px shorter.
   /** @param {Element} holder */
   function fitCageLabelBox (holder) {
-    const label = /** @type {SVGTextElement | null} */ (holder.querySelector('.sample-label'))
-    const box = holder.querySelector(`.${CAGE_LABEL_BOX_CLASS}`)
-    if (!label || !box) return
+    const label = /** @type {SVGTextElement} */ (holder.querySelector('.sample-label'))
+    const box = /** @type {Element} */ (holder.querySelector(`.${CAGE_LABEL_BOX_CLASS}`))
     const { x, y, width, height } = label.getBBox()
-    for (const [name, value] of Object.entries({ x, y: y + 2, width, height: height - 3 })) box.setAttribute(name, String(Math.max(0, value)))
+    for (const [name, value] of Object.entries({ x, y: y + 2, width, height: height - 3 })) box.setAttribute(name, String(value))
   }
 
   /** @param {Record<string, any>} options */
@@ -2190,7 +2190,7 @@
   const BOARD_TEXT_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div><div class="${CLASS_PREFIX}sample-holder"></div>` +
     selectRow(MARK_HALO, MARK_HALO_LABEL, MARK_HALO_SIZES.map((size) => ({ value: size, text: size === MARK_HALO_DEFAULT ? 'Off' : `${size} px` })), "A soft outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") +
     selectRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, HALO_STRENGTHS.map((percent) => ({ value: percent, text: `${percent}%` })), 'How solid the halo is. Lower is fainter.') +
-    selectRow(DIGIT_SIZE, 'Digit size', DIGIT_SIZES.map((size) => ({ value: size, text: `${size}%` })), 'Bigger givens and entered digits.') +
+    selectRow(DIGIT_SIZE, 'Digit size', DIGIT_SIZES.map((size) => ({ value: size, text: `${size}%` })), 'Bigger givens and entered digits. A custom puzzle font keeps its own size.') +
     selectRow(CENTER_MARK_SIZE, 'Center mark size', MARK_SIZE_CHOICES, 'Bigger center marks. A mark stops growing where it would run past its cell.') +
     selectRow(CORNER_MARK_SIZE, 'Corner mark size', MARK_SIZE_CHOICES, 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.') +
     `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>`

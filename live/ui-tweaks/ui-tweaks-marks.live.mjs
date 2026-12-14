@@ -17,7 +17,7 @@ const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-penc
 // The width SudokuPad's Outlines on digits gives every text's stroke (--text-stroke-width); with it off the stroke has no width.
 const OUTLINE_WIDTH = '2px'
 
-// The options listed as slow, from docs/research/ui-tweaks/slow-board-text-choices.md: Halo size, and no other.
+// docs/research/ui-tweaks/slow-board-text-choices.md has the timing behind this list.
 const SLOW_OPTIONS = ['markHalo']
 
 const browser = useBrowser()
@@ -372,7 +372,8 @@ const geometry = (p) => p.evaluate((sampleSel) => {
     const out = {}
     for (const [name, [el, at]] of Object.entries(text)) out[name] = { ...boxIn(el, cell(at)), font: parseFloat(window.getComputedStyle(el).fontSize) }
     const style = window.getComputedStyle(path)
-    out.cage = { left: boxIn(path, cell('cage')).left, top: boxIn(path, cell('cage')).top, dash: style.strokeDasharray, width: style.strokeWidth }
+    const [start, end] = [boxIn(path, cell('cage')), boxIn(path, cell('cageEnd'))]
+    out.cage = { left: start.left, top: start.top, right: 64 - end.left - end.width, bottom: 64 - end.top - end.height, dash: style.strokeDasharray, width: style.strokeWidth }
     out.total = boxIn(label, cell('cage'))
     out.totalBox = boxIn(labelBox, cell('cage'))
     return out
@@ -383,13 +384,13 @@ const geometry = (p) => p.evaluate((sampleSel) => {
     'center 9': [document.querySelector('#cell-candidates text[data-count="9"]'), 'nine'],
     'center 4': [document.querySelector('#cell-candidates text[data-count="4"]'), 'four']
   }, document.querySelector('#cages path.cage-killer'), document.querySelector('#cages text.cage-label'), document.querySelector('#cages rect.cage-label'),
-  (at) => boardCell(...{ corner: [1, 1], nine: [0, 2], four: [1, 2], cage: [0, 0] }[at]))
+  (at) => boardCell(...{ corner: [1, 1], nine: [0, 2], four: [1, 2], cage: [0, 0], cageEnd: [0, 1] }[at]))
   const sample = read({
     ...Object.fromEntries(corners(`${sampleSel} .sample-pencilmark`).map((el, i) => [`corner ${i}`, [el, 'corner']])),
     'center 9': [svg.querySelector('.sample-candidate[data-count="9"]'), 'nine'],
     'center 4': [svg.querySelector('.sample-candidate[data-count="4"]'), 'four']
   }, svg.querySelector('.sample-cage'), svg.querySelector('.sample-label'), svg.querySelector('.sample-label-box'),
-  (at) => sampleCell({ corner: 3, nine: 2, four: 3, cage: 4 }[at]))
+  (at) => sampleCell({ corner: 3, nine: 2, four: 3, cage: 4, cageEnd: 4 }[at]))
   return { board, sample }
 }, SAMPLE)
 
@@ -403,7 +404,7 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
 
   for (const large of [false, true]) {
     for (const [center, corner] of [['100%', '100%'], ['130%', '130%']]) {
-      it(`at ${center} center and ${corner} corner marks, Large digits ${large ? 'on' : 'off'}, each mark, the cage and its total are within 1 px of the board's`, async () => {
+      it(`at ${center} center and ${corner} corner marks, Large digits ${large ? 'on' : 'off'}, each mark, the cage and its total are within 1 board unit (a cell is 64) of the board's`, async () => {
         await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         await pick(p, [['centerMarkSize', center], ['cornerMarkSize', corner]])
@@ -446,6 +447,20 @@ describe('Digit size', { concurrency: false }, () => {
       for (const font of await digitFonts()) assert.ok(Math.abs(font - px) < 0.05, `${label}: ${font}`)
       await closeDialogWith(p, 'Cancel', DIALOG)
     }
+  })
+
+  // SudokuPad's Custom Puzzle Font sizes the digits itself, by a class on the body; First Snow's is 72px. The class alone brings its rule in.
+  it('leaves a custom puzzle font at SudokuPad\'s own size', async () => {
+    await openScriptDialog(p, 'UI Tweaks', DIALOG)
+    await p.locator(DIGIT).selectOption({ label: '120%' })
+    await closeDialogWith(p, 'Save', DIALOG)
+    const fonts = await p.evaluate(() => {
+      document.body.classList.add('puzzlefont-firstsnow')
+      const sizes = ['#cell-givens text', '#cell-values text'].map((text) => window.getComputedStyle(document.querySelector(`#svgrenderer ${text}`)).fontSize)
+      document.body.classList.remove('puzzlefont-firstsnow')
+      return sizes
+    })
+    assert.deepEqual(fonts, ['72px', '72px'])
   })
 
   it('survives a reload', async () => {
