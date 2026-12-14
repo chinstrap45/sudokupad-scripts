@@ -27,7 +27,7 @@ on sudokupad.app (65 files). Three files changed. A file 0.620.0 loads that 0.61
 
 - A cell with `hideclue` now counts its value as placed when marking solved digits; before, it read as empty.
 
-## Not explained here
+## Dark Page's white first frame
 
-Dark Page's live test saw a white first frame on 0.620.0 (#1660). None of the three diffs touches the page background, so
-the cause is not shown yet. The fog stylesheet's move is the nearest change, but that is a guess.
+Dark Page's live test saw a white first frame on 0.620.0 (#1660). None of the three diffs touches the page background. The
+cause is Chrome leaving `body` unrestyled for `:has()` while the page is parsed (`dark-page/load-flash.md`).
