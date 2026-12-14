@@ -76,6 +76,7 @@ ${scriptSource(script.file)}
         await startPuzzle(p)
         await script.ready(p)
         await script.act(p)
+        await script.control(p)
         assert.equal(await p.evaluate(() => window.__injectedAt), 'interactive/undefined')
         assert.deepEqual(errors, [])
       } finally {
