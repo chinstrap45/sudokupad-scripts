@@ -1,8 +1,9 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { quietPage } from './fake-target.mjs'
 import { KINDS } from './actions.mjs'
-import { RULES, ruleViolations, UNDOING_KINDS } from './rules.mjs'
+import { FENCE_CLOSE, FENCE_OPEN, RULES, ruleViolations, UNDOING_KINDS } from './rules.mjs'
 
 const rule = (name) => RULES.find((r) => r.name === name)
 // `earlier` is the step before `before` as overrides of its page: `{ action, page }`, with its own `earlier` the same way.
@@ -99,7 +100,12 @@ describe('the rules', () => {
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('```ab\nsum ->\n  x=1\n```'), notesDrawn: ['sum ->\n  x=1'] }), [])
     })
     it('still counts the words of a line that only looks like a tagged fence: one inside a block, or with a space in it (#1642)', () => {
-      for (const saved of ['```\n```ab\n```', '```a b\nsum']) assert.equal(check('notes-saved-match-drawn', { notesSaved: notes(saved), notesDrawn: ['sum'] }).length, 2, saved)
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('```\n```ab\n```'), notesDrawn: ['```ab'] }), [])
+      assert.equal(check('notes-saved-match-drawn', { notesSaved: notes('```a b\nsum'), notesDrawn: ['sum'] }).length, 2)
+    })
+    it('reads a fence line with the patterns Text Anywhere reads it with (#1642)', () => {
+      const script = readFileSync(new URL('../../text-anywhere.user.js', import.meta.url), 'utf8')
+      for (const [name, pattern] of Object.entries({ FENCE_OPEN, FENCE_CLOSE })) assert.ok(script.includes(`const ${name} = ${pattern}\n`), name)
     })
     it('holds for a header, a subtext line, an italic and inline code, whose drawn text has the markup left out (#930)', () => {
       const saved = notes('# Title\n-# small print\n_slow_ and snake_case and `x = 1`')

@@ -40,11 +40,13 @@ const FONT_TOLERANCE_PX = 0.01
 // A note's letters and digits alone, after the check box markers a line carries, which are drawn as boxes. The marker is `CHECK_MARK`'s in text-anywhere.user.js: the dash is optional and the box may end the line.
 const wordsOf = (text) => text.replace(/^\s*(?:[-*+] )?\[[ xX]?\](?: |$)/gm, '').replace(/[^\p{L}\p{N}]/gu, '')
 // A note's text without its code fences' language tags, which are not drawn. The two patterns are `FENCE_OPEN` and `FENCE_CLOSE` in text-anywhere.user.js, typed out here
-// because the script does not export them. For the saved text only: a drawn line that looks like a fence is code.
+// because the script does not export them (rules.test.mjs fails when the two differ). For the saved text only: a drawn line that looks like a fence is code.
+export const FENCE_OPEN = /^```[^\s`]*[ \t]*$/
+export const FENCE_CLOSE = /^```[ \t]*$/
 function withoutLanguageTags (text) {
   let fenced = false
   return text.split('\n').map((line) => {
-    if (!(fenced ? /^```[ \t]*$/ : /^```[^\s`]*[ \t]*$/).test(line)) return line
+    if (!(fenced ? FENCE_CLOSE : FENCE_OPEN).test(line)) return line
     fenced = !fenced
     return ''
   }).join('\n')
