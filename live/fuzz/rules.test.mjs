@@ -95,6 +95,12 @@ describe('the rules', () => {
       const saved = notes('- one\n- **two**', '- [ ] buy\n- [x] sold', '```\nsum ->\n  x=1\n```')
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: saved, notesDrawn: ['•one•two', 'buysold', 'sum ->\n  x=1'] }), [])
     })
+    it('holds for a code fence with a language tag, which is not drawn (#1642)', () => {
+      assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: notes('```ab\nsum ->\n  x=1\n```'), notesDrawn: ['sum ->\n  x=1'] }), [])
+    })
+    it('still counts the words of a line that only looks like a tagged fence: one inside a block, or with a space in it (#1642)', () => {
+      for (const saved of ['```\n```ab\n```', '```a b\nsum']) assert.equal(check('notes-saved-match-drawn', { notesSaved: notes(saved), notesDrawn: ['sum'] }).length, 2, saved)
+    })
     it('holds for a header, a subtext line, an italic and inline code, whose drawn text has the markup left out (#930)', () => {
       const saved = notes('# Title\n-# small print\n_slow_ and snake_case and `x = 1`')
       assert.deepEqual(check('notes-saved-match-drawn', { notesSaved: saved, notesDrawn: ['Title\nsmall print\nslow and snake_case and x = 1'] }), [])

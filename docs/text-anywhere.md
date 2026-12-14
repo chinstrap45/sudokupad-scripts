@@ -66,6 +66,8 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   text size. Subtext starts with `-# ` and is drawn at 0.8x, faded. Both read the rest of the line as markdown. They follow
   Discord's formatting (`docs/research/text-anywhere/discord-markdown.md`), as does `__underline__`, which combines with bold and
   italic.
+- **Code blocks**: the lines between two lines of three backticks are drawn as typed, in a monospace font. Text right after the
+  opening three backticks, with no space or backtick in it, is a language tag and is not drawn.
 - **Symbols**: while a note is open, `->` `<-` `!=` `<=` `>=` become → ← ≠ ≤ ≥ as they are typed, and the word `sum` becomes Σ
   (once a character follows it, or when the note closes).
 

@@ -39,6 +39,16 @@ const FONT_TOLERANCE_PX = 0.01
 
 // A note's letters and digits alone, after the check box markers a line carries, which are drawn as boxes. The marker is `CHECK_MARK`'s in text-anywhere.user.js: the dash is optional and the box may end the line.
 const wordsOf = (text) => text.replace(/^\s*(?:[-*+] )?\[[ xX]?\](?: |$)/gm, '').replace(/[^\p{L}\p{N}]/gu, '')
+// A note's text without its code fences' language tags, which are not drawn. The two patterns are `FENCE_OPEN` and `FENCE_CLOSE` in text-anywhere.user.js, typed out here
+// because the script does not export them. For the saved text only: a drawn line that looks like a fence is code.
+function withoutLanguageTags (text) {
+  let fenced = false
+  return text.split('\n').map((line) => {
+    if (!(fenced ? /^```[ \t]*$/ : /^```[^\s`]*[ \t]*$/).test(line)) return line
+    fenced = !fenced
+    return ''
+  }).join('\n')
+}
 // Whether Text Anywhere draws a note's text other than as typed: a list line, a check box, a code fence, a header or subtext line, bold, an _italic_ or inline code.
 const hasMarkup = (text) => /^\s*(?:[-*+] |(?:[-*+] )?\[[ xX]?\](?: |$)|```|#{1,3} |-# )|\*\*|(?:^|\W)_\S|`/m.test(text)
 
@@ -152,7 +162,7 @@ export const RULES = [
       const unmatchedSaved = without(saved, now.page.notesDrawn)
       const unmatchedDrawn = without(now.page.notesDrawn, saved)
       const stillSaved = unmatchedSaved.filter((text) => {
-        const twin = hasMarkup(text) ? unmatchedDrawn.findIndex((drawn) => wordsOf(drawn) === wordsOf(text)) : -1
+        const twin = hasMarkup(text) ? unmatchedDrawn.findIndex((drawn) => wordsOf(drawn) === wordsOf(withoutLanguageTags(text))) : -1
         if (twin >= 0) unmatchedDrawn.splice(twin, 1)
         return twin < 0
       })
