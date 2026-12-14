@@ -95,4 +95,4 @@ script or a large body before the board did not reproduce it, and why 0.620.0 br
 changes near that point: the four blocking scripts are one, `puzpatcher.bundle.js`, and `<head>` has an inline
 `body { background-color: #121212; }` against a white flash, which `style.css` then overrides with `var(--body-bg)`.
 
-0.7.101 writes its rules again from a `MutationObserver` as the parser adds `#svgrenderer`, before the next frame.
+0.7.101 writes its rules again from a `MutationObserver` as the parser adds `#svgrenderer`, before the next frame. The same probe then saw no white frame in 120 loads.
