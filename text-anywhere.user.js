@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.163
+// @version      0.46.164
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -17,10 +17,10 @@
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/text-anywhere.user.js
 // ==/UserScript==
 
-(function () {
+(function boot () {
   'use strict'
 
-  const VERSION = '0.46.163'
+  const VERSION = '0.46.164'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'text-anywhere'
   const SCRIPT_NAME = 'Text Anywhere'
@@ -4004,8 +4004,9 @@
   }
   if (typeof document === 'undefined') return
 
-  // The match also covers other crackingthecryptic.com pages, which have no Framework.
-  if (typeof Framework === 'undefined') return
+  // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
+  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
+  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
 
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
   const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.101
+// @version      0.7.102
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.101'
+  const VERSION = '0.7.102'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -1766,8 +1766,9 @@
   // At DOMContentLoaded Framework exists (before the app is ready). What it reads is the saved color, and the early
   // read is corrected to it, "nothing saved" included; a read that fails keeps the color already painted.
   function start () {
-    // The match also covers other crackingthecryptic.com pages, which have no Framework.
-    if (typeof Framework === 'undefined') return
+    // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
+    // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
+    if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', startPage, { once: true })
     guard.probe({ roots: { Framework } })
     const saved = savedPageColor.run(() => readPageColor(Framework), () => pageColor)
     if (saved !== pageColor) {

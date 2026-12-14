@@ -486,7 +486,8 @@ the way a user does: open the script's URL, click Install. Each script's copy on
 `raw.githubusercontent.com`, then the checkout's copy, served from `127.0.0.1`, over it. Tampermonkey must offer the second as an
 update and its dashboard must list each script once, at the checkout's `@version`, which is what a changed `@name` or `@namespace`
 breaks. Then each SudokuPad script must start on the puzzle page, served from the recording, and its representative action from
-`live/scripts.mjs` must work. The Logic Masters scripts only install and update (#1079): they run on logic-masters.de, which no check requests,
+`live/scripts.mjs` must work. The served copy marks the page when it runs, so a script Tampermonkey never ran fails after 10 s
+saying so, apart from one that ran and did not start (#1641). The Logic Masters scripts only install and update (#1079): they run on logic-masters.de, which no check requests,
 so they never start. The recipe and its caveats are `docs/research/tooling/tampermonkey-in-playwright.md`.
 
 - Tampermonkey is closed-source freeware: its CRX is fetched at run time from Google's update endpoint into

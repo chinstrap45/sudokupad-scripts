@@ -7,7 +7,7 @@
 // action works. At document-idle, SudokuPad's `Framework` and `getApp` also exist when the script runs.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { captureConsoleErrors, MODES, START } from './page.mjs'
+import { captureConsoleErrors, MODES, openPage, START, startPuzzle } from './page.mjs'
 import { SCRIPTS } from './scripts.mjs'
 import { openWith, scriptSource, useBrowser } from './session.mjs'
 
@@ -58,5 +58,24 @@ describe('startup', { concurrency: CONCURRENCY }, () => {
         })
       })
     }
+  }
+})
+
+// Real Tampermonkey can run a script before SudokuPad's deferred scripts, where `Framework` does not exist yet (#1641).
+describe('startup, run before SudokuPad\'s own scripts', { concurrency: CONCURRENCY }, () => {
+  for (const script of SCRIPTS) {
+    it(`${script.name} starts and works`, async () => {
+      const code = `window.__fwAtInjection = typeof Framework;\n${scriptSource(script.file)}`
+      const { context, p, errors } = await openPage(browser(), { seed: (page) => page.addInitScript({ content: code }) })
+      try {
+        await startPuzzle(p)
+        await script.ready(p)
+        await script.act(p)
+        assert.equal(await p.evaluate(() => window.__fwAtInjection), 'undefined')
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    })
   }
 })

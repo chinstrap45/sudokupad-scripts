@@ -200,7 +200,8 @@ function startOnBoard (framework) {
     head: { appendChild: (el) => appended.push(el) },
     body: { append: (el) => inBody.push(el) },
     documentElement: { outerHTML: '<script src="/script.js?v=0.611.0"></script>' },
-    getElementById: () => null
+    getElementById: () => null,
+    addEventListener () {}
   }
   const { warnings } = startScript('../dark-page.user.js', { document, window: {}, Framework: framework })
   const [bar] = inBody.flatMap((host) => host.children).filter((el) => el.attributes['data-script'] === 'dark-page' && !el.removed)
