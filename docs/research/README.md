@@ -211,6 +211,7 @@ Includes No Tab Letters, once its own script.
   `Framework.app.resize`.
 - `docs/research/ui-tweaks/no-tab-letters-micro-interaction-polish.md` — No Tab Letters: small touches (2026-11-08). Research
   only, against 0.1.4. See `docs/research/sudokupad-letter-tool.md`.
+- `docs/research/ui-tweaks/sample-board-geometry.md` — Where SudokuPad 0.620.0 puts its board text, corner marks, killer cage and cage total (2026-12-14, #1668), the figures UI Tweaks' sample board is drawn from.
 - `docs/research/ui-tweaks/slow-board-text-choices.md` — Which Board text choices add more than 100 ms to an entry's redraw on Sudokuvania 2 (#1652, 2026-12-13): the table of each choice's added time, how it was taken, and why it is an upper bound.
 - `docs/research/ui-tweaks/ui-tweaks-marks-timing.mjs` — Takes that timing: an entry until the board is painted, with each choice saved alone, one page load from sudokupad.app.
 - `docs/research/ui-tweaks/ui-tweaks-marks-screenshot.mjs` — Takes the Halo size pictures (#1645, #1644):

@@ -1,7 +1,7 @@
 // Times each Board text choice of UI Tweaks on Sudokuvania 2: Lineage of Logic (#1650, #1652): the time from entering a digit until the page has painted
 // (a screenshot of the board's part of the viewport returns), with the choice saved and every other choice off, less the same entry with every choice off.
 // One page load from sudokupad.app, at device scale 2, in headless Chromium (software raster). Prints a JSON table.
-// Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-marks-timing.mjs [rounds]
+// Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-marks-timing.mjs [rounds] [label start]
 import { chromium } from 'playwright'
 import { openWith } from '../../../live/session.mjs'
 import { closeRouted } from '../../../live/cache.mjs'
@@ -10,12 +10,15 @@ import { openScriptDialog, closeDialogWith } from '../../../live/settings.mjs'
 
 const URL_ = 'https://sudokupad.app/sudokuvania/lineage-of-logic'
 const ROUNDS = Number(process.argv[2] ?? 7)
+// Times only the choices whose label starts with this, such as `Digit size`.
+const ONLY = process.argv[3] ?? ''
 const CHOICES = [
-  ...[2, 4, 6, 8].flatMap((size) => [70, 100].map((strength) => ({ option: 'markHalo', value: size, label: `Halo size ${size} px at ${strength}%`, strength }))),
+  ...[2, 4, 6, 8, 10].flatMap((size) => [70, 100].map((strength) => ({ option: 'markHalo', value: size, label: `Halo size ${size} px at ${strength}%`, strength }))),
+  ...[105, 110, 115, 120].map((value) => ({ option: 'digitSize', value, label: `Digit size ${value}%` })),
   ...[110, 120, 130].map((value) => ({ option: 'centerMarkSize', value, label: `Center mark size ${value}%` })),
   ...[110, 120, 130].map((value) => ({ option: 'cornerMarkSize', value, label: `Corner mark size ${value}%` }))
 ]
-const OFF = { markHalo: 0, centerMarkSize: 100, cornerMarkSize: 100, haloStrength: 70 }
+const OFF = { markHalo: 0, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100, haloStrength: 70 }
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
 const browser = await chromium.launch()
@@ -65,7 +68,7 @@ async function entries () {
 
 const rows = []
 const bases = []
-for (const choice of CHOICES) {
+for (const choice of CHOICES.filter((c) => c.label.startsWith(ONLY))) {
   await save(OFF)
   const base = await entries()
   bases.push(base)

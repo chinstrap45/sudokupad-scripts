@@ -99,3 +99,11 @@ rings around black digits. **The halo takes SudokuPad's outline color on Dark Pa
   screenshot tool copies.
 - **Digit size** (`.cell-given`, `.cell-value` at `3rem`): a separate setting. No larger size was tried here; at `3rem` adjacent
   digits lose nothing up to 6px.
+
+## The outline color is translucent (#1668, 2026-12-14)
+
+SudokuPad 0.620.0's `sudokupad-colors.css` sets `--puzzle-outlines` to `rgba(255,255,255,0.7)`, and to `rgba(26,26,26,0.7)` in the
+dark set. A filter flooding with that color and a `flood-opacity` multiplies the two, so UI Tweaks' Halo strength 100% drew at 0.7 and
+70% at 0.49. The script floods with `rgb(from var(--puzzle-outlines) r g b / 1)`, so the strength is the halo's whole alpha. The `/ 1`
+is needed: a relative color with no alpha given keeps the origin's (Chromium computed `color(srgb 1 1 1 / 0.7)` without it).
+`live/ui-tweaks/ui-tweaks-marks.live.mjs` reads the pixel.
