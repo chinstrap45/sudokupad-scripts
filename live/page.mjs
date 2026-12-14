@@ -164,8 +164,40 @@ export async function openPage (browser, { contextOptions = {}, seed, expectedSk
   }
 }
 
-/** @param {Page} p */
-const waitForFramework = (p) => p.waitForFunction(() => typeof Framework !== 'undefined' && Framework.app && Framework.app.puzzle && Framework.app.puzzle.cells && Framework.app.puzzle.cells.length, null, { timeout: FRAMEWORK_MS })
+/** @param {Page} p @param {number} [timeout] */
+const waitForFramework = (p, timeout = FRAMEWORK_MS) => p.waitForFunction(() => typeof Framework !== 'undefined' && Framework.app && Framework.app.puzzle && Framework.app.puzzle.cells && Framework.app.puzzle.cells.length, null, { timeout })
+
+// What SudokuPad logs with console.error when it cannot read or fetch the puzzle: a cut `scl` link, or an id it cannot fetch.
+const LOAD_ERROR = /^(?:saveJsonUnzip:|Error in handleDOMContentLoaded > )/
+// A logged load error is believed once the board has stayed empty this long, so one SudokuPad recovers from fails nothing.
+const LOAD_ERROR_GRACE_MS = 2000
+
+// `gotoPuzzle` for a puzzle from sudokupad.app itself (`--url`), returning once its board has cells. A link that loads none throws
+// one line naming the link and what was seen: a non-200 document at once, SudokuPad's own load error after a short grace, and
+// otherwise an empty board after `frameworkMs`.
+/** @param {Page} p @param {string} url @param {{ frameworkMs?: number }} [options] */
+export async function gotoLivePuzzle (p, url, { frameworkMs = FRAMEWORK_MS } = {}) {
+  const noPuzzle = (seen) => new Error(`${url} (${url.length} characters) loaded no puzzle: ${seen}; a cut or mistyped scl link loads nothing, so check it is whole, or use the puzzle's short link`)
+  let status, logged
+  p.on('response', (response) => {
+    if (response.request().isNavigationRequest() && response.frame() === p.mainFrame()) status = response.status()
+  })
+  const loadError = new Promise((resolve) => p.on('console', (m) => {
+    if (m.type() !== 'error' || !LOAD_ERROR.test(m.text())) return
+    logged ??= m.text().split('\n')[0]
+    resolve(undefined)
+  }))
+  const refused = () => status !== undefined && status !== 200 && noPuzzle(`the page answered HTTP ${status}`)
+  // Chromium fails the navigation itself for an error status with an empty body.
+  await gotoPuzzle(p, url).catch((error) => { throw refused() || error })
+  if (refused()) throw refused()
+  const hasCells = (timeout) => waitForFramework(p, timeout).then(() => true, (error) => {
+    if (error.name !== 'TimeoutError') throw error
+    return false
+  })
+  const loaded = await Promise.race([hasCells(frameworkMs), loadError.then(() => hasCells(LOAD_ERROR_GRACE_MS))])
+  if (!loaded) throw noPuzzle(logged === undefined ? 'an empty board' : `SudokuPad logged "${logged}"`)
+}
 
 // Waits for the puzzle, clicks Start Puzzle once it shows and returns once the controls exist. `beforeStart()`
 // runs while the button still shows.
