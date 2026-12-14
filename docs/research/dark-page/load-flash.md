@@ -79,3 +79,20 @@ No white frame is painted. The log's body color is the page color at every sampl
   `the key and the format the early read uses are Framework's own` fails in the daily watch if either changes.
 - **Not run**: Chrome Web Store install, a real (non-headless) display, and a slow connection. The screencast records what the
   compositor produces, not what a monitor shows.
+
+## `:has()` left stale while the page is parsed (#1660, 2026-12-13, SudokuPad 0.620.0)
+
+The nightly watch saw one white frame with a board, before the saved color, at `document-start`. A probe reproduced it in headless
+Chromium with the CPU throttled 20x (CDP `Emulation.setCPUThrottlingRate`): 1 of 30 loads, then 7 of 120. In a white frame:
+
+- the script's `<style>` is in `<head>` with all its rules parsed, and `body.matches('body:has(#svgrenderer)')` is true;
+- `body`'s computed background is still `rgb(255, 255, 255)` and `--dark-page-color` is empty, after a second read and after an
+  attribute is set on `body`;
+- writing the stylesheet's `textContent` again restyles `body` at once.
+
+So Chrome had not restyled `body` for `:has()` when the parser added `#svgrenderer`. Synthetic pages with a parser-blocking
+script or a large body before the board did not reproduce it, and why 0.620.0 brings it out was not found. Its page has two
+changes near that point: the four blocking scripts are one, `puzpatcher.bundle.js`, and `<head>` has an inline
+`body { background-color: #121212; }` against a white flash, which `style.css` then overrides with `var(--body-bg)`.
+
+0.7.101 writes its rules again from a `MutationObserver` as the parser adds `#svgrenderer`, before the next frame.

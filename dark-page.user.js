@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.100
+// @version      0.7.101
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -21,7 +21,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.7.100'
+  const VERSION = '0.7.101'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'dark-page'
   const SCRIPT_NAME = 'Dark Page'
@@ -1663,6 +1663,19 @@
       observer.disconnect()
       attach()
     }).observe(document, { childList: true })
+  }
+
+  // Chrome can leave `body` unrestyled for `:has()` while the page is parsing, painting SudokuPad's white with the rule in place
+  // (docs/research/dark-page/load-flash.md). Writing the rules again as the parser adds the board restyles it.
+  if (document.readyState === 'loading') {
+    const boardWatch = new window.MutationObserver(() => {
+      if (!document.getElementById(BOARD_ID)) return
+      boardWatch.disconnect()
+      style.textContent = buildCss(pageColor)
+    })
+    boardWatch.observe(document, { childList: true, subtree: true })
+    // A page with no board.
+    document.addEventListener('DOMContentLoaded', () => boardWatch.disconnect())
   }
 
   // Save and Copy go through the store of the feature that reads the color at startup (lib/settings-dialog.js).

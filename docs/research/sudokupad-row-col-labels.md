@@ -109,3 +109,10 @@ Read from `~/src/penpa-edit` at b40e6fe4. Two switches in the settings dialog, "
 the grid only" on, labels go on all four sides and number only the rows and columns inside the thick frame; off, top and left
 only, numbering every cell row and column. A square grid gets numbers on both axes. No numeric offset, and the font and
 colour are fixed CSS (`.ui-grid-coordinate` in `docs/ui/desk.css`).
+
+## `getElem` on a puzzle with no fog (#1660, 2026-12-13, SudokuPad 0.620.0)
+
+Read from `feature-fog.js`. Fog listens to `progressloaded` (and `start`, `loaded`, `replaydone`) on every puzzle, and its
+`renderFog` calls `initFog`, which now calls `svgRenderer.getElem()` before it asks whether the puzzle has fog. In 0.611.0 it
+asked first, so a fog-less puzzle never reached `getElem` there. A test that replaces `getElem` with a throwing function during a
+redraw therefore has to let SudokuPad's own callers through (`live/adjustable-grid-labels/adjustable-grid-labels-off-button.live.mjs`).

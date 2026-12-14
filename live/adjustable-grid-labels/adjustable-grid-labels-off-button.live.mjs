@@ -58,15 +58,17 @@ describe('Adjustable Grid Labels\' button when the labels turn off at a press', 
     await p.evaluate(() => {
       const renderer = Framework.app.svgRenderer
       const { getElem } = renderer
-      renderer.getElem = () => { throw new Error('planted') }
-      // The redraw a loaded puzzle asks for, which changes no setting. SudokuPad's own resize reads `getElem` too, so the plant lasts only as long as this call.
+      // SudokuPad reads `getElem` on the same redraw (fog's `initFog`), so only a caller outside its files gets the error.
+      renderer.getElem = function () {
+        if (new Error().stack.split('\n')[2].includes('https://sudokupad.app/')) return getElem.call(this)
+        throw new Error('planted')
+      }
+      // The redraw a loaded puzzle asks for, which changes no setting.
       try {
         Framework.app.puzzle.dispatchEvent(new window.CustomEvent('progressloaded'))
       } finally {
         renderer.getElem = getElem
       }
-      // That resize, which SudokuPad also runs on its own at any moment: it throws here if the plant outlasts the redraw.
-      Framework.app.resize()
     })
     assert.deepEqual(await settle(() => buttonLook(p, BUTTON), OFF), OFF)
     assert.deepEqual(errors, [])
