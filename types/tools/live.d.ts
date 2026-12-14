@@ -48,7 +48,7 @@ interface Window {
   __fits: number
   __frames: any[] // each check keeps its own kind of sample here
   __fwAtIdle: string
-  __fwAtInjection: string
+  __injectedAt: string
   __ran?: string[]
   __getData: SudokuPadFramework['getData']
   __held: Array<[repeat: boolean, defaultPrevented: boolean]>

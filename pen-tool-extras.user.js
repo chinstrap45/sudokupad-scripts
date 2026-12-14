@@ -4638,7 +4638,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   if (typeof document === 'undefined') return
 
   // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
-  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
+  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages). A Framework without `getApp`
+  // holds every install step off, which the probe reports.
   if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
 
   const start = async () => {
