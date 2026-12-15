@@ -39,7 +39,9 @@
     "ignore": [
       "docs/research/**",
       "auto-color-cells.user.js",
-      "dark-page.user.js"
+      "dark-page.user.js",
+      "logic-masters-list-tools.user.js",
+      "logic-masters-puzzle-preview.user.js"
     ]
   }
 }

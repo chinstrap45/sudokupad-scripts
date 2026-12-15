@@ -12,13 +12,13 @@ import { launchPersistent } from '../session.mjs'
 const SOURCE = readFileSync(new URL('../../logic-masters-list-tools.user.js', import.meta.url), 'utf8')
 const HOST = 'logic-masters.de'
 const PORTAL = '/Raetselportal/'
-const GAP_LINE = 'const UNOBSERVE_GAP_MS = 2000'
+const GAP_LINE = 'var UNOBSERVE_GAP_MS = 2e3' // as the build writes it (`npm run build`: esbuild spells const as var and 2000 as 2e3)
 const TEST_GAP_MS = 60 // stands in for the script's 2 s, so a run takes a second; the script's own value is asserted below
 const SEARCH = `${PORTAL}Suche/erweitert.php?suchbewvergl=leer&suchazvergl=gr&suchaz=12`
 const OBSERVATION_OVERVIEW = `${PORTAL}Statistik/uebersicht.php?suchliste=beobachtung`
 const OBSERVATION_SEARCH = `${PORTAL}Suche/erweitert.php?suchliste=beobachtung`
 const SEARCH_OVERVIEW = `${PORTAL}Statistik/uebersicht.php?suchbewvergl=leer&suchazvergl=gr&suchaz=12`
-const SCRIPT = SOURCE.replace(GAP_LINE, `const UNOBSERVE_GAP_MS = ${TEST_GAP_MS}`)
+const SCRIPT = SOURCE.replace(GAP_LINE, `var UNOBSERVE_GAP_MS = ${TEST_GAP_MS}`)
 assert.ok(SOURCE.includes(GAP_LINE), `${GAP_LINE} is not in the script, so it is not shortened`)
 
 const link = (kind, id) => `<a class="rp_uebersicht_${kind}" href="${PORTAL}Raetsel/zeigen.php?id=${id}" title="Puzzle ${id}">${id}</a>`
