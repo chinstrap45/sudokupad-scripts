@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, SAMPLE_FILTER_ID, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount } = require('../ui-tweaks.user.js')
+const { OPTIONS, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off, the digit pad is Normal', () => {
   assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, digitPad: 100, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100 })
@@ -478,12 +478,15 @@ test('buildCss: Halo size Off adds no rule', () => {
 const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
 const MIXED_GROUPS = ['cages', 'overlay', 'underlay']
 
-test('buildCss: any Halo size filters only the halo layer, with SudokuPad\'s stroke off on the text it copies, a setter\'s own stroke kept in #cages, #overlay and #underlay', () => {
+const HALO_COLOR = 'rgb(from var(--puzzle-outlines) r g b / 1)'
+
+test('buildCss: any Halo size strokes the halo layer\'s copies in the outline color, round, at the size, with SudokuPad\'s stroke off on the text it copies, a setter\'s own stroke kept in #cages, #overlay and #underlay', () => {
   for (const size of MARK_HALO_SIZES.filter(Boolean)) {
-    const [stroke, filter, ...rest] = buildCss({ ...DEFAULT_OPTIONS, markHalo: size }).split('\n')
+    const [stroke, copies, layer, ...rest] = buildCss({ ...DEFAULT_OPTIONS, markHalo: size }).split('\n')
     assert.deepEqual(rest, [])
     assert.match(stroke, / \{ stroke: none !important; \}$/)
-    assert.equal(filter, '#ui-tweaks-halo-layer > .ui-tweaks-halo { filter: url(#ui-tweaks-mark-halo); }')
+    assert.equal(copies, `#ui-tweaks-halo-layer > .ui-tweaks-halo text { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: ${size}px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }`)
+    assert.equal(layer, '#ui-tweaks-halo-layer > .ui-tweaks-halo { opacity: 0.7; }')
     const targets = (rule) => rule.split(' {')[0].split(', ')
     const cell = CELL_GROUPS.map((id) => `#svgrenderer #${id} text`)
     const mixed = MIXED_GROUPS.map((id) => `#svgrenderer #${id} text`)
@@ -491,10 +494,10 @@ test('buildCss: any Halo size filters only the halo layer, with SudokuPad\'s str
   }
 })
 
-test('buildCss: no halo rule reaches a cage line, an overlay shape or a script\'s own text group', () => {
+test('buildCss: no halo rule uses a filter or reaches a cage line, an overlay shape or a script\'s own text group', () => {
   const css = buildCss({ ...DEFAULT_OPTIONS, markHalo: 4 })
   for (const group of MIXED_GROUPS) assert.doesNotMatch(css, new RegExp(`#${group}(,|\\s*\\{)`), `${group} filtered whole`)
-  assert.doesNotMatch(css, /rect|path|line|ui-tweaks-(?!mark-halo|halo)|text-anywhere|pen-tool/)
+  assert.doesNotMatch(css, /filter|rect|path|line\b|ui-tweaks-(?!halo)|text-anywhere|pen-tool/)
 })
 
 test('Halo strength: 70 is the default, each listed strength reads back, and anything else reads as 70', () => {
@@ -515,20 +518,12 @@ test('Halo strength: saved under UiTweaks_haloStrength, 70 leaves no key, and a 
   assert.equal(pastedOptions(DEFAULT_OPTIONS, { UiTweaks_haloStrength: 85 }).haloStrength, 85)
 })
 
-test('buildCss: Halo strength changes no CSS, only the filter\'s alpha', () => {
+test('buildCss: Halo strength is the opacity of the halo layer\'s group, never of each copy, and nothing else changes', () => {
   const at = (haloStrength) => buildCss({ ...DEFAULT_OPTIONS, markHalo: 4, haloStrength })
-  assert.equal(at(50), at(100))
-  for (const strength of HALO_STRENGTHS) assert.match(haloFilter(4, strength), new RegExp(`flood-opacity: ${strength / 100}"`))
-  assert.equal(haloFilter(4, 50).replace('flood-opacity: 0.5', ''), haloFilter(4, 100).replace('flood-opacity: 1', ''))
-  assert.match(haloFilter(4), /flood-opacity: 0\.7"/)
-})
-
-test('haloFilter: a blur of a third of the size, in the outline color with its own alpha dropped, at the strength\'s alpha, drawing the halo alone', () => {
-  assert.match(haloFilter(6), /stdDeviation="2"/)
-  assert.match(haloFilter(12), /stdDeviation="4"/)
-  assert.match(haloFilter(6), /flood-color: rgb\(from var\(--puzzle-outlines\) r g b \/ 1\)/)
-  assert.match(haloFilter(6), /id="ui-tweaks-mark-halo"/)
-  assert.doesNotMatch(haloFilter(6), /SourceGraphic/)
+  const opacity = '#ui-tweaks-halo-layer > .ui-tweaks-halo { opacity: '
+  for (const strength of HALO_STRENGTHS) assert.ok(at(strength).includes(`${opacity}${strength / 100}; }`), String(strength))
+  assert.equal(at(50).replace('opacity: 0.5;', ''), at(100).replace('opacity: 1;', ''))
+  assert.ok(buildCss({ ...DEFAULT_OPTIONS, markHalo: 4 }).includes(`${opacity}0.7; }`))
 })
 
 // Each percent option, its sizes, and a size it does not list.
@@ -647,13 +642,15 @@ test('sampleBoardSvg: the cage is SudokuPad\'s own killer path, inset 0.08 of a 
   assert.match(svg, /<path class="sample-cage" d="M261\.12 5\.12 H314\.88 V58\.88 H261\.12 Z" [^>]*stroke-width="1\.5" stroke-dasharray="5 3"/)
 })
 
-test('sampleBoardSvg: Halo size Off has no filter and keeps the stroke; a size has the filter of buildCss\'s values and no stroke', () => {
+test('sampleBoardSvg: Halo size Off has no halo and keeps the stroke; a size has the stroke rules of buildCss\'s values, scoped to the sample, and no filter', () => {
   const off = sampleBoardSvg(DEFAULT_OPTIONS)
-  assert.doesNotMatch(off, /<filter/)
+  assert.doesNotMatch(off, /<filter|ui-tweaks-halo/)
   assert.doesNotMatch(off, /stroke: none/)
   const on = sampleBoardSvg({ ...DEFAULT_OPTIONS, markHalo: 6, haloStrength: 85 })
-  assert.equal(on.includes(haloFilter(6, 85, SAMPLE_FILTER_ID)), true, on)
-  assert.match(on, /#ui-tweaks-sample text \{ stroke: none !important; \}\n#ui-tweaks-sample \.ui-tweaks-halo \{ filter: url\(#ui-tweaks-sample-halo\); \}/)
+  assert.doesNotMatch(on, /filter/)
+  assert.match(on, /#ui-tweaks-sample text \{ stroke: none !important; \}/)
+  assert.ok(on.includes(`#ui-tweaks-sample .ui-tweaks-halo text { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: 6px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }`), on)
+  assert.ok(on.includes('#ui-tweaks-sample .ui-tweaks-halo { opacity: 0.85; }'), on)
   // The halo layer holds a copy of every text and is drawn before all of them, after the cage and its total's box.
   const [before, layer, texts] = on.match(/^(.*)<g class="ui-tweaks-halo">(.*?)<\/g>(.*)<\/svg>$/s).slice(1)
   assert.equal(layer, texts)
