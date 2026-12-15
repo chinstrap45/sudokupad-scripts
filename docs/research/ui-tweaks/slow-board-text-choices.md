@@ -4,9 +4,10 @@ UI Tweaks marks the Board text options that can slow a big puzzle with a `*` on 
 `SLOW_OPTIONS` in `ui-tweaks.user.js`; `test/ui-tweaks.test.js` fails when it and the table below disagree. An option is listed when any of its choices adds
 more than 100 ms to an entry's redraw (Chris, 2026-12-13), a Halo size at either strength.
 
-The Halo size rows were taken again on 2026-12-14 for the one-layer halo (#1671), by the same script against SudokuPad 0.620.0, on a box whose 1-minute
-load average was about 11 of 32 cores; their entries with every choice off took 219 to 384 ms. The Digit size rows were added that day too (#1668), and the
-mark size rows are the 2026-12-13 run.
+The Halo size rows were taken again on 2026-12-15 for the stroke halo (#1677), which draws the copies with a stroke and the strength as the group's opacity
+in place of the blur filter, by the same script against SudokuPad 0.620.0 and UI Tweaks 0.1.116, on a box whose 1-minute load average was about 3 of 32 cores;
+the entries with every choice off took 168 to 314 ms (the baseline's median 168 ms). The Digit size, Center mark size and Corner mark size rows are from the
+same run. The 2026-12-14 one-layer filter halo read from -133 to 135 ms (#1671, #1668).
 
 ## How it was taken
 
@@ -20,7 +21,7 @@ entries with every choice off took 175 to 197 ms (median 183 ms), most of it the
 
 The numbers are noisy: in the 2026-12-14 run the Halo rows read from -133 to 135 ms, with no order by size below 10 px, and in the 2026-12-13 run the mark sizes read
 from -14 to 16 ms. Each was taken once (Chris, 2026-12-13), so the list rests on one run. Headless Chromium rasters in software, so this is an upper bound on
-what a GPU costs: the halo is an SVG filter, which a GPU does far faster. The Halo size cost with a GPU is a live check after merge, in Chris's own Chrome.
+what a GPU costs. The Halo size cost with a GPU is a live check after merge, in Chris's own Chrome.
 
 An earlier version of this note timed a Save (from pressing Save until a 4 x 4 corner was painted), not an entry; it read 100 to 116 ms for every halo row. A
 first run of the entry timing that took its screenshot of the entered cell alone, without checking that the digit reached it, read -1 to 1 ms for every choice
@@ -30,31 +31,33 @@ and was set aside.
 
 | Choice | Added ms |
 | --- | --- |
-| Halo size 2 px at 70% | 75 |
-| Halo size 2 px at 100% | 41 |
-| Halo size 4 px at 70% | 14 |
-| Halo size 4 px at 100% | -29 |
-| Halo size 6 px at 70% | -133 |
-| Halo size 6 px at 100% | 17 |
-| Halo size 8 px at 70% | 32 |
-| Halo size 8 px at 100% | -46 |
-| Halo size 10 px at 70% | 99 |
-| Halo size 10 px at 100% | 135 |
-| Digit size 105% | 3 |
-| Digit size 110% | 19 |
-| Digit size 115% | 12 |
-| Digit size 120% | 27 |
-| Center mark size 110% | -8 |
-| Center mark size 120% | -1 |
-| Center mark size 130% | -13 |
-| Corner mark size 110% | -14 |
-| Corner mark size 120% | 16 |
-| Corner mark size 130% | -14 |
+| Halo size 2 px at 70% | 34 |
+| Halo size 2 px at 100% | 35 |
+| Halo size 4 px at 70% | 36 |
+| Halo size 4 px at 100% | 111 |
+| Halo size 6 px at 70% | -79 |
+| Halo size 6 px at 100% | 50 |
+| Halo size 8 px at 70% | 52 |
+| Halo size 8 px at 100% | 47 |
+| Halo size 10 px at 70% | 49 |
+| Halo size 10 px at 100% | 49 |
+| Digit size 105% | -1 |
+| Digit size 110% | 16 |
+| Digit size 115% | 15 |
+| Digit size 120% | 0 |
+| Center mark size 110% | 14 |
+| Center mark size 120% | 1 |
+| Center mark size 130% | -12 |
+| Corner mark size 110% | -13 |
+| Corner mark size 120% | 0 |
+| Corner mark size 130% | -2 |
 
 ## What it means
 
-Halo size 10 px at 100% adds 135 ms, so Halo size is starred. One filter covers the whole halo layer, and an entry redraws the copies of the group it
-changed. Digit size and the Center and Corner mark sizes add at most 27 ms and are not listed.
+Halo size 4 px at 100% adds 111 ms, so Halo size stays starred. That row is an outlier: the other nine halo rows read from -79 to 52 ms, and this row's
+entries took 310 ms against 218 to 235 ms for its neighbours, with no order by size or strength. It was taken once, so the star rests on that one row and a second
+run may drop it (the test then drops the star with it). The stroke halo's entry cost is about 35 to 50 ms in headless software raster, against the filter's up to
+135 ms there. An entry redraws the copies of the group it changed. Digit size and the Center and Corner mark sizes add at most 16 ms and are not listed.
 
 ## Starred options
 
