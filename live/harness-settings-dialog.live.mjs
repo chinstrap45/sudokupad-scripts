@@ -1,7 +1,7 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { EDITOR } from './auto-color-cells/auto-color-cells-fixtures.mjs'
-import { closeDialogWith, openScriptDialog } from './settings.mjs'
+import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from './settings.mjs'
 import { stable } from './settle.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
@@ -13,6 +13,7 @@ describe('openScriptDialog', { concurrency: false }, () => {
     ({ context, p, errors } = await openWith(browser(), ['auto-color-cells.user.js']))
   })
   after(async () => { await context?.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('returns with the dialog at rest, where it stays', async () => {
     await openScriptDialog(p, 'Auto Color Cells', EDITOR)

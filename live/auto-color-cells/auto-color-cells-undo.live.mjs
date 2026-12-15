@@ -1,7 +1,7 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { cellColorsOn, deleteProfileRow, r1c3DigitOn, reloadSession, coloredCountOn, EDITOR, GIVEN_COUNT, GIVENS, givensColoredOn, labelOn, MENU, MODE_STORAGE_KEY, savedModeOn, modeTo, openEditorOn, openMenuOn, openSession, pressTo, SAVED_MODE, tools, watch, wrongCountOn } from './auto-color-cells-fixtures.mjs'
-import { closeDialogWith, paste } from '../settings.mjs'
+import { closeDialogWith, paste, closeLeftoverDialog } from '../settings.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { POLL_MS, settle } from '../settle.mjs'
 import * as textAnywhere from '../text-anywhere/text-anywhere-fixtures.mjs'
@@ -292,6 +292,7 @@ describe('Undo into On after a Save with coloring off', { concurrency: false }, 
     t = tools(p)
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   // The Save with coloring off colors no cell and leaves no undo step, so no Undo may take back what it saved.
   it('the Undo of a press from On to Off keeps the groups the Save gave the active profile', async () => {
@@ -314,15 +315,23 @@ describe('Undo into On after a Save with coloring off', { concurrency: false }, 
 describe('Undo to the start after the cell profile that colored the givens is gone', { concurrency: false }, () => {
   const ways = {
     'deleting profile 0 and pressing Save (#1545)': async (p) => {
-      await openEditorOn(p)
-      await deleteProfileRow(p, 1)
-      await closeDialogWith(p, 'Save', EDITOR)
+      try {
+        await openEditorOn(p)
+        await deleteProfileRow(p, 1)
+        await closeDialogWith(p, 'Save', EDITOR)
+      } finally {
+        await closeLeftoverDialog(p)
+      }
     },
     'pasting another profile and pressing Cancel (#1551)': async (p) => {
-      await openEditorOn(p)
-      const mine = { name: 'Mine', groups: [{ key: '1', digits: ['1', '3', '5', '7', '9'] }, { key: '2', digits: ['0', '2', '4', '6', '8'] }] }
-      assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: { profiles: [mine], active: 0 } })), 'Pasted 1 setting.')
-      await closeDialogWith(p, 'Cancel', EDITOR)
+      try {
+        await openEditorOn(p)
+        const mine = { name: 'Mine', groups: [{ key: '1', digits: ['1', '3', '5', '7', '9'] }, { key: '2', digits: ['0', '2', '4', '6', '8'] }] }
+        assert.equal(await paste(p, JSON.stringify({ ColorByDigit_profiles: { profiles: [mine], active: 0 } })), 'Pasted 1 setting.')
+        await closeDialogWith(p, 'Cancel', EDITOR)
+      } finally {
+        await closeLeftoverDialog(p)
+      }
     }
   }
 

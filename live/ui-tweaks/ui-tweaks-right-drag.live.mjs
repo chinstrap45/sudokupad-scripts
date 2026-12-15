@@ -1,7 +1,7 @@
-import { describe, it, before, after } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_BAR, UI_TWEAKS_DIALOG } from '../scripts.mjs'
-import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
 import { addScripts, openWith, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 
@@ -107,6 +107,7 @@ describe('turning the option on again', { concurrency: false }, () => {
     await closeDialogWith(p, 'Save', DIALOG)
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('puts a board panned at zoom 1 back at the centre', async () => {
     await rightDrag(p)
@@ -127,6 +128,7 @@ describe('with the option off', { concurrency: false }, () => {
     await closeDialogWith(p, 'Save', DIALOG)
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('a right-drag pans at zoom 1 as before', async () => {
     await rightDrag(p)
@@ -143,6 +145,7 @@ describe('on a SudokuPad with no Large Puzzle UI', { concurrency: false }, () =>
     await addScripts(p, [SCRIPT_FILE])
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('only the right-drag limit is off: the settings entry still opens the dialog', async () => {
     await p.locator(UI_TWEAKS_BAR).waitFor()

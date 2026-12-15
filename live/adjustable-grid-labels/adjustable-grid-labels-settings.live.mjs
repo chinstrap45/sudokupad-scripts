@@ -1,7 +1,7 @@
 /* global Framework */
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { closeDialogWith, dialogButton, openScriptDialog, SAVE_SETTINGS_FRAME } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, SAVE_SETTINGS_FRAME, closeLeftoverDialog } from '../settings.mjs'
 import { collectWarnings } from '../page.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
@@ -25,6 +25,7 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
   let context, p, errors
 
   beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  afterEach(() => closeLeftoverDialog(p))
   afterEach(() => closeClean({ context, errors }))
 
   it('the entry in SudokuPad\'s settings opens the dialog: Font size 60%, the default color and Bold unticked, with no Show labels, sides or r1c1 row', async () => {
@@ -171,6 +172,7 @@ describe('Adjustable Grid Labels on an install from before the quiet look', { co
   let context, p, errors
 
   beforeEach(async () => { ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall })) })
+  afterEach(() => closeLeftoverDialog(p))
   afterEach(() => closeClean({ context, errors }))
 
   const look = () => p.evaluate(() => {

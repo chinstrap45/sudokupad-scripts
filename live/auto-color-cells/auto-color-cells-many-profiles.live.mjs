@@ -1,8 +1,8 @@
 // More profiles than the dialog's list and a short window's menu have room for.
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { dragProfileRow, dragProfileRowToEnd, EDITOR, group, MAX_PROFILES, MENU, ODD_EVEN, openEditorOn, openMenuOn, openSession, PROFILE_LIST, PROFILE_ROWS, ROW_CORNER, savedProfiles, tools, watch } from './auto-color-cells-fixtures.mjs'
-import { closeDialogWith } from '../settings.mjs'
+import { closeDialogWith, closeLeftoverDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { middleOf } from '../input.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -37,6 +37,7 @@ describe('the dialog with more profiles than its list shows', { concurrency: fal
     t = tools(p)
   })
   after(async () => { await context?.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('the list is as tall as with six and scrolls, so the dialog is no taller', async () => {
     const six = await open({ profiles: profiles(6), active: 0 })

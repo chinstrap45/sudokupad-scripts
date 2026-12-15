@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
-import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
 import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, open, openMenu, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
@@ -16,6 +16,7 @@ describe('Adjustable Grid Labels\' corner name', { concurrency: false }, () => {
   let context, p, errors
 
   beforeEach(async () => { ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall })) })
+  afterEach(() => closeLeftoverDialog(p))
   afterEach(() => closeClean({ context, errors }))
 
   const box = () => p.locator(`${DIALOG} [data-setting="nameSelected"]`)

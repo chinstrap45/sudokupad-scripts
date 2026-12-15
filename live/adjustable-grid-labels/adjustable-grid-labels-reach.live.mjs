@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openPage } from '../page.mjs'
 import { installAll, loadInPlace, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
-import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { closeClean, DIALOG, LABELS, PLAIN, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
@@ -37,6 +37,7 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
   let context, p, errors
 
   beforeEach(async () => { ;({ context, p, errors } = await openPage(browser(), { seed: async (page) => { await plantEarlierInstall(page); await installAll(page) } })) })
+  afterEach(() => closeLeftoverDialog(p))
   afterEach(() => closeClean({ context, errors }))
 
   const open = async () => openPuzzleId(p, await puzzleIdFor(p, PLAIN))

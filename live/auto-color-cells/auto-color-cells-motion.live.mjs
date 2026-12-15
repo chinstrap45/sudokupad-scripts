@@ -1,8 +1,8 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { ARROW, BUTTON, EDITOR, MENU, openSession, savedProfiles, PLANTED_PROFILES, openMenuOn, openEditorOn, labelOn } from './auto-color-cells-fixtures.mjs'
 import { settle } from '../settle.mjs'
-import { closeDialogWith } from '../settings.mjs'
+import { closeDialogWith, closeLeftoverDialog } from '../settings.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
 const script = scriptSource('auto-color-cells.user.js')
@@ -45,6 +45,7 @@ describe('chips, swatches and digit keys at 60%, an empty profile\'s blank cells
     await openEditorOn(p)
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('a profile row\'s chip, every palette swatch and a painted digit key are drawn at 60%', async () => {
     const opacity = await p.locator(`${ROWS} svg[data-role=chips] [data-role=chip] rect:not([data-role=chip-base])`).first().evaluate((rect) => window.getComputedStyle(rect).fillOpacity)

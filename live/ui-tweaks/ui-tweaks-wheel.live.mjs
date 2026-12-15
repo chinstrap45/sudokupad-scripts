@@ -1,8 +1,8 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { TEXT_ANYWHERE_BUTTON, UI_TWEAKS_BAR, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { middleOf } from '../input.mjs'
-import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { buttonIds } from '../text-anywhere/text-anywhere-fixtures.mjs'
 import { openWith, useBrowser } from '../session.mjs'
@@ -48,6 +48,7 @@ describe('the mouse wheel changes mode', { concurrency: false }, () => {
     await p.click('#control-normal')
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('the buttons on screen are SudokuPad\'s four, the pen and Text Anywhere', () => {
     assert.equal(order.length, 6)
@@ -163,6 +164,7 @@ describe('a SudokuPad with no current tool name', { concurrency: false }, () => 
     await chooseWheel(p, true)
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('the wheel feature turns itself off with a notice, instead of sticking on a button', async () => {
     await p.evaluate(() => { Framework.app.tool = undefined })

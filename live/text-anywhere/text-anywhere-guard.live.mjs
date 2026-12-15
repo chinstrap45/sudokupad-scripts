@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { missingBefore, openWith, useBrowser } from '../session.mjs'
 import { collectWarnings } from '../page.mjs'
@@ -25,9 +25,13 @@ const CASES = [
       const says = 'Text Anywhere: Text Anywhere tool is off because SudokuPad changed.'
       assert.deepEqual(await settle(() => buttonLook(p, TOOL_BUTTON), { title: says, label: says, disabled: 'true', grayed: true }), { title: says, label: says, disabled: 'true', grayed: true }, 'a grayed tool button says why')
       assert.deepEqual(await settle(() => texts(p), ['15']), ['15'], 'the saved note is drawn')
-      await openScriptDialog(p, 'Text Anywhere', EDITOR)
-      assert.equal(await p.locator(EDITOR).isVisible(), true)
-      await closeDialogWith(p, 'Cancel', EDITOR)
+      try {
+        await openScriptDialog(p, 'Text Anywhere', EDITOR)
+        assert.equal(await p.locator(EDITOR).isVisible(), true)
+        await closeDialogWith(p, 'Cancel', EDITOR)
+      } finally {
+        await closeLeftoverDialog(p)
+      }
       await p.locator(DIGIT_BUTTON).click()
       await pressMiddle(p, TOOL_BUTTON)
       await p.locator(TOOL_BUTTON).dispatchEvent('touchstart')

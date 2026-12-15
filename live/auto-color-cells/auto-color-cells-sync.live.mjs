@@ -1,8 +1,8 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { allFillsOn, BUTTON, DEFAULT_FILL, EDITOR, group, MENU, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, pressTo, ROW_CORNER, savedProfiles, watch, reloadSession, openEditorOn, openMenuOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
 import { enter, markMode } from '../board.mjs'
-import { closeDialogWith } from '../settings.mjs'
+import { closeDialogWith, closeLeftoverDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
@@ -115,6 +115,7 @@ describe('the dialog\'s Profile pulldown, saved on, injected after Start Puzzle'
     t = tools(p)
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('the dialog shows the Profile pulldown, with no On box and no Digit pulldown', async () => {
     await openEditorOn(p)

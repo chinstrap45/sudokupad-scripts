@@ -1,7 +1,7 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { actButton, closeDialogWith, dialogButton, savedValue, STATUS } from '../settings.mjs'
+import { actButton, closeDialogWith, dialogButton, savedValue, STATUS, closeLeftoverDialog } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { typeText } from '../board.mjs'
 import { decode } from '../pixels.mjs'
@@ -46,6 +46,7 @@ describe('Text Anywhere\'s Outline setting', { concurrency: false }, () => {
     await reload()
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('the panel has no Outline button, and the dialog\'s Outline choice has the None, Thin and Thick samples with Thick pressed', async () => {
     assert.equal(await p.locator('.controls-input button[title*="Outline" i], .controls-input button[aria-label*="Outline" i]').count(), 0, 'no Outline button on the panel')

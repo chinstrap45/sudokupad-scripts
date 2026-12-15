@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { gridPoint } from '../board.mjs'
-import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { BUTTON, closeClean, DIALOG, FILE, fontSize, LABELS, MENU, open, openMenu, savedKeys, withPlant } from './adjustable-grid-labels-fixtures.mjs'
@@ -32,6 +32,7 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
   let context, p, errors
 
   beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  afterEach(() => closeLeftoverDialog(p))
   afterEach(() => closeClean({ context, errors }))
 
   it('the menu has a Number color row and a Size row between Sides and Numbering, with no Default color and no Bold', async () => {

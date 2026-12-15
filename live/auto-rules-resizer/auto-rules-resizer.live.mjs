@@ -1,6 +1,6 @@
 // Live check of auto-rules-resizer.user.js on sudokupad.app, in headless Chromium. The recorded puzzle has no rules,
 // so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { addScripts, openWith, scriptSource, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
@@ -8,7 +8,7 @@ import { loadInPlace } from '../puzzles.mjs'
 import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
 import { clickLeftEdge, openPenTool } from '../pen.mjs'
 import { settle, stable } from '../settle.mjs'
-import { closeDialogWith, dialogButton, openScriptDialog, openSettings, openSettingsDialog, STATUS } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, openSettings, openSettingsDialog, STATUS, closeLeftoverDialog } from '../settings.mjs'
 import { CORNER, FONT_BAR, FONT_BUTTON, isGrayed, MAX_HEIGHT_INPUT, MAX_WIDTH_INPUT, refusalUnder, STYLE } from './auto-rules-resizer-fixtures.mjs'
 import { headerVersion } from '../../userscript-header.js'
 import { collectWarnings } from '../page.mjs'
@@ -793,6 +793,7 @@ describe('the max auto width and height', { concurrency: false }, () => {
       await inject(p)
     })
     after(async () => { await context.close() })
+    afterEach(() => closeLeftoverDialog(p))
 
     // A saved limit is the data of its `{ v, data }` envelope; a limit saved bare would read undefined here.
     const data = (key) => p.evaluate((k) => { const saved = Framework.getData(k); return saved === null ? null : saved.data }, key)

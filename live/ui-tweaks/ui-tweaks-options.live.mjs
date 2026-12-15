@@ -1,8 +1,8 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { COLOR_BY_DIGIT_BUTTON, numberPadText, TEXT_ANYWHERE_BUTTON, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { keydownDefaults } from '../input.mjs'
-import { closeDialogWith, dialogButton, openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
 
@@ -57,6 +57,7 @@ describe('the options dialog', { concurrency: false }, () => {
 
   before(async () => { ;({ context, p, errors } = await open()) })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('the entry opens a dialog named UI Tweaks with the version, Tab and Right-drag on and the other two off', async () => {
     await openDialog(p)
@@ -165,6 +166,7 @@ describe('the choices survive a reload', { concurrency: false }, () => {
     await ready(p)
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('each saved option is in force with no dialog open', async () => {
     await p.locator(SELECT).waitFor({ state: 'hidden' })
@@ -194,6 +196,7 @@ describe('with Auto Color Cells, Pen Tool Extras and Text Anywhere in the row', 
     await p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' })
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   // Auto Color Cells caps the row itself, so this shows the two do not conflict; the option's own effect is checked above, without it.
   it('with Wrap buttons on, five buttons are on the first line, Auto Color Cells\'s among them, and the rest are on the second', async () => {

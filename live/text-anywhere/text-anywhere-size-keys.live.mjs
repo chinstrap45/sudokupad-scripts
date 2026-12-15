@@ -1,10 +1,10 @@
 // Owed: SudokuPad's compact-marks range (1-5 giving 1 to 5) did not run in headless Chromium, so only that - is left untouched is checked.
-import { after, before, beforeEach, describe, it } from 'node:test'
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { clickAt, finishNote, gridPoint, typeText } from '../board.mjs'
-import { closeDialogWith, savedValue } from '../settings.mjs'
+import { closeDialogWith, savedValue, closeLeftoverDialog } from '../settings.mjs'
 
 const { SETTINGS_BUTTON, SETTINGS_EDITOR, SIZE_SLIDER, TEXT_BOX, WIDTH_KEY, valueOf } = textAnywhere
 const A = [1.5, 1.5]
@@ -27,6 +27,7 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
     await p.evaluate((key) => { Framework.removeData(key); Framework.removeData('TextAnywhere_sizeShown') }, WIDTH_KEY)
     await textAnywhere.reloadOnTextAnywhere(p)
   })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('with a note selected, + twice and - once make it one step (1 text size) bigger, the slider follows, and - after + gives the size back', async () => {
     await typeText(p, A, 'A')

@@ -57,6 +57,21 @@ export async function closeDialogWith (p, text, editorSel) {
   await p.locator(editorSel).waitFor({ state: 'detached' })
 }
 
+// For an `afterEach`: closes what a failed case left open, so the next case does not wait on it. A dialog with no Cancel is closed
+// with Escape, and one that asks a question first takes a second round.
+/** @param {Page | undefined} p */
+export async function closeLeftoverDialog (p) {
+  if (p === undefined || p.isClosed()) return
+  for (let round = 0; round < 3 && await p.locator('.dialog').count() > 0; round++) {
+    const cancel = dialogButton(p, 'Cancel')
+    if (await cancel.isVisible()) await cancel.click()
+    else await p.keyboard.press('Escape')
+    await p.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0) }))
+    await p.locator('.dialog').first().waitFor({ state: 'detached', timeout: 2000 }).catch(() => {}) // the next round tries again
+  }
+  if (await p.locator('.dialog').count() > 0) throw new Error('a dialog a case left open would not close')
+}
+
 // Changes the first control of a script's dialog, whatever kind it is.
 /** @param {Page} p @param {string} editor */
 export async function editFirstControl (p, editor) {

@@ -1,9 +1,9 @@
 // The throw is in the first step because the redraw that an outline, box color, frame or font change makes runs under a guard that swallows a throw.
 /* global Node */
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { closeDialogWith, dialogButton, savedValue, STATUS } from '../settings.mjs'
+import { closeDialogWith, dialogButton, savedValue, STATUS, closeLeftoverDialog } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 
 const { COLORS_KEY, SETTINGS_BUTTON, SETTINGS_EDITOR: EDITOR } = textAnywhere
@@ -20,6 +20,7 @@ describe('Text Anywhere\'s Save is all-or-nothing', { concurrency: false }, () =
     await textAnywhere.pickTextAnywhere(p)
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   const stored = (key) => savedValue(p, key)
 

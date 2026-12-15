@@ -1,4 +1,4 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { flushSave } from '../all-scripts.mjs'
@@ -6,7 +6,7 @@ import { settle } from '../settle.mjs'
 import { missingBefore, openWith, useBrowser } from '../session.mjs'
 import { boardState, cellCentre, mouseDrag, plantNotes, restart, selectCell, typeText, undoDepth } from '../board.mjs'
 import { openPenTool } from '../pen.mjs'
-import { openScriptDialog, closeDialogWith } from '../settings.mjs'
+import { openScriptDialog, closeDialogWith, closeLeftoverDialog } from '../settings.mjs'
 import { collectWarnings } from '../page.mjs'
 
 const { CHANGES_PREFIX } = textAnywhere
@@ -205,6 +205,7 @@ describe('Text Anywhere\'s undo marks with SudokuPad\'s undo stack missing', { c
     }))
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('logs a skip line, and the dialog says note undo is off because SudokuPad changed', async () => {
     assert.equal(await settle(async () => warned.some((line) => /^text-anywhere: (?:.*, )?note undo skipped because SudokuPad has no Framework\.app\.puzzle\.undoStack$/.test(line)), true), true, warned.join('\n'))

@@ -1,9 +1,9 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { boardState, currentTool, emptyCell, selectCell, undoDepth } from './board.mjs'
 import { OFF_DIALOG } from './dialog-point.mjs'
-import { closeDialogWith, editFirstControl, openSettingsDialog, ownedSettings } from './settings.mjs'
+import { closeDialogWith, editFirstControl, openSettingsDialog, ownedSettings, closeLeftoverDialog } from './settings.mjs'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
 import { settle } from './settle.mjs'
 import { openWith, useBrowser } from './session.mjs'
@@ -54,6 +54,7 @@ for (const script of SETTINGS_SCRIPTS) {
       cell = await emptyCell(p)
     })
     after(async () => { await context?.close() })
+    afterEach(() => closeLeftoverDialog(p))
 
     // The digit goes in the selected cell and comes out again, so each check starts from the same board.
     const keysReachThePuzzle = async () => {

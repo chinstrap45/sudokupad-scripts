@@ -1,11 +1,11 @@
 // Desktop sizes only. How it looks is not checked here.
 /* global document, window, getComputedStyle */
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, MAX_PROFILES, paletteColorOn, MENU, MODE_STORAGE_KEY, savedModeOf, SAVED_MODE, PROFILES_STORAGE_KEY, PLANTED_PROFILES, buttonPoint, openSession, paintedKeys, savedProfiles, openEditorOn, openMenuOn } from './auto-color-cells-fixtures.mjs'
 import { selectCell } from '../board.mjs'
-import { closeDialogWith, dialogButton, savedState } from '../settings.mjs'
+import { closeDialogWith, dialogButton, savedState, closeLeftoverDialog } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 import { middleOf } from '../input.mjs'
@@ -316,6 +316,7 @@ describe('the dialog\'s layout, keyboard and messages', { concurrency: false }, 
     await openEditorOn(p)
   })
   after(async () => { await context?.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('both headings and their first rows share a top edge and a height', async () => {
     const tops = await p.evaluate((editor) => {

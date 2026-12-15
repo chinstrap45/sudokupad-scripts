@@ -1,9 +1,9 @@
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { settle } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
-import { openScriptDialog, paste } from '../settings.mjs'
+import { openScriptDialog, paste, closeLeftoverDialog } from '../settings.mjs'
 
 const { INDEX_KEY, SETTINGS_EDITOR, SIZE_SLIDER, WIDTH_KEY, FRAME_KEY } = textAnywhere
 const OLD_NOTES_PREFIX = 'DrawTool_drawing_'
@@ -28,6 +28,7 @@ describe('Text Anywhere on a board saved under the DrawTool_ keys', { concurrenc
     }, [[WIDTH_KEY], [[OLD_NOTES_PREFIX + puzzle, { v: 0, data: [NOTE] }], [OLD_INDEX_KEY, [puzzle]], [OLD_WIDTH_KEY, 3.5]]])
   })
   after(async () => { await context.close() })
+  afterEach(() => closeLeftoverDialog(p))
 
   it('the update shows the old notes and settings, saved under the new keys, and keeps the old keys', async () => {
     await textAnywhere.reload(p)
