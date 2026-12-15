@@ -36,11 +36,11 @@ const BOARD = puzzleData({
 })
 
 // A page on BOARD with UI Tweaks injected and SudokuPad's Outlines on digits on. A second puzzle in the tab makes SudokuPad load Tag Manager again (`answerTagManager`).
-async function openBoard () {
+async function openBoard (board = BOARD) {
   const opened = await openWith(browser(), [])
   const { p } = opened
   await answerTagManager(p)
-  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, BOARD)}`, { waitUntil: 'load' })
+  await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, board)}`, { waitUntil: 'load' })
   await startPuzzle(p)
   await addScripts(p, [SCRIPT_FILE])
   await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
@@ -267,6 +267,67 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })
+})
+
+// Fog over all but r5c5 and r5c6, hiding a given and a cage total; and an underlay's text under an opaque overlay (a color with an alpha keeps SudokuPad from halving the shape's opacity).
+const FOGGED = puzzleData({
+  id: 'ui-tweaks-halo-fog',
+  givens: [[0, 0, 5], [4, 4, 3]],
+  foglight: [[4, 4], [4, 5]],
+  cages: [{ cells: [[2, 2], [2, 3]], value: '15' }]
+})
+const COVERED = puzzleData({
+  id: 'ui-tweaks-halo-covered',
+  underlays: [{ center: [2.5, 2.5], width: 0.5, height: 0.5, backgroundColor: '#cccccc', borderColor: '#cccccc', text: 'U', fontSize: 16, color: '#000000' }],
+  overlays: [{ center: [2.5, 2.5], width: 0.9, height: 0.9, backgroundColor: '#ffffffff', borderColor: '#000000', borderThickness: 1 }]
+})
+
+const copied = (p) => p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer text')].map((text) => text.textContent))
+
+describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
+  it('a fogged given and cage total look the same at 8 px as with the halo Off', async () => {
+    const { context, p, errors } = await openBoard(FOGGED)
+    const shots = async () => {
+      const out = []
+      for (const [row, col] of [[0, 0], [2, 2]]) {
+        const clip = await p.evaluate(([r, c]) => {
+          const { x, y, width, height } = Framework.app.grid.getCell(r, c).elem.getBoundingClientRect()
+          return { x, y, width, height }
+        }, [row, col])
+        out.push(await decode(p, await p.screenshot({ clip, animations: 'disabled' })))
+      }
+      return out
+    }
+    const off = await shots()
+    await choose(p, '8 px')
+    const on = await shots()
+    assert.ok((await copied(p)).includes('3'), 'the lit given is copied')
+    for (const [i, name] of ['the given', 'the cage total'].entries()) {
+      const differing = on[i].data.filter((value, at) => Math.abs(value - off[i].data[at]) > 40).length
+      assert.equal(differing, 0, `${name} shows through the fog`)
+    }
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  it('an underlay\'s text under an opaque overlay gets no copy', async () => {
+    const { context, p, errors } = await openBoard(COVERED)
+    assert.equal(await p.locator('#svgrenderer #underlay text').textContent(), 'U')
+    await choose(p, '8 px')
+    assert.deepEqual(await copied(p), [])
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  it('a board with no layer of givens turns the digit halo off and keeps SudokuPad\'s outline', async () => {
+    const { context, p } = await openBoard()
+    await p.evaluate(() => { document.querySelector('#svgrenderer #cell-givens').id = 'renamed' })
+    await choose(p, '8 px')
+    assert.equal(await p.locator('#ui-tweaks-halo-layer').count(), 0)
+    assert.equal(await p.locator('#svgrenderer #cell-values').evaluate(() => window.getComputedStyle(document.querySelector('#renamed text')).strokeWidth), OUTLINE_WIDTH)
+    assert.match(await p.locator('[data-script="ui-tweaks"]').textContent(), /digit halo/)
+    await context.close()
+  })
 })
 
 const DIGIT = `${DIALOG} select[data-option="digitSize"]`

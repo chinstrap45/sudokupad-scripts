@@ -420,11 +420,12 @@
   // A halo of `size` reaches size / 2 past a glyph, as SudokuPad's stroke of that width does; the blur is cut at the alpha a straight edge has that far out.
   const HALO_FILTER_ID = `${CLASS_PREFIX}mark-halo`
   const HALO_SVG_ID = `${CLASS_PREFIX}mark-halo-defs`
+  const SVG_NS = 'http://www.w3.org/2000/svg'
   // A group's own filter would paint its halo over the groups below it, so the halos are one layer of copies under the cell groups (docs/research/digit-outline-halo/README.md § One layer).
   const HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`
   const HALO_CLASS = `${CLASS_PREFIX}halo`
   const HALO_TOP_CLASS = `${CLASS_PREFIX}halo-top`
-  // Each cell group holds only its own text. #cages, #overlay and #underlay also hold lines and shapes, and lie under the layer, so their texts are copied over it too (docs/research/sudokupad-board-text-groups.md).
+  // #underlay, #cages and #overlay lie under the layer, so their texts are copied over it too (docs/research/sudokupad-board-text-groups.md).
   const HALO_CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
   const HALO_MIXED_GROUPS = ['underlay', 'cages', 'overlay']
   const HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS]
@@ -459,7 +460,7 @@
       return
     }
     if (!holder) {
-      holder = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      holder = document.createElementNS(SVG_NS, 'svg')
       holder.id = HALO_SVG_ID
       holder.setAttribute('width', '0')
       holder.setAttribute('height', '0')
@@ -484,7 +485,6 @@
     return copy
   }
 
-  // The child of `parent` with the class, made if it is not there.
   /**
    * @param {Element} parent
    * @param {string} cls
@@ -492,21 +492,52 @@
   function childGroup (parent, cls) {
     const found = [...parent.children].find((child) => child.getAttribute('class') === cls)
     if (found) return found
-    const made = parent.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g'))
+    const made = parent.appendChild(document.createElementNS(SVG_NS, 'g'))
     made.setAttribute('class', cls)
     return made
   }
 
-  // Redraws the copies of the named groups' texts, in a layer just under the first cell group.
+  // Whether a later shape of the mixed groups hides the text's middle. A copy would bring such a text back over it.
+  /** @param {SVGGraphicsElement} text */
+  function isCovered (text) {
+    const box = text.getBBox()
+    const middle = new window.DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getCTM() ?? undefined)
+    const shapes = document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} :is(rect, circle, ellipse, path, polygon)`).join(', '))
+    return [...shapes].some((shape) => {
+      if (!(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING)) return false
+      const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
+      if (fill === 'none' || fill.startsWith('rgba') || Number(fillOpacity) < 1 || Number(opacity) < 1) return false
+      const geometry = /** @type {SVGGeometryElement} */ (shape)
+      return geometry.isPointInFill(middle.matrixTransform(geometry.getCTM()?.inverse()))
+    })
+  }
+
+  // SudokuPad's fog hides a layer's clues by a mask on the layer, so the copies of its texts carry what the layer is hidden by.
+  /**
+   * @param {Element} copies
+   * @param {Element} source
+   */
+  function hideAs (copies, source) {
+    for (const name of ['mask', 'clip-path']) {
+      const value = source.getAttribute(name)
+      if (value === null) copies.removeAttribute(name)
+      else copies.setAttribute(name, value)
+    }
+    ;/** @type {SVGElement} */ (copies).style.opacity = window.getComputedStyle(source).opacity
+  }
+
   /** @param {Iterable<string>} groups */
   function drawHaloCopies (groups) {
-    const givens = document.querySelector('#svgrenderer #cell-givens')
-    if (!givens) return
+    const board = document.querySelector('#svgrenderer')
+    if (!board) return
+    const givens = board.querySelector('#cell-givens')
+    if (!givens) throw new Error('#cell-givens is missing from the board')
+    /** @type {Element | null} */
     let layer = document.getElementById(HALO_LAYER_ID)
     let changed = new Set(groups)
     if (!layer || layer.nextElementSibling !== givens) {
-      if (layer) layer.remove()
-      layer = /** @type {HTMLElement} */ (/** @type {unknown} */ (document.createElementNS('http://www.w3.org/2000/svg', 'g')))
+      layer?.remove()
+      layer = document.createElementNS(SVG_NS, 'g')
       layer.id = HALO_LAYER_ID
       layer.setAttribute('pointer-events', 'none')
       givens.before(layer)
@@ -515,10 +546,18 @@
     const halo = childGroup(layer, HALO_CLASS)
     const top = childGroup(layer, HALO_TOP_CLASS)
     for (const id of changed) {
-      const texts = [...document.querySelectorAll(`#svgrenderer #${id} text`)].filter((text) => text.getClientRects().length > 0)
+      const source = board.querySelector(`#${id}`)
+      if (!source) continue
+      const mixed = HALO_MIXED_GROUPS.includes(id)
+      const texts = [...source.querySelectorAll('text')].filter((text) => text.getClientRects().length > 0 && !(mixed && isCovered(text)))
       const copies = texts.map(copyText)
-      childGroup(halo, id).replaceChildren(...copies)
-      if (HALO_MIXED_GROUPS.includes(id)) childGroup(top, id).replaceChildren(...copies.map((copy) => copy.cloneNode(true)))
+      const under = childGroup(halo, id)
+      under.replaceChildren(...copies)
+      hideAs(under, source)
+      if (!mixed) continue
+      const over = childGroup(top, id)
+      over.replaceChildren(...copies.map((copy) => copy.cloneNode(true)))
+      hideAs(over, source)
     }
   }
 
@@ -530,7 +569,8 @@
       const element = target instanceof window.Element ? target : target.parentElement
       if (!element || element.closest(`#${HALO_LAYER_ID}`)) continue
       const group = element.closest(HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', '))
-      if (group) stale.add(group.id)
+      // A shape of one mixed group can cover or uncover a text of another.
+      if (group) (HALO_MIXED_GROUPS.includes(group.id) ? HALO_MIXED_GROUPS : [group.id]).forEach((id) => stale.add(id))
       else if (element === document.body || element === document.documentElement || element.id === 'svgrenderer' || element.closest('head') ||
         [...addedNodes].some((node) => node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer')))) return HALO_GROUPS
     }
@@ -546,13 +586,14 @@
     haloWatch = undefined
     document.getElementById(HALO_LAYER_ID)?.remove()
     if (!on) return
-    drawHaloCopies(HALO_GROUPS)
-    haloWatch = new window.MutationObserver((records, observer) => {
+    haloWatch = new window.MutationObserver((records, observer) => digitHalo.run(() => {
       const stale = staleHaloGroups(records)
       if (stale.length > 0) drawHaloCopies(stale)
       observer.takeRecords()
-    })
+    }))
     haloWatch.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
+    digitHalo.run(() => drawHaloCopies(HALO_GROUPS))
+    haloWatch?.takeRecords()
   }
 
   // SudokuPad's center mark is 1.2rem (1.3rem under Large digits) up to 5 digits and, from 6, a percent of its parent: 65% at 10 digits and for 9 under Large digits.
@@ -2139,6 +2180,14 @@
     colorPages: { label: 'extra color pages', needs: { 'Framework.app.tools': 'object', 'Framework.app.tools.colour.setPalette': 'function', 'Framework.app.tools.colour.savePalette': 'function' } },
     wheel: { label: 'mouse wheel', needs: { 'Framework.app.tools': 'object' } },
     welcomeBar: welcomeBarFeature(SCRIPT_ID),
+    digitHalo: {
+      label: 'digit halo',
+      needs: {},
+      onSkip () {
+        watchHaloCopies(false)
+        writeBoardStyle()
+      }
+    },
     settings: {
       label: 'settings',
       needs: {
@@ -2152,7 +2201,7 @@
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, settings: settingsEntry } = guard.features
+  const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { VERSION, sampleBoardSvg, SAMPLE_FILTER_ID, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount }
@@ -2241,14 +2290,19 @@
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
 
+  // With the halo's copies off, SudokuPad's own outline stays on the text.
+  function writeBoardStyle () {
+    writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...options, [MARK_HALO]: 0 } : options))
+  }
+
   function applyOptions (next) {
     const padChanged = next[DIGIT_PAD] !== options[DIGIT_PAD]
     const rightDragTurnedOn = next.rightDrag && !options.rightDrag
     options = next
     if (rightDragTurnedOn) recentreBoard()
-    writeStyle(STYLE_ID, buildCss(next))
     writeHaloFilter(next[MARK_HALO], next[HALO_STRENGTH])
-    watchHaloCopies(Boolean(next[MARK_HALO]))
+    watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off)
+    writeBoardStyle()
     applyLetterKeys(next)
     // SudokuPad fits #controls to its box only on a resize, so a size change is not seen until one.
     if (padChanged) window.dispatchEvent(new Event('resize'))

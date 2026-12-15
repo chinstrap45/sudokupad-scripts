@@ -656,7 +656,7 @@ test('sampleBoardSvg: Halo size Off has no filter and keeps the stroke; a size h
   assert.match(on, /#ui-tweaks-sample text \{ stroke: none !important; \}\n#ui-tweaks-sample \.ui-tweaks-halo \{ filter: url\(#ui-tweaks-sample-halo\); \}/)
   // The halo layer holds a copy of every text and is drawn before all of them, after the cage and its total's box.
   const [before, layer, texts] = on.match(/^(.*)<g class="ui-tweaks-halo">(.*?)<\/g>(.*)<\/svg>$/s).slice(1)
-  assert.equal(`${layer}`, texts)
+  assert.equal(layer, texts)
   assert.doesNotMatch(before, /<text/)
   assert.match(before, /sample-cage.*sample-label-box/s)
 })
