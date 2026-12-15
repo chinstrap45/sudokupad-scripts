@@ -17,7 +17,7 @@ scale 2, with UI Tweaks injected. It picks the empty cell nearest the middle of 
 dialog, then times 7 entries: a `5` pressed on the selected cell until a screenshot of the board's part of the viewport returns, which waits for a rastered
 frame, then a Backspace and another screenshot to clear it. It checks that each entry reached the cell and was cleared. It then saves the choice alone and
 times 7 entries the same way. The added time is the choice's median less the median of the entries with every choice off just before it, in whole ms. The
-entries with every choice off took 175 to 197 ms (median 183 ms), most of it the screenshot itself.
+entries with every choice off took 175 to 197 ms (median 183 ms) in the 2026-12-13 run, and 168 to 314 ms (median 168 ms) in the 2026-12-15 one, most of it the screenshot itself.
 
 The numbers are noisy: in the 2026-12-14 run the Halo rows read from -133 to 135 ms, with no order by size below 10 px, and in the 2026-12-13 run the mark sizes read
 from -14 to 16 ms. Each was taken once (Chris, 2026-12-13), so the list rests on one run. Headless Chromium rasters in software, so this is an upper bound on
@@ -56,7 +56,7 @@ and was set aside.
 
 Halo size 4 px at 100% adds 111 ms, so Halo size stays starred. That row is an outlier: the other nine halo rows read from -79 to 52 ms, and this row's
 entries took 310 ms against 218 to 235 ms for its neighbours, with no order by size or strength. It was taken once, so the star rests on that one row and a second
-run may drop it (the test then drops the star with it). The stroke halo's entry cost is about 35 to 50 ms in headless software raster, against the filter's up to
+run may drop it (the test then fails until `SLOW_OPTIONS` drops the star by hand). The stroke halo's entry cost is about 35 to 50 ms in headless software raster, against the filter's up to
 135 ms there. An entry redraws the copies of the group it changed. Digit size and the Center and Corner mark sizes add at most 16 ms and are not listed.
 
 ## Starred options
@@ -97,8 +97,8 @@ rounds. Each row's number is the median of its 5 rounds:
 
 What it shows:
 
-- **The halo** adds about 45 ms to an entry, about 220 ms to a full redraw and about 3 s to a load, whatever its size or strength: one filter over one
-  layer costs the same at 2 px as at 10 px. Under the 100 ms entry rule above it would not be starred in this Chrome; its full redraw is over 100 ms.
+- **The blur halo** (0.1.115, the filter this run replaced) added about 45 ms to an entry, about 220 ms to a full redraw and about 3 s to a load, whatever its size or
+  strength: one filter over one layer cost the same at 2 px as at 10 px. Under the 100 ms entry rule above it would not be starred in this Chrome; its full redraw is over 100 ms.
 - **Digit size and the mark sizes** add nothing past the noise, alone or together with the halo (All at most is no slower than the halo alone).
 - **Painting** varies more between rounds than between rows (Board text all off ranged 111 to 208 ms): no row is slower than another past that.
 - **Everything else installed** (the other scripts and UI Tweaks' other options) adds about 18 ms to an entry, 77 ms to a redraw and 1.6 s to a load over

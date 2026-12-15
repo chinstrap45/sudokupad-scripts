@@ -104,7 +104,7 @@ rings around black digits. **The halo takes SudokuPad's outline color on Dark Pa
 
 SudokuPad 0.620.0's `sudokupad-colors.css` sets `--puzzle-outlines` to `rgba(255,255,255,0.7)`, and to `rgba(26,26,26,0.7)` in the
 dark set. A filter flooding with that color and a `flood-opacity` multiplies the two, so UI Tweaks' Halo strength 100% drew at 0.7 and
-70% at 0.49. The script floods with `rgb(from var(--puzzle-outlines) r g b / 1)`, so the strength is the halo's whole alpha. The `/ 1`
+70% at 0.49. The script floods (since #1677, strokes and fills) with `rgb(from var(--puzzle-outlines) r g b / 1)`, so the strength is the halo's whole alpha. The `/ 1`
 is needed: a relative color with no alpha given keeps the origin's (Chromium computed `color(srgb 1 1 1 / 0.7)` without it).
 `live/ui-tweaks/ui-tweaks-marks.live.mjs` reads the pixel.
 
@@ -112,7 +112,8 @@ is needed: a relative color with no alpha given keeps the origin's (Chromium com
 
 A filter on each text group drew that group's halo and text together, so a later group's halo painted over an earlier group's
 digits (§ Between groups): a center mark's halo cut the corner mark beside it. UI Tweaks now draws every halo as one layer, just
-under `#cell-givens`, from copies of the text, with a filter that keeps only the halo. `#cages`, `#overlay` and `#underlay` lie
+under `#cell-givens`, from copies of the text, with a filter that keeps only the halo (#1677, 2026-12-15: the copies are now stroked in the halo color, with the
+strength as the group's opacity, and no filter; the timing is `docs/research/ui-tweaks/slow-board-text-choices.md`). `#cages`, `#overlay` and `#underlay` lie
 under that layer, so their texts are copied over it as well.
 
 `<use>` copies do not work: SudokuPad's text rules are scoped to `#svgrenderer`, which no selector reaches from inside a `<use>`,
