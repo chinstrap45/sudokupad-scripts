@@ -40,7 +40,7 @@ const NARROW_PANE_PX = 360
 const PORTRAIT = { width: 800, height: 1100 }
 const WARNING = /^auto-rules-resizer: /
 // The shared dialog's error red (`STATUS_ERROR_COLOR`), read from the script, as the browser reports a border in it.
-const REFUSED_BORDER = `rgb(${/const STATUS_ERROR_COLOR = '#(\w{6})'/.exec(scriptSource('auto-rules-resizer.user.js'))[1].match(/../g).map((hex) => parseInt(hex, 16)).join(', ')})`
+const REFUSED_BORDER = `rgb(${/STATUS_ERROR_COLOR = ['"]#(\w{6})['"]/.exec(scriptSource('auto-rules-resizer.user.js'))[1].match(/../g).map((hex) => parseInt(hex, 16)).join(', ')})`
 
 const browser = useBrowser()
 
