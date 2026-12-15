@@ -59,3 +59,45 @@ changed. Digit size and the Center and Corner mark sizes add at most 27 ms and a
 ## Starred options
 
 Halo size.
+
+## In Chris's own Chrome (#1672, 2026-12-15)
+
+A second timing, after #1671 put the whole halo in one layer, in Chris's Windows Chrome 158.0.8127.109 (the stream Chrome's build) with GPU raster and
+compositing on (RTX 4070 Ti SUPER), on a copy of the stream profile: every script he has installed through Tampermonkey, UI Tweaks 0.1.115, SudokuPad's
+Large digits, Compact marks and Outlines on digits on, device scale 1.25, a 2048 x 1064 viewport. The board is Sudokuvania 2 mid-solve: center marks 1-4 in
+300 cells and corner marks 5-6 in 150 more, 1157 texts in all. The machine's 1-minute load average was under 2 of 32 cores.
+
+A scratch Node script drove the Chrome over CDP (not the harness, which runs only Linux Chromium). Each round reloads the page once per row, in turn, for 5
+rounds. Each row's number is the median of its 5 rounds:
+
+- **Load**: from the document's start until the givens are drawn and two frames have run.
+- **Entry**: the median of 5 entries of a `5` into the empty cell nearest the middle, each from the key press until a screenshot of the board returns, as above.
+- **Paint**: the median of 3 paintings of color 3 over the 80 cells around that cell, timed the same way.
+- **Redraw**: the window shrunk from 1700 x 1100 to 1500 x 1000 until a screenshot returns, a full relayout and redraw of the board (the nearest stand-in
+  for a zoom).
+
+"No scripts" is the same profile started with `--disable-extensions`.
+
+| Row | Entry ms | Paint ms | Redraw ms | Load s |
+| --- | --- | --- | --- | --- |
+| No scripts | 86 | 88 | 105 | 39.0 |
+| All scripts, Board text all off | 104 | 183 | 182 | 40.6 |
+| Digit size 120% | 104 | 107 | 181 | 40.8 |
+| Center mark size 130% | 111 | 126 | 193 | 40.6 |
+| Corner mark size 130% | 105 | 140 | 183 | 40.7 |
+| Halo size 2 px at 100% | 149 | 139 | 411 | 43.6 |
+| Halo size 6 px at 70% | 147 | 132 | 366 | 43.5 |
+| Halo size 6 px at 100% | 150 | 131 | 404 | 43.2 |
+| Halo size 10 px at 100% | 143 | 134 | 427 | 43.5 |
+| Chris's saved (Halo 8 px at 70%, Digit 120%, Center 120%, Corner 110%) | 149 | 147 | 433 | 43.3 |
+| All at most (Halo 10 px at 100%, Digit 120%, Center 130%, Corner 130%) | 145 | 137 | 428 | 43.5 |
+
+What it shows:
+
+- **The halo** adds about 45 ms to an entry, about 220 ms to a full redraw and about 3 s to a load, whatever its size or strength: one filter over one
+  layer costs the same at 2 px as at 10 px. Under the 100 ms entry rule above it would not be starred in this Chrome; its full redraw is over 100 ms.
+- **Digit size and the mark sizes** add nothing past the noise, alone or together with the halo (All at most is no slower than the halo alone).
+- **Painting** varies more between rounds than between rows (Board text all off ranged 111 to 208 ms): no row is slower than another past that.
+- **Everything else installed** (the other scripts and UI Tweaks' other options) adds about 18 ms to an entry, 77 ms to a redraw and 1.6 s to a load over
+  no scripts. This run does not split that between the scripts.
+- **The 39 s load** is SudokuPad's own: no scripts load in 39.0 s, and the slowest single fetch took under 250 ms.
