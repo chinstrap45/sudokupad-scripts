@@ -83,7 +83,8 @@ every one.
     skill: a module is one file and its interface is what it exports.
     1. Pure functions sit apart from the code that touches SudokuPad or the DOM, so a test calls them with no page.
     2. Each module hides one decision likely to change (Dark Page's `page-css.js` is what a dark page looks like, `page-color.js` is how
-       the page color is saved) behind a small interface: the names it exports, which another module reads and never reaches past.
+       the page color is saved) behind a small interface: the names it exports, which another module reads and never reaches past. A line
+       goes where it keeps that decision in one place.
     3. A few deep modules beat many shallow ones: when a module's interface is as large as its body, merge it back into the module that
        calls it.
     4. The entry file declares `FEATURES` and starts the script through the SudokuPad guard (`createGuard`), and holds little else.
