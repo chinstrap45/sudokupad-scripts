@@ -2243,7 +2243,7 @@
     const drawSample = () => {
       const holder = body.querySelector(`.${CLASS_PREFIX}sample-holder`)
       if (!holder) return
-      holder.innerHTML = sampleBoardSvg(draft, { compactMarks: typeof Framework !== 'undefined' && Boolean(Framework.getSetting?.('compactmarks')) })
+      holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting('compactmarks')) })
       fitCageLabelBox(holder)
     }
     const showDraft = (name) => {

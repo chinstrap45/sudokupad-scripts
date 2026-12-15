@@ -359,9 +359,11 @@ async function pick (p, selects) {
 
 // Where each given, entered digit, center mark, corner mark, cage and cage total sits in its own cell, in board units (a cell is 64): the board's cells are SudokuPad's, the
 // sample's are its first five rects.
+// Under Compact marks SudokuPad writes the 9-digit mark as the range 1-9, and `data-count` counts the characters written.
 const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   const svg = document.querySelector(sampleSel)
-  const boxIn = (el, cell) => {
+  const boxIn = (el, cell, name) => {
+    if (!el) throw new Error(`no element for ${name}`)
     const [box, frame] = [el.getBoundingClientRect(), cell.getBoundingClientRect()]
     const unit = 64 / frame.width
     return { text: el.textContent, left: (box.left - frame.left) * unit, top: (box.top - frame.top) * unit, width: box.width * unit, height: box.height * unit }
@@ -370,7 +372,7 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   const sampleCell = (i) => svg.querySelectorAll(':scope > rect')[i]
   const read = (text, path, label, labelBox, cell) => {
     const out = {}
-    for (const [name, [el, at]] of Object.entries(text)) out[name] = { ...boxIn(el, cell(at)), font: parseFloat(window.getComputedStyle(el).fontSize) }
+    for (const [name, [el, at]] of Object.entries(text)) out[name] = { ...boxIn(el, cell(at), name), font: parseFloat(window.getComputedStyle(el).fontSize) }
     const style = window.getComputedStyle(path)
     const [start, end] = [boxIn(path, cell('cage')), boxIn(path, cell('cageEnd'))]
     out.cage = { left: start.left, top: start.top, right: 64 - end.left - end.width, bottom: 64 - end.top - end.height, dash: style.strokeDasharray, width: style.strokeWidth }
@@ -396,8 +398,7 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   }, svg.querySelector('.sample-cage'), svg.querySelector('.sample-label'), svg.querySelector('.sample-label-box'),
   (at) => sampleCell({ given: 0, value: 1, corner: 3, nine: 2, four: 3, cage: 4, cageEnd: 4 }[at]))
   return { board, sample }
-  // Under Compact marks SudokuPad writes the 9-digit mark as the range 1-9, three characters long.
-}, [SAMPLE, await p.evaluate(() => Framework.getSetting('compactmarks') ? 3 : 9)])
+}, [SAMPLE, await p.evaluate(() => Framework.getSetting('compactmarks') ? '1-9'.length : '123456789'.length)])
 
 describe('The sample board\'s geometry against the real board\'s', { concurrency: false }, () => {
   let context, p, errors
@@ -408,18 +409,19 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
   after(async () => { await context.close() })
 
   // SudokuPad's own settings that move or rewrite a mark: Large digits, Compact marks (a run of 5 or more center marks as a range) and alt marks (a corner mark placed by its value).
-  const SETTINGS = [[], ['largedigits'], ['compactmarks'], ['altmarks'], ['largedigits', 'compactmarks', 'altmarks']]
+  const NAMES = ['largedigits', 'compactmarks', 'altmarks']
+  const SETTINGS = [[], ...NAMES.map((name) => [name]), NAMES]
 
   for (const on of SETTINGS) {
     for (const [center, corner] of [['100%', '100%'], ['130%', '130%']]) {
       it(`at ${center} center and ${corner} corner marks, with ${on.join(', ') || 'no settings'} on, each text, the cage and its total are within 1 board unit (a cell is 64) of the board's`, async () => {
-        await p.evaluate((on) => ['largedigits', 'compactmarks', 'altmarks'].forEach((name) => Framework.setSetting(name, on.includes(name))), on)
+        await p.evaluate(([names, on]) => names.forEach((name) => Framework.setSetting(name, on.includes(name))), [NAMES, on])
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         await pick(p, [['centerMarkSize', center], ['cornerMarkSize', corner]])
         await closeDialogWith(p, 'Save', DIALOG)
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
-        const { board, sample } = await geometry(p)
-        await closeDialogWith(p, 'Cancel', DIALOG)
+        // A failure with the dialog left open would time out every later case.
+        const { board, sample } = await geometry(p).finally(() => closeDialogWith(p, 'Cancel', DIALOG))
         assert.deepEqual(Object.keys(sample), Object.keys(board))
         assert.equal(sample.cage.dash, board.cage.dash)
         assert.equal(sample.cage.width, board.cage.width)

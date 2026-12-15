@@ -25,11 +25,15 @@ the two within 1 board unit. A cell is 64 units.
 and larger, and a straight cut along the bottom of its corner `2`. None of the first two is there, and the third is the board's own
 drawing.
 
-- **Positions and sizes.** The screen captures the ticket was written from were measured again as ink in each whole cell: the corner
-  marks' middles are 0.215 (sample) and 0.217 (board) of the cell's height and their glyphs 0.263 and 0.264 high; the center marks'
-  glyphs 0.284 and 0.283 high, their middles 0.52 and 0.547, not 0.48 and 0.58. In Playwright's Chromium 156 on Windows, at the
-  same settings and SudokuPad 0.620.0, each sample text's rectangle is within 0.1 board unit of the board's (`middle`
-  baseline on both), and at device scale 1.25 the ink is within 0.015 of a cell, about one pixel of rounding.
+- **Version captured.** The captured dialog has the Digit size select, which #1669 added, so Chris's copy was 0.1.113, not a stale
+  install.
+- **Positions and sizes.** The screen captures the ticket was written from were measured again as ink in each whole cell (sample
+  cell 79 px, board cell 109 px): the corner marks' middles are 0.215 (sample) and 0.211 (board) of the cell's height, and the
+  center marks' 0.519 and 0.538, not the reported 0.48 and 0.58. In Playwright's Chromium 156 on Windows, at the same settings and
+  SudokuPad 0.620.0, each sample text's rectangle is within 0.1 board unit of the board's (`middle` baseline on both), and at
+  device scale 1.25 the ink is within 0.015 of a cell.
+- **What is left.** The center marks' 0.019 is 1.5 to 2 device pixels. Layout puts the two texts in the same place, so this is
+  likely glyphs snapping to whole pixels at two different cell sizes. That was not proven.
 - **The cut `2`** is the center mark's halo lying over the corner mark. SudokuPad draws `#cell-candidates` after
   `#cell-pencilmarks`, so the board does the same. The sample's center mark is `4567`, wide enough to reach under the `2`; the board
   cell it was compared with held `123`, which is not.
