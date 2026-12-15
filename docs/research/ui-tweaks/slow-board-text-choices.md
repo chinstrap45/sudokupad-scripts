@@ -101,3 +101,31 @@ What it shows:
 - **Everything else installed** (the other scripts and UI Tweaks' other options) adds about 18 ms to an entry, 77 ms to a redraw and 1.6 s to a load over
   no scripts. This run does not split that between the scripts.
 - **The 39 s load** is SudokuPad's own: no scripts load in 39.0 s, and the slowest single fetch took under 250 ms.
+
+### Zoom and pan (#1672)
+
+The same profile copy and Chrome, started headless (`--headless=new`, 2048 x 1064 at 125%, GPU compositing and raster confirmed on the same GPU), with
+SudokuPad's Test Large Puzzle UI on and UI Tweaks' wheel mode off, so the wheel zooms. 5 rounds per row, each after a fresh load of the mid-solve board:
+
+- **Notch**: the median of 8 single wheel notches over the board's middle (4 in, then 4 out), each until a screenshot of the board returns.
+- **Burst**: 6 notches sent at once until the board has settled and a screenshot returns.
+- **Pan**: the median of 6 right-drag moves of 40 px while zoomed in, each until a screenshot returns.
+
+The row for Chris's saved settings is left out: an earlier stopped run had left the profile copy at Board text all off, so it measured that row twice.
+A drain build ran on the same machine from the second round on (load average about 2.4).
+
+| Row | Notch ms | Burst ms | Pan ms | Load s |
+| --- | --- | --- | --- | --- |
+| No scripts | 141 | 246 | 155 | 39.0 |
+| All scripts, Board text all off | 153 | 320 | 182 | 41.9 |
+| Halo size 2 px at 100% | 186 | 467 | 248 | 44.7 |
+| Halo size 10 px at 100% | 168 | 474 | 238 | 44.9 |
+| All at most (Halo 10 px at 100%, Digit 120%, Center 130%, Corner 130%) | 227 | 534 | 374 | 44.8 |
+
+What it shows:
+
+- **The blur halo** adds about 25 ms to a wheel notch, about 150 ms to a burst of six and about 60 ms to a pan step on this board. That is visible as a
+  slower zoom on a big puzzle, not a stall. #1677 replaces the blur with a stroke; these numbers are the blur's.
+- **All at most** is slower again on a pan (374 ms against 238 ms) and its notch rounds ranged 200 to 323 ms: the larger digits and marks make the halo
+  layer bigger. Its first round was its slowest.
+- **The other scripts** add about 12 ms to a notch, 75 ms to a burst and 25 ms to a pan step over no scripts.
