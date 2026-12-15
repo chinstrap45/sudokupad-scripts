@@ -57,15 +57,15 @@ var __exports = (() => {
     });
     return waiting.splice(best, 1)[0];
   }
-  function setPaused(queue2, paused) {
-    queue2.paused = paused;
-    if (queue2.onPause) queue2.onPause();
+  function setPaused(line, paused) {
+    line.paused = paused;
+    if (line.onPause) line.onPause();
   }
-  async function runQueue(queue2, sleep2) {
-    queue2.running = true;
-    await sleep2(REQUEST_GAP_MS);
-    while (queue2.waiting.length > 0) {
-      const { job, resolve, reject } = takeNext(queue2.waiting);
+  async function runQueue(line, pause) {
+    line.running = true;
+    await pause(REQUEST_GAP_MS);
+    while (line.waiting.length > 0) {
+      const { job, resolve, reject } = takeNext(line.waiting);
       let busy = false;
       try {
         const response = await job();
@@ -75,18 +75,18 @@ var __exports = (() => {
       } catch (error) {
         reject(error);
       }
-      queue2.busyInARow = busy ? queue2.busyInARow + 1 : 0;
-      if (queue2.busyInARow >= MAX_BUSY_IN_A_ROW) {
-        queue2.stopped = true;
-        const dropped = queue2.waiting.filter((entry) => !entry.clicked);
-        queue2.waiting = queue2.waiting.filter((entry) => entry.clicked);
+      line.busyInARow = busy ? line.busyInARow + 1 : 0;
+      if (line.busyInARow >= MAX_BUSY_IN_A_ROW) {
+        line.stopped = true;
+        const dropped = line.waiting.filter((entry) => !entry.clicked);
+        line.waiting = line.waiting.filter((entry) => entry.clicked);
         for (const entry of dropped) entry.reject(new BusyError("server busy, stopped"));
       }
-      if (busy) setPaused(queue2, true);
-      await sleep2(busy ? BUSY_PAUSE_MS : REQUEST_GAP_MS);
-      if (busy) setPaused(queue2, false);
+      if (busy) setPaused(line, true);
+      await pause(busy ? BUSY_PAUSE_MS : REQUEST_GAP_MS);
+      if (busy) setPaused(line, false);
     }
-    queue2.running = false;
+    line.running = false;
   }
 
   // src/logic-masters-puzzle-preview/freshness.js

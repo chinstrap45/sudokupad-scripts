@@ -100,15 +100,15 @@ var __exports = (() => {
   var ERROR_LOG_LIMIT = 50;
   var isRefusedWrite = (error) => Boolean(error) && error.name === "QuotaExceededError";
   var REPORT_STACK_LIMIT = 1200;
-  function readErrorLog(storage) {
-    const saved = storage.getItem(ERROR_LOG_KEY);
+  function readErrorLog(store) {
+    const saved = store.getItem(ERROR_LOG_KEY);
     if (saved === null) return [];
     const log = JSON.parse(saved);
     if (!Array.isArray(log)) throw new Error("the saved error log is not a list");
     return log;
   }
-  function clearErrorLog(storage) {
-    storage.removeItem(ERROR_LOG_KEY);
+  function clearErrorLog(store) {
+    store.removeItem(ERROR_LOG_KEY);
   }
   var withStack = (headline, stack) => typeof stack !== "string" || stack === "" ? headline : stack.startsWith(headline) ? stack : `${headline}
 ${stack}`;
@@ -313,7 +313,7 @@ ${stack}`;
             let reached = false;
             let result;
             let failure = null;
-            const sudokupad2 = (fn, sends = true) => {
+            const callSudokupad = (fn, sends = true) => {
               if (sends) reached = true;
               try {
                 return fn();
@@ -322,11 +322,11 @@ ${stack}`;
                 throw error;
               }
             };
-            const stock = (...stockArgs) => sudokupad2(() => {
+            const stock = (...stockArgs) => callSudokupad(() => {
               result = original.apply(this, stockArgs);
               return result;
             });
-            stock.sudokupad = sudokupad2;
+            stock.sudokupad = callSudokupad;
             try {
               return body.call(this, stock, ...args);
             } catch (error) {
@@ -970,25 +970,6 @@ ${stack}`;
   }
   // </lib:settings-dialog>
 
-  // lib/settings-table.js
-  // <lib:settings-table>
-  function sameValue(a, b) {
-    return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
-  }
-  var tableKeys = (rows) => rows.map((row) => row.key);
-  var readRow = (row, store) => (row.envelope ? row.envelope.load(store, row).value : row.read(store.getData(row.key))) ?? row.fallback;
-  var readByField = (rows, store, by) => Object.fromEntries(rows.map((row) => [row[by], readRow(row, store)]));
-  var readTable = (rows, store) => readByField(rows, store, "name");
-  var copiedTable = (rows, store) => readByField(rows, store, "key");
-  var pasteReaders = (rows) => Object.fromEntries(rows.map(({ key, read }) => [key, read]));
-  function saveRow(store, row, value) {
-    if (sameValue(value, row.fallback)) store.removeData(row.key);
-    else if (row.envelope) row.envelope.save(store, row.key, value);
-    else store.setData(row.key, value);
-  }
-  var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
-
   // lib/color-math.js
   // <lib:color-math>
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
@@ -1046,6 +1027,25 @@ ${stack}`;
     return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark;
   }
   // </lib:color-math>
+
+  // lib/settings-table.js
+  // <lib:settings-table>
+  function sameValue(a, b) {
+    return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
+  }
+  var tableKeys = (rows) => rows.map((row) => row.key);
+  var readRow = (row, store) => (row.envelope ? row.envelope.load(store, row).value : row.read(store.getData(row.key))) ?? row.fallback;
+  var readByField = (rows, store, by) => Object.fromEntries(rows.map((row) => [row[by], readRow(row, store)]));
+  var readTable = (rows, store) => readByField(rows, store, "name");
+  var copiedTable = (rows, store) => readByField(rows, store, "key");
+  var pasteReaders = (rows) => Object.fromEntries(rows.map(({ key, read }) => [key, read]));
+  function saveRow(store, row, value) {
+    if (sameValue(value, row.fallback)) store.removeData(row.key);
+    else if (row.envelope) row.envelope.save(store, row.key, value);
+    else store.setData(row.key, value);
+  }
+  var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
+  // </lib:settings-table>
 
   // src/dark-page/page-color.js
   var DATA_KEY = "DarkPage_color";
@@ -1125,27 +1125,99 @@ ${stack}`;
     ].join("\n");
   }
 
-  // src/dark-page/dark-page.js
-  var VERSION = "0.7.103";
-  var SCRIPT_ID = "dark-page";
-  var SCRIPT_NAME = "Dark Page";
-  var FEATURES = {
-    savedPageColor: { label: "saved color", needs: { "Framework.getData": "function" } },
-    settings: {
-      label: "settings",
-      needs: {
-        ...SETTINGS_DIALOG_NEEDS,
-        "Framework.setData": "function",
-        "Framework.removeData": "function"
-      },
-      onSkip() {
-        Framework.closeDialog();
-      }
-    }
-  };
-  var guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  var { savedPageColor, settings: settingsEntry } = guard.features;
-  function runPage() {
+  // src/dark-page/dialog.js
+  var DIALOG_ID = `${CLASS_PREFIX}dialog`;
+  var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
+  var INPUT_ID = `${CLASS_PREFIX}input`;
+  var SWATCH_CLASS = `${CLASS_PREFIX}swatch`;
+  var CUSTOM_CLASS = `${CLASS_PREFIX}custom`;
+  var DIALOG_CSS = [
+    `#${DIALOG_ID} .${CLASS_PREFIX}color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; position: relative; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}color-label { display: block; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}custom-wrap { position: relative; display: inline-block; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}custom-wrap:focus-within { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; border-radius: 8px; }`,
+    `#${DIALOG_ID} .${SWATCH_CLASS} { width: 36px; height: 36px; padding: 0; border: 2px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; cursor: pointer; }`,
+    `#${DIALOG_ID} .${CUSTOM_CLASS} { display: block; box-sizing: border-box; height: 36px; padding: 0 10px; line-height: 32px; border: 2px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; background: #fff; color: #222; font-size: 14px; }`,
+    `#${DIALOG_ID} .${SWATCH_CLASS}[aria-pressed="true"], #${DIALOG_ID} .${CUSTOM_CLASS}[data-marked="true"] { border-color: ${SUDOKUPAD_PURPLE}; box-shadow: 0 0 0 2px #fff, 0 0 0 4px ${SUDOKUPAD_PURPLE}; }`,
+    `#${DIALOG_ID} #${INPUT_ID} { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }`
+  ].join("\n");
+  function createColorDialog({ guard, script, dialogs, entry, feature, store, page }) {
+    const snapshotSave = () => snapshotStore(store, tableKeys(SETTING_ROWS));
+    return function openDialog() {
+      let picked = page.color();
+      const body = showSettingsDialog(dialogs, {
+        prefix: CLASS_PREFIX,
+        name: script.name,
+        version: script.version,
+        off: guard.off,
+        bodyId: DIALOG_ID,
+        styleId: DIALOG_STYLE_ID,
+        css: DIALOG_CSS,
+        changed: () => picked !== page.color(),
+        // However the dialog closes (Save, Cancel, Escape), the page goes back to the saved color; a Save has already made it the saved one.
+        onClosed: () => page.show(page.color()),
+        snapshot: snapshotSave,
+        feature: entry,
+        save: () => page.save(picked),
+        copyPaste: {
+          copied: () => feature.runInDialog(() => copiedSettings(store)),
+          readers: READERS,
+          // The draft takes the paste only once it is saved, so a paste that failed leaves the dialog showing what it showed.
+          apply: (values) => {
+            if (!(DATA_KEY in values)) return;
+            page.save(values[DATA_KEY]);
+            show(page.color());
+          }
+        },
+        restore: () => show(DEFAULT_COLOR)
+      });
+      if (!body) return;
+      const swatches = PAGE_SWATCHES.map((swatch) => `<button type="button" class="${SWATCH_CLASS}" data-color="${swatch.color}" title="${swatch.name}" aria-label="${swatch.name}" style="background-color: ${swatch.color}"></button>`).join("");
+      body.innerHTML = `<label class="${CLASS_PREFIX}color-label" for="${INPUT_ID}">Page color</label><div class="${CLASS_PREFIX}color-row">${swatches}<span class="${CLASS_PREFIX}custom-wrap"><span class="${CUSTOM_CLASS}">Custom\u2026</span><input type="color" id="${INPUT_ID}" value="${picked}"></span></div>`;
+      const input = (
+        /** @type {HTMLInputElement} */
+        document.getElementById(INPUT_ID)
+      );
+      const buttons = (
+        /** @type {HTMLButtonElement[]} */
+        [...body.querySelectorAll(`.${SWATCH_CLASS}`)]
+      );
+      const custom = (
+        /** @type {HTMLElement} */
+        body.querySelector(`.${CUSTOM_CLASS}`)
+      );
+      const preview = () => {
+        const marked = swatchIndexOf(picked);
+        buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === marked)));
+        custom.dataset.marked = String(marked < 0);
+        page.show(picked);
+      };
+      const show = (color) => {
+        picked = color;
+        input.value = color;
+        preview();
+      };
+      preview();
+      body.addEventListener("click", entry.bind((event) => {
+        const swatch = (
+          /** @type {HTMLElement} */
+          event.target.closest(`.${SWATCH_CLASS}`)
+        );
+        if (swatch) show(
+          /** @type {HTMLElement} */
+          swatch.dataset.color
+        );
+      }));
+      input.addEventListener("input", entry.bind(() => {
+        picked = input.value.toLowerCase();
+        preview();
+      }));
+    };
+  }
+
+  // src/dark-page/page.js
+  function runPage(guard, script) {
+    const { savedPageColor, settings: settingsEntry } = guard.features;
     let pageColor = DEFAULT_COLOR;
     try {
       pageColor = earlyColor(window.localStorage) || DEFAULT_COLOR;
@@ -1178,95 +1250,18 @@ ${stack}`;
       pageColor = color;
       style.textContent = buildCss(pageColor);
     }
-    const DIALOG_ID = `${CLASS_PREFIX}dialog`;
-    const DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
-    const INPUT_ID = `${CLASS_PREFIX}input`;
-    const SWATCH_CLASS = `${CLASS_PREFIX}swatch`;
-    const CUSTOM_CLASS = `${CLASS_PREFIX}custom`;
-    const DIALOG_CSS = [
-      `#${DIALOG_ID} .${CLASS_PREFIX}color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; position: relative; }`,
-      `#${DIALOG_ID} .${CLASS_PREFIX}color-label { display: block; }`,
-      `#${DIALOG_ID} .${CLASS_PREFIX}custom-wrap { position: relative; display: inline-block; }`,
-      `#${DIALOG_ID} .${CLASS_PREFIX}custom-wrap:focus-within { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; border-radius: 8px; }`,
-      `#${DIALOG_ID} .${SWATCH_CLASS} { width: 36px; height: 36px; padding: 0; border: 2px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; cursor: pointer; }`,
-      `#${DIALOG_ID} .${CUSTOM_CLASS} { display: block; box-sizing: border-box; height: 36px; padding: 0 10px; line-height: 32px; border: 2px solid ${DIALOG_BUTTON_BORDER}; border-radius: 8px; background: #fff; color: #222; font-size: 14px; }`,
-      `#${DIALOG_ID} .${SWATCH_CLASS}[aria-pressed="true"], #${DIALOG_ID} .${CUSTOM_CLASS}[data-marked="true"] { border-color: ${SUDOKUPAD_PURPLE}; box-shadow: 0 0 0 2px #fff, 0 0 0 4px ${SUDOKUPAD_PURPLE}; }`,
-      `#${DIALOG_ID} #${INPUT_ID} { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }`
-    ].join("\n");
     const dialogs = guard.dialogsFor(settingsEntry);
-    const snapshotSave = () => snapshotStore(savedColorStore, tableKeys(SETTING_ROWS));
-    function openDialog() {
-      let picked = pageColor;
-      const body = showSettingsDialog(dialogs, {
-        prefix: CLASS_PREFIX,
-        name: SCRIPT_NAME,
-        version: VERSION,
-        off: guard.off,
-        bodyId: DIALOG_ID,
-        styleId: DIALOG_STYLE_ID,
-        css: DIALOG_CSS,
-        changed: () => picked !== pageColor,
-        // However the dialog closes (Save, Cancel, Escape), the page goes back to the saved color; a Save has already made it the saved one.
-        onClosed: () => {
-          style.textContent = buildCss(pageColor);
-        },
-        snapshot: snapshotSave,
-        feature: settingsEntry,
-        save: () => saveColor(picked),
-        copyPaste: {
-          copied: () => savedPageColor.runInDialog(() => copiedSettings(savedColorStore)),
-          readers: READERS,
-          // The draft takes the paste only once it is saved, so a paste that failed leaves the dialog showing what it showed.
-          apply: (values) => {
-            if (!(DATA_KEY in values)) return;
-            saveColor(values[DATA_KEY]);
-            show(pageColor);
-          }
-        },
-        restore: () => show(DEFAULT_COLOR)
-      });
-      if (!body) return;
-      const swatches = PAGE_SWATCHES.map((swatch) => `<button type="button" class="${SWATCH_CLASS}" data-color="${swatch.color}" title="${swatch.name}" aria-label="${swatch.name}" style="background-color: ${swatch.color}"></button>`).join("");
-      body.innerHTML = `<label class="${CLASS_PREFIX}color-label" for="${INPUT_ID}">Page color</label><div class="${CLASS_PREFIX}color-row">${swatches}<span class="${CLASS_PREFIX}custom-wrap"><span class="${CUSTOM_CLASS}">Custom\u2026</span><input type="color" id="${INPUT_ID}" value="${picked}"></span></div>`;
-      const input = (
-        /** @type {HTMLInputElement} */
-        document.getElementById(INPUT_ID)
-      );
-      const buttons = (
-        /** @type {HTMLButtonElement[]} */
-        [...body.querySelectorAll(`.${SWATCH_CLASS}`)]
-      );
-      const custom = (
-        /** @type {HTMLElement} */
-        body.querySelector(`.${CUSTOM_CLASS}`)
-      );
-      const preview = () => {
-        const marked = swatchIndexOf(picked);
-        buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === marked)));
-        custom.dataset.marked = String(marked < 0);
-        style.textContent = buildCss(picked);
-      };
-      const show = (color) => {
-        picked = color;
-        input.value = color;
-        preview();
-      };
-      preview();
-      body.addEventListener("click", settingsEntry.bind((event) => {
-        const swatch = (
-          /** @type {HTMLElement} */
-          event.target.closest(`.${SWATCH_CLASS}`)
-        );
-        if (swatch) show(
-          /** @type {HTMLElement} */
-          swatch.dataset.color
-        );
-      }));
-      input.addEventListener("input", settingsEntry.bind(() => {
-        picked = input.value.toLowerCase();
-        preview();
-      }));
-    }
+    const openDialog = createColorDialog({
+      guard,
+      script,
+      dialogs,
+      entry: settingsEntry,
+      feature: savedPageColor,
+      store: savedColorStore,
+      page: { color: () => pageColor, show: (color) => {
+        style.textContent = buildCss(color);
+      }, save: saveColor }
+    });
     function start() {
       if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", startPage, { once: true });
       guard.probe({ roots: { Framework } });
@@ -1275,7 +1270,7 @@ ${stack}`;
         pageColor = saved;
         style.textContent = buildCss(pageColor);
       }
-      const addEntry = () => addSettingsEntry(dialogs, settingsEntry, { name: "darkpage", content: SCRIPT_NAME, open: openDialog });
+      const addEntry = () => addSettingsEntry(dialogs, settingsEntry, { name: "darkpage", content: script.name, open: openDialog });
       if (typeof Framework.getApp !== "function") return addEntry();
       return Framework.getApp().then(addEntry);
     }
@@ -1283,7 +1278,27 @@ ${stack}`;
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startPage);
     else startPage();
   }
-  if (typeof document !== "undefined") runPage();
+
+  // src/dark-page/dark-page.js
+  var VERSION = "0.7.103";
+  var SCRIPT_ID = "dark-page";
+  var SCRIPT_NAME = "Dark Page";
+  var FEATURES = {
+    savedPageColor: { label: "saved color", needs: { "Framework.getData": "function" } },
+    settings: {
+      label: "settings",
+      needs: {
+        ...SETTINGS_DIALOG_NEEDS,
+        "Framework.setData": "function",
+        "Framework.removeData": "function"
+      },
+      onSkip() {
+        Framework.closeDialog();
+      }
+    }
+  };
+  var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
+  if (typeof document !== "undefined") runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION });
   return __toCommonJS(dark_page_exports);
 })();
 

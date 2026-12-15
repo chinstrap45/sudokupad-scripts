@@ -8,7 +8,7 @@ import { LIMITS, limitFromBox, saveLimits, READERS, copiedSettings } from './lim
  * `state.limits` is the limits in force; `fitPage` refits the page, and `restoreSizing` puts this puzzle's saved size back to the default.
  * @param {{ guard: any, state: { limits: Record<string, any> }, rulesFit: any, savedMaxSize: any, settingsEntry: any, name: string, version: string, fitPage: () => unknown, restoreSizing: () => void }} context
  */
-function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: SCRIPT_NAME, version: VERSION, fitPage, restoreSizing }) {
+function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
   const dialogs = guard.dialogsFor(settingsEntry)
   // Save and Copy go through the store of the feature that reads the limits at startup. They are written only from the dialog, so a write that
@@ -50,8 +50,8 @@ function createLimitsDialog ({ guard, state, rulesFit, savedMaxSize, settingsEnt
     }
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
-      name: SCRIPT_NAME,
-      version: VERSION,
+      name: scriptName,
+      version: scriptVersion,
       off: guard.off,
       bodyId: DIALOG_ID,
       changed: () => changedRows(LIMITS, typedLimits(), state.limits).length > 0,

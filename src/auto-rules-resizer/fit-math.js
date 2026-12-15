@@ -49,8 +49,8 @@ function rulesWidth ({ natural, rulesLeft, scale, viewportWidth, maxWidth = null
 function autoFontPx (fits, ownPx) {
   const floor = ownPx * MIN_FONT_RATIO
   if (fits(ownPx)) {
-    const px = largestSize(fits, Math.ceil(ownPx), Math.floor(ownPx * MAX_FONT_RATIO))
-    return px > ownPx && fits(px) ? px : ownPx
+    const larger = largestSize(fits, Math.ceil(ownPx), Math.floor(ownPx * MAX_FONT_RATIO))
+    return larger > ownPx && fits(larger) ? larger : ownPx
   }
   const px = largestSize(fits, Math.ceil(floor), Math.floor(ownPx))
   return px < ownPx && fits(px) ? px : floor
@@ -89,8 +89,8 @@ function autoPaneFit ({ natural, widthLimit: limit, ownPx, fontOffsetPx, fits, r
   }
   if (!fits(limit, ownPx)) {
     const autoPx = autoFontPx((n) => fits(limit, n), ownPx)
-    const font = offset(autoPx)
-    return { width: fits(limit, autoPx) ? limit : Math.max(natural, Math.min(limit, readable(font.fontPx))), ...font }
+    const limited = offset(autoPx)
+    return { width: fits(limit, autoPx) ? limit : Math.max(natural, Math.min(limit, readable(limited.fontPx))), ...limited }
   }
   let width = fits(natural, ownPx) ? natural : narrowest(natural, (w) => fits(w, ownPx))
   const font = offset(autoFontPx((n) => fits(width, n), ownPx))

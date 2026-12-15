@@ -144,7 +144,7 @@ export const renderRestoreConfirm = () => `<div class="${CLASS_PREFIX}note ${CLA
 export const swatchWithKey = (root, key) => /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('button[data-role="swatch"]')]).find((swatch) => swatch.dataset.key === key)
 
 /** @param {{ groups: Group[], pages: LaidPage[], page: number, brush: string | null, paletteNote?: string, pulldownsHtml?: string, profilesHtml?: string, unreadableSlots?: string[], confirmHtml?: string }} view */
-export function renderEditor ({ groups, pages, page, brush, paletteNote = '', pulldownsHtml = '', profilesHtml = '', unreadableSlots = [], confirmHtml = '' }) {
+export function renderEditor ({ groups, pages, page, brush, paletteNote = '', pulldownsHtml = '', profilesHtml = '', unreadableSlots: unreadable = [], confirmHtml = '' }) {
   const colors = layoutColors(pages)
   const shown = pages[page] || pages[0]
   const clear = `<button type="button" class="${CLASS_PREFIX}button" data-act="clear">Clear all</button>`
@@ -152,7 +152,7 @@ export function renderEditor ({ groups, pages, page, brush, paletteNote = '', pu
   const paint = colors.length === 0
     ? noColors + renderPad(groups, colors)
     : renderPaint(groups, pages, shown, brush, colors)
-  const kept = unreadableSlots.length ? `<div class="${CLASS_PREFIX}note" data-role="unreadable">Profiles saved earlier could not be read; they are kept under ${unreadableSlots.join(' and ')}.</div>` : ''
+  const kept = unreadable.length ? `<div class="${CLASS_PREFIX}note" data-role="unreadable">Profiles saved earlier could not be read; they are kept under ${unreadable.join(' and ')}.</div>` : ''
   return `${kept}${confirmHtml}${pulldownsHtml}` +
     `<div class="${CLASS_PREFIX}columns ${CLASS_PREFIX}divider"><div class="${CLASS_PREFIX}column">${profilesHtml}</div>` +
     `<div class="${CLASS_PREFIX}column">${heading('Colors', clear)}${paint}</div></div>`

@@ -28,7 +28,7 @@ import { noteSession, readNotes, textNote } from './notes-store.js'
 import { copyOldKeys, hasSavedData } from './old-keys.js'
 import { LOOKS, PRESET_LABELS, READERS, copiedSettings, dialogDefaults, dialogPalette, lookRow, noteColorSet, penColorSet, presetOptions, readLooks, readNoteColorSet, saveLook, startColorSet } from './saved-looks.js'
 
-export function run (version) {
+export function runScript (version) {
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version, features: FEATURES })
   const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features
   // The saved data is read and written only here: with no getData, setData or removeData nothing is read, so the defaults show, and nothing is kept.
@@ -957,10 +957,10 @@ export function run (version) {
     const layer = notesLayer()
     const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)]
     for (const element of shown.slice(outlines.length)) element.remove()
-    outlines.forEach(({ box, color }, i) => {
+    outlines.forEach(({ box, color: outline }, i) => {
       const element = /** @type {HTMLElement} */ (shown[i] ?? layer.appendChild(Object.assign(document.createElement('div'), { className: SELECTION_CLASS })))
-      element.classList.toggle(OPEN_OUTLINE_CLASS, Boolean(color))
-      element.style.outlineColor = color ?? ''
+      element.classList.toggle(OPEN_OUTLINE_CLASS, Boolean(outline))
+      element.style.outlineColor = outline ?? ''
       placeOver(element, box, offset)
     })
   }
@@ -1379,21 +1379,21 @@ export function run (version) {
   function keepNotes (keep) {
     const kept = []
     const stillSelected = []
-    const marks = puzzleNotes.map((note, i) => keep(note, i))
+    const keptFlags = puzzleNotes.map((note, i) => keep(note, i))
     puzzleNotes.forEach((note, i) => {
-      if (!marks[i]) return
+      if (!keptFlags[i]) return
       if (selected.includes(i)) stillSelected.push(kept.length)
       kept.push(note)
     })
     const removed = kept.length !== puzzleNotes.length
     puzzleNotes = kept
     selected = stillSelected
-    if (removed) keepMarked(marks)
+    if (removed) keepMarked(keptFlags)
     return removed
   }
 
-  function keepMarked (marks) {
-    const next = followKept({ textBoxIndex: textBox ? textBox.index : null, resizing }, marks)
+  function keepMarked (flags) {
+    const next = followKept({ textBoxIndex: textBox ? textBox.index : null, resizing }, flags)
     if (textBox) textBox.index = next.textBoxIndex
     resizing = next.resizing
   }
@@ -2303,7 +2303,7 @@ export function run (version) {
   // SudokuPad calls these. A throw from one turns the Text Anywhere tool off, and the event goes on to SudokuPad's own tools.
   const tool = Object.fromEntries(Object.entries(toolHandlers).map(([name, handler]) => [name, typeof handler === 'function' ? (...args) => textTool.run(() => handler(...args), () => false) : handler]))
 
-  const start = (app) => {
+  const startOnApp = (app) => {
     if (!storage.off) copyOldKeys(savedData)
     freshInstall = !hasSavedData(savedData)
     color = readColor(savedData.getData(COLOR_KEY))
@@ -2374,5 +2374,5 @@ export function run (version) {
   // The features' skips undo what the tool button and the panel put on the page.
   skipHooks.grayToolButton = grayToolButton
   skipHooks.hidePanel = hidePanel
-  guard.start(start)
+  guard.start(startOnApp)
 }

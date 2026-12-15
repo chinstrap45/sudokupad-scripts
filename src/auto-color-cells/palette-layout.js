@@ -21,14 +21,14 @@ const PAGE_BUTTONS = 10
 /**
  * @param {any[][]} pages
  * @param {number} currentPage
- * @param {(key: string) => string} paletteKeyColor
+ * @param {(key: string) => string} colorOf
  */
-export function layoutPages (pages, currentPage, paletteKeyColor) {
+export function layoutPages (pages, currentPage, colorOf) {
   return pages.map((keys, page) => {
     const slots = Array.from({ length: PAGE_BUTTONS }, (_, index) => {
       if (keys[index] === undefined) return null
       const key = String(keys[index])
-      const value = String(paletteKeyColor(key)).trim()
+      const value = String(colorOf(key)).trim()
       return isVisibleColor(value) ? { key, value } : null
     })
     return { page, current: page === currentPage, slots }
@@ -36,10 +36,10 @@ export function layoutPages (pages, currentPage, paletteKeyColor) {
 }
 
 // The dialog shows the note, as Text Anywhere's and Pen Tool Extras' dialogs do.
-/** @param {(key: string) => string} paletteKeyColor */
-export function readPalette (paletteKeyColor) {
+/** @param {(key: string) => string} colorOf */
+export function readPalette (colorOf) {
   const { pages, note } = readPalettePages(SCRIPT_ID)
-  return { pages: layoutPages(pages, colorTool()?.currentPage, paletteKeyColor), note }
+  return { pages: layoutPages(pages, colorTool()?.currentPage, colorOf), note }
 }
 
 /** @param {LaidPage[]} pages */

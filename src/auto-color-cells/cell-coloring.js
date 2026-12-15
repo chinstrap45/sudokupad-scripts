@@ -242,11 +242,11 @@ export function installCellColoring (app) {
         }
         // A copy of each cell's colors: SudokuPad's array is the one the Undo changes.
         const before = action.type === 'undo' && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null
-        const result = stock(action)
+        const undone = stock(action)
         if (loadsBeforeRestart) modeHistory.restoreBeforeRestart()
         else followUndo(app, action.type)
         if (before) followStrippedGivens(app, before)
-        return result
+        return undone
       }
       // A new action empties SudokuPad's redo stack, and the mode steps that could have been redone go with it.
       const hadRedo = app.puzzle.redoStack.length > 0

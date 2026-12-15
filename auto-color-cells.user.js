@@ -245,15 +245,15 @@ var __exports = (() => {
   var ERROR_LOG_LIMIT = 50;
   var isRefusedWrite = (error) => Boolean(error) && error.name === "QuotaExceededError";
   var REPORT_STACK_LIMIT = 1200;
-  function readErrorLog(storage2) {
-    const saved = storage2.getItem(ERROR_LOG_KEY);
+  function readErrorLog(store) {
+    const saved = store.getItem(ERROR_LOG_KEY);
     if (saved === null) return [];
     const log = JSON.parse(saved);
     if (!Array.isArray(log)) throw new Error("the saved error log is not a list");
     return log;
   }
-  function clearErrorLog(storage2) {
-    storage2.removeItem(ERROR_LOG_KEY);
+  function clearErrorLog(store) {
+    store.removeItem(ERROR_LOG_KEY);
   }
   var withStack = (headline, stack) => typeof stack !== "string" || stack === "" ? headline : stack.startsWith(headline) ? stack : `${headline}
 ${stack}`;
@@ -458,7 +458,7 @@ ${stack}`;
             let reached = false;
             let result;
             let failure = null;
-            const sudokupad2 = (fn, sends = true) => {
+            const callSudokupad = (fn, sends = true) => {
               if (sends) reached = true;
               try {
                 return fn();
@@ -467,11 +467,11 @@ ${stack}`;
                 throw error;
               }
             };
-            const stock = (...stockArgs) => sudokupad2(() => {
+            const stock = (...stockArgs) => callSudokupad(() => {
               result = original.apply(this, stockArgs);
               return result;
             });
-            stock.sudokupad = sudokupad2;
+            stock.sudokupad = callSudokupad;
             try {
               return body.call(this, stock, ...args);
             } catch (error) {
@@ -507,7 +507,7 @@ ${stack}`;
         return Promise.resolve();
       }
     };
-    function start2(begin, { roots = () => ({}) } = {}) {
+    function start(begin, { roots = () => ({}) } = {}) {
       const run = catchStartup((app) => {
         currentRoots = () => ({ Framework, app, ...roots() });
         probe({ roots: currentRoots() });
@@ -561,7 +561,7 @@ ${stack}`;
     };
     return { features: guarded, get off() {
       return reasons.map((reason) => reason.label);
-    }, offNote, onOff, probe, start: start2, catchStartup, storeFor, dialogsFor };
+    }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
   // </lib:sudokupad>
 
@@ -857,8 +857,8 @@ ${stack}`;
     }
     const own = new Set(Object.keys(readers).map(keyStart));
     const starts = Object.keys(data).map(keyStart);
-    if (starts.some((start2) => own.has(start2))) return { values, skipped };
-    const other = starts.find((start2) => Object.hasOwn(COPY_OWNERS, start2));
+    if (starts.some((start) => own.has(start))) return { values, skipped };
+    const other = starts.find((start) => Object.hasOwn(COPY_OWNERS, start));
     return other ? { values, skipped, from: COPY_OWNERS[other] } : { values, skipped };
   }
   function pasteReport(applied, skipped, from) {
@@ -1020,11 +1020,11 @@ ${stack}`;
         /** @type {NodeListOf<HTMLButtonElement>} */
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start2] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
+      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
       const focused = doc.activeElement;
       if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      start2.focus();
+      start.focus();
     };
     doc.addEventListener("keydown", onKey);
   }
@@ -1745,8 +1745,8 @@ ${stack}`;
   var DEFAULT_MODE = { on: false };
   var MODE_FROM_WORD = { cell: { on: true }, both: { on: true }, digit: { on: false }, off: { on: false } };
   var MODE_NAMES = { on: "On", off: "Off" };
-  var modeWord = (mode2) => mode2.on ? "on" : "off";
-  var pressedMode = (mode2) => ({ on: !mode2.on });
+  var modeWord = (current) => current.on ? "on" : "off";
+  var pressedMode = (current) => ({ on: !current.on });
   var isOldTicks = (data) => [data.on, data.cell, data.digit].every((b) => typeof b === "boolean") && (data.cell || data.digit);
   var savedMode = (data) => {
     if (!isPlainObject(data) || typeof data.on !== "boolean") return void 0;
@@ -1756,8 +1756,8 @@ ${stack}`;
   var isOnOffMode = (data) => isPlainObject(data) && typeof data.on === "boolean" && Object.keys(data).length === 1;
   var modeFromAuto = (auto) => typeof auto === "boolean" ? auto ? "cell" : "off" : void 0;
   function startingMode(saved, savedWord, savedAuto, { hasProfilesOrGroups = false } = {}) {
-    const mode2 = savedMode(saved);
-    if (mode2) return mode2;
+    const found = savedMode(saved);
+    if (found) return found;
     const word = (typeof savedWord === "string" && Object.hasOwn(MODE_FROM_WORD, savedWord) ? savedWord : modeFromAuto(savedAuto)) ?? (hasProfilesOrGroups ? "cell" : void 0);
     return { ...word === void 0 ? DEFAULT_MODE : MODE_FROM_WORD[word] };
   }
@@ -2123,11 +2123,11 @@ ${stack}`;
             });
           }
           const before = action.type === "undo" && !loadsBeforeRestart ? allCells(app).map(toPlanCell).map((cell) => ({ ...cell, colours: [...cell.colours] })) : null;
-          const result2 = stock(action);
+          const undone = stock(action);
           if (loadsBeforeRestart) modeHistory.restoreBeforeRestart();
           else followUndo(app, action.type);
           if (before) followStrippedGivens(app, before);
-          return result2;
+          return undone;
         }
         const hadRedo = app.puzzle.redoStack.length > 0;
         const result = coloredEntry(stock, action);
@@ -2150,11 +2150,11 @@ ${stack}`;
   var UNREADABLE_FILL = "#ccc";
   var CELL_COLOR_OPACITY = 0.6;
   var ICON_CELL = 38;
-  function iconRun(mode2, chips, colorOf) {
-    return renderChips(chips, colorOf, { size: ICON_CELL, style: mode2, x: 50 - (chips.length || CHIP_MAX_GROUPS) * ICON_CELL / 2, y: 50 - ICON_CELL / 2 });
+  function iconRun(word, chips, colorOf) {
+    return renderChips(chips, colorOf, { size: ICON_CELL, style: word, x: 50 - (chips.length || CHIP_MAX_GROUPS) * ICON_CELL / 2, y: 50 - ICON_CELL / 2 });
   }
-  var iconHtml = (mode2, chips, colorOf) => '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' + iconRun(mode2, chips, colorOf) + "</svg>" + buttonSwitchHtml(mode2 !== "off") + arrowBoxHtml("Auto Color Cells profiles", "Profiles") + "</div>";
-  var buttonLabel = (mode2) => `${SCRIPT_NAME}: ${MODE_NAMES[mode2]}`;
+  var iconHtml = (word, chips, colorOf) => '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' + iconRun(word, chips, colorOf) + "</svg>" + buttonSwitchHtml(word !== "off") + arrowBoxHtml("Auto Color Cells profiles", "Profiles") + "</div>";
+  var buttonLabel = (word) => `${SCRIPT_NAME}: ${MODE_NAMES[word]}`;
   var ENTERED_DIGIT_BLUE = "rgb(29, 106, 229)";
   var DIM_LINE = "#aaa";
   var CHIP_LOOKS = {
@@ -2170,9 +2170,9 @@ ${stack}`;
     const shown = overWhite(under, opacity);
     const ratio = (text) => contrastRatio(shown, text);
     const toward = (target) => {
-      let moved2 = rgb;
-      while (ratio(moved2) < CHIP_INK_CONTRAST && moved2.some((c) => c !== target)) moved2 = moved2.map((c) => Math.round(c + (target - c) * 0.05));
-      return moved2;
+      let shifted = rgb;
+      while (ratio(shifted) < CHIP_INK_CONTRAST && shifted.some((c) => c !== target)) shifted = shifted.map((c) => Math.round(c + (target - c) * 0.05));
+      return shifted;
     };
     if (ratio(rgb) >= CHIP_INK_CONTRAST) return ink;
     const darker = toward(0);
@@ -2216,8 +2216,8 @@ ${stack}`;
   var fillWithOpacity = (color, opacity) => opacity < 1 ? `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)` : color;
   function renderColorBlock({ prefix, label, options, swatches, picked, beside = "", fillOpacity = 1 }) {
     const palette = picked !== void 0;
-    const option = ({ value, label: label2, selected, disabled }) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(label2)}</option>`;
-    const named = (swatch2) => `aria-label="${escapeHtml(swatch2.label)}" title="${escapeHtml(swatch2.label)}"`;
+    const option = ({ value, label: text, selected, disabled }) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(text)}</option>`;
+    const named = (item) => `aria-label="${escapeHtml(item.label)}" title="${escapeHtml(item.label)}"`;
     const swatch = (s) => {
       const head = `class="${prefix}swatch" data-role="swatch"`;
       if (!s) return `<span ${head} data-empty="slot"></span>`;
@@ -2255,20 +2255,20 @@ ${stack}`;
   }
   var PAGE_COLUMNS = PICKER_COLUMNS;
   var PAGE_BUTTONS = 10;
-  function layoutPages(pages, currentPage, paletteKeyColor2) {
+  function layoutPages(pages, currentPage, colorOf) {
     return pages.map((keys, page) => {
       const slots = Array.from({ length: PAGE_BUTTONS }, (_, index) => {
         if (keys[index] === void 0) return null;
         const key = String(keys[index]);
-        const value = String(paletteKeyColor2(key)).trim();
+        const value = String(colorOf(key)).trim();
         return isVisibleColor(value) ? { key, value } : null;
       });
       return { page, current: page === currentPage, slots };
     });
   }
-  function readPalette(paletteKeyColor2) {
+  function readPalette(colorOf) {
     const { pages, note } = readPalettePages(SCRIPT_ID);
-    return { pages: layoutPages(pages, colorTool()?.currentPage, paletteKeyColor2), note };
+    return { pages: layoutPages(pages, colorTool()?.currentPage, colorOf), note };
   }
   function layoutColors(pages) {
     return pages.flatMap((p) => p.slots).filter(Boolean);
@@ -2453,19 +2453,19 @@ ${stack}`;
     /** @type {HTMLButtonElement[]} */
     [...root.querySelectorAll('button[data-role="swatch"]')].find((swatch) => swatch.dataset.key === key)
   );
-  function renderEditor({ groups, pages, page, brush, paletteNote = "", pulldownsHtml = "", profilesHtml = "", unreadableSlots: unreadableSlots2 = [], confirmHtml = "" }) {
+  function renderEditor({ groups, pages, page, brush, paletteNote = "", pulldownsHtml = "", profilesHtml = "", unreadableSlots: unreadable = [], confirmHtml = "" }) {
     const colors = layoutColors(pages);
     const shown = pages[page] || pages[0];
     const clear = `<button type="button" class="${CLASS_PREFIX}button" data-act="clear">Clear all</button>`;
     const noColors = paletteNoteHtml(paletteNote, "digits cannot be painted", `${CLASS_PREFIX}note`) || `<div class="${CLASS_PREFIX}note">No palette colors found: digits cannot be painted.</div>`;
     const paint = colors.length === 0 ? noColors + renderPad(groups, colors) : renderPaint(groups, pages, shown, brush, colors);
-    const kept = unreadableSlots2.length ? `<div class="${CLASS_PREFIX}note" data-role="unreadable">Profiles saved earlier could not be read; they are kept under ${unreadableSlots2.join(" and ")}.</div>` : "";
+    const kept = unreadable.length ? `<div class="${CLASS_PREFIX}note" data-role="unreadable">Profiles saved earlier could not be read; they are kept under ${unreadable.join(" and ")}.</div>` : "";
     return `${kept}${confirmHtml}${pulldownsHtml}<div class="${CLASS_PREFIX}columns ${CLASS_PREFIX}divider"><div class="${CLASS_PREFIX}column">${profilesHtml}</div><div class="${CLASS_PREFIX}column">${heading("Colors", clear)}${paint}</div></div>`;
   }
 
   // src/auto-color-cells/button.js
   var BOTTOM_ROW_STYLE_ID = "color-by-digit-row";
-  var installButton = (framework, app, mode2, chips, colorOf) => installBottomRowButton(framework, app, { name: "colorbydigit", title: buttonLabel(mode2), content: iconHtml(mode2, chips, colorOf) });
+  var installButton = (framework, app, word, chips, colorOf) => installBottomRowButton(framework, app, { name: "colorbydigit", title: buttonLabel(word), content: iconHtml(word, chips, colorOf) });
   var BUTTON = "#control-colorbydigit";
   var ARROW = `${BUTTON} [data-role="menu"]`;
   var PRESSED_CLASS = `${CLASS_PREFIX}pressed`;
@@ -3007,7 +3007,7 @@ ${stack}`;
     }
   };
   useGuard(createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES }), VERSION);
-  var start = (app) => {
+  var startOnApp = (app) => {
     const openEditor = () => editor.run(() => {
       Framework.closeDialog();
       setTimeout(() => editor.run(() => openDialog(app)), 0);
@@ -3035,7 +3035,7 @@ ${stack}`;
   function boot() {
     if (typeof document === "undefined") return;
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    guard.start(start);
+    guard.start(startOnApp);
   }
   boot();
   return __toCommonJS(auto_color_cells_exports);

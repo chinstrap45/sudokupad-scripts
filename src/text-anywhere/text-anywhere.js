@@ -18,7 +18,7 @@ import { pastedSettings } from '../../lib/settings-dialog.js'
 import { tableKeys, pasteReaders, withPasted, changedRows } from '../../lib/settings-table.js'
 import { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
 import { diffItems, unapplyChange } from '../../lib/undo-marks.js'
-import { run } from './runtime.js'
+import { runScript } from './runtime.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
 const VERSION = '0.46.165'
@@ -31,7 +31,7 @@ export { VERSION, snapAxis, gridLines, SNAP_PX, nudgeStep, NUDGE_PX, NUDGE_SHIFT
 function boot () {
   if (typeof document === 'undefined') return
   if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  run(VERSION)
+  runScript(VERSION)
 }
 
 boot()

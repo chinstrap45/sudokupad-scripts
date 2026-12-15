@@ -112,7 +112,7 @@ export { VERSION, FEATURES }
 export { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, MARK_VALUES, MARKS_LAYER_ID, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, stepType, addedMark, isEdgeActs, penValuesOf, planActs, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES } from './mark-rules.js'
 export { READERS, copiedSettings, readPenColors, startupPenColors, PRESET_LABELS } from './colors.js'
 export { pastedSettings } from '../../lib/settings-dialog.js'
-export { SETTINGS, effectsOf } from './effects.js'
+export { EFFECT_SETTINGS as SETTINGS, effectsOf } from './effects.js'
 export { draftWithBox, slider, flag, flags, settingDefaults, readSettings, changedSettings, saveChangedSettings, OUTLINE_WIDTH, ARROW_SPACING, DASH, normalizeMarkSettings, THICKNESS, OPACITY } from './settings.js'
 export { saveRow } from '../../lib/settings-table.js'
 export { presetColorSet } from '../../lib/color-set.js'
@@ -130,8 +130,8 @@ export { whenReady } from './pen-tool.js'
 export { SUDOKUPAD_PEN_COLORS } from '../../lib/pen-presets.js'
 export { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
 
-const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-bindRuntime({ guard, version: VERSION, applyStyle, saveSettings, syncPenPanel, openSettings })
+const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
+bindRuntime({ guard: scriptGuard, version: VERSION, applyStyle, saveSettings, syncPenPanel, openSettings })
 
 function runPage () {
   // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
@@ -185,6 +185,6 @@ function runPage () {
     }
     if (derived) saveColors(derived)
   }
-  guard.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== 'undefined' ? ToolPen : undefined }) })
+  scriptGuard.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== 'undefined' ? ToolPen : undefined }) })
 }
 if (typeof document !== 'undefined') runPage()

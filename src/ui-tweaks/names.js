@@ -1,4 +1,4 @@
-// guardId in script-registry.js reads this line as written.
+// A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 export const SCRIPT_ID = 'ui-tweaks'
 export const SCRIPT_NAME = 'UI Tweaks'
 export const CLASS_PREFIX = 'ui-tweaks-'

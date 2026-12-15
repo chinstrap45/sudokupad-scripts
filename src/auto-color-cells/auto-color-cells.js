@@ -96,7 +96,7 @@ useGuard(createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, f
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
 export { VERSION, restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, parseColor, copiedSettings, pastedSettings, installButton, lackingInternals, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, palettePages, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
 
-const start = (app) => {
+const startOnApp = (app) => {
   const openEditor = () => editor.run(() => {
     Framework.closeDialog()
     setTimeout(() => editor.run(() => openDialog(app)), 0)
@@ -131,6 +131,6 @@ function boot () {
   // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
   // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
   if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  guard.start(start)
+  guard.start(startOnApp)
 }
 boot()

@@ -60,10 +60,10 @@ export const idsOfKinds = (links, ...kinds) => links.filter((link) => kinds.incl
  */
 export function pickPuzzle (candidates, offered, current, random = Math.random) {
   if (candidates.length === 0) return null
-  let pool = candidates.filter((id) => !offered.includes(id))
+  let pool = candidates.filter((puzzle) => !offered.includes(puzzle))
   let kept = offered
   if (pool.length === 0) {
-    pool = candidates.filter((id) => id !== current)
+    pool = candidates.filter((puzzle) => puzzle !== current)
     if (pool.length === 0) pool = candidates
     kept = []
   }

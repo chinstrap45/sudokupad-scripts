@@ -9,12 +9,12 @@ import { upgradeSaved, EARLIER_LOOK, LOOK_KEY, OPTION_NAMES, sidesOn, migrateSid
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
 const VERSION = '0.8.55'
-// guardId in script-registry.js reads this line as written.
+// A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'adjustable-grid-labels'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
-const skips = {}
+const pageSkips = {}
 
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {
@@ -27,7 +27,7 @@ const FEATURES = {
       'app.puzzle.getMinMaxRC': 'function',
       'app.puzzle.on': 'function'
     },
-    onSkip: () => { skips.removeLabels?.(); skips.stopSelection?.() }
+    onSkip: () => { pageSkips.removeLabels?.(); pageSkips.stopSelection?.() }
   },
   settings: {
     label: 'settings',
@@ -51,7 +51,7 @@ const FEATURES = {
       'Framework.app.svgRenderer.constructor.CellSize': 'number',
       'app.puzzle.on': 'function'
     },
-    onSkip: () => skips.endPick?.()
+    onSkip: () => pageSkips.endPick?.()
   },
   // The bottom-row button and its menu: a failure in either costs the button only, and the labels go on.
   button: {
@@ -63,7 +63,7 @@ const FEATURES = {
       'app.refreshControls': 'function'
     },
     onSkip: () => {
-      skips.closeButtonMenu?.()
+      pageSkips.closeButtonMenu?.()
       document.querySelector(BUTTON)?.remove()
     }
   },
@@ -79,11 +79,11 @@ const FEATURES = {
       'app.on': 'function',
       'app.off': 'function'
     },
-    onSkip: () => skips.stopSelection?.()
+    onSkip: () => pageSkips.stopSelection?.()
   }
 }
 
-const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
+const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 const SETTING_KEYS = tableKeys(SETTING_ROWS)
 
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
@@ -93,6 +93,6 @@ export { highlightFill, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, fi
 // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
 function boot () {
   if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  runPage(guard, skips, VERSION)
+  runPage(scriptGuard, pageSkips, VERSION)
 }
 if (typeof document !== 'undefined') boot()

@@ -129,15 +129,15 @@ var __exports = (() => {
   var ERROR_LOG_LIMIT = 50;
   var isRefusedWrite = (error) => Boolean(error) && error.name === "QuotaExceededError";
   var REPORT_STACK_LIMIT = 1200;
-  function readErrorLog(storage) {
-    const saved = storage.getItem(ERROR_LOG_KEY);
+  function readErrorLog(store) {
+    const saved = store.getItem(ERROR_LOG_KEY);
     if (saved === null) return [];
     const log = JSON.parse(saved);
     if (!Array.isArray(log)) throw new Error("the saved error log is not a list");
     return log;
   }
-  function clearErrorLog(storage) {
-    storage.removeItem(ERROR_LOG_KEY);
+  function clearErrorLog(store) {
+    store.removeItem(ERROR_LOG_KEY);
   }
   var withStack = (headline, stack) => typeof stack !== "string" || stack === "" ? headline : stack.startsWith(headline) ? stack : `${headline}
 ${stack}`;
@@ -342,7 +342,7 @@ ${stack}`;
             let reached = false;
             let result;
             let failure = null;
-            const sudokupad2 = (fn, sends = true) => {
+            const callSudokupad = (fn, sends = true) => {
               if (sends) reached = true;
               try {
                 return fn();
@@ -351,11 +351,11 @@ ${stack}`;
                 throw error;
               }
             };
-            const stock = (...stockArgs) => sudokupad2(() => {
+            const stock = (...stockArgs) => callSudokupad(() => {
               result = original.apply(this, stockArgs);
               return result;
             });
-            stock.sudokupad = sudokupad2;
+            stock.sudokupad = callSudokupad;
             try {
               return body.call(this, stock, ...args);
             } catch (error) {
@@ -1675,8 +1675,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
   var COLOR_PAGE_ROWS = `<div class="${CLASS_PREFIX}heading">Color pages</div><div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Takes effect at once. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
 
   // src/ui-tweaks/page.js
-  function runPage(guard2, skips2, VERSION2) {
-    const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard2.features;
+  function runPage(guard, skips, scriptVersion) {
+    const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features;
     let options = DEFAULT_OPTIONS;
     let swapped = null;
     function applyLetterKeys(chosen) {
@@ -1757,12 +1757,12 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
       writeBoardStyle();
       applyLetterKeys(next);
     }
-    skips2.digitHalo = () => {
+    skips.digitHalo = () => {
       watchHaloCopies(false, digitHalo);
       writeBoardStyle();
     };
-    const dialogs = guard2.dialogsFor(settingsEntry);
-    const savedOptionsStore = guard2.storeFor(saved);
+    const dialogs = guard.dialogsFor(settingsEntry);
+    const savedOptionsStore = guard.storeFor(saved);
     const snapshotSave = () => snapshotStore(savedOptionsStore, tableKeys(OPTION_ROWS), () => {
       const was = options;
       return () => applyOptions(was);
@@ -1772,8 +1772,8 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
-        version: VERSION2,
-        off: guard2.off,
+        version: scriptVersion,
+        off: guard.off,
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
@@ -1871,7 +1871,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
       const buttons = toolButtonsOnScreen();
       if (buttons.length === 0) return;
       if (typeof Framework.app.tool !== "string") throw new Error("SudokuPad's app has no current tool name");
-      const current = buttons.findIndex((button2) => button2.id === `control-${Framework.app.tool}`);
+      const current = buttons.findIndex((candidate) => candidate.id === `control-${Framework.app.tool}`);
       const button = buttons[steppedIndex(current, buttons.length, steps)];
       const { left, top, width, height } = button.getBoundingClientRect();
       button.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window, clientX: left + width / 2, clientY: top + height / 2 }));
@@ -1923,14 +1923,14 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
       listenForHeldTab();
       listenForBlur();
       addSettingsEntry(dialogs, settingsEntry, { name: "uitweaks", content: SCRIPT_NAME, open: openDialog });
-      offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, store: guard2.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog });
+      offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog });
     };
-    guard2.start(start, { roots: () => ({ ToolLetter: typeof ToolLetter === "undefined" ? void 0 : ToolLetter }) });
+    guard.start(start, { roots: () => ({ ToolLetter: typeof ToolLetter === "undefined" ? void 0 : ToolLetter }) });
   }
 
   // src/ui-tweaks/ui-tweaks.js
   var VERSION = "0.1.121";
-  var skips = {};
+  var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
     letterKeys: { label: "letter key handling", needs: { "Framework.getApp": "function", "ToolLetter.tool.keyHandlers": "array", "ToolLetter.tool.setLetterMode": "function", "Framework.app.tools": "object" } },
@@ -1949,7 +1949,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     digitHalo: {
       label: "digit halo",
       needs: {},
-      onSkip: () => skips.digitHalo?.()
+      onSkip: () => pageSkips.digitHalo?.()
     },
     settings: {
       label: "settings",
@@ -1963,10 +1963,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
       }
     }
   };
-  var guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
+  var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   function boot() {
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    runPage(guard, skips, VERSION);
+    runPage(scriptGuard, pageSkips, VERSION);
   }
   if (typeof document !== "undefined") boot();
   return __toCommonJS(ui_tweaks_exports);

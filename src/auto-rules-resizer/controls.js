@@ -49,7 +49,7 @@ const STYLE = `
   .puzzle-rules.${TEXT_CLASS} { line-height: 1.3; text-wrap: pretty; }
 `
 
-const getStyle = (el) => window.getComputedStyle(el)
+const computedStyle = (el) => window.getComputedStyle(el)
 const rulesPane = () => /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
 const controlsColumn = () => document.getElementById('controls')
 
@@ -123,4 +123,4 @@ function installCorner (corner, { onMove, onPress, onEnd, onReset }) {
   document.body.appendChild(el)
 }
 
-export { CORNER_PX, TARGET_PX, FONT_BAR_GAP_PX, TEXT_CLASS, STYLE, getStyle, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit }
+export { CORNER_PX, TARGET_PX, FONT_BAR_GAP_PX, TEXT_CLASS, STYLE, computedStyle, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit }

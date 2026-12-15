@@ -6,7 +6,7 @@ import { tableKeys, withPasted } from '../../lib/settings-table.js'
 import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, active, adoptColors, copiedSettings, dialogPalette, readPenColors, saveColors } from './colors.js'
 import { DIALOG_ID, renderEditor } from './dialog-view.js'
 import { effectsOf } from './effects.js'
-import { CLASS_PREFIX, SCRIPT_NAME, dialogs, guard, saveSettings, savedData, scriptVersion, steps } from './runtime.js'
+import { CLASS_PREFIX, SCRIPT_NAME, dialogs, guard, saveDraft, savedData, scriptVersion, steps } from './runtime.js'
 import { SETTINGS, SETTING_NAMES, SETTING_ROWS, changedSettings, draftWithBox, inForce, settingDefaults } from './settings.js'
 
 const snapshotSave = () => snapshotStore(savedData, [COLORS_KEY, ...tableKeys(SETTING_ROWS)], () => {
@@ -63,7 +63,7 @@ export function openDialog () {
     feature: steps.settings,
     save: () => {
       if (colorsChosen) saveColors(set)
-      saveSettings(draft)
+      saveDraft(draft)
     },
     copyPaste: {
       // A copy with the saved settings off says so in the dialog's status line, rather than copy the defaults as if they were saved.
@@ -72,7 +72,7 @@ export function openDialog () {
       apply: (values) => {
         const pasted = SETTING_NAMES.filter((name) => SETTINGS[name].key in values)
         const next = { ...inForce, ...Object.fromEntries(pasted.map((name) => [name, values[SETTINGS[name].key]])) }
-        saveSettings(next)
+        saveDraft(next)
         // The draft takes the paste only once every write is done, so a paste the snapshot put back leaves the draft as the dialog shows it.
         const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null
         if (pastedSet) saveColors(pastedSet)

@@ -17,23 +17,23 @@ function takeNext (waiting) {
 }
 
 /**
- * @param {Queue} queue
+ * @param {Queue} line
  * @param {boolean} paused
  */
-function setPaused (queue, paused) {
-  queue.paused = paused
-  if (queue.onPause) queue.onPause()
+function setPaused (line, paused) {
+  line.paused = paused
+  if (line.onPause) line.onPause()
 }
 
 /**
- * @param {Queue} queue
- * @param {(ms: number) => Promise<unknown>} sleep
+ * @param {Queue} line
+ * @param {(ms: number) => Promise<unknown>} pause
  */
-export async function runQueue (queue, sleep) {
-  queue.running = true
-  await sleep(REQUEST_GAP_MS) // cache reads of a page's links finish within this, so the nearest links are queued before the first request
-  while (queue.waiting.length > 0) {
-    const { job, resolve, reject } = takeNext(queue.waiting)
+export async function runQueue (line, pause) {
+  line.running = true
+  await pause(REQUEST_GAP_MS) // cache reads of a page's links finish within this, so the nearest links are queued before the first request
+  while (line.waiting.length > 0) {
+    const { job, resolve, reject } = takeNext(line.waiting)
     let busy = false
     try {
       const response = await job()
@@ -43,16 +43,16 @@ export async function runQueue (queue, sleep) {
     } catch (error) {
       reject(error)
     }
-    queue.busyInARow = busy ? queue.busyInARow + 1 : 0
-    if (queue.busyInARow >= MAX_BUSY_IN_A_ROW) {
-      queue.stopped = true
-      const dropped = queue.waiting.filter((entry) => !entry.clicked)
-      queue.waiting = queue.waiting.filter((entry) => entry.clicked)
+    line.busyInARow = busy ? line.busyInARow + 1 : 0
+    if (line.busyInARow >= MAX_BUSY_IN_A_ROW) {
+      line.stopped = true
+      const dropped = line.waiting.filter((entry) => !entry.clicked)
+      line.waiting = line.waiting.filter((entry) => entry.clicked)
       for (const entry of dropped) entry.reject(new BusyError('server busy, stopped'))
     }
-    if (busy) setPaused(queue, true)
-    await sleep(busy ? BUSY_PAUSE_MS : REQUEST_GAP_MS)
-    if (busy) setPaused(queue, false)
+    if (busy) setPaused(line, true)
+    await pause(busy ? BUSY_PAUSE_MS : REQUEST_GAP_MS)
+    if (busy) setPaused(line, false)
   }
-  queue.running = false
+  line.running = false
 }

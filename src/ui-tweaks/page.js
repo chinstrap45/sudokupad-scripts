@@ -18,9 +18,9 @@ import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, optionRow, BOARD_TEXT_ROWS, COL
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
  * @param {Record<string, () => void>} skips
- * @param {string} VERSION the script's version
+ * @param {string} scriptVersion the script's version
  */
-export function runPage (guard, skips, VERSION) {
+export function runPage (guard, skips, scriptVersion) {
   const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   let options = DEFAULT_OPTIONS
@@ -142,7 +142,7 @@ export function runPage (guard, skips, VERSION) {
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
-      version: VERSION,
+      version: scriptVersion,
       off: guard.off,
       bodyId: DIALOG_ID,
       styleId: DIALOG_STYLE_ID,
@@ -243,7 +243,7 @@ export function runPage (guard, skips, VERSION) {
     if (buttons.length === 0) return
     // A SudokuPad without a current tool name would read as "on no button" and stick on the first or last one, so the feature turns off instead.
     if (typeof Framework.app.tool !== 'string') throw new Error('SudokuPad\'s app has no current tool name')
-    const current = buttons.findIndex((button) => button.id === `control-${Framework.app.tool}`)
+    const current = buttons.findIndex((candidate) => candidate.id === `control-${Framework.app.tool}`)
     const button = buttons[steppedIndex(current, buttons.length, steps)]
     const { left, top, width, height } = button.getBoundingClientRect()
     // SudokuPad acts on a button's press, not its click, and ignores a press at (0, 0) as a keyboard's simulated click.

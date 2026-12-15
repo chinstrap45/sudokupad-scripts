@@ -2,10 +2,10 @@
 import { sliderKeyHold } from '../../lib/slider-keys.js'
 import { installSliderGuards } from '../../lib/slider-row.js'
 import { redrawArrowLines } from './line-tools.js'
-import { LINE_MODE_BUTTON, LINE_MODE_KEY, LINE_MODE_PULLDOWN, OPACITY_SLIDER, PEN_PANEL, SETTINGS_BUTTON, SLIDERS, THICKNESS_SLIDER, TRAY_CLASS, controlButtons, nextLineMode, normalizeLineMode, renderLineModeButton, renderPanelSliders, renderSettingsButton } from './panel-view.js'
+import { LINE_MODE_BUTTON, LINE_MODE_KEY, LINE_MODE_PULLDOWN, OPACITY_SLIDER, PEN_PANEL, SETTINGS_BUTTON, SLIDERS, THICKNESS_SLIDER, TRAY_CLASS, controlButtonsSelector, nextLineMode, normalizeLineMode, renderLineModeButton, renderPanelSliders, renderSettingsButton } from './panel-view.js'
 import { removePageButtons, syncPageButton } from './pen-pages.js'
 import { heldThicknessStep, thicknessKeyDirection, thicknessKeyStep } from './pen-values.js'
-import { openSettings, saveSettings, savedData, steps } from './runtime.js'
+import { openSettingsDialog, saveDraft, savedData, steps } from './runtime.js'
 import { inForce } from './settings.js'
 
 export function adoptArrowSpacing () {
@@ -58,7 +58,7 @@ export function adoptShow () {
 // A panel slider changes no cell, so nothing goes on the undo stack or in the replay.
 function saveSlider (input) {
   const name = input.id === THICKNESS_SLIDER ? 'thickness' : 'opacity'
-  saveSettings({ ...inForce, [name]: Number(input.value) })
+  saveDraft({ ...inForce, [name]: Number(input.value) })
 }
 
 // The panel may be up for a moment without a line mode pulldown, since SudokuPad builds it in steps.
@@ -125,13 +125,13 @@ export function installPenPanel () {
     // The key of a + may still be held with Shift, which has switched the tool to Corner.
     if (!thicknessKeysLive(true)) return thicknessHold.stop()
     const next = heldThicknessStep(hold.direction, Date.now() - hold.start, inForce.thickness)
-    if (next !== inForce.thickness) saveSettings({ ...inForce, thickness: next })
+    if (next !== inForce.thickness) saveDraft({ ...inForce, thickness: next })
   }))
   window.addEventListener('keydown', (event) => steps.penPanel.run(() => {
     if (!thicknessKeysLive(event.shiftKey)) return
     const next = thicknessKeyStep(event, inForce.thickness)
     if (next === null) return
-    saveSettings({ ...inForce, thickness: next })
+    saveDraft({ ...inForce, thickness: next })
     thicknessHold.press(event.code, thicknessKeyDirection(event))
   }))
   window.addEventListener('keyup', (event) => steps.penPanel.run(() => thicknessHold.release(event.code)))
@@ -140,10 +140,10 @@ export function installPenPanel () {
   // browser may still send after that tap must not act a second time.
   let tappedAt = -Infinity
   /** @type {[string, () => unknown][]} */
-  const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(nextLineMode(currentLineMode())))], [SETTINGS_BUTTON, openSettings]]
+  const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(nextLineMode(currentLineMode())))], [SETTINGS_BUTTON, openSettingsDialog]]
   // SudokuPad stops `mousedown` on the buttons it knew at startup, so a press on them never reaches its board; the panel's own buttons come later and need the same stop.
   document.addEventListener('mousedown', (event) => {
-    if (/** @type {Element} */ (event.target).closest(controlButtons)) event.stopPropagation()
+    if (/** @type {Element} */ (event.target).closest(controlButtonsSelector)) event.stopPropagation()
   })
   window.addEventListener('touchstart', (event) => {
     const action = actions.find(([name]) => /** @type {Element} */ (event.target).closest(`.${name}`))

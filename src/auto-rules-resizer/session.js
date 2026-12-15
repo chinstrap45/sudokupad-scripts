@@ -11,7 +11,7 @@ import { createLimitsDialog } from './limits-dialog.js'
 import { noSizing, openSizing, adoptSizings, saveSizing, stepSizing } from './sizing.js'
 import { makeTrailing } from './pointer-drag.js'
 import { readingPlace, keepReadingPlace, paneScale, readableWidth } from './reading-place.js'
-import { TARGET_PX, FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, getStyle, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit } from './controls.js'
+import { TARGET_PX, FONT_BAR_GAP_PX, CORNER_PX, TEXT_CLASS, STYLE, computedStyle, rulesPane, controlsColumn, installFontBar, grayFontButtons, installCorner, placeControls, showControls, takeOffFit } from './controls.js'
 
 const RESIZE_MS = 100
 
@@ -87,13 +87,13 @@ export function runRules ({ guard, features, script }) {
       }
       const board = document.getElementById('board')
       const now = currentSizing()
-      const place = given === undefined ? readingPlace(rules) : given // before the text class and the fit change the layout
+      const kept = given === undefined ? readingPlace(rules) : given // before the text class and the fit change the layout
       rules.classList.add(TEXT_CLASS)
       const applied = fitRulesPane({
         rules,
-        container: rulesContainer(rules, getStyle),
+        container: rulesContainer(rules, computedStyle),
         controls,
-        getStyle,
+        getStyle: computedStyle,
         viewport: { width: window.innerWidth, height: window.innerHeight },
         pageTop: game.getBoundingClientRect().top,
         useSpare: !rulesRefit.off,
@@ -109,7 +109,7 @@ export function runRules ({ guard, features, script }) {
         fitted = now.applied = applied
         grayFontButtons(applied.fontEnds)
       }
-      keepReadingPlace(rules, place)
+      keepReadingPlace(rules, kept)
       rulesRefit.run(() => watchText(rules))
       showControls(Boolean(applied))
       if (applied) placeControls(rules)
@@ -159,12 +159,12 @@ export function runRules ({ guard, features, script }) {
     rulesRefit.run(() => rulesRefit.wrap(app, 'resize', (stock, ...args) => {
       const rules = rulesPane()
       const controls = controlsColumn()
-      const place = rules ? readingPlace(rules) : null
+      const kept = rules ? readingPlace(rules) : null
       if (rules && controls) takeOffFit(rules, controls)
       try {
         return stock(...args)
       } finally {
-        fitPage(place)
+        fitPage(kept)
       }
     }))
     const refitSoon = makeTrailing(fitPage, RESIZE_MS)

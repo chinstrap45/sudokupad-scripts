@@ -56,11 +56,11 @@ export const SETTLE_SLACK_MS = 20
  * @param {number} now
  */
 export function pointerSpeed (samples, now) {
-  const recent = samples.filter(([, , time]) => time >= now - SPEED_WINDOW_MS)
+  const recent = samples.filter(([, , sampled]) => sampled >= now - SPEED_WINDOW_MS)
   if (recent.length < 2) return 0
-  const [x, y, time] = recent[0]
+  const [x, y, sampledAt] = recent[0]
   const [lastX, lastY] = recent[recent.length - 1]
-  return Math.hypot(lastX - x, lastY - y) / Math.max(now - time, 1)
+  return Math.hypot(lastX - x, lastY - y) / Math.max(now - sampledAt, 1)
 }
 /**
  * @param {number[][]} samples

@@ -116,8 +116,8 @@ function fitRulesPane ({ rules, container, controls, getStyle, viewport, pageTop
   rules.style.paddingTop = `${padding.Top}px`
   rules.style.paddingBottom = `${padding.Bottom}px`
   rules.style.maxHeight = `${limits.maxHeight === null ? paneMax : Math.min(paneMax, limits.maxHeight)}px`
-  const fitsAt = (width, font) => {
-    setPaneWidth(rules, width, natural)
+  const fitsAt = (paneWidth, font) => {
+    setPaneWidth(rules, paneWidth, natural)
     rules.style.fontSize = `${font}px`
     return fitsRoom(rules, autoRoom)
   }

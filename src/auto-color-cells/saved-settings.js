@@ -16,10 +16,10 @@ export const DEFAULT_MODE = { on: false }
 const MODE_FROM_WORD = { cell: { on: true }, both: { on: true }, digit: { on: false }, off: { on: false } }
 export const MODE_NAMES = { on: 'On', off: 'Off' }
 
-/** @param {Mode} mode */
-export const modeWord = (mode) => (mode.on ? 'on' : 'off')
-/** @param {Mode} mode */
-export const pressedMode = (mode) => ({ on: !mode.on })
+/** @param {Mode} current */
+export const modeWord = (current) => (current.on ? 'on' : 'off')
+/** @param {Mode} current */
+export const pressedMode = (current) => ({ on: !current.on })
 // The ticks saved while the script also colored digits, `{ on, cell, digit }` with a box ticked: on only while it colored cells,
 // so Cell and Both read as on and Digit and Off as off, as MODE_FROM_WORD reads their words.
 const isOldTicks = (data) => [data.on, data.cell, data.digit].every((b) => typeof b === 'boolean') && (data.cell || data.digit)
@@ -41,8 +41,8 @@ const modeFromAuto = (auto) => (typeof auto === 'boolean' ? (auto ? 'cell' : 'of
  * @param {{ hasProfilesOrGroups?: boolean }} [options]
  */
 export function startingMode (saved, savedWord, savedAuto, { hasProfilesOrGroups = false } = {}) {
-  const mode = savedMode(saved)
-  if (mode) return mode
+  const found = savedMode(saved)
+  if (found) return found
   const word = (typeof savedWord === 'string' && Object.hasOwn(MODE_FROM_WORD, savedWord) ? savedWord : modeFromAuto(savedAuto)) ?? (hasProfilesOrGroups ? 'cell' : undefined)
   return { ...(word === undefined ? DEFAULT_MODE : MODE_FROM_WORD[word]) }
 }

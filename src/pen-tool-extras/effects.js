@@ -25,11 +25,11 @@ const EFFECTS = {
   show: adoptShow
 }
 // The settings table's rows, each with its effect.
-export const SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...ROWS[name], effect: EFFECTS[name] ?? ROWS[name].effect }]))
+export const EFFECT_SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...ROWS[name], effect: EFFECTS[name] ?? ROWS[name].effect }]))
 
 /** @param {string[]} names */
 export function effectsOf (names) {
-  return [...new Set(names.map((name) => SETTINGS[name].effect))]
+  return [...new Set(names.map((name) => EFFECT_SETTINGS[name].effect))]
 }
 
 // The panel rules are left out once SudokuPad's line mode pulldown, whose row they take, is not ours to hide.

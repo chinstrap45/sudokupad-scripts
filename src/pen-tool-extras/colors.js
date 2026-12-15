@@ -4,7 +4,7 @@ import { readPalettePages, readyColorTool } from '../../lib/palette.js'
 import { PAGE_PRESETS, PALETTE_PRESET_LABELS, SUDOKUPAD_PRESET, SUDOKUPAD_SET } from '../../lib/pen-presets.js'
 import { pasteReaders } from '../../lib/settings-table.js'
 import { whenReady } from './pen-tool.js'
-import { CLASS_PREFIX, SCRIPT_ID, applyStyle, savedData, steps } from './runtime.js'
+import { CLASS_PREFIX, SCRIPT_ID, restyle, savedData, steps } from './runtime.js'
 import { SETTING_ROWS } from './settings.js'
 
 // The saved pen colors' key, from a script this one replaced, kept so its saved data still reads.
@@ -65,7 +65,7 @@ export const dialogPalette = () => steps.colors.off ? { pages: [], note: '' } : 
 
 export function adoptColors (set) {
   active = set
-  applyStyle()
+  restyle()
   refreshPickers(CLASS_PREFIX, (n) => set.colors[n])
 }
 

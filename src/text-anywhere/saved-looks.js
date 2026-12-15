@@ -15,8 +15,8 @@ export const PRESET_LABELS = {
 
 const NOTE_PRESETS = [PEN_PRESET, ...PAGE_PRESETS, SUDOKUPAD_PRESET]
 
-/** @param {(pen: number) => string} readPenColor */
-export const copiedPenColors = (readPenColor) => Object.fromEntries(COLOR_NUMBERS.map((n) => [n, hexColor(readPenColor(n)) ?? SUDOKUPAD_PEN_COLORS[n]]))
+/** @param {(pen: number) => string} readPen */
+export const copiedPenColors = (readPen) => Object.fromEntries(COLOR_NUMBERS.map((n) => [n, hexColor(readPen(n)) ?? SUDOKUPAD_PEN_COLORS[n]]))
 
 // The dialog names a set's missing pens until the page reloads: a saved set has none.
 /** @param {(pen: number) => string} readPen */

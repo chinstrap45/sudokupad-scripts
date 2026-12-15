@@ -120,15 +120,15 @@ var __exports = (() => {
   var ERROR_LOG_LIMIT = 50;
   var isRefusedWrite = (error) => Boolean(error) && error.name === "QuotaExceededError";
   var REPORT_STACK_LIMIT = 1200;
-  function readErrorLog(storage) {
-    const saved = storage.getItem(ERROR_LOG_KEY);
+  function readErrorLog(store) {
+    const saved = store.getItem(ERROR_LOG_KEY);
     if (saved === null) return [];
     const log = JSON.parse(saved);
     if (!Array.isArray(log)) throw new Error("the saved error log is not a list");
     return log;
   }
-  function clearErrorLog(storage) {
-    storage.removeItem(ERROR_LOG_KEY);
+  function clearErrorLog(store) {
+    store.removeItem(ERROR_LOG_KEY);
   }
   var withStack = (headline, stack) => typeof stack !== "string" || stack === "" ? headline : stack.startsWith(headline) ? stack : `${headline}
 ${stack}`;
@@ -333,7 +333,7 @@ ${stack}`;
             let reached = false;
             let result;
             let failure = null;
-            const sudokupad2 = (fn, sends = true) => {
+            const callSudokupad = (fn, sends = true) => {
               if (sends) reached = true;
               try {
                 return fn();
@@ -342,11 +342,11 @@ ${stack}`;
                 throw error;
               }
             };
-            const stock = (...stockArgs) => sudokupad2(() => {
+            const stock = (...stockArgs) => callSudokupad(() => {
               result = original.apply(this, stockArgs);
               return result;
             });
-            stock.sudokupad = sudokupad2;
+            stock.sudokupad = callSudokupad;
             try {
               return body.call(this, stock, ...args);
             } catch (error) {
@@ -1150,8 +1150,8 @@ ${stack}`;
   function autoFontPx(fits, ownPx) {
     const floor = ownPx * MIN_FONT_RATIO;
     if (fits(ownPx)) {
-      const px2 = largestSize(fits, Math.ceil(ownPx), Math.floor(ownPx * MAX_FONT_RATIO));
-      return px2 > ownPx && fits(px2) ? px2 : ownPx;
+      const larger = largestSize(fits, Math.ceil(ownPx), Math.floor(ownPx * MAX_FONT_RATIO));
+      return larger > ownPx && fits(larger) ? larger : ownPx;
     }
     const px = largestSize(fits, Math.ceil(floor), Math.floor(ownPx));
     return px < ownPx && fits(px) ? px : floor;
@@ -1169,8 +1169,8 @@ ${stack}`;
     };
     if (!fits(limit, ownPx)) {
       const autoPx = autoFontPx((n) => fits(limit, n), ownPx);
-      const font2 = offset(autoPx);
-      return { width: fits(limit, autoPx) ? limit : Math.max(natural, Math.min(limit, readable(font2.fontPx))), ...font2 };
+      const limited = offset(autoPx);
+      return { width: fits(limit, autoPx) ? limit : Math.max(natural, Math.min(limit, readable(limited.fontPx))), ...limited };
     }
     let width = fits(natural, ownPx) ? natural : narrowest(natural, (w) => fits(w, ownPx));
     const font = offset(autoFontPx((n) => fits(width, n), ownPx));
@@ -1230,9 +1230,9 @@ ${stack}`;
   var copiedSettings = (store) => JSON.stringify(copiedTable(LIMITS, store));
 
   // src/auto-rules-resizer/fit-pane.js
-  function rulesContainer(rules, getStyle2) {
+  function rulesContainer(rules, getStyle) {
     for (let el = rules.parentElement; el && el.tagName !== "BODY"; el = el.parentElement) {
-      if (/auto|scroll|hidden|clip/.test(getStyle2(el).overflowY)) return el;
+      if (/auto|scroll|hidden|clip/.test(getStyle(el).overflowY)) return el;
     }
     return rules.parentElement;
   }
@@ -1265,7 +1265,7 @@ ${stack}`;
     for (const k of FIT_STYLES) rules.style[k] = "";
     controls.style.translate = "";
   }
-  function fitRulesPane({ rules, container, controls, getStyle: getStyle2, viewport, pageTop, useSpare, boardRight, topClear, bottomClear, fontOffsetPx, box, limits = noLimits(), readable }) {
+  function fitRulesPane({ rules, container, controls, getStyle, viewport, pageTop, useSpare, boardRight, topClear, bottomClear, fontOffsetPx, box, limits = noLimits(), readable }) {
     const before = FIT_STYLES.map((k) => rules.style[k]);
     const movedBefore = controls.style.translate;
     clearFit(rules, controls);
@@ -1278,13 +1278,13 @@ ${stack}`;
     const home = rules.getBoundingClientRect();
     const column = controls.getBoundingClientRect();
     const scale = home.width / natural;
-    const ownPx = parseFloat(getStyle2(rules).fontSize);
-    const padding = { Top: Math.max(parseFloat(getStyle2(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle2(rules).paddingBottom), Math.ceil(bottomClear / scale)) };
+    const ownPx = parseFloat(getStyle(rules).fontSize);
+    const padding = { Top: Math.max(parseFloat(getStyle(rules).paddingTop), Math.ceil(topClear / scale)), Bottom: Math.max(parseFloat(getStyle(rules).paddingBottom), Math.ceil(bottomClear / scale)) };
     const visualRoom = rulesRoom({
       rulesTop: home.top,
       containerBottom: container.getBoundingClientRect().bottom,
       viewportBottom: viewport.height,
-      paddingBottom: parseFloat(getStyle2(container).paddingBottom) || 0
+      paddingBottom: parseFloat(getStyle(container).paddingBottom) || 0
     });
     if (!(visualRoom > 0)) {
       FIT_STYLES.forEach((k, n) => {
@@ -1296,12 +1296,12 @@ ${stack}`;
     const spare = useSpare ? Math.max(0, column.top - pageTop + viewport.height - column.bottom - Math.max(0, visualRoom - home.height)) : 0;
     const room = (visualRoom + spare) / scale;
     const autoRoom = limits.maxHeight === null ? room : Math.min(room, limits.maxHeight);
-    const paneMax = Math.max(room, parseFloat(getStyle2(rules).maxHeight) || 0);
+    const paneMax = Math.max(room, parseFloat(getStyle(rules).maxHeight) || 0);
     rules.style.paddingTop = `${padding.Top}px`;
     rules.style.paddingBottom = `${padding.Bottom}px`;
     rules.style.maxHeight = `${limits.maxHeight === null ? paneMax : Math.min(paneMax, limits.maxHeight)}px`;
-    const fitsAt = (width2, font) => {
-      setPaneWidth(rules, width2, natural);
+    const fitsAt = (paneWidth, font) => {
+      setPaneWidth(rules, paneWidth, natural);
       rules.style.fontSize = `${font}px`;
       return fitsRoom(rules, autoRoom);
     };
@@ -1538,7 +1538,7 @@ ${stack}`;
   ${SHOW_WHEN} .${CORNER_CLASS} { display: block; }
   .puzzle-rules.${TEXT_CLASS} { line-height: 1.3; text-wrap: pretty; }
 `;
-  var getStyle = (el) => window.getComputedStyle(el);
+  var computedStyle = (el) => window.getComputedStyle(el);
   var rulesPane = () => (
     /** @type {HTMLElement} */
     document.querySelector(".puzzle-rules")
@@ -1604,10 +1604,10 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/limits-dialog.js
-  function createLimitsDialog({ guard: guard2, state, rulesFit, savedMaxSize, settingsEntry, name: SCRIPT_NAME2, version: VERSION2, fitPage, restoreSizing }) {
+  function createLimitsDialog({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: scriptName, version: scriptVersion, fitPage, restoreSizing }) {
     const DIALOG_ID = `${CLASS_PREFIX}dialog`;
-    const dialogs = guard2.dialogsFor(settingsEntry);
-    const limitStore = guard2.storeFor(savedMaxSize);
+    const dialogs = guard.dialogsFor(settingsEntry);
+    const limitStore = guard.storeFor(savedMaxSize);
     const snapshotSave = () => snapshotStore(limitStore, tableKeys(LIMITS), () => {
       const was = state.limits;
       return () => {
@@ -1647,9 +1647,9 @@ ${stack}`;
       };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
-        name: SCRIPT_NAME2,
-        version: VERSION2,
-        off: guard2.off,
+        name: scriptName,
+        version: scriptVersion,
+        off: guard.off,
         bodyId: DIALOG_ID,
         changed: () => changedRows(LIMITS, typedLimits(), state.limits).length > 0,
         snapshot: snapshotSave,
@@ -1689,14 +1689,14 @@ ${stack}`;
   function readingPlace(rules) {
     if (rules.scrollTop === 0) return null;
     const r = rules.getBoundingClientRect();
-    const style = getStyle(rules);
+    const style = computedStyle(rules);
     const caret = document.caretPositionFromPoint?.(r.left + (parseFloat(style.paddingLeft) || 0) + 2, contentTop(rules) + 2);
     const at = caret && rules.contains(caret.offsetNode) ? { node: caret.offsetNode, offset: caret.offset } : null;
     const line = at ? lineTop(at) : null;
     return line === null ? null : { ...at, above: contentTop(rules) - line };
   }
   function contentTop(rules) {
-    return rules.getBoundingClientRect().top + rules.clientTop + (parseFloat(getStyle(rules).paddingTop) || 0);
+    return rules.getBoundingClientRect().top + rules.clientTop + (parseFloat(computedStyle(rules).paddingTop) || 0);
   }
   function lineTop({ node, offset }) {
     let box;
@@ -1712,15 +1712,15 @@ ${stack}`;
     }
     return box.height > 0 ? box.top : null;
   }
-  function keepReadingPlace(rules, place2) {
-    if (!place2) return;
-    const line = lineTop(place2);
+  function keepReadingPlace(rules, kept) {
+    if (!kept) return;
+    const line = lineTop(kept);
     if (line === null) return;
-    rules.scrollTop += (line - (contentTop(rules) - place2.above)) / paneScale(rules);
+    rules.scrollTop += (line - (contentTop(rules) - kept.above)) / paneScale(rules);
   }
   var paneScale = (rules) => rules.offsetWidth > 0 ? rules.getBoundingClientRect().width / rules.offsetWidth : 1;
   function readableWidth(rules, fontPx) {
-    const style = getStyle(rules);
+    const style = computedStyle(rules);
     const context = document.createElement("canvas").getContext("2d");
     context.font = `${style.fontStyle} ${style.fontWeight} ${fontPx}px ${style.fontFamily}`;
     const text = rules.textContent;
@@ -1731,11 +1731,11 @@ ${stack}`;
 
   // src/auto-rules-resizer/session.js
   var RESIZE_MS = 100;
-  function runRules({ guard: guard2, features, script }) {
+  function runRules({ guard, features, script }) {
     const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
     const state = { limits: noLimits() };
-    const sizingStore = guard2.storeFor(savedSizing);
-    const { dialogs, openDialog } = createLimitsDialog({ guard: guard2, state, rulesFit, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() });
+    const sizingStore = guard.storeFor(savedSizing);
+    const { dialogs, openDialog } = createLimitsDialog({ guard, state, rulesFit, savedMaxSize, settingsEntry, name: script.name, version: script.version, fitPage: () => fitPage(), restoreSizing: () => restoreSizing() });
     let textWatch = null;
     let watchedPane = null;
     let sizing = { puzzle: null, wanted: noSizing(), applied: noSizing() };
@@ -1783,13 +1783,13 @@ ${stack}`;
         }
         const board = document.getElementById("board");
         const now = currentSizing();
-        const place2 = given === void 0 ? readingPlace(rules) : given;
+        const kept = given === void 0 ? readingPlace(rules) : given;
         rules.classList.add(TEXT_CLASS);
         const applied = fitRulesPane({
           rules,
-          container: rulesContainer(rules, getStyle),
+          container: rulesContainer(rules, computedStyle),
           controls,
-          getStyle,
+          getStyle: computedStyle,
           viewport: { width: window.innerWidth, height: window.innerHeight },
           pageTop: game.getBoundingClientRect().top,
           useSpare: !rulesRefit.off,
@@ -1805,7 +1805,7 @@ ${stack}`;
           fitted = now.applied = applied;
           grayFontButtons(applied.fontEnds);
         }
-        keepReadingPlace(rules, place2);
+        keepReadingPlace(rules, kept);
         rulesRefit.run(() => watchText(rules));
         showControls(Boolean(applied));
         if (applied) placeControls(rules);
@@ -1843,19 +1843,19 @@ ${stack}`;
     const start = (app) => {
       state.limits = savedMaxSize.run(() => readLimits(Framework), noLimits);
       addSettingsEntry(dialogs, settingsEntry, { name: "rulesresizer", content: script.name, open: openDialog });
-      offerWelcomeBar({ script: script.id, name: script.name, store: guard2.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog });
+      offerWelcomeBar({ script: script.id, name: script.name, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog });
       writeStyle(`${ID}-style`, STYLE);
       installFontBar((step) => rulesFit.run(() => changeSizing("fontOffsetPx", (px) => px + step)));
       for (const corner of RULES_CORNERS) installCorner(corner, cornerHandlers(corner));
       rulesRefit.run(() => rulesRefit.wrap(app, "resize", (stock, ...args) => {
         const rules = rulesPane();
         const controls = controlsColumn();
-        const place2 = rules ? readingPlace(rules) : null;
+        const kept = rules ? readingPlace(rules) : null;
         if (rules && controls) takeOffFit(rules, controls);
         try {
           return stock(...args);
         } finally {
-          fitPage(place2);
+          fitPage(kept);
         }
       }));
       const refitSoon = makeTrailing(fitPage, RESIZE_MS);
@@ -1865,7 +1865,7 @@ ${stack}`;
       });
       fitPage();
     };
-    guard2.start(start);
+    guard.start(start);
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
@@ -1902,10 +1902,10 @@ ${stack}`;
       }
     }
   };
-  var guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
+  var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   function boot() {
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    runRules({ guard, features: guard.features, script: { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION } });
+    runRules({ guard: scriptGuard, features: scriptGuard.features, script: { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION } });
   }
   if (typeof document !== "undefined") boot();
   return __toCommonJS(auto_rules_resizer_exports);

@@ -3,7 +3,7 @@ import { nameToolButton } from '../../lib/off-button.js'
 import { endPenEditMode } from './colors.js'
 import { PAGE_ATTRIBUTE, PAGE_BUTTON, renderPageIcon } from './page-look.js'
 import { PEN_COLOR_KEYS, PEN_KEY, PEN_PAGES, digitKeyPen, enabledPages, hasModifier, normalizePen, pageAfterSave, penCharOn, penNumber, penPageOf, stepEnabledPage } from './pen-values.js'
-import { guard, savedData, steps, syncPenPanel } from './runtime.js'
+import { guard, savedData, steps, syncPanel } from './runtime.js'
 import { inForce } from './settings.js'
 
 // Lines already drawn in a page that is not enabled still draw: its rules stay in the style.
@@ -14,7 +14,7 @@ export function adoptLineStyles () {
     if (ToolPen.tool.active) ToolPen.tool.setSelectedColor(pen)
     else savedData.setData(PEN_KEY, pen)
   })
-  syncPenPanel()
+  syncPanel()
 }
 
 const PAGE_BUTTON_LABEL = 'Next pen page'
@@ -98,7 +98,7 @@ export function installPenPages (tool) {
     stock(pen)
     savedData.setData('ToolPen_color', penNumber(pen))
     savedData.setData(PEN_KEY, pen)
-    syncPenPanel()
+    syncPanel()
   })
   // SudokuPad's own enter selects the saved color number through the wrapper above, which saves it as the
   // pen, so the saved pen is read first.

@@ -1,7 +1,7 @@
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
 // What the script is called, and the names its stylesheet and layers share.
-// guardId in script-registry.js reads this line as written.
+// A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 export const SCRIPT_ID = 'pen-tool-extras'
 export const SCRIPT_NAME = 'Pen Tool Extras'
 export const CLASS_PREFIX = 'pen-tool-extras-'
@@ -23,13 +23,13 @@ export let dialogs
 /** @type {string} */
 export let scriptVersion
 /** Writes the stylesheet from the settings and pen colors in force. */
-export let applyStyle = () => {}
+export let restyle = () => {}
 /** Saves a settings draft, runs the effects of what changed and writes the style. @type {(draft: Record<string, any>) => void} */
-export let saveSettings = () => {}
+export let saveDraft = () => {}
 /** Brings the pen panel in step with the page. */
-export let syncPenPanel = () => {}
+export let syncPanel = () => {}
 /** Opens the settings dialog when the settings step is on. */
-export let openSettings = () => {}
+export let openSettingsDialog = () => {}
 
 /**
  * @param {{ guard: typeof guard, version: string, applyStyle: () => void, saveSettings: (draft: Record<string, any>) => void, syncPenPanel: () => void, openSettings: () => void }} live
@@ -41,8 +41,8 @@ export function bindRuntime (live) {
   // The saved data is read and written only here: with the saved settings off nothing is read, so the defaults show, and nothing is kept.
   savedData = guard.storeFor(steps.saved)
   dialogs = guard.dialogsFor(steps.settings)
-  applyStyle = live.applyStyle
-  saveSettings = live.saveSettings
-  syncPenPanel = live.syncPenPanel
-  openSettings = live.openSettings
+  restyle = live.applyStyle
+  saveDraft = live.saveSettings
+  syncPanel = live.syncPenPanel
+  openSettingsDialog = live.openSettings
 }

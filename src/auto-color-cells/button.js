@@ -23,12 +23,12 @@ export const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
 /**
  * @param {Pick<SudokuPadFramework, 'addControlButton'>} framework
  * @param {Pick<SudokuPadApp, 'refreshControls'>} app
- * @param {string} mode
+ * @param {string} word
  * @param {Chip[]} chips
  * @param {(key: string) => string} colorOf
  */
-export const installButton = (framework, app, mode, chips, colorOf) =>
-  installBottomRowButton(framework, app, { name: 'colorbydigit', title: buttonLabel(mode), content: iconHtml(mode, chips, colorOf) })
+export const installButton = (framework, app, word, chips, colorOf) =>
+  installBottomRowButton(framework, app, { name: 'colorbydigit', title: buttonLabel(word), content: iconHtml(word, chips, colorOf) })
 export const BUTTON = '#control-colorbydigit'
 const ARROW = `${BUTTON} [data-role="menu"]`
 const PRESSED_CLASS = `${CLASS_PREFIX}pressed`

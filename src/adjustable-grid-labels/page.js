@@ -24,9 +24,9 @@ import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, f
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
  * @param {Record<string, () => void>} skips
- * @param {string} VERSION the script's version
+ * @param {string} scriptVersion the script's version
  */
-export function runPage (guard, skips, VERSION) {
+export function runPage (guard, skips, scriptVersion) {
   const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
   const removeLabels = () => {
     document.getElementById(GROUP_ID)?.remove()
@@ -191,9 +191,9 @@ export function runPage (guard, skips, VERSION) {
   function onAct (_, action) {
     const pen = ownTool() === PEN_TOOL
     if (pen && action?.type === 'pen') {
-      const start = app.tools?.[PEN_TOOL]?.currentPath?.[0]
+      const penStart = app.tools?.[PEN_TOOL]?.currentPath?.[0]
       const [cell] = app.puzzle.selectedCells
-      const spot = start ? { r: start.r, c: start.c } : cell && penSpot(cell, action.arg, app.puzzle.cols)
+      const spot = penStart ? { r: penStart.r, c: penStart.c } : cell && penSpot(cell, action.arg, app.puzzle.cols)
       if (spot) pressed = spot
       paintSelection()
     } else if (SELECTION_ACTS.includes(action?.type)) {
@@ -372,7 +372,7 @@ export function runPage (guard, skips, VERSION) {
       picking = null
       window.cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', onMove, true)
-      window.removeEventListener('pointerdown', onPress, true)
+      window.removeEventListener('pointerdown', onPickPress, true)
       window.removeEventListener('keydown', onKey, true)
       document.documentElement.classList.remove(PICK_CLASS)
       document.getElementById(PICK_STYLE_ID)?.remove()
@@ -389,7 +389,7 @@ export function runPage (guard, skips, VERSION) {
       if (picking.renumbers) labels.run(draw)
       else paintPick()
     }, () => finish())
-    const onPress = pick.bind((event) => {
+    const onPickPress = pick.bind((event) => {
       event.preventDefault()
       event.stopImmediatePropagation()
       // The press is dropped and pick mode over even when the pick fails; a press that is no cell ends it with nothing saved.
@@ -415,7 +415,7 @@ export function runPage (guard, skips, VERSION) {
       finish()
     }
     window.addEventListener('pointermove', onMove, true)
-    window.addEventListener('pointerdown', onPress, true)
+    window.addEventListener('pointerdown', onPickPress, true)
     window.addEventListener('keydown', onKey, true)
     endPick = finish
     follow()
@@ -453,7 +453,7 @@ export function runPage (guard, skips, VERSION) {
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
-      version: VERSION,
+      version: scriptVersion,
       detailsPage: 'adjustable-grid-labels.html',
       off: guard.off,
       bodyId: DIALOG_ID,

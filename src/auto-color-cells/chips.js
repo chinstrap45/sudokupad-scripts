@@ -20,26 +20,26 @@ export const CELL_COLOR_OPACITY = 0.6
 // and stays above the arrow box in the lower right.
 const ICON_CELL = 38
 /**
- * @param {string} mode
+ * @param {string} word
  * @param {Chip[]} chips
  * @param {(key: string) => string} colorOf
  */
-function iconRun (mode, chips, colorOf) {
-  return renderChips(chips, colorOf, { size: ICON_CELL, style: mode, x: 50 - (chips.length || CHIP_MAX_GROUPS) * ICON_CELL / 2, y: 50 - ICON_CELL / 2 })
+function iconRun (word, chips, colorOf) {
+  return renderChips(chips, colorOf, { size: ICON_CELL, style: word, x: 50 - (chips.length || CHIP_MAX_GROUPS) * ICON_CELL / 2, y: 50 - ICON_CELL / 2 })
 }
 
 // SudokuPad's own app buttons put their icon in <div class="icon">.
 /**
- * @param {string} mode
+ * @param {string} word
  * @param {Chip[]} chips
  * @param {(key: string) => string} colorOf
  */
-export const iconHtml = (mode, chips, colorOf) =>
+export const iconHtml = (word, chips, colorOf) =>
   '<div class="icon" style="position:relative"><svg viewBox="0 0 100 100" overflow="visible" xmlns="http://www.w3.org/2000/svg">' +
-  iconRun(mode, chips, colorOf) + '</svg>' + buttonSwitchHtml(mode !== 'off') + arrowBoxHtml('Auto Color Cells profiles', 'Profiles') + '</div>'
+  iconRun(word, chips, colorOf) + '</svg>' + buttonSwitchHtml(word !== 'off') + arrowBoxHtml('Auto Color Cells profiles', 'Profiles') + '</div>'
 
-/** @param {string} mode */
-export const buttonLabel = (mode) => `${SCRIPT_NAME}: ${MODE_NAMES[mode]}`
+/** @param {string} word */
+export const buttonLabel = (word) => `${SCRIPT_NAME}: ${MODE_NAMES[word]}`
 // SudokuPad's own color for an entered digit, which a painted digit key shows on its group's color.
 export const ENTERED_DIGIT_BLUE = 'rgb(29, 106, 229)'
 
@@ -61,9 +61,9 @@ function chipInk (ink, fill, opacity) {
   const shown = overWhite(under, opacity)
   const ratio = (text) => contrastRatio(shown, text)
   const toward = (target) => {
-    let moved = rgb
-    while (ratio(moved) < CHIP_INK_CONTRAST && moved.some((c) => c !== target)) moved = moved.map((c) => Math.round(c + (target - c) * 0.05))
-    return moved
+    let shifted = rgb
+    while (ratio(shifted) < CHIP_INK_CONTRAST && shifted.some((c) => c !== target)) shifted = shifted.map((c) => Math.round(c + (target - c) * 0.05))
+    return shifted
   }
   if (ratio(rgb) >= CHIP_INK_CONTRAST) return ink
   const darker = toward(0)

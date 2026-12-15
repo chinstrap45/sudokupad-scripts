@@ -16,7 +16,7 @@ const VERSION = '0.1.121'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
-const skips = {}
+const pageSkips = {}
 
 /** @type {Record<string, FeatureDeclaration>} */
 const FEATURES = {
@@ -37,7 +37,7 @@ const FEATURES = {
   digitHalo: {
     label: 'digit halo',
     needs: {},
-    onSkip: () => skips.digitHalo?.()
+    onSkip: () => pageSkips.digitHalo?.()
   },
   settings: {
     label: 'settings',
@@ -51,7 +51,7 @@ const FEATURES = {
     }
   }
 }
-const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
+const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
 export { VERSION, sampleBoardSvg, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount }
@@ -60,6 +60,6 @@ export { VERSION, sampleBoardSvg, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_ST
 // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
 function boot () {
   if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  runPage(guard, skips, VERSION)
+  runPage(scriptGuard, pageSkips, VERSION)
 }
 if (typeof document !== 'undefined') boot()

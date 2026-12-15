@@ -71,7 +71,7 @@ var __exports = (() => {
     PEN_PAGES: () => PEN_PAGES,
     PRESET_LABELS: () => PRESET_LABELS,
     READERS: () => READERS,
-    SETTINGS: () => SETTINGS2,
+    SETTINGS: () => EFFECT_SETTINGS,
     SUDOKUPAD_PEN_COLORS: () => SUDOKUPAD_PEN_COLORS,
     THICKNESS: () => THICKNESS,
     TRAY_CLASS: () => TRAY_CLASS,
@@ -459,15 +459,15 @@ var __exports = (() => {
   var ERROR_LOG_LIMIT = 50;
   var isRefusedWrite = (error) => Boolean(error) && error.name === "QuotaExceededError";
   var REPORT_STACK_LIMIT = 1200;
-  function readErrorLog(storage) {
-    const saved = storage.getItem(ERROR_LOG_KEY);
+  function readErrorLog(store) {
+    const saved = store.getItem(ERROR_LOG_KEY);
     if (saved === null) return [];
     const log = JSON.parse(saved);
     if (!Array.isArray(log)) throw new Error("the saved error log is not a list");
     return log;
   }
-  function clearErrorLog(storage) {
-    storage.removeItem(ERROR_LOG_KEY);
+  function clearErrorLog(store) {
+    store.removeItem(ERROR_LOG_KEY);
   }
   var withStack = (headline, stack) => typeof stack !== "string" || stack === "" ? headline : stack.startsWith(headline) ? stack : `${headline}
 ${stack}`;
@@ -672,7 +672,7 @@ ${stack}`;
             let reached = false;
             let result;
             let failure = null;
-            const sudokupad2 = (fn, sends = true) => {
+            const callSudokupad = (fn, sends = true) => {
               if (sends) reached = true;
               try {
                 return fn();
@@ -681,11 +681,11 @@ ${stack}`;
                 throw error;
               }
             };
-            const stock = (...stockArgs) => sudokupad2(() => {
+            const stock = (...stockArgs) => callSudokupad(() => {
               result = original.apply(this, stockArgs);
               return result;
             });
-            stock.sudokupad = sudokupad2;
+            stock.sudokupad = callSudokupad;
             try {
               return body.call(this, stock, ...args);
             } catch (error) {
@@ -1344,8 +1344,8 @@ ${stack}`;
   var fillWithOpacity = (color, opacity) => opacity < 1 ? `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)` : color;
   function renderColorBlock({ prefix, label, options, swatches, picked, beside = "", fillOpacity = 1 }) {
     const palette = picked !== void 0;
-    const option = ({ value, label: label2, selected, disabled }) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(label2)}</option>`;
-    const named = (swatch2) => `aria-label="${escapeHtml(swatch2.label)}" title="${escapeHtml(swatch2.label)}"`;
+    const option = ({ value, label: text, selected, disabled }) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(text)}</option>`;
+    const named = (item) => `aria-label="${escapeHtml(item.label)}" title="${escapeHtml(item.label)}"`;
     const swatch = (s) => {
       const head = `class="${prefix}swatch" data-role="swatch"`;
       if (!s) return `<span ${head} data-empty="slot"></span>`;
@@ -1406,7 +1406,7 @@ ${stack}`;
       input.value = colorOf(input.dataset.key);
     });
   }
-  function installHoldToEdit({ prefix, tool, label, colorOf, save, guard: guard3 = (toggle) => toggle() }) {
+  function installHoldToEdit({ prefix, tool, label, colorOf, save, guard: runGuarded = (toggle) => toggle() }) {
     const toolClass = `tool-${tool}`;
     const editing = `${prefix}editing`;
     const pickerClass = `${prefix}picker`;
@@ -1473,7 +1473,7 @@ ${stack}`;
         timer = void 0;
         holdDone = true;
         if (!panel.classList.contains(toolClass)) return;
-        guard3(() => panel.classList.contains(editing) ? exit() : enter(panel));
+        runGuarded(() => panel.classList.contains(editing) ? exit() : enter(panel));
       }, HOLD_TO_EDIT_MS);
     }, true);
     window.addEventListener("pointermove", (event) => {
@@ -1485,13 +1485,13 @@ ${stack}`;
       if ((timer !== void 0 || holdDone) && /** @type {Element} */
       event.target.closest(targets)) event.preventDefault();
     }, true);
-    window.addEventListener("keydown", (event) => guard3(() => {
+    window.addEventListener("keydown", (event) => runGuarded(() => {
       if (!editPanel || event.code !== "Escape" && event.key !== "Escape") return;
       event.preventDefault();
       event.stopImmediatePropagation();
       endEditMode();
     }), true);
-    window.addEventListener("blur", () => guard3(endEditMode));
+    window.addEventListener("blur", () => runGuarded(endEditMode));
     document.addEventListener("input", (event) => {
       const input = (
         /** @type {HTMLInputElement} */
@@ -1737,13 +1737,13 @@ ${stack}`;
   var savedData;
   var dialogs;
   var scriptVersion;
-  var applyStyle = () => {
+  var restyle = () => {
   };
-  var saveSettings = () => {
+  var saveDraft = () => {
   };
-  var syncPenPanel = () => {
+  var syncPanel = () => {
   };
-  var openSettings = () => {
+  var openSettingsDialog = () => {
   };
   function bindRuntime(live) {
     guard = live.guard;
@@ -1751,10 +1751,10 @@ ${stack}`;
     steps = guard.features;
     savedData = guard.storeFor(steps.saved);
     dialogs = guard.dialogsFor(steps.settings);
-    applyStyle = live.applyStyle;
-    saveSettings = live.saveSettings;
-    syncPenPanel = live.syncPenPanel;
-    openSettings = live.openSettings;
+    restyle = live.applyStyle;
+    saveDraft = live.saveSettings;
+    syncPanel = live.syncPenPanel;
+    openSettingsDialog = live.openSettings;
   }
 
   // src/pen-tool-extras/mark-rules.js
@@ -2029,7 +2029,7 @@ ${stack}`;
   var dialogPalette = () => steps.colors.off ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
   function adoptColors(set) {
     active = set;
-    applyStyle();
+    restyle();
     refreshPickers(CLASS_PREFIX, (n) => set.colors[n]);
   }
   function saveColors(set) {
@@ -2503,7 +2503,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       if (ToolPen.tool.active) ToolPen.tool.setSelectedColor(pen);
       else savedData.setData(PEN_KEY, pen);
     });
-    syncPenPanel();
+    syncPanel();
   }
   var PAGE_BUTTON_LABEL = "Next pen page";
   function removePageButtons() {
@@ -2567,7 +2567,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       stock(pen);
       savedData.setData("ToolPen_color", penNumber(pen));
       savedData.setData(PEN_KEY, pen);
-      syncPenPanel();
+      syncPanel();
     });
     steps.pages.wrap(tool, "handleToolEnter", function(stock) {
       const saved = pageAfterSavedPen(normalizePen(savedData.getData(PEN_KEY)));
@@ -2757,9 +2757,9 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   var TRAY_REACH_REM = 0.25;
   var TRAY_PADDING_REM = 0.4;
   var TRAY_TOP_REM = rem(CONTROLS_GAP_REM + PANEL_BUTTON_MARGIN_REM - TRAY_PADDING_REM);
-  function panelCss({ panel, colorButton, controlButtons: controlButtons2, pressButtons, tray, sliders, sliderRow, picker, wedgeSlider, fadeSlider }) {
+  function panelCss({ panel, colorButton, controlButtons, pressButtons, tray, sliders, sliderRow, picker, wedgeSlider, fadeSlider }) {
     const rows = [[1, 2, 3, COLOR_ROWS], [7, 8, 9, 1]];
-    const pressable = [`${panel} ${colorButton}`, controlButtons2, ...pressButtons ? [pressButtons] : []].join(", ");
+    const pressable = [`${panel} ${colorButton}`, controlButtons, ...pressButtons ? [pressButtons] : []].join(", ");
     const pressed = `:is(${pressable}):active`;
     return [
       `${panel} { display: grid !important; grid-template-columns: repeat(${PANEL_COLUMNS}, ${PANEL_CELL_REM}rem); grid-template-rows: repeat(${COLOR_ROWS}, ${COLOR_CELL_REM}rem) ${rem(CONTROLS_GAP_REM + PANEL_CELL_REM)}rem 1fr; height: ${PANEL_HEIGHT_REM}rem !important; padding: 0 !important; box-sizing: border-box; justify-items: center; align-items: center; position: relative; }`,
@@ -2770,7 +2770,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       // The selected color keeps a white face and takes a ring, since a dark color vanishes on SudokuPad's purple fill. An inset shadow takes no room, so no button moves.
       `${panel} ${colorButton}.current { background-color: #fff; box-shadow: inset 0 0 0 ${SELECTED_RING_PX}px ${SUDOKUPAD_PURPLE}; }`,
       `${panel} .${picker} input { width: calc(${PANEL_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); height: calc(${COLOR_BUTTON_REM}rem - ${2 * PICKER_INSET_PX}px); }`,
-      `${controlButtons2} { grid-row: ${CONTROLS_ROW}; align-self: end; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: ${PANEL_BUTTON_REM}rem; height: ${PANEL_BUTTON_REM}rem; min-height: 0; margin: ${PANEL_BUTTON_MARGIN_REM}rem; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
+      `${controlButtons} { grid-row: ${CONTROLS_ROW}; align-self: end; position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: ${PANEL_BUTTON_REM}rem; height: ${PANEL_BUTTON_REM}rem; min-height: 0; margin: ${PANEL_BUTTON_MARGIN_REM}rem; padding: 0; background-color: var(--body-bg); color: ${SUDOKUPAD_PURPLE}; }`,
       `.${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW + 1}; grid-column: 1 / ${PANEL_COLUMNS + 1}; position: absolute; inset: 0; z-index: 0; margin: ${TRAY_TOP_REM}rem -${TRAY_REACH_REM}rem 0; background: ${TRAY_COLOR}; border-radius: ${TRAY_RADIUS_PX}px; }`,
       // With no sliders the tray ends under the controls, as far past their margin as the other sides: an absolutely placed box needs its end line, or it runs to the panel's edge.
       `${panel}:not(:has(.${sliders})) .${tray} { grid-row: ${CONTROLS_ROW} / ${SLIDERS_ROW}; margin-bottom: -${rem(TRAY_PADDING_REM - PANEL_BUTTON_MARGIN_REM)}rem; }`,
@@ -2806,10 +2806,10 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   var TRAY_CLASS = `${CLASS_PREFIX}tray`;
   var CONTROL_BUTTONS = [LINE_MODE_BUTTON, PAGE_BUTTON, SETTINGS_BUTTON];
   var PEN_PANEL = ".tool-pen .controls-input";
-  var controlButtons = CONTROL_BUTTONS.map((name) => `${PEN_PANEL} button.${name}`).join(", ");
+  var controlButtonsSelector = CONTROL_BUTTONS.map((name) => `${PEN_PANEL} button.${name}`).join(", ");
   var PANEL_CSS = [
     `${LINE_MODE_PULLDOWN} { display: none; }`,
-    ...panelCss({ panel: PEN_PANEL, colorButton: "button[data-key]", controlButtons, tray: TRAY_CLASS, sliders: SLIDERS, sliderRow: SLIDER_ROW, picker: `${CLASS_PREFIX}picker`, wedgeSlider: THICKNESS_SLIDER, fadeSlider: OPACITY_SLIDER }),
+    ...panelCss({ panel: PEN_PANEL, colorButton: "button[data-key]", controlButtons: controlButtonsSelector, tray: TRAY_CLASS, sliders: SLIDERS, sliderRow: SLIDER_ROW, picker: `${CLASS_PREFIX}picker`, wedgeSlider: THICKNESS_SLIDER, fadeSlider: OPACITY_SLIDER }),
     // Each control has its own column, so the gear stays in the third when the page button is left out.
     ...CONTROL_BUTTONS.map((name, i) => `${PEN_PANEL} button.${name} { order: ${i + 1}; grid-column: ${i + 1}; }`),
     `.${LINE_MODE_BUTTON} svg, .${PAGE_BUTTON} svg, .${SETTINGS_BUTTON} svg { width: 2.6rem; height: 2.6rem; }`,
@@ -2842,7 +2842,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   // src/pen-tool-extras/pen-panel.js
   function adoptArrowSpacing() {
     redrawArrowLines();
-    syncPenPanel2();
+    syncPenPanel();
   }
   function adoptThickness() {
     redrawArrowLines();
@@ -2879,15 +2879,15 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       document.querySelector(`${LINE_MODE_PULLDOWN} select`)
     );
     if (select) select.value = lineMode;
-    syncPenPanel2();
+    syncPenPanel();
   }
   function adoptShow() {
     document.querySelectorAll(`.${SLIDERS}`).forEach((el) => el.remove());
-    syncPenPanel2();
+    syncPenPanel();
   }
   function saveSlider(input) {
     const name = input.id === THICKNESS_SLIDER ? "thickness" : "opacity";
-    saveSettings({ ...inForce, [name]: Number(input.value) });
+    saveDraft({ ...inForce, [name]: Number(input.value) });
   }
   var PANEL_CHECK_MS = 1e3;
   var PANEL_MISSES = 2;
@@ -2903,7 +2903,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       else checkPanelRow(misses + 1);
     }, PANEL_CHECK_MS);
   }
-  function syncPenPanel2() {
+  function syncPenPanel() {
     steps.penPanel.run(() => {
       const pulldown = document.querySelector(LINE_MODE_PULLDOWN);
       if (!pulldown) {
@@ -2938,23 +2938,23 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     const thicknessHold = sliderKeyHold((hold) => steps.penPanel.run(() => {
       if (!thicknessKeysLive(true)) return thicknessHold.stop();
       const next = heldThicknessStep(hold.direction, Date.now() - hold.start, inForce.thickness);
-      if (next !== inForce.thickness) saveSettings({ ...inForce, thickness: next });
+      if (next !== inForce.thickness) saveDraft({ ...inForce, thickness: next });
     }));
     window.addEventListener("keydown", (event) => steps.penPanel.run(() => {
       if (!thicknessKeysLive(event.shiftKey)) return;
       const next = thicknessKeyStep(event, inForce.thickness);
       if (next === null) return;
-      saveSettings({ ...inForce, thickness: next });
+      saveDraft({ ...inForce, thickness: next });
       thicknessHold.press(event.code, thicknessKeyDirection(event));
     }));
     window.addEventListener("keyup", (event) => steps.penPanel.run(() => thicknessHold.release(event.code)));
     window.addEventListener("blur", () => steps.penPanel.run(thicknessHold.stop));
     let tappedAt = -Infinity;
-    const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(nextLineMode(currentLineMode())))], [SETTINGS_BUTTON, openSettings]];
+    const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(nextLineMode(currentLineMode())))], [SETTINGS_BUTTON, openSettingsDialog]];
     document.addEventListener("mousedown", (event) => {
       if (
         /** @type {Element} */
-        event.target.closest(controlButtons)
+        event.target.closest(controlButtonsSelector)
       ) event.stopPropagation();
     });
     window.addEventListener("touchstart", (event) => {
@@ -2977,26 +2977,26 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     installSliderGuards(`.${SLIDERS}`);
   }
   function watchControls() {
-    new window.MutationObserver(syncPenPanel2).observe(document.body, { childList: true, subtree: true });
-    syncPenPanel2();
+    new window.MutationObserver(syncPenPanel).observe(document.body, { childList: true, subtree: true });
+    syncPenPanel();
   }
 
   // src/pen-tool-extras/effects.js
   var EFFECTS = {
     thickness: adoptThickness,
     opacity: adoptOpacity,
-    dash: syncPenPanel2,
+    dash: syncPenPanel,
     arrowSpacing: adoptArrowSpacing,
     outlineWidth: adoptOutline,
     outline: adoptOutline,
     lineStyles: adoptLineStyles,
     show: adoptShow
   };
-  var SETTINGS2 = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...SETTINGS[name], effect: EFFECTS[name] ?? SETTINGS[name].effect }]));
+  var EFFECT_SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...SETTINGS[name], effect: EFFECTS[name] ?? SETTINGS[name].effect }]));
   function effectsOf(names) {
-    return [...new Set(names.map((name) => SETTINGS2[name].effect))];
+    return [...new Set(names.map((name) => EFFECT_SETTINGS[name].effect))];
   }
-  function applyStyle2() {
+  function applyStyle() {
     writeStyle(STYLE_ID, [
       colorSetCss(active.colors, penColorVar),
       buildThicknessCss(inForce.thickness),
@@ -3010,11 +3010,11 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       steps.penPanel.off ? "" : PANEL_CSS
     ].join("\n"));
   }
-  function saveSettings2(draft) {
+  function saveSettings(draft) {
     const changed = saveChangedSettings(savedData, draft, inForce);
     if (!changed.length) return;
     effectsOf(changed).forEach((effect) => effect());
-    applyStyle2();
+    applyStyle();
   }
 
   // lib/pointer-session.js
@@ -3131,7 +3131,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       adoptColors(wasActive);
     };
   });
-  var openSettings2 = () => steps.settings.run(openDialog);
+  var openSettings = () => steps.settings.run(openDialog);
   function openDialog() {
     let set = active;
     let colorsChosen = false;
@@ -3172,7 +3172,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       feature: steps.settings,
       save: () => {
         if (colorsChosen) saveColors(set);
-        saveSettings(draft);
+        saveDraft(draft);
       },
       copyPaste: {
         // A copy with the saved settings off says so in the dialog's status line, rather than copy the defaults as if they were saved.
@@ -3181,7 +3181,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
         apply: (values) => {
           const pasted = SETTING_NAMES.filter((name) => SETTINGS[name].key in values);
           const next = { ...inForce, ...Object.fromEntries(pasted.map((name) => [name, values[SETTINGS[name].key]])) };
-          saveSettings(next);
+          saveDraft(next);
           const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null;
           if (pastedSet) saveColors(pastedSet);
           draft = withPasted(SETTING_ROWS, draft, values);
@@ -3337,7 +3337,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       label: "settings",
       needs: SETTINGS_DIALOG_NEEDS,
       onSkip() {
-        syncPenPanel2();
+        syncPenPanel();
         Framework.closeDialog();
       }
     },
@@ -3351,7 +3351,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       onSkip() {
         setPadPage(0);
         putStockPenBack();
-        syncPenPanel2();
+        syncPenPanel();
       }
     },
     arrowLines: {
@@ -3379,8 +3379,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       label: "pen panel",
       needs: { ...APP, "ToolPen.tool": "object" },
       onSkip() {
-        applyStyle2();
-        syncPenPanel2();
+        applyStyle();
+        syncPenPanel();
       }
     },
     penErase: {
@@ -3400,8 +3400,8 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       needs: { ...APP, "Framework.getSetting": "function", "Framework.setSetting": "function" }
     }
   };
-  var guard2 = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  bindRuntime({ guard: guard2, version: VERSION, applyStyle: applyStyle2, saveSettings: saveSettings2, syncPenPanel: syncPenPanel2, openSettings: openSettings2 });
+  var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
+  bindRuntime({ guard: scriptGuard, version: VERSION, applyStyle, saveSettings, syncPenPanel, openSettings });
   function runPage() {
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", runPage, { once: true });
     const start = async () => {
@@ -3421,7 +3421,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       steps.penPanel.run(installPenPanel);
       watchControls();
       effectsOf(SETTING_NAMES).forEach((effect) => effect());
-      applyStyle2();
+      applyStyle();
       addSettingsEntry(dialogs, steps.settings, { name: "pentoolextras", content: SCRIPT_NAME, open: openDialog });
       turnPenToolOn();
       const colorsAtStart = startupPenColors(savedData.getData(COLORS_KEY), hasColorTool);
@@ -3444,7 +3444,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
       }
       if (derived) saveColors(derived);
     };
-    guard2.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== "undefined" ? ToolPen : void 0 }) });
+    scriptGuard.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== "undefined" ? ToolPen : void 0 }) });
   }
   if (typeof document !== "undefined") runPage();
   return __toCommonJS(pen_tool_extras_exports);

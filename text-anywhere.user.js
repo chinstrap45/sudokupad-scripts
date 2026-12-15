@@ -575,10 +575,10 @@ var __exports = (() => {
   function parseLine(line) {
     const memo = /* @__PURE__ */ new Map();
     const codeEnds = new Map(codeSpans(line).spans);
-    const add = (runs, run2) => {
+    const add = (runs, run) => {
       const last = runs[runs.length - 1];
-      if (last && FLAGS.every((flag) => Boolean(last[flag]) === Boolean(run2[flag]))) last.text += run2.text;
-      else runs.push({ ...run2 });
+      if (last && FLAGS.every((flag) => Boolean(last[flag]) === Boolean(run[flag]))) last.text += run.text;
+      else runs.push({ ...run });
     };
     function read(at, stop) {
       const key = `${stop}@${at}`;
@@ -594,7 +594,7 @@ var __exports = (() => {
           add(runs, { text: line.slice(i + 1, codeEnd - 1), code: true });
           i = codeEnd;
         } else if (inner && inner.closed) {
-          for (const run2 of inner.runs) add(runs, { ...run2, [opener[1]]: true });
+          for (const run of inner.runs) add(runs, { ...run, [opener[1]]: true });
           i = inner.end;
         } else if (stop && line.startsWith(stop, i) && i > at && !isSpace(line[i - 1]) && !(stop === "_" && isWordChar(line[i + 1]))) {
           result = { runs, end: i + stop.length, closed: true };
@@ -690,7 +690,7 @@ var __exports = (() => {
     if (!parsedTexts.has(text)) parsedTexts.set(text, parseMarkdown(text));
     return parsedTexts.get(text);
   }
-  var shownLength = (runs) => runs.reduce((sum, run2) => sum + run2.text.length, 0);
+  var shownLength = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);
   function lineChars(runs) {
     const markerChars = isBullet(runs) ? (levelIndentEm(runs[0]) + markerIndentEm(runs[0])) / CHAR_WIDTH - runs[0].text.length : 0;
     return (shownLength(runs) + markerChars) * lineScale(runs);
@@ -850,11 +850,11 @@ var __exports = (() => {
   var SPEED_WINDOW_MS = 100;
   var SETTLE_SLACK_MS = 20;
   function pointerSpeed(samples, now) {
-    const recent = samples.filter(([, , time2]) => time2 >= now - SPEED_WINDOW_MS);
+    const recent = samples.filter(([, , sampled]) => sampled >= now - SPEED_WINDOW_MS);
     if (recent.length < 2) return 0;
-    const [x, y, time] = recent[0];
+    const [x, y, sampledAt] = recent[0];
     const [lastX, lastY] = recent[recent.length - 1];
-    return Math.hypot(lastX - x, lastY - y) / Math.max(now - time, 1);
+    return Math.hypot(lastX - x, lastY - y) / Math.max(now - sampledAt, 1);
   }
   var isPlacing = (samples, now) => pointerSpeed(samples, now) < SNAP_MAX_SPEED;
   var lockedAxis = ([dx, dy]) => Math.abs(dx) >= Math.abs(dy) ? 1 : 0;
@@ -904,15 +904,15 @@ var __exports = (() => {
   var ERROR_LOG_LIMIT = 50;
   var isRefusedWrite = (error) => Boolean(error) && error.name === "QuotaExceededError";
   var REPORT_STACK_LIMIT = 1200;
-  function readErrorLog(storage) {
-    const saved = storage.getItem(ERROR_LOG_KEY);
+  function readErrorLog(store) {
+    const saved = store.getItem(ERROR_LOG_KEY);
     if (saved === null) return [];
     const log = JSON.parse(saved);
     if (!Array.isArray(log)) throw new Error("the saved error log is not a list");
     return log;
   }
-  function clearErrorLog(storage) {
-    storage.removeItem(ERROR_LOG_KEY);
+  function clearErrorLog(store) {
+    store.removeItem(ERROR_LOG_KEY);
   }
   var withStack = (headline, stack) => typeof stack !== "string" || stack === "" ? headline : stack.startsWith(headline) ? stack : `${headline}
 ${stack}`;
@@ -1117,7 +1117,7 @@ ${stack}`;
             let reached = false;
             let result;
             let failure = null;
-            const sudokupad2 = (fn, sends = true) => {
+            const callSudokupad = (fn, sends = true) => {
               if (sends) reached = true;
               try {
                 return fn();
@@ -1126,11 +1126,11 @@ ${stack}`;
                 throw error;
               }
             };
-            const stock = (...stockArgs) => sudokupad2(() => {
+            const stock = (...stockArgs) => callSudokupad(() => {
               result = original.apply(this, stockArgs);
               return result;
             });
-            stock.sudokupad = sudokupad2;
+            stock.sudokupad = callSudokupad;
             try {
               return body.call(this, stock, ...args);
             } catch (error) {
@@ -1167,12 +1167,12 @@ ${stack}`;
       }
     };
     function start(begin, { roots = () => ({}) } = {}) {
-      const run2 = catchStartup((app) => {
+      const run = catchStartup((app) => {
         currentRoots = () => ({ Framework, app, ...roots() });
         probe({ roots: currentRoots() });
         return begin(app);
       });
-      return typeof Framework.getApp === "function" ? Framework.getApp().then(run2, startupFailed) : run2(void 0);
+      return typeof Framework.getApp === "function" ? Framework.getApp().then(run, startupFailed) : run(void 0);
     }
     function storeFor(feature) {
       const throwMarked = (error) => {
@@ -2072,7 +2072,7 @@ ${stack}`;
       borderRadius: note.bg ? px(BACKGROUND_RADIUS * note.size) : "0"
     };
   }
-  var flagStyle = (run2) => ({ ...run2.bold && { fontWeight: "bold" }, ...run2.italic && { fontStyle: "italic" }, ...run2.underline && { textDecoration: "underline" } });
+  var flagStyle = (run) => ({ ...run.bold && { fontWeight: "bold" }, ...run.italic && { fontStyle: "italic" }, ...run.underline && { textDecoration: "underline" } });
 
   // src/text-anywhere/saved-looks.js
   var PRESET_LABELS = {
@@ -2081,7 +2081,7 @@ ${stack}`;
     ...PALETTE_PRESET_LABELS
   };
   var NOTE_PRESETS = [PEN_PRESET, ...PAGE_PRESETS, SUDOKUPAD_PRESET];
-  var copiedPenColors = (readPenColor2) => Object.fromEntries(COLOR_NUMBERS.map((n) => [n, hexColor(readPenColor2(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
+  var copiedPenColors = (readPen) => Object.fromEntries(COLOR_NUMBERS.map((n) => [n, hexColor(readPen(n)) ?? SUDOKUPAD_PEN_COLORS[n]]));
   var penColorSet = (readPen) => ({ colors: copiedPenColors(readPen), preset: PEN_PRESET, missing: [], fromPreset: null });
   var readNoteColorSet = (saved) => savedColorSet(saved, NOTE_PRESETS);
   var dialogPalette = (presetsOff) => presetsOff ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
@@ -2604,8 +2604,8 @@ ${stack}`;
   var fillWithOpacity = (color, opacity) => opacity < 1 ? `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)` : color;
   function renderColorBlock({ prefix, label, options, swatches, picked, beside = "", fillOpacity = 1 }) {
     const palette = picked !== void 0;
-    const option = ({ value, label: label2, selected, disabled }) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(label2)}</option>`;
-    const named = (swatch2) => `aria-label="${escapeHtml(swatch2.label)}" title="${escapeHtml(swatch2.label)}"`;
+    const option = ({ value, label: text, selected, disabled }) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(text)}</option>`;
+    const named = (item) => `aria-label="${escapeHtml(item.label)}" title="${escapeHtml(item.label)}"`;
     const swatch = (s) => {
       const head = `class="${prefix}swatch" data-role="swatch"`;
       if (!s) return `<span ${head} data-empty="slot"></span>`;
@@ -2666,7 +2666,7 @@ ${stack}`;
       input.value = colorOf(input.dataset.key);
     });
   }
-  function installHoldToEdit({ prefix, tool, label, colorOf, save, guard = (toggle) => toggle() }) {
+  function installHoldToEdit({ prefix, tool, label, colorOf, save, guard: runGuarded = (toggle) => toggle() }) {
     const toolClass = `tool-${tool}`;
     const editing = `${prefix}editing`;
     const pickerClass = `${prefix}picker`;
@@ -2733,7 +2733,7 @@ ${stack}`;
         timer = void 0;
         holdDone = true;
         if (!panel.classList.contains(toolClass)) return;
-        guard(() => panel.classList.contains(editing) ? exit() : enter(panel));
+        runGuarded(() => panel.classList.contains(editing) ? exit() : enter(panel));
       }, HOLD_TO_EDIT_MS);
     }, true);
     window.addEventListener("pointermove", (event) => {
@@ -2745,13 +2745,13 @@ ${stack}`;
       if ((timer !== void 0 || holdDone) && /** @type {Element} */
       event.target.closest(targets)) event.preventDefault();
     }, true);
-    window.addEventListener("keydown", (event) => guard(() => {
+    window.addEventListener("keydown", (event) => runGuarded(() => {
       if (!editPanel || event.code !== "Escape" && event.key !== "Escape") return;
       event.preventDefault();
       event.stopImmediatePropagation();
       endEditMode();
     }), true);
-    window.addEventListener("blur", () => guard(endEditMode));
+    window.addEventListener("blur", () => runGuarded(endEditMode));
     document.addEventListener("input", (event) => {
       const input = (
         /** @type {HTMLInputElement} */
@@ -2889,7 +2889,7 @@ ${stack}`;
   // </lib:panel>
 
   // src/text-anywhere/runtime.js
-  function run(version) {
+  function runScript(version) {
     const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version, features: FEATURES });
     const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features;
     const savedData = guard.storeFor(storage);
@@ -2981,13 +2981,13 @@ ${stack}`;
         return piece;
       });
     }
-    function runElement(run2) {
-      if (!FLAGS.some((flag) => run2[flag])) return run2.text;
+    function runElement(run) {
+      if (!FLAGS.some((flag) => run[flag])) return run.text;
       const element = document.createElement("span");
-      if (run2.strike) element.append(...struckPieces(run2.text));
-      else element.textContent = run2.text;
-      element.className = [run2.code && CODE_CLASS, run2.strike && STRIKE_CLASS].filter(Boolean).join(" ");
-      Object.assign(element.style, flagStyle(run2));
+      if (run.strike) element.append(...struckPieces(run.text));
+      else element.textContent = run.text;
+      element.className = [run.code && CODE_CLASS, run.strike && STRIKE_CLASS].filter(Boolean).join(" ");
+      Object.assign(element.style, flagStyle(run));
       return element;
     }
     function checkBox(checked, lineIndex) {
@@ -3007,7 +3007,7 @@ ${stack}`;
         if (mark.checked) line.style.opacity = String(DONE_OPACITY);
       }
       Object.assign(bullet.style, { display: "inline-block", width: `${indent}em`, textIndent: "0" });
-      line.append(bullet, ...runs.map((run2) => runElement(mark.checked ? { ...run2, strike: true } : run2)));
+      line.append(bullet, ...runs.map((run) => runElement(mark.checked ? { ...run, strike: true } : run)));
       return line;
     }
     function sizedLineElement([mark, ...runs]) {
@@ -3527,10 +3527,10 @@ ${stack}`;
       frameRequest = 0;
       const work = [...frameWork.values()];
       frameWork.clear();
-      for (const run2 of work) run2();
+      for (const run of work) run();
     }
-    function inFrame(kind, run2, feature = textTool) {
-      frameWork.set(kind, () => feature.run(run2));
+    function inFrame(kind, run, feature = textTool) {
+      frameWork.set(kind, () => feature.run(run));
       if (!frameRequest) frameRequest = window.requestAnimationFrame(runFrame);
     }
     function flushFrame() {
@@ -3681,13 +3681,13 @@ ${stack}`;
       const layer = notesLayer();
       const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)];
       for (const element of shown.slice(outlines.length)) element.remove();
-      outlines.forEach(({ box, color: color2 }, i) => {
+      outlines.forEach(({ box, color: outline }, i) => {
         const element = (
           /** @type {HTMLElement} */
           shown[i] ?? layer.appendChild(Object.assign(document.createElement("div"), { className: SELECTION_CLASS }))
         );
-        element.classList.toggle(OPEN_OUTLINE_CLASS, Boolean(color2));
-        element.style.outlineColor = color2 ?? "";
+        element.classList.toggle(OPEN_OUTLINE_CLASS, Boolean(outline));
+        element.style.outlineColor = outline ?? "";
         placeOver(element, box, offset);
       });
     }
@@ -4021,20 +4021,20 @@ ${stack}`;
     function keepNotes(keep) {
       const kept = [];
       const stillSelected = [];
-      const marks2 = puzzleNotes.map((note, i) => keep(note, i));
+      const keptFlags = puzzleNotes.map((note, i) => keep(note, i));
       puzzleNotes.forEach((note, i) => {
-        if (!marks2[i]) return;
+        if (!keptFlags[i]) return;
         if (selected.includes(i)) stillSelected.push(kept.length);
         kept.push(note);
       });
       const removed = kept.length !== puzzleNotes.length;
       puzzleNotes = kept;
       selected = stillSelected;
-      if (removed) keepMarked(marks2);
+      if (removed) keepMarked(keptFlags);
       return removed;
     }
-    function keepMarked(marks2) {
-      const next = followKept({ textBoxIndex: textBox ? textBox.index : null, resizing }, marks2);
+    function keepMarked(flags) {
+      const next = followKept({ textBoxIndex: textBox ? textBox.index : null, resizing }, flags);
       if (textBox) textBox.index = next.textBoxIndex;
       resizing = next.resizing;
     }
@@ -4333,13 +4333,13 @@ ${stack}`;
       if (resizing && !kept) loseResize();
       saveNudge();
     }
-    function clickNote({ start: start2, points, shift, detail }) {
-      if (start2 === -1) {
+    function clickNote({ start, points, shift, detail }) {
+      if (start === -1) {
         if (selected.length) select([]);
         else openText(-1, points[0]);
-      } else if (detail >= 2) openText(start2, points[0]);
-      else if (shift) select(selected.includes(start2) ? selected.filter((i) => i !== start2) : [...selected, start2]);
-      else select([start2]);
+      } else if (detail >= 2) openText(start, points[0]);
+      else if (shift) select(selected.includes(start) ? selected.filter((i) => i !== start) : [...selected, start]);
+      else select([start]);
     }
     function rectangleBox({ points }) {
       const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]];
@@ -4667,12 +4667,12 @@ ${stack}`;
           tickCheck(element, box);
           return true;
         }
-        const start2 = indexOfNote(element);
+        const start = indexOfNote(element);
         const shift = event.shiftKey;
-        if (start2 !== -1 && !shift && !selected.includes(start2)) select([start2]);
-        if (start2 !== -1 && !shift) endNudge();
-        const move = start2 === -1 || shift ? null : selected.map((index) => ({ index, note: puzzleNotes[index] }));
-        drag = { start: start2, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null };
+        if (start !== -1 && !shift && !selected.includes(start)) select([start]);
+        if (start !== -1 && !shift) endNudge();
+        const move = start === -1 || shift ? null : selected.map((index) => ({ index, note: puzzleNotes[index] }));
+        drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null };
         pressHeld = true;
         return true;
       },
@@ -4783,7 +4783,7 @@ ${stack}`;
       }
     };
     const tool = Object.fromEntries(Object.entries(toolHandlers).map(([name, handler]) => [name, typeof handler === "function" ? (...args) => textTool.run(() => handler(...args), () => false) : handler]));
-    const start = (app) => {
+    const startOnApp = (app) => {
       if (!storage.off) copyOldKeys(savedData);
       freshInstall = !hasSavedData(savedData);
       color = readColor(savedData.getData(COLOR_KEY));
@@ -4854,7 +4854,7 @@ ${stack}`;
     };
     skipHooks.grayToolButton = grayToolButton;
     skipHooks.hidePanel = hidePanel;
-    guard.start(start);
+    guard.start(startOnApp);
   }
 
   // src/text-anywhere/text-anywhere.js
@@ -4862,7 +4862,7 @@ ${stack}`;
   function boot() {
     if (typeof document === "undefined") return;
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    run(VERSION);
+    runScript(VERSION);
   }
   boot();
   return __toCommonJS(text_anywhere_exports);

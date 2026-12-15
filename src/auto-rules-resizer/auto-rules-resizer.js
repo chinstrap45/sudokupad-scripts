@@ -12,7 +12,7 @@ import { runRules } from './session.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
 const VERSION = '0.7.104'
-// guardId in script-registry.js reads this line as written.
+// A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
 
@@ -47,7 +47,7 @@ const FEATURES = {
     }
   }
 }
-const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
+const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
 export {
@@ -60,7 +60,7 @@ export {
 // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
 function boot () {
   if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  runRules({ guard, features: guard.features, script: { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION } })
+  runRules({ guard: scriptGuard, features: scriptGuard.features, script: { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION } })
 }
 
 if (typeof document !== 'undefined') boot()

@@ -143,15 +143,15 @@ var __exports = (() => {
   var ERROR_LOG_LIMIT = 50;
   var isRefusedWrite = (error) => Boolean(error) && error.name === "QuotaExceededError";
   var REPORT_STACK_LIMIT = 1200;
-  function readErrorLog(storage) {
-    const saved = storage.getItem(ERROR_LOG_KEY);
+  function readErrorLog(store) {
+    const saved = store.getItem(ERROR_LOG_KEY);
     if (saved === null) return [];
     const log = JSON.parse(saved);
     if (!Array.isArray(log)) throw new Error("the saved error log is not a list");
     return log;
   }
-  function clearErrorLog(storage) {
-    storage.removeItem(ERROR_LOG_KEY);
+  function clearErrorLog(store) {
+    store.removeItem(ERROR_LOG_KEY);
   }
   var withStack = (headline, stack) => typeof stack !== "string" || stack === "" ? headline : stack.startsWith(headline) ? stack : `${headline}
 ${stack}`;
@@ -356,7 +356,7 @@ ${stack}`;
             let reached = false;
             let result;
             let failure = null;
-            const sudokupad2 = (fn, sends = true) => {
+            const callSudokupad = (fn, sends = true) => {
               if (sends) reached = true;
               try {
                 return fn();
@@ -365,11 +365,11 @@ ${stack}`;
                 throw error;
               }
             };
-            const stock = (...stockArgs) => sudokupad2(() => {
+            const stock = (...stockArgs) => callSudokupad(() => {
               result = original.apply(this, stockArgs);
               return result;
             });
-            stock.sudokupad = sudokupad2;
+            stock.sudokupad = callSudokupad;
             try {
               return body.call(this, stock, ...args);
             } catch (error) {
@@ -1982,8 +1982,8 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/page.js
-  function runPage(guard2, skips2, VERSION2) {
-    const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard2.features;
+  function runPage(guard, skips, scriptVersion) {
+    const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
     const removeLabels = () => {
       document.getElementById(GROUP_ID)?.remove();
       document.getElementById(FRAME_ID)?.remove();
@@ -2139,9 +2139,9 @@ ${stack}`;
     function onAct(_, action) {
       const pen = ownTool() === PEN_TOOL;
       if (pen && action?.type === "pen") {
-        const start2 = app.tools?.[PEN_TOOL]?.currentPath?.[0];
+        const penStart = app.tools?.[PEN_TOOL]?.currentPath?.[0];
         const [cell] = app.puzzle.selectedCells;
-        const spot = start2 ? { r: start2.r, c: start2.c } : cell && penSpot(cell, action.arg, app.puzzle.cols);
+        const spot = penStart ? { r: penStart.r, c: penStart.c } : cell && penSpot(cell, action.arg, app.puzzle.cols);
         if (spot) pressed = spot;
         paintSelection();
       } else if (SELECTION_ACTS.includes(action?.type)) {
@@ -2294,7 +2294,7 @@ ${stack}`;
         picking = null;
         window.cancelAnimationFrame(frame);
         window.removeEventListener("pointermove", onMove, true);
-        window.removeEventListener("pointerdown", onPress2, true);
+        window.removeEventListener("pointerdown", onPickPress, true);
         window.removeEventListener("keydown", onKey, true);
         document.documentElement.classList.remove(PICK_CLASS);
         document.getElementById(PICK_STYLE_ID)?.remove();
@@ -2310,7 +2310,7 @@ ${stack}`;
         if (picking.renumbers) labels.run(draw);
         else paintPick();
       }, () => finish());
-      const onPress2 = pick.bind((event) => {
+      const onPickPress = pick.bind((event) => {
         event.preventDefault();
         event.stopImmediatePropagation();
         let over = true;
@@ -2335,7 +2335,7 @@ ${stack}`;
         finish();
       };
       window.addEventListener("pointermove", onMove, true);
-      window.addEventListener("pointerdown", onPress2, true);
+      window.addEventListener("pointerdown", onPickPress, true);
       window.addEventListener("keydown", onKey, true);
       endPick = finish;
       follow();
@@ -2346,9 +2346,9 @@ ${stack}`;
     const FRAME_SELECT_ID = `${CLASS_PREFIX}frame-select`;
     const BAND_COLOR_ID = `${CLASS_PREFIX}band-color`;
     const HIGHLIGHT_COLOR_ID = `${CLASS_PREFIX}highlight-color`;
-    const dialogs = guard2.dialogsFor(settingsEntry);
-    const savedStore = guard2.storeFor(saved);
-    const pickStore = guard2.storeFor(pick);
+    const dialogs = guard.dialogsFor(settingsEntry);
+    const savedStore = guard.storeFor(saved);
+    const pickStore = guard.storeFor(pick);
     const snapshotSave = () => snapshotStore(savedStore, tableKeys(SETTING_ROWS), () => {
       const was = savedSettings;
       return () => applySettings(was);
@@ -2364,9 +2364,9 @@ ${stack}`;
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
-        version: VERSION2,
+        version: scriptVersion,
         detailsPage: "adjustable-grid-labels.html",
-        off: guard2.off,
+        off: guard.off,
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
@@ -2527,7 +2527,7 @@ ${stack}`;
       `${MENU} .${ROW_CLASS} input[type=color] { flex: none; width: 18px; height: 18px; margin: 0; padding: 0; cursor: pointer; }`,
       `${MENU} button.${CLASS_PREFIX}more { ${MENU_FOOT_CSS}; height: auto; }`
     ].join("\n");
-    const buttonOffNote = () => guard2.offNote([labels]);
+    const buttonOffNote = () => guard.offNote([labels]);
     const showButtonState = () => {
       const element = (
         /** @type {HTMLElement | null} */
@@ -2636,7 +2636,7 @@ ${stack}`;
         installButton();
         buttonMenu.listen();
         listenForMenuControls();
-        guard2.onOff(button, () => {
+        guard.onOff(button, () => {
           showButtonState();
           buttonMenu.redraw();
         });
@@ -2649,14 +2649,14 @@ ${stack}`;
         })).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
       });
     };
-    Object.assign(skips2, { removeLabels, stopSelection, endPick: () => endPick?.(), closeButtonMenu: () => buttonMenu.close() });
-    guard2.start(start);
+    Object.assign(skips, { removeLabels, stopSelection, endPick: () => endPick?.(), closeButtonMenu: () => buttonMenu.close() });
+    guard.start(start);
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
   var VERSION = "0.8.55";
   var SCRIPT_ID = "adjustable-grid-labels";
-  var skips = {};
+  var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved settings", needs: { "Framework.getData": "function" } },
     labels: {
@@ -2668,8 +2668,8 @@ ${stack}`;
         "app.puzzle.on": "function"
       },
       onSkip: () => {
-        skips.removeLabels?.();
-        skips.stopSelection?.();
+        pageSkips.removeLabels?.();
+        pageSkips.stopSelection?.();
       }
     },
     settings: {
@@ -2694,7 +2694,7 @@ ${stack}`;
         "Framework.app.svgRenderer.constructor.CellSize": "number",
         "app.puzzle.on": "function"
       },
-      onSkip: () => skips.endPick?.()
+      onSkip: () => pageSkips.endPick?.()
     },
     // The bottom-row button and its menu: a failure in either costs the button only, and the labels go on.
     button: {
@@ -2706,7 +2706,7 @@ ${stack}`;
         "app.refreshControls": "function"
       },
       onSkip: () => {
-        skips.closeButtonMenu?.();
+        pageSkips.closeButtonMenu?.();
         document.querySelector(BUTTON)?.remove();
       }
     },
@@ -2722,14 +2722,14 @@ ${stack}`;
         "app.on": "function",
         "app.off": "function"
       },
-      onSkip: () => skips.stopSelection?.()
+      onSkip: () => pageSkips.stopSelection?.()
     }
   };
-  var guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
+  var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   var SETTING_KEYS = tableKeys(SETTING_ROWS);
   function boot() {
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    runPage(guard, skips, VERSION);
+    runPage(scriptGuard, pageSkips, VERSION);
   }
   if (typeof document !== "undefined") boot();
   return __toCommonJS(adjustable_grid_labels_exports);
