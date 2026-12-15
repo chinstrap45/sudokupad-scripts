@@ -39,7 +39,7 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   changed: …", and shows nothing when all is well.
 - **The controls** are one set in every dialog (`dialogFieldsCss` of `lib/settings-dialog.js`, #1473). A plain on/off row is
   SudokuPad's own toggle switch (a checkbox with SudokuPad's `setting-toggle` class, #1538). A checkbox stays where a row of ticks
-  belongs together: Pen Tool Extras' marks table. Auto Color Cells' Mode On is the one lone checkbox: #1618 changed only what the row holds, not its control. A SudokuPad without the switch leaves the
+  belongs together: Pen Tool Extras' marks table. A SudokuPad without the switch leaves the
   dialog plain checkboxes. A checkbox sits inside its label, which is its click area. Every dropdown is outlined in SudokuPad's
   purple. A click area is at least 24 px each way. A field starts at the edge of its column, and one under another is 46 px in,
   where a switch's label starts. A label that is hard to understand has one line of small text under it. Row spacing is each
@@ -103,7 +103,7 @@ The guard is `lib/sudokupad.js`.
 ## The welcome bar
 
 UI Tweaks and Auto Rules Resizer put nothing on the page until you use them, so after install each shows a bar at the bottom:
-"<script> is on. Its options: Settings › ChinStrap's Scripts › <script>", with an **Open options** button that opens its dialog
+"<script> is on. Its options: Settings › ChinStrap's Script Settings › <script>", with an **Open options** button that opens its dialog
 and a × that dismisses it (`lib/welcome-bar.js`). It shows on every load until answered and never after: either button saves the answer
 under `<script>-welcome-bar`, which Restore defaults and Copy settings leave alone. A copy installed before the bar existed shows it once
 too. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle, and with both scripts the two bars stack. With
