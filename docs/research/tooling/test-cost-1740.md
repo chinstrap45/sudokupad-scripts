@@ -36,7 +36,9 @@ the real bugs above, already on `main` (#1308, #1551 twice), and 2 were noise or
 **Cost.**
 - 95 commits touched `live/fuzz/` (21% of 448 since 2026-11-08; 23 of 154, 15%, since 2026-12-01).
 - Growth has flattened: +5,211 lines in week 46, about +50 net in week 50.
-- Since 2026-12-01, 12 product PRs also had to change `live/fuzz/`, because the actions and rules name the scripts' UI.
+- Since 2026-12-01, 10 feature PRs also had to change `live/fuzz/`, because the actions and rules name the scripts' UI:
+  `fec0132c`, `90c9f4d4`, `fb1b7315`, `8188668f`, `f7116069`, `f2a6e966`, `9bc3a817`, `e2e8bea2`, `e97ecbfe`, `b7258c1d`. So did
+  the type check (`4b946ef7`) and five sweep commits (`d6ed3ca7`, `0b6e5f03`, `ca620144`, `eaccac6a`, `6e4a4893`).
 - CI minutes are free (public repo): the PR fuzz used 1,957 minutes over 200 runs (median 5.8), the nightly 1,286 over 42
   (median 31), 18 of those 42 red.
 
@@ -65,3 +67,15 @@ the real bugs above, already on `main` (#1308, #1551 twice), and 2 were noise or
 - **It works:** #831 reported 283 findings suppressed, and #1716 and #1717 dropped already-ruled findings by it. No audit
   read re-raised an ignored finding.
 - **Stale entries:** #1714 found 2. A sample of 15 sections found 1 partly stale.
+
+## Rulings (Chris, 2026-12-15)
+
+- The nightly fuzz keeps growing, measured by its mutant score: each new action or rule names the mutants it newly
+  catches (`live/README.md` § Measuring the fuzz: mutants). A freeze was proposed and turned down.
+- The 16% is stale: it predates #926, #935 and #936, which each went after a class of its misses. The sweep runs again on
+  GitHub Actions for a fresh baseline, then monthly, with planted bugs as the check that the fuzz still works.
+- First score work: mark mutants no player could see and leave them out of the score; go after boundary flips.
+- The nightly skips nights when nothing it tests changed. Stable `data-role` hooks for the actions are measured first.
+- The PR fuzz hunt goes; its smoke run for a fuzz change stays.
+- The site test loses its exact-wording pins and keeps its structural checks and its "never says X" pins.
+- `.audit-ignore.md` stays as it is.

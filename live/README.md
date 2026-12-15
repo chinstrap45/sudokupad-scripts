@@ -430,6 +430,10 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
 - **The table** per script (`mutants-stats.mjs`): per family and in total, the mutants, how many were caught, missed, unreachable or load errors, the seeds that caught the fuzzed ones, and the median time to catch (a miss counts as slower than any catch).
   Worst case it is (scripts x mutants x seeds x budget): the default 7 x 30 x 2 x 30 s is 3.5 hours of hunting; `--file` runs one script.
 
+**The fuzz grows by its score** (Chris, 2026-12-15, #1740): a pull request that adds or changes an action or a rule names, in its description, the mutants
+or plants it newly catches, each replayed with `--plant <id>` missed before the change and caught after it. A change that catches none is a fix to the
+harness or to a wrong rule, and says so. The measure behind the ruling is `docs/research/tooling/test-cost-1740.md`.
+
 ## The pull-request fuzz
 
 `.github/workflows/fuzz-pr.yml` (#724) fuzzes a pull request for 5 minutes (`npm run test:fuzz -- --minutes 5 --shrink-minutes 3`), so a bug a change adds shows on the pull request and not in the nightly the morning after.
