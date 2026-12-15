@@ -119,9 +119,28 @@ under that layer, so their texts are copied over it as well.
 `<use>` copies do not work: SudokuPad's text rules are scoped to `#svgrenderer`, which no selector reaches from inside a `<use>`,
 and on the recording each `<use>` of a text group landed off its group (by 13 units across and 12 up for the givens). The script
 clones each text and writes its computed styles inline, and a MutationObserver redraws the groups that changed. Pen lines, which
-SudokuPad draws between the givens and the marks, now paint over the marks' halos.
+SudokuPad draws between the givens and the marks, painted over every halo until #1720 (§ Over the pen).
 
 A copy is outside its layer, so it takes what the layer is hidden by: SudokuPad's fog masks `#underlay`, `#cages`, `#overlay` and
 `#cell-givens`, and the copies carry the same `mask`. A cage, overlay or underlay text whose middle an opaque shape covers gets no
 copy. SudokuPad 0.620.0 draws a shape half transparent unless its color carries an alpha (`applyLegacyOpacity`), so an opaque cover
 is a color such as `#ffffffff`.
+
+## Over the pen (#1720, 2026-12-15)
+
+SudokuPad's board groups run `#overlay`, `#cell-givens`, `#cell-pen`, `#cell-pencilmarks`, `#cell-candidates`, `#cell-values`
+(read on the recording through the live harness). With the layer just under `#cell-givens`, every pen line painted over every halo,
+and over the givens' and marks' glyphs. The layer now sits just under `#cell-pencilmarks`, so it is over the pen, Pen Tool Extras'
+drag hint beside it included, and the halo cuts a pen line round each given, entered digit, center mark and corner mark. A copy is
+filled as well as stroked, so the layer would cover the givens' glyphs: the givens' texts are copied over the halo, as the texts of
+`#cages`, `#overlay` and `#underlay` already were, and those copies carry the fog's mask the same way.
+
+Taken by the harness at Halo size 8 px, strength 100%, with a pen line along row 5 and column 5. Before, on `dev` at 0.1.118:
+
+![pen over the halo](pen-over-halo-before.png)
+
+After:
+
+![the halo cutting the pen lines round each number](halo-under-pen.png)
+
+`live/ui-tweaks/ui-tweaks-marks.live.mjs` (Halo size over a pen line) reads the pixels beside a given a pen line crosses.

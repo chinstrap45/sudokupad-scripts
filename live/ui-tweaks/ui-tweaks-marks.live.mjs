@@ -7,6 +7,7 @@ import { addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
 import { decode } from '../pixels.mjs'
+import { draw } from '../pen.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
 const DIALOG = UI_TWEAKS_DIALOG
@@ -106,7 +107,7 @@ const state = (p) => p.evaluate(([groups, setterText]) => {
     top: [...layer.querySelectorAll('.ui-tweaks-halo-top text')].map((text) => text.textContent).sort()
   }
   const textsOf = (ids) => ids.flatMap((id) => [...document.querySelectorAll(`#svgrenderer #${id} text`)].map((text) => text.textContent)).sort()
-  out.boardTexts = { halo: textsOf([...groups, 'cages', 'overlay', 'underlay']), top: textsOf(['cages', 'overlay', 'underlay']) }
+  out.boardTexts = { halo: textsOf([...groups, 'cages', 'overlay', 'underlay']), top: textsOf(['cell-givens', 'cages', 'overlay', 'underlay']) }
   return out
 }, [CELL_GROUPS, SETTER_TEXT])
 
@@ -163,7 +164,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     await choose(p, '8 px')
     const now = await state(p)
     assert.equal(now.filters, 0)
-    assert.equal(now.layer.under, 'cell-givens')
+    assert.equal(now.layer.under, 'cell-pencilmarks')
     const look = await haloLook(p)
     assert.equal(look.filter, 'none')
     assert.equal(look.opacity, '0.7')
@@ -296,6 +297,39 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })
+})
+
+// The layer lies over SudokuPad's pen and under the marks (#1720), so the halo cuts a pen line round a given, and the given's ink is copied over the halo.
+describe('Halo size over a pen line', { concurrency: false }, () => {
+  it('beside a given a pen line through it shows the halo, and the given\'s ink shows over both', async () => {
+    const { context, p, errors } = await openBoard()
+    await choose(p, '10 px', '100%')
+    const clip = await p.evaluate(() => {
+      const { x, y, width, height } = Framework.app.grid.getCell(4, 4).elem.getBoundingClientRect()
+      return { x, y, width, height }
+    })
+    const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
+    const row = (image) => Math.floor(image.height / 2)
+    const at = (image, x) => [0, 1, 2].map((channel) => image.data[(row(image) * image.width + x) * 4 + channel])
+    const before = await shot()
+    // The given's first dark pixel from the left on the row through its middle, read with no pen on the board.
+    let ink = Math.floor(before.width / 8)
+    while (ink < before.width - 1 && at(before, ink).some((channel) => channel > 80)) ink++
+    assert.ok(ink < before.width - 1, 'the row crosses the glyph')
+    const halo = await p.evaluate(() => window.getComputedStyle(document.documentElement).getPropertyValue('--puzzle-outlines').match(/[\d.]+/g).slice(0, 3).map(Number))
+    // A free pen line along that row, from the middle of the cell to the right across the whole cell.
+    await p.evaluate(() => Framework.setSetting('toolpen', true))
+    await p.locator('#control-pen').waitFor({ state: 'visible' })
+    await draw(p, 4, { col: 5, dx: -110, dy: 0 })
+    const after = await shot()
+    const edge = after.width - 3
+    assert.ok(at(after, edge).some((channel, i) => channel !== halo[i]), `the pen line runs along the row: ${at(after, edge)}`)
+    const outside = [2, 3, 4].map((back) => at(after, ink - back))
+    assert.ok(outside.some((pixel) => pixel.every((channel, i) => channel === halo[i])), `left of the ink at ${ink}: ${JSON.stringify(outside)}, outline ${halo}`)
+    assert.ok(at(after, ink).every((channel) => channel <= 80), `the given's ink at ${ink}: ${at(after, ink)}`)
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
 })
 
 // Fog over all but r5c5 and r5c6, hiding a given and a cage total; and an underlay's text under an opaque overlay (a color with an alpha keeps SudokuPad from halving the shape's opacity).

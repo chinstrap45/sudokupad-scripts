@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.118
+// @version      0.1.119
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.118'
+  const VERSION = '0.1.119'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -418,14 +418,17 @@
   const HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`
 
   const SVG_NS = 'http://www.w3.org/2000/svg'
-  // A group's own stroke would paint its halo over the groups below it, so the halos are one layer of copies under the cell groups (docs/research/digit-outline-halo/README.md § One layer).
+  // A group's own stroke would paint its halo over the groups below it, so the halos are one layer of copies, over SudokuPad's pen and under the marks, so the halo cuts a pen line
+  // round each digit (docs/research/digit-outline-halo/README.md § One layer, § Over the pen).
   const HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`
   const HALO_CLASS = `${CLASS_PREFIX}halo`
   const HALO_TOP_CLASS = `${CLASS_PREFIX}halo-top`
-  // #underlay, #cages and #overlay lie under the layer, so their texts are copied over it too (docs/research/sudokupad-board-text-groups.md).
   const HALO_CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
+  // #underlay, #cages and #overlay hold shapes as well as text (docs/research/sudokupad-board-text-groups.md).
   const HALO_MIXED_GROUPS = ['underlay', 'cages', 'overlay']
   const HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS]
+  // The groups that lie under the layer: their texts are copied over it too.
+  const HALO_UNDER_GROUPS = [...HALO_MIXED_GROUPS, 'cell-givens']
   const MIXED_SHAPE_SELECTOR = ':is(rect, circle, ellipse, path, polygon)'
   // A puzzle's own textStroke is written into the text's inline style (SvgRenderer.renderText; f-puzzles' white text gets a black one), so that stroke stays.
   const SETTER_STROKE = ':not([style*="stroke:"])'
@@ -551,9 +554,11 @@
     if (!board) return
     const givens = board.querySelector('#cell-givens')
     if (!givens) throw new Error('#cell-givens is missing from the board')
+    const marks = board.querySelector('#cell-pencilmarks')
+    if (!marks) throw new Error('#cell-pencilmarks is missing from the board')
     /** @type {Element | null} */
     let layer = document.getElementById(HALO_LAYER_ID)
-    const rebuilt = !layer || layer.nextElementSibling !== givens
+    const rebuilt = !layer || layer.nextElementSibling !== marks
     if (rebuilt) plan = wholeBoard()
     // Reads first: the mixed groups' shapes only when one of them changed, then each text's copy.
     const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? opaqueShapes() : undefined
@@ -564,7 +569,7 @@
       const mixed = HALO_MIXED_GROUPS.includes(id)
       const all = [...source.querySelectorAll('text')]
       const texts = only ? all.filter((text) => only.has(text)) : all
-      reads.push({ id, source, mixed, all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined)]) })
+      reads.push({ id, source, copiedOver: HALO_UNDER_GROUPS.includes(id), all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined)]) })
     }
     if (rebuilt) {
       layer?.remove()
@@ -572,17 +577,17 @@
       layer = document.createElementNS(SVG_NS, 'g')
       layer.id = HALO_LAYER_ID
       layer.setAttribute('pointer-events', 'none')
-      givens.before(layer)
+      marks.before(layer)
     }
     const halo = childGroup(/** @type {Element} */ (layer), HALO_CLASS)
     const top = childGroup(/** @type {Element} */ (layer), HALO_TOP_CLASS)
-    for (const { id, source, mixed, all, whole, opacity, copies } of reads) {
+    for (const { id, source, copiedOver, all, whole, opacity, copies } of reads) {
       const under = childGroup(halo, id)
-      const over = mixed ? childGroup(top, id) : undefined
+      const over = copiedOver ? childGroup(top, id) : undefined
       if (whole) {
         const entries = new Map()
         const shown = copies.filter(([, copy]) => copy)
-        for (const [text, copy] of shown) entries.set(text, { under: /** @type {Element} */ (copy), over: mixed ? /** @type {Element} */ (copy).cloneNode(true) : undefined })
+        for (const [text, copy] of shown) entries.set(text, { under: /** @type {Element} */ (copy), over: copiedOver ? /** @type {Element} */ (copy).cloneNode(true) : undefined })
         under.replaceChildren(...[...entries.values()].map((entry) => entry.under))
         over?.replaceChildren(...[...entries.values()].map((entry) => /** @type {Element} */ (entry.over)))
         haloCopies.set(id, entries)
@@ -597,7 +602,7 @@
             dropCopies(entries, text)
             continue
           }
-          const entry = { under: copy, over: mixed ? /** @type {Element} */ (copy.cloneNode(true)) : undefined }
+          const entry = { under: copy, over: copiedOver ? /** @type {Element} */ (copy.cloneNode(true)) : undefined }
           if (old) {
             old.under.replaceWith(entry.under)
             if (old.over && entry.over) old.over.replaceWith(entry.over)
