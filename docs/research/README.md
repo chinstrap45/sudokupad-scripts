@@ -81,6 +81,8 @@ folder (`docs/research/setter-hints/`). Paths below are from the repo root;
 Loose probe scripts at this level: `docs/research/sudokupad-pen-alphabet-probe.mjs`, `docs/research/sudokupad-replay-files.mjs`
 and `docs/research/settings-dialog-version-screenshot.mjs`.
 
+- `docs/research/script-costs/README.md` — What each installed userscript costs in main-thread JavaScript on Sudokuvania 2 at load, idle, per entry and per zoom redraw, from a CPU profile in Chris's Windows Chrome (#1678, 2026-12-15); `docs/research/script-costs/script-costs-trace.mjs` takes it and `docs/research/script-costs/script-costs-attribute.mjs` charges native calls to their script.
+
 ## Per script
 
 The six micro-interaction polish notes (No Tab Letters' under UI Tweaks) are one pass of 2026-11-08 over every script of the time: read them
