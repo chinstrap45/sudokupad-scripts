@@ -15,8 +15,15 @@ const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-maste
 // Scripts not in prod yet (#1348): build-site.js leaves their homepage entry off the prod site and keeps it on the dev site, and the
 // README's table never lists them. They keep their root path and @updateURL, so copies already installed still update.
 const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
+// A script written as ES modules, to the folder its source is in (`npm run build` writes the root file from it; docs/adr/0013-scripts-are-built-from-es-modules.md).
+// A script not here is still one hand-kept file with copied lib blocks.
+const SOURCE_FOLDERS = { 'dark-page.user.js': 'src/dark-page' }
+const sourceFolder = (file) => SOURCE_FOLDERS[file]
 const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))
+
+// The SudokuPad scripts still written as one file with copied lib blocks, which sync-lib.js keeps in step with lib/.
+const unmovedScriptFiles = () => scriptFiles().filter((f) => !(f in SOURCE_FOLDERS))
 
 // The text of a SudokuPad script, by its file name.
 function scriptSource (file) {
@@ -25,7 +32,7 @@ function scriptSource (file) {
 }
 
 function guardId (source) {
-  const found = /^ *const SCRIPT_ID = '([a-z-]+)'$/m.exec(source) ?? /createGuard\(\{ script: '([a-z-]+)'/.exec(source)
+  const found = /^ *(?:const|var) SCRIPT_ID = ['"]([a-z-]+)['"];?$/m.exec(source) ?? /createGuard\(\{ script: '([a-z-]+)'/.exec(source)
   if (found === null) throw new Error("no const SCRIPT_ID = '<id>' line and no createGuard({ script: '<id>' ... }) call in the script")
   return found[1]
 }
@@ -35,4 +42,4 @@ const guardIds = () => scriptFiles().map((file) => guardId(scriptSource(file)))
 // The scripts that copy in the welcome bar (lib/welcome-bar.js).
 const welcomeBarScripts = () => scriptFiles().filter((file) => scriptSource(file).includes('// <lib:welcome-bar>'))
 
-module.exports = { HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
+module.exports = { SOURCE_FOLDERS, sourceFolder, unmovedScriptFiles, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

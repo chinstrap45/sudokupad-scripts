@@ -31,6 +31,7 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 
 - a `*.live.mjs`: itself;
 - a root `*.user.js`: `live/<script name>/*.live.mjs`, and for a SudokuPad script every top-level `live/*.live.mjs`, since most of them load every script;
+- a file under `src/<script name>/`: the same live files as that script's root `*.user.js`, and a `lib/<name>.js` a script built from `src/` imports (directly or through another module): the same for each such script;
 - `site/`: `live/site-slideshow.live.mjs`;
 - `package.json` or `node-test.js`, which every live run goes through: `live/startup.live.mjs`, so one live file runs through the changed runner;
 - a file a live file names by a relative path in a string (`./x.mjs`, `../script-registry.js`, `createRequire(...)('../../x.user.js')`,

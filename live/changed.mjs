@@ -21,7 +21,7 @@ const RUNNER_CHECK = 'live/startup.live.mjs'
 // The tables of every script, loaded by nearly every suite: a change to one selects the top-level live files, which load every script through it, and no folder of its
 // own (#1276). A row changes in the same diff as its script, whose own change selects the script's folder.
 const SCRIPT_TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
-const NO_LIVE_EFFECT = [/^(docs|test|pictures|hooks|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|\.gitignore|sync-lib\.js|sync-slides\.js|tag-pictures\.js|site-pages\.js|landing-ref\.js|build-site\.js|perf-baseline\.json)$/]
+const NO_LIVE_EFFECT = [/^(docs|test|pictures|hooks|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|\.gitignore|sync-lib\.js|build\.js|sync-slides\.js|tag-pictures\.js|site-pages\.js|landing-ref\.js|build-site\.js|perf-baseline\.json)$/]
 const sorted = (files) => [...new Set(files)].sort()
 
 // Every relative path written as a string, and every bare `*.user.js` name (a suite that injects another script loads it from the repo root by that name).
@@ -122,12 +122,39 @@ export function installersOf (liveFiles, reach, read = readOrNull) {
   return new Set(liveFiles.filter((root) => [...reach.get(root)].some((file) => files.has(file) && installs(files.get(file)))))
 }
 
-// `scripts`: the root `*.user.js` of the scripts that run on SudokuPad (`scriptFiles()` of `script-registry.js`).
-/** @param {{ changed: string[], liveFiles: string[], reach: Map<string, Set<string>>, scripts: string[], installers?: Set<string> }} selection */
-export function selectLiveFiles ({ changed, liveFiles, reach, scripts, installers = new Set() }) {
+// The shared modules a script built from src/ imports, as `lib/<name>.js` to the root files of the scripts that import it, directly or through another module (#1701).
+// `sources`: a script's root file to its source folder (`SOURCE_FOLDERS` of `script-registry.js`). A module is imported by a relative path ending in `.js`.
+/** @param {Record<string, string>} sources @param {(path: string) => string | null} [read] @param {(folder: string) => string[]} [filesIn] @returns {Map<string, string[]>} */
+export function libImportersOf (sources, read = readOrNull, filesIn = (folder) => /** @type {string[]} */ (readdirSync(`${ROOT}${folder}`, { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => `${folder}/${f}`)) {
+  const importers = new Map()
+  for (const [script, folder] of Object.entries(sources)) {
+    const seen = new Set()
+    const queue = filesIn(folder)
+    while (queue.length) {
+      const file = queue.pop()
+      for (const [, ref] of (read(file) ?? '').matchAll(/\bfrom '(\.{1,2}\/[^']+\.js)'/g)) {
+        const target = posix.normalize(posix.join(posix.dirname(file), ref))
+        if (!target.startsWith('lib/') || seen.has(target)) continue
+        seen.add(target)
+        queue.push(target)
+      }
+    }
+    for (const lib of seen) importers.set(lib, [...(importers.get(lib) ?? []), script])
+  }
+  return importers
+}
+
+// `scripts`: the root `*.user.js` of the scripts that run on SudokuPad (`scriptFiles()` of `script-registry.js`). `libImporters`: `libImportersOf`'s answer.
+// A path under `src/<script name>/` counts as that script's root file, and a `lib/<name>.js` as the root file of each script that imports it.
+/** @param {{ changed: string[], liveFiles: string[], reach: Map<string, Set<string>>, scripts: string[], installers?: Set<string>, libImporters?: Map<string, string[]> }} selection */
+export function selectLiveFiles ({ changed, liveFiles, reach, scripts, installers = new Set(), libImporters = new Map() }) {
   const picked = new Set()
   let widenedBy = null
-  for (const path of changed) {
+  const placedAs = (path) => {
+    const source = /^src\/([^/]+)\//.exec(path)
+    return source ? [`${source[1]}.user.js`] : [path, ...libImporters.get(path) ?? []]
+  }
+  for (const path of changed.flatMap(placedAs)) {
     let placed = NO_LIVE_EFFECT.some((rule) => rule.test(path))
     if (liveFiles.includes(path)) picked.add(path)
     if (RUNNER_FILES.includes(path)) {
@@ -175,9 +202,9 @@ export function changedPaths (ref, cwd = ROOT) {
 /** @param {{ changed: string[] }} change */
 export function plan ({ changed }) {
   const liveFiles = liveFilesIn()
-  const { scriptFiles } = createRequire(import.meta.url)('../script-registry.js')
+  const { scriptFiles, SOURCE_FOLDERS } = createRequire(import.meta.url)('../script-registry.js')
   const reach = reachOf(liveFiles)
-  return { ...selectLiveFiles({ changed, liveFiles, reach, scripts: scriptFiles(), installers: installersOf(liveFiles, reach) }), total: liveFiles.length }
+  return { ...selectLiveFiles({ changed, liveFiles, reach, scripts: scriptFiles(), installers: installersOf(liveFiles, reach), libImporters: libImportersOf(SOURCE_FOLDERS) }), total: liveFiles.length }
 }
 
 // Waits for the load (#1332), then runs the files through `npm run test:live:files`; resolves the exit status. `wait` and `run` are the seams a test replaces.
