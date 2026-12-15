@@ -6,7 +6,7 @@ import { savedState, savedValue } from './settings.mjs'
 import { stable } from './settle.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from './all-scripts.mjs'
 
-// The slider thumb's width in rem, read from lib/slider-row.js, which draws it, through the lib tests' loader (the module is pasted text, not a module).
+// The slider thumb's width in rem, read from lib/slider-row.js, which draws it, through the loader of the tests in test/ (it drops the module's import and export, as sync-lib.js does for a script's copy).
 const { loadLib } = createRequire(import.meta.url)('../test/load-lib.js')
 const { SLIDER_THUMB_REM } = loadLib(['plain', 'sudokupad', 'slider-row'], ['SLIDER_THUMB_REM'])
 

@@ -18,7 +18,7 @@ script between `// <lib:name>` and `// </lib:name>` markers, so an installed scr
 - **Tests**: unit tests are in `test/` (`test/<script name>.test.js`), each shared module's in `lib/<name>.test.js`, and live tests in
   `live/<script name>/`. Every `*.user.js` stays at the root: every installed copy checks that address for updates. Never edit `color-by-digit.user.js`:
   it is Auto Color Cells' handover, frozen at 0.28.1 (`GLOSSARY.md`), and a change to Auto Color Cells never touches it; `test/auto-color-cells-handover.test.js` fails when its bytes change (#1620).
-- **Module formats**: CommonJS at the root, in `lib/` and in `test/` (`require`, `.js`); ES modules in `live/` (`import`, `.mjs`), and a `test/` file that reads `live/` as one (`.mjs`).
+- **Module formats**: CommonJS at the root and in `test/` (`require`, `.js`); ES modules in `lib/` (`import` and `export`, `.js`, with `lib/package.json` saying `"type": "module"`; its `*.test.js` are ES modules too) and in `live/` (`.mjs`), and a `test/` file that reads `live/` as one (`.mjs`). `node sync-lib.js` copies a `lib/` module into a script without its `import` and `export` (`as-script.js`), and a module's `// copy-global` line becomes the `/* global */` comment the copy holds; `test/load-lib.js` evaluates the same text for a `test/` file (#1700, ADR 0013).
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
 - **The PR fuzz** (`.github/workflows/fuzz-pr.yml`) is advisory, not a required check: read a red one, do not wait on it to merge; it comments the seed on the PR (`live/README.md` § The pull-request fuzz).
 - **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push that updates the `dev` branch runs `npm test` and

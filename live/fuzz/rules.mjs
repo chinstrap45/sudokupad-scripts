@@ -23,7 +23,7 @@
 //   noteBoxes     one { text, fill, expected } per finished note with a box: its computed fill, and the fill of the box color Text Anywhere has saved (`boxFill` of the stored value and the note's color), both as computed rgb text
 import { createRequire } from 'node:module'
 
-// The shared color module is pasted text for the scripts, not a module, so it is evaluated here by the lib tests' loader.
+// The shared color module is copied into the scripts as plain statements, and is evaluated here as those by the loader of the tests in test/.
 const { loadLib } = createRequire(import.meta.url)('../../test/load-lib.js')
 const { parseColor, wcagLuminance } = loadLib(['color-math'], ['parseColor', 'wcagLuminance'])
 

@@ -5,6 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { VERSION_LINE } = require('./userscript-header.js')
 const { scriptFiles } = require('./script-registry.js')
+const { asScript } = require('./as-script.js')
 
 const LIB_NAME = '[a-z][a-z0-9-]*'
 const OPEN = new RegExp(`^(\\s*)\\/\\/ <lib:(${LIB_NAME})>\\s*$`)
@@ -15,23 +16,19 @@ const MARKER_WORD = /<\/?lib:/
 const RUN = 'node sync-lib.js'
 const CONST_VERSION = /^(\s*const VERSION = ')(\d+)\.(\d+)\.(\d+)(')$/m
 
-// A lib file's first line may silence the linter for names only the scripts use. A script may use only part of a module, so the copy
-// keeps the silence, scoped to the block.
-const LINT_HEADER = /^\/\* eslint-disable no-unused-vars \*\/\n/
+// A lib file is an ES module and a script's copy is plain statements (as-script.js). The copy is silenced for the linter, scoped to the block, because a
+// script that copies only part of a module leaves names of it unused.
 
 const generatedLine = (name) => `// Generated from lib/${name}.js; edit that file and run ${RUN}.`
 
-const blockLines = (name, module, indent) => {
-  const silenced = LINT_HEADER.test(module)
-  return [
-    `${indent}// <lib:${name}>`,
-    `${indent}${generatedLine(name)}`,
-    ...(silenced ? [`${indent}/* eslint-disable no-unused-vars */`] : []),
-    ...module.replace(LINT_HEADER, '').replace(/\n$/, '').split('\n').map((line) => line === '' ? '' : indent + line),
-    ...(silenced ? [`${indent}/* eslint-enable no-unused-vars */`] : []),
-    `${indent}// </lib:${name}>`
-  ]
-}
+const blockLines = (name, module, indent) => [
+  `${indent}// <lib:${name}>`,
+  `${indent}${generatedLine(name)}`,
+  `${indent}/* eslint-disable no-unused-vars */`,
+  ...asScript(module).replace(/\n$/, '').split('\n').map((line) => line === '' ? '' : indent + line),
+  `${indent}/* eslint-enable no-unused-vars */`,
+  `${indent}// </lib:${name}>`
+]
 
 const ANY_CONST_VERSION = /^\s*const VERSION =/m
 
@@ -58,7 +55,6 @@ const definesName = (module, name) => new RegExp(`^(?:const|let|var|function\\*?
 // statement holding an arrow or `function`, which only runs when called. A statement is a line at column 0 and what is indented after it.
 // A load-time use inside such a callback is missed, never invented.
 const loadTimeText = (module) => module
-  .replace(LINT_HEADER, '')
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/(^|\s)\/\/.*$/gm, '$1')
   .split(/\n(?=[^\s}\])`])/)
@@ -81,7 +77,8 @@ function dependencyProblems (copied, readModule, libNames) {
   return problems
 }
 
-function syncText (source, readModule, libNames) {
+function syncText (source, readRaw, libNames) {
+  const readModule = (name) => { const text = readRaw(name); return text === undefined ? undefined : asScript(text) }
   const lines = source.split('\n')
   const out = []
   const changed = []
@@ -109,7 +106,7 @@ function syncText (source, readModule, libNames) {
       problems.push(`line ${i + 1}: no module lib/${name}.js`)
       out.push(...lines.slice(i, end + 1))
     } else {
-      const block = blockLines(name, module, indent)
+      const block = blockLines(name, readRaw(name), indent)
       if (block.join('\n') !== lines.slice(i, end + 1).join('\n')) changed.push(name)
       out.push(...block)
       copied.push(name)

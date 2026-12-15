@@ -5,6 +5,8 @@
     "noEmit": true,
     "strict": false,
     "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "lib": ["es2023", "es2024.collection", "dom", "dom.iterable"],
     "types": []
   },

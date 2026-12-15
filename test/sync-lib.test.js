@@ -7,12 +7,13 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { syncText, readLib, generatedLine, libNamesOnDisk, libBlockNames, withoutLibBlocks } = require('../sync-lib.js')
 const { scriptFiles } = require('../script-registry.js')
+const { asScript } = require('../as-script.js')
 
 const syncPlain = (source, readModule) => syncText(source, readModule, [])
 const modules = { plain: 'const a = 1\n\nconst b = 2\n' }
 const read = (name) => modules[name]
 const script = (inner, version = '1.2.3') => `// @version      ${version}\n(function () {\n  const VERSION = '${version}'\n${inner}\n})()\n`
-const block = (body) => `  // <lib:plain>\n  ${generatedLine('plain')}\n${body}\n  // </lib:plain>`
+const block = (body) => `  // <lib:plain>\n  ${generatedLine('plain')}\n  /* eslint-disable no-unused-vars */\n${body}\n  /* eslint-enable no-unused-vars */\n  // </lib:plain>`
 const current = block('  const a = 1\n\n  const b = 2')
 
 test('a current block is left alone and the version stays', () => {
@@ -32,10 +33,15 @@ test('a block with no generated line is rewritten', () => {
   assert.equal(result.text, script(current, '1.2.4'))
 })
 
-test('a module that silences the linter keeps the silence inside its copy, so a script may use part of it', () => {
-  const silenced = { plain: '/* eslint-disable no-unused-vars */\nconst a = 1\n' }
-  const result = syncPlain(script(block('  const a = 0')), (name) => silenced[name])
-  assert.equal(result.text, script(`  // <lib:plain>\n  ${generatedLine('plain')}\n  /* eslint-disable no-unused-vars */\n  const a = 1\n  /* eslint-enable no-unused-vars */\n  // </lib:plain>`, '1.2.4'))
+test('a copy is silenced for the linter, so a script may use part of a module', () => {
+  const result = syncPlain(script(block('  const a = 0')), read)
+  assert.equal(result.text, script(current, '1.2.4'))
+})
+
+test('a copy drops the module\'s import lines and export keyword, and turns its copy-global line into a global comment', () => {
+  const esm = { plain: "import { b } from './other.js'\n// copy-global b // eslint-disable-line no-redeclare\nexport const a = 1\nexport function f () {}\nexport async function g () {}\nconst exported = 'export const x'\n" }
+  const result = syncPlain(script(block('  const a = 0')), (name) => esm[name])
+  assert.equal(result.text, script(block("  /* global b */ // eslint-disable-line no-redeclare\n  const a = 1\n  function f () {}\n  async function g () {}\n  const exported = 'export const x'"), '1.2.4'))
 })
 
 test('an unknown module is a problem and the text is untouched', () => {
@@ -141,7 +147,7 @@ test('every form of the global comment is read, and a name with a regex characte
 function runCommand (scripts, /** @type {Record<string, string>} */ libFiles = { plain: modules.plain }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-lib-'))
   try {
-    for (const tool of ['sync-lib.js', 'script-registry.js', 'userscript-header.js']) fs.copyFileSync(path.join(__dirname, '..', tool), path.join(dir, tool))
+    for (const tool of ['sync-lib.js', 'as-script.js', 'script-registry.js', 'userscript-header.js']) fs.copyFileSync(path.join(__dirname, '..', tool), path.join(dir, tool))
     fs.mkdirSync(path.join(dir, 'lib'))
     for (const [name, text] of Object.entries(libFiles)) fs.writeFileSync(path.join(dir, 'lib', `${name}.js`), text)
     for (const [file, text] of Object.entries(scripts)) fs.writeFileSync(path.join(dir, file), text)
@@ -185,13 +191,13 @@ test('every lib module a script copies is named by the script itself or by anoth
   const topLevelNames = (source) => [...source.matchAll(/^(?:const|let|function) ([A-Za-z_$][\w$]*)/gm)].map((match) => match[1])
   const mentions = (source, name) => new RegExp(`(?<![\\w$.])${name.replaceAll('$', '\\$')}(?![\\w$])`).test(source)
   // A module's own comments and `global` lines name what it does not call.
-  const codeOf = (name) => readLib(name).replace(/\/\*[^]*?\*\/|^\s*\/\/.*$/gm, '')
+  const codeOf = (name) => asScript(readLib(name)).replace(/\/\*[^]*?\*\/|^\s*\/\/.*$/gm, '')
   const unused = scriptFiles().flatMap((file) => {
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
     const blocks = libBlockNames(source)
     return blocks.filter((block) => {
       const rest = [withoutLibBlocks(source), ...blocks.filter((other) => other !== block).map(codeOf)].join('\n')
-      return !topLevelNames(readLib(block)).some((name) => mentions(rest, name))
+      return !topLevelNames(asScript(readLib(block))).some((name) => mentions(rest, name))
     }).map((block) => `${file}: ${block}`)
   })
   assert.deepEqual(unused, [])
