@@ -9,8 +9,7 @@ const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore, asStore } = require('./fake-store.js')
 const { startScript } = require('./unit-start.js')
 const { pageStandIn } = require('./page-stand-in.js')
-const { loadLib } = require('./load-lib.js')
-const { SUDOKUPAD_PURPLE } = loadLib(['sudokupad'], ['SUDOKUPAD_PURPLE'])
+const { SUDOKUPAD_PURPLE } = require('../lib/sudokupad.js')
 const {
   SUDOKUPAD_PEN_COLORS,
   readPenColors, presetColorSet, startupPenColors, PRESET_LABELS,

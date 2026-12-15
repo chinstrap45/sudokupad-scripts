@@ -4,13 +4,12 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
-const { loadLib } = require('./load-lib.js')
-const { SETTINGS_DIALOG_MODULES } = require('./settings-dialog-modules.js')
 const { fakeClaimDocument, fakePress } = require('./fake-press.js')
 
 const ROOT = join(__dirname, '..')
 const colorByDigit = require(join(ROOT, 'auto-color-cells.user.js'))
-const { showSettingsDialog } = loadLib(SETTINGS_DIALOG_MODULES, ['showSettingsDialog'], { Framework: {}, document: fakeClaimDocument() })
+Object.assign(globalThis, { Framework: {}, document: fakeClaimDocument() })
+const { showSettingsDialog } = /** @type {Record<string, any>} */ (require('../lib/settings-dialog.js'))
 
 // The shared dialog, with SudokuPad's showDialog and the page faked: Save, Cancel and the extra buttons are the options showDialog is given.
 function fakeDialog ({ save, restore }) {

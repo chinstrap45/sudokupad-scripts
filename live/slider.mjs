@@ -1,14 +1,12 @@
 // Shared by the live checks: a panel slider set with the real mouse, and attack 17 (a slider drag with a tool hotkey mid-drag). Not a check itself, so `live/**/*.live.mjs` skips it.
 
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { savedState, savedValue } from './settings.mjs'
 import { stable } from './settle.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from './all-scripts.mjs'
 
-// The slider thumb's width in rem, read from lib/slider-row.js, which draws it, through the loader of the tests in test/ (it drops the module's import and export, as sync-lib.js does for a script's copy).
-const { loadLib } = createRequire(import.meta.url)('../test/load-lib.js')
-const { SLIDER_THUMB_REM } = loadLib(['plain', 'sudokupad', 'slider-row'], ['SLIDER_THUMB_REM'])
+// The slider thumb's width in rem, read from lib/slider-row.js, which draws it.
+import { SLIDER_THUMB_REM } from '../lib/slider-row.js'
 
 // Presses on `slider`'s track where `value` lies and releases, with real mouse input. The thumb's centre runs from half a thumb in from each end of the track.
 // A press on the thumb drags it by the offset it was pressed at and does not jump, so when the thumb is under the target the track is first pressed at its other end.
@@ -18,7 +16,7 @@ export async function slideTo (p, slider, value) {
     const input = /** @type {HTMLInputElement} */ (document.querySelector(selector))
     const { x, y, width, height } = input.getBoundingClientRect()
     return { box: { x, y, width, height }, min: Number(input.min), max: Number(input.max), now: Number(input.value), thumb: rem * parseFloat(window.getComputedStyle(document.documentElement).fontSize) }
-  }, [slider, SLIDER_THUMB_REM])
+  }, /** @type {[string, number]} */ ([slider, SLIDER_THUMB_REM]))
   const xOf = (v) => box.x + thumb / 2 + (box.width - thumb) * (v - min) / (max - min)
   const y = box.y + box.height / 2
   if (Math.abs(xOf(now) - xOf(value)) < thumb && now !== value) await p.mouse.click(xOf(value <= (min + max) / 2 ? max : min), y)

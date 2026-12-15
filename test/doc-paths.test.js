@@ -29,10 +29,10 @@ describe('deadPaths', () => {
     assert.deepEqual(deadPaths('`docs/research/<script name>/` `*.user.js` `npm test` `https://x.y/z` `.scratch/p.mjs` `origin/main` `GLOSSARY`', only()), [])
   })
   it('drops a line number or a section from the span and checks the path', () => {
-    assert.deepEqual(namedPaths('`sync-lib.js:136` `live/README.md § The fuzz run`'), ['sync-lib.js', 'live/README.md'])
+    assert.deepEqual(namedPaths('`script-registry.js:136` `live/README.md § The fuzz run`'), ['script-registry.js', 'live/README.md'])
   })
   it('skips a relative example', () => {
-    assert.deepEqual(namedPaths('`./x.mjs` `../sync-lib.js`'), [])
+    assert.deepEqual(namedPaths('`./x.mjs` `../script-registry.js`'), [])
   })
   it('reads a bare root file with a .toml extension', () => {
     assert.deepEqual(namedPaths('`wrangler.toml`'), ['wrangler.toml'])

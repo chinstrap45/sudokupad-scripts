@@ -12,7 +12,7 @@ with `@updateURL` and `@downloadURL` naming `auto-color-cells.user.js`, its `@ho
 dashboard row under the new `@name`. `npm run test:tampermonkey`'s old-copy case follows both steps.
 
 Nobody edits it: `test/auto-color-cells-handover.test.js` fails when its bytes change, and `script-registry.js` (`HANDOVERS`) keeps it
-off every list of published scripts, so `sync-lib.js`, the site, the fuzz and the version check pass it by. A finding raised inside it
+off every list of published scripts, so the build, the site, the fuzz and the version check pass it by. A finding raised inside it
 is acted on in `auto-color-cells.user.js` or `lib/`.
 
 The old details page, `site/color-by-digit.html`, is a redirect to `auto-color-cells.html`, as Text Anywhere's old page is to
