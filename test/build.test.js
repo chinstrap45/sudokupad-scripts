@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { render, build, problemWith, RUN } = require('../build.js')
-const { SOURCE_FOLDERS, publishedScriptFiles } = require('../script-registry.js')
+const { SOURCE_FOLDERS, HANDOVERS, publishedScriptFiles } = require('../script-registry.js')
 const { headerVersion, VERSION_LINE } = require('../userscript-header.js')
 
 const ROOT = path.join(__dirname, '..')
@@ -35,6 +35,7 @@ for (const [file, folder] of MOVED) {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8')
     assert.ok(text.startsWith('// ==UserScript==\n'), 'the header is first')
     assert.ok(text.split('\n').length > 200, 'many lines, so not minified')
+    assert.match(text, /\bfunction [A-Za-z_$][\w$]*\s*\(/, 'function names are kept')
     // Only a script that declares `const VERSION` (to report in its guard) has one to keep equal; the Logic Masters scripts have none.
     if (/\bVERSION = /.test(text)) assert.ok(text.includes(`VERSION = "${headerVersion(text)}"`), 'const VERSION equals @version')
   })
@@ -47,6 +48,11 @@ for (const [file, folder] of MOVED) {
     for (const name of [`${path.basename(folder)}.js`, 'header.txt']) assert.ok(fs.existsSync(path.join(ROOT, folder, name)), name)
   })
 }
+
+test('every published script has a source folder that exists, and a handover has none, so it is never built', () => {
+  for (const file of publishedScriptFiles()) assert.ok(fs.statSync(path.join(ROOT, SOURCE_FOLDERS[file] ?? 'missing')).isDirectory(), file)
+  for (const handover of Object.keys(HANDOVERS)) assert.ok(!(handover in SOURCE_FOLDERS), handover)
+})
 
 test('every script with a source folder is a published script', () => {
   for (const [file] of MOVED) assert.ok(publishedScriptFiles().includes(file), file)
