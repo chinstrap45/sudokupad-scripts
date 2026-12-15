@@ -54,6 +54,7 @@ async function render (folder, root = __dirname) {
 const BUILT_VERSION = /^(\s*(?:const|var) VERSION = ['"])\d+\.\d+\.\d+(['"];?)$/m
 const withoutVersions = (text) => text.replace(VERSION_LINE, '$1').replace(BUILT_VERSION, '$1$2')
 const versionOf = (text) => VERSION_LINE.exec(text).slice(2, 5).join('.')
+const isAfter = (a, b) => { const at = a.findIndex((part, i) => part !== b[i]); return at !== -1 && a[at] > b[at] }
 
 /**
  * What is wrong with a committed root file next to what its sources build, or null. The same words the build-gate test fails with.
@@ -73,8 +74,11 @@ async function build (file, root = __dirname) {
   const committed = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null
   let built = await render(folder, root)
   if (committed !== null && built !== committed && withoutVersions(built) !== withoutVersions(committed)) {
-    const [major, minor, patch] = versionOf(committed).split('.')
-    const raised = `${major}.${minor}.${Number(patch) + 1}`
+    const [major, minor, patch] = versionOf(committed).split('.').map(Number)
+    const held = versionOf(built).split('.').map(Number)
+    // A version the author raised by hand, past the committed one's next patch, stays; any other is raised to that patch.
+    const next = [major, minor, patch + 1]
+    const raised = isAfter(held, next) ? held.join('.') : next.join('.')
     // The raised version is written to the sources, so a rebuild finds nothing more to raise.
     /** @type {[string, RegExp][]} */
     const versioned = [[path.join(root, folder, 'header.txt'), VERSION_LINE], [path.join(root, entryOf(folder)), CONST_VERSION]]

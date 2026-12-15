@@ -5,11 +5,22 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { render, build, problemWith, RUN } = require('../build.js')
-const { SOURCE_FOLDERS, HANDOVERS, publishedScriptFiles } = require('../script-registry.js')
+const { SOURCE_FOLDERS, HANDOVERS, OTHER_SITE_SCRIPTS, publishedScriptFiles } = require('../script-registry.js')
 const { headerVersion, VERSION_LINE } = require('../userscript-header.js')
 
 const ROOT = path.join(__dirname, '..')
 const MOVED = Object.entries(SOURCE_FOLDERS)
+
+const IDENTIFIER = /[A-Za-z_$][\w$]*/g
+const identifiersIn = (dir) => new Set(fs.readdirSync(dir).filter((f) => f.endsWith('.js')).flatMap((f) => fs.readFileSync(path.join(dir, f), 'utf8').match(IDENTIFIER) ?? []))
+// A name esbuild made by putting a number after one the sources hold, because two modules (or a name and the one it shadows) shared it: `guard2`.
+function collisionNames (text, folder) {
+  const own = new Set([...identifiersIn(path.join(ROOT, 'lib')), ...identifiersIn(path.join(ROOT, folder))])
+  return [...new Set(text.match(IDENTIFIER))].filter((name) => {
+    const base = /^([A-Za-z_$][\w$]*[A-Za-z_$])\d+$/.exec(name)?.[1]
+    return base !== undefined && base.length > 1 && own.has(base) && !own.has(name)
+  })
+}
 
 // A copy of the repo's sources for one script in a temporary folder, with the root file as committed, so a build there changes nothing of the repo.
 function copyOf (file) {
@@ -22,22 +33,19 @@ function copyOf (file) {
 
 for (const [file, folder] of MOVED) {
   test(`${file} is what ${folder}/ builds: ${RUN} when it is not`, async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-gate-'))
-    try {
-      fs.writeFileSync(path.join(dir, file), await render(folder))
-      assert.equal(problemWith(fs.readFileSync(path.join(dir, file), 'utf8'), fs.readFileSync(path.join(ROOT, file), 'utf8')), null)
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true })
-    }
+    assert.equal(problemWith(await render(folder), fs.readFileSync(path.join(ROOT, file), 'utf8')), null)
   })
 
   test(`${file} starts with its header, is not minified, and keeps the version its header and VERSION share`, () => {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8')
     assert.ok(text.startsWith('// ==UserScript==\n'), 'the header is first')
     assert.ok(text.split('\n').length > 200, 'many lines, so not minified')
-    assert.match(text, /\bfunction [A-Za-z_$][\w$]*\s*\(/, 'function names are kept')
-    // Only a script that declares `const VERSION` (to report in its guard) has one to keep equal; the Logic Masters scripts have none.
-    if (/\bVERSION = /.test(text)) assert.ok(text.includes(`VERSION = "${headerVersion(text)}"`), 'const VERSION equals @version')
+    // The Logic Masters scripts, which have no guard, are the only ones with no `const VERSION` to keep equal.
+    if (!OTHER_SITE_SCRIPTS.includes(file)) assert.ok(text.includes(`VERSION = "${headerVersion(text)}"`), 'const VERSION equals @version')
+  })
+
+  test(`${file} keeps the names of ${folder}/ and lib/: esbuild renamed none to a name with a number after it`, () => {
+    assert.deepEqual(collisionNames(fs.readFileSync(path.join(ROOT, file), 'utf8'), folder), [])
   })
 
   test(`${file} is ignored by the linter, which reads ${folder}/ instead`, () => {
@@ -66,7 +74,14 @@ test('problemWith: equal files are fine; any other difference names the build co
   assert.match(problemWith(file('1.2.4', 'b'), file('1.2.3', 'a')), /not what its sources build.*npm run build/)
 })
 
-for (const [file, folder] of MOVED.slice(0, 1)) {
+test('collisionNames finds a name esbuild suffixed and leaves a name the sources hold', () => {
+  const folder = SOURCE_FOLDERS['dark-page.user.js']
+  assert.deepEqual(collisionNames('var SCRIPT_ID; var e3 = 2e3; var neverInTheSources2', folder), [])
+  assert.deepEqual(collisionNames('function createGuard2() {}', folder), ['createGuard2'])
+})
+
+{
+  const [[file, folder]] = MOVED
   test(`building ${file} after a change in ${folder}/ raises the patch version once, in the header, VERSION and the file; a second build changes nothing`, async () => {
     const dir = copyOf(file)
     try {
@@ -99,4 +114,27 @@ for (const [file, folder] of MOVED.slice(0, 1)) {
       fs.rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  test(`building ${file} keeps a version the author raised by hand above the committed one, with a code change in the same build`, async () => {
+    const dir = copyOf(file)
+    try {
+      const committed = headerVersion(fs.readFileSync(path.join(dir, file), 'utf8')).split('.').map(Number)
+      const handSet = `${committed[0]}.${committed[1] + 1}.0`
+      const header = path.join(dir, folder, 'header.txt')
+      fs.writeFileSync(header, fs.readFileSync(header, 'utf8').replace(VERSION_LINE, (_, head, _a, _b, _c, tail) => `${head}${handSet}${tail}`))
+      const entry = path.join(dir, folder, `${path.basename(folder)}.js`)
+      fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8').replace(/^(const VERSION = ')[\d.]+(')$/m, `$1${handSet}$2`) + "\nglobalThis.__changedByTest = 'x'\n")
+      await build(file, dir)
+      const built = fs.readFileSync(path.join(dir, file), 'utf8')
+      assert.equal(headerVersion(built), handSet)
+      assert.ok(built.includes(`VERSION = "${handSet}"`))
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
 }
+
+test('docs/agents/review-generated-paths.txt lists exactly the built scripts', () => {
+  const listed = fs.readFileSync(path.join(ROOT, 'docs/agents/review-generated-paths.txt'), 'utf8').split('\n').filter((line) => line !== '' && !line.startsWith('#'))
+  assert.deepEqual([...listed].sort(), Object.keys(SOURCE_FOLDERS).sort())
+})
