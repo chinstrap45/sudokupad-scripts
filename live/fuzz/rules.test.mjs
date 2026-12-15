@@ -105,7 +105,7 @@ describe('the rules', () => {
     })
     it('reads a fence line with the patterns Text Anywhere reads it with (#1642)', () => {
       const script = readFileSync(new URL('../../text-anywhere.user.js', import.meta.url), 'utf8')
-      for (const [name, pattern] of Object.entries({ FENCE_OPEN, FENCE_CLOSE })) assert.ok(script.includes(`const ${name} = ${pattern}\n`), name)
+      for (const [name, pattern] of Object.entries({ FENCE_OPEN, FENCE_CLOSE })) assert.ok(script.includes(`var ${name} = ${pattern};\n`), name)
     })
     it('holds for a header, a subtext line, an italic and inline code, whose drawn text has the markup left out (#930)', () => {
       const saved = notes('# Title\n-# small print\n_slow_ and snake_case and `x = 1`')

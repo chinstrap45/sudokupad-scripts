@@ -58,8 +58,8 @@ export const PLANTS = [
     file: 'text-anywhere.user.js',
     kind: 'crash',
     bug: 'Text Anywhere logs a console.error every time it loads the saved notes',
-    find: '    setNotesHidden(false)\n    puzzleNotes = savedNotes.load(',
-    replace: '    setNotesHidden(false)\n    console.error(\'text-anywhere: restart cache not cleared\')\n    puzzleNotes = savedNotes.load(',
+    find: '      setNotesHidden(false);\n      puzzleNotes = savedNotes.load(',
+    replace: '      setNotesHidden(false);\n      console.error("text-anywhere: restart cache not cleared");\n      puzzleNotes = savedNotes.load(',
     expect: /restart cache not cleared/
   },
   {
@@ -67,8 +67,8 @@ export const PLANTS = [
     file: 'text-anywhere.user.js',
     kind: 'rule',
     bug: 'Text Anywhere saves a changed box color but keeps drawing boxes in the old one',
-    find: '    look[name] = value\n    saveLook(savedData, row, value)',
-    replace: '    look[name] = name === \'boxColor\' ? look[name] : value\n    saveLook(savedData, row, value)',
+    find: '      look[name] = value;\n      saveLook(savedData, row, value);',
+    replace: '      look[name] = name === "boxColor" ? look[name] : value;\n      saveLook(savedData, row, value);',
     expect: /note-box-color/
   },
   {
