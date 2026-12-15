@@ -361,7 +361,7 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
 
 // An entry in one cell re-copies that cell's text and no other (#1695): the halo's other copies stay the same nodes, so a board of thousands of texts costs one text a change.
 describe('Halo upkeep after an entry', { concurrency: false }, () => {
-  const enter = (p, row, col, type, arg) => p.evaluate(([r, c, t, a]) => {
+  const act = (p, row, col, type, arg) => p.evaluate(([r, c, t, a]) => {
     const app = Framework.app
     app.deselect()
     app.select(app.grid.getCell(r, c))
@@ -386,18 +386,18 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
   it('an entry in one cell adds its own copy and leaves the others in its group the same nodes', async () => {
     const { context, p, errors } = await openBoard()
     await choose(p, '8 px')
-    await enter(p, 3, 1, 'value', '6')
-    await enter(p, 1, 1, 'value', '5')
-    await enter(p, 0, 3, 'candidates', '7')
+    await act(p, 3, 1, 'value', '6')
+    await act(p, 1, 1, 'value', '5')
+    await act(p, 0, 3, 'candidates', '7')
     assert.deepEqual(await mark(p), ['cell-candidates:7', 'cell-values:5', 'cell-values:6'])
-    await enter(p, 0, 2, 'value', '4')
+    await act(p, 0, 2, 'value', '4')
     assert.deepEqual((await fresh(p, 'cell-values')).sort(), ['4:new', '5:yes', '6:yes'])
     assert.deepEqual(await fresh(p, 'cell-candidates'), ['7:yes'])
     // The copies stay in the texts' order, whichever cell was entered last.
     const [board, copies] = await order(p)
     assert.deepEqual(copies, board)
     // Clearing the entry takes its copy away and leaves the rest.
-    await enter(p, 0, 2, 'clear', 'normal')
+    await act(p, 0, 2, 'clear', 'normal')
     assert.deepEqual((await fresh(p, 'cell-values')).sort(), ['5:yes', '6:yes'])
     assert.deepEqual(errors, [])
     await context.close()
@@ -406,8 +406,8 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
   it('a text that stays in the page but is hidden loses its copy, and gets one when shown again', async () => {
     const { context, p, errors } = await openBoard()
     await choose(p, '8 px')
-    await enter(p, 1, 1, 'value', '5')
-    await enter(p, 3, 1, 'value', '6')
+    await act(p, 1, 1, 'value', '5')
+    await act(p, 3, 1, 'value', '6')
     await mark(p)
     await p.evaluate(() => { document.querySelector('#cell-values text').setAttribute('style', 'display: none') })
     assert.equal((await fresh(p, 'cell-values')).length, 1)
@@ -422,7 +422,7 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
   it('a style sheet added in the same moment as an entry still restyles the copies', async () => {
     const { context, p, errors } = await openBoard()
     await choose(p, '8 px')
-    await enter(p, 1, 1, 'value', '5')
+    await act(p, 1, 1, 'value', '5')
     await p.evaluate(() => {
       const a = Framework.app
       a.select(a.grid.getCell(3, 1))
