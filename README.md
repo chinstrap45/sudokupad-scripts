@@ -33,11 +33,11 @@ they are waiting, and a click on a **Busy, try later** label tries that picture 
 
 ## Settings
 
-Each SudokuPad script adds an entry to SudokuPad's settings, in the section **ChinStrap's Script Settings** at the bottom. The section is open at first and stays collapsed once you collapse it. A script's dialog shows its version at the right end of its footer, beside a help link to the script's own page (the homepage for a script with none).
+Each SudokuPad script adds an entry to SudokuPad's settings, in the section **ChinStrap's Script Settings** at the bottom. The section is open at first and stays collapsed once you collapse it.
 
 Settings live in the browser's own storage, so another browser profile or device starts with none. Each of those dialogs has **Copy** and **Paste**, two buttons at the right end of the title row: Copy puts that script's settings, as they are now, on the clipboard as one line of JSON, and Paste, in the other browser, saves what the clipboard holds and applies it at once. Paste keeps only that script's own settings, skips any value the script would not accept and says how many, and tells you when the text is not settings. It needs the browser's clipboard permission, which the browser asks for on first use.
 
-If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to check for an update, a link to report it and a × to dismiss it. A script's button whose part is off is grayed and says why. The script's dialog lists the same part as off. Under every dialog, a help link opens in a new tab: the script's own page (**Help: the (script) page**) for a script with one, and **All scripts and help** (the homepage) for the rest. While the error log has entries, **Copy error log** beside it puts the record of each part that has turned off on the clipboard, and **Clear error log** empties it.
+If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to check for an update, a link to report it and a × to dismiss it. A script's button whose part is off is grayed and says why. The script's dialog lists the same part as off. Under every dialog, beside the script's version at the right end, a help link opens in a new tab: the script's own page (**Help: the (script) page**) for a script with one, and **All scripts and help** (the homepage) for the rest. While the error log has entries, **Copy error log** beside it puts the record of each part that has turned off on the clipboard, and **Clear error log** empties it.
 
 ## Questions, bugs and suggestions
 

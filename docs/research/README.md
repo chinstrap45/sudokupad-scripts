@@ -238,6 +238,11 @@ The research tickets of the co-op room map (#1159), a planned script for one sha
 - `docs/research/co-op-room/transports-for-co-op.md` — What can carry actions between browsers, and what each costs (#1162,
   2026-11-23). sudokupad.app sends no CSP and no `X-Frame-Options`; an owner-run relay on Cloudflare Durable Objects or Fly.io
   is single dollars a month at 1,000 rooms a day, hosted services tens to thousands. Facts only; the pick is a later ticket.
+- `docs/research/co-op-room/other-ways-to-a-room.md` — Every way to a co-op room besides a Tampermonkey script (#1175,
+  2026-11-28). Verdict: a SudokuPad user plugin added by one pasted line or bookmarklet click runs on every later load with no
+  extension; the Project 9x9 frame API mirrors every entry out but writes only digits in; SudokuPad's own scripts boot on another
+  origin, but the code is Sven's and not licensed for reuse. Read from 0.616.0, partly run with
+  `docs/research/co-op-room/other-ways-probe.mjs`.
 
 ## Logic Masters observation list
 
@@ -262,12 +267,6 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   Verdict: a custom `metadata` key survives `scl` and `fpuz` and is readable by a script but drawn nowhere. Any `scl` or `fpuz`
   body of 1000 or more characters becomes a short link that anyone can read back. Read from 0.616.0, some run; the probe is
   `docs/research/setter-hints/what-a-puzzle-link-can-carry-probe.mjs`.
-
-- `docs/research/co-op-room/other-ways-to-a-room.md` — Every way to a co-op room besides a Tampermonkey script (#1175,
-  2026-11-28). Verdict: a SudokuPad user plugin added by one pasted line or bookmarklet click runs on every later load with no
-  extension; the Project 9x9 frame API mirrors every entry out but writes only digits in; SudokuPad's own scripts boot on another
-  origin, but the code is Sven's and not licensed for reuse. Read from 0.616.0, partly run with
-  `docs/research/co-op-room/other-ways-probe.mjs`.
 
 ## Designer audit
 
