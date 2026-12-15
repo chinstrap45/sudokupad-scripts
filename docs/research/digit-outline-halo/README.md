@@ -107,3 +107,20 @@ dark set. A filter flooding with that color and a `flood-opacity` multiplies the
 70% at 0.49. The script floods with `rgb(from var(--puzzle-outlines) r g b / 1)`, so the strength is the halo's whole alpha. The `/ 1`
 is needed: a relative color with no alpha given keeps the origin's (Chromium computed `color(srgb 1 1 1 / 0.7)` without it).
 `live/ui-tweaks/ui-tweaks-marks.live.mjs` reads the pixel.
+
+## One layer (#1671, 2026-12-14)
+
+A filter on each text group drew that group's halo and text together, so a later group's halo painted over an earlier group's
+digits (§ Between groups): a center mark's halo cut the corner mark beside it. UI Tweaks now draws every halo as one layer, just
+under `#cell-givens`, from copies of the text, with a filter that keeps only the halo. `#cages`, `#overlay` and `#underlay` lie
+under that layer, so their texts are copied over it as well.
+
+`<use>` copies do not work: SudokuPad's text rules are scoped to `#svgrenderer`, which no selector reaches from inside a `<use>`,
+and on the recording each `<use>` of a text group landed off its group (by 13 units across and 12 up for the givens). The script
+clones each text and writes its computed styles inline, and a MutationObserver redraws the groups that changed. Pen lines, which
+SudokuPad draws between the givens and the marks, now paint over the marks' halos.
+
+A copy is outside its layer, so it takes what the layer is hidden by: SudokuPad's fog masks `#underlay`, `#cages`, `#overlay` and
+`#cell-givens`, and the copies carry the same `mask`. A cage, overlay or underlay text whose middle an opaque shape covers gets no
+copy. SudokuPad 0.620.0 draws a shape half transparent unless its color carries an alpha (`applyLegacyOpacity`), so an opaque cover
+is a color such as `#ffffffff`.

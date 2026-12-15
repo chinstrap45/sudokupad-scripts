@@ -234,7 +234,7 @@ Behavior: the README's script notes.
 - **Center mark size**, **Corner mark size** — UI Tweaks' two rows under Board text after **Digit size**: 100 to 130% in steps of ten of SudokuPad's size for that kind of mark, saved as
   `UiTweaks_centerMarkSize` and `UiTweaks_cornerMarkSize`. A center mark is capped at the width of its cell.
 - **digit halo** — UI Tweaks' soft outline in SudokuPad's outline color behind every board text SudokuPad's Outlines on digits strokes (givens, entered
-  digits, center and corner marks, cage totals, and the text of overlays and underlays), drawn by one SVG filter, at the size the **Halo size** row sets
+  digits, center and corner marks, cage totals, and the text of overlays and underlays), drawn by one SVG filter as one layer under all that text, at the size the **Halo size** row sets
   and the alpha **Halo strength** sets. Not a Text Anywhere note's **halo**.
 - **Digit pad size** — see **UI Tweaks**.
 - **Digit size** — UI Tweaks' row under Board text after **Halo strength**: 100 to 120% in steps of five of SudokuPad's size for givens and entered digits, saved as

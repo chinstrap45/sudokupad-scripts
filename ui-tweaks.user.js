@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.114
+// @version      0.1.115
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.114'
+  const VERSION = '0.1.115'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -420,15 +420,22 @@
   // A halo of `size` reaches size / 2 past a glyph, as SudokuPad's stroke of that width does; the blur is cut at the alpha a straight edge has that far out.
   const HALO_FILTER_ID = `${CLASS_PREFIX}mark-halo`
   const HALO_SVG_ID = `${CLASS_PREFIX}mark-halo-defs`
-  // Each cell group holds only its own text, so the filter goes on the group; #cages, #overlay and #underlay also hold lines and shapes, so it goes on each text (docs/research/sudokupad-board-text-groups.md).
-  const HALO_CELL_GROUPS = ['#svgrenderer #cell-givens', '#svgrenderer #cell-values', '#svgrenderer #cell-candidates', '#svgrenderer #cell-pencilmarks']
-  const HALO_MIXED_TEXTS = ['#svgrenderer #cages text', '#svgrenderer #overlay text', '#svgrenderer #underlay text']
+  const SVG_NS = 'http://www.w3.org/2000/svg'
+  // A group's own filter would paint its halo over the groups below it, so the halos are one layer of copies under the cell groups (docs/research/digit-outline-halo/README.md § One layer).
+  const HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`
+  const HALO_CLASS = `${CLASS_PREFIX}halo`
+  const HALO_TOP_CLASS = `${CLASS_PREFIX}halo-top`
+  // #underlay, #cages and #overlay lie under the layer, so their texts are copied over it too (docs/research/sudokupad-board-text-groups.md).
+  const HALO_CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
+  const HALO_MIXED_GROUPS = ['underlay', 'cages', 'overlay']
+  const HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS]
   // A puzzle's own textStroke is written into the text's inline style (SvgRenderer.renderText; f-puzzles' white text gets a black one), so that stroke stays.
   const SETTER_STROKE = ':not([style*="stroke:"])'
   function haloCss (size) {
     if (!size) return false
-    return `${[...HALO_CELL_GROUPS.map((group) => `${group} text`), ...HALO_MIXED_TEXTS.map((text) => `${text}${SETTER_STROKE}`)].join(', ')} { stroke: none !important; }\n` +
-      `${[...HALO_CELL_GROUPS, ...HALO_MIXED_TEXTS].join(', ')} { filter: url(#${HALO_FILTER_ID}); }`
+    const texts = [...HALO_CELL_GROUPS.map((id) => `#svgrenderer #${id} text`), ...HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} text${SETTER_STROKE}`)]
+    return `${texts.join(', ')} { stroke: none !important; }\n` +
+      `#${HALO_LAYER_ID} > .${HALO_CLASS} { filter: url(#${HALO_FILTER_ID}); }`
   }
   // --puzzle-outlines is itself translucent (alpha 0.7), so the flood takes its color alone and the strength is the halo's whole alpha.
   /**
@@ -440,8 +447,7 @@
     `<feGaussianBlur in="SourceAlpha" stdDeviation="${rem(size / 3)}" result="soft"/>` +
     '<feComponentTransfer in="soft" result="shape"><feFuncA type="linear" slope="20" intercept="-0.836"/></feComponentTransfer>' +
     `<feFlood style="flood-color: rgb(from var(--puzzle-outlines) r g b / 1); flood-opacity: ${strength / 100}"/>` +
-    '<feComposite in2="shape" operator="in" result="halo"/>' +
-    '<feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+    '<feComposite in2="shape" operator="in"/></filter>'
   /**
    * @param {number} size
    * @param {number} strength percent
@@ -454,7 +460,7 @@
       return
     }
     if (!holder) {
-      holder = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      holder = document.createElementNS(SVG_NS, 'svg')
       holder.id = HALO_SVG_ID
       holder.setAttribute('width', '0')
       holder.setAttribute('height', '0')
@@ -462,6 +468,137 @@
       document.body.appendChild(holder)
     }
     holder.innerHTML = `<defs>${haloFilter(size, strength)}</defs>`
+  }
+
+  // What a copy needs to draw as its text does: it carries no class or id, so no rule of SudokuPad's or a script's reaches it.
+  const COPIED_STYLES = ['display', 'visibility', 'opacity', 'font-family', 'font-size', 'font-style', 'font-weight', 'font-variant', 'letter-spacing', 'text-transform',
+    'text-anchor', 'dominant-baseline', 'transform', 'transform-origin', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'paint-order']
+  /** @param {Element} text */
+  function copyText (text) {
+    const copy = /** @type {Element} */ (text.cloneNode(true))
+    const from = [text, ...text.querySelectorAll('*')]
+    for (const [i, part] of [copy, ...copy.querySelectorAll('*')].entries()) {
+      const computed = window.getComputedStyle(from[i])
+      for (const name of ['id', 'class', 'style']) part.removeAttribute(name)
+      for (const name of COPIED_STYLES) /** @type {SVGElement} */ (part).style.setProperty(name, computed.getPropertyValue(name))
+    }
+    return copy
+  }
+
+  /**
+   * @param {Element} parent
+   * @param {string} cls
+   */
+  function childGroup (parent, cls) {
+    const found = [...parent.children].find((child) => child.getAttribute('class') === cls)
+    if (found) return found
+    const made = parent.appendChild(document.createElementNS(SVG_NS, 'g'))
+    made.setAttribute('class', cls)
+    return made
+  }
+
+  // The mixed groups' shapes that hide what is under them.
+  const opaqueShapes = () => /** @type {SVGGeometryElement[]} */ ([...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} :is(rect, circle, ellipse, path, polygon)`).join(', '))])
+    .filter((shape) => {
+      const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
+      return fill !== 'none' && !fill.startsWith('rgba') && Number(fillOpacity) === 1 && Number(opacity) === 1
+    })
+
+  // Whether a later shape hides the text's middle. A copy would bring such a text back over it.
+  /**
+   * @param {SVGGraphicsElement} text
+   * @param {SVGGeometryElement[]} shapes
+   */
+  function isCovered (text, shapes) {
+    const box = text.getBBox()
+    const middle = new window.DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getCTM() ?? undefined)
+    return shapes.some((shape) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) &&
+      shape.isPointInFill(middle.matrixTransform(shape.getCTM()?.inverse())))
+  }
+
+  // SudokuPad's fog hides a layer's clues by a mask on the layer, so the copies of its texts carry what the layer is hidden by.
+  /**
+   * @param {Element} copies
+   * @param {Element} source
+   */
+  function hideAs (copies, source) {
+    for (const name of ['mask', 'clip-path']) {
+      const value = source.getAttribute(name)
+      if (value === null) copies.removeAttribute(name)
+      else copies.setAttribute(name, value)
+    }
+    ;/** @type {SVGElement} */ (copies).style.opacity = window.getComputedStyle(source).opacity
+  }
+
+  /** @param {Iterable<string>} groups */
+  function drawHaloCopies (groups) {
+    const board = document.querySelector('#svgrenderer')
+    if (!board) return
+    const givens = board.querySelector('#cell-givens')
+    if (!givens) throw new Error('#cell-givens is missing from the board')
+    /** @type {Element | null} */
+    let layer = document.getElementById(HALO_LAYER_ID)
+    let changed = new Set(groups)
+    if (!layer || layer.nextElementSibling !== givens) {
+      layer?.remove()
+      layer = document.createElementNS(SVG_NS, 'g')
+      layer.id = HALO_LAYER_ID
+      layer.setAttribute('pointer-events', 'none')
+      givens.before(layer)
+      changed = new Set(HALO_GROUPS)
+    }
+    const halo = childGroup(layer, HALO_CLASS)
+    const top = childGroup(layer, HALO_TOP_CLASS)
+    const shapes = opaqueShapes()
+    for (const id of changed) {
+      const source = board.querySelector(`#${id}`)
+      if (!source) continue
+      const mixed = HALO_MIXED_GROUPS.includes(id)
+      const texts = [...source.querySelectorAll('text')].filter((text) => text.getClientRects().length > 0 && !(mixed && isCovered(text, shapes)))
+      const copies = texts.map(copyText)
+      const under = childGroup(halo, id)
+      under.replaceChildren(...copies)
+      hideAs(under, source)
+      if (!mixed) continue
+      const over = childGroup(top, id)
+      over.replaceChildren(...copies.map((copy) => copy.cloneNode(true)))
+      hideAs(over, source)
+    }
+  }
+
+  // The groups whose copies a change to the page leaves stale: a text group's own, or all of them when a class or a style sheet may have restyled the texts.
+  /** @param {MutationRecord[]} records */
+  function staleHaloGroups (records) {
+    const stale = new Set()
+    for (const { target, addedNodes } of records) {
+      const element = target instanceof window.Element ? target : target.parentElement
+      if (!element || element.closest(`#${HALO_LAYER_ID}`)) continue
+      const group = element.closest(HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', '))
+      // A shape of one mixed group can cover or uncover a text of another.
+      if (group) (HALO_MIXED_GROUPS.includes(group.id) ? HALO_MIXED_GROUPS : [group.id]).forEach((id) => stale.add(id))
+      else if (element === document.body || element === document.documentElement || element.id === 'svgrenderer' || element.closest('head') ||
+        [...addedNodes].some((node) => node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer')))) return HALO_GROUPS
+    }
+    return [...stale]
+  }
+
+  /** @type {MutationObserver | undefined} */
+  let haloWatch
+  // Draws the layer and keeps it in step with the board, or takes both away. The observer runs before the next paint, so no frame shows stale copies.
+  /** @param {boolean} on */
+  function watchHaloCopies (on) {
+    if (haloWatch) haloWatch.disconnect()
+    haloWatch = undefined
+    document.getElementById(HALO_LAYER_ID)?.remove()
+    if (!on) return
+    haloWatch = new window.MutationObserver((records, observer) => digitHalo.run(() => {
+      const stale = staleHaloGroups(records)
+      if (stale.length > 0) drawHaloCopies(stale)
+      observer.takeRecords()
+    }))
+    haloWatch.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true })
+    digitHalo.run(() => drawHaloCopies(HALO_GROUPS))
+    haloWatch?.takeRecords()
   }
 
   // SudokuPad's center mark is 1.2rem (1.3rem under Large digits) up to 5 digits and, from 6, a percent of its parent: 65% at 10 digits and for 9 under Large digits.
@@ -549,7 +686,7 @@
       `${scope} .sample-label { font-size: 13px; text-anchor: start; }`,
       centerMarkCss(options[CENTER_MARK_SIZE], { cls: '.sample-candidate', scope, always: true }),
       cornerMarkCss(options[CORNER_MARK_SIZE], { cls: '.sample-pencilmark', scope, always: true }),
-      halo && `${scope} text { stroke: none !important; filter: url(#${SAMPLE_FILTER_ID}); }`
+      halo && `${scope} text { stroke: none !important; }\n${scope} .${HALO_CLASS} { filter: url(#${SAMPLE_FILTER_ID}); }`
     ].filter(Boolean).join('\n')
   }
   /**
@@ -565,7 +702,7 @@
     const right = 5 * size - CAGE_INSET
     // SudokuPad's Compact marks writes a run of 5 or more center marks as a range, and counts the range's characters.
     const nine = compactMarks ? '1-9' : '123456789'
-    const parts = [
+    const texts = [
       centered('sample-given', 0, '5'),
       centered('sample-value', 1, '7'),
       centered('sample-candidate', 2, nine, ` data-count="${nine.length}"`),
@@ -573,15 +710,17 @@
       // on `.cell-pencilmark[data-val]`, place it by its value instead.
       ...['1', '2', '3'].map((digit, i) => centered(`sample-pencilmark cell-pencilmark pm-${i}`, 3, digit, ` data-val="${digit}"`)),
       centered('sample-candidate', 3, '4567', ' data-count="4"'),
+      text('sample-label', rem(4 * size + CAGE_LABEL_X), rem(CAGE_LABEL_Y), '15')
+    ].join('')
+    const shapes = [
       `<path class="sample-cage" d="M${rem(left)} ${rem(CAGE_INSET)} H${rem(right)} V${rem(size - CAGE_INSET)} H${rem(left)} Z" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="5 3" shape-rendering="geometricPrecision"/>`,
       // Sized from the total's text once it is on the page (fitCageLabelBox).
-      `<rect class="${CAGE_LABEL_BOX_CLASS}" fill="rgba(255,255,255,0.9)" stroke="none"/>`,
-      text('sample-label', rem(4 * size + CAGE_LABEL_X), rem(CAGE_LABEL_Y), '15')
-    ]
+      `<rect class="${CAGE_LABEL_BOX_CLASS}" fill="rgba(255,255,255,0.9)" stroke="none"/>`
+    ].join('')
     return `<svg id="${SAMPLE_ID}" viewBox="0 0 ${size * SAMPLE_COLORS.length} ${size}" width="${size * SAMPLE_COLORS.length}" role="img" aria-label="A sample of the board text at these settings" style="max-width: 100%; height: auto; display: block;">` +
       `<style>${sampleBoardCss(options)}</style>` +
       `<defs>${options[MARK_HALO] ? haloFilter(options[MARK_HALO], options[HALO_STRENGTH], SAMPLE_FILTER_ID) : ''}</defs>` +
-      `${cells.join('')}${parts.join('')}</svg>`
+      `${cells.join('')}${shapes}${options[MARK_HALO] ? `<g class="${HALO_CLASS}">${texts}</g>` : ''}${texts}</svg>`
   }
   // SudokuPad draws the box behind a cage total from the text's own bounds, 2 px lower at the top and 3 px shorter.
   /** @param {Element} holder */
@@ -2046,6 +2185,14 @@
     colorPages: { label: 'extra color pages', needs: { 'Framework.app.tools': 'object', 'Framework.app.tools.colour.setPalette': 'function', 'Framework.app.tools.colour.savePalette': 'function' } },
     wheel: { label: 'mouse wheel', needs: { 'Framework.app.tools': 'object' } },
     welcomeBar: welcomeBarFeature(SCRIPT_ID),
+    digitHalo: {
+      label: 'digit halo',
+      needs: {},
+      onSkip () {
+        watchHaloCopies(false)
+        writeBoardStyle()
+      }
+    },
     settings: {
       label: 'settings',
       needs: {
@@ -2059,7 +2206,7 @@
     }
   }
   const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-  const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, settings: settingsEntry } = guard.features
+  const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { VERSION, sampleBoardSvg, SAMPLE_FILTER_ID, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, haloFilter, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount }
@@ -2148,13 +2295,19 @@
   // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
   let recentreBoard = () => {}
 
+  // With the halo's copies off, SudokuPad's own outline stays on the text.
+  function writeBoardStyle () {
+    writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...options, [MARK_HALO]: 0 } : options))
+  }
+
   function applyOptions (next) {
     const padChanged = next[DIGIT_PAD] !== options[DIGIT_PAD]
     const rightDragTurnedOn = next.rightDrag && !options.rightDrag
     options = next
     if (rightDragTurnedOn) recentreBoard()
-    writeStyle(STYLE_ID, buildCss(next))
     writeHaloFilter(next[MARK_HALO], next[HALO_STRENGTH])
+    watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off)
+    writeBoardStyle()
     applyLetterKeys(next)
     // SudokuPad fits #controls to its box only on a resize, so a size change is not seen until one.
     if (padChanged) window.dispatchEvent(new Event('resize'))
