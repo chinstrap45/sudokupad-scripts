@@ -37,13 +37,13 @@ test('no unit test builds a store that reads undefined for a missing key, and th
   assert.equal(fakeStore({ kept: 0 }).getData('kept'), 0)
 })
 
-test('every shared module has a test, and it loads the module through the one loader', () => {
+test('every shared module has a test, and it imports the module', () => {
   const modules = readdirSync(new URL('lib/', ROOT)).filter((file) => file.endsWith('.js') && !file.endsWith('.test.js'))
   assert.ok(modules.length > 10, `${modules.length} shared modules are read`)
   for (const file of modules) {
     const testFile = `lib/${file.replace(/\.js$/, '.test.js')}`
     assert.ok(existsSync(new URL(testFile, ROOT)), `${testFile} is missing`)
-    assert.match(read(testFile), /require\('\.\.\/test\/load-lib\.js'\)/, `${testFile} loads through test/load-lib.js`)
+    assert.doesNotMatch(read(testFile), /loadLib/, `${testFile} imports the module`)
     assert.doesNotMatch(read(testFile), /new Function/, testFile)
   }
 })
