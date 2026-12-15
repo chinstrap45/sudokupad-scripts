@@ -6,8 +6,6 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { join } = require('node:path')
 const { fakeClaimDocument } = require('./fake-press.js')
-const { loadLib } = require('./load-lib.js')
-const { SETTINGS_DIALOG_MODULES } = require('./settings-dialog-modules.js')
 const { fakeStore } = require('./fake-store.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 
@@ -18,9 +16,13 @@ const textAnywhere = script('text-anywhere.user.js')
 const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.user.js', 'auto-color-cells.user.js', 'dark-page.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', 'ui-tweaks.user.js']
 
 const Framework = {}
-const { createGuard, ERROR_LOG_KEY, wireActs } = loadLib(SETTINGS_DIALOG_MODULES, ['createGuard', 'ERROR_LOG_KEY', 'wireActs'], { Framework, document: fakeClaimDocument() })
-const { editedColorSet } = loadLib(['color-math', 'oklab', 'plain', 'pen-presets', 'color-set'], ['editedColorSet'])
-const { escapeHtml } = loadLib(['plain'], ['escapeHtml'])
+// A script loads with no page global, so each is required before the globals the shared modules read are set.
+for (const file of COPYING_SCRIPTS) script(file)
+Object.assign(globalThis, { Framework, document: fakeClaimDocument() })
+const { createGuard, ERROR_LOG_KEY } = require('../lib/sudokupad.js')
+const { wireActs } = /** @type {Record<string, any>} */ (require('../lib/settings-dialog.js'))
+const { editedColorSet } = require('../lib/color-set.js')
+const { escapeHtml } = require('../lib/plain.js')
 
 const NINE = { 1: '#010101', 2: '#020202', 3: '#030303', 4: '#040404', 5: '#050505', 6: '#060606', 7: '#070707', 8: '#080808', 9: '#090909' }
 

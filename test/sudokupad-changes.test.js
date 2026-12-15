@@ -3,8 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { scriptFiles, scriptSource } = require('../script-registry.js')
-const { withoutLibBlocks } = require('../sync-lib.js')
+const { scriptFiles, scriptSource, withoutLibBlocks } = require('../script-registry.js')
 
 const LIST = path.join(__dirname, '..', 'docs', 'sudokupad-changes.md')
 const KINDS = ['replaces', 'writes']

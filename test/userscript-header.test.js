@@ -36,11 +36,11 @@ test('VERSION_LINE matches only an X.Y.Z @version line, and its parts rebuild th
   assert.equal(VERSION_LINE.test(header('1.2')), false)
 })
 
-test('sync-lib.js and the tests read @version through this module, not a pattern of their own', () => {
+test('the tests read @version through this module, not a pattern of their own', () => {
   const fs = require('node:fs')
   const path = require('node:path')
   const ROOT = path.join(__dirname, '..')
-  const files = ['sync-lib.js', ...fs.readdirSync(__dirname).map((f) => `test/${f}`)].filter((f) => /\.m?js$/.test(f) && f !== 'test/userscript-header.test.js')
+  const files = [...fs.readdirSync(__dirname).map((f) => `test/${f}`)].filter((f) => /\.m?js$/.test(f) && f !== 'test/userscript-header.test.js')
   const own = files.filter((f) => /@version\\s|function parseVersion|function compareVersions|localeCompare\([^)]*numeric/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')))
   assert.deepEqual(own, [])
 })

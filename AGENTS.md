@@ -1,10 +1,9 @@
 # sudokupad-scripts
 
 Standalone Tampermonkey userscripts for SudokuPad, written to be shared, and two for the Logic Masters puzzle portal. Each
-script is one `*.user.js` file with no build step for users. Shared code lives in `lib/<name>.js` and `node sync-lib.js` copies it into each
-script between `// <lib:name>` and `// </lib:name>` markers, so an installed script is still one file. A script moved to `src/<script name>/`
-(`SOURCE_FOLDERS` in `script-registry.js`; Dark Page so far, #1701) is written as ES modules and built into that one file instead: the next
-bullet. The move is under way, one script a ticket (spec #1681, ADR 0013), so both paths are described until the last script has moved.
+script is one `*.user.js` file with no build step for users. Each script is written as ES modules in `src/<script name>/` and built into that
+one file (the **A script built from `src/`** bullet), and shared code lives in `lib/<name>.js`, which the build bundles in between
+`// <lib:name>` and `// </lib:name>` markers (spec #1681, ADR 0013). The handover `color-by-digit.user.js` is the one file not built.
 
 - **Prod and dev** (#1529): work lands on `dev`, the default branch: every PR, spec branch and auto-shipped doc. `main` is prod,
   which every installed copy and the homepage read, and moves only on a promotion, on Chris's word: read
@@ -20,7 +19,7 @@ bullet. The move is under way, one script a ticket (spec #1681, ADR 0013), so bo
 - **Tests**: unit tests are in `test/` (`test/<script name>.test.js`), each shared module's in `lib/<name>.test.js`, and live tests in
   `live/<script name>/`. Every `*.user.js` stays at the root: every installed copy checks that address for updates. Never edit `color-by-digit.user.js`:
   it is Auto Color Cells' handover, frozen at 0.28.1 (`GLOSSARY.md`), and a change to Auto Color Cells never touches it; `test/auto-color-cells-handover.test.js` fails when its bytes change (#1620).
-- **Module formats**: CommonJS at the root and in `test/` (`require`, `.js`); ES modules in `src/` (`import` and `export`, `.js`, with `src/package.json` saying `"type": "module"`) and in `lib/` (`import` and `export`, `.js`, with `lib/package.json` saying `"type": "module"`; its `*.test.js` are ES modules too) and in `live/` (`.mjs`), and a `test/` file that reads `live/` as one (`.mjs`). `node sync-lib.js` copies a `lib/` module into a script without its `import` and `export` (`as-script.js`), and a module's `// copy-global` line becomes the `/* global */` comment the copy holds; `test/load-lib.js` evaluates the same text for a `test/` file (#1700, ADR 0013).
+- **Module formats**: CommonJS at the root and in `test/` (`require`, `.js`); ES modules in `src/` (`import` and `export`, `.js`, with `src/package.json` saying `"type": "module"`) and in `lib/` (`import` and `export`, `.js`, with `lib/package.json` saying `"type": "module"`; its `*.test.js` are ES modules too) and in `live/` (`.mjs`), and a `test/` file that reads `live/` as one (`.mjs`). A `test/` file reads a `lib/` module with `require('../lib/<name>.js')`, setting the page globals it reads (`Framework`, `document`) on `globalThis` first (#1700, ADR 0013).
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
 - **The PR fuzz** (`.github/workflows/fuzz-pr.yml`) is advisory, not a required check: read a red one, do not wait on it to merge; it comments the seed on the PR (`live/README.md` § The pull-request fuzz).
 - **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push that updates the `dev` branch runs `npm test` and
@@ -54,9 +53,8 @@ bullet. The move is under way, one script a ticket (spec #1681, ADR 0013), so bo
   `src/` builds. The split rule is `CODING_STANDARDS.md` § Structure. `npm run lint` checks `src/` and ignores the root file; the type check
   reads `src/` and gives the tests a stand-in for the root file. `live/changed.mjs` maps `src/<script name>/` and the `lib/` modules it
   imports to that script's live files.
-- **Shared code** of a script not yet moved: never edit inside a marked block; `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run
-  `node sync-lib.js`: it rewrites each marked block in the `*.user.js` and raises the version of every script it changed.
-  `test/sync-lib.test.js` fails until you do (it reads only the scripts not yet moved to `src/`; a moved script is rebuilt with `npm run build`). The parameters of a `lib/` function and of a function a script exports carry JSDoc
+- **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it and
+  raises its version; `test/build.test.js` fails until you do. The marked blocks in a built script are the build's output, never edited. The parameters of a `lib/` function and of a function a script exports carry JSDoc
   types; the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
   member of `Framework` and of its app that is read (#1409).
 - **What the scripts change in SudokuPad** is one list, `docs/sudokupad-changes.md`: a new `.wrap(` call, `withOwnProperty` swap or

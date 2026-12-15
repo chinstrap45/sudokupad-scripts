@@ -1,7 +1,7 @@
 # Raising script versions at merge time
 
-This repo raises a script's `@version` when the change is built, not when it merges. `node sync-lib.js` raises the version of
-every script whose copy of a `lib/` module it rewrote, and the PR carries that raise.
+This repo raises a script's `@version` when the change is built, not when it merges. `npm run build` raises the version of
+every script whose built output changed, a `lib/` module it imports included, and the PR carries that raise.
 
 ## Why this is out of scope
 

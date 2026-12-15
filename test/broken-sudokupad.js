@@ -209,7 +209,7 @@ function failEachListener (file, features, on, /** @type {SetUp} */ setUp = () =
   })
 }
 
-// The lines of `file` inside a shared block (`// <lib:name>` to `// </lib:name>`), which `sync-lib.js` wrote and the script's own code did not.
+// The lines of `file` inside a shared block (`// <lib:name>` to `// </lib:name>`), which the build wrote and the script's own code did not.
 function sharedLines (file) {
   const lines = []
   let inside = false

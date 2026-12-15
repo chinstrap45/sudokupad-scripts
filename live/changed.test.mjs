@@ -185,7 +185,7 @@ describe('selectLiveFiles', () => {
   })
 
   it('places a path no live test reads as touching none: docs, tests, workflows, a helper no live file loads, lib/', () => {
-    for (const p of ['docs/a/b.png', 'README.md', 'test/x.test.js', '.github/workflows/ci.yml', 'sync-lib.js', 'live/watch.mjs', 'live/fuzz/run.mjs', 'live/changed.test.mjs', 'lib/settings.js', 'lib/settings.test.js', 'sync-slides.js', 'hooks/pre-push-main-gate.sh', 'perf-baseline.json', 'site-pages.js', 'landing-ref.js', 'build-site.js', 'build.js']) {
+    for (const p of ['docs/a/b.png', 'README.md', 'test/x.test.js', '.github/workflows/ci.yml', 'live/watch.mjs', 'live/fuzz/run.mjs', 'live/changed.test.mjs', 'lib/settings.js', 'lib/settings.test.js', 'sync-slides.js', 'hooks/pre-push-main-gate.sh', 'perf-baseline.json', 'site-pages.js', 'landing-ref.js', 'build-site.js', 'build.js']) {
       assert.deepEqual(select(p), { files: [], widenedBy: null }, p)
     }
   })
@@ -291,10 +291,6 @@ describe('the real tree', () => {
     const { files } = pick('text-anywhere.user.js')
     for (const f of ['live/adjustable-grid-labels/adjustable-grid-labels.live.mjs', 'live/ui-tweaks/ui-tweaks-digit-pad.live.mjs', 'live/attacks-replay.live.mjs', 'live/attacks-puzzle-shapes.live.mjs', 'live/attacks-puzzle-changes.live.mjs', 'live/dark-page/dark-page.live.mjs']) assert.ok(files.includes(f), f)
     assert.equal(pick('logic-masters-list-tools.user.js').files.length, 1)
-  })
-
-  it('selects nothing for a changed sync-lib.js, which no live file loads', () => {
-    assert.deepEqual(pick('sync-lib.js'), { files: [], widenedBy: null, total: liveFilesIn().length })
   })
 
   it('selects, for a changed script-registry.js, every live file that imports session.mjs, which requires it', () => {

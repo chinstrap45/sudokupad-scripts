@@ -22,8 +22,10 @@ const sourceFolder = (file) => SOURCE_FOLDERS[file]
 const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))
 
-// The SudokuPad scripts still written as one file with copied lib blocks, which sync-lib.js keeps in step with lib/.
-const unmovedScriptFiles = () => scriptFiles().filter((f) => !(f in SOURCE_FOLDERS))
+// A built script holds each shared module it imports between `// <lib:name>` and `// </lib:name>` markers (build.js writes them), and tests read the script's own code without them.
+const LIB_BLOCK = /\/\/ <lib:([a-z][a-z0-9-]*)>[\s\S]*?\/\/ <\/lib:\1>/g
+const libBlockNames = (source) => [...source.matchAll(LIB_BLOCK)].map((match) => match[1])
+const withoutLibBlocks = (source) => source.replace(LIB_BLOCK, '')
 
 // The text of a SudokuPad script, by its file name.
 function scriptSource (file) {
@@ -42,4 +44,4 @@ const guardIds = () => scriptFiles().map((file) => guardId(scriptSource(file)))
 // The scripts that copy in the welcome bar (lib/welcome-bar.js).
 const welcomeBarScripts = () => scriptFiles().filter((file) => scriptSource(file).includes('// <lib:welcome-bar>'))
 
-module.exports = { SOURCE_FOLDERS, sourceFolder, unmovedScriptFiles, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
+module.exports = { SOURCE_FOLDERS, sourceFolder, libBlockNames, withoutLibBlocks, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

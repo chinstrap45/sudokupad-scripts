@@ -2,11 +2,10 @@
 // Text Anywhere's note session over its guarded store, on a Framework the caller holds the saved data of.
 require('./fake-page-storage.js')
 const { join } = require('node:path')
-const { loadLib } = require('./load-lib.js')
 
 const { noteSession } = require(join(__dirname, '..', 'text-anywhere.user.js'))
 const Framework = {}
-const { createGuard } = loadLib(['sudokupad'], ['createGuard'], { Framework })
+const { createGuard } = require('../lib/sudokupad.js')
 
 // The session over a Framework holding `saved`: `fail(call, key)` returns the error a setData or removeData of `key` throws, or nothing.
 /**
@@ -15,6 +14,7 @@ const { createGuard } = loadLib(['sudokupad'], ['createGuard'], { Framework })
  */
 function sessionOn (saved, fail = () => null) {
   const thrown = (call, key) => { const error = fail(call, key); if (error) throw error }
+  Object.assign(globalThis, { Framework })
   Object.assign(Framework, {
     getData: (key) => (key in saved ? saved[key] : null),
     setData (key, value) { thrown('setData', key); saved[key] = value },

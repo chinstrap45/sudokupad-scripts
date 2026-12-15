@@ -6,8 +6,7 @@ const assert = require('node:assert/strict')
 const { join } = require('node:path')
 
 const textAnywhere = require(join(__dirname, '..', 'text-anywhere.user.js'))
-const { loadLib } = require('./load-lib.js')
-const { storedColorSet, editedColorSet } = loadLib(['color-math', 'oklab', 'plain', 'pen-presets', 'color-set'], ['storedColorSet', 'editedColorSet'])
+const { storedColorSet, editedColorSet } = require('../lib/color-set.js')
 
 test('a delete cancels any live press: one that moves notes, a Shift press and one on empty space; not one already cancelled', () => {
   const { pressCancelledByDelete } = textAnywhere
