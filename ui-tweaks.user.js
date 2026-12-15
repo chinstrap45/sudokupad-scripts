@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.119
+// @version      0.1.120
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.119'
+  const VERSION = '0.1.120'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -38,45 +38,44 @@
     { id: 'rightDrag', key: 'UiTweaks_rightDrag', label: 'Right-drag pans only when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.', default: true },
     { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.', default: false }
   ]
-  const DIGIT_PAD = 'digitPad'
-  const DIGIT_PAD_LABEL = 'Digit pad size'
-  const DIGIT_PAD_STEPS = [{ label: 'Smaller', percent: 80 }, { label: 'Normal', percent: 100 }, { label: 'Larger', percent: 125 }, { label: 'Largest', percent: 150 }]
-  const DIGIT_PAD_SIZES = DIGIT_PAD_STEPS.map((step) => step.percent)
-  const DIGIT_PAD_DEFAULT = 100
-  const DIGIT_PAD_KEY = 'UiTweaks_digitPad'
-  // The eight percentages an earlier build offered; a saved one reads as the nearest step, a tie going to the one nearer Normal.
-  const OLD_DIGIT_PAD_PERCENTS = [80, 90, 100, 110, 120, 130, 140, 150]
-  const nearestStep = (percent) => DIGIT_PAD_SIZES.reduce((best, size) => {
-    const [gap, bestGap] = [Math.abs(size - percent), Math.abs(best - percent)]
-    return gap < bestGap || (gap === bestGap && Math.abs(size - DIGIT_PAD_DEFAULT) < Math.abs(best - DIGIT_PAD_DEFAULT)) ? size : best
-  })
-  const savedDigitPad = (data) => (DIGIT_PAD_SIZES.includes(data) || OLD_DIGIT_PAD_PERCENTS.includes(data) ? nearestStep(data) : undefined)
+  // The size rows are sliders (#1730): each range holds every step an earlier pulldown offered, so a saved value still reads as it is.
+  const stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step)
+  const SIZE_RANGES = {
+    markHalo: { min: 0, max: 10, step: 1 },
+    haloStrength: { min: 20, max: 100, step: 5 },
+    digitSize: { min: 100, max: 130, step: 1 },
+    centerMarkSize: { min: 100, max: 150, step: 5 },
+    cornerMarkSize: { min: 100, max: 150, step: 5 }
+  }
+  const SIZE_NAMES = Object.keys(SIZE_RANGES)
 
   // The digit halo (docs/research/digit-outline-halo/README.md): a size in px, 0 for Off, behind every board text SudokuPad's Outlines on digits strokes (docs/research/sudokupad-board-text-groups.md).
   const MARK_HALO = 'markHalo'
   const MARK_HALO_LABEL = 'Halo size'
-  const MARK_HALO_SIZES = [0, 2, 4, 6, 8, 10]
+  const MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo)
   const MARK_HALO_KEY = 'UiTweaks_markHalo'
   const MARK_HALO_DEFAULT = 0
+  const percentText = (value) => `${value}%`
+  const haloSizeText = (value) => (value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`)
   const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
   // How solid the halo is, in percent: the alpha of its color.
   const HALO_STRENGTH = 'haloStrength'
   const HALO_STRENGTH_LABEL = 'Halo strength'
-  const HALO_STRENGTHS = [50, 70, 85, 100]
+  const HALO_STRENGTHS = stepsOf(SIZE_RANGES.haloStrength)
   const HALO_STRENGTH_KEY = 'UiTweaks_haloStrength'
   const HALO_STRENGTH_DEFAULT = 70
   const savedHaloStrength = (data) => (HALO_STRENGTHS.includes(data) ? data : undefined)
 
   // The sizes of digits (givens and entered) and of center and corner marks, in percent of SudokuPad's own (docs/research/sudokupad-digit-size.md).
   const DIGIT_SIZE = 'digitSize'
-  const DIGIT_SIZES = [100, 105, 110, 115, 120]
+  const DIGIT_SIZES = stepsOf(SIZE_RANGES.digitSize)
   const DIGIT_SIZE_DEFAULT = 100
   const DIGIT_SIZE_KEY = 'UiTweaks_digitSize'
   const savedDigitSize = (data) => (DIGIT_SIZES.includes(data) ? data : undefined)
   const CENTER_MARK_SIZE = 'centerMarkSize'
   const CORNER_MARK_SIZE = 'cornerMarkSize'
-  const MARK_SIZES = [100, 110, 120, 130]
+  const MARK_SIZES = stepsOf(SIZE_RANGES.centerMarkSize)
   const MARK_SIZE_DEFAULT = 100
   const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
   const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
@@ -218,7 +217,6 @@
 
   const OPTION_ROWS = [
     ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
-    { name: DIGIT_PAD, key: DIGIT_PAD_KEY, fallback: DIGIT_PAD_DEFAULT, read: savedDigitPad },
     { name: MARK_HALO, key: MARK_HALO_KEY, fallback: MARK_HALO_DEFAULT, read: savedMarkHalo },
     { name: HALO_STRENGTH, key: HALO_STRENGTH_KEY, fallback: HALO_STRENGTH_DEFAULT, read: savedHaloStrength },
     { name: DIGIT_SIZE, key: DIGIT_SIZE_KEY, fallback: DIGIT_SIZE_DEFAULT, read: savedDigitSize },
@@ -363,25 +361,6 @@
    */
   function isHeldTabToStop (event, { toolOn, dialogOpen }) {
     return event.key === TAB_KEY && event.repeat === true && toolOn && !dialogOpen
-  }
-  // SudokuPad sizes every controls button 4rem square and the digit font 2rem (1.4rem in the corner and centre tools), and refits #controls to its box on each resize, so a size in rem is refitted with the rest of the column.
-  const DIGIT_BUTTON_REM = 4
-  const DIGIT_FONT_REM = 2
-  const DELETE_EXTRA_REM = 0.3
-  const DIGIT_FONT_SMALL_REM = 1.4
-  function digitPadCss (percent) {
-    if (percent === DIGIT_PAD_DEFAULT) return false
-    const scaled = (value) => rem(value * percent / 100)
-    const side = `${scaled(DIGIT_BUTTON_REM)}rem`
-    const deleteWidth = `${rem(2 * scaled(DIGIT_BUTTON_REM) + DELETE_EXTRA_REM)}rem`
-    return [
-      // SudokuPad puts the pen line-mode box at 13rem, over the Delete row of 4rem rows: three rows and a 1rem gap.
-      `.penlinemode { top: ${rem(3 * scaled(DIGIT_BUTTON_REM) + 1)}rem !important; height: ${side} !important; }`,
-      `.controls-input button.digit { flex: 0 0 ${side} !important; width: ${side} !important; height: ${side} !important; font-size: ${scaled(DIGIT_FONT_REM)}rem !important; }`,
-      // SudokuPad's own 8.3rem: two digit columns of 4rem and their 0.3rem of margin, less the Delete key's own margin.
-      `.controls-input button[data-control="delete"] { flex: 0 0 ${deleteWidth} !important; width: ${deleteWidth} !important; height: ${side} !important; }`,
-      `.tool-corner .controls-input button.digit, .tool-centre .controls-input button.digit { font-size: ${scaled(DIGIT_FONT_SMALL_REM)}rem !important; }`
-    ].join('\n')
   }
   // One notch of Chrome's wheel in pixel mode, and what a line of Firefox's wheel (three to a notch) or a page counts as.
   const WHEEL_NOTCH = 100
@@ -841,7 +820,7 @@
 
   /** @param {Record<string, any>} options */
   function buildCss (options) {
-    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, digitPadCss(options[DIGIT_PAD]), haloCss(options[MARK_HALO], options[HALO_STRENGTH]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE]), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join('\n')
+    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE]), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join('\n')
   }
 
   // <lib:write-style>
@@ -2317,7 +2296,7 @@
   const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { VERSION, sampleBoardSvg, OPTIONS, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount }
+    module.exports = { VERSION, sampleBoardSvg, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount }
   }
   if (typeof document === 'undefined') return
 
@@ -2404,20 +2383,25 @@
   let recentreBoard = () => {}
 
   // With the halo's copies off, SudokuPad's own outline stays on the text.
-  function writeBoardStyle () {
-    writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...options, [MARK_HALO]: 0 } : options))
+  function writeBoardStyle (shown = options) {
+    writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown))
+  }
+
+  // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes (#1730).
+  function previewSizes (draft) {
+    const shown = { ...options }
+    for (const name of SIZE_NAMES) shown[name] = draft[name]
+    watchHaloCopies(Boolean(shown[MARK_HALO]) && !digitHalo.off)
+    writeBoardStyle(shown)
   }
 
   function applyOptions (next) {
-    const padChanged = next[DIGIT_PAD] !== options[DIGIT_PAD]
     const rightDragTurnedOn = next.rightDrag && !options.rightDrag
     options = next
     if (rightDragTurnedOn) recentreBoard()
     watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off)
     writeBoardStyle()
     applyLetterKeys(next)
-    // SudokuPad fits #controls to its box only on a resize, so a size change is not seen until one.
-    if (padChanged) window.dispatchEvent(new Event('resize'))
   }
 
   const DIALOG_ID = `${CLASS_PREFIX}dialog`
@@ -2425,6 +2409,8 @@
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: flex; align-items: center; gap: 12px; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}range { flex: 1; min-width: 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}choice output { min-width: 3.5em; text-align: right; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}heading { margin: 14px 0 4px; font-weight: bold; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
@@ -2444,27 +2430,27 @@
     `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${option.id}"><span>${option.label}<small>${option.hint}</small></span></label>`
 
   /**
-   * One pulldown row of the dialog.
+   * One slider row of the dialog, its value shown beside it.
    * @param {string} name
    * @param {string} label
-   * @param {{ value: number, text: string }[]} choices
    * @param {string} hint
+   * @param {(value: number) => string} [shown]
    */
-  const selectRow = (name, label, choices, hint) => `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice">${label}${SLOW_OPTIONS.includes(name) ? ' *' : ''}<select data-option="${name}">${choices.map((choice) => `<option value="${choice.value}">${choice.text}</option>`).join('')}</select></label><small>${hint}</small></div>`
-  const DIGIT_PAD_ROW = selectRow(DIGIT_PAD, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS.map((step) => ({ value: step.percent, text: step.label })), 'Smaller or larger digit buttons. SudokuPad fits the whole controls column to the window, so the digits grow most on a large screen, and on a laptop the other buttons shrink to make room.')
-  const MARK_SIZE_CHOICES = MARK_SIZES.map((size) => ({ value: size, text: `${size}%` }))
+  const sliderRow = (name, label, hint, shown = percentText) => {
+    const { min, max, step } = SIZE_RANGES[name]
+    return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice">${label}${SLOW_OPTIONS.includes(name) ? ' *' : ''}<input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`
+  }
   const BOARD_TEXT_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div><div class="${CLASS_PREFIX}sample-holder"></div>` +
-    selectRow(MARK_HALO, MARK_HALO_LABEL, MARK_HALO_SIZES.map((size) => ({ value: size, text: size === MARK_HALO_DEFAULT ? 'Off' : `${size} px` })), "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") +
-    selectRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, HALO_STRENGTHS.map((percent) => ({ value: percent, text: `${percent}%` })), 'How solid the halo is. Lower is fainter.') +
-    selectRow(DIGIT_SIZE, 'Digit size', DIGIT_SIZES.map((size) => ({ value: size, text: `${size}%` })), 'Bigger givens and entered digits. A custom puzzle font keeps its own size.') +
-    selectRow(CENTER_MARK_SIZE, 'Center mark size', MARK_SIZE_CHOICES, 'Bigger center marks. A mark stops growing where it would run past its cell.') +
-    selectRow(CORNER_MARK_SIZE, 'Corner mark size', MARK_SIZE_CHOICES, 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.') +
+    sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.", haloSizeText) +
+    sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, 'How solid the halo is. Lower is fainter.') +
+    sliderRow(DIGIT_SIZE, 'Digit size', 'Bigger givens and entered digits. A custom puzzle font keeps its own size.') +
+    sliderRow(CENTER_MARK_SIZE, 'Center mark size', 'Bigger center marks. A mark stops growing where it would run past its cell.') +
+    sliderRow(CORNER_MARK_SIZE, 'Corner mark size', 'Bigger corner marks. They stay in their cell but may overlap each other or a center mark.') +
     `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>`
   // These buttons act at once, outside the Save/Cancel draft: the pages live in SudokuPad's own saved palette, not in UI Tweaks' options.
   const COLOR_PAGE_ROWS = `<div class="${CLASS_PREFIX}heading">Color pages</div><div class="${CLASS_PREFIX}option">` +
     '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +
     "<small>A page of nine more cell colors, after SudokuPad's three. Takes effect at once. Recolor a page with SudokuPad's Alt edit mode.</small></div>"
-  const SELECT_ROWS = [DIGIT_PAD, MARK_HALO, HALO_STRENGTH, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE]
 
   function openDialog () {
     const draft = { ...options }
@@ -2496,26 +2482,31 @@
           })
         }
       },
-      restore: () => restoreDefaults()
+      restore: () => restoreDefaults(),
+      // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
+      onClosed: () => previewSizes(options)
     })
     if (!body) return
     const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
     const drawSample = () => {
+      previewSizes(draft)
       const holder = body.querySelector(`.${CLASS_PREFIX}sample-holder`)
       if (!holder) return
       holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting('compactmarks')) })
       fitCageLabelBox(holder)
     }
     const showDraft = (name) => {
-      if (SELECT_ROWS.includes(name)) field(name).value = String(draft[name])
-      else field(name).checked = draft[name]
+      if (SIZE_NAMES.includes(name)) {
+        field(name).value = String(draft[name])
+        body.querySelector(`output[data-readout="${name}"]`).textContent = (name === MARK_HALO ? haloSizeText : percentText)(draft[name])
+      } else field(name).checked = draft[name]
       drawSample()
     }
     const restoreDefaults = () => OPTION_ROWS.forEach((row) => {
       draft[row.name] = DEFAULT_OPTIONS[row.name]
       showDraft(row.name)
     })
-    body.innerHTML = OPTIONS.map(optionRow).join('') + DIGIT_PAD_ROW + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS
+    body.innerHTML = OPTIONS.map(optionRow).join('') + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS
     const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
     const showPageButtons = () => {
       const palette = colorPages.run(() => Framework.app.tools.colour.palette)
@@ -2531,9 +2522,11 @@
     showPageButtons()
     OPTION_ROWS.forEach((row) => {
       showDraft(row.name)
-      field(row.name).addEventListener('change', settingsEntry.bind((event) => {
-        draft[row.name] = SELECT_ROWS.includes(row.name) ? Number(event.target.value) : event.target.checked
-        drawSample()
+      const sized = SIZE_NAMES.includes(row.name)
+      // A slider shows its step on the board and the sample at every move of the drag.
+      field(row.name).addEventListener(sized ? 'input' : 'change', settingsEntry.bind((event) => {
+        draft[row.name] = sized ? Number(event.target.value) : event.target.checked
+        showDraft(row.name)
       }))
     })
   }

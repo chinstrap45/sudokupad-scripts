@@ -257,7 +257,7 @@ describe('the real tree', () => {
 
   it('selects the suites that install every SudokuPad script, wherever they are, for a change to a SudokuPad script, and not for a Logic Masters one', () => {
     const { files } = pick('text-anywhere.user.js')
-    for (const f of ['live/adjustable-grid-labels/adjustable-grid-labels.live.mjs', 'live/ui-tweaks/ui-tweaks-digit-pad.live.mjs', 'live/attacks-replay.live.mjs', 'live/attacks-puzzle-shapes.live.mjs', 'live/attacks-puzzle-changes.live.mjs', 'live/dark-page/dark-page.live.mjs']) assert.ok(files.includes(f), f)
+    for (const f of ['live/adjustable-grid-labels/adjustable-grid-labels.live.mjs', 'live/ui-tweaks/ui-tweaks-marks.live.mjs', 'live/attacks-replay.live.mjs', 'live/attacks-puzzle-shapes.live.mjs', 'live/attacks-puzzle-changes.live.mjs', 'live/dark-page/dark-page.live.mjs']) assert.ok(files.includes(f), f)
     assert.equal(pick('logic-masters-list-tools.user.js').files.length, 1)
   })
 

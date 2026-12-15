@@ -29,6 +29,8 @@ and was set aside.
 
 ## Added time
 
+The size rows became sliders on 2026-12-15 (#1730). The table keeps the choices timed when they were pulldown steps; each is still a step of its slider, and the steps between them (Halo size 1, 3, 5, 7 and 9 px, Digit size by 1%, the mark sizes past 130%) are not timed.
+
 | Choice | Added ms |
 | --- | --- |
 | Halo size 2 px at 70% | 34 |
