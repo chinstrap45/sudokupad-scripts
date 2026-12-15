@@ -4,7 +4,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { VERSION_LINE } = require('./userscript-header.js')
-const { scriptFiles } = require('./script-registry.js')
+const { unmovedScriptFiles } = require('./script-registry.js')
 const { asScript } = require('./as-script.js')
 
 const LIB_NAME = '[a-z][a-z0-9-]*'
@@ -135,7 +135,7 @@ const blankLibBlocks = (source) => source.replace(BLOCK, (block) => block.replac
 
 if (require.main === module) {
   let failed = false
-  for (const file of scriptFiles()) {
+  for (const file of unmovedScriptFiles()) {
     const page = path.join(__dirname, file)
     const { text, changed, problems } = syncText(fs.readFileSync(page, 'utf8'), readLib, libNamesOnDisk())
     for (const problem of problems) { console.error(`${file}: ${problem}`); failed = true }

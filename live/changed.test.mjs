@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { changedPaths, installersOf, isAbsent, liveFilesIn, plan, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
+import { changedPaths, installersOf, isAbsent, libImportersOf, liveFilesIn, plan, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
 
 // The two tables of every script, which select the top-level live files only (#1276).
 const TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
@@ -176,8 +176,16 @@ describe('selectLiveFiles', () => {
     assert.deepEqual(select('node-test.js').files, ['live/startup.live.mjs'])
   })
 
+  it('selects a script\'s live files for a change under its src/ folder, and for a shared module its source imports', () => {
+    const libImporters = new Map([['lib/colors.js', ['dark-page.user.js']]])
+    const pick = (...changed) => selectLiveFiles({ changed, liveFiles, reach, scripts, libImporters })
+    assert.deepEqual(pick('src/dark-page/page-css.js'), select('dark-page.user.js'))
+    assert.deepEqual(pick('lib/colors.js'), select('dark-page.user.js'))
+    assert.deepEqual(pick('lib/other.js'), { files: [], widenedBy: null }, 'a module no built script imports touches none')
+  })
+
   it('places a path no live test reads as touching none: docs, tests, workflows, a helper no live file loads, lib/', () => {
-    for (const p of ['docs/a/b.png', 'README.md', 'test/x.test.js', '.github/workflows/ci.yml', 'sync-lib.js', 'live/watch.mjs', 'live/fuzz/run.mjs', 'live/changed.test.mjs', 'lib/settings.js', 'lib/settings.test.js', 'sync-slides.js', 'hooks/pre-push-main-gate.sh', 'perf-baseline.json', 'site-pages.js', 'landing-ref.js', 'build-site.js']) {
+    for (const p of ['docs/a/b.png', 'README.md', 'test/x.test.js', '.github/workflows/ci.yml', 'sync-lib.js', 'live/watch.mjs', 'live/fuzz/run.mjs', 'live/changed.test.mjs', 'lib/settings.js', 'lib/settings.test.js', 'sync-slides.js', 'hooks/pre-push-main-gate.sh', 'perf-baseline.json', 'site-pages.js', 'landing-ref.js', 'build-site.js', 'build.js']) {
       assert.deepEqual(select(p), { files: [], widenedBy: null }, p)
     }
   })
@@ -225,6 +233,30 @@ describe('changedPaths', () => {
       git(cwd, 'init', '-q', '-b', 'main')
       assert.throws(() => changedPaths('no-such-ref', cwd))
     } finally { rmSync(cwd, { recursive: true, force: true }) }
+  })
+})
+
+describe('libImportersOf', () => {
+  const files = {
+    'src/a/a.js': "import { x } from '../../lib/x.js'\nimport { local } from './local.js'",
+    'src/a/local.js': "import { y } from '../../lib/y.js'",
+    'lib/x.js': "import { z } from './z.js'",
+    'lib/y.js': '',
+    'lib/z.js': '',
+    'src/b/b.js': "import { y } from '../../lib/y.js'"
+  }
+  const read = (path) => files[path] ?? null
+  const filesIn = (folder) => Object.keys(files).filter((f) => f.startsWith(`${folder}/`))
+
+  it('names each shared module by the root files of the scripts that import it, directly or through another module', () => {
+    const importers = libImportersOf({ 'a.user.js': 'src/a', 'b.user.js': 'src/b' }, read, filesIn)
+    assert.deepEqual([...importers].sort(), [['lib/x.js', ['a.user.js']], ['lib/y.js', ['a.user.js', 'b.user.js']], ['lib/z.js', ['a.user.js']]])
+  })
+
+  it('names the real tree\'s Dark Page for the modules it imports', () => {
+    const importers = libImportersOf({ 'dark-page.user.js': 'src/dark-page' })
+    assert.deepEqual(importers.get('lib/color-math.js'), ['dark-page.user.js'])
+    assert.equal(importers.has('lib/panel.js'), false)
   })
 })
 

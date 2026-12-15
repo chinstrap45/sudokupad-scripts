@@ -6,7 +6,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { syncText, readLib, generatedLine, libNamesOnDisk, libBlockNames, withoutLibBlocks } = require('../sync-lib.js')
-const { scriptFiles } = require('../script-registry.js')
+const { unmovedScriptFiles } = require('../script-registry.js')
 const { asScript } = require('../as-script.js')
 
 const syncPlain = (source, readModule) => syncText(source, readModule, [])
@@ -179,7 +179,7 @@ test('node sync-lib.js exits 1 on a marker problem, names it, and still rewrites
 })
 
 test('every script\'s lib blocks match lib/ (run node sync-lib.js to fix)', () => {
-  for (const file of scriptFiles()) {
+  for (const file of unmovedScriptFiles()) {
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
     const { changed, problems } = syncText(source, readLib, libNamesOnDisk())
     assert.deepEqual(problems, [], `${file}: fix the markers, then run node sync-lib.js`)
@@ -192,7 +192,7 @@ test('every lib module a script copies is named by the script itself or by anoth
   const mentions = (source, name) => new RegExp(`(?<![\\w$.])${name.replaceAll('$', '\\$')}(?![\\w$])`).test(source)
   // A module's own comments and `global` lines name what it does not call.
   const codeOf = (name) => asScript(readLib(name)).replace(/\/\*[^]*?\*\/|^\s*\/\/.*$/gm, '')
-  const unused = scriptFiles().flatMap((file) => {
+  const unused = unmovedScriptFiles().flatMap((file) => {
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
     const blocks = libBlockNames(source)
     return blocks.filter((block) => {

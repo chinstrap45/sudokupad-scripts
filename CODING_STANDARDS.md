@@ -76,3 +76,17 @@ every one.
     right-click erase, an edit mode and a settings dialog. Each was built from its
     own ticket, so 12 mismatches shipped that every test passed (#754–#763). A
     reviewer names the twin and checks the diff against it.
+
+## Structure
+
+15. **A script written as modules in `src/<script name>/` splits by four rules** (ADR 0013), in the vocabulary of the `codebase-design`
+    skill: a module is one file and its interface is what it exports.
+    1. Pure functions sit apart from the code that touches SudokuPad or the DOM, so a test calls them with no page.
+    2. Each module hides one decision likely to change (Dark Page's `page-css.js` is what a dark page looks like, `page-color.js` is how
+       the page color is saved) behind a small interface: the names it exports, which another module reads and never reaches past.
+    3. A few deep modules beat many shallow ones: when a module's interface is as large as its body, merge it back into the module that
+       calls it.
+    4. The entry file declares `FEATURES` and starts the script through the SudokuPad guard (`createGuard`), and holds little else.
+
+    A file over 1,000 lines is a prompt to look at these rules again, not a rule of its own. Shared code stays in `lib/`, imported by
+    a relative path ending in `.js`; `npm run build` joins the modules into the root `*.user.js`.
