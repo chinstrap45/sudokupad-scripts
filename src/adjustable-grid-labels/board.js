@@ -1,0 +1,52 @@
+import { LIGHT_TEXT, parseColor, textColorFor } from '../../lib/color-math.js'
+import { BOARD_SELECTOR, FRAME_ID } from './labels.js'
+import { DARK_PAGE_COLOR_VAR } from './look.js'
+import { GROUP_ID, SOLVER_LAYER_IDS, SUDOKUPAD_LABELS_ID, SVG_NS } from './names.js'
+
+// Dark Page's page color, or an empty string while Dark Page is not on the page.
+export const darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim()
+
+// A page color that takes light text, by Dark Page's own test, is a dark page. No variable, or one that is not a color, is no Dark Page.
+export function darkPage () {
+  const color = darkPageColor()
+  return color !== '' && parseColor(color) !== null && textColorFor(color) === LIGHT_TEXT
+}
+
+// SudokuPad's `clearAllLayers` on a puzzle load empties the group but leaves it in place; it is made again if anything removed it.
+export function labelGroup (svg) {
+  /** @type {Element | null} */
+  let group = document.getElementById(GROUP_ID)
+  if (!group || group.parentNode !== svg) {
+    group?.remove()
+    group = document.createElementNS(SVG_NS, 'g')
+    group.id = GROUP_ID
+    svg.appendChild(group)
+  }
+  return group
+}
+
+// What the puzzle draws in the board SVG, as boxes in board units: not the solver's marks, the script's group or SudokuPad's own (hidden) row and column labels. A
+// board with no screen matrix (not rendered) reads as nothing drawn.
+export function drawnBoxes (svg) {
+  const toBoard = svg.getScreenCTM()?.inverse()
+  if (!toBoard) return []
+  const skipped = [GROUP_ID, FRAME_ID, SUDOKUPAD_LABELS_ID, ...SOLVER_LAYER_IDS]
+  return [...svg.children].filter((child) => !skipped.includes(child.id) && typeof child.getBBox === 'function').flatMap((child) => {
+    const { x, y, width, height } = child.getBBox()
+    const matrix = toBoard.multiply(child.getScreenCTM())
+    const corners = [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].map(([cx, cy]) => new window.DOMPoint(cx, cy).matrixTransform(matrix))
+    const xs = corners.map((c) => c.x)
+    const ys = corners.map((c) => c.y)
+    return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }]
+  })
+}
+
+// SudokuPad's Screenshot copies the whole board SVG (`PuzzleTools.puzzleToSvg`), so what the script draws in it would be in every screenshot
+// (docs/research/sudokupad-screenshot-tool.md). The copy's root has no id, so a rule scoped to `svg:not(#svgrenderer)` hides the labels and the Dark Page frame
+// there and nowhere else; the style travels inside the group, which the copy keeps whole.
+const SCREENSHOT_CSS = `svg:not(${BOARD_SELECTOR}) #${GROUP_ID}, svg:not(${BOARD_SELECTOR}) #${FRAME_ID} { display: none; }`
+export function screenshotRule () {
+  const style = document.createElementNS(SVG_NS, 'style')
+  style.textContent = SCREENSHOT_CSS
+  return style
+}
