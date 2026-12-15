@@ -14,8 +14,8 @@ const WRONG_LIB_ARGUMENT = "wrapIndex('one', 1, 3)\n"
 // Wrong only where types/tools/ is not read, so only the check of lib/ and the scripts sees it.
 const WRONG_DOM_ARGUMENT = "document.body.setAttribute('data-planted', 1)\n"
 
-// `npm run lint` over a copy of the working tree, each file in `plants` passed through its edit, so the live tree is never edited.
-function lintCopy (plants) {
+// `npm run lint` (or `script`) over a copy of the working tree, each file in `plants` passed through its edit, so the live tree is never edited.
+function lintCopy (plants, script = 'lint') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-'))
   try {
     const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' })
@@ -29,7 +29,7 @@ function lintCopy (plants) {
       assert.notEqual(planted, text, `nothing was planted in ${file}`)
       fs.writeFileSync(path.join(dir, file), planted)
     }
-    const { status, stdout, stderr } = spawnSync('npm', ['run', 'lint'], { cwd: dir, encoding: 'utf8' })
+    const { status, stdout, stderr } = spawnSync('npm', ['run', script], { cwd: dir, encoding: 'utf8' })
     return { status, output: stdout + stderr }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
@@ -66,6 +66,14 @@ describe('the type check in npm run lint (#1368)', () => {
     })
     assertWrongArgument(result, 'lib/wrap-index.js')
     assertWrongArgument(result, SOURCE, line)
+  })
+
+  it('fails on a lib name a src/ module uses without importing it', () => {
+    let line
+    // The type check alone: StandardJS's no-undef would refuse this first in `npm run lint`.
+    const { status, output } = lintCopy({ [SOURCE]: (text) => { line = text.split('\n').length; return text + 'wrapIndex(1, 1, 3)\n' } }, 'typecheck')
+    assert.notEqual(status, 0, output)
+    assert.match(output, new RegExp(`^${SOURCE.replaceAll('.', '\\.')}\\(${line},\\d+\\): error TS2304`, 'm'))
   })
 
   it('fails on a wrong argument to a Node call in live/ and in test/', () => {

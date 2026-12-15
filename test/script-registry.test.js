@@ -15,9 +15,9 @@ test('scriptFiles lists every *.user.js at the root but a handover and a script 
   assert.ok(Object.values(HANDOVERS).every((file) => scriptFiles().includes(file)), 'every handover names a script')
 })
 
-test('guardId reads the id a script hands its guard, and says so when a script has no such call', () => {
-  assert.equal(guardId("const guard = createGuard({ script: 'dark-page', features: FEATURES })"), 'dark-page')
-  assert.throws(() => guardId('const guard = createGuard(FEATURES)'), /no createGuard/)
+test('guardId reads the id a script hands its guard, and says so when a script has no such line', () => {
+  assert.throws(() => guardId('const guard = createGuard(FEATURES)'), /no SCRIPT_ID/)
+  assert.equal(guardId('var SCRIPT_ID = "dark-page";'), 'dark-page')
   assert.equal(guardId("  const SCRIPT_ID = 'ui-tweaks'\n  const guard = createGuard({ script: SCRIPT_ID, features: FEATURES })"), 'ui-tweaks')
 })
 
