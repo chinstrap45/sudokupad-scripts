@@ -25,14 +25,17 @@ function digitPadCss (percent) {
 
 const HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`
 
-// A group's own stroke would paint its halo over the groups below it, so the halos are one layer of copies under the cell groups (docs/research/digit-outline-halo/README.md § One layer).
+// A group's own stroke would paint its halo over the groups below it, so the halos are one layer of copies, over SudokuPad's pen and under the marks, so the halo cuts a pen line
+// round each digit (docs/research/digit-outline-halo/README.md § One layer, § Over the pen).
 export const HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`
 export const HALO_CLASS = `${CLASS_PREFIX}halo`
 export const HALO_TOP_CLASS = `${CLASS_PREFIX}halo-top`
-// #underlay, #cages and #overlay lie under the layer, so their texts are copied over it too (docs/research/sudokupad-board-text-groups.md).
 const HALO_CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
+// #underlay, #cages and #overlay hold shapes as well as text (docs/research/sudokupad-board-text-groups.md).
 export const HALO_MIXED_GROUPS = ['underlay', 'cages', 'overlay']
 export const HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS]
+// The groups that lie under the layer: their texts are copied over it too.
+export const HALO_UNDER_GROUPS = [...HALO_MIXED_GROUPS, 'cell-givens']
 export const MIXED_SHAPE_SELECTOR = ':is(rect, circle, ellipse, path, polygon)'
 // A puzzle's own textStroke is written into the text's inline style (SvgRenderer.renderText; f-puzzles' white text gets a black one), so that stroke stays.
 const SETTER_STROKE = ':not([style*="stroke:"])'

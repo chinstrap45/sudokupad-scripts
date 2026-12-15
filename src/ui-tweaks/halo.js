@@ -1,5 +1,5 @@
 import { SVG_NS } from './names.js'
-import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
+import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
 
 // What a copy needs to draw as its text does: it carries no class or id, so no rule of SudokuPad's or a script's reaches it.
 const COPIED_STYLES = ['display', 'visibility', 'opacity', 'font-family', 'font-size', 'font-style', 'font-weight', 'font-variant', 'letter-spacing', 'text-transform',
@@ -97,11 +97,11 @@ function dropCopies (entries, text) {
 function drawHaloCopies (plan) {
   const board = document.querySelector('#svgrenderer')
   if (!board) return
-  const givens = board.querySelector('#cell-givens')
-  if (!givens) throw new Error('#cell-givens is missing from the board')
+  const marks = board.querySelector('#cell-pencilmarks')
+  if (!marks) throw new Error('#cell-pencilmarks is missing from the board')
   /** @type {Element | null} */
   let layer = document.getElementById(HALO_LAYER_ID)
-  const rebuilt = !layer || layer.nextElementSibling !== givens
+  const rebuilt = !layer || layer.nextElementSibling !== marks
   if (rebuilt) plan = wholeBoard()
   // Reads first: the mixed groups' shapes only when one of them changed, then each text's copy.
   const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? opaqueShapes() : undefined
@@ -112,7 +112,7 @@ function drawHaloCopies (plan) {
     const mixed = HALO_MIXED_GROUPS.includes(id)
     const all = [...source.querySelectorAll('text')]
     const texts = only ? all.filter((text) => only.has(text)) : all
-    reads.push({ id, source, mixed, all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined)]) })
+    reads.push({ id, source, copiedOver: HALO_UNDER_GROUPS.includes(id), all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined)]) })
   }
   if (rebuilt) {
     layer?.remove()
@@ -120,17 +120,17 @@ function drawHaloCopies (plan) {
     layer = document.createElementNS(SVG_NS, 'g')
     layer.id = HALO_LAYER_ID
     layer.setAttribute('pointer-events', 'none')
-    givens.before(layer)
+    marks.before(layer)
   }
   const halo = childGroup(/** @type {Element} */ (layer), HALO_CLASS)
   const top = childGroup(/** @type {Element} */ (layer), HALO_TOP_CLASS)
-  for (const { id, source, mixed, all, whole, opacity, copies } of reads) {
+  for (const { id, source, copiedOver, all, whole, opacity, copies } of reads) {
     const under = childGroup(halo, id)
-    const over = mixed ? childGroup(top, id) : undefined
+    const over = copiedOver ? childGroup(top, id) : undefined
     if (whole) {
       const entries = new Map()
       const shown = copies.filter(([, copy]) => copy)
-      for (const [text, copy] of shown) entries.set(text, { under: /** @type {Element} */ (copy), over: mixed ? /** @type {Element} */ (copy).cloneNode(true) : undefined })
+      for (const [text, copy] of shown) entries.set(text, { under: /** @type {Element} */ (copy), over: copiedOver ? /** @type {Element} */ (copy).cloneNode(true) : undefined })
       under.replaceChildren(...[...entries.values()].map((entry) => entry.under))
       over?.replaceChildren(...[...entries.values()].map((entry) => /** @type {Element} */ (entry.over)))
       haloCopies.set(id, entries)
@@ -145,7 +145,7 @@ function drawHaloCopies (plan) {
           dropCopies(entries, text)
           continue
         }
-        const entry = { under: copy, over: mixed ? /** @type {Element} */ (copy.cloneNode(true)) : undefined }
+        const entry = { under: copy, over: copiedOver ? /** @type {Element} */ (copy.cloneNode(true)) : undefined }
         if (old) {
           old.under.replaceWith(entry.under)
           if (old.over && entry.over) old.over.replaceWith(entry.over)

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.119
+// @version      0.1.120
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1316,6 +1316,7 @@ ${stack}`;
   var HALO_CELL_GROUPS = ["cell-givens", "cell-values", "cell-candidates", "cell-pencilmarks"];
   var HALO_MIXED_GROUPS = ["underlay", "cages", "overlay"];
   var HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS];
+  var HALO_UNDER_GROUPS = [...HALO_MIXED_GROUPS, "cell-givens"];
   var MIXED_SHAPE_SELECTOR = ":is(rect, circle, ellipse, path, polygon)";
   var SETTER_STROKE = ':not([style*="stroke:"])';
   var HALO_COLOR = "rgb(from var(--puzzle-outlines) r g b / 1)";
@@ -1448,10 +1449,10 @@ ${group} { opacity: ${strength / 100}; }`;
   function drawHaloCopies(plan) {
     const board = document.querySelector("#svgrenderer");
     if (!board) return;
-    const givens = board.querySelector("#cell-givens");
-    if (!givens) throw new Error("#cell-givens is missing from the board");
+    const marks = board.querySelector("#cell-pencilmarks");
+    if (!marks) throw new Error("#cell-pencilmarks is missing from the board");
     let layer = document.getElementById(HALO_LAYER_ID);
-    const rebuilt = !layer || layer.nextElementSibling !== givens;
+    const rebuilt = !layer || layer.nextElementSibling !== marks;
     if (rebuilt) plan = wholeBoard();
     const shapes = [...plan].some(([id, only]) => HALO_MIXED_GROUPS.includes(id) && (!only || only.size > 0)) ? opaqueShapes() : void 0;
     const reads = [];
@@ -1461,7 +1462,7 @@ ${group} { opacity: ${strength / 100}; }`;
       const mixed = HALO_MIXED_GROUPS.includes(id);
       const all = [...source.querySelectorAll("text")];
       const texts = only ? all.filter((text) => only.has(text)) : all;
-      reads.push({ id, source, mixed, all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0)]) });
+      reads.push({ id, source, copiedOver: HALO_UNDER_GROUPS.includes(id), all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0)]) });
     }
     if (rebuilt) {
       layer?.remove();
@@ -1469,7 +1470,7 @@ ${group} { opacity: ${strength / 100}; }`;
       layer = document.createElementNS(SVG_NS, "g");
       layer.id = HALO_LAYER_ID;
       layer.setAttribute("pointer-events", "none");
-      givens.before(layer);
+      marks.before(layer);
     }
     const halo = childGroup(
       /** @type {Element} */
@@ -1481,16 +1482,16 @@ ${group} { opacity: ${strength / 100}; }`;
       layer,
       HALO_TOP_CLASS
     );
-    for (const { id, source, mixed, all, whole, opacity, copies } of reads) {
+    for (const { id, source, copiedOver, all, whole, opacity, copies } of reads) {
       const under = childGroup(halo, id);
-      const over = mixed ? childGroup(top, id) : void 0;
+      const over = copiedOver ? childGroup(top, id) : void 0;
       if (whole) {
         const entries = /* @__PURE__ */ new Map();
         const shown = copies.filter(([, copy]) => copy);
         for (const [text, copy] of shown) entries.set(text, { under: (
           /** @type {Element} */
           copy
-        ), over: mixed ? (
+        ), over: copiedOver ? (
           /** @type {Element} */
           copy.cloneNode(true)
         ) : void 0 });
@@ -1511,7 +1512,7 @@ ${group} { opacity: ${strength / 100}; }`;
             dropCopies(entries, text);
             continue;
           }
-          const entry = { under: copy, over: mixed ? (
+          const entry = { under: copy, over: copiedOver ? (
             /** @type {Element} */
             copy.cloneNode(true)
           ) : void 0 };
@@ -1934,7 +1935,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.119";
+  var VERSION = "0.1.120";
   var skips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
