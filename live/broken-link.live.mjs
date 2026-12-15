@@ -1,5 +1,5 @@
 // A `--url` link that loads no puzzle fails at once with one line saying why (#1661). Every page is the recording's or the test's own:
-// no request reaches sudokupad.app.
+// no request reaches sudokupad.app unless the recording lacks a file, which is then fetched once and kept (`LIVE_OFFLINE=1` forbids it).
 import assert from 'node:assert/strict'
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'

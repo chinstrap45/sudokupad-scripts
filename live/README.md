@@ -218,8 +218,24 @@ owns it; its header comment is the full rule.
   current SudokuPad: 2026-12-08's #1567 triage passed on 0.611.0 while the nightly failed on 0.616.0.
 - A recording must hold fabric.js, which Test Markup loads only when it is on and Text Anywhere's live check needs. A
   fresh recording without it is not written and the run fails; an existing one without it is recorded again at once.
-- A replayed request the recording lacks is aborted, and the process then exits 1 naming each such
-  URL, with or without `LIVE_OFFLINE=1`. `LIVE_REFRESH=1` records again.
+- **One recording for every consumer** (#1680): this repo's live checks and the renderer in a sibling checkout both read and write
+  the one file. The renderer loads `live/cache.mjs` with `require()` (Node 24), so the module has no top-level `await`. `SUDOKUPAD_HAR`
+  moves the file, as it does for the renderer. `recordedPage(har)`, `recordedPageUrl(har)` and `recordedFile(har, path)` (with
+  `readHar(file)`) read the newest recorded body of the app's page and of one of its files, for a consumer that serves files itself.
+  One HTML document serves every puzzle path, so a page held under another URL is not stored twice.
+- **A refresh merges and never replaces**: it loads the puzzle page as before, then fetches again every other GET URL the file holds
+  and drops one that now fails (a thrown error or a status of 400 or more), so entries only the renderer asked for survive and are
+  current. The tracker, solve-counter and replay-test URLs the stubs answer are never fetched again, and an entry of an older
+  SudokuPad version (`?v=`, which the server still answers) is dropped unfetched, so the file does not grow with every release. A
+  refresh runs where a record did before: a new version, a recording without fabric.js or `LIVE_REFRESH=1`; a day-old recording of the
+  same version is still only restamped.
+- **A replayed request the recording lacks is fetched from the network and merged into the file**, under the same lock, for every
+  consumer; the file's time is left alone, so the 24 hour version check stays due. With `LIVE_OFFLINE=1`, or when the fetch fails, the
+  request is aborted and the process exits 1 naming each such URL. A miss that answers 400 or more is served, not kept, and so is one
+  that finds the lock held for over 10 seconds (another process's refresh holds it for minutes).
+- **Puzzle data is never recorded**: a request under `/api/puzzle/`, or to the two places the app falls back to for a puzzle
+  (the svencodes ctclegacy host, Firebase storage), is fetched live every time and kept out of the file, on a
+  record, a refresh and a miss.
 
 ## Puzzles other than the recorded one
 

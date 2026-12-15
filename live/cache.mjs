@@ -3,17 +3,24 @@
 //
 // `routeSudokuPad(page or context)` aborts the trackers, answers the solve counter and the replay-test list, and serves everything else from a recording of
 // SudokuPad's app. The first call with no recording or with `LIVE_REFRESH=1` records it from sudokupad.app,
-// once per run, under a lock; every other call replays it. A recording older than 24 hours is checked first:
+// once per run, under a lock; every other call replays it.
+// This is the one recording, for this repo's live checks and for a renderer in a sibling checkout alike (#1680): the
+// renderer loads this file with `require()`, so it has no top-level `await`. A refresh merges into the file and never
+// replaces it: it loads the puzzle page, then fetches again every other GET URL the file holds, and drops one that now
+// fails, so an entry only the renderer asked for survives and is refreshed too. A replayed request the recording
+// lacks is fetched from the network and merged into the file under the same lock, for every consumer. Puzzle data
+// (`/api/puzzle/`) is fetched live every time and never written. `recordedPage` and `recordedFile` read one body. A recording older than 24 hours is checked first:
 // one plain request for the puzzle page reads SudokuPad's version (`?v=` on its assets, see
 // docs/research/sudokupad-version-signal.md). The same version keeps the recording and restamps its time, so
 // the next check is a day later; a new version records; a failed check replays the recording and warns, once
 // per run.
 // The recording is SudokuPad's own code, so it lives outside the repo, shared by every worktree:
 // `${XDG_CACHE_HOME:-~/.cache}/sudokupad-scripts/live/`.
-//   LIVE_REFRESH=1  record again now, whatever the recording's age
+//   LIVE_REFRESH=1  refresh now, whatever the recording's age
+//   SUDOKUPAD_HAR   the recording's path, instead of the cache folder's (the renderer's own name for it)
 //   LIVE_OFFLINE=1  never touch the network: replay what is there, and fail when there is no recording
-// A replayed request the recording lacks is aborted, and the process then exits 1 naming each such URL, so a
-// recording with gaps cannot pass; `LIVE_REFRESH=1` records again.
+// With `LIVE_OFFLINE=1` a replayed request the recording lacks cannot be fetched, so it is aborted and the process
+// then exits 1 naming each such URL, as it does for one whose fetch failed.
 // A recording must hold fabric.js (Test Markup loads it on demand, and Text Anywhere's live check needs it): a fresh
 // one without it is not written and the run fails, and an existing one without it is recorded again at once, whatever
 // its age or version.
@@ -28,11 +35,16 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { openSettingsDialog } from './settings.mjs'
 
 /** @typedef {{ route: (url: string | RegExp | ((url: URL) => boolean), handler: (route: import('playwright').Route) => unknown) => Promise<unknown>, routeFromHAR: (har: string, options?: { notFound?: 'abort' | 'fallback' }) => Promise<unknown> }} Routable the part of a page or a context that routes requests: both have it, and a test's stand-in has only it */
-/** @typedef {{ log: { version?: string, entries: Array<{ request: { method: string, url: string, postData?: { text?: string } }, response: { status: number, content: { encoding?: string, text?: string } } }> } }} Har a HAR recording, as far as this module reads one */
+/** @typedef {{ request: { method: string, url: string, postData?: { text?: string }, [field: string]: unknown }, response: { status: number, content: { mimeType?: string, encoding?: string, text?: string, [field: string]: unknown }, [field: string]: unknown }, [field: string]: unknown }} HarEntry */
+/** @typedef {{ log: { version?: string, entries: HarEntry[] } }} Har a HAR recording, as far as this module reads one */
+/** @typedef {{ status: number, statusText?: string, headers: Array<{ name: string, value: string }>, body: Buffer }} Answer what the network said to a GET */
 
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000
 export const LOCK_STALE_MS = 10 * 60 * 1000
 const LOCK_WAIT_MS = 15 * 60 * 1000
+// A miss waits less: a page is waiting for its answer. Past this the answer is served and the entry is not kept: another process's
+// refresh can hold the lock for minutes.
+const MISS_LOCK_WAIT_MS = 10 * 1000
 // How long a run marker (below) names its runner: a full run takes minutes, so an older one is another run's.
 const RUN_MARKER_MAX_AGE_MS = 60 * 60 * 1000
 export const LOAD_MS = 60000
@@ -49,6 +61,8 @@ const answerSolveCounter = (route) => route.fulfill({ status: 200, contentType: 
 // the server's own answer is this empty list (#1062).
 const REPLAY_TEST_LIST = /^https:\/\/sudokupad\.app\/assets\/replaytest\.config\.json(\?|$)/
 const answerReplayTestList = (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"puzzleids":[]}' })
+// The requests `routeStubs` answers or aborts, which no refresh fetches.
+const STUBBED = [TRACKERS, SOLVE_COUNTER, REPLAY_TEST_LIST]
 // What the recorder and the replay both route, so a stub added to one is added to the other. A page that loads from the live site routes only these.
 /** @param {Routable} target */
 export const routeStubs = async (target) => {
@@ -67,7 +81,7 @@ export const puzzleUrl = () => readFileSync(new URL('./puzzle-url.txt', import.m
 export const cacheHome = (env, home) => env.XDG_CACHE_HOME || join(home, '.cache')
 
 /** @param {Record<string, string | undefined>} env @param {string} home */
-export const harPath = (env, home) => join(cacheHome(env, home), 'sudokupad-scripts', 'live', 'sudokupad.har')
+export const harPath = (env, home) => env.SUDOKUPAD_HAR || join(cacheHome(env, home), 'sudokupad-scripts', 'live', 'sudokupad.har')
 
 // `incomplete` is a recording that lacks a file a check needs (see `hasFabric`): it records at once, once per run,
 // whatever its age or version, since a restamp or a replay would keep the gap.
@@ -102,14 +116,13 @@ const fetchPuzzlePage = async () => {
   return response.text()
 }
 
-// The version in the recording's copy of the puzzle page, or null when the recording has no such page, names no
+// The version in the recording's newest copy of the app's page, or null when the recording has no such page, names no
 // version or cannot be read. Null is an answer here and not a swallowed failure: a recording that cannot say
 // what it holds is one to replace, and recording again replaces it.
 const recordedVersion = (file) => {
   try {
-    const document = JSON.parse(readFileSync(file, 'utf8')).log.entries
-      .find((e) => e.request.url === puzzleUrl() && e.response.content.text)
-    return document ? pageVersion(document.response.content.text) : null
+    const page = recordedPage(JSON.parse(readFileSync(file, 'utf8')))
+    return page === undefined ? null : pageVersion(String(page))
   } catch {
     return null
   }
@@ -131,19 +144,98 @@ export async function checkVersion (file, fetchHtml = fetchPuzzlePage) {
   return recordedVersion(file) === await liveVersion(fetchHtml) ? 'same' : 'changed'
 }
 
-// A fresh recording without what a replay must not hold: a request the recorder aborted (status -1), and a
-// second entry for one request. Of two entries for a request the one that kept its bytes (base64) wins, else
-// the later: the recorder logs a re-served font twice, once as the app was served and once as fetched.
-/** @param {Har} har @returns {Har} */
-export function cleanHar (har) {
+// Puzzle data: the app's request for a puzzle is answered live every time, so the recording is never a puzzle cache. That is the
+// app's own `/api/puzzle/` and the two places it falls back to when that has none (`sudokupad.svencodes.com/ctclegacy/`, Firebase storage).
+const PUZZLE_DATA = /^https?:\/\/([^/]+\/api\/puzzle\/|sudokupad\.svencodes\.com\/ctclegacy\/|firebasestorage\.googleapis\.com\/)/
+const isPageEntry = (e) => e.request.method === 'GET' && /^text\/html/.test(e.response.content.mimeType ?? '') && Boolean(e.response.content.text) && !FONT_FILE.test(e.request.url)
+const requestKey = (e) => `${e.request.method} ${e.request.url} ${e.request.postData?.text ?? ''}`
+const keptBytes = (e) => e.response.content.encoding === 'base64'
+// The HTML document's own content: every puzzle path gets the same document, so one held under another URL is the same page.
+const pageKey = (e) => isPageEntry(e) ? `page ${e.response.content.text}` : requestKey(e)
+
+// The recording `har` holds, with `fresh` entries added as the newest: one entry per request, the newer replacing the older and
+// moving to the end, so the last entry of a kind is the newest. Left out: a request the recorder aborted (status -1)
+// and puzzle data. Of two entries for a request the one that kept its bytes (base64) wins, else the newer: the recorder
+// logs a re-served font twice, once as the app was served and once as fetched. A page of HTML is its own content, so a
+// document already held under another URL is not kept twice.
+/** @param {Har} har @param {HarEntry[]} [fresh] @returns {Har} */
+export function cleanHar (har, fresh = []) {
+  const keeps = (/** @type {HarEntry} */ e) => e.response.status > 0 && !PUZZLE_DATA.test(e.request.url)
+  const newest = (/** @type {Map<string, HarEntry>} */ map, /** @type {string} */ key, /** @type {HarEntry} */ e) => { map.delete(key); map.set(key, e) }
   const byRequest = new Map()
-  for (const e of har.log.entries.filter((x) => x.response.status > 0)) {
-    const key = `${e.request.method} ${e.request.url} ${e.request.postData?.text ?? ''}`
-    const held = byRequest.get(key)
-    const keptBytes = (x) => x.response.content.encoding === 'base64'
-    if (!(held && keptBytes(held) && !keptBytes(e))) byRequest.set(key, e)
+  for (const e of [...har.log.entries, ...fresh].filter(keeps)) {
+    const held = byRequest.get(requestKey(e))
+    if (!(held && keptBytes(held) && !keptBytes(e))) newest(byRequest, requestKey(e), e)
   }
-  return { ...har, log: { ...har.log, entries: [...byRequest.values()] } }
+  const byPage = new Map()
+  for (const e of byRequest.values()) newest(byPage, pageKey(e), e)
+  return { ...har, log: { ...har.log, entries: [...byPage.values()] } }
+}
+
+/** @param {string} file @returns {Har | null} null when there is no file */
+export function readHar (file) {
+  try { return JSON.parse(readFileSync(file, 'utf8')) } catch (e) {
+    if (e.code === 'ENOENT') return null
+    throw e
+  }
+}
+
+const APP_HOST = new URL(SUDOKUPAD_ORIGIN).hostname
+// The newest recorded entry from the app's host that `matches`.
+/** @param {Har} har @param {(e: HarEntry) => boolean} matches @returns {HarEntry | undefined} */
+const newestEntry = (har, matches) => har.log.entries
+  .filter((e) => e.request.method === 'GET' && new URL(e.request.url).hostname === APP_HOST && e.response.content.text && matches(e)).pop()
+// An entry's body: a string, or bytes for a body kept as base64.
+/** @param {HarEntry | undefined} e */
+const bodyOf = (e) => e && (keptBytes(e) ? Buffer.from(e.response.content.text ?? '', 'base64') : e.response.content.text)
+
+// The app's page HTML as recorded: one document for every puzzle path, so any puzzle path is served this one.
+/** @param {Har} har */
+export const recordedPage = (har) => bodyOf(newestEntry(har, isPageEntry))
+// The URL the page is recorded under, for a replay to serve a document request from: the puzzle's, when there is no page.
+/** @param {Har} har */
+export const recordedPageUrl = (har) => newestEntry(har, isPageEntry)?.request.url ?? puzzleUrl()
+// One of the app's own files by its path, `puzzleloader.js` for `/puzzleloader.js?v=…`.
+/** @param {Har} har @param {string} path */
+export const recordedFile = (har, path) => bodyOf(newestEntry(har, (e) => new URL(e.request.url).pathname === `/${path.replace(/^\//, '')}`))
+
+// What the network says to a GET, as `entryFor` wants it. Anything but a 2xx or 3xx is a failure the caller sees as a throw.
+/** @param {string} url @returns {Promise<Answer>} */
+export async function fetchAnswer (url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
+  return { status: response.status, statusText: response.statusText, headers: [...response.headers].map(([name, value]) => ({ name, value })), body: Buffer.from(await response.arrayBuffer()) }
+}
+
+const BODY_AS_TEXT = /^(text\/|application\/([^;]*\+)?(json|javascript|x-javascript|xml)|image\/svg)/i
+// What the response's own length and encoding say is about the bytes on the wire, not the body stored here.
+const WIRE_HEADER = /^(content-encoding|content-length|transfer-encoding|connection)$/i
+/** @param {Answer['headers']} headers */
+const withoutWireHeaders = (headers) => headers.filter((h) => !WIRE_HEADER.test(h.name))
+// A HAR entry for a GET and the answer to it. A body that is not text is kept as bytes (base64), and so is a font, which
+// SudokuPad serves as text/html.
+/** @param {string} url @param {Answer} answer @returns {HarEntry} */
+export function entryFor (url, { status, statusText = '', headers, body }) {
+  const font = FONT_FILE.test(url)
+  const type = font ? 'application/octet-stream' : headers.find((h) => h.name.toLowerCase() === 'content-type')?.value ?? ''
+  const asText = !font && BODY_AS_TEXT.test(type)
+  return {
+    startedDateTime: new Date().toISOString(),
+    time: 0,
+    request: { method: 'GET', url, httpVersion: 'HTTP/1.1', cookies: [], headers: [], queryString: [...new URL(url).searchParams].map(([name, value]) => ({ name, value })), headersSize: -1, bodySize: -1 },
+    response: {
+      status,
+      statusText,
+      httpVersion: 'HTTP/1.1',
+      cookies: [],
+      headers: withoutWireHeaders(headers).map((h) => font && h.name.toLowerCase() === 'content-type' ? { name: h.name, value: type } : h),
+      content: { size: -1, mimeType: type, text: body.toString(asText ? 'utf8' : 'base64'), ...(asText ? {} : { encoding: 'base64' }) },
+      headersSize: -1,
+      bodySize: -1,
+      redirectURL: ''
+    },
+    cache: {},
+    timings: { send: -1, wait: -1, receive: 0 }
+  }
 }
 
 // fabric.js, which SudokuPad loads only when Test Markup is turned on, so a plain visit does not fetch it and
@@ -161,14 +253,62 @@ const writeAtomic = (file, text) => {
   try { writeFileSync(tmp, text); renameSync(tmp, file) } catch (e) { rmSync(tmp, { force: true }); throw e }
 }
 
-// Cleans the fresh recording at `tmp` and writes it to `file`, but only when it holds fabric.js: a recording
-// without it is refused and `file` is left as it was, so the next run records again.
-/** @param {string} tmp @param {string} file */
-export function writeRecording (tmp, file) {
-  const har = cleanHar(JSON.parse(readFileSync(tmp, 'utf8')))
-  if (!hasFabric(har)) throw new Error('the recording lacks fabric.js, which Text Anywhere\'s live check needs; nothing was written')
+// Re-fetches of recorded URLs in flight at once.
+const REFETCH_WIDTH = 6
+// Whether a request is one the stubs answer (`routeStubs`): re-fetching it would hit a tracker or SudokuPad's counts.
+const isStubbed = (url) => STUBBED.some((pattern) => pattern.test(url))
+
+// Merges the fresh recording at `tmp` into `file`, and writes the result, but only when it holds fabric.js: a recording
+// without it is refused and `file` is left as it was, so the next run records again. The merge is the refresh: every GET
+// URL `file` holds that the fresh load did not fetch is fetched again by `fetchUrl`, and an entry whose fetch fails is
+// dropped; entries nobody asked for in this load (a renderer's) survive and are current. Entries of another SudokuPad version
+// (`?v=`) are dropped unfetched. The caller holds the lock.
+/** @param {string} tmp @param {string} file @param {{ fetchUrl?: (url: string) => Promise<Answer> }} [options] */
+export async function writeRecording (tmp, file, { fetchUrl = fetchAnswer } = {}) {
+  const fresh = cleanHar(JSON.parse(readFileSync(tmp, 'utf8')))
+  if (!hasFabric(fresh)) throw new Error('the recording lacks fabric.js, which Text Anywhere\'s live check needs; nothing was written')
+  const freshUrls = new Set(fresh.log.entries.map((e) => e.request.url))
+  // The version the fresh page names: an older `?v=` asset URL is another release's file, which the server still answers, so it would
+  // be fetched again for ever and the file would grow by a release's files every time. A recording that cannot be read is replaced.
+  const current = pageVersion(String(recordedPage(fresh) ?? ''))
+  const heldBack = (/** @type {string} */ url) => {
+    const version = VERSION.exec(url)?.[1]
+    return current !== null && version !== undefined && version !== current && new URL(url).hostname === APP_HOST
+  }
+  const held = (() => {
+    try { return cleanHar(readHar(file) ?? { log: { entries: [] } }).log.entries.filter((e) => !heldBack(e.request.url)) } catch { return [] }
+  })()
+  const toFetch = [...new Set(held.filter((e) => e.request.method === 'GET' && !freshUrls.has(e.request.url) && !isStubbed(e.request.url)).map((e) => e.request.url))]
+  /** @type {Map<string, HarEntry>} */
+  const fetched = new Map()
+  const failed = new Set()
+  const queue = [...toFetch]
+  await Promise.all(Array.from({ length: Math.min(REFETCH_WIDTH, queue.length) }, async () => {
+    for (let url = queue.shift(); url !== undefined; url = queue.shift()) {
+      try {
+        const answer = await fetchUrl(url)
+        if (answer.status >= 400) throw new Error(`answered ${answer.status}`)
+        fetched.set(url, entryFor(url, answer))
+      } catch { failed.add(url) } // a URL that now fails is dropped
+    }
+  }))
+  const kept = held.filter((e) => e.request.method !== 'GET' || !failed.has(e.request.url))
+  const har = cleanHar({ ...fresh, log: { ...fresh.log, entries: kept } }, [...fetched.values(), ...fresh.log.entries])
   mkdirSync(dirname(file), { recursive: true })
   writeAtomic(file, JSON.stringify(har))
+}
+
+// Merges `entries` into the recording at `file` under its lock, and leaves the file's time as it was: a miss adds to the
+// recording and does not make it newer, so the 24 hour version check stays due.
+/** @param {string} file @param {HarEntry[]} entries */
+export async function addToRecording (file, entries) {
+  await withLock(file, () => {
+    const har = readHar(file)
+    if (!har) throw new Error(`no recording at ${file} to add to`)
+    const { atimeMs, mtimeMs } = statSync(file)
+    writeAtomic(file, JSON.stringify(cleanHar(har, entries)))
+    utimesSync(file, atimeMs / 1000, mtimeMs / 1000)
+  }, MISS_LOCK_WAIT_MS)
 }
 
 // Whether the recording at `file` can be replayed whole. One that cannot be read counts as not.
@@ -185,9 +325,9 @@ const recordingState = (file) => {
 
 // Holds `<file>.lock` (a directory, since mkdir fails when it exists) while `fn` runs, so test files started
 // together record once. A lock older than LOCK_STALE_MS belongs to a recorder that was killed and is taken over.
-async function withLock (file, fn) {
+async function withLock (file, fn, waitMs = LOCK_WAIT_MS) {
   const lock = `${file}.lock`
-  const until = Date.now() + LOCK_WAIT_MS
+  const until = Date.now() + waitMs
   for (;;) {
     try { mkdirSync(lock); break } catch (e) {
       if (e.code !== 'EEXIST') throw e
@@ -215,7 +355,7 @@ async function loadEveryWebFont (p, stylesheet) {
 }
 
 // Loads the puzzle the way a player does (page, Start Puzzle, the settings dialog, Test Markup on) with SudokuPad's own
-// requests recorded, then writes the cleaned recording over `file`. The recording is written when the
+// requests recorded, then merges it into `file` (`writeRecording`). The page's recording is written when the
 // context closes.
 async function record (file) {
   const tmp = `${file}.${process.pid}.recording`
@@ -243,7 +383,7 @@ async function record (file) {
     await p.waitForLoadState('networkidle')
     await loadEveryWebFont(p, stylesheet)
     await context.close()
-    writeRecording(tmp, file)
+    await writeRecording(tmp, file)
   } finally {
     await browser.close()
     rmSync(tmp, { force: true })
@@ -307,33 +447,66 @@ export async function ensureRecording ({ env, home, ppid, record, checkVersion, 
   return file
 }
 
-// Every URL a replay aborted for want of a recording. The process exits 1 naming them, so a recording with
-// gaps fails the run instead of showing a page with a font or an image missing.
+// Every URL a replay aborted for want of an answer: one the network could not give, or any with `LIVE_OFFLINE=1`. The process
+// exits 1 naming them, so a recording with gaps fails the run instead of showing a page with a font or an image missing.
 export const misses = new Set()
 process.on('exit', () => {
   if (misses.size === 0) return
-  console.error(`live cache: ${misses.size} request(s) not in the recording; LIVE_REFRESH=1 records again:\n  ${[...misses].join('\n  ')}`)
+  console.error(`live cache: ${misses.size} request(s) not in the recording and not fetched (no network, or LIVE_OFFLINE=1):\n  ${[...misses].join('\n  ')}`)
   process.exitCode = 1
 })
+
+// Each URL the network answered this process, so a page that asks twice does not fetch twice: a miss is kept in the file, but a
+// page's HAR route reads the file once, when it is registered.
+/** @type {Map<string, Promise<Answer>>} */
+const answered = new Map()
+
+// Answers a request the recording lacks from the network, and merges the answer into the recording (a GET only, and never puzzle
+// data, which is fetched live every time). With `LIVE_OFFLINE=1`, or when the fetch fails, the request is aborted and listed in `misses`.
+/** @param {string} file */
+const answerMiss = (file) => async (/** @type {import('playwright').Route} */ route) => {
+  const url = route.request().url()
+  if (process.env.LIVE_OFFLINE === '1' || route.request().method() !== 'GET') {
+    misses.add(url)
+    return route.abort()
+  }
+  const live = PUZZLE_DATA.test(url)
+  let answer
+  try {
+    if (live) answer = await fetchAnswer(url)
+    else {
+      if (!answered.has(url)) {
+        answered.set(url, fetchAnswer(url).then(async (a) => {
+          if (a.status < 400) await addToRecording(file, [entryFor(url, a)]).catch((e) => console.error(`live cache: could not keep ${url} in the recording (${e.message})`))
+          return a
+        }))
+      }
+      answer = await /** @type {Promise<Answer>} */ (answered.get(url))
+    }
+  } catch {
+    answered.delete(url)
+    misses.add(url)
+    return route.abort()
+  }
+  return route.fulfill({ status: answer.status, headers: Object.fromEntries(withoutWireHeaders(answer.headers).map((h) => [h.name, h.value])), body: answer.body })
+}
 
 let ready
 // Aborts the trackers, answers the solve counter and the replay-test list (#1062), and serves everything else a page makes
 // from the recording. `target` is a page or a context. Playwright runs the most recently registered matching route first,
 // so the order below is the reverse of the order a request meets them: trackers, solve counter and replay-test list (they
 // match different URLs), then any sudokupad.app document rewritten to the
-// recorded puzzle's URL (one page document serves every path; the page keeps its own location), then the
-// recording, then the abort of whatever it lacks.
+// recorded page's URL (one page document serves every path; the page keeps its own location), then the
+// recording, then the network for whatever it lacks (`answerMiss`).
 /** @param {Routable} target */
 export async function routeSudokuPad (target) {
   ready ??= ensureRecording({ env: process.env, home: homedir(), ppid: process.ppid, record, checkVersion, warn: console.error })
   const file = await ready
-  await target.route('**/*', (route) => {
-    misses.add(route.request().url())
-    return route.abort()
-  })
+  const pageUrl = recordedPageUrl(readHar(file) ?? { log: { entries: [] } })
+  await target.route('**/*', answerMiss(file))
   await target.routeFromHAR(file, { notFound: 'fallback' })
   await target.route((u) => u.origin === SUDOKUPAD_ORIGIN, (route) => route.request().resourceType() === 'document'
-    ? route.fallback({ url: puzzleUrl() })
+    ? route.fallback({ url: pageUrl })
     : route.fallback())
   await routeStubs(target)
 }

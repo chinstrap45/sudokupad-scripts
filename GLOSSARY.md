@@ -39,7 +39,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **prod** — what users get: the branch `main`, which every installed copy updates from, and the site's root, built from it.
 - **promotion** — a fast-forward of `main` to `dev`, done only on Chris's word (`docs/agents/promotion.md`).
 - **recording** — the copy of SudokuPad's own code that the live tests and `npm run look` serve in place of sudokupad.app
-  (`live/cache.mjs`), kept outside the repo and recorded once per SudokuPad version.
+  (`live/cache.mjs`), kept outside the repo and recorded once per SudokuPad version. The sibling renderer shares the file; a
+  refresh merges into it and a missing request is added (#1680).
 - **refused write** — a save the browser refuses because `localStorage` is full (`QuotaExceededError`). It is the browser's doing,
   not a SudokuPad change, so it turns no feature off.
 - **Restore defaults** — a settings dialog's button that sets the **draft** of every setting the dialog holds back to its default
@@ -305,10 +306,10 @@ Behavior: `docs/adjustable-grid-labels.md`.
 
 Settled in triage of #1693 (Chris, 2026-12-15); not built yet.
 
-- **Progress Backup** — the script `progress-backup.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
-  Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
 - **backup copy** — what Progress Backup holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).
+- **Progress Backup** — the script `progress-backup.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
+  Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
 - **restore** — putting a **backup copy** back as the puzzle's saved progress, offered when a puzzle opens with no saved progress
   of its own, or for every puzzle at once from the dialog.
 
