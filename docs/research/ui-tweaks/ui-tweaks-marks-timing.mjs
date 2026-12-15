@@ -42,7 +42,7 @@ console.error(await p.title(), cell, await p.evaluate(() => ({ givens: document.
 // Saves `values` through the dialog and leaves the entered cell selected alone.
 async function save (values) {
   await openScriptDialog(p, 'UI Tweaks', UI_TWEAKS_DIALOG)
-  for (const [option, value] of Object.entries(values)) await p.locator(`${UI_TWEAKS_DIALOG} select[data-option="${option}"]`).selectOption(String(value))
+  for (const [option, value] of Object.entries(values)) await p.locator(`${UI_TWEAKS_DIALOG} input[data-option="${option}"]`).fill(String(value))
   await closeDialogWith(p, 'Save', UI_TWEAKS_DIALOG)
   await p.evaluate(([r, c]) => { const a = Framework.app; a.deselect(); a.select(a.grid.getCell(r, c)) }, [cell.row, cell.col])
   await p.screenshot({ clip: cell.clip, animations: 'allow' })

@@ -805,13 +805,13 @@ for (const { heading, page: file } of SHOWS) {
   })
 }
 
-// (Chris, 2026-11-23): the homepage names only Tab never switches to letters, Digit pad size and Mouse wheel changes mode, and the settings dialog has the rest (#1180).
+// (Chris, 2026-11-23): the homepage names only Tab never switches to letters and Mouse wheel changes mode, and the settings dialog has the rest (#1180).
 const UI_TWEAKS_ON_HOME = ['tab', 'wheelMode']
-test('the homepage names only the top three UI Tweaks options, worded as its settings dialog does', () => {
-  const { OPTIONS, DIGIT_PAD_LABEL } = require('../ui-tweaks.user.js')
+test('the homepage names only the top two UI Tweaks options, worded as its settings dialog does', () => {
+  const { OPTIONS } = require('../ui-tweaks.user.js')
   const section = plain(rowsOf(read(HOME)).find(r => r.includes('<h2>UI Tweaks</h2>')))
-  const named = [DIGIT_PAD_LABEL, ...OPTIONS.filter(o => UI_TWEAKS_ON_HOME.includes(o.id)).map(o => o.label)]
-  assert.equal(named.length, 3)
+  const named = OPTIONS.filter(o => UI_TWEAKS_ON_HOME.includes(o.id)).map(o => o.label)
+  assert.equal(named.length, 2)
   for (const label of named) assert.ok(section.includes(label), `the homepage names "${label}"`)
   for (const option of OPTIONS.filter(o => !UI_TWEAKS_ON_HOME.includes(o.id))) assert.ok(!section.includes(option.label), `the homepage leaves out "${option.label}"`)
   assert.ok(section.includes('And more in its settings dialog.'))
