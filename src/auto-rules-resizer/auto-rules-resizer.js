@@ -11,7 +11,7 @@ import { rulesPane, controlsColumn, showControls, takeOffFit } from './controls.
 import { runRules } from './session.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.7.104'
+const VERSION = '0.7.105'
 // guardId in script-registry.js reads this line as written.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'

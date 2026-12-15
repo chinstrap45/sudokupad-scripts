@@ -38,7 +38,8 @@
     ],
     "ignore": [
       "docs/research/**",
-      "dark-page.user.js"
+      "dark-page.user.js",
+      "auto-rules-resizer.user.js"
     ]
   }
 }
