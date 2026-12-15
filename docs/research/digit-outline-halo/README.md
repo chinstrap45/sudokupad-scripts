@@ -112,9 +112,9 @@ is needed: a relative color with no alpha given keeps the origin's (Chromium com
 
 A filter on each text group drew that group's halo and text together, so a later group's halo painted over an earlier group's
 digits (§ Between groups): a center mark's halo cut the corner mark beside it. UI Tweaks now draws every halo as one layer, just
-under `#cell-givens`, from copies of the text, with a filter that keeps only the halo (#1677, 2026-12-15: the copies are now stroked in the halo color, with the
+under `#cell-givens` (just under `#cell-pencilmarks` since #1720, § Over the pen), from copies of the text, with a filter that keeps only the halo (#1677, 2026-12-15: the copies are now stroked in the halo color, with the
 strength as the group's opacity, and no filter; the timing is `docs/research/ui-tweaks/slow-board-text-choices.md`). `#cages`, `#overlay` and `#underlay` lie
-under that layer, so their texts are copied over it as well.
+under that layer, so their texts are copied over it as well (and the givens' since #1720).
 
 `<use>` copies do not work: SudokuPad's text rules are scoped to `#svgrenderer`, which no selector reaches from inside a `<use>`,
 and on the recording each `<use>` of a text group landed off its group (by 13 units across and 12 up for the givens). The script

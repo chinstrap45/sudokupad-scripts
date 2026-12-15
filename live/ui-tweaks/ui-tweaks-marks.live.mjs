@@ -111,6 +111,24 @@ const state = (p) => p.evaluate(([groups, setterText]) => {
   return out
 }, [CELL_GROUPS, SETTER_TEXT])
 
+// A channel at or below this is a glyph's dark ink.
+const INK_MAX = 80
+// A pixel of the row through an image's middle, as [r, g, b].
+const midRowPixel = (image, x) => [0, 1, 2].map((channel) => image.data[(Math.floor(image.height / 2) * image.width + x) * 4 + channel])
+// The first dark pixel from the left, past the cell's edge, on the row through the middle; the image's last column when there is none.
+function firstInk (image) {
+  let ink = Math.floor(image.width / 8)
+  while (ink < image.width - 1 && midRowPixel(image, ink).some((channel) => channel > INK_MAX)) ink++
+  return ink
+}
+// SudokuPad's outline color, as [r, g, b].
+const outlineColor = (p) => p.evaluate(() => window.getComputedStyle(document.documentElement).getPropertyValue('--puzzle-outlines').match(/[\d.]+/g).slice(0, 3).map(Number))
+// Some pixel 2 to 4 left of the ink is exactly the outline color.
+function assertHaloLeftOf (image, ink, halo) {
+  const outside = [2, 3, 4].map((back) => midRowPixel(image, ink - back))
+  assert.ok(outside.some((pixel) => pixel.every((channel, i) => channel === halo[i])), `left of the ink at ${ink}: ${JSON.stringify(outside)}, outline ${halo}`)
+}
+
 async function choose (p, label, strength) {
   await openScriptDialog(p, 'UI Tweaks', DIALOG)
   await p.locator(HALO).selectOption({ label })
@@ -226,14 +244,9 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     })
     const image = await decode(p, await p.screenshot({ clip, animations: 'disabled' }))
     // The row through the glyph's middle, from the left: cell color, halo, then the glyph's dark ink.
-    const row = Math.floor(image.height / 2)
-    const at = (x) => [0, 1, 2].map((channel) => image.data[(row * image.width + x) * 4 + channel])
-    let ink = Math.floor(image.width / 8)
-    while (ink < image.width - 1 && at(ink).some((channel) => channel > 80)) ink++
+    const ink = firstInk(image)
     assert.ok(ink < image.width - 1, 'the row crosses the glyph')
-    const halo = await p.evaluate(() => window.getComputedStyle(document.documentElement).getPropertyValue('--puzzle-outlines').match(/[\d.]+/g).slice(0, 3).map(Number))
-    const outside = [2, 3, 4].map((back) => at(ink - back))
-    assert.ok(outside.some((pixel) => pixel.every((channel, i) => channel === halo[i])), `left of the ink at ${ink}: ${JSON.stringify(outside)}, outline ${halo}`)
+    assertHaloLeftOf(image, ink, await outlineColor(p))
   })
 
   it('a corner mark beside a center mark keeps its own color where the center mark\'s halo reaches it', async () => {
@@ -309,24 +322,19 @@ describe('Halo size over a pen line', { concurrency: false }, () => {
       return { x, y, width, height }
     })
     const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
-    const row = (image) => Math.floor(image.height / 2)
-    const at = (image, x) => [0, 1, 2].map((channel) => image.data[(row(image) * image.width + x) * 4 + channel])
     const before = await shot()
     // The given's first dark pixel from the left on the row through its middle, read with no pen on the board.
-    let ink = Math.floor(before.width / 8)
-    while (ink < before.width - 1 && at(before, ink).some((channel) => channel > 80)) ink++
+    const ink = firstInk(before)
     assert.ok(ink < before.width - 1, 'the row crosses the glyph')
-    const halo = await p.evaluate(() => window.getComputedStyle(document.documentElement).getPropertyValue('--puzzle-outlines').match(/[\d.]+/g).slice(0, 3).map(Number))
     // A free pen line along that row, from the middle of the cell to the right across the whole cell.
     await p.evaluate(() => Framework.setSetting('toolpen', true))
-    await p.locator('#control-pen').waitFor({ state: 'visible' })
     await draw(p, 4, { col: 5, dx: -110, dy: 0 })
     const after = await shot()
     const edge = after.width - 3
-    assert.ok(at(after, edge).some((channel, i) => channel !== halo[i]), `the pen line runs along the row: ${at(after, edge)}`)
-    const outside = [2, 3, 4].map((back) => at(after, ink - back))
-    assert.ok(outside.some((pixel) => pixel.every((channel, i) => channel === halo[i])), `left of the ink at ${ink}: ${JSON.stringify(outside)}, outline ${halo}`)
-    assert.ok(at(after, ink).every((channel) => channel <= 80), `the given's ink at ${ink}: ${at(after, ink)}`)
+    const halo = await outlineColor(p)
+    assert.ok(midRowPixel(after, edge).some((channel, i) => channel !== halo[i]), `the pen line runs along the row: ${midRowPixel(after, edge)}`)
+    assertHaloLeftOf(after, ink, halo)
+    assert.ok(midRowPixel(after, ink).every((channel) => channel <= INK_MAX), `the given's ink at ${ink}: ${midRowPixel(after, ink)}`)
     assert.deepEqual(errors, [])
     await context.close()
   })
@@ -382,15 +390,18 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
     await context.close()
   })
 
-  it('a board with no layer of givens turns the digit halo off and keeps SudokuPad\'s outline', async () => {
-    const { context, p } = await openBoard()
-    await p.evaluate(() => { document.querySelector('#svgrenderer #cell-givens').id = 'renamed' })
-    await choose(p, '8 px')
-    assert.equal(await p.locator('#ui-tweaks-halo-layer').count(), 0)
-    assert.equal(await p.locator('#svgrenderer #cell-values').evaluate(() => window.getComputedStyle(document.querySelector('#renamed text')).strokeWidth), OUTLINE_WIDTH)
-    assert.match(await p.locator('[data-script="ui-tweaks"]').textContent(), /digit halo/)
-    await context.close()
-  })
+  // The layer lies under #cell-pencilmarks and the givens under the layer.
+  for (const [what, id] of [['givens', 'cell-givens'], ['corner marks', 'cell-pencilmarks']]) {
+    it(`a board with no layer of ${what} turns the digit halo off and keeps SudokuPad's outline`, async () => {
+      const { context, p } = await openBoard()
+      await p.evaluate((from) => { document.querySelector(`#svgrenderer #${from}`).id = 'renamed' }, id)
+      await choose(p, '8 px')
+      assert.equal(await p.locator('#ui-tweaks-halo-layer').count(), 0)
+      assert.equal(await p.evaluate(() => window.getComputedStyle(document.querySelector('#svgrenderer .cell-given')).strokeWidth), OUTLINE_WIDTH)
+      assert.match(await p.locator('[data-script="ui-tweaks"]').textContent(), /digit halo/)
+      await context.close()
+    })
+  }
 })
 
 // An entry in one cell re-copies that cell's text and no other (#1695): the halo's other copies stay the same nodes, so a board of thousands of texts costs one text a change.
