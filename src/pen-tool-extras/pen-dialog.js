@@ -1,0 +1,118 @@
+import { editedColorSet, presetColorSet } from '../../lib/color-set.js'
+import { palettePages, readCellColor } from '../../lib/palette.js'
+import { SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
+import { redrawKeepingFocus, setOffNote, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
+import { tableKeys, withPasted } from '../../lib/settings-table.js'
+import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, active, adoptColors, copiedSettings, dialogPalette, readPenColors, saveColors } from './colors.js'
+import { DIALOG_ID, renderEditor } from './dialog-view.js'
+import { effectsOf } from './effects.js'
+import { CLASS_PREFIX, SCRIPT_NAME, dialogs, guard, saveSettings, savedData, scriptVersion, steps } from './runtime.js'
+import { SETTINGS, SETTING_NAMES, SETTING_ROWS, changedSettings, draftWithBox, inForce, settingDefaults } from './settings.js'
+
+const snapshotSave = () => snapshotStore(savedData, [COLORS_KEY, ...tableKeys(SETTING_ROWS)], () => {
+  const wasActive = active
+  const wasSettings = { ...inForce }
+  return () => {
+    Object.assign(inForce, wasSettings)
+    effectsOf(SETTING_NAMES).forEach((effect) => effect())
+    adoptColors(wasActive)
+  }
+})
+
+export const openSettings = () => steps.settings.run(openDialog)
+
+export function openDialog () {
+  /** @type {ColorSet} */
+  let set = active
+  // Save writes the colors only once a preset is picked or a picker edited, so opening and saving never stands in for the install save.
+  let colorsChosen = false
+  let draft = { ...inForce }
+  let box = null
+  const { pages, note: paletteNote } = dialogPalette()
+  const presets = paletteOptions(pages.length)
+  const draw = () => {
+    redrawKeepingFocus(box, () => { box.innerHTML = renderEditor({ ...set, presets, paletteNote, ...draft }) })
+    setOffNote(box.closest('.dialog'), guard.off)
+  }
+  // Computed now, from the palette in force: the saved colors are a snapshot. False when the colors step is off or goes off reading the palette.
+  const pickPreset = (id) => {
+    const picked = id === SUDOKUPAD_PRESET ? SUDOKUPAD_COLOR_SET : steps.colors.run(() => presetColorSet(id, palettePages(), readCellColor), () => null)
+    if (picked) {
+      set = picked
+      colorsChosen = true
+    }
+    draw()
+    return Boolean(picked)
+  }
+  const restoreDefaults = () => {
+    // The sliders and boxes, the mark boxes too, are drafts like the colors: Cancel leaves what is in force.
+    draft = settingDefaults()
+    if (!pickPreset(presets[0])) pickPreset(SUDOKUPAD_PRESET)
+  }
+  box = showSettingsDialog(dialogs, {
+    prefix: CLASS_PREFIX,
+    name: SCRIPT_NAME,
+    version: scriptVersion,
+    detailsPage: 'pen-tool-extras.html',
+    bodyId: DIALOG_ID,
+    // The largest, two-column dialog: centred in the window instead of over the board.
+    centerOverBoard: false,
+    off: guard.off,
+    changed: () => colorsChosen || changedSettings(draft, inForce).length > 0,
+    snapshot: snapshotSave,
+    feature: steps.settings,
+    save: () => {
+      if (colorsChosen) saveColors(set)
+      saveSettings(draft)
+    },
+    copyPaste: {
+      // A copy with the saved settings off says so in the dialog's status line, rather than copy the defaults as if they were saved.
+      copied: () => steps.saved.runInDialog(() => copiedSettings(savedData)),
+      readers: READERS,
+      apply: (values) => {
+        const pasted = SETTING_NAMES.filter((name) => SETTINGS[name].key in values)
+        const next = { ...inForce, ...Object.fromEntries(pasted.map((name) => [name, values[SETTINGS[name].key]])) }
+        saveSettings(next)
+        // The draft takes the paste only once every write is done, so a paste the snapshot put back leaves the draft as the dialog shows it.
+        const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null
+        if (pastedSet) saveColors(pastedSet)
+        draft = withPasted(SETTING_ROWS, draft, values)
+        if (pastedSet) {
+          set = pastedSet
+          colorsChosen = false
+        }
+        draw()
+      }
+    },
+    restore: () => restoreDefaults()
+  })
+  if (!box) return
+  draw()
+  // `change` fires when a color picker closes (the swatch the user sees is already the new color), and when a mark box or a slider box is ticked.
+  box.addEventListener('input', steps.settings.bind((event) => {
+    const el = event.target.closest('input[type="range"]')
+    if (!el) return
+    const value = Number(el.value)
+    if (!SETTINGS[el.dataset.setting]) throw new Error(`pen-tool-extras: the dialog has no slider named ${el.dataset.setting}`)
+    draft[el.dataset.setting] = value
+    box.querySelector(`output[data-readout="${el.dataset.setting}"]`).textContent = String(value)
+  }))
+  box.addEventListener('change', steps.settings.bind((event) => {
+    const choice = event.target.closest('select[data-role="color-choice"]')
+    if (choice) {
+      pickPreset(choice.value)
+      return
+    }
+    const ticked = event.target.closest('input[type="checkbox"]')
+    if (ticked) {
+      draft = draftWithBox(draft, ticked.dataset.box || '', ticked.checked)
+      return
+    }
+    const el = event.target.closest('input[data-role="swatch"]')
+    if (!el) return
+    // A pen picked by hand leaves the missing-color note; the others stay on it.
+    set = editedColorSet(set, el.dataset.key, el.value)
+    colorsChosen = true
+    draw()
+  }))
+}

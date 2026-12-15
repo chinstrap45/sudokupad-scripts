@@ -44,6 +44,7 @@
       "auto-rules-resizer.user.js",
       "logic-masters-list-tools.user.js",
       "logic-masters-puzzle-preview.user.js",
+      "pen-tool-extras.user.js",
       "ui-tweaks.user.js"
     ]
   }
