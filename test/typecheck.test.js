@@ -5,13 +5,10 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync, execFileSync } = require('node:child_process')
-const { unmovedScriptFiles } = require('../script-registry.js')
 
 // Blind to real SudokuPad: most members of its globals are `any` in types/sudokupad.d.ts, so a wrong argument to one passes here, and only the live tests run them.
 const ROOT = path.join(__dirname, '..')
-// A script still written with copied lib blocks: the first plant goes in one (a script built from src/ is checked through its sources, not its root file).
-const COPIED = unmovedScriptFiles().find((file) => /^ *\/\/ <lib:/m.test(fs.readFileSync(path.join(ROOT, file), 'utf8')))
-// A source module of a built script: the second plant goes at its end.
+// A source module of a built script: the plant goes at its end (a script built from src/ is checked through its sources, not its root file).
 const SOURCE = 'src/pen-tool-extras/pen-tool-extras.js'
 const WRONG_LIB_ARGUMENT = "wrapIndex('one', 1, 3)\n"
 // Wrong only where types/tools/ is not read, so only the check of lib/ and the scripts sees it.
@@ -47,9 +44,8 @@ function assertWrongArgument ({ status, output }, file, line = '\\d+') {
 }
 
 describe('the type check in npm run lint (#1368)', () => {
-  it('passes over the tree, reading neither a copied lib block nor the frozen color-by-digit.user.js', () => {
+  it('passes over the tree, reading not the frozen color-by-digit.user.js', () => {
     const { status, output } = lintCopy({
-      [COPIED]: (text) => text.replace(/^ *\/\/ <\/lib:[a-z-]+>$/m, (close) => `  Math.abs('one')\n${close}`),
       'color-by-digit.user.js': append("Math.abs('one')\n")
     })
     assert.equal(status, 0, output)

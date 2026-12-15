@@ -1993,7 +1993,7 @@ const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|live\/text-anywh
 const KEPT_NAMES = [
   /DrawTool_\w*/g,
   // The old notes prefix, after DrawTool_.
-  /OLD_KEY_PREFIX \+ 'drawing_'/g,
+  /OLD_KEY_PREFIX \+ ['"]drawing_['"]/g,
   // SudokuPad's own markup tool flag.
   /isDrawingMode/g,
   // The glossary says what the script was called, so a reader of the old DrawTool_ keys finds why they say DrawTool.
