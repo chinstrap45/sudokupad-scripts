@@ -478,24 +478,23 @@ test('buildCss: Halo size Off adds no rule', () => {
 const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
 const MIXED_GROUPS = ['cages', 'overlay', 'underlay']
 
-test('buildCss: any Halo size filters each cell group by group and the text of #cages, #overlay and #underlay by element, with SudokuPad\'s stroke off on exactly those, a setter\'s own stroke kept', () => {
+test('buildCss: any Halo size filters only the halo layer, with SudokuPad\'s stroke off on the text it copies, a setter\'s own stroke kept in #cages, #overlay and #underlay', () => {
   for (const size of MARK_HALO_SIZES.filter(Boolean)) {
     const [stroke, filter, ...rest] = buildCss({ ...DEFAULT_OPTIONS, markHalo: size }).split('\n')
     assert.deepEqual(rest, [])
     assert.match(stroke, / \{ stroke: none !important; \}$/)
-    assert.match(filter, / \{ filter: url\(#ui-tweaks-mark-halo\); \}$/)
+    assert.equal(filter, '#ui-tweaks-halo-layer > .ui-tweaks-halo { filter: url(#ui-tweaks-mark-halo); }')
     const targets = (rule) => rule.split(' {')[0].split(', ')
-    const cell = CELL_GROUPS.map((id) => `#svgrenderer #${id}`)
+    const cell = CELL_GROUPS.map((id) => `#svgrenderer #${id} text`)
     const mixed = MIXED_GROUPS.map((id) => `#svgrenderer #${id} text`)
-    assert.deepEqual(targets(filter), [...cell, ...mixed], `filter targets at ${size}`)
-    assert.deepEqual(targets(stroke), [...cell.map((group) => `${group} text`), ...mixed.map((text) => `${text}:not([style*="stroke:"])`)], `stroke targets at ${size}`)
+    assert.deepEqual(targets(stroke).sort(), [...cell, ...mixed.map((text) => `${text}:not([style*="stroke:"])`)].sort(), `stroke targets at ${size}`)
   }
 })
 
 test('buildCss: no halo rule reaches a cage line, an overlay shape or a script\'s own text group', () => {
   const css = buildCss({ ...DEFAULT_OPTIONS, markHalo: 4 })
   for (const group of MIXED_GROUPS) assert.doesNotMatch(css, new RegExp(`#${group}(,|\\s*\\{)`), `${group} filtered whole`)
-  assert.doesNotMatch(css, /rect|path|line|ui-tweaks-(?!mark-halo)|text-anywhere|pen-tool/)
+  assert.doesNotMatch(css, /rect|path|line|ui-tweaks-(?!mark-halo|halo)|text-anywhere|pen-tool/)
 })
 
 test('Halo strength: 70 is the default, each listed strength reads back, and anything else reads as 70', () => {
@@ -524,11 +523,12 @@ test('buildCss: Halo strength changes no CSS, only the filter\'s alpha', () => {
   assert.match(haloFilter(4), /flood-opacity: 0\.7"/)
 })
 
-test('haloFilter: a blur of a third of the size, in the outline color with its own alpha dropped, at the strength\'s alpha, drawn under the board text', () => {
+test('haloFilter: a blur of a third of the size, in the outline color with its own alpha dropped, at the strength\'s alpha, drawing the halo alone', () => {
   assert.match(haloFilter(6), /stdDeviation="2"/)
   assert.match(haloFilter(12), /stdDeviation="4"/)
   assert.match(haloFilter(6), /flood-color: rgb\(from var\(--puzzle-outlines\) r g b \/ 1\)/)
   assert.match(haloFilter(6), /id="ui-tweaks-mark-halo"/)
+  assert.doesNotMatch(haloFilter(6), /SourceGraphic/)
 })
 
 // Each percent option, its sizes, and a size it does not list.
@@ -653,7 +653,12 @@ test('sampleBoardSvg: Halo size Off has no filter and keeps the stroke; a size h
   assert.doesNotMatch(off, /stroke: none/)
   const on = sampleBoardSvg({ ...DEFAULT_OPTIONS, markHalo: 6, haloStrength: 85 })
   assert.equal(on.includes(haloFilter(6, 85, SAMPLE_FILTER_ID)), true, on)
-  assert.match(on, /#ui-tweaks-sample text \{ stroke: none !important; filter: url\(#ui-tweaks-sample-halo\); \}/)
+  assert.match(on, /#ui-tweaks-sample text \{ stroke: none !important; \}\n#ui-tweaks-sample \.ui-tweaks-halo \{ filter: url\(#ui-tweaks-sample-halo\); \}/)
+  // The halo layer holds a copy of every text and is drawn before all of them, after the cage and its total's box.
+  const [before, layer, texts] = on.match(/^(.*)<g class="ui-tweaks-halo">(.*?)<\/g>(.*)<\/svg>$/s).slice(1)
+  assert.equal(`${layer}`, texts)
+  assert.doesNotMatch(before, /<text/)
+  assert.match(before, /sample-cage.*sample-label-box/s)
 })
 
 test('sampleBoardSvg: the mark sizes are the rules buildCss gives the board, on the sample\'s own classes and scope', () => {

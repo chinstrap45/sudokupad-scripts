@@ -79,6 +79,15 @@ const state = (p) => p.evaluate(([groups, setterText]) => {
   out.setter = setter && read(setter)
   const box = document.querySelector('#svgrenderer #cages rect')
   out.cageBoxFill = box && window.getComputedStyle(box).fill
+  const layer = document.querySelector('#ui-tweaks-halo-layer')
+  out.layer = layer && {
+    under: layer.nextElementSibling.id,
+    filter: window.getComputedStyle(layer.querySelector('.ui-tweaks-halo')).filter,
+    halo: [...layer.querySelectorAll('.ui-tweaks-halo text')].map((text) => text.textContent).sort(),
+    top: [...layer.querySelectorAll('.ui-tweaks-halo-top text')].map((text) => text.textContent).sort()
+  }
+  const textsOf = (ids) => ids.flatMap((id) => [...document.querySelectorAll(`#svgrenderer #${id} text`)].map((text) => text.textContent)).sort()
+  out.boardTexts = { halo: textsOf([...groups, 'cages', 'overlay', 'underlay']), top: textsOf(['cages', 'overlay', 'underlay']) }
   return out
 }, [CELL_GROUPS, SETTER_TEXT])
 
@@ -134,12 +143,15 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     await choose(p, '8 px')
     const now = await state(p)
     assert.equal(now.filters, 1)
+    assert.equal(now.layer.under, 'cell-givens')
+    assert.match(now.layer.filter, /ui-tweaks-mark-halo/)
+    assert.deepEqual({ halo: now.layer.halo, top: now.layer.top }, now.boardTexts)
     for (const id of CELL_GROUPS) {
-      assert.match(now.cells[id].groupFilter, /ui-tweaks-mark-halo/, id)
+      assert.equal(now.cells[id].groupFilter, 'none', id)
       assert.equal(now.cells[id].stroke, 'none', id)
     }
     for (const id of ['cages', 'overlay', 'underlay']) {
-      assert.match(now[id].filter, /ui-tweaks-mark-halo/, `text in #${id}`)
+      assert.equal(now[id].filter, 'none', `text in #${id}`)
       assert.equal(now[id].groupFilter, 'none', `#${id} itself is not filtered`)
       assert.equal(now[id].stroke, 'none', id)
       assert.deepEqual(now.shapes[id].filter((filter) => filter !== 'none'), [], `a shape in #${id} is filtered`)
@@ -194,10 +206,62 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     assert.ok(outside.some((pixel) => pixel.every((channel, i) => channel === halo[i])), `left of the ink at ${ink}: ${JSON.stringify(outside)}, outline ${halo}`)
   })
 
+  it('a corner mark beside a center mark keeps its own color where the center mark\'s halo reaches it', async () => {
+    await p.evaluate(() => {
+      const a = Framework.app
+      a.deselect()
+      a.select(a.grid.getCell(5, 2))
+      for (const arg of '123456789') a.act({ type: 'pencilmarks', arg })
+      for (const arg of '12345') a.act({ type: 'candidates', arg })
+      a.deselect()
+    })
+    const clip = await p.evaluate(() => {
+      const { x, y, width, height } = Framework.app.grid.getCell(5, 2).elem.getBoundingClientRect()
+      return { x, y, width, height }
+    })
+    const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
+    await choose(p, 'Off')
+    const off = await shot()
+    const ink = await p.evaluate(() => window.getComputedStyle(document.querySelector('#cell-pencilmarks text')).fill.match(/\d+/g).slice(0, 3).map(Number))
+    const solid = []
+    for (let i = 0; i < off.data.length; i += 4) if (ink.every((channel, c) => Math.abs(off.data[i + c] - channel) <= 8)) solid.push(i)
+    assert.ok(solid.length > 20, `solid pixels of the corner marks: ${solid.length}`)
+    await choose(p, '10 px', '100%')
+    const on = await shot()
+    const covered = solid.filter((i) => ink.some((channel, c) => Math.abs(on.data[i + c] - channel) > 40))
+    assert.equal(covered.length, 0, `${covered.length} of ${solid.length} corner mark pixels lost their color`)
+  })
+
+  it('the halo\'s copies follow a new entry, an erased one and SudokuPad\'s Large digits', async () => {
+    await choose(p, '8 px')
+    const inStep = async (when) => {
+      const now = await state(p)
+      assert.deepEqual({ halo: now.layer.halo, top: now.layer.top }, now.boardTexts, when)
+    }
+    const act = (type, arg) => p.evaluate(([type, arg]) => {
+      const a = Framework.app
+      a.deselect()
+      a.select(a.grid.getCell(7, 7))
+      a.act({ type, arg })
+      a.deselect()
+    }, [type, arg])
+    await act('value', '3')
+    await inStep('after an entry')
+    await act('clear')
+    await inStep('after an erase')
+    const sizes = () => p.evaluate(() => ['#cell-candidates text', '#ui-tweaks-halo-layer [data-count]'].map((selector) => window.getComputedStyle(document.querySelector(selector)).fontSize))
+    for (const large of [true, false]) {
+      await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
+      const [board, copy] = await sizes()
+      assert.equal(copy, board, `center mark with Large digits ${large}`)
+    }
+  })
+
   it('Off removes the filter and gives SudokuPad\'s stroke back', async () => {
     await choose(p, 'Off')
     const now = await state(p)
     assert.equal(now.filters, 0)
+    assert.equal(now.layer, null)
     assert.deepEqual(now.cells, plain.cells)
     for (const id of ['cages', 'overlay', 'underlay']) assert.deepEqual(now[id], plain[id], id)
   })
@@ -336,19 +400,19 @@ const looks = (p) => p.evaluate(([kinds, sampleSel, filterId, boardFilterId]) =>
     const el = document.querySelector(`#${id}`)
     return el && { blur: el.querySelector('feGaussianBlur').getAttribute('stdDeviation'), alpha: el.querySelector('feFlood').getAttribute('style') }
   }
-  const read = (text, group) => {
+  // A text is haloed when a copy of it, at the same place and size, is in a filtered group.
+  const read = (text, copies) => {
     const style = window.getComputedStyle(text)
-    const own = style.filter
-    const grouped = group ? window.getComputedStyle(text.parentElement).filter : 'none'
-    const filter = own !== 'none' ? own : grouped
-    return { fontSize: style.fontSize, fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth, haloed: filter !== 'none' }
+    const place = (el) => JSON.stringify([el.textContent, window.getComputedStyle(el).fontSize, ...['x', 'y', 'width', 'height'].map((side) => Math.round(el.getBoundingClientRect()[side]))])
+    const haloed = [...document.querySelectorAll(copies)].some((copy) => place(copy) === place(text) && window.getComputedStyle(copy.closest('.ui-tweaks-halo')).filter !== 'none')
+    return { fontSize: style.fontSize, fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth, haloed }
   }
   const out = { board: {}, sample: {}, boardFilter: filterOf(boardFilterId), sampleFilter: filterOf(filterId) }
   for (const [name, boardSel, sampleClass] of kinds) {
     const board = document.querySelector(boardSel)
-    const sample = document.querySelector(`${sampleSel} ${sampleClass}`)
-    out.board[name] = board && read(board, true)
-    out.sample[name] = sample && read(sample, false)
+    const sample = document.querySelector(`${sampleSel} > ${sampleClass}`)
+    out.board[name] = board && read(board, '#ui-tweaks-halo-layer .ui-tweaks-halo text')
+    out.sample[name] = sample && read(sample, `${sampleSel} > .ui-tweaks-halo text`)
   }
   return out
 }, [KINDS, SAMPLE, SAMPLE_FILTER.slice(1), FILTER.slice(1)])
@@ -390,12 +454,12 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   }, document.querySelector('#cages path.cage-killer'), document.querySelector('#cages text.cage-label'), document.querySelector('#cages rect.cage-label'),
   (at) => boardCell(...{ given: [4, 4], value: [3, 1], corner: [1, 1], nine: [0, 2], four: [1, 2], cage: [0, 0], cageEnd: [0, 1] }[at]))
   const sample = read({
-    ...Object.fromEntries(corners(`${sampleSel} .sample-pencilmark`).map((el, i) => [`corner ${i}`, [el, 'corner']])),
-    given: [svg.querySelector('.sample-given'), 'given'],
-    value: [svg.querySelector('.sample-value'), 'value'],
-    'center 9': [svg.querySelector(`.sample-candidate[data-count="${nine}"]`), 'nine'],
-    'center 4': [svg.querySelector('.sample-candidate[data-count="4"]'), 'four']
-  }, svg.querySelector('.sample-cage'), svg.querySelector('.sample-label'), svg.querySelector('.sample-label-box'),
+    ...Object.fromEntries(corners(`${sampleSel} > .sample-pencilmark`).map((el, i) => [`corner ${i}`, [el, 'corner']])),
+    given: [svg.querySelector(':scope > .sample-given'), 'given'],
+    value: [svg.querySelector(':scope > .sample-value'), 'value'],
+    'center 9': [svg.querySelector(`:scope > .sample-candidate[data-count="${nine}"]`), 'nine'],
+    'center 4': [svg.querySelector(':scope > .sample-candidate[data-count="4"]'), 'four']
+  }, svg.querySelector('.sample-cage'), svg.querySelector(':scope > .sample-label'), svg.querySelector('.sample-label-box'),
   (at) => sampleCell({ given: 0, value: 1, corner: 3, nine: 2, four: 3, cage: 4, cageEnd: 4 }[at]))
   return { board, sample }
 }, [SAMPLE, await p.evaluate(() => Framework.getSetting('compactmarks') ? '1-9'.length : '123456789'.length)])
