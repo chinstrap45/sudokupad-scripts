@@ -756,6 +756,7 @@ describe('Digit size', { concurrency: false }, () => {
   })
 
   it('dragging the slider shows each step on the board and the sample at once, the readout follows, and Cancel puts the saved size back', async () => {
+    const saved = (await digitFonts()).filter((f) => f !== null)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     for (const [value, px] of [[103, 49.44], [117, 56.16]]) {
       await slideTo(p, DIGIT, `${value}%`)
@@ -763,7 +764,7 @@ describe('Digit size', { concurrency: false }, () => {
       for (const font of await digitFonts()) assert.ok(Math.abs(font - px) < 0.05, `${value}%: ${font}`)
     }
     await closeDialogWith(p, 'Cancel', DIALOG)
-    for (const font of (await digitFonts()).filter((f) => f !== null)) assert.ok(Math.abs(font - 48) < 0.05, `after Cancel: ${font}`)
+    assert.deepEqual((await digitFonts()).filter((f) => f !== null), saved, 'after Cancel')
   })
 
   it('survives a reload', async () => {
@@ -796,7 +797,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
-  it('each select redraws it, the real board does not change until Save, and Cancel leaves it as it was', async () => {
+  it('each slider redraws it, the real board shows the same step while the dialog is open, and Cancel leaves the board as it was', async () => {
     const before = await looks(p)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     const shown = await looks(p)
@@ -810,8 +811,10 @@ describe('The sample board in Board text, with no reload between checks', { conc
     assert.ok(parseFloat(bigger.sample['center mark, 4 digits'].fontSize) > parseFloat(shown.sample['center mark, 4 digits'].fontSize), 'Center mark size')
     await pick(p, [['cornerMarkSize', '130%']])
     assert.ok(parseFloat((await looks(p)).sample['corner mark'].fontSize) > parseFloat(shown.sample['corner mark'].fontSize), 'Corner mark size')
-    assert.deepEqual((await looks(p)).board, before.board, 'the real board while the dialog is open')
-    assert.equal(await haloLook(p), null, 'the real board has no halo while the dialog is open')
+    // The board follows the sliders while the dialog is open (#1730), and Cancel puts it back.
+    await p.locator(HALO_GROUP).waitFor({ state: 'attached' })
+    assert.notDeepEqual((await looks(p)).board, before.board, 'the real board shows the sliders while the dialog is open')
+    assert.equal((await haloLook(p)).strokeWidth, '8px', 'the real board has the halo while the dialog is open')
     await closeDialogWith(p, 'Cancel', DIALOG)
     assert.deepEqual((await looks(p)).board, before.board)
     assert.equal(await haloLook(p), null)
