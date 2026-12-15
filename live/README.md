@@ -234,7 +234,7 @@ owns it; its header comment is the full rule.
   request is aborted and the process exits 1 naming each such URL. A miss that answers 400 or more is served, not kept, and so is one
   that finds the lock held for over 10 seconds (another process's refresh holds it for minutes).
 - **Puzzle data is never recorded**: a request under `/api/puzzle/`, or to the two places the app falls back to for a puzzle
-  (`sudokupad.svencodes.com/ctclegacy/`, Firebase storage), is fetched live every time and kept out of the file, on a
+  (the svencodes ctclegacy host, Firebase storage), is fetched live every time and kept out of the file, on a
   record, a refresh and a miss.
 
 ## Puzzles other than the recorded one
