@@ -1,8 +1,8 @@
 // #596, from #590.
-import { after, afterEach, before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { EDITOR, openSession, paintedKeys, PROFILES_KEY, PLANTED_PROFILES, openEditorOn } from './auto-color-cells-fixtures.mjs'
-import { closeDialogWith, savedState, closeLeftoverDialog } from '../settings.mjs'
+import { closeDialogWith, savedState, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { settle } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
@@ -25,7 +25,7 @@ describe('Auto Color Cells\'s editor paint drag, interrupted', { concurrency: fa
     ;({ context, p, errors } = await openSession(browser(), script, { seed: captureConsoleErrors }))
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('16: a paint drag across digits, Escape mid-drag, then the mouse-up closes the editor with nothing saved, and a drag in the editor opened again still paints', async () => {
     await openEditorOn(p)

@@ -1,8 +1,8 @@
 /* global Framework */
-import { after, afterEach, before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
-import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
@@ -106,7 +106,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     plain = await state(p)
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('Off by default: no filter element, and SudokuPad\'s Outlines on digits stroke on every text', async () => {
     assert.equal(plain.filters, 0)
@@ -387,7 +387,7 @@ describe('Center mark size and Corner mark size on the recording, with no reload
     cellWidth = (await sizes(p)).cell
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('the dialog lists 100 to 130 percent for each, both at 100', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
@@ -534,7 +534,7 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
     await putSampleMarks(p)
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   // SudokuPad's own settings that move or rewrite a mark: Large digits, Compact marks (a run of 5 or more center marks as a range) and alt marks (a corner mark placed by its value).
   const NAMES = ['largedigits', 'compactmarks', 'altmarks']
@@ -573,7 +573,7 @@ describe('Digit size', { concurrency: false }, () => {
     await putSampleMarks(p)
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   const digitFonts = () => p.evaluate((sample) => [['#cell-givens text', '.sample-given'], ['#cell-values text', '.sample-value']].flatMap(([board, mine]) =>
     [document.querySelector(`#svgrenderer ${board}`), document.querySelector(`${sample} ${mine}`)].map((el) => el && parseFloat(window.getComputedStyle(el).fontSize))), SAMPLE)
@@ -622,7 +622,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
     await putSampleMarks(p)
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('sits at the top of Board text, with five cells and one text of each kind', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)

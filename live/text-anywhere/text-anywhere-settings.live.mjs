@@ -1,7 +1,7 @@
-import { after, afterEach, before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { actButton, closeDialogWith, dialogButton, openScriptDialog, savedValue, STATUS, closeLeftoverDialog } from '../settings.mjs'
+import { actButton, closeDialogWith, dialogButton, openScriptDialog, savedValue, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { headerVersion } from '../../userscript-header.js'
 
@@ -31,7 +31,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
     ;({ context, p, errors } = await open())
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('the settings entry opens it, with the version from the script header in the footer', async () => {
     await openScriptDialog(p, 'Text Anywhere', EDITOR)
@@ -301,7 +301,7 @@ describe('Text Anywhere\'s settings dialog', { concurrency: false }, () => {
   })
 
   describe('Size and Opacity rows', { concurrency: false }, () => {
-    afterEach(() => closeLeftoverDialog(p))
+    closeDialogsAFailedCaseOpens(() => p)
     const slider = (look) => p.locator(`${EDITOR} input[data-role="slider"][data-look="${look}"]`)
     const shown = (look) => p.locator(`${EDITOR} input[data-role="shown"][data-look="${look}"]`)
     const panelSliders = () => Promise.all([SIZE_SLIDER, OPACITY_SLIDER].map((id) => p.locator(id).count()))

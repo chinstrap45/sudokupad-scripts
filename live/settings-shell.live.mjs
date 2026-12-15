@@ -1,6 +1,6 @@
-import { after, afterEach, before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { actButton, closeDialogWith, editFirstControl, hideGetDataUntilWarn, openScriptDialog, paste, STATUS, closeLeftoverDialog } from './settings.mjs'
+import { actButton, closeDialogWith, editFirstControl, hideGetDataUntilWarn, openScriptDialog, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { SETTINGS_SCRIPTS, settingsScript } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
@@ -21,7 +21,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
       ({ context, p, errors } = await openWith(browser(), [file], { contextOptions: { viewport: LAPTOP, permissions: ['clipboard-read', 'clipboard-write'] } }))
     })
     after(async () => { await context?.close() })
-    afterEach(() => closeLeftoverDialog(p))
+    closeDialogsAFailedCaseOpens(() => p)
 
     it('the buttons are one row at the content column\'s right: Save filled purple left of Cancel, Cancel and any extra button plain', async () => {
       await open(p)
@@ -103,7 +103,7 @@ describe('a script\'s dialog names the parts that are off because SudokuPad chan
     }))
   })
   after(async () => { await context?.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('Dark Page\'s dialog has the line, and says which part is off', async () => {
     await openScriptDialog(p, 'Dark Page', DARK_PAGE.editor)

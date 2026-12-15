@@ -1,20 +1,23 @@
 // Finds a live test's script-dialog calls that nothing closes after a failed assert: a dialog left open on a shared page makes every later case
-// time out, and the file is killed before the first failure's message prints.
+// time out, and the file is killed before the first failure's message prints. It reads `openScriptDialog` and `closeDialogWith` only:
+// a dialog opened through a fixture and closed by a click of one of its buttons is not seen.
 const { parse } = require('acorn')
 
 const DIALOG_CALLS = ['openScriptDialog', 'closeDialogWith']
 const CLOSERS = ['closeDialogWith', 'closeLeftoverDialog', 'close']
 const HOOKS = ['after', 'afterEach']
+// What an `afterEach` may do for every case: close the dialog the case's own way, or discard the case's page.
+const AFTER_EACH_CLOSERS = ['closeDialogWith', 'close', 'closeClean']
 
 const calleeName = (call) => call.callee.type === 'MemberExpression' ? call.callee.property.name : call.callee.name
 const isFunction = (node) => /Function(Expression|Declaration)$/.test(node.type)
 const children = (node) => Object.values(node).flat().filter((value) => typeof value?.type === 'string')
 const calls = (node, names) => (node.type === 'CallExpression' && names.includes(calleeName(node))) || children(node).some((child) => calls(child, names))
 
-// Whether a `describe` closes a leftover dialog after each of its cases.
-const sweeps = (describe) => {
+const closesAfterEveryFailure = (describe) => {
   const body = describe.arguments.find(isFunction)?.body
-  return (body?.body ?? []).some((s) => s.expression?.type === 'CallExpression' && calleeName(s.expression) === 'afterEach' && calls(s.expression, CLOSERS))
+  return (body?.body ?? []).some(({ expression }) => expression?.type === 'CallExpression' &&
+    (calleeName(expression) === 'closeDialogsAFailedCaseOpens' || (calleeName(expression) === 'afterEach' && calls(expression, AFTER_EACH_CLOSERS))))
 }
 
 // The name a function is bound to, which makes it a helper: its own calls are judged where it is called.
@@ -45,7 +48,7 @@ function guarded (call, path, disposers) {
     if (node.type === 'TryStatement' && node.finalizer) return next === node.finalizer || (next === node.block && calls(node.finalizer, CLOSERS))
     if (node.type !== 'CallExpression') return false
     const name = calleeName(node)
-    if (name === 'describe') return sweeps(node)
+    if (name === 'describe') return closesAfterEveryFailure(node)
     return HOOKS.includes(name) || disposers.has(name) || (name === 'finally' && node.arguments.includes(next))
   })
 }

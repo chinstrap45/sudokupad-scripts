@@ -19,21 +19,26 @@ test('a dialog opened and never closed is flagged, and so is one closed but open
   assert.deepEqual(unguardedDialogCalls(inIt(`await gear(p)\n${CLOSE}`)), [4])
 })
 
-test('try/finally, .finally, an afterEach sweep, attack() and a page of the case\'s own each pass', () => {
+test('try/finally, .finally, a close after a failed case, attack() and a page of the case\'s own each pass', () => {
   for (const [name, source] of Object.entries({
     'finally after the open': inIt(`${OPEN}\ntry { check() } finally { ${CLOSE} }`),
     'open inside the try': inIt(`try {\n${OPEN}\n} finally { await closeLeftoverDialog(p) }`),
     '.finally after the open': inIt(`${OPEN}\nawait check().finally(() => closeDialogWith(p, 'Cancel', E))`),
-    'afterEach sweep': `describe('d', () => {\n  afterEach(() => closeLeftoverDialog(p))\n  it('c', async () => { ${OPEN} })\n})`,
+    'closed after a failed case': `describe('d', () => {\n  closeDialogsAFailedCaseOpens(() => p)\n  it('c', async () => { ${OPEN} })\n})`,
+    'page discarded after each case': `describe('d', () => {\n  afterEach(() => closeClean({ context }))\n  it('c', async () => { ${OPEN} })\n})`,
     'a helper that closes its page': `const open = async (body) => { try { await body(p) } finally { await context.close() } }\n${inIt(`await open(async (p) => { ${OPEN} })`)}`,
     attack: inIt(`await attack(browser(), async (p) => { ${OPEN} })`),
     'own page': inIt(`const { p } = await openWith()\n${OPEN}`)
   })) assert.deepEqual(unguardedDialogCalls(source), [], name)
 })
 
-test('a try whose finally closes nothing does not pass, nor does a sweep in a sibling describe', () => {
+test('a try whose finally closes nothing does not pass, nor does a close in a sibling describe', () => {
   assert.deepEqual(unguardedDialogCalls(inIt(`try {\n${OPEN}\n} finally { log() }`)), [4])
-  assert.deepEqual(unguardedDialogCalls(`describe('a', () => { afterEach(() => closeLeftoverDialog(p)) })\n${inIt(OPEN)}`), [4])
+  assert.deepEqual(unguardedDialogCalls(`describe('a', () => { closeDialogsAFailedCaseOpens(() => p) })\n${inIt(OPEN)}`), [4])
+})
+
+test('an afterEach that closes whatever is open does not pass: it would close a dialog the cases share', () => {
+  assert.deepEqual(unguardedDialogCalls(`describe('d', () => {\n  afterEach(() => closeLeftoverDialog(p))\n  it('c', async () => { ${OPEN} })\n})`), [3])
 })
 
 test('a helper that makes a dialog call is judged where it is called, even above its own definition', () => {

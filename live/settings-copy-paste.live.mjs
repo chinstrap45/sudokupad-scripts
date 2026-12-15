@@ -1,6 +1,6 @@
-import { after, afterEach, before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { actButton, closeDialogWith, dialogButton, openScriptDialog, ownedSettings, paste, STATUS, closeLeftoverDialog } from './settings.mjs'
+import { actButton, closeDialogWith, dialogButton, openScriptDialog, ownedSettings, paste, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { NOTHING_TO_PASTE } from './auto-color-cells/auto-color-cells-fixtures.mjs'
 import { SETTINGS_SCRIPTS, settingsScript, labelOn } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
@@ -126,7 +126,7 @@ for (const failedPaste of FAILED_PASTES) {
   describe(`${failedPaste.file}: a paste whose last write throws leaves every key, and what the dialog shows, as before`, { concurrency: false }, () => {
     let context, p, errors
     after(async () => { await context?.close() })
-    afterEach(() => closeLeftoverDialog(p))
+    closeDialogsAFailedCaseOpens(() => p)
 
     it('says the paste failed, and the keys, the open dialog and the dialog opened again all show what they did before', async () => {
       ({ context, p, errors } = await openWith(browser(), [failedPaste.file], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
@@ -155,7 +155,7 @@ describe('auto-color-cells.user.js: a Paste replaces only the pasted settings in
     ({ context, p, errors } = await openWith(browser(), ['auto-color-cells.user.js'], { contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }))
   })
   after(async () => { await context?.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('a pasted mode is ignored, and the draft\'s unsaved choice of profile stays', async () => {
     await dialog.open(p)
@@ -184,7 +184,7 @@ describe('auto-color-cells.user.js: a Paste replaces only the pasted settings in
 describe('auto-rules-resizer.user.js: a Save whose height write throws', { concurrency: false }, () => {
   let context, p, errors
   after(async () => { await context?.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('says it was not saved, the width key is still unsaved and the settings stay on', async () => {
     ({ context, p, errors } = await openWith(browser(), ['auto-rules-resizer.user.js']))

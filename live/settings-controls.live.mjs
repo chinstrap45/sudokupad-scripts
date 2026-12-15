@@ -1,6 +1,6 @@
-import { after, afterEach, before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { animationsDone, closeDialogWith, closeLeftoverDialog } from './settings.mjs'
+import { animationsDone, closeDialogWith, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { SETTINGS_SCRIPTS } from './scripts.mjs'
 import { openWith, useBrowser } from './session.mjs'
 
@@ -53,7 +53,7 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
       await animationsDone(p.locator(editor))
     })
     after(async () => { await context?.close() })
-    afterEach(() => closeLeftoverDialog(p))
+    closeDialogsAFailedCaseOpens(() => p)
 
     it('Save is in view without scrolling', async () => {
       const at = await p.evaluate(() => {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, gridPoint, mouseDrag, pickTool } from '../board.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
-import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste, closeLeftoverDialog } from '../settings.mjs'
+import { actButton, closeDialogWith, dialogButton, openScriptDialog, paste } from '../settings.mjs'
 import { readUntil } from '../settle.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { BUTTON, closeClean, DIALOG, FILE, GROUP_ID, LABELS, MENU, openMenu, withPlant, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
@@ -279,7 +279,6 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
 
   describe('with Highlight selected rows and columns turned off in the dialog', () => {
     beforeEach(() => start([FILE]))
-    afterEach(() => closeLeftoverDialog(p))
 
     const box = () => p.locator(`${DIALOG} [data-setting="highlight"]`)
     const setHighlight = async (on) => {

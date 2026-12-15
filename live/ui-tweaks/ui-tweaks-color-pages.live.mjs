@@ -1,10 +1,10 @@
 /* global Framework */
 // UI Tweaks' extra color pages (#1666), on the real color tool: each added button shows its color and paints a cell in it.
-import { after, afterEach, before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { clickCell, pickTool } from '../board.mjs'
 import { setInputValue } from '../input.mjs'
-import { closeDialogWith, dialogButton, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
+import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle } from '../settle.mjs'
 import { addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { UI_TWEAKS_DIALOG as DIALOG } from '../scripts.mjs'
@@ -48,7 +48,7 @@ describe('color pages', { concurrency: false }, () => {
 
   before(async () => { ;({ context, p, errors } = await openWith(browser(), [SCRIPT_FILE])) })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('Add color page adds a fourth page, and Remove is off until one is added', async () => {
     await openDialog(p)
@@ -135,7 +135,7 @@ describe('a palette saved with extra keys before the script ran', () => {
     await reloadWith(p, [SCRIPT_FILE])
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('shows its colors and paints with them, an uppercase key under a new name', async () => {
     await pickTool(p, 'colour')
@@ -177,7 +177,7 @@ describe('a color tool the script cannot read', () => {
     await addScripts(p, [SCRIPT_FILE])
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('turns only the color pages off, and the rest of UI Tweaks still starts', async () => {
     await openDialog(p)

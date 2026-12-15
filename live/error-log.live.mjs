@@ -1,7 +1,7 @@
-import { after, afterEach, before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { ERROR_LOG_KEY as LOG_KEY } from './page.mjs'
-import { actButton, openScriptDialog, SAVE_SETTINGS_FRAME, STATUS, closeLeftoverDialog } from './settings.mjs'
+import { actButton, openScriptDialog, SAVE_SETTINGS_FRAME, STATUS, closeDialogsAFailedCaseOpens } from './settings.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from './session.mjs'
 
 const SCRIPT_FILE = 'dark-page.user.js'
@@ -27,7 +27,7 @@ describe('the error log', { concurrency: false }, () => {
     }))
   })
   after(async () => { await context?.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('records the feature turned off, with the script, both versions and the page', async () => {
     const [record, ...rest] = JSON.parse(await p.evaluate((key) => window.localStorage.getItem(key), LOG_KEY))

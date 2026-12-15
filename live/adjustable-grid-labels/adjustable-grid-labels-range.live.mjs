@@ -5,7 +5,7 @@ import { openPage } from '../page.mjs'
 import { clickCell, gridPoint } from '../board.mjs'
 import { installAll, openPuzzleId, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { reloadWith, useBrowser } from '../session.mjs'
-import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
 import { closeClean, DIALOG, FILE, GROUP_ID, MENU, NUMBERS, openMenu, PICK_LINE, PICK_PREFIX, RANGE_PREFIX, readLabels, RING, plantEarlierInstall } from './adjustable-grid-labels-fixtures.mjs'
 
@@ -15,7 +15,6 @@ const browser = useBrowser()
 const WIDE = puzzleData({ id: 'labels-wide', rows: 9, cols: 12, boxCols: 3, givens: [[0, 0, 1]], metadata: { title: 'labels wide' } })
 
 describe('Adjustable Grid Labels\' letters and labelled range', { concurrency: false }, () => {
-  afterEach(() => closeLeftoverDialog(p))
   let context, p, errors
 
   afterEach(() => closeClean({ context, errors }))

@@ -1,7 +1,7 @@
-import { after, afterEach, before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { cellColorsOn, deleteProfileRow, r1c3DigitOn, reloadSession, coloredCountOn, EDITOR, GIVEN_COUNT, GIVENS, givensColoredOn, labelOn, MENU, MODE_STORAGE_KEY, savedModeOn, modeTo, openEditorOn, openMenuOn, openSession, pressTo, SAVED_MODE, tools, watch, wrongCountOn } from './auto-color-cells-fixtures.mjs'
-import { closeDialogWith, paste, closeLeftoverDialog } from '../settings.mjs'
+import { closeDialogWith, paste, closeDialogsAFailedCaseOpens, closeLeftoverDialog } from '../settings.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { POLL_MS, settle } from '../settle.mjs'
 import * as textAnywhere from '../text-anywhere/text-anywhere-fixtures.mjs'
@@ -292,7 +292,7 @@ describe('Undo into On after a Save with coloring off', { concurrency: false }, 
     t = tools(p)
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   // The Save with coloring off colors no cell and leaves no undo step, so no Undo may take back what it saved.
   it('the Undo of a press from On to Off keeps the groups the Save gave the active profile', async () => {

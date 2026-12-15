@@ -1,8 +1,8 @@
-import { after, afterEach, before, describe, it } from 'node:test'
+import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { SCRIPT_FILES, addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
-import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { clickUntil, stable } from '../settle.mjs'
 
 const SCRIPT_FILE = 'ui-tweaks.user.js'
@@ -74,7 +74,7 @@ for (const windowSize of WINDOWS) {
       }
     })
     after(async () => { await context.close() })
-    afterEach(() => closeLeftoverDialog(p))
+    closeDialogsAFailedCaseOpens(() => p)
 
     for (const percent of Object.keys(STEPS)) {
       it(`at ${STEPS[percent]} the Delete key is as tall as the 0 and ends where the 9 ends`, () => {
@@ -109,7 +109,7 @@ describe('Save, Cancel and Restore defaults for the Digit pad size', { concurren
   let context, p
   before(async () => { ;({ context, p } = await rulesPage(WINDOWS[1], SCRIPT_FILES)) })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('Cancel puts back the size the dialog opened on, and Restore defaults sets the draft to Normal and Save keeps it', async () => {
     const at100 = (await measureStable(p)).digit
@@ -161,7 +161,7 @@ describe('SudokuPad\'s own pen tool at Largest, with UI Tweaks alone', { concurr
     await p.locator('.penlinemode').waitFor({ state: 'visible' })
   })
   after(async () => { await context.close() })
-  afterEach(() => closeLeftoverDialog(p))
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('the line-mode box sits over the 0 and Delete row and covers none of the nine pen buttons', async () => {
     const found = await stable(() => p.evaluate(() => {
