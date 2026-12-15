@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.117
+// @version      0.1.118
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.117'
+  const VERSION = '0.1.118'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -426,6 +426,7 @@
   const HALO_CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
   const HALO_MIXED_GROUPS = ['underlay', 'cages', 'overlay']
   const HALO_GROUPS = [...HALO_MIXED_GROUPS, ...HALO_CELL_GROUPS]
+  const MIXED_SHAPE_SELECTOR = ':is(rect, circle, ellipse, path, polygon)'
   // A puzzle's own textStroke is written into the text's inline style (SvgRenderer.renderText; f-puzzles' white text gets a black one), so that stroke stays.
   const SETTER_STROKE = ':not([style*="stroke:"])'
   // The halo's color is --puzzle-outlines' color alone: the variable is itself translucent (alpha 0.7), and the strength is the halo's whole alpha.
@@ -480,7 +481,7 @@
   }
 
   // The mixed groups' shapes that hide what is under them.
-  const opaqueShapes = () => /** @type {SVGGeometryElement[]} */ ([...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} :is(rect, circle, ellipse, path, polygon)`).join(', '))])
+  const opaqueShapes = () => /** @type {SVGGeometryElement[]} */ ([...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} ${MIXED_SHAPE_SELECTOR}`).join(', '))])
     .filter((shape) => {
       const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
       return fill !== 'none' && !fill.startsWith('rgba') && Number(fillOpacity) === 1 && Number(opacity) === 1
@@ -524,7 +525,7 @@
   const wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]))
 
   /**
-   * Reads a text's copy: null when the text is not shown or a shape covers it. Every layout read of the redraw is here and the copy stays detached, so no write comes between two reads.
+   * Reads a text's copy: null when the text is not shown or a shape covers it. The copy stays detached, so reading a text's rects, box and styles writes nothing to the page.
    * @param {Element} text
    * @param {SVGGeometryElement[] | undefined} shapes the opaque shapes of a mixed group
    */
@@ -533,12 +534,16 @@
     return shown ? copyText(text) : null
   }
 
+  // Takes a text's copies out of the layer and the map.
   /**
-   * @param {Element} parent
-   * @param {Element} copy
-   * @param {Element | undefined} before
+   * @param {Map<Element, HaloEntry>} entries
+   * @param {Element} text
    */
-  const placeCopy = (parent, copy, before) => { parent.insertBefore(copy, before ?? null) }
+  function dropCopies (entries, text) {
+    entries.get(text)?.under.remove()
+    entries.get(text)?.over?.remove()
+    entries.delete(text)
+  }
 
   /** @param {HaloPlan} plan */
   function drawHaloCopies (plan) {
@@ -561,7 +566,6 @@
       const texts = only ? all.filter((text) => only.has(text)) : all
       reads.push({ id, source, mixed, all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined)]) })
     }
-    // Writes.
     if (rebuilt) {
       layer?.remove()
       haloCopies.clear()
@@ -585,19 +589,12 @@
       } else {
         const entries = haloCopies.get(id) ?? new Map()
         haloCopies.set(id, entries)
-        for (const [text, entry] of entries) {
-          if (source.contains(text)) continue
-          entry.under.remove()
-          entry.over?.remove()
-          entries.delete(text)
-        }
+        for (const text of entries.keys()) if (!source.contains(text)) dropCopies(entries, text)
         const at = new Map(all.map((text, i) => [text, i]))
         for (const [text, copy] of copies) {
           const old = entries.get(text)
           if (!copy) {
-            old?.under.remove()
-            old?.over?.remove()
-            entries.delete(text)
+            dropCopies(entries, text)
             continue
           }
           const entry = { under: copy, over: mixed ? /** @type {Element} */ (copy.cloneNode(true)) : undefined }
@@ -607,9 +604,9 @@
           } else {
             // A new copy goes before the copy of the next text after it, so the copies stay in the texts' order.
             let next
-            for (let i = (at.get(text) ?? all.length) + 1; i < all.length && !next; i++) next = entries.get(all[i])
-            placeCopy(under, entry.under, next?.under)
-            if (over && entry.over) placeCopy(over, entry.over, next?.over)
+            for (let i = /** @type {number} */ (at.get(text)) + 1; i < all.length && !next; i++) next = entries.get(all[i])
+            under.insertBefore(entry.under, next?.under ?? null)
+            if (over && entry.over) over.insertBefore(entry.over, next?.over ?? null)
           }
           entries.set(text, entry)
         }
@@ -620,11 +617,10 @@
   }
 
   const HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', ')
-  const MIXED_SHAPE_SELECTOR = ':is(rect, circle, ellipse, path, polygon)'
   // The plan a change to the page makes: the texts a record touched, or a whole group when a record cannot say which text it changed (a shape of one mixed group can cover or uncover a text of another).
   // A class or a style sheet that may have restyled the texts re-copies every group.
   /** @param {MutationRecord[]} records */
-  function staleHaloGroups (records) {
+  function haloPlanOf (records) {
     /** @type {HaloPlan} */
     const plan = new Map()
     /** @param {string[]} ids */
@@ -657,7 +653,7 @@
           touch(group.id)
         }
       } else if (element.id === 'svgrenderer' || element.closest('head') || (type !== 'childList' && (element === document.body || element === document.documentElement)) ||
-        [...addedNodes].some((node) => node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer') || (element === document.body && node.matches('style, link'))))) {
+        [...addedNodes, ...removedNodes].some((node) => node instanceof window.Element && (node.id === 'svgrenderer' || node.querySelector('#svgrenderer') || node.matches('style, link')))) {
         return wholeBoard()
       }
     }
@@ -673,17 +669,18 @@
     for (const watch of haloWatches) watch.disconnect()
     haloWatches = []
     watchedBoard = null
-    haloCopies.clear()
   }
   // Draws the layer and keeps it in step with the board, or takes both away. The observers run before the next paint, so no frame shows stale copies.
   /** @param {boolean} on */
   function watchHaloCopies (on) {
     stopHaloWatches()
+    haloCopies.clear()
     document.getElementById(HALO_LAYER_ID)?.remove()
     if (!on) return
     /** @param {MutationRecord[]} records */
     const keepInStep = (records) => digitHalo.run(() => {
-      const plan = staleHaloGroups(records)
+      // The observers run one after another, so this one's callback takes what the others have queued, never drops it unread.
+      const plan = haloPlanOf([...records, ...haloWatches.flatMap((watch) => watch.takeRecords())])
       if (plan.size > 0) drawHaloCopies(plan)
       watchBoard()
       for (const watch of haloWatches) watch.takeRecords()
