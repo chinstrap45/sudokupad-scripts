@@ -350,7 +350,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
     const skip = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
     // The selection highlight reads a press's cell through the same function, so the planted throw turns it off too, and the labels stay.
     const highlightSkip = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
-    const patch = (file, code) => file === GRID ? code.replace('function cellUnder (event) {', 'function cellUnder (event) {\n    throw new Error(\'planted\')') : code
+    const patch = (file, code) => file === GRID ? code.replace('function cellUnder(event) {', 'function cellUnder(event) {\n    throw new Error(\'planted\')') : code
     const warned = []
     await open(RING, { patch, expectedSkips: [skip, highlightSkip], warned })
     await startPick(p)
@@ -405,7 +405,7 @@ describe('Adjustable Grid Labels\' pick, on an outer-ring grid', { concurrency: 
   it('with the saved picks and ranges unreadable, opening the menu costs the pick alone, and the labels go on', async () => {
     const skip = /^adjustable-grid-labels: pick skipped because SudokuPad changed:/
     const warned = []
-    const patch = (file, code) => file === GRID ? code.replace(/const (loadPick|loadLabelledRange) = \(store, puzzle\) => [^\n]+/g, 'const $1 = () => { throw new Error(\'planted\') }') : code
+    const patch = (file, code) => file === GRID ? code.replace(/var (loadPick|loadLabelledRange) = \(store, puzzle\) => [^\n]+/g, 'var $1 = () => { throw new Error(\'planted\') }') : code
     await open(RING, { patch, expectedSkips: [skip], warned })
     await openMenu(p)
     assert.equal(await p.locator(`${MENU} [data-act="pick"]`).isDisabled(), true)

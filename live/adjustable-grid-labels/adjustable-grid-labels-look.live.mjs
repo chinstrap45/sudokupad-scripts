@@ -295,7 +295,7 @@ describe('Adjustable Grid Labels\' Look section', { concurrency: false }, () => 
 describe('Adjustable Grid Labels with a failing Look section', () => {
   it('a throw on a Size step turns the button off with a skip line, and the labels still draw', async () => {
     const skip = /^adjustable-grid-labels: button skipped because SudokuPad changed:/
-    const code = scriptSource(FILE).replace('function previewSettings (next) {', 'function previewSettings (next) {\n    if (next.size !== 60) throw new Error(\'planted\')')
+    const code = scriptSource(FILE).replace('function previewSettings(next) {', 'function previewSettings(next) {\n    if (next.size !== 60) throw new Error(\'planted\')')
     const { context, p, errors, oneSkip } = await withPlant(browser(), code, skip)
     try {
       await p.locator(BUTTON).waitFor({ state: 'visible' })
