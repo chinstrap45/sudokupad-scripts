@@ -17,7 +17,7 @@ const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-maste
 const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
 // A script written as ES modules, to the folder its source is in (`npm run build` writes the root file from it; docs/adr/0013-scripts-are-built-from-es-modules.md).
 // A script not here is still one hand-kept file with copied lib blocks.
-const SOURCE_FOLDERS = { 'dark-page.user.js': 'src/dark-page' }
+const SOURCE_FOLDERS = { 'auto-color-cells.user.js': 'src/auto-color-cells', 'dark-page.user.js': 'src/dark-page' }
 const sourceFolder = (file) => SOURCE_FOLDERS[file]
 const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))

@@ -38,6 +38,7 @@
     ],
     "ignore": [
       "docs/research/**",
+      "auto-color-cells.user.js",
       "dark-page.user.js"
     ]
   }

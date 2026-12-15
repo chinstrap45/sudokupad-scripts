@@ -1,0 +1,315 @@
+// The editor dialog: opening it, wiring its controls and saving what it holds.
+import { PRIMARY_BUTTON, hasChord } from '../../lib/plain.js'
+import { trackPointer } from '../../lib/pointer-session.js'
+import { showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
+import { saveTable, tableKeys } from '../../lib/settings-table.js'
+import { redraw } from './button.js'
+import { recolor, recordingModeStep } from './cell-coloring.js'
+import { planSwitch } from './color-plan.js'
+import { CLASS_PREFIX, DIALOG_ID, DIALOG_STYLE_ID, RING_PX, STYLE_CSS } from './editor-css.js'
+import { asideOf, dropIndex, gridTarget, openingDraft, reduceDraft, rowAfterKey } from './editor-draft.js'
+import { renderEditor, renderProfiles, renderPulldowns, renderRestoreConfirm, swatchWithKey } from './editor-view.js'
+import { sameGroups } from './groups.js'
+import { SCRIPT_NAME } from './identity.js'
+import { PAGE_COLUMNS, paletteKeyColor, readPalette } from './palette-layout.js'
+import { PROFILES_KEY, activeGroups, cellProfile, preloadedState } from './profiles.js'
+import { PRELOAD_ROWS, READERS, SETTING_ROWS, copiedSettings, unreadableSlots } from './saved-settings.js'
+import { VERSION, dialogs, editor, guard, loadState, mode, paletteStep, restoredAt, saveState, savedData, storage } from './session.js'
+
+const DRAGGING_CLASS = `${CLASS_PREFIX}dragging`
+// A slot that is no button is an empty cell of the layout.
+const PAINT_GRIDS = `[data-role="paint"], .${CLASS_PREFIX}swatches`
+const PROFILE_LIST = '[data-role="profile-list"]'
+const EDGE_SCROLL_ZONE_PX = 10
+const EDGE_SCROLL_PX = 6
+// How far a list of `rect` scrolls in one frame of a drag whose pointer is at `y`.
+const edgeScroll = (y, rect) => {
+  if (y < rect.top + EDGE_SCROLL_ZONE_PX) return -EDGE_SCROLL_PX
+  return y > rect.bottom - EDGE_SCROLL_ZONE_PX ? EDGE_SCROLL_PX : 0
+}
+const FOCUSABLE_SLOT = 'button'
+
+function saveDialog (app, oldState, draft) {
+  saveState(draft)
+  const oldGroups = activeGroups(oldState)
+  const groups = activeGroups(draft)
+  const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) }
+  if (mode.on && !sameGroups(oldGroups, groups)) {
+    recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
+  }
+  redraw()
+}
+
+// Cells a failed Save already colored or cleared stay as they are, an undo step of their own.
+// The mode's key is among them: a Save of the profiles writes it where none is saved (`saveState`).
+const snapshotSave = () => snapshotStore(savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => redraw)
+
+export function openDialog (app) {
+  let savedState = loadState()
+  const keptSlots = unreadableSlots(savedData, PROFILES_KEY)
+  const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: '' }))
+  let draft = openingDraft(savedState, palette.pages)
+  const box = showSettingsDialog(dialogs, {
+    prefix: CLASS_PREFIX,
+    name: SCRIPT_NAME,
+    version: VERSION,
+    detailsPage: 'auto-color-cells.html',
+    off: guard.off,
+    bodyId: DIALOG_ID,
+    styleId: DIALOG_STYLE_ID,
+    css: STYLE_CSS,
+    changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
+    snapshot: snapshotSave,
+    feature: editor,
+    save: () => saveDialog(app, savedState, draft.state),
+    copyPaste: {
+      // A copy with the saved settings off says so, rather than copy the defaults as if they were saved.
+      copied: () => storage.runInDialog(() => copiedSettings(savedData)),
+      readers: READERS,
+      apply: (values) => {
+        saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values)
+        saveDialog(app, savedState, values[PROFILES_KEY] ?? savedState)
+        savedState = loadState()
+        edit({ type: 'paste', ...(PROFILES_KEY in values ? { state: savedState } : {}) })
+        drawAtSelected()
+      }
+    },
+    restore: () => restoreDefaults()
+  })
+  if (!box) return
+  // The draft takes the preloaded profiles, and Save or Cancel decides. Profiles of the user's own are lost on Save, so a draft that holds any asks first.
+  let confirming = false
+  const restoreDefaults = () => {
+    if (JSON.stringify(draft.state.profiles) !== JSON.stringify(preloadedState().profiles)) {
+      confirming = true
+      draw()
+      ;/** @type {HTMLElement} */ (box.querySelector('[data-act="restore-keep"]')).focus()
+      return
+    }
+    edit({ type: 'restore' })
+    drawAtSelected()
+  }
+  const setStop = (grid, stop) => grid.querySelectorAll('button').forEach((button) => { button.tabIndex = button === stop ? 0 : -1 })
+  const draw = () => {
+    const { state, selected, pages, page, brush } = draft
+    const scrolled = box.querySelector(PROFILE_LIST)?.scrollTop ?? 0
+    box.innerHTML = renderEditor({ groups: state.profiles[selected].groups, pages, page, brush, paletteNote: palette.note, pulldownsHtml: renderPulldowns(state), profilesHtml: renderProfiles(state, paletteKeyColor, selected), unreadableSlots: keptSlots, confirmHtml: confirming ? renderRestoreConfirm() : '' })
+    box.querySelector(PROFILE_LIST).scrollTop = scrolled
+    box.querySelectorAll(PAINT_GRIDS).forEach((grid) => setStop(grid, grid.querySelector('[aria-pressed="true"]') || grid.querySelector('button')))
+  }
+  // Scrolls the profile list alone, as far as it takes to show a row whole: `scrollIntoView` would move the dialog and the page with it.
+  const revealRow = (index) => {
+    const list = box.querySelector(PROFILE_LIST)
+    const outer = list.getBoundingClientRect()
+    const row = box.querySelectorAll('[data-role="profile-row"]')[index].getBoundingClientRect()
+    list.scrollTop += Math.min(0, row.top - outer.top - RING_PX) + Math.max(0, row.bottom - outer.bottom + RING_PX)
+  }
+  // A draw that may have moved the selection: its row is shown.
+  const drawAtSelected = () => {
+    draw()
+    revealRow(draft.selected)
+  }
+  box.addEventListener('focusin', editor.bind((event) => {
+    const grid = event.target.closest(PAINT_GRIDS)
+    if (grid && event.target.matches('button')) setStop(grid, event.target)
+  }))
+  const edit = (event) => {
+    const before = draft
+    draft = reduceDraft(draft, event)
+    return draft !== before
+  }
+  const paint = (digit) => {
+    const groups = draft.state.profiles[draft.selected].groups
+    edit({ type: 'paint', digit })
+    if (draft.state.profiles[draft.selected].groups !== groups) draw()
+  }
+  drawAtSelected()
+  // Typing renames the draft, its row and the pulldowns' options in place, so the name field keeps the focus.
+  box.addEventListener('input', editor.bind((event) => {
+    if (!event.target.matches('[data-role="profile-name"]')) return
+    edit({ type: 'rename', name: event.target.value })
+    const { state, selected } = draft
+    const name = state.profiles[selected].name
+    box.querySelector(`[data-role="profile-row"][data-index="${selected}"]`).setAttribute('aria-label', name)
+    box.querySelectorAll(`.${CLASS_PREFIX}pulldown option[data-index="${selected}"]`).forEach((option) => { option.textContent = name })
+  }))
+  const settleName = (nameBox) => { nameBox.value = draft.state.profiles[draft.selected].name }
+  box.addEventListener('keydown', editor.bind((event) => {
+    if (event.key !== 'Enter' || !event.target.matches('[data-role="profile-name"]')) return
+    event.preventDefault()
+    event.stopPropagation()
+    settleName(event.target)
+  }))
+  box.addEventListener('change', editor.bind((event) => {
+    if (event.target.matches('[data-role="profile-name"]')) { settleName(event.target); return }
+    const pulldown = event.target.closest('select[data-role]')
+    if (!pulldown) return
+    const role = pulldown.dataset.role
+    edit(role === 'color-choice' ? { type: 'page', page: Number(pulldown.value) } : { type: 'choose', role, value: pulldown.value })
+    draw()
+    ;/** @type {HTMLElement} */ (box.querySelector(`select[data-role="${role}"]`)).focus()
+  }))
+  // A press on a digit paints it, and a drag paints each digit the pointer then passes over; the first digit decides paint or clear.
+  // A press in a gap (not on a control) paints from the first digit the drag reaches, so a slightly early press selects no text and drags no page.
+  box.addEventListener('pointerdown', editor.bind((event) => {
+    const target = event.target
+    if (target.closest('select, input, [data-role="handle"]') || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
+    event.preventDefault()
+    if (target.hasPointerCapture && target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId)
+    const pressed = target.closest('[data-act="digit"]')
+    if (!pressed && target.closest('[data-act], [data-role="swatch"]')) return
+    edit({ type: 'press' })
+    if (pressed) paint(pressed.dataset.digit)
+    const stop = trackPointer(document, {
+      move: editor.bind((e) => {
+        if (e.buttons === 0) { stop(); return }
+        const under = document.elementFromPoint(e.clientX, e.clientY)
+        const digit = under && box.contains(under) && under.closest('[data-act="digit"]')
+        if (digit) paint(/** @type {HTMLElement} */ (digit).dataset.digit)
+      })
+    })
+  }))
+  box.addEventListener('pointerdown', editor.bind((event) => {
+    const handle = event.target.closest('[data-role="handle"]')
+    if (!handle || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)) return
+    event.preventDefault()
+    const from = Number(handle.dataset.index)
+    const list = /** @type {HTMLElement} */ (box.querySelector(PROFILE_LIST))
+    const rows = /** @type {HTMLElement[]} */ ([...box.querySelectorAll('[data-role="profile-row"]')])
+    // The rows' middles as they stood at the press, with the list scrolled as it was then.
+    const mids = rows.map((row) => { const r = row.getBoundingClientRect(); return r.top + r.height / 2 })
+    const startScroll = list.scrollTop
+    let to = from
+    let pointerY = event.clientY
+    let frame = null
+    const step = rows.length > 1 ? mids[1] - mids[0] : 0
+    Object.assign(rows[from].style, { opacity: '0.5', transition: 'none', position: 'relative', zIndex: '1' })
+    box.classList.add(DRAGGING_CLASS)
+    handle.setPointerCapture(event.pointerId)
+    const follow = editor.bind(() => {
+      const moved = pointerY - event.clientY + list.scrollTop - startScroll
+      to = dropIndex(mids, from, event.clientY + moved)
+      // The dragged row stays between the first place and the last: past them it would stretch the list's scroll area, which would then scroll on without end.
+      const held = Math.min(Math.max(moved, mids[0] - mids[from]), mids[mids.length - 1] - mids[from])
+      rows.forEach((row, i) => {
+        const shift = i === from ? held : asideOf(from, to, step, i)
+        row.style.transform = shift ? `translateY(${shift}px)` : ''
+      })
+    })
+    // The list scrolls under a pointer held at or past its top or bottom, so a row can be dragged to a place that is out of view.
+    const scrollAtEdge = editor.bind(() => {
+      if (!list.isConnected) return
+      list.scrollTop += edgeScroll(pointerY, list.getBoundingClientRect())
+      frame = window.requestAnimationFrame(scrollAtEdge)
+    })
+    // The edge scroll and the wheel both move the rows under a still pointer.
+    list.addEventListener('scroll', follow)
+    trackPointer(handle, {
+      move: editor.bind((e) => {
+        pointerY = e.clientY
+        follow()
+        frame ??= window.requestAnimationFrame(scrollAtEdge)
+      }),
+      end: editor.bind((e) => {
+        window.cancelAnimationFrame(frame)
+        box.classList.remove(DRAGGING_CLASS)
+        const dropped = e.type === 'pointerup'
+        if (dropped) edit({ type: 'move', from, to })
+        draw()
+        revealRow(dropped ? to : from)
+      })
+    })
+  }))
+  const selectRow = (index, refocus) => {
+    edit({ type: 'select', index })
+    drawAtSelected()
+    if (refocus) /** @type {HTMLElement} */ (box.querySelector(`[data-act="select"][data-index="${index}"]`)).focus()
+  }
+  const focusDigitKey = (digit) => /** @type {HTMLElement | null} */ (box.querySelector(`[data-act="digit"][data-digit="${digit}"]`))?.focus()
+  box.addEventListener('keydown', editor.bind((event) => {
+    const grid = event.target.closest(PAINT_GRIDS)
+    if (!grid || hasChord(event)) return
+    const slots = [...grid.children]
+    const index = slots.indexOf(event.target)
+    const to = index < 0 ? null : gridTarget(event.key, index, slots.map((slot) => slot.matches(FOCUSABLE_SLOT)), PAGE_COLUMNS)
+    if (to !== null) {
+      event.preventDefault()
+      event.stopPropagation()
+      slots[to].focus()
+    } else if (/^[0-9]$/.test(event.key)) {
+      event.preventDefault()
+      event.stopPropagation()
+      // A held key repeats, and each repeat would toggle the paint again.
+      if (event.repeat) return
+      edit({ type: 'key-paint', digit: event.key })
+      draw()
+      focusDigitKey(event.key)
+    }
+  }))
+  box.addEventListener('keydown', editor.bind((event) => {
+    if (!event.target.matches('[data-act="select"]')) return
+    const target = rowAfterKey(event.key, Number(event.target.dataset.index), draft.state.profiles.length)
+    if (target === null) return
+    event.preventDefault()
+    event.stopPropagation()
+    selectRow(target, true)
+  }))
+  box.addEventListener('click', editor.bind((event) => {
+    const row = event.target.closest('[data-act="select"]')
+    if (row && !event.target.closest('[data-role="handle"], [data-role="profile-name"], button')) {
+      event.preventDefault()
+      event.stopPropagation()
+      selectRow(Number(row.dataset.index), false)
+      return
+    }
+    const swatch = event.target.closest('button[data-role="swatch"]')
+    if (swatch) {
+      event.preventDefault()
+      event.stopPropagation()
+      edit({ type: 'brush', key: swatch.dataset.key })
+      draw()
+      // The redraw replaced the swatch; a keyboard user keeps the focus on its successor.
+      if (event.detail === 0) swatchWithKey(box, draft.brush)?.focus()
+      return
+    }
+    const el = event.target.closest('button[data-act]')
+    if (!el) return
+    event.preventDefault()
+    event.stopPropagation()
+    const act = el.dataset.act
+    if (act === 'restore-keep' || act === 'restore-go') {
+      confirming = false
+      if (act === 'restore-go') {
+        edit({ type: 'restore' })
+        drawAtSelected()
+      } else draw()
+      ;/** @type {HTMLElement} */ (box.closest('.dialog').querySelector('[data-role="restore"]')).focus()
+      return
+    }
+    if (act === 'new-profile') {
+      if (!edit({ type: 'new-profile' })) return
+      drawAtSelected()
+      const nameBox = /** @type {HTMLInputElement} */ (box.querySelector('[data-role="profile-name"]'))
+      nameBox.focus()
+      nameBox.select()
+      return
+    }
+    if (act === 'delete') {
+      if (!edit({ type: 'delete', index: Number(el.dataset.index) })) return
+    } else if (act === 'move') {
+      edit({ type: 'move', from: draft.selected, to: draft.selected + Number(el.dataset.step) })
+    } else if (act === 'clear') {
+      edit({ type: 'clear' })
+    } else if (act === 'digit' && event.detail === 0) {
+      // A mouse or touch press has already painted on pointerdown; only a keyboard click, which has no pointer, lands here.
+      edit({ type: 'key-paint', digit: el.dataset.digit })
+    }
+    if (act === 'move') drawAtSelected()
+    else draw()
+    // The redraw replaced the button; a keyboard user keeps the focus on its successor.
+    if (event.detail !== 0) return
+    if (act === 'digit') focusDigitKey(el.dataset.digit)
+    // A profile moved to the end of the list disables its button, so the other one takes the focus.
+    if (act === 'move') /** @type {HTMLElement} */ (box.querySelector(`[data-act="move"][data-step="${el.dataset.step}"]:enabled`) ?? box.querySelector('[data-act="move"]:enabled')).focus()
+  }))
+}
