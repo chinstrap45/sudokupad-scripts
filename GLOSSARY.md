@@ -39,7 +39,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **prod** — what users get: the branch `main`, which every installed copy updates from, and the site's root, built from it.
 - **promotion** — a fast-forward of `main` to `dev`, done only on Chris's word (`docs/agents/promotion.md`).
 - **recording** — the copy of SudokuPad's own code that the live tests and `npm run look` serve in place of sudokupad.app
-  (`live/cache.mjs`), kept outside the repo and recorded once per SudokuPad version.
+  (`live/cache.mjs`), kept outside the repo and recorded once per SudokuPad version. The renderer in a sibling checkout reads and
+  writes the same file (`SUDOKUPAD_HAR` moves it), a refresh merges into it, and a request it lacks is fetched and added (#1680).
 - **refused write** — a save the browser refuses because `localStorage` is full (`QuotaExceededError`). It is the browser's doing,
   not a SudokuPad change, so it turns no feature off.
 - **Restore defaults** — a settings dialog's button that sets the **draft** of every setting the dialog holds back to its default

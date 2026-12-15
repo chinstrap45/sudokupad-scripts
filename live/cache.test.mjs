@@ -1,6 +1,6 @@
-// The pure parts of live/cache.mjs: where the recording lives, whether a run records or replays it,
-// and how a fresh recording is cleaned. Network-free, so it runs in `npm test`; the recording and
-// replay themselves are what `npm run test:live` exercises.
+// live/cache.mjs: where the recording lives, whether a run records or replays it, how a recording is cleaned, merged on a refresh
+// and added to on a miss, and how a replay answers. Network-free (fetch is stubbed), so it runs in `npm test`; the browser's
+// recording and replay themselves are what `npm run test:live` exercises.
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -264,8 +264,10 @@ describe('writeRecording', () => {
     const file = join(dir, 'stubbed.har')
     const counter = 'https://api.sudokupad.com/counter/unknown-livecheck'
     writeFileSync(file, JSON.stringify(harWith(FABRIC_URL, counter)))
-    await writeRecording(fresh(harWith(FABRIC_URL)), file, { fetchUrl: noFetch })
+    const asked = []
+    await writeRecording(fresh(harWith(FABRIC_URL)), file, { fetchUrl: async (url) => { asked.push(url); return answer('x') } })
     assert.deepEqual(urlsIn(file).sort(), [FABRIC_URL, counter].sort())
+    assert.deepEqual(asked, [])
   })
 
   it('keeps a binary body as bytes (base64) and a font served as text/html as bytes', async () => {
@@ -279,14 +281,39 @@ describe('writeRecording', () => {
       assert.equal(bodyIn(file, url).encoding, 'base64', url)
       assert.equal(Buffer.from(bodyIn(file, url).text, 'base64').toString(), '\u0001\u0002')
     }
+    const stored = JSON.parse(readFileSync(file, 'utf8')).log.entries.find((e) => e.request.url === font).response
+    assert.equal(stored.content.mimeType, 'application/octet-stream')
+    assert.deepEqual(stored.headers.filter((h) => h.name === 'content-type').map((h) => h.value), ['application/octet-stream'])
   })
 
-  it('writes no /api/puzzle/ entry, whether the load or the old recording held one', async () => {
+  it('writes no puzzle data, whether the load or the old recording held it: /api/puzzle/ and the places the app falls back to', async () => {
     const file = join(dir, 'puzzle-data.har')
-    const api = 'https://sudokupad.app/api/puzzle/abc'
-    writeFileSync(file, JSON.stringify(harWith(FABRIC_URL, api)))
-    await writeRecording(fresh(harWith(FABRIC_URL, 'https://sudokupad.app/api/puzzle/def')), file, { fetchUrl: noFetch })
+    const data = ['https://sudokupad.app/api/puzzle/abc', 'https://sudokupad.svencodes.com/ctclegacy/abc.json', 'https://firebasestorage.googleapis.com/v0/b/x/o/abc']
+    writeFileSync(file, JSON.stringify(harWith(FABRIC_URL, data[0])))
+    await writeRecording(fresh(harWith(FABRIC_URL, 'https://sudokupad.app/api/puzzle/def', ...data.slice(1))), file, { fetchUrl: noFetch })
     assert.deepEqual(urlsIn(file), [FABRIC_URL])
+  })
+
+  it('replaces an old recording that parses but is no HAR, whatever its shape', async () => {
+    for (const [name, old] of [['object', '{}'], ['array', '[]'], ['no-entries', '{"log":{}}'], ['null', 'null']]) {
+      const file = join(dir, `shape-${name}.har`)
+      writeFileSync(file, old)
+      await writeRecording(fresh(harWith(FABRIC_URL)), file, { fetchUrl: noFetch })
+      assert.deepEqual(urlsIn(file), [FABRIC_URL], name)
+    }
+  })
+
+  it('drops an entry of another SudokuPad version unfetched, so the file does not grow with every release', async () => {
+    const file = join(dir, 'versions.har')
+    const old = 'https://sudokupad.app/framework.js?v=0.1.0'
+    const keeps = 'https://sudokupad.app/renderer-only.js'
+    writeFileSync(file, JSON.stringify(harWith(FABRIC_URL, old, keeps)))
+    const page = harWith(FABRIC_URL, 'https://sudokupad.app/')
+    page.log.entries[1].response.content = { mimeType: 'text/html', text: '<script src="/framework.js?v=0.2.0"></script>' }
+    const asked = []
+    await writeRecording(fresh(page), file, { fetchUrl: async (url) => { asked.push(url); return answer('x') } })
+    assert.deepEqual(asked, [keeps])
+    assert.equal(urlsIn(file).includes(old), false)
   })
 
   it('merges with the file, not over it, when the fresh load is a new recording of fewer URLs', async () => {
@@ -309,6 +336,17 @@ describe('addToRecording', () => {
     const file = start('add.har', FABRIC_URL)
     await addToRecording(file, [textEntry('https://sudokupad.app/new.css', 'n')])
     assert.deepEqual(read(file).map((e) => e.request.url), [FABRIC_URL, 'https://sudokupad.app/new.css'])
+  })
+
+  it('waits for a lock another recorder holds, and adds its entry once that is released', async () => {
+    const file = start('held.har', FABRIC_URL)
+    mkdirSync(`${file}.lock`)
+    const added = addToRecording(file, [textEntry('https://sudokupad.app/waited.css', 'w')])
+    await sleep(600)
+    assert.deepEqual(read(file).map((e) => e.request.url), [FABRIC_URL])
+    rmSync(`${file}.lock`, { recursive: true })
+    await added
+    assert.deepEqual(read(file).map((e) => e.request.url), [FABRIC_URL, 'https://sudokupad.app/waited.css'])
   })
 
   it('two writers finishing together lose neither one\'s entries', async () => {
@@ -623,7 +661,9 @@ describe('ensureRecording', () => {
 
 describe('routeSudokuPad', () => {
   const PUZZLE = puzzleUrl()
-  const RECORDED = ['https://sudokupad.app/framework.js?v=1', PUZZLE]
+  // The recorded page sits under a URL of its own, as when the renderer recorded it or one document is stored once for every path.
+  const RECORDED_PAGE = 'https://sudokupad.app/recorded-elsewhere'
+  const RECORDED = ['https://sudokupad.app/framework.js?v=1', PUZZLE, RECORDED_PAGE]
   let cache, saved
 
   // A page whose routes run the way Playwright runs them: the most recently registered match first,
@@ -663,7 +703,9 @@ describe('routeSudokuPad', () => {
     process.env.XDG_CACHE_HOME = cache
     process.env.LIVE_OFFLINE = '1'
     mkdirSync(join(cache, 'sudokupad-scripts', 'live'), { recursive: true })
-    writeFileSync(harPath(process.env, ''), JSON.stringify(harWith(FABRIC_URL)))
+    const har = harWith(FABRIC_URL)
+    har.log.entries.push({ request: { method: 'GET', url: RECORDED_PAGE }, response: { status: 200, content: { mimeType: 'text/html', text: '<html></html>' } } })
+    writeFileSync(harPath(process.env, ''), JSON.stringify(har))
   })
   after(() => {
     for (const [key, value] of [['XDG_CACHE_HOME', saved.XDG], ['LIVE_OFFLINE', saved.OFFLINE]]) {
@@ -786,7 +828,7 @@ describe('routeSudokuPad', () => {
   it('serves the recorded page for a navigation to any other sudokupad.app path', async () => {
     const t = stubTarget()
     await routeSudokuPad(t)
-    assert.deepEqual(await t.request('https://sudokupad.app/some-other-puzzle', 'document'), { fulfilled: PUZZLE })
+    assert.deepEqual(await t.request('https://sudokupad.app/some-other-puzzle', 'document'), { fulfilled: RECORDED_PAGE })
   })
 })
 

@@ -28,7 +28,6 @@
 // records the same app the same way.
 
 import { chromium } from 'playwright'
-import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -43,8 +42,9 @@ import { openSettingsDialog } from './settings.mjs'
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000
 export const LOCK_STALE_MS = 10 * 60 * 1000
 const LOCK_WAIT_MS = 15 * 60 * 1000
-// A miss waits less: a page is waiting for its answer, and serves it whether or not the entry is kept.
-const MISS_LOCK_WAIT_MS = 60 * 1000
+// A miss waits less: a page is waiting for its answer. Past this the answer is served and the entry is not kept: another process's
+// refresh can hold the lock for minutes.
+const MISS_LOCK_WAIT_MS = 10 * 1000
 // How long a run marker (below) names its runner: a full run takes minutes, so an older one is another run's.
 const RUN_MARKER_MAX_AGE_MS = 60 * 60 * 1000
 export const LOAD_MS = 60000
@@ -61,6 +61,8 @@ const answerSolveCounter = (route) => route.fulfill({ status: 200, contentType: 
 // the server's own answer is this empty list (#1062).
 const REPLAY_TEST_LIST = /^https:\/\/sudokupad\.app\/assets\/replaytest\.config\.json(\?|$)/
 const answerReplayTestList = (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"puzzleids":[]}' })
+// The requests `routeStubs` answers or aborts, which no refresh fetches.
+const STUBBED = [TRACKERS, SOLVE_COUNTER, REPLAY_TEST_LIST]
 // What the recorder and the replay both route, so a stub added to one is added to the other. A page that loads from the live site routes only these.
 /** @param {Routable} target */
 export const routeStubs = async (target) => {
@@ -142,13 +144,14 @@ export async function checkVersion (file, fetchHtml = fetchPuzzlePage) {
   return recordedVersion(file) === await liveVersion(fetchHtml) ? 'same' : 'changed'
 }
 
-// Puzzle data: the app's request for a puzzle is answered live every time, so the recording is never a puzzle cache.
-const PUZZLE_DATA = /^https?:\/\/[^/]+\/api\/puzzle\//
+// Puzzle data: the app's request for a puzzle is answered live every time, so the recording is never a puzzle cache. That is the
+// app's own `/api/puzzle/` and the two places it falls back to when that has none (`sudokupad.svencodes.com/ctclegacy/`, Firebase storage).
+const PUZZLE_DATA = /^https?:\/\/([^/]+\/api\/puzzle\/|sudokupad\.svencodes\.com\/ctclegacy\/|firebasestorage\.googleapis\.com\/)/
 const isPageEntry = (e) => e.request.method === 'GET' && /^text\/html/.test(e.response.content.mimeType ?? '') && Boolean(e.response.content.text) && !FONT_FILE.test(e.request.url)
 const requestKey = (e) => `${e.request.method} ${e.request.url} ${e.request.postData?.text ?? ''}`
 const keptBytes = (e) => e.response.content.encoding === 'base64'
 // The HTML document's own content: every puzzle path gets the same document, so one held under another URL is the same page.
-const pageKey = (e) => isPageEntry(e) ? `page ${createHash('sha1').update(e.response.content.text ?? '').digest('hex')}` : requestKey(e)
+const pageKey = (e) => isPageEntry(e) ? `page ${e.response.content.text}` : requestKey(e)
 
 // The recording `har` holds, with `fresh` entries added as the newest: one entry per request, the newer replacing the older and
 // moving to the end, so the last entry of a kind is the newest. Left out: a request the recorder aborted (status -1)
@@ -177,11 +180,12 @@ export function readHar (file) {
   }
 }
 
-// The body of the newest recorded entry from the app's host that `matches`: a string, or bytes for a body kept as base64.
 const APP_HOST = new URL(SUDOKUPAD_ORIGIN).hostname
+// The newest recorded entry from the app's host that `matches`.
 /** @param {Har} har @param {(e: HarEntry) => boolean} matches @returns {HarEntry | undefined} */
 const newestEntry = (har, matches) => har.log.entries
   .filter((e) => e.request.method === 'GET' && new URL(e.request.url).hostname === APP_HOST && e.response.content.text && matches(e)).pop()
+// An entry's body: a string, or bytes for a body kept as base64.
 /** @param {HarEntry | undefined} e */
 const bodyOf = (e) => e && (keptBytes(e) ? Buffer.from(e.response.content.text ?? '', 'base64') : e.response.content.text)
 
@@ -205,6 +209,8 @@ export async function fetchAnswer (url) {
 const BODY_AS_TEXT = /^(text\/|application\/([^;]*\+)?(json|javascript|x-javascript|xml)|image\/svg)/i
 // What the response's own length and encoding say is about the bytes on the wire, not the body stored here.
 const WIRE_HEADER = /^(content-encoding|content-length|transfer-encoding|connection)$/i
+/** @param {Answer['headers']} headers */
+const withoutWireHeaders = (headers) => headers.filter((h) => !WIRE_HEADER.test(h.name))
 // A HAR entry for a GET and the answer to it. A body that is not text is kept as bytes (base64), and so is a font, which
 // SudokuPad serves as text/html.
 /** @param {string} url @param {Answer} answer @returns {HarEntry} */
@@ -221,7 +227,7 @@ export function entryFor (url, { status, statusText = '', headers, body }) {
       statusText,
       httpVersion: 'HTTP/1.1',
       cookies: [],
-      headers: headers.filter((h) => !WIRE_HEADER.test(h.name)).map((h) => font && h.name.toLowerCase() === 'content-type' ? { name: h.name, value: type } : h),
+      headers: withoutWireHeaders(headers).map((h) => font && h.name.toLowerCase() === 'content-type' ? { name: h.name, value: type } : h),
       content: { size: -1, mimeType: type, text: body.toString(asText ? 'utf8' : 'base64'), ...(asText ? {} : { encoding: 'base64' }) },
       headersSize: -1,
       bodySize: -1,
@@ -247,24 +253,35 @@ const writeAtomic = (file, text) => {
   try { writeFileSync(tmp, text); renameSync(tmp, file) } catch (e) { rmSync(tmp, { force: true }); throw e }
 }
 
-// What a re-fetch of a recorded URL runs at once.
+// Re-fetches of recorded URLs in flight at once.
 const REFETCH_WIDTH = 6
 // Whether a request is one the stubs answer (`routeStubs`): re-fetching it would hit a tracker or SudokuPad's counts.
-const isStubbed = (url) => TRACKERS.test(url) || SOLVE_COUNTER.test(url) || REPLAY_TEST_LIST.test(url)
+const isStubbed = (url) => STUBBED.some((pattern) => pattern.test(url))
 
 // Merges the fresh recording at `tmp` into `file`, and writes the result, but only when it holds fabric.js: a recording
 // without it is refused and `file` is left as it was, so the next run records again. The merge is the refresh: every GET
 // URL `file` holds that the fresh load did not fetch is fetched again by `fetchUrl`, and an entry whose fetch fails is
-// dropped; entries nobody asked for in this load (a renderer's) survive and are current. The caller holds the lock.
+// dropped; entries nobody asked for in this load (a renderer's) survive and are current. Entries of another SudokuPad version
+// (`?v=`) are dropped unfetched. The caller holds the lock.
 /** @param {string} tmp @param {string} file @param {{ fetchUrl?: (url: string) => Promise<Answer> }} [options] */
 export async function writeRecording (tmp, file, { fetchUrl = fetchAnswer } = {}) {
   const fresh = cleanHar(JSON.parse(readFileSync(tmp, 'utf8')))
-  const old = (() => { try { return readHar(file) } catch { return null } })() // a recording that cannot be read is replaced
+  if (!hasFabric(fresh)) throw new Error('the recording lacks fabric.js, which Text Anywhere\'s live check needs; nothing was written')
   const freshUrls = new Set(fresh.log.entries.map((e) => e.request.url))
-  const held = old ? cleanHar(old).log.entries : []
+  // The version the fresh page names: an older `?v=` asset URL is another release's file, which the server still answers, so it would
+  // be fetched again for ever and the file would grow by a release's files every time. A recording that cannot be read is replaced.
+  const current = pageVersion(String(recordedPage(fresh) ?? ''))
+  const heldBack = (/** @type {string} */ url) => {
+    const version = VERSION.exec(url)?.[1]
+    return current !== null && version !== undefined && version !== current && new URL(url).hostname === APP_HOST
+  }
+  const held = (() => {
+    try { return cleanHar(readHar(file) ?? { log: { entries: [] } }).log.entries.filter((e) => !heldBack(e.request.url)) } catch { return [] }
+  })()
   const toFetch = [...new Set(held.filter((e) => e.request.method === 'GET' && !freshUrls.has(e.request.url) && !isStubbed(e.request.url)).map((e) => e.request.url))]
   /** @type {Map<string, HarEntry>} */
   const fetched = new Map()
+  const failed = new Set()
   const queue = [...toFetch]
   await Promise.all(Array.from({ length: Math.min(REFETCH_WIDTH, queue.length) }, async () => {
     for (let url = queue.shift(); url !== undefined; url = queue.shift()) {
@@ -272,12 +289,11 @@ export async function writeRecording (tmp, file, { fetchUrl = fetchAnswer } = {}
         const answer = await fetchUrl(url)
         if (answer.status >= 400) throw new Error(`answered ${answer.status}`)
         fetched.set(url, entryFor(url, answer))
-      } catch { /* a URL that now fails is dropped */ }
+      } catch { failed.add(url) } // a URL that now fails is dropped
     }
   }))
-  const kept = held.filter((e) => e.request.method !== 'GET' || freshUrls.has(e.request.url) || isStubbed(e.request.url) || fetched.has(e.request.url))
-  const har = cleanHar({ ...fresh, log: { ...fresh.log, entries: kept } }, [...toFetch.flatMap((u) => fetched.get(u) ?? []), ...fresh.log.entries])
-  if (!hasFabric(fresh)) throw new Error('the recording lacks fabric.js, which Text Anywhere\'s live check needs; nothing was written')
+  const kept = held.filter((e) => e.request.method !== 'GET' || !failed.has(e.request.url))
+  const har = cleanHar({ ...fresh, log: { ...fresh.log, entries: kept } }, [...fetched.values(), ...fresh.log.entries])
   mkdirSync(dirname(file), { recursive: true })
   writeAtomic(file, JSON.stringify(har))
 }
@@ -436,7 +452,7 @@ export async function ensureRecording ({ env, home, ppid, record, checkVersion, 
 export const misses = new Set()
 process.on('exit', () => {
   if (misses.size === 0) return
-  console.error(`live cache: ${misses.size} request(s) not in the recording and not fetched; LIVE_REFRESH=1 records again:\n  ${[...misses].join('\n  ')}`)
+  console.error(`live cache: ${misses.size} request(s) not in the recording and not fetched (no network, or LIVE_OFFLINE=1):\n  ${[...misses].join('\n  ')}`)
   process.exitCode = 1
 })
 
@@ -472,7 +488,7 @@ const answerMiss = (file) => async (/** @type {import('playwright').Route} */ ro
     misses.add(url)
     return route.abort()
   }
-  return route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers.filter((h) => !WIRE_HEADER.test(h.name)).map((h) => [h.name, h.value])), body: answer.body })
+  return route.fulfill({ status: answer.status, headers: Object.fromEntries(withoutWireHeaders(answer.headers).map((h) => [h.name, h.value])), body: answer.body })
 }
 
 let ready

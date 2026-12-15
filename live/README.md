@@ -225,11 +225,16 @@ owns it; its header comment is the full rule.
   One HTML document serves every puzzle path, so a page held under another URL is not stored twice.
 - **A refresh merges and never replaces**: it loads the puzzle page as before, then fetches again every other GET URL the file holds
   and drops one that now fails (a thrown error or a status of 400 or more), so entries only the renderer asked for survive and are
-  current. The tracker, solve-counter and replay-test URLs the stubs answer are never fetched again.
+  current. The tracker, solve-counter and replay-test URLs the stubs answer are never fetched again, and an entry of an older
+  SudokuPad version (`?v=`, which the server still answers) is dropped unfetched, so the file does not grow with every release. A
+  refresh runs where a record did before: a new version, a recording without fabric.js or `LIVE_REFRESH=1`; a day-old recording of the
+  same version is still only restamped.
 - **A replayed request the recording lacks is fetched from the network and merged into the file**, under the same lock, for every
   consumer; the file's time is left alone, so the 24 hour version check stays due. With `LIVE_OFFLINE=1`, or when the fetch fails, the
-  request is aborted and the process exits 1 naming each such URL. A miss that answers 400 or more is served, not kept.
-- **Puzzle data is never recorded**: a request under `/api/puzzle/` is fetched live every time and kept out of the file, on a
+  request is aborted and the process exits 1 naming each such URL. A miss that answers 400 or more is served, not kept, and so is one
+  that finds the lock held for over 10 seconds (another process's refresh holds it for minutes).
+- **Puzzle data is never recorded**: a request under `/api/puzzle/`, or to the two places the app falls back to for a puzzle
+  (`sudokupad.svencodes.com/ctclegacy/`, Firebase storage), is fetched live every time and kept out of the file, on a
   record, a refresh and a miss.
 
 ## Puzzles other than the recorded one
