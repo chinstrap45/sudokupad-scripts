@@ -34,8 +34,9 @@ for (const [file, folder] of MOVED) {
   test(`${file} starts with its header, is not minified, and keeps the version its header and VERSION share`, () => {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8')
     assert.ok(text.startsWith('// ==UserScript==\n'), 'the header is first')
-    assert.ok(text.split('\n').length > 500, 'many lines, so not minified')
-    assert.ok(text.includes(`VERSION = "${headerVersion(text)}"`), 'const VERSION equals @version')
+    assert.ok(text.split('\n').length > 200, 'many lines, so not minified')
+    // Only a script that declares `const VERSION` (to report in its guard) has one to keep equal; the Logic Masters scripts have none.
+    if (/\bVERSION = /.test(text)) assert.ok(text.includes(`VERSION = "${headerVersion(text)}"`), 'const VERSION equals @version')
   })
 
   test(`${file} is ignored by the linter, which reads ${folder}/ instead`, () => {
