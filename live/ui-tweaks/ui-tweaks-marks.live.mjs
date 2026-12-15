@@ -359,6 +359,86 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
   })
 })
 
+// An entry in one cell re-copies that cell's text and no other (#1695): the halo's other copies stay the same nodes, so a board of thousands of texts costs one text a change.
+describe('Halo upkeep after an entry', { concurrency: false }, () => {
+  const act = (p, row, col, type, arg) => p.evaluate(([r, c, t, a]) => {
+    const app = Framework.app
+    app.deselect()
+    app.select(app.grid.getCell(r, c))
+    app.act({ type: t, arg: a })
+    app.deselect()
+  }, [row, col, type, arg])
+  // The copies of a group by their text, each marked once so a later read tells a kept node from a new one.
+  const mark = (p) => p.evaluate(() => {
+    const out = []
+    for (const group of ['cell-values', 'cell-candidates']) {
+      for (const copy of document.querySelectorAll(`#ui-tweaks-halo-layer .ui-tweaks-halo > .${group} text`)) { copy.setAttribute('data-kept', 'yes'); out.push(`${group}:${copy.textContent}`) }
+    }
+    return out.sort()
+  })
+  const fresh = (p, group) => p.evaluate((id) => [...document.querySelectorAll(`#ui-tweaks-halo-layer .ui-tweaks-halo > .${id} text`)].map((copy) => `${copy.textContent}:${copy.getAttribute('data-kept') ?? 'new'}`), group)
+
+  const order = (p) => p.evaluate(() => {
+    const shown = new Set([...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => t.textContent))
+    return [[...document.querySelectorAll('#cell-values text')].map((t) => t.textContent).filter((t) => shown.has(t)), [...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => t.textContent)]
+  })
+
+  it('an entry in one cell adds its own copy and leaves the others in its group the same nodes', async () => {
+    const { context, p, errors } = await openBoard()
+    await choose(p, '8 px')
+    await act(p, 3, 1, 'value', '6')
+    await act(p, 1, 1, 'value', '5')
+    await act(p, 0, 3, 'candidates', '7')
+    assert.deepEqual(await mark(p), ['cell-candidates:7', 'cell-values:5', 'cell-values:6'])
+    await act(p, 0, 2, 'value', '4')
+    assert.deepEqual((await fresh(p, 'cell-values')).sort(), ['4:new', '5:yes', '6:yes'])
+    assert.deepEqual(await fresh(p, 'cell-candidates'), ['7:yes'])
+    // The copies stay in the texts' order, whichever cell was entered last.
+    const [board, copies] = await order(p)
+    assert.deepEqual(copies, board)
+    // Clearing the entry takes its copy away and leaves the rest.
+    await act(p, 0, 2, 'clear', 'normal')
+    assert.deepEqual((await fresh(p, 'cell-values')).sort(), ['5:yes', '6:yes'])
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  it('a text that stays in the page but is hidden loses its copy, and gets one when shown again', async () => {
+    const { context, p, errors } = await openBoard()
+    await choose(p, '8 px')
+    await act(p, 1, 1, 'value', '5')
+    await act(p, 3, 1, 'value', '6')
+    await mark(p)
+    await p.evaluate(() => { document.querySelector('#cell-values text').setAttribute('style', 'display: none') })
+    assert.equal((await fresh(p, 'cell-values')).length, 1)
+    await p.evaluate(() => { document.querySelector('#cell-values text').removeAttribute('style') })
+    assert.equal((await fresh(p, 'cell-values')).length, 2)
+    const [board, copies] = await order(p)
+    assert.deepEqual(copies, board)
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+
+  it('a style sheet added in the same moment as an entry still restyles the copies', async () => {
+    const { context, p, errors } = await openBoard()
+    await choose(p, '8 px')
+    await act(p, 1, 1, 'value', '5')
+    await p.evaluate(() => {
+      const a = Framework.app
+      a.select(a.grid.getCell(3, 1))
+      a.act({ type: 'value', arg: '6' })
+      const style = document.createElement('style')
+      style.textContent = '#cell-values text { font-size: 40px !important; }'
+      document.head.append(style)
+    })
+    await p.waitForTimeout(200)
+    const sizes = await p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => window.getComputedStyle(t).fontSize))
+    assert.deepEqual(sizes, ['40px', '40px'])
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+})
+
 const DIGIT = `${DIALOG} select[data-option="digitSize"]`
 const CENTER = `${DIALOG} select[data-option="centerMarkSize"]`
 const CORNER = `${DIALOG} select[data-option="cornerMarkSize"]`
