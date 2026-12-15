@@ -1449,6 +1449,8 @@ ${group} { opacity: ${strength / 100}; }`;
   function drawHaloCopies(plan) {
     const board = document.querySelector("#svgrenderer");
     if (!board) return;
+    const givens = board.querySelector("#cell-givens");
+    if (!givens) throw new Error("#cell-givens is missing from the board");
     const marks = board.querySelector("#cell-pencilmarks");
     if (!marks) throw new Error("#cell-pencilmarks is missing from the board");
     let layer = document.getElementById(HALO_LAYER_ID);

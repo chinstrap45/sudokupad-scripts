@@ -22,8 +22,8 @@ export const PLANTS = [
     file: 'ui-tweaks.user.js',
     kind: 'crash',
     bug: 'UI Tweaks\' Tab handler calls a misspelled method, a page error on every Tab',
-    find: 'function ignoreKey (event) {\n    event.preventDefault()',
-    replace: 'function ignoreKey (event) {\n    event.preventDefalt()',
+    find: 'function ignoreKey(event) {\n    event.preventDefault()',
+    replace: 'function ignoreKey(event) {\n    event.preventDefalt()',
     expect: /preventDefalt/
   },
   {
