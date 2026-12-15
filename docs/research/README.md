@@ -285,6 +285,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 - `docs/research/tooling/tampermonkey-nightly-failures-1322.md` — Two nightly Tampermonkey test failures (2026-11-29, 11-30):
   the install click that raced the closing tab (fixed), and an `adjustable-grid-labels` puzzle-page timeout that does not repeat
   (evidence only).
+- `docs/research/tooling/unused-shared-code.md` — How much copied shared code each script never calls (2026-12-15): 192 of
+  14,193 copied lines, about 1%. Counted for #1681 and #1056.
 - `docs/research/tooling/tampermonkey-shared-code.md` — Can the userscripts share code? (2026-11-05). What Tampermonkey offers for
   shared code. Led to the `lib/` copies; see `docs/research/tooling/shared-code-inventory.md`.
 - `docs/research/tooling/press-claim-1249.md` — A press that only closes a layer (2026-11-28). Why Pen Tool Extras' erase and mark fallback stand down on a shared `<html>` marker, and why the closers did not move to `window` capture.
