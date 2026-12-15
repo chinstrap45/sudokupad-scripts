@@ -59,7 +59,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **unreadable value** — a saved value its script's reader refuses (`lib/store.js`), as a later version's shape would be after a
   downgrade. It is kept under a copy of its key before any save can write over it.
 - **welcome bar** — the bar at the bottom of the page by which UI Tweaks and Auto Rules Resizer say they are on after install, with
-  an Open options button, until it is answered (`lib/welcome-bar.js`). Not the **notice bar**, which reports a fault.
+  an Open options button, until it is answered (`lib/welcome-bar.js`). Both scripts waiting share one bar, and the first press on
+  the board hides it until the next load (Chris, 2026-12-15, #1716). Not the **notice bar**, which reports a fault.
 
 ## SudokuPad
 
