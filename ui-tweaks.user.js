@@ -2408,9 +2408,9 @@
   const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
   const DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: flex; align-items: center; gap: 12px; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}range { flex: 1; min-width: 0; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}choice output { min-width: 3.5em; text-align: right; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}range { min-width: 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}choice output { text-align: right; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}heading { margin: 14px 0 4px; font-weight: bold; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
@@ -2438,7 +2438,7 @@
    */
   const sliderRow = (name, label, hint, shown = percentText) => {
     const { min, max, step } = SIZE_RANGES[name]
-    return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice">${label}${SLOW_OPTIONS.includes(name) ? ' *' : ''}<input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`
+    return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}${SLOW_OPTIONS.includes(name) ? ' *' : ''}</span><input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`
   }
   const BOARD_TEXT_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div><div class="${CLASS_PREFIX}sample-holder"></div>` +
     sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.", haloSizeText) +
