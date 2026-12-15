@@ -1,6 +1,6 @@
 # Shared code is copied into marked blocks, not loaded with `@require`
 
-Status: accepted, 2026-11-07 (Chris, 2026-11-07; spec #334, sync check #500)
+Status: the copying half is superseded by `docs/adr/0013-scripts-are-built-from-es-modules.md` (2026-12-15); its case against `@require` stands. Accepted 2026-11-07 (Chris, 2026-11-07; spec #334, sync check #500)
 
 Code two scripts need lives once, in `lib/<name>.js`. `node sync-lib.js` copies it into each script between
 `// <lib:name>` and `// </lib:name>` markers, and `test/sync-lib.test.js` fails until the copies match. An installed script is
