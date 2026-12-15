@@ -40,12 +40,13 @@
   ]
   // The size rows are sliders (#1730): each range holds every step an earlier pulldown offered, so a saved value still reads as it is.
   const stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step)
+  const MARK_RANGE = { min: 100, max: 150, step: 5 }
   const SIZE_RANGES = {
     markHalo: { min: 0, max: 10, step: 1 },
     haloStrength: { min: 20, max: 100, step: 5 },
     digitSize: { min: 100, max: 130, step: 1 },
-    centerMarkSize: { min: 100, max: 150, step: 5 },
-    cornerMarkSize: { min: 100, max: 150, step: 5 }
+    centerMarkSize: MARK_RANGE,
+    cornerMarkSize: MARK_RANGE
   }
   const SIZE_NAMES = Object.keys(SIZE_RANGES)
 
@@ -55,8 +56,8 @@
   const MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo)
   const MARK_HALO_KEY = 'UiTweaks_markHalo'
   const MARK_HALO_DEFAULT = 0
-  const percentText = (value) => `${value}%`
-  const haloSizeText = (value) => (value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`)
+  // The readout beside a size slider: Halo size in px or Off, the rest in percent.
+  const sizeText = (name, value) => (name !== MARK_HALO ? `${value}%` : value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`)
   const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
   // How solid the halo is, in percent: the alpha of its color.
@@ -75,7 +76,7 @@
   const savedDigitSize = (data) => (DIGIT_SIZES.includes(data) ? data : undefined)
   const CENTER_MARK_SIZE = 'centerMarkSize'
   const CORNER_MARK_SIZE = 'cornerMarkSize'
-  const MARK_SIZES = stepsOf(SIZE_RANGES.centerMarkSize)
+  const MARK_SIZES = stepsOf(MARK_RANGE)
   const MARK_SIZE_DEFAULT = 100
   const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
   const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
@@ -2391,7 +2392,9 @@
   function previewSizes (draft) {
     const shown = { ...options }
     for (const name of SIZE_NAMES) shown[name] = draft[name]
-    watchHaloCopies(Boolean(shown[MARK_HALO]) && !digitHalo.off)
+    // The copies come and go with Off; a size or strength is a style rule alone, so a drag does not redraw them.
+    const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off
+    if (copiesWanted !== (document.getElementById(HALO_LAYER_ID) !== null)) watchHaloCopies(copiesWanted)
     writeBoardStyle(shown)
   }
 
@@ -2434,14 +2437,13 @@
    * @param {string} name
    * @param {string} label
    * @param {string} hint
-   * @param {(value: number) => string} [shown]
    */
-  const sliderRow = (name, label, hint, shown = percentText) => {
+  const sliderRow = (name, label, hint) => {
     const { min, max, step } = SIZE_RANGES[name]
     return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}${SLOW_OPTIONS.includes(name) ? ' *' : ''}</span><input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`
   }
   const BOARD_TEXT_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div><div class="${CLASS_PREFIX}sample-holder"></div>` +
-    sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.", haloSizeText) +
+    sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") +
     sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, 'How solid the halo is. Lower is fainter.') +
     sliderRow(DIGIT_SIZE, 'Digit size', 'Bigger givens and entered digits. A custom puzzle font keeps its own size.') +
     sliderRow(CENTER_MARK_SIZE, 'Center mark size', 'Bigger center marks. A mark stops growing where it would run past its cell.') +
@@ -2498,7 +2500,7 @@
     const showDraft = (name) => {
       if (SIZE_NAMES.includes(name)) {
         field(name).value = String(draft[name])
-        body.querySelector(`output[data-readout="${name}"]`).textContent = (name === MARK_HALO ? haloSizeText : percentText)(draft[name])
+        body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name])
       } else field(name).checked = draft[name]
       drawSample()
     }
@@ -2523,7 +2525,7 @@
     OPTION_ROWS.forEach((row) => {
       showDraft(row.name)
       const sized = SIZE_NAMES.includes(row.name)
-      // A slider shows its step on the board and the sample at every move of the drag.
+      // `input` fires at every step of a drag, `change` only when it is let go.
       field(row.name).addEventListener(sized ? 'input' : 'change', settingsEntry.bind((event) => {
         draft[row.name] = sized ? Number(event.target.value) : event.target.checked
         showDraft(row.name)

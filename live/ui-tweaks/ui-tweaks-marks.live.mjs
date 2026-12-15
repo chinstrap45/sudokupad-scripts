@@ -15,6 +15,8 @@ const HALO = `${DIALOG} input[data-option="markHalo"]`
 const STRENGTH = `${DIALOG} input[data-option="haloStrength"]`
 // A slider row is set the way a drag ends on a step: its `input` event fires, so the board and the sample show it at once. `label` is the readout's text: 'Off', '8 px' or '85%'.
 const slideTo = (p, selector, label) => p.locator(selector).fill(String(parseInt(label) || 0))
+// A drag in progress: the `input` event of each step with no `change`, which fires only when the drag is let go.
+const dragTo = (p, selector, label) => p.locator(selector).evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })) }, String(parseInt(label) || 0))
 const HALO_GROUP = '#ui-tweaks-halo-layer > .ui-tweaks-halo'
 // How a halo group draws its copies, as the page computes it: the group's alpha and filter, the stroke of its first text, and the distinct stroke widths and fills of every
 // text and tspan in it (a center mark is one text with a tspan per digit, and each tspan paints the digit).
@@ -759,7 +761,7 @@ describe('Digit size', { concurrency: false }, () => {
     const saved = (await digitFonts()).filter((f) => f !== null)
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     for (const [value, px] of [[103, 49.44], [117, 56.16]]) {
-      await slideTo(p, DIGIT, `${value}%`)
+      await dragTo(p, DIGIT, `${value}%`)
       assert.equal(await p.locator(`${DIALOG} output[data-readout="digitSize"]`).textContent(), `${value}%`)
       for (const font of await digitFonts()) assert.ok(Math.abs(font - px) < 0.05, `${value}%: ${font}`)
     }

@@ -580,7 +580,8 @@ test('the * list names options of the Board text section, and matches the timing
   const rows = [...note.matchAll(/^\| (Halo size|Digit size|Center mark size|Corner mark size) (\d+)(?: px at \d+%|%) \| (-?\d+) \|$/gm)]
   // The table keeps the choices timed when they were pulldown steps; each is still a step of its slider, and the steps between them are not timed.
   const ranges = { markHalo: MARK_HALO_SIZES, digitSize: DIGIT_SIZES, centerMarkSize: MARK_SIZES, cornerMarkSize: MARK_SIZES }
-  assert.equal(rows.length, 20)
+  // Five halo sizes at two strengths, four digit sizes and three each of the two mark sizes.
+  assert.equal(rows.length, 5 * 2 + 4 + 3 * 2)
   for (const [, label, size] of rows) assert.ok(ranges[names[label]].includes(Number(size)), `${label} ${size} is a step of its slider`)
   // An option is starred when any of its choices adds more than 100 ms.
   const over = new Set(rows.filter(([, , , ms]) => Number(ms) > 100).map(([, label]) => names[label]))
