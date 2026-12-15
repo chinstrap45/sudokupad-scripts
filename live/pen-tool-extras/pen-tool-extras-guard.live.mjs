@@ -23,7 +23,7 @@ const WARNING = /^pen-tool-extras: /
 const missing = (steps, internal) => new RegExp(`^pen-tool-extras: ${steps} skipped because SudokuPad has no ${internal.replaceAll('.', '\\.')}$`)
 const changed = (step) => new RegExp(`^pen-tool-extras: ${step} skipped because SudokuPad changed: `)
 
-// The script with `line` put in after `anchor`, which it must hold exactly once, so a moved anchor fails here and not as a quiet pass.
+// The script (as built, so semicolons and esbuild's spacing) with `line` put in after `anchor`, which it must hold exactly once, so a moved anchor fails here and not as a quiet pass.
 function planted (anchor, line) {
   assert.equal(script.split(anchor).length, 2, `the script holds ${JSON.stringify(anchor)} once`)
   return script.replace(anchor, anchor + line)
@@ -88,7 +88,7 @@ const CASES = [
     off: 'marks',
     warns: changed('marks'),
     edgeAgain: null,
-    source: planted('      const plan = marks.plan(penValuesOf(marks.cell), inForce.marks)\n', "        throw new Error('planted in the click wrapper')\n")
+    source: planted('      const plan = marks.plan(penValuesOf(marks.cell), inForce.marks);\n', "        throw new Error('planted in the click wrapper');\n")
   },
   // SudokuPad's click queues its actions and never calls `actSend`: marks go off and the click lands as SudokuPad's own, the next one with `actSend` as before.
   {
@@ -113,7 +113,7 @@ const CASES = [
     off: 'marks',
     warns: changed('marks'),
     edgeAgain: null,
-    source: planted('  function keepMarksAbove (part, isMark) {\n', "    if (isMark) throw new Error('planted in the render wrapper')\n")
+    source: planted('  function keepMarksAbove(part, isMark) {\n', "    if (isMark) throw new Error('planted in the render wrapper');\n")
   },
   // The color tool never holds a palette, so the install save gives up after 10 s, naming what it waited for, and skips only the color save.
   {
