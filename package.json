@@ -38,7 +38,8 @@
     ],
     "ignore": [
       "docs/research/**",
-      "dark-page.user.js"
+      "dark-page.user.js",
+      "pen-tool-extras.user.js"
     ]
   }
 }

@@ -5,10 +5,12 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync, execFileSync } = require('node:child_process')
+const { unmovedScriptFiles } = require('../script-registry.js')
 
 // Blind to real SudokuPad: most members of its globals are `any` in types/sudokupad.d.ts, so a wrong argument to one passes here, and only the live tests run them.
 const ROOT = path.join(__dirname, '..')
-const SCRIPT = 'pen-tool-extras.user.js'
+// A script still written with copied lib blocks: the plants below go in one (a script built from src/ has neither the blocks nor the guard line).
+const SCRIPT = unmovedScriptFiles().find((file) => fs.readFileSync(path.join(ROOT, file), 'utf8').includes('// <lib:wrap-index>'))
 // Inside the script's own function, where the linter knows the lib names.
 const EXPORTS_GUARD = "  if (typeof module !== 'undefined' && module.exports) {"
 const WRONG_LIB_ARGUMENT = "wrapIndex('one', 1, 3)\n"
