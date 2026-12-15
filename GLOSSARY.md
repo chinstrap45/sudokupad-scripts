@@ -59,7 +59,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **unreadable value** — a saved value its script's reader refuses (`lib/store.js`), as a later version's shape would be after a
   downgrade. It is kept under a copy of its key before any save can write over it.
 - **welcome bar** — the bar at the bottom of the page by which UI Tweaks and Auto Rules Resizer say they are on after install, with
-  an Open options button, until it is answered (`lib/welcome-bar.js`). Not the **notice bar**, which reports a fault.
+  an Open options button, until it is answered (`lib/welcome-bar.js`). Both scripts waiting share one bar, and the first press on
+  the board hides it until the next load (Chris, 2026-12-15, #1716). Not the **notice bar**, which reports a fault.
 
 ## SudokuPad
 
@@ -232,22 +233,21 @@ Behavior: `docs/text-anywhere.md`.
 
 Behavior: the README's script notes.
 
-- **Center mark size**, **Corner mark size** — UI Tweaks' two rows under Board text after **Digit size**: 100 to 130% in steps of ten of SudokuPad's size for that kind of mark, saved as
+- **Center mark size**, **Corner mark size** — UI Tweaks' two rows under Board text after **Digit size**: a slider from 100 to 150% in steps of five of SudokuPad's size for that kind of mark, saved as
   `UiTweaks_centerMarkSize` and `UiTweaks_cornerMarkSize`. A center mark is capped at the width of its cell.
 - **digit halo** — UI Tweaks' outline in SudokuPad's outline color behind every board text SudokuPad's Outlines on digits strokes (givens, entered
   digits, center and corner marks, cage totals, and the text of overlays and underlays), drawn as a round stroke on copies of that text, in one layer under all that text, at the size the **Halo size** row sets
   and the alpha **Halo strength** sets. Not a Text Anywhere note's **halo**.
-- **Digit pad size** — see **UI Tweaks**.
-- **Digit size** — UI Tweaks' row under Board text after **Halo strength**: 100 to 120% in steps of five of SudokuPad's size for givens and entered digits, saved as
+- **Digit size** — UI Tweaks' row under Board text after **Halo strength**: a slider from 100 to 130% in steps of one of SudokuPad's size for givens and entered digits, saved as
   `UiTweaks_digitSize`.
-- **Halo size** — UI Tweaks' first row under its Board text heading: Off, 2, 4, 6, 8 or 10 px of **digit halo**, saved as `UiTweaks_markHalo`.
-- **Halo strength** — UI Tweaks' row after **Halo size**: 50, 70, 85 or 100% (70% at first) of the **digit halo**'s opacity, saved as `UiTweaks_haloStrength`.
+- **Halo size** — UI Tweaks' first row under its Board text heading: a slider from Off (0) to 10 px, in steps of 1 px, of **digit halo**, saved as `UiTweaks_markHalo`.
+- **Halo strength** — UI Tweaks' row after **Halo size**: a slider from 20 to 100% in steps of 5% (70% at first) of the **digit halo**'s opacity, saved as `UiTweaks_haloStrength`.
 - **Large Puzzle UI** — SudokuPad's experimental setting "Test Large Puzzle UI" (`Framework.features.largepuzzle`): the wheel zooms a puzzle scaled down to fit and a
   right-drag pans it (`docs/research/large-puzzle-ui-right-drag.md`).
 - **options** — see **UI Tweaks**.
-- **UI Tweaks** — the script `ui-tweaks.user.js`. Twelve **options** in one dialog: Tab never switches to letters, Only the
+- **UI Tweaks** — the script `ui-tweaks.user.js`. Eleven **options** in one dialog: Tab never switches to letters, Only the
   letter button switches to letters, Hide the Select button, Wrap buttons, Right-drag pans only when zoomed in (about **Large
-  Puzzle UI**), Mouse wheel changes mode, the **Digit pad size** and, under Board text, the **Halo size**, **Halo strength**, **Digit size**, Center mark size and Corner mark size.
+  Puzzle UI**), Mouse wheel changes mode and, under Board text, the **Halo size**, **Halo strength**, **Digit size**, Center mark size and Corner mark size.
 
 ## Adjustable Grid Labels
 
@@ -297,7 +297,7 @@ Behavior: `docs/adjustable-grid-labels.md`.
   nothing selected (the pen), of the last cell pressed: every cell touching the edge or corner the pen snapped it to. Never the
   pointer. The dialog's checkbox is **Highlight selected rows and columns**, on by default; it was **Highlight on hover** and
   keeps that key, `AdjustableGridLabels_highlight`.
-- **sides** — the one saved choice of which sides show: 2 (the top and the left) or 4 (all four, the default). The **menu**'s two
+- **sides** — the one saved choice of which sides show: 2 (the top and the left, the default since the **quiet look**) or 4 (all four). The **menu**'s two
   **sides rows**, "2 sides" and "4 sides", are its two values, the chosen one being the choice.
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting (`#labels-rowcol`), on the top and the left only,
   which Adjustable Grid Labels hides while its **labels** show.

@@ -313,7 +313,7 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
   again with their last step given 40 ms, and the shortest that still fails names the step (one page more for each step it looks back).
   `--config busy-start` (#726) gives some lists a start of up to 30 steps (digits, marks, colors, pen lines, notes, saved settings), printed `(start) ...` ahead of the actions and dropped by a
   shrink that does not need it. Its steps are actions of the list (the kinds whose `KINDS` entry in `actions.mjs` declares `start`): what they put in SudokuPad's state (digits, marks, colors, pen lines) rides the
-  undo stack, and the rest (notes, settings, Dark Page) is what `undo-to-start` leaves out, so the rules hold unchanged and `undo-to-start` still compares with the board as SudokuPad opened it, not with the start. `--config` names one of `live/fuzz/configs.mjs`; a path replays
+  undo stack, and the rest (settings, Dark Page, and notes, which `undo-to-start` does not read) is what it leaves out, so the rules hold unchanged and `undo-to-start` still compares with the board as SudokuPad opened it, not with the start. `--config` names one of `live/fuzz/configs.mjs`; a path replays
   only under the configuration it was found with, and the replay command names it.
 - **The rules** (`rules.mjs`, #594) say what "working" means for each script, as pure functions over a snapshot of the page (`page-state.mjs` reads it) checked after
   every action, and once more after the last. They are: after undoing back to the start (an empty undo stack, which a new action `undo back to the start`
@@ -337,7 +337,7 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
     stack depth and the letter pad, which a reload does not promise to keep, and the rules pane. The fuzz's reload saves SudokuPad's settings first (#1557): SudokuPad saves them late, and a page
     that loads with the pen tool off replays every stroke in color 1 (`docs/research/pen-reload-color.md`).
   - `undo-to-start` also checks that no pen stroke is drawn and no cell is colored, but for a given colored in On mode, which is Auto Color Cells'
-    coloring of an unplayed puzzle (#1496). Text Anywhere's notes ride no undo step, so they stay.
+    coloring of an unplayed puzzle (#1496). Text Anywhere's notes are not read: a note's undo mark is an invisible stroke that goes with the rest (ADR 0010).
 - **A failure** is shrunk (for 10 minutes at most) and printed with the seed, the shortest list that still fails as numbered steps, the one command that
   replays it (`npm run test:fuzz -- --seed <n> --path <path>`, which runs that one list and does not shrink) and the newest records of the shared error log
   (kept in the page's `localStorage` by the scripts' guard), or a line saying the log could not be read. The exit is 1.
@@ -430,6 +430,10 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
   since no message belongs to a mutant. A mutant no seed caught whose changed code (judged as above) ran in none of its hunts is *unreachable*: the hunts did not reach it, which is a shortfall of a short budget as much as of the actions, so read it as a lower bound on the misses; one whose code ran is *missed*. Each catch is replayed from its own path, and the run says how many did not repeat.
 - **The table** per script (`mutants-stats.mjs`): per family and in total, the mutants, how many were caught, missed, unreachable or load errors, the seeds that caught the fuzzed ones, and the median time to catch (a miss counts as slower than any catch).
   Worst case it is (scripts x mutants x seeds x budget): the default 7 x 30 x 2 x 30 s is 3.5 hours of hunting; `--file` runs one script.
+
+**The fuzz grows by its score** (Chris, 2026-12-15, #1740): a pull request that adds or changes an action or a rule names, in its description, the mutants
+or plants it newly catches, each replayed with `--plant <id>` missed before the change and caught after it. A change that catches none is a fix to the
+harness or to a wrong rule, and says so. The measure behind the ruling is `docs/research/tooling/test-cost-1740.md`.
 
 ## The pull-request fuzz
 

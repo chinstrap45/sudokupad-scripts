@@ -1,5 +1,7 @@
 # Digit pad size: how SudokuPad lays out the controls (2026-11-18)
 
+**2026-12-15 (#1730): UI Tweaks' Digit pad size option was removed** (Chris: "it is broken anyway"). The note below is the research behind it and is left as it was; a saved `UiTweaks_digitPad` stays in storage and nothing reads it.
+
 Read from SudokuPad's `Framework.app.resize` on sudokupad.app (#1045), and measured with every script installed.
 
 - `#controls` is placed in a box beside the board: `(window width - board size)` wide and `board size` tall, less a margin. On each `resize`, `app.resize` clears
