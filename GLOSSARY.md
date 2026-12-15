@@ -233,14 +233,14 @@ Behavior: the README's script notes.
 
 - **Center mark size**, **Corner mark size** — UI Tweaks' two rows under Board text after **Digit size**: 100 to 130% in steps of ten of SudokuPad's size for that kind of mark, saved as
   `UiTweaks_centerMarkSize` and `UiTweaks_cornerMarkSize`. A center mark is capped at the width of its cell.
-- **digit halo** — UI Tweaks' soft outline in SudokuPad's outline color behind every board text SudokuPad's Outlines on digits strokes (givens, entered
-  digits, center and corner marks, cage totals, and the text of overlays and underlays), drawn by one SVG filter as one layer under all that text, at the size the **Halo size** row sets
+- **digit halo** — UI Tweaks' outline in SudokuPad's outline color behind every board text SudokuPad's Outlines on digits strokes (givens, entered
+  digits, center and corner marks, cage totals, and the text of overlays and underlays), drawn as a round stroke on copies of that text, in one layer under all that text, at the size the **Halo size** row sets
   and the alpha **Halo strength** sets. Not a Text Anywhere note's **halo**.
 - **Digit pad size** — see **UI Tweaks**.
 - **Digit size** — UI Tweaks' row under Board text after **Halo strength**: 100 to 120% in steps of five of SudokuPad's size for givens and entered digits, saved as
   `UiTweaks_digitSize`.
 - **Halo size** — UI Tweaks' first row under its Board text heading: Off, 2, 4, 6, 8 or 10 px of **digit halo**, saved as `UiTweaks_markHalo`.
-- **Halo strength** — UI Tweaks' row after **Halo size**: 50, 70, 85 or 100% (70% at first) of the **digit halo**'s alpha, saved as `UiTweaks_haloStrength`.
+- **Halo strength** — UI Tweaks' row after **Halo size**: 50, 70, 85 or 100% (70% at first) of the **digit halo**'s opacity, saved as `UiTweaks_haloStrength`.
 - **Large Puzzle UI** — SudokuPad's experimental setting "Test Large Puzzle UI" (`Framework.features.largepuzzle`): the wheel zooms a puzzle scaled down to fit and a
   right-drag pans it (`docs/research/large-puzzle-ui-right-drag.md`).
 - **options** — see **UI Tweaks**.
