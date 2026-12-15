@@ -14,7 +14,7 @@ import { cellChips } from './groups.js'
 import { paletteKeyColor } from './palette-layout.js'
 import { activeGroups, cellProfile, setActive } from './profiles.js'
 import { modeWord, pressedMode } from './saved-settings.js'
-import { coloring, editor, guard, loadGroups, loadState, mode, modeButton, restoredAt, saveState } from './session.js'
+import { coloring, editor, guard, loadGroups, loadState, mode, modeButton, onModeShown, restoredAt, saveState } from './session.js'
 
 /** @typedef {import('./types.js').Chip} Chip */
 
@@ -65,6 +65,12 @@ let leavingMenu = null
 let menuTimer = null
 // The button and its menu (lib/arrow-menu.js), built once the mode's actions are at hand.
 let buttonMenu = null
+
+// An open menu shows the profile in force after an Undo or Redo that moved it.
+onModeShown(() => {
+  redraw()
+  buttonMenu?.redraw()
+})
 
 const dropLeavingMenu = () => {
   clearTimeout(menuTimer)

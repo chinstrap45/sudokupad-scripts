@@ -31,7 +31,7 @@ export let savedData
 /** @type {any} */
 export let dialogs
 // GM_info is absent without Tampermonkey, so the entry file's VERSION is handed over with the guard.
-export let VERSION = ''
+export let scriptVersion = ''
 
 /**
  * @param {Guard} made
@@ -39,7 +39,7 @@ export let VERSION = ''
  */
 export function useGuard (made, version) {
   guard = made
-  VERSION = version
+  scriptVersion = version
   ;({ saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features)
   savedData = guard.storeFor(storage)
   dialogs = guard.dialogsFor(editor)

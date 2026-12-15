@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.3
+// @version      0.30.2
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -48,7 +48,7 @@ var __exports = (() => {
     PRELOADS: () => PRELOADS,
     READERS: () => READERS,
     STYLE_CSS: () => STYLE_CSS,
-    VERSION: () => VERSION2,
+    VERSION: () => VERSION,
     activeGroups: () => activeGroups,
     asideOf: () => asideOf,
     buttonLabel: () => buttonLabel,
@@ -1882,15 +1882,18 @@ ${stack}`;
   var loading;
   var savedData;
   var dialogs;
-  var VERSION = "";
+  var scriptVersion = "";
   function useGuard(made, version) {
     guard = made;
-    VERSION = version;
+    scriptVersion = version;
     ({ saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features);
     savedData = guard.storeFor(storage);
     dialogs = guard.dialogsFor(editor);
   }
   var modeListeners = [];
+  var onModeShown = (listener) => {
+    modeListeners.push(listener);
+  };
   function saveState(state) {
     if (savedMode(savedData.getData(MODE_KEY)) === void 0) savedData.setData(MODE_KEY, mode);
     saveEnveloped(savedData, PROFILES_KEY, state);
@@ -2492,6 +2495,10 @@ ${stack}`;
   var leavingMenu = null;
   var menuTimer = null;
   var buttonMenu = null;
+  onModeShown(() => {
+    redraw();
+    buttonMenu?.redraw();
+  });
   var dropLeavingMenu = () => {
     clearTimeout(menuTimer);
     menuTimer = null;
@@ -2659,7 +2666,7 @@ ${stack}`;
     const box = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
-      version: VERSION,
+      version: scriptVersion,
       detailsPage: "auto-color-cells.html",
       off: guard.off,
       bodyId: DIALOG_ID,
@@ -2937,7 +2944,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION2 = "0.30.3";
+  var VERSION = "0.30.2";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -2999,8 +3006,7 @@ ${stack}`;
       needs: { "Framework.getApp": "function", "app.puzzle.cells": "array", "app.puzzle.addEventListener": "function", "app.puzzle.removeEventListener": "function" }
     }
   };
-  var guard2 = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION2, features: FEATURES });
-  useGuard(guard2, VERSION2);
+  useGuard(createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES }), VERSION);
   var start = (app) => {
     const openEditor = () => editor.run(() => {
       Framework.closeDialog();
@@ -3015,7 +3021,7 @@ ${stack}`;
     modeButton.run(() => {
       installButton(Framework, app, modeWord(mode), cellChips(loadGroups()), paletteKeyColor);
       labelButton();
-      guard2.onOff(modeButton, labelButton);
+      guard.onOff(modeButton, labelButton);
     });
     installCellColoring(app);
     const colorOpening = createOpening(app);
@@ -3029,7 +3035,7 @@ ${stack}`;
   function boot() {
     if (typeof document === "undefined") return;
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    guard2.start(start);
+    guard.start(start);
   }
   boot();
   return __toCommonJS(auto_color_cells_exports);
