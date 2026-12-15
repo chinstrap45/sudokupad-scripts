@@ -59,6 +59,14 @@ entries took 310 ms against 218 to 235 ms for its neighbours, with no order by s
 run may drop it (the test then fails until `SLOW_OPTIONS` drops the star by hand). The stroke halo's entry cost is about 35 to 50 ms in headless software raster, against the filter's up to
 135 ms there. An entry redraws the copies of the group it changed. Digit size and the Center and Corner mark sizes add at most 16 ms and are not listed.
 
+### A second run of the halo rows (2026-12-15)
+
+The same script, 7 rounds, only the Halo size rows (`node docs/research/ui-tweaks/ui-tweaks-marks-timing.mjs 7 "Halo size"`), in ms added:
+2 px at 70% 42, 2 px at 100% 49, 4 px at 70% 43, 4 px at 100% 191, 6 px at 70% 15, 6 px at 100% 48, 8 px at 70% 34, 8 px at 100% 51, 10 px at 70% 65,
+10 px at 100% 58. The fourth row was slow again, and so was its baseline (264 ms against 168 to 233 ms for the others). Taken alone
+(`... 7 "Halo size 4 px"`), 4 px at 70% adds 48 ms and 4 px at 100% adds 48 ms against a 183 ms baseline: the slow row is the fourth row of a run, not
+the 4 px choice. The stroke halo adds 15 to 65 ms at every size and strength, under the 100 ms line, so the star on Halo size can come off (#1697).
+
 ## Starred options
 
 Halo size.
