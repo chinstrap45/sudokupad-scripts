@@ -359,6 +359,48 @@ describe('Halo size on puzzles that hide text', { concurrency: false }, () => {
   })
 })
 
+// An entry in one cell re-copies that cell's text and no other (#1695): the halo's other copies stay the same nodes, so a board of thousands of texts costs one text a change.
+describe('Halo upkeep after an entry', { concurrency: false }, () => {
+  const enter = (p, row, col, type, arg) => p.evaluate(([r, c, t, a]) => {
+    const app = Framework.app
+    app.deselect()
+    app.select(app.grid.getCell(r, c))
+    app.act({ type: t, arg: a })
+    app.deselect()
+  }, [row, col, type, arg])
+  // The copies of a group by their text, each marked once so a later read tells a kept node from a new one.
+  const mark = (p) => p.evaluate(() => {
+    const out = []
+    for (const group of ['cell-values', 'cell-candidates']) {
+      for (const copy of document.querySelectorAll(`#ui-tweaks-halo-layer .ui-tweaks-halo > .${group} text`)) { copy.dataset.kept = 'yes'; out.push(`${group}:${copy.textContent}`) }
+    }
+    return out.sort()
+  })
+  const fresh = (p, group) => p.evaluate((id) => [...document.querySelectorAll(`#ui-tweaks-halo-layer .ui-tweaks-halo > .${id} text`)].map((copy) => `${copy.textContent}:${copy.dataset.kept ?? 'new'}`), group)
+
+  it('an entry in one cell adds its own copy and leaves the others in its group the same nodes', async () => {
+    const { context, p, errors } = await openBoard()
+    await choose(p, '8 px')
+    await enter(p, 0, 2, 'value', '4')
+    await enter(p, 1, 1, 'value', '5')
+    await enter(p, 0, 3, 'candidates', '7')
+    assert.deepEqual((await mark(p)), ['cell-candidates:7', 'cell-values:4', 'cell-values:5'].sort())
+    await enter(p, 3, 1, 'value', '6')
+    assert.deepEqual((await fresh(p, 'cell-values')).sort(), ['4:yes', '5:yes', '6:new'])
+    assert.deepEqual(await fresh(p, 'cell-candidates'), ['7:yes'])
+    // Clearing the entry takes its copy away and leaves the rest.
+    await enter(p, 3, 1, 'clear', 'normal')
+    assert.deepEqual((await fresh(p, 'cell-values')).sort(), ['4:yes', '5:yes'])
+    // The copies stay in the texts' order.
+    assert.deepEqual(await p.evaluate(() => {
+      const order = (sel) => [...document.querySelectorAll(sel)].map((t) => t.textContent)
+      return [order('#cell-values text'), order('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')]
+    }).then(([a, b]) => a.join() === b.join()), true)
+    assert.deepEqual(errors, [])
+    await context.close()
+  })
+})
+
 const DIGIT = `${DIALOG} select[data-option="digitSize"]`
 const CENTER = `${DIALOG} select[data-option="centerMarkSize"]`
 const CORNER = `${DIALOG} select[data-option="cornerMarkSize"]`
