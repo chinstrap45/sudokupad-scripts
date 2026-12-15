@@ -1989,7 +1989,7 @@ test('noteChanged: a new note changes with any text, and not with none', () => {
 const OLD_NAME_RECORDS = ['docs/research/site/site-text-anywhere-fit-screenshot.mjs', 'docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md', 'docs/adr/0011-the-old-install-address-is-removed.md']
 const RETIRED_NAME = /draw.?tool/i
 const RETIRED_IN_TEXT_ANYWHERE = /draw.?tool|drawing/i
-const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|live\/text-anywhere\/|docs\/research\/text-anywhere\/)/.test(file)
+const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|src\/text-anywhere\/|live\/text-anywhere\/|docs\/research\/text-anywhere\/)/.test(file)
 const KEPT_NAMES = [
   /DrawTool_\w*/g,
   // The old notes prefix, after DrawTool_.

@@ -42,7 +42,7 @@ test('every shared module has a test, and it imports the module', () => {
   for (const file of modules) {
     const testFile = `lib/${file.replace(/\.js$/, '.test.js')}`
     assert.ok(existsSync(new URL(testFile, ROOT)), `${testFile} is missing`)
-    assert.doesNotMatch(read(testFile), /loadLib/, `${testFile} imports the module`)
+    assert.match(read(testFile), new RegExp(`\\bfrom '\\./${file.replace(/\.js$/, '').replaceAll('.', '\\.')}\\.js'`), `${testFile} imports the module`)
     assert.doesNotMatch(read(testFile), /new Function/, testFile)
   }
 })
