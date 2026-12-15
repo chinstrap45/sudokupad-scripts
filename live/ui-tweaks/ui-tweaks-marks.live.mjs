@@ -817,6 +817,11 @@ describe('The sample board in Board text, with no reload between checks', { conc
     await p.locator(HALO_GROUP).waitFor({ state: 'attached' })
     assert.notDeepEqual((await looks(p)).board, before.board, 'the real board shows the sliders while the dialog is open')
     assert.equal((await haloLook(p)).strokeWidth, '8px', 'the real board has the halo while the dialog is open')
+    // A drag of a size or strength is a style rule alone: the halo layer is not torn down and drawn again.
+    await p.evaluate(() => document.querySelector('#ui-tweaks-halo-layer').setAttribute('data-kept', ''))
+    await dragTo(p, STRENGTH, '90%')
+    assert.equal(await p.locator('#ui-tweaks-halo-layer[data-kept]').count(), 1, 'the same halo layer after a drag of Halo strength')
+    assert.equal((await haloLook(p)).opacity, '0.9')
     await closeDialogWith(p, 'Cancel', DIALOG)
     assert.deepEqual((await looks(p)).board, before.board)
     assert.equal(await haloLook(p), null)
