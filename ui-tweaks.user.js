@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.113
+// @version      0.1.114
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -23,7 +23,7 @@
   'use strict'
 
   // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-  const VERSION = '0.1.113'
+  const VERSION = '0.1.114'
   // guardId in script-registry.js reads this line as written.
   const SCRIPT_ID = 'ui-tweaks'
   const SCRIPT_NAME = 'UI Tweaks'
@@ -552,20 +552,26 @@
       halo && `${scope} text { stroke: none !important; filter: url(#${SAMPLE_FILTER_ID}); }`
     ].filter(Boolean).join('\n')
   }
-  /** @param {Record<string, any>} options */
-  function sampleBoardSvg (options) {
+  /**
+   * @param {Record<string, any>} options
+   * @param {{ compactMarks?: boolean }} [settings] SudokuPad's own settings that rewrite a mark's text; the ones that only move it reach the sample through its classes.
+   */
+  function sampleBoardSvg (options, { compactMarks = false } = {}) {
     const size = SAMPLE_CELL
     const cells = SAMPLE_COLORS.map((key, i) => `<rect x="${i * size}" y="0" width="${size}" height="${size}" fill="var(--cell-color-${key}, #ccc)" fill-opacity="var(--cell-color-opacity, 0.6)" stroke="#888" stroke-width="1"/>`)
     const text = (/** @type {string} */ cls, /** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ content, /** @type {string} */ extra = '') => `<text class="${cls}" x="${x}" y="${y}"${extra}>${content}</text>`
     const centered = (/** @type {string} */ cls, /** @type {number} */ cell, /** @type {string} */ content, /** @type {string} */ extra = '') => text(cls, rem(cell * size + size / 2), rem(SAMPLE_TEXT_Y), content, extra)
     const left = 4 * size + CAGE_INSET
     const right = 5 * size - CAGE_INSET
+    // SudokuPad's Compact marks writes a run of 5 or more center marks as a range, and counts the range's characters.
+    const nine = compactMarks ? '1-9' : '123456789'
     const parts = [
       centered('sample-given', 0, '5'),
       centered('sample-value', 1, '7'),
-      centered('sample-candidate', 2, '123456789', ' data-count="9"'),
-      // SudokuPad's own `.pm-N` rules move each corner mark from the middle of its cell, under Large digits too.
-      ...['1', '2', '3'].map((digit, i) => centered(`sample-pencilmark pm-${i}`, 3, digit)),
+      centered('sample-candidate', 2, nine, ` data-count="${nine.length}"`),
+      // SudokuPad's own `.pm-N` rules move each corner mark from the middle of its cell, under Large digits too, and its alt marks rules,
+      // on `.cell-pencilmark[data-val]`, place it by its value instead.
+      ...['1', '2', '3'].map((digit, i) => centered(`sample-pencilmark cell-pencilmark pm-${i}`, 3, digit, ` data-val="${digit}"`)),
       centered('sample-candidate', 3, '4567', ' data-count="4"'),
       `<path class="sample-cage" d="M${rem(left)} ${rem(CAGE_INSET)} H${rem(right)} V${rem(size - CAGE_INSET)} H${rem(left)} Z" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="5 3" shape-rendering="geometricPrecision"/>`,
       // Sized from the total's text once it is on the page (fitCageLabelBox).
@@ -2237,7 +2243,7 @@
     const drawSample = () => {
       const holder = body.querySelector(`.${CLASS_PREFIX}sample-holder`)
       if (!holder) return
-      holder.innerHTML = sampleBoardSvg(draft)
+      holder.innerHTML = sampleBoardSvg(draft, { compactMarks: typeof Framework !== 'undefined' && Boolean(Framework.getSetting?.('compactmarks')) })
       fitCageLabelBox(holder)
     }
     const showDraft = (name) => {

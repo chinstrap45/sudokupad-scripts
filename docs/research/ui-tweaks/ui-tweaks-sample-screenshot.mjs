@@ -1,6 +1,6 @@
 // Takes docs/research/ui-tweaks/marks-sample-vs-board.png (#1653): the sample board in UI Tweaks' Board text section above the real board's first row
 // set up the same way (a given, an entered digit, a 9-digit center mark, corner marks with a 4-digit center mark, a cage total, in colors 4, 8, 9, r and 3),
-// at Halo size 6 px, Halo strength 85%, Digit size 110% and both mark sizes 120%. Taken at the picture options (live/README.md § The picture options).
+// at Halo size 6 px, Halo strength 85%, Digit size 110% and both mark sizes 120%, with SudokuPad's Large digits and Compact marks on (#1670). Taken at the picture options (live/README.md § The picture options).
 // Run from the repo root: node docs/research/ui-tweaks/ui-tweaks-sample-screenshot.mjs
 /* global Framework */
 import { readFileSync } from 'node:fs'
@@ -28,6 +28,7 @@ await p.evaluate(() => Promise.all(['400', '700'].map((weight) => document.fonts
 await p.evaluate(() => {
   for (const [key, value] of [['markHalo', 6], ['haloStrength', 85], ['digitSize', 110], ['centerMarkSize', 120], ['cornerMarkSize', 120]]) Framework.setData(`UiTweaks_${key}`, value)
 })
+await p.evaluate(() => ['largedigits', 'compactmarks'].forEach((name) => Framework.setSetting(name, true)))
 await p.addScriptTag({ content: read('ui-tweaks.user.js') })
 await p.evaluate(() => {
   const a = Framework.app

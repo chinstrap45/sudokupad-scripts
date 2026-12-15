@@ -357,14 +357,14 @@ async function pick (p, selects) {
   for (const [select, label] of selects) await p.locator(`${DIALOG} select[data-option="${select}"]`).selectOption({ label })
 }
 
-// Where each center mark, corner mark, cage and cage total sits in its own cell, in board units (a cell is 64): the board's cells are SudokuPad's, the
+// Where each given, entered digit, center mark, corner mark, cage and cage total sits in its own cell, in board units (a cell is 64): the board's cells are SudokuPad's, the
 // sample's are its first five rects.
-const geometry = (p) => p.evaluate((sampleSel) => {
+const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   const svg = document.querySelector(sampleSel)
   const boxIn = (el, cell) => {
     const [box, frame] = [el.getBoundingClientRect(), cell.getBoundingClientRect()]
     const unit = 64 / frame.width
-    return { left: (box.left - frame.left) * unit, top: (box.top - frame.top) * unit, width: box.width * unit, height: box.height * unit }
+    return { text: el.textContent, left: (box.left - frame.left) * unit, top: (box.top - frame.top) * unit, width: box.width * unit, height: box.height * unit }
   }
   const boardCell = (row, col) => Framework.app.grid.getCell(row, col).elem
   const sampleCell = (i) => svg.querySelectorAll(':scope > rect')[i]
@@ -381,18 +381,23 @@ const geometry = (p) => p.evaluate((sampleSel) => {
   const corners = (selector) => [...document.querySelectorAll(selector)]
   const board = read({
     ...Object.fromEntries(corners('#cell-pencilmarks text').map((el, i) => [`corner ${i}`, [el, 'corner']])),
-    'center 9': [document.querySelector('#cell-candidates text[data-count="9"]'), 'nine'],
+    given: [document.querySelector('#cell-givens text'), 'given'],
+    value: [document.querySelector('#cell-values text'), 'value'],
+    'center 9': [document.querySelector(`#cell-candidates text[data-count="${nine}"]`), 'nine'],
     'center 4': [document.querySelector('#cell-candidates text[data-count="4"]'), 'four']
   }, document.querySelector('#cages path.cage-killer'), document.querySelector('#cages text.cage-label'), document.querySelector('#cages rect.cage-label'),
-  (at) => boardCell(...{ corner: [1, 1], nine: [0, 2], four: [1, 2], cage: [0, 0], cageEnd: [0, 1] }[at]))
+  (at) => boardCell(...{ given: [4, 4], value: [3, 1], corner: [1, 1], nine: [0, 2], four: [1, 2], cage: [0, 0], cageEnd: [0, 1] }[at]))
   const sample = read({
     ...Object.fromEntries(corners(`${sampleSel} .sample-pencilmark`).map((el, i) => [`corner ${i}`, [el, 'corner']])),
-    'center 9': [svg.querySelector('.sample-candidate[data-count="9"]'), 'nine'],
+    given: [svg.querySelector('.sample-given'), 'given'],
+    value: [svg.querySelector('.sample-value'), 'value'],
+    'center 9': [svg.querySelector(`.sample-candidate[data-count="${nine}"]`), 'nine'],
     'center 4': [svg.querySelector('.sample-candidate[data-count="4"]'), 'four']
   }, svg.querySelector('.sample-cage'), svg.querySelector('.sample-label'), svg.querySelector('.sample-label-box'),
-  (at) => sampleCell({ corner: 3, nine: 2, four: 3, cage: 4, cageEnd: 4 }[at]))
+  (at) => sampleCell({ given: 0, value: 1, corner: 3, nine: 2, four: 3, cage: 4, cageEnd: 4 }[at]))
   return { board, sample }
-}, SAMPLE)
+  // Under Compact marks SudokuPad writes the 9-digit mark as the range 1-9, three characters long.
+}, [SAMPLE, await p.evaluate(() => Framework.getSetting('compactmarks') ? 3 : 9)])
 
 describe('The sample board\'s geometry against the real board\'s', { concurrency: false }, () => {
   let context, p, errors
@@ -402,10 +407,13 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
   })
   after(async () => { await context.close() })
 
-  for (const large of [false, true]) {
+  // SudokuPad's own settings that move or rewrite a mark: Large digits, Compact marks (a run of 5 or more center marks as a range) and alt marks (a corner mark placed by its value).
+  const SETTINGS = [[], ['largedigits'], ['compactmarks'], ['altmarks'], ['largedigits', 'compactmarks', 'altmarks']]
+
+  for (const on of SETTINGS) {
     for (const [center, corner] of [['100%', '100%'], ['130%', '130%']]) {
-      it(`at ${center} center and ${corner} corner marks, Large digits ${large ? 'on' : 'off'}, each mark, the cage and its total are within 1 board unit (a cell is 64) of the board's`, async () => {
-        await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
+      it(`at ${center} center and ${corner} corner marks, with ${on.join(', ') || 'no settings'} on, each text, the cage and its total are within 1 board unit (a cell is 64) of the board's`, async () => {
+        await p.evaluate((on) => ['largedigits', 'compactmarks', 'altmarks'].forEach((name) => Framework.setSetting(name, on.includes(name))), on)
         await openScriptDialog(p, 'UI Tweaks', DIALOG)
         await pick(p, [['centerMarkSize', center], ['cornerMarkSize', corner]])
         await closeDialogWith(p, 'Save', DIALOG)
@@ -415,6 +423,7 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
         assert.deepEqual(Object.keys(sample), Object.keys(board))
         assert.equal(sample.cage.dash, board.cage.dash)
         assert.equal(sample.cage.width, board.cage.width)
+        assert.equal(sample['center 9'].text, board['center 9'].text)
         for (const [name, values] of Object.entries(board)) {
           for (const [key, value] of Object.entries(values)) {
             if (typeof value === 'number') assert.ok(Math.abs(sample[name][key] - value) <= 1, `${name} ${key}: sample ${sample[name][key]}, board ${value}`)

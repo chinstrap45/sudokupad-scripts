@@ -631,8 +631,15 @@ test('sampleBoardSvg: five cells, each with a cell color (the given\'s included)
   for (const key of ['4', '8', '9', 'r', '3']) assert.match(svg, new RegExp(`var\\(--cell-color-${key},`))
   for (const cls of ['sample-given', 'sample-value', 'sample-label']) assert.equal((svg.match(new RegExp(`class="${cls}"`, 'g')) || []).length, 1, cls)
   assert.deepEqual(svg.match(/<text [^>]*data-count="\d+"/g).map((t) => t.match(/data-count="\d+"/)[0]), ['data-count="9"', 'data-count="4"'])
-  // SudokuPad places a corner mark by its own `.pm-N` rules, so the sample's marks take those classes.
-  assert.deepEqual(svg.match(/class="sample-pencilmark pm-\d"/g), [0, 1, 2].map((i) => `class="sample-pencilmark pm-${i}"`))
+  // SudokuPad places a corner mark by its own `.pm-N` rules, and under alt marks by `.cell-pencilmark[data-val]`, so the sample's marks take both.
+  assert.deepEqual(svg.match(/class="sample-pencilmark[^"]*"[^>]*data-val="\d"/g).map((t) => [t.match(/class="([^"]*)"/)[1], t.match(/data-val="(\d)"/)[1]]),
+    [0, 1, 2].map((i) => [`sample-pencilmark cell-pencilmark pm-${i}`, String(i + 1)]))
+})
+
+test('sampleBoardSvg: under Compact marks the 9-digit center mark is the range SudokuPad writes, 1-9, and the 4-digit one stays', () => {
+  const marks = (svg) => [...svg.matchAll(/<text class="sample-candidate"[^>]*data-count="(\d+)">([^<]*)</g)].map((m) => [m[1], m[2]])
+  assert.deepEqual(marks(sampleBoardSvg(DEFAULT_OPTIONS)), [['9', '123456789'], ['4', '4567']])
+  assert.deepEqual(marks(sampleBoardSvg(DEFAULT_OPTIONS, { compactMarks: true })), [['3', '1-9'], ['4', '4567']])
 })
 
 test('sampleBoardSvg: the cage is SudokuPad\'s own killer path, inset 0.08 of a cell, from the top left', () => {

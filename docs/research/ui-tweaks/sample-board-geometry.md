@@ -8,9 +8,30 @@ the two within 1 board unit. A cell is 64 units.
   `0.06` of a cell below the middle down (`y = 0.56 * 64`), with `text-anchor: middle` and `dominant-baseline: middle`.
 - **Corner marks**: every mark is that same text, moved by the CSS class `pm-<i>` of its place in the cell (`.pm-0 { transform:
   translate(-15px, -15px) }`, and 20 px under Large digits). The sample's marks take the same classes, so SudokuPad's own rules place
-  them. SudokuPad's "altmarks" setting places a mark by its value instead; the sample does not follow it.
+  them.
+- **Alt marks** (`app-settings.js`, `altmarks`): `.setting-altmarks .cell-pencilmark[data-val="N"]` places a corner mark by its value
+  (20 px apart under Large digits). The sample's marks take `cell-pencilmark` and `data-val`, so the same rules place them (#1670).
+- **Compact marks** (`feature-compactmarks.js`, `compactmarks`): a run of 5 or more center marks is written as a range and
+  `data-count` counts the range's characters, so the sample's `123456789` becomes `1-9` with `data-count="3"`.
 - **Killer cage**: a path inset `0.08` of a cell (5.12), from the top left clockwise, `stroke-width: 1.5px`,
   `stroke-dasharray: 5 3`, `shape-rendering: geometricprecision`.
 - **Cage total**: text at `(0.035, 0.15 + 0.06 * 0.2)` of a cell from its top left corner (2.24, 10.368), 13 px,
   `text-anchor: start`. The box behind it is sized from the text's `getBBox()`: same x and width, 2 lower at the top, 3 shorter,
   filled `rgba(255,255,255,0.9)`.
+
+## The offset reported in #1670 (2026-12-14)
+
+#1670 reported the sample's center mark a tenth of a cell higher than the board's in Chris's Windows Chrome, its corner marks higher
+and larger, and a straight cut along the bottom of its corner `2`. None of the first two is there, and the third is the board's own
+drawing.
+
+- **Positions and sizes.** The screen captures the ticket was written from were measured again as ink in each whole cell: the corner
+  marks' middles are 0.215 (sample) and 0.217 (board) of the cell's height and their glyphs 0.263 and 0.264 high; the center marks'
+  glyphs 0.284 and 0.283 high, their middles 0.52 and 0.547, not 0.48 and 0.58. In Playwright's Chromium 156 on Windows, at the
+  same settings and SudokuPad 0.620.0, each sample text's rectangle is within 0.1 board unit of the board's (`middle`
+  baseline on both), and at device scale 1.25 the ink is within 0.015 of a cell, about one pixel of rounding.
+- **The cut `2`** is the center mark's halo lying over the corner mark. SudokuPad draws `#cell-candidates` after
+  `#cell-pencilmarks`, so the board does the same. The sample's center mark is `4567`, wide enough to reach under the `2`; the board
+  cell it was compared with held `123`, which is not.
+- **Ruled out**: `dominant-baseline` (`middle` on both since #1669; `central` was the sample before it) and the dialog's scaling of
+  the SVG (`max-width: 100%` scales position and font alike).
