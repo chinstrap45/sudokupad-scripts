@@ -1,0 +1,289 @@
+import { hasChord } from '../../lib/plain.js'
+import { offerWelcomeBar } from '../../lib/welcome-bar.js'
+import { snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
+import { tableKeys, changedRows } from '../../lib/settings-table.js'
+import { writeStyle } from '../../lib/write-style.js'
+import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID } from './names.js'
+import { OPTIONS, DIGIT_PAD, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
+import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
+import { limitRightDrag } from './right-drag.js'
+import { colorPageCss, paintablePalette, addColorPage, removeColorPage } from './color-pages.js'
+import { buildCss } from './board-css.js'
+import { watchHaloCopies } from './halo.js'
+import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
+import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, optionRow, DIGIT_PAD_ROW, BOARD_TEXT_ROWS, COLOR_PAGE_ROWS, SELECT_ROWS } from './dialog-rows.js'
+
+// Starts the script on a SudokuPad page: `guard` is the entry's, `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
+/**
+ * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {Record<string, () => void>} skips
+ * @param {string} VERSION the script's version
+ */
+export function runPage (guard, skips, VERSION) {
+  const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features
+
+  let options = DEFAULT_OPTIONS
+  let swapped = null
+
+  function applyLetterKeys (chosen) {
+    letterKeys.run(() => {
+      if (swapped) swapped.tool.keyHandlers = swapped.original
+      swapped = null
+      if (!chosen.tab && !chosen.buttonOnly) return
+      const tool = ToolLetter.tool
+      const changed = letterKeyHandlers(tool.keyHandlers, chosen)
+      if (!changed) throw new Error('the letter tool has no Tab binding to the toggle')
+      swapped = { tool, original: tool.keyHandlers }
+      tool.keyHandlers = changed
+    })
+  }
+
+  // Wrapped once, reading the options at each call.
+  function wrapSetLetterMode () {
+    letterKeys.run(() => letterKeys.wrap(ToolLetter.tool, 'setLetterMode', function (stock, letterMode, tempSwitch) {
+      return setLetterModeUnder(options, this, stock, letterMode, tempSwitch)
+    }))
+  }
+
+  // SudokuPad's letter tool has no blur handler, so a temporary switch whose key is released in another window stays on.
+  function listenForBlur () {
+    window.addEventListener('blur', () => letterKeys.run(() => {
+      if (options.tab && ToolLetter.tool.tempSwitch) ToolLetter.tool.setLetterMode()
+    }))
+  }
+
+  // Runs once, at startup, whether or not SudokuPad's letter tool has read the saved mode yet.
+  function openOnDigits (store) {
+    letterKeys.run(() => {
+      if (!opensOnDigits(store.getData(LETTER_MODE_KEY), options)) return
+      store.setData(LETTER_MODE_KEY, false)
+      const tool = ToolLetter.tool
+      if (!tool.letterMode) return
+      // Only an enabled tool has a number pad to redraw.
+      if (tool.isEnabled) tool.setLetterMode(false)
+      else tool.letterMode = false
+    })
+  }
+
+  const COLOR_STYLE_ID = `${CLASS_PREFIX}color-pages`
+  const writeColorRules = (palette) => writeStyle(COLOR_STYLE_ID, colorPageCss(palette))
+
+  // setColor, the edit mode's write, changes only the variable the rules already read, so setPalette is the one method to follow.
+  function showColorPages () {
+    colorPages.run(() => {
+      const tool = Framework.app.tools.colour
+      colorPages.wrap(tool, 'setPalette', function (stock, palette) {
+        const result = stock(paintablePalette(palette) ?? palette)
+        writeColorRules(this.palette)
+        return result
+      })
+      // SudokuPad may have read the saved palette before this ran.
+      if (!tool.palette) return
+      const renamed = paintablePalette(tool.palette)
+      if (!renamed) return writeColorRules(tool.palette)
+      tool.setPalette(renamed)
+      tool.savePalette(renamed)
+    })
+  }
+
+  /** @param {(palette: any) => any} change */
+  function changeColorPages (change) {
+    colorPages.run(() => {
+      const tool = Framework.app.tools.colour
+      const next = change(tool.palette)
+      if (!next) return
+      tool.setPalette(next)
+      tool.savePalette(next)
+    })
+  }
+
+  // The board is put at the centre when the option comes on with Large Puzzle UI at zoom 1, since no right-drag can then do it.
+  let recentreBoard = () => {}
+
+  // With the halo's copies off, SudokuPad's own outline stays on the text.
+  function writeBoardStyle () {
+    writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...options, [MARK_HALO]: 0 } : options))
+  }
+
+  function applyOptions (next) {
+    const padChanged = next[DIGIT_PAD] !== options[DIGIT_PAD]
+    const rightDragTurnedOn = next.rightDrag && !options.rightDrag
+    options = next
+    if (rightDragTurnedOn) recentreBoard()
+    watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
+    writeBoardStyle()
+    applyLetterKeys(next)
+    // SudokuPad fits #controls to its box only on a resize, so a size change is not seen until one.
+    if (padChanged) window.dispatchEvent(new Event('resize'))
+  }
+
+  skips.digitHalo = () => {
+    watchHaloCopies(false, digitHalo)
+    writeBoardStyle()
+  }
+  const dialogs = guard.dialogsFor(settingsEntry)
+  // Save and Copy go through the store of the feature that reads the options at startup (lib/settings-dialog.js).
+  const savedOptionsStore = guard.storeFor(saved)
+  const snapshotSave = () => snapshotStore(savedOptionsStore, tableKeys(OPTION_ROWS), () => {
+    const was = options
+    return () => applyOptions(was)
+  })
+
+  function openDialog () {
+    const draft = { ...options }
+    const body = showSettingsDialog(dialogs, {
+      prefix: CLASS_PREFIX,
+      name: SCRIPT_NAME,
+      version: VERSION,
+      off: guard.off,
+      bodyId: DIALOG_ID,
+      styleId: DIALOG_STYLE_ID,
+      css: DIALOG_CSS,
+      changed: () => changedRows(OPTION_ROWS, draft, options).length > 0,
+      snapshot: snapshotSave,
+      feature: settingsEntry,
+      save: () => {
+        saveOptions(savedOptionsStore, draft)
+        applyOptions({ ...draft })
+      },
+      copyPaste: {
+        copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
+        readers: READERS,
+        apply: (values) => {
+          const next = pastedOptions(options, values)
+          saveOptions(savedOptionsStore, next)
+          applyOptions(next)
+          OPTION_ROWS.filter((row) => row.key in values).forEach((row) => {
+            draft[row.name] = next[row.name]
+            showDraft(row.name)
+          })
+        }
+      },
+      restore: () => restoreDefaults()
+    })
+    if (!body) return
+    const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
+    const drawSample = () => {
+      const holder = body.querySelector(`.${CLASS_PREFIX}sample-holder`)
+      if (!holder) return
+      holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting('compactmarks')) })
+      fitCageLabelBox(holder)
+    }
+    const showDraft = (name) => {
+      if (SELECT_ROWS.includes(name)) field(name).value = String(draft[name])
+      else field(name).checked = draft[name]
+      drawSample()
+    }
+    const restoreDefaults = () => OPTION_ROWS.forEach((row) => {
+      draft[row.name] = DEFAULT_OPTIONS[row.name]
+      showDraft(row.name)
+    })
+    body.innerHTML = OPTIONS.map(optionRow).join('') + DIGIT_PAD_ROW + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS
+    const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
+    const showPageButtons = () => {
+      const palette = colorPages.run(() => Framework.app.tools.colour.palette)
+      colorPageButton('add').disabled = !palette || !addColorPage(palette)
+      colorPageButton('remove').disabled = !palette || !removeColorPage(palette)
+    }
+    for (const act of ['add', 'remove']) {
+      colorPageButton(act).addEventListener('click', settingsEntry.bind((event) => {
+        changeColorPages(event.currentTarget.dataset.colorPage === 'add' ? addColorPage : removeColorPage)
+        showPageButtons()
+      }))
+    }
+    showPageButtons()
+    OPTION_ROWS.forEach((row) => {
+      showDraft(row.name)
+      field(row.name).addEventListener('change', settingsEntry.bind((event) => {
+        draft[row.name] = SELECT_ROWS.includes(row.name) ? Number(event.target.value) : event.target.checked
+        drawSample()
+      }))
+    })
+  }
+
+  function listenForHeldTab () {
+    document.addEventListener('keydown', (event) => {
+      letterKeys.run(() => {
+        if (!swapped || !options.tab) return
+        const toolOn = Object.values(Framework.app.tools).includes(swapped.tool)
+        if (isHeldTabToStop(event, { toolOn, dialogOpen: document.querySelector('.dialog') !== null })) event.preventDefault()
+      })
+    }, true)
+  }
+
+  const BOARD = '#board'
+  const TOOL_BAR = '.controls-tool'
+  // The buttons in the order they are drawn: the bar fills a column down, then the next one, and another script's button can sit out of page order.
+  // A button of the bar that selects no tool (another script's replay button) is left out: pressing it changes no tool, so stepping would stop on it.
+  function toolButtonsOnScreen () {
+    return /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${TOOL_BAR} > button`)])
+      .filter((button) => Object.hasOwn(Framework.app.tools, button.dataset.control) && button.getClientRects().length > 0)
+      .map((button) => ({ button, box: button.getBoundingClientRect() }))
+      .sort((a, b) => Math.round(a.box.left) - Math.round(b.box.left) || a.box.top - b.box.top)
+      .map(({ button }) => button)
+  }
+
+  function stepTool (steps) {
+    const buttons = toolButtonsOnScreen()
+    if (buttons.length === 0) return
+    // A SudokuPad without a current tool name would read as "on no button" and stick on the first or last one, so the feature turns off instead.
+    if (typeof Framework.app.tool !== 'string') throw new Error('SudokuPad\'s app has no current tool name')
+    const current = buttons.findIndex((button) => button.id === `control-${Framework.app.tool}`)
+    const button = buttons[steppedIndex(current, buttons.length, steps)]
+    const { left, top, width, height } = button.getBoundingClientRect()
+    // SudokuPad acts on a button's press, not its click, and ignores a press at (0, 0) as a keyboard's simulated click.
+    button.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window, clientX: left + width / 2, clientY: top + height / 2 }))
+  }
+
+  // Something that scrolls under the pointer (a Text Anywhere note with text past its box) keeps the wheel, whichever script's listener runs first.
+  function scrollsUnder (target, boundary) {
+    for (let element = target; element && element !== boundary; element = element.parentElement) {
+      const { overflowY } = window.getComputedStyle(element)
+      if ((overflowY === 'auto' || overflowY === 'scroll') && element.scrollHeight > element.clientHeight) return true
+    }
+    return false
+  }
+
+  // SudokuPad's Large Puzzle UI zooms on `#board`'s own capture listener, which reads `deltaY` alone, so this window capture listener runs first: it
+  // keeps a plain wheel from reaching the board and passes a Shift+wheel on as a wheel event of its own (docs/research/large-puzzle-ui-right-drag.md).
+  function listenForWheel () {
+    let state = { rest: 0, at: 0 }
+    window.addEventListener('wheel', (event) => wheel.run(() => {
+      if (!options.wheelMode || !event.isTrusted || hasChord(event)) return
+      const target = /** @type {Element} */ (event.target)
+      const overBoard = target.closest?.(BOARD)
+      if (!overBoard && !target.closest?.(TOOL_BAR)) return
+      if (scrollsUnder(event.target, overBoard)) return
+      const delta = wheelDelta(event)
+      if (delta === 0) return
+      if (event.shiftKey) {
+        if (!overBoard) return
+        event.preventDefault()
+        event.stopPropagation()
+        const { clientX, clientY, deltaMode } = event
+        document.querySelector(BOARD).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }))
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      const next = accumulateWheel(state, delta, performance.now())
+      state = next.state
+      if (next.steps !== 0) stepTool(next.steps)
+    }), { capture: true, passive: false })
+  }
+
+  const start = () => {
+    listenForWheel()
+    showColorPages()
+    wrapSetLetterMode()
+    applyOptions(saved.run(() => readOptions(Framework), () => DEFAULT_OPTIONS))
+    openOnDigits(savedOptionsStore)
+    rightDrag.whenPresent(() => { recentreBoard = limitRightDrag(Framework.features.largepuzzle, () => options.rightDrag) })
+    listenForHeldTab()
+    listenForBlur()
+    addSettingsEntry(dialogs, settingsEntry, { name: 'uitweaks', content: SCRIPT_NAME, open: openDialog })
+    offerWelcomeBar({ script: SCRIPT_ID, name: SCRIPT_NAME, store: guard.storeFor(welcomeBar), feature: welcomeBar, settings: settingsEntry, open: openDialog })
+  }
+  guard.start(start, { roots: () => ({ ToolLetter: typeof ToolLetter === 'undefined' ? undefined : ToolLetter }) })
+}
