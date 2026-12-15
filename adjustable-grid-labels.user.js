@@ -15,6 +15,7 @@
 // @run-at       document-idle
 // @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js
 // @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js
+// ==/UserScript==
 
 (function () {
 'use strict'
