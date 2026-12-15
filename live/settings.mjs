@@ -2,20 +2,29 @@
 // Copy settings and Paste settings buttons of the scripts with a dialog) and a value a script saved. Each script's own element ids are on its
 // record in live/scripts.mjs. Not a check itself, so `live/**/*.live.mjs` skips it.
 
+import { afterEach, beforeEach } from 'node:test'
+
 /** @typedef {import('playwright').Page} Page */
 /** @typedef {import('playwright').Locator} Locator */
 
 export const SECTION_LABEL = "ChinStrap's Script Settings"
-const GROUP = '.dialog .setting-group'
+const DIALOG = '.dialog'
+const GROUP = `${DIALOG} .setting-group`
+// A dialog that asks a question takes two closes to go; the third try is spare.
+const CLOSE_TRIES = 3
+const CLOSE_WAIT_MS = 2000
 
-// Opens SudokuPad's settings dialog and returns it, on a page with or without a script's entry. SudokuPad ignores a close until a
-// `setTimeout(0)` it sets at the opening has run, and Escape can beat it, so a later timer is waited for.
+// SudokuPad ignores a close until a `setTimeout(0)` it sets at the opening has run, and Escape can beat it, so a later timer is waited for.
+/** @param {Page} p */
+const pastOpening = (p) => p.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0) }))
+
+// Opens SudokuPad's settings dialog and returns it, on a page with or without a script's entry.
 /** @param {Page} p */
 export async function openSettingsDialog (p) {
   await p.click('#control-settings')
   await p.locator(GROUP).first().waitFor({ state: 'visible' })
-  await p.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0) }))
-  return p.locator('.dialog')
+  await pastOpening(p)
+  return p.locator(DIALOG)
 }
 
 // Opens the settings dialog and returns the scripts' section, opened where it was collapsed. It waits for the section, so the page needs
@@ -55,6 +64,37 @@ export const dialogButton = (p, text) => p.locator('.dialog button').filter({ ha
 export async function closeDialogWith (p, text, editorSel) {
   await dialogButton(p, text).click()
   await p.locator(editorSel).waitFor({ state: 'detached' })
+}
+
+/** @param {Page | undefined} p @returns {Promise<boolean>} */
+const hasDialog = async (p) => p !== undefined && !p.isClosed() && await p.locator(DIALOG).count() > 0
+
+// Closes whatever dialog is open, with Escape where it has no Cancel.
+/** @param {Page | undefined} p */
+export async function closeLeftoverDialog (p) {
+  for (let round = 0; round < CLOSE_TRIES && await hasDialog(p); round++) {
+    const page = /** @type {Page} */ (p)
+    await pastOpening(page)
+    const cancel = dialogButton(page, 'Cancel')
+    if (await cancel.isVisible()) await cancel.click()
+    else await page.keyboard.press('Escape')
+    await page.locator(DIALOG).first().waitFor({ state: 'detached', timeout: CLOSE_WAIT_MS }).catch(() => {}) // the next round tries again
+  }
+  if (await hasDialog(p)) throw new Error('a dialog a case left open would not close')
+}
+
+// A dialog open before the case is one the cases share, and stays.
+/** @param {Page | undefined} p @param {boolean} passed @param {boolean} openBefore */
+export async function closeAfterCase (p, passed, openBefore) {
+  if (!passed && !openBefore) await closeLeftoverDialog(p)
+}
+
+// Called in a `describe`: a dialog that a failed case opened is closed, so the next case does not wait on it.
+/** @param {() => Page | undefined} page */
+export function closeDialogsAFailedCaseOpens (page) {
+  let openBefore = false
+  beforeEach(async () => { openBefore = await hasDialog(page()) })
+  afterEach((t) => closeAfterCase(page(), /** @type {{ passed: boolean }} */ (t).passed, openBefore))
 }
 
 // Changes the first control of a script's dialog, whatever kind it is.

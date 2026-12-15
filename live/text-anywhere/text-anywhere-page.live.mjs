@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { closeDialogWith } from '../settings.mjs'
+import { closeDialogWith, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, stable } from '../settle.mjs'
 import { useBrowser } from '../session.mjs'
 import { menuPrevented } from '../input.mjs'
@@ -56,6 +56,7 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     await reload()
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('a click right of the controls and one below the board each start a note there, stored in board units and starting at the click', async () => {
     const { right, below } = await blankPoints()

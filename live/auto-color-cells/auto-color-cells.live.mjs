@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUTTON, cellsStateOn, coloredCountOn, EDITOR, GIVENS, labelOn, openSession, paintedKeys, modeTo, pressTo, PROFILES_KEY, reloadSession, PLANTED_PROFILES, watch, wrongColorCountOn, openEditorOn } from './auto-color-cells-fixtures.mjs'
 import { colorCell, selectCell } from '../board.mjs'
-import { closeDialogWith, openSettings, savedState } from '../settings.mjs'
+import { closeDialogWith, openSettings, savedState, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, stable } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 import { restingMiddle } from '../input.mjs'
@@ -53,6 +53,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
     ;({ context, p, errors } = await openSession(browser(), script))
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('the board holds the givens in GIVENS', async () => {
     const board = (await cellsState()).map((x) => x.given || '0').join('')
@@ -299,6 +300,7 @@ describe('injected after Start Puzzle', { concurrency: false }, () => {
   })
 
   describe('saved groups', { concurrency: false }, () => {
+    closeDialogsAFailedCaseOpens(() => p)
     it('Save with Low/5/High made the active profile writes it and closes the dialog', async () => {
       await openEditorOn(p)
       await p.selectOption(`${EDITOR} select[data-role=cell-profile]`, '1')

@@ -4,7 +4,7 @@ import { ARROW, AUTO_KEY, AUTO_STORAGE_KEY, BUTTON, buttonPoint, chipLookOn, col
 import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { MODES } from '../page.mjs'
 import { colorCell, restart, selectCell } from '../board.mjs'
-import { closeDialogWith, paste, savedState } from '../settings.mjs'
+import { closeDialogWith, paste, savedState, closeDialogsAFailedCaseOpens, closeLeftoverDialog } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
@@ -60,6 +60,7 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
     await read(() => Framework.setSetting('multicolour', true))
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('the button names Off in its label and draws its chips white with grey digits and a grey outline, and has no AUTO box', async () => {
     assert.equal(await label(), 'Off')
@@ -445,16 +446,24 @@ describe('a fresh install\'s mode, saved by the button and left alone by a paste
   const ways = {
     'the button': (p, word) => pressTo(p, word),
     'Paste settings': async (p, word) => {
-      await openEditorOn(p)
-      const other = SAVED_MODE[word === 'On' ? 'Off' : 'On']
-      assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: other })), NOTHING_TO_PASTE)
-      await closeDialogWith(p, 'Cancel', EDITOR)
+      try {
+        await openEditorOn(p)
+        const other = SAVED_MODE[word === 'On' ? 'Off' : 'On']
+        assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: other })), NOTHING_TO_PASTE)
+        await closeDialogWith(p, 'Cancel', EDITOR)
+      } finally {
+        await closeLeftoverDialog(p)
+      }
     },
     // Text copied before #1619, with the ticks of Both or Digit, is a mode too.
     'Paste settings of old ticks': async (p, word) => {
-      await openEditorOn(p)
-      assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: OLD_TICKS[word === 'On' ? 'Digit' : 'Both'] })), NOTHING_TO_PASTE)
-      await closeDialogWith(p, 'Save', EDITOR)
+      try {
+        await openEditorOn(p)
+        assert.equal(await paste(p, JSON.stringify({ [MODE_KEY]: OLD_TICKS[word === 'On' ? 'Digit' : 'Both'] })), NOTHING_TO_PASTE)
+        await closeDialogWith(p, 'Save', EDITOR)
+      } finally {
+        await closeLeftoverDialog(p)
+      }
     }
   }
   // Each run goes from `start`, saved by a press, to `word` by `way`; a paste of the other mode changes nothing.

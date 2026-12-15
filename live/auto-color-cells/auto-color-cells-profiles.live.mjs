@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDragPoints, typeProfileName, PROFILE_NAME_FIELD, PROFILE_ROWS, ARROW, BUTTON, buttonPoint, EDITOR, group, groupCountOn, MENU, modeTo, pressTo, LEGACY_STORAGE_KEY, ROW_CORNER, LOW_FIVE_HIGH, PRELOADED_LOW_FIVE_HIGH, MODE_STORAGE_KEY, SAVED_MODE, ODD_EVEN, openSession, PROFILES_KEY, PROFILES_STORAGE_KEY, PLANTED_PROFILES, savedProfiles, watch, wrongCountOn, reloadSession, openEditorOn, openMenuOn, cellColorsOn, paintByHandOn, savedModeOn, tools as pageTools } from './auto-color-cells-fixtures.mjs'
 import { selectCell } from '../board.mjs'
-import { closeDialogWith, dialogButton } from '../settings.mjs'
+import { closeDialogWith, dialogButton, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
 import { scriptSource, useBrowser } from '../session.mjs'
 
@@ -187,6 +187,7 @@ describe('saved profiles that cannot be read, injected after Start Puzzle', { co
     t = tools(p)
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('the dialog shows the preloads under one line saying the saved profiles could not be read and are kept', async () => {
     await openEditorOn(p)
@@ -229,6 +230,7 @@ describe('the menu and switching, injected after Start Puzzle', { concurrency: f
     t = tools(p)
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('a click on the arrow box opens the menu above the button, rows in order, Odd/Even highlighted', async () => {
     await openMenuOn(p)
@@ -443,6 +445,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
     t = tools(p)
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   const openFromArrow = async (key) => {
     await p.locator(BUTTON).focus()
@@ -566,6 +569,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     cdp = await context.newCDPSession(p)
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   const NAME_FIELD = PROFILE_NAME_FIELD
   const typeName = async (text) => {
@@ -868,6 +872,7 @@ describe('opening the editor and saving with no edit, injected after Start Puzzl
     ({ context, p, errors } = await openProfiles(savedOff(savedProfiles(PRELOAD_PROFILES))))
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('every preload comes back unchanged, in its order, with the active profile kept', async () => {
     await openEditorOn(p)

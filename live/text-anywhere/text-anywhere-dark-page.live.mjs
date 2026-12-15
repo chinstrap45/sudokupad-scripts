@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
-import { closeDialogWith, openScriptDialog, savedValue } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, savedValue, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 import { DARK_PAGE_STYLE, scriptRecord } from '../scripts.mjs'
 import { settle } from '../settle.mjs'
@@ -51,6 +51,7 @@ describe('Text Anywhere beside the board with Dark Page on', { concurrency: fals
     await type(ON_BOARD, 'board')
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('a note off the board is drawn lighter until it reads on the black page; the note on the board, the saved color and the swatch stay', async () => {
     const shade = await colorOf('margin')

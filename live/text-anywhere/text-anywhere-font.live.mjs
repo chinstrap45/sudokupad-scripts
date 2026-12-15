@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { actButton, closeDialogWith, savedValue, STATUS } from '../settings.mjs'
+import { actButton, closeDialogWith, savedValue, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 
@@ -41,6 +41,7 @@ describe('Text Anywhere\'s Font setting', { concurrency: false }, () => {
     await textAnywhere.reloadOnTextAnywhere(p)
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('starts Proportional: the notes are in the page\'s font and the dialog says so', async () => {
     const found = await families()

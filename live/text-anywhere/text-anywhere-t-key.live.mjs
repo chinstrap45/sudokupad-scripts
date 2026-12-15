@@ -2,7 +2,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { settle } from '../settle.mjs'
-import { closeDialogWith, openScriptDialog } from '../settings.mjs'
+import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { useBrowser } from '../session.mjs'
 import { clickAt } from '../board.mjs'
 
@@ -27,6 +27,7 @@ describe('Text Anywhere\'s T key', { concurrency: false }, () => {
     await p.click(DIGIT_BUTTON)
     await settle(() => tool(p), 'normal')
   })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('with the normal tool current, T (and Shift+T) makes Text Anywhere current, and a second T leaves it so', async () => {
     await p.keyboard.press('t')

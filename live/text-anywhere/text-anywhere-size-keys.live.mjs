@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { clickAt, finishNote, gridPoint, typeText } from '../board.mjs'
-import { closeDialogWith, savedValue } from '../settings.mjs'
+import { closeDialogWith, savedValue, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 
 const { SETTINGS_BUTTON, SETTINGS_EDITOR, SIZE_SLIDER, TEXT_BOX, WIDTH_KEY, valueOf } = textAnywhere
 const A = [1.5, 1.5]
@@ -27,6 +27,7 @@ describe('Text Anywhere\'s + and - keys', { concurrency: false }, () => {
     await p.evaluate((key) => { Framework.removeData(key); Framework.removeData('TextAnywhere_sizeShown') }, WIDTH_KEY)
     await textAnywhere.reloadOnTextAnywhere(p)
   })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('with a note selected, + twice and - once make it one step (1 text size) bigger, the slider follows, and - after + gives the size back', async () => {
     await typeText(p, A, 'A')

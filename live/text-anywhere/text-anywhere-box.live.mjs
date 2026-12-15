@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { actButton, closeDialogWith, savedValue, STATUS } from '../settings.mjs'
+import { actButton, closeDialogWith, savedValue, STATUS, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { createRequire } from 'node:module'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
 
@@ -53,6 +53,7 @@ describe('Text Anywhere\'s background box color and frame', { concurrency: false
     await pickTextAnywhere(p)
   })
   after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
 
   it('by default the boxes are the page background, there is no frame, and a note without a box has neither', async () => {
     const page = await pageBackground(p)
