@@ -13,12 +13,25 @@ const DIALOG = UI_TWEAKS_DIALOG
 const HALO = `${DIALOG} select[data-option="markHalo"]`
 const STRENGTH = `${DIALOG} select[data-option="haloStrength"]`
 const HALO_GROUP = '#ui-tweaks-halo-layer > .ui-tweaks-halo'
-// How a halo group draws its copies: the group's alpha and the stroke of its first text, as the page computes them.
+// How a halo group draws its copies, as the page computes it: the group's alpha and filter, the stroke of its first text, and the distinct stroke widths and fills of every
+// text and tspan in it (a center mark is one text with a tspan per digit, and each tspan paints the digit).
 const haloLook = (p, group = HALO_GROUP) => p.evaluate((sel) => {
   const el = document.querySelector(sel)
-  const text = el && el.querySelector('text')
-  const style = text && window.getComputedStyle(text)
-  return el && { opacity: window.getComputedStyle(el).opacity, filter: window.getComputedStyle(el).filter, stroke: style.stroke, strokeWidth: style.strokeWidth, linejoin: style.strokeLinejoin, linecap: style.strokeLinecap }
+  if (!el) return null
+  const style = window.getComputedStyle(el.querySelector('text'))
+  const all = [...el.querySelectorAll('text, tspan')].map((part) => window.getComputedStyle(part))
+  return {
+    opacity: window.getComputedStyle(el).opacity,
+    filter: window.getComputedStyle(el).filter,
+    stroke: style.stroke,
+    strokeWidth: style.strokeWidth,
+    linejoin: style.strokeLinejoin,
+    linecap: style.strokeLinecap,
+    tspans: el.querySelectorAll('tspan').length,
+    widths: [...new Set(all.map((s) => s.strokeWidth))],
+    fills: [...new Set(all.map((s) => s.fill))],
+    strokes: [...new Set(all.map((s) => s.stroke))]
+  }
 }, group)
 const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-pencilmarks']
 // The width SudokuPad's Outlines on digits gives every text's stroke (--text-stroke-width); with it off the stroke has no width.
@@ -158,6 +171,11 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     assert.equal(look.linejoin, 'round')
     assert.equal(look.linecap, 'round')
     assert.match(look.stroke, /^(rgb|color)\(/)
+    // Every part of every copy, a center mark's tspans included, is stroked and filled in the one halo color at the one size.
+    assert.ok(look.tspans > 0, 'the board has a center mark to check')
+    assert.deepEqual(look.widths, ['8px'])
+    assert.deepEqual(look.fills, [look.stroke])
+    assert.deepEqual(look.strokes, [look.stroke])
     assert.deepEqual({ halo: now.layer.halo, top: now.layer.top }, now.boardTexts)
     for (const id of CELL_GROUPS) {
       assert.equal(now.cells[id].groupFilter, 'none', id)
@@ -468,20 +486,15 @@ const KINDS = [
   ['corner mark', '#svgrenderer #cell-pencilmarks text', '.sample-pencilmark'],
   ['cage total', '#svgrenderer #cages text', '.sample-label']
 ]
-const looks = (p) => p.evaluate(([kinds, sampleSel, sampleHalo, boardHalo]) => {
-  const haloOf = (sel) => {
-    const el = document.querySelector(sel)
-    const style = el && window.getComputedStyle(el.querySelector('text'))
-    return el && { opacity: window.getComputedStyle(el).opacity, stroke: style.stroke, strokeWidth: style.strokeWidth, linejoin: style.strokeLinejoin, linecap: style.strokeLinecap }
-  }
-  // A text is haloed when a copy of it, at the same place and size, is in a halo group that strokes it.
+const looks = (p) => p.evaluate(([kinds, sampleSel]) => {
+  // A text is haloed when a copy of it, at the same place and size, is in a halo group that strokes it, every tspan of the copy included.
   const read = (text, copies) => {
     const style = window.getComputedStyle(text)
     const place = (el) => JSON.stringify([el.textContent, window.getComputedStyle(el).fontSize, ...['x', 'y', 'width', 'height'].map((side) => Math.round(el.getBoundingClientRect()[side]))])
-    const haloed = [...document.querySelectorAll(copies)].some((copy) => place(copy) === place(text) && window.getComputedStyle(copy).strokeWidth !== '0px')
+    const haloed = [...document.querySelectorAll(copies)].some((copy) => place(copy) === place(text) && window.getComputedStyle(copy).strokeWidth !== '0px' && [...copy.querySelectorAll('tspan')].every((part) => window.getComputedStyle(part).strokeWidth !== '0px'))
     return { fontSize: style.fontSize, fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth, haloed }
   }
-  const out = { board: {}, sample: {}, boardHalo: haloOf(boardHalo), sampleHalo: haloOf(sampleHalo) }
+  const out = { board: {}, sample: {} }
   for (const [name, boardSel, sampleClass] of kinds) {
     const board = document.querySelector(boardSel)
     const sample = document.querySelector(`${sampleSel} > ${sampleClass}`)
@@ -489,7 +502,7 @@ const looks = (p) => p.evaluate(([kinds, sampleSel, sampleHalo, boardHalo]) => {
     out.sample[name] = sample && read(sample, `${sampleSel} > .ui-tweaks-halo text`)
   }
   return out
-}, [KINDS, SAMPLE, SAMPLE_HALO, HALO_GROUP])
+}, [KINDS, SAMPLE])
 
 async function pick (p, selects) {
   for (const [select, label] of selects) await p.locator(`${DIALOG} select[data-option="${select}"]`).selectOption({ label })
@@ -652,16 +665,17 @@ describe('The sample board in Board text, with no reload between checks', { conc
     await pick(p, [['markHalo', '8 px']])
     assert.equal((await looks(p)).sample.given.haloed, true, 'Halo size')
     await pick(p, [['haloStrength', '100%']])
-    assert.equal((await looks(p)).sampleHalo.opacity, '1', 'Halo strength')
+    assert.equal((await haloLook(p, SAMPLE_HALO)).opacity, '1', 'Halo strength')
     await pick(p, [['centerMarkSize', '130%']])
     const bigger = await looks(p)
     assert.ok(parseFloat(bigger.sample['center mark, 4 digits'].fontSize) > parseFloat(shown.sample['center mark, 4 digits'].fontSize), 'Center mark size')
     await pick(p, [['cornerMarkSize', '130%']])
     assert.ok(parseFloat((await looks(p)).sample['corner mark'].fontSize) > parseFloat(shown.sample['corner mark'].fontSize), 'Corner mark size')
-    assert.deepEqual(await looks(p), { ...(await looks(p)), board: before.board, boardHalo: before.boardHalo }, 'the real board while the dialog is open')
+    assert.deepEqual((await looks(p)).board, before.board, 'the real board while the dialog is open')
+    assert.equal(await haloLook(p), null, 'the real board has no halo while the dialog is open')
     await closeDialogWith(p, 'Cancel', DIALOG)
     assert.deepEqual((await looks(p)).board, before.board)
-    assert.equal((await looks(p)).boardHalo, null)
+    assert.equal(await haloLook(p), null)
   })
 
   it('at the same settings its font size, fill and halo match the real board\'s for each kind of text, with and without Large digits', async () => {
@@ -683,7 +697,9 @@ describe('The sample board in Board text, with no reload between checks', { conc
           assert.equal(sample.stroke, board.stroke, `${where}: stroke`)
           assert.equal(sample.strokeWidth, board.strokeWidth, `${where}: stroke width`)
         }
-        assert.deepEqual(now.sampleHalo, now.boardHalo, `${halo}: the halo's alpha and stroke`)
+        const [sampleHalo, boardHalo] = [await haloLook(p, SAMPLE_HALO), await haloLook(p)]
+        const same = ({ opacity, stroke, strokeWidth, linejoin, linecap }) => ({ opacity, stroke, strokeWidth, linejoin, linecap })
+        assert.deepEqual(sampleHalo && same(sampleHalo), boardHalo && same(boardHalo), `${halo}: the halo's alpha and stroke`)
         await closeDialogWith(p, 'Cancel', DIALOG)
       }
     }

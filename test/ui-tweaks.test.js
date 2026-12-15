@@ -485,7 +485,7 @@ test('buildCss: any Halo size strokes the halo layer\'s copies in the outline co
     const [stroke, copies, layer, ...rest] = buildCss({ ...DEFAULT_OPTIONS, markHalo: size }).split('\n')
     assert.deepEqual(rest, [])
     assert.match(stroke, / \{ stroke: none !important; \}$/)
-    assert.equal(copies, `#ui-tweaks-halo-layer > .ui-tweaks-halo text { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: ${size}px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }`)
+    assert.equal(copies, `#ui-tweaks-halo-layer > .ui-tweaks-halo text, #ui-tweaks-halo-layer > .ui-tweaks-halo tspan { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: ${size}px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }`)
     assert.equal(layer, '#ui-tweaks-halo-layer > .ui-tweaks-halo { opacity: 0.7; }')
     const targets = (rule) => rule.split(' {')[0].split(', ')
     const cell = CELL_GROUPS.map((id) => `#svgrenderer #${id} text`)
@@ -649,7 +649,7 @@ test('sampleBoardSvg: Halo size Off has no halo and keeps the stroke; a size has
   const on = sampleBoardSvg({ ...DEFAULT_OPTIONS, markHalo: 6, haloStrength: 85 })
   assert.doesNotMatch(on, /filter/)
   assert.match(on, /#ui-tweaks-sample text \{ stroke: none !important; \}/)
-  assert.ok(on.includes(`#ui-tweaks-sample .ui-tweaks-halo text { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: 6px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }`), on)
+  assert.ok(on.includes(`#ui-tweaks-sample .ui-tweaks-halo text, #ui-tweaks-sample .ui-tweaks-halo tspan { fill: ${HALO_COLOR} !important; fill-opacity: 1 !important; stroke: ${HALO_COLOR} !important; stroke-opacity: 1 !important; stroke-width: 6px !important; stroke-linejoin: round !important; stroke-linecap: round !important; paint-order: normal !important; }`), on)
   assert.ok(on.includes('#ui-tweaks-sample .ui-tweaks-halo { opacity: 0.85; }'), on)
   // The halo layer holds a copy of every text and is drawn before all of them, after the cage and its total's box.
   const [before, layer, texts] = on.match(/^(.*)<g class="ui-tweaks-halo">(.*?)<\/g>(.*)<\/svg>$/s).slice(1)
