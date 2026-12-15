@@ -30,35 +30,36 @@ describe('openScriptDialog', { concurrency: false }, () => {
     assert.equal(await p.locator('.dialog').count(), 0)
   })
 
-  // A stand-in for a dialog: each button or key removes one.
-  const standIn = (html, escape) => p.evaluate(([body, onEscape]) => {
-    document.body.insertAdjacentHTML('beforeend', body)
-    // On top of the app, where a click can reach it.
-    for (const el of document.querySelectorAll('.dialog')) el.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;background:#fff'
-    for (const button of document.querySelectorAll('.dialog button')) button.onclick = () => button.parentElement.remove()
-    if (onEscape) document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelector('.dialog')?.remove() }, { once: true })
-  }, [html, escape])
-  const open = () => p.locator('.dialog').count()
+  // Stand-ins for dialogs on a blank page, clear of SudokuPad's styles: each button or Escape removes one.
+  const standIn = async (html, escape) => {
+    const blank = await context.newPage()
+    await blank.setContent(html)
+    await blank.evaluate((onEscape) => {
+      for (const button of document.querySelectorAll('button')) button.addEventListener('click', () => button.parentElement?.remove())
+      if (onEscape) document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelector('.dialog')?.remove() })
+    }, escape)
+    return blank
+  }
+  const cancellable = '<div class="dialog"><button>Cancel</button></div>'
+  const open = (page) => page.locator('.dialog').count()
 
   it('closeLeftoverDialog presses Escape where there is no Cancel, goes again for a second dialog, and says when one stays', async () => {
-    await standIn('<div class="dialog">no button</div>', true)
-    await closeLeftoverDialog(p)
-    assert.equal(await open(), 0)
-    await standIn('<div class="dialog"><button>Cancel</button></div><div class="dialog"><button>Cancel</button></div>')
-    await closeLeftoverDialog(p)
-    assert.equal(await open(), 0)
-    await standIn('<div class="dialog">stays</div>')
-    await assert.rejects(closeLeftoverDialog(p), /would not close/)
-    await p.locator('.dialog').evaluate((el) => el.remove())
+    const escaping = await standIn('<div class="dialog">no button</div>', true)
+    await closeLeftoverDialog(escaping)
+    assert.equal(await open(escaping), 0)
+    const two = await standIn(cancellable + cancellable)
+    await closeLeftoverDialog(two)
+    assert.equal(await open(two), 0)
+    await assert.rejects(async () => closeLeftoverDialog(await standIn('<div class="dialog">stays</div>')), /would not close/)
   })
 
   it('closeAfterCase closes only the dialog a failed case opened', async () => {
-    await standIn('<div class="dialog"><button>Cancel</button></div>')
-    await closeAfterCase(p, true, false)
-    await closeAfterCase(p, false, true)
-    assert.equal(await open(), 1)
-    await closeAfterCase(p, false, false)
-    assert.equal(await open(), 0)
+    const page = await standIn(cancellable)
+    await closeAfterCase(page, true, false)
+    await closeAfterCase(page, false, true)
+    assert.equal(await open(page), 1)
+    await closeAfterCase(page, false, false)
+    assert.equal(await open(page), 0)
   })
 
   it('the page raised no error', () => {
