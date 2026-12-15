@@ -119,3 +119,8 @@ under that layer, so their texts are copied over it as well.
 and on the recording each `<use>` of a text group landed off its group (by 13 units across and 12 up for the givens). The script
 clones each text and writes its computed styles inline, and a MutationObserver redraws the groups that changed. Pen lines, which
 SudokuPad draws between the givens and the marks, now paint over the marks' halos.
+
+A copy is outside its layer, so it takes what the layer is hidden by: SudokuPad's fog masks `#underlay`, `#cages`, `#overlay` and
+`#cell-givens`, and the copies carry the same `mask`. A cage, overlay or underlay text whose middle an opaque shape covers gets no
+copy. SudokuPad 0.620.0 draws a shape half transparent unless its color carries an alpha (`applyLegacyOpacity`), so an opaque cover
+is a color such as `#ffffffff`.

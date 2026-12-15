@@ -497,19 +497,23 @@
     return made
   }
 
-  // Whether a later shape of the mixed groups hides the text's middle. A copy would bring such a text back over it.
-  /** @param {SVGGraphicsElement} text */
-  function isCovered (text) {
+  // The mixed groups' shapes that hide what is under them.
+  const opaqueShapes = () => /** @type {SVGGeometryElement[]} */ ([...document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} :is(rect, circle, ellipse, path, polygon)`).join(', '))])
+    .filter((shape) => {
+      const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
+      return fill !== 'none' && !fill.startsWith('rgba') && Number(fillOpacity) === 1 && Number(opacity) === 1
+    })
+
+  // Whether a later shape hides the text's middle. A copy would bring such a text back over it.
+  /**
+   * @param {SVGGraphicsElement} text
+   * @param {SVGGeometryElement[]} shapes
+   */
+  function isCovered (text, shapes) {
     const box = text.getBBox()
     const middle = new window.DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(text.getCTM() ?? undefined)
-    const shapes = document.querySelectorAll(HALO_MIXED_GROUPS.map((id) => `#svgrenderer #${id} :is(rect, circle, ellipse, path, polygon)`).join(', '))
-    return [...shapes].some((shape) => {
-      if (!(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING)) return false
-      const { fill, fillOpacity, opacity } = window.getComputedStyle(shape)
-      if (fill === 'none' || fill.startsWith('rgba') || Number(fillOpacity) < 1 || Number(opacity) < 1) return false
-      const geometry = /** @type {SVGGeometryElement} */ (shape)
-      return geometry.isPointInFill(middle.matrixTransform(geometry.getCTM()?.inverse()))
-    })
+    return shapes.some((shape) => Boolean(text.compareDocumentPosition(shape) & window.Node.DOCUMENT_POSITION_FOLLOWING) &&
+      shape.isPointInFill(middle.matrixTransform(shape.getCTM()?.inverse())))
   }
 
   // SudokuPad's fog hides a layer's clues by a mask on the layer, so the copies of its texts carry what the layer is hidden by.
@@ -545,11 +549,12 @@
     }
     const halo = childGroup(layer, HALO_CLASS)
     const top = childGroup(layer, HALO_TOP_CLASS)
+    const shapes = opaqueShapes()
     for (const id of changed) {
       const source = board.querySelector(`#${id}`)
       if (!source) continue
       const mixed = HALO_MIXED_GROUPS.includes(id)
-      const texts = [...source.querySelectorAll('text')].filter((text) => text.getClientRects().length > 0 && !(mixed && isCovered(text)))
+      const texts = [...source.querySelectorAll('text')].filter((text) => text.getClientRects().length > 0 && !(mixed && isCovered(text, shapes)))
       const copies = texts.map(copyText)
       const under = childGroup(halo, id)
       under.replaceChildren(...copies)
