@@ -306,10 +306,10 @@ Behavior: `docs/adjustable-grid-labels.md`.
 
 Settled in triage of #1693 (Chris, 2026-12-15); not built yet.
 
-- **Progress Backup** — the script `progress-backup.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
-  Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
 - **backup copy** — what Progress Backup holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).
+- **Progress Backup** — the script `progress-backup.user.js`. It keeps a **backup copy** of each puzzle's saved progress, and of
+  Text Anywhere's notes, outside the browser's site data, so clearing that data loses nothing it has copied.
 - **restore** — putting a **backup copy** back as the puzzle's saved progress, offered when a puzzle opens with no saved progress
   of its own, or for every puzzle at once from the dialog.
 
