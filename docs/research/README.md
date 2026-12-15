@@ -303,6 +303,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   The rule added after the missed mutants; the folder holds the measure script and runs.
 - `docs/research/tooling/fuzz-timeouts-1067-1068.md` — Two nightly fuzz timeouts no replay repeats (2026-11-23, #1067, #1068). What
   was run, the cause not found, and the harness change that presses again where a moved target is.
+- `docs/research/tooling/test-cost-1740.md` — What the fuzz, the site test and `.audit-ignore.md` cost and catch (2026-12-15,
+  #1740). The fuzz found 5 real script bugs in 33 reports; the site test caught 1 defect in 147 commits.
 
 ## The site
 
