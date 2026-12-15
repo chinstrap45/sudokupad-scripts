@@ -39,6 +39,7 @@
     "ignore": [
       "docs/research/**",
       "adjustable-grid-labels.user.js",
+      "auto-color-cells.user.js",
       "dark-page.user.js",
       "auto-rules-resizer.user.js",
       "logic-masters-list-tools.user.js",
