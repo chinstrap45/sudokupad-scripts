@@ -31,8 +31,8 @@ export const PLANTS = [
     file: 'auto-color-cells.user.js',
     kind: 'rule',
     bug: 'Auto Color Cells gives a 5 the color of a 4',
-    find: ': keyOfDigit[placed]\n',
-    replace: ': keyOfDigit[placed === \'5\' ? \'4\' : placed]\n',
+    find: ': keyOfDigit[placed];\n',
+    replace: ': keyOfDigit[placed === "5" ? "4" : placed];\n',
     expect: /digit-cells-colored/
   },
   {
@@ -103,8 +103,8 @@ export const PLANTS = [
     file: 'auto-color-cells.user.js',
     kind: 'rule',
     bug: 'Auto Color Cells takes a digit entered within 30 ms of the last one for a key repeat and leaves its cell uncolored, a guard against a double fire that fires on a fast second entry',
-    find: 'const touched = [...app.puzzle.selectedCells]\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action)',
-    replace: 'const touched = [...app.puzzle.selectedCells]\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action)\n        const sinceLast = Date.now() - (window.lastEntryAt ?? -Infinity)\n        window.lastEntryAt = Date.now()\n        if (sinceLast < 30) return stock(action)',
+    find: 'const touched = [...app.puzzle.selectedCells];\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action);',
+    replace: 'const touched = [...app.puzzle.selectedCells];\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action);\n        const sinceLast = Date.now() - (window.lastEntryAt ?? -Infinity);\n        window.lastEntryAt = Date.now();\n        if (sinceLast < 30) return stock(action);',
     expect: /digit-cells-colored/
   },
   {
