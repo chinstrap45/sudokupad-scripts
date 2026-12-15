@@ -12,6 +12,7 @@ const KINDS = ['replaces', 'writes']
 // The receivers a script writes SudokuPad members through: the app, its puzzle, the pen and letter tools, and the large puzzle feature.
 const WRITE_RECEIVER = String.raw`(?:Framework\.)?app(?:\.puzzle)?|puzzle|tool|ToolLetter\.tool|ToolPen\.tool|feature`
 const WRITE = new RegExp(String.raw`\b(?:${WRITE_RECEIVER})\.(\w+)(?:\.length)? (?:\|\||&&|\?\?|[-+*/])?= `, 'g')
+// A built script's strings are double-quoted (esbuild), so a member is named in either quote.
 // A call that puts a function or value in place of a SudokuPad member: the shared `.wrap(owner, 'method', ...)` and Pen Tool Extras'
 // `withOwnProperty(owner, 'name', ...)`, each as the call and as the call with its member named (in either quote: the build writes double ones).
 const REPLACE_CALLS = [
