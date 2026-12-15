@@ -158,7 +158,7 @@ describe('Adjustable Grid Labels\' button beside SudokuPad\'s own', { concurrenc
 describe('Adjustable Grid Labels with a failing menu', () => {
   it('turns the button off with a skip line, and the labels still draw', async () => {
     const skip = /^adjustable-grid-labels: button skipped because SudokuPad changed:/
-    const code = scriptSource(FILE).replace('function drawMenu (menu) {', 'function drawMenu (menu) {\n    throw new Error(\'planted\')')
+    const code = scriptSource(FILE).replace('function drawMenu(menu) {', 'function drawMenu(menu) {\n    throw new Error(\'planted\')')
     const { context, p, errors, oneSkip } = await withPlant(browser(), code, skip)
     try {
       await p.locator(BUTTON).waitFor({ state: 'visible' })
@@ -177,7 +177,7 @@ describe('Adjustable Grid Labels with a failing button', () => {
   const planted = (find, plant) => scriptSource(FILE).replace(find, `${find}\n    ${plant}`)
 
   it('a throw while installing takes the button away with a skip line, and the labels still draw', async () => {
-    const { context, p, errors, oneSkip } = await withPlant(browser(), planted('function installButton () {', 'throw new Error(\'planted\')'), skip)
+    const { context, p, errors, oneSkip } = await withPlant(browser(), planted('function installButton() {', 'throw new Error(\'planted\')'), skip)
     try {
       await oneSkip()
       assert.equal(await p.locator(BUTTON).count(), 0)
@@ -189,9 +189,9 @@ describe('Adjustable Grid Labels with a failing button', () => {
   })
 
   it('a throw while the button shows the labels\' state takes the button away, and the labels still draw', async () => {
-    // Thrown past the early return, so the button is in the row by then.
-    const shown = 'const showButtonState = () => {\n    const element = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))\n    if (!element) return'
-    const { context, p, errors, oneSkip } = await withPlant(browser(), planted(shown, 'throw new Error(\'planted\')'), skip)
+    // Thrown only when the button is in the row, as the early return would otherwise end it first.
+    const shown = 'const showButtonState = () => {'
+    const { context, p, errors, oneSkip } = await withPlant(browser(), planted(shown, 'if (document.querySelector(BUTTON)) throw new Error(\'planted\')'), skip)
     try {
       await oneSkip()
       assert.equal(await p.locator(BUTTON).count(), 0)
