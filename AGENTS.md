@@ -11,36 +11,22 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   **Prod branch**: `main`
 - **Site and hosting**: before you change `site/`, a picture, a slideshow or the hosting: read `docs/agents/site.md`. `site/` is
   the static homepage and one details page per script that has one.
-- **`docs/research/`**: research notes, chiefly what was read from SudokuPad's source, and also screenshots, the scripts that take
-  them and frozen scratch. Each script's notes and pictures are in its own folder (`docs/research/<script name>/`), pictures of a
-  whole site page in `docs/research/site/`, notes about the repo's own tooling (fuzz, Tampermonkey, shared code, hosting) in
-  `docs/research/tooling/`, and notes about SudokuPad itself at the top. `docs/research/README.md` indexes every note, and
-  `test/doc-paths.test.js` fails when a path named there or in this file is missing.
+- **`docs/research/`**: research notes, screenshots and frozen scratch. Before you add or move a note: read `docs/research/README.md`,
+  which says where each kind goes and indexes every note; `test/doc-paths.test.js` fails when a path named there or in this file is missing.
 - **Tests**: unit tests are in `test/` (`test/<script name>.test.js`), each shared module's in `lib/<name>.test.js`, and live tests in
   `live/<script name>/`. Every `*.user.js` stays at the root: every installed copy checks that address for updates. Never edit `color-by-digit.user.js`:
   it is Auto Color Cells' handover, frozen at 0.28.1 (`GLOSSARY.md`), and a change to Auto Color Cells never touches it; `test/auto-color-cells-handover.test.js` fails when its bytes change (#1620).
 - **Module formats**: CommonJS at the root and in `test/` (`require`, `.js`); ES modules in `src/` (`import` and `export`, `.js`, with `src/package.json` saying `"type": "module"`) and in `lib/` (`import` and `export`, `.js`, with `lib/package.json` saying `"type": "module"`; its `*.test.js` are ES modules too) and in `live/` (`.mjs`), and a `test/` file that reads `live/` as one (`.mjs`). A `test/` file reads a `lib/` module with `require('../lib/<name>.js')`, setting the page globals it reads (`Framework`, `document`) on `globalThis` first (#1700, ADR 0013).
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
 - **The PR fuzz** (`.github/workflows/fuzz-pr.yml`) is advisory, not a required check: read a red one, do not wait on it to merge; it comments the seed on the PR (`live/README.md` § The pull-request fuzz).
-- **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push that updates the `dev` branch runs `npm test` and
-  `npm run lint` first and is refused on a red one, or when the pushed commit is not the checked-out HEAD or tracked files differ
-  from it. Other pushes, a promotion's push to `main` included, pass through, and no live test runs (Chris, 2026-12-01).
-  `sh hooks/install.sh` writes `.git/hooks/pre-push.foreign`, which the commit-identity guard's `pre-push` calls; it runs the pushing
-  checkout's tracked gate, so a gate change needs no reinstall, and a checkout whose branch lacks the gate file has every push
-  refused until `dev` is merged into it. `test/pre-push-main-gate.test.js` covers both.
+- **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push to `dev` runs `npm test` and `npm run lint` first and is refused on a red one; `sh hooks/install.sh` installs it, and the script's header has the rest.
 - **The daily watch**: `.github/workflows/watch.yml` runs `npm run watch:live`, the full live suite, on `dev` every night at 06:17
   UTC on GitHub Actions (and by hand through `workflow_dispatch`); `live/README.md` § The daily watch has the rule.
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
   against the recorded SudokuPad; the nightly watch runs it on `dev`, never the PR seam. Before you change a step or its baseline:
   read `live/README.md` § The timing script.
-- **Logic Masters Puzzle Preview** (`logic-masters-puzzle-preview.user.js`) and **Logic Masters List Tools**
-  (`logic-masters-list-tools.user.js`): run on logic-masters.de, not SudokuPad. Puzzle Preview's first version is juggler's,
-  published here with their permission (Chris, 2026-11-21). `OTHER_SITE_SCRIPTS` in `script-registry.js` keeps them out of every
-  loop over SudokuPad's scripts (`scriptFiles()`), while the homepage (only the dev site's for a `DEV_SCRIPTS` script, #1348) and
-  version checks still cover them (`publishedScriptFiles()`). No test, check or screenshot requests logic-masters.de, which
-  answered a few requests with a 503: `live/logic-masters-puzzle-preview/` and `live/logic-masters-list-tools/` serve synthetic
-  pages. Debugging a bug by hand may query it, a few requests at a time and never in bulk (Chris, 2026-11-21): it answers 503
-  after a few dozen requests in a minute or two.
+- **Logic Masters Puzzle Preview** and **Logic Masters List Tools** run on logic-masters.de, not SudokuPad. Before you change
+  `logic-masters-*.user.js` or query logic-masters.de: read `docs/agents/logic-masters.md` (no test requests the site).
 - **`GLOSSARY.md`**: the vocabulary.
 - **A change to what a script shows** (its panel, buttons, dialog or what it draws) updates that script's text in `site/`, in its
   reference page where it has one (`docs/<script name>.md`, as `docs/pen-tool-extras.md`) and in the README's script notes, and
@@ -128,7 +114,4 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   SudokuPad now, so no PR, ticket or report names it as owed (Chris, 2026-11-07).
 
 `npm run lint` runs after the tests in `land.testcmd` and in CI: run it before you hand off a change. It is StandardJS (excluding
-`docs/research/`), then `npm run typecheck` (#1408): `typecheck.js` runs the pinned `tsc` with `checkJs` twice. The first run
-covers `lib/`, `types/` and every published `*.user.js` (`tsconfig.json`, #1409), each copied lib block blanked so it is checked
-once, in `lib/`. The second adds `live/` and `test/`, with Node's types from the pinned @types/node devDependency
-(`tsconfig.tools.json`, #1410); what only they read is declared in `types/tools/`. Both packages come from `npm ci`.
+`docs/research/`), then `npm run typecheck`; `typecheck.js`'s header explains its two `tsc` passes. Both packages come from `npm ci`.

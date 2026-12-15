@@ -9,45 +9,45 @@ export const OPTIONS = [
   { id: 'rightDrag', key: 'UiTweaks_rightDrag', label: 'Right-drag pans only when zoomed in', hint: 'With SudokuPad\'s Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.', default: true },
   { id: 'wheelMode', key: 'UiTweaks_wheelMode', label: 'Mouse wheel changes mode', hint: 'Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.', default: false }
 ]
-export const DIGIT_PAD = 'digitPad'
-export const DIGIT_PAD_LABEL = 'Digit pad size'
-export const DIGIT_PAD_STEPS = [{ label: 'Smaller', percent: 80 }, { label: 'Normal', percent: 100 }, { label: 'Larger', percent: 125 }, { label: 'Largest', percent: 150 }]
-const DIGIT_PAD_SIZES = DIGIT_PAD_STEPS.map((step) => step.percent)
-export const DIGIT_PAD_DEFAULT = 100
-const DIGIT_PAD_KEY = 'UiTweaks_digitPad'
-// The eight percentages an earlier build offered; a saved one reads as the nearest step, a tie going to the one nearer Normal.
-const OLD_DIGIT_PAD_PERCENTS = [80, 90, 100, 110, 120, 130, 140, 150]
-const nearestStep = (percent) => DIGIT_PAD_SIZES.reduce((best, size) => {
-  const [gap, bestGap] = [Math.abs(size - percent), Math.abs(best - percent)]
-  return gap < bestGap || (gap === bestGap && Math.abs(size - DIGIT_PAD_DEFAULT) < Math.abs(best - DIGIT_PAD_DEFAULT)) ? size : best
-})
-const savedDigitPad = (data) => (DIGIT_PAD_SIZES.includes(data) || OLD_DIGIT_PAD_PERCENTS.includes(data) ? nearestStep(data) : undefined)
+// The size rows are sliders (#1730): each range holds every step an earlier pulldown offered, so a saved value still reads as it is.
+const stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step)
+const MARK_RANGE = { min: 100, max: 150, step: 5 }
+export const SIZE_RANGES = {
+  markHalo: { min: 0, max: 10, step: 1 },
+  haloStrength: { min: 20, max: 100, step: 5 },
+  digitSize: { min: 100, max: 130, step: 1 },
+  centerMarkSize: MARK_RANGE,
+  cornerMarkSize: MARK_RANGE
+}
+export const SIZE_NAMES = Object.keys(SIZE_RANGES)
 
 // The digit halo (docs/research/digit-outline-halo/README.md): a size in px, 0 for Off, behind every board text SudokuPad's Outlines on digits strokes (docs/research/sudokupad-board-text-groups.md).
 export const MARK_HALO = 'markHalo'
 export const MARK_HALO_LABEL = 'Halo size'
-export const MARK_HALO_SIZES = [0, 2, 4, 6, 8, 10]
+export const MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo)
 const MARK_HALO_KEY = 'UiTweaks_markHalo'
 export const MARK_HALO_DEFAULT = 0
+// The readout beside a size slider: Halo size in px or Off, the rest in percent.
+export const sizeText = (name, value) => (name !== MARK_HALO ? `${value}%` : value === MARK_HALO_DEFAULT ? 'Off' : `${value} px`)
 const savedMarkHalo = (data) => (MARK_HALO_SIZES.includes(data) ? data : undefined)
 
 // How solid the halo is, in percent: the alpha of its color.
 export const HALO_STRENGTH = 'haloStrength'
 export const HALO_STRENGTH_LABEL = 'Halo strength'
-export const HALO_STRENGTHS = [50, 70, 85, 100]
+export const HALO_STRENGTHS = stepsOf(SIZE_RANGES.haloStrength)
 const HALO_STRENGTH_KEY = 'UiTweaks_haloStrength'
 const HALO_STRENGTH_DEFAULT = 70
 const savedHaloStrength = (data) => (HALO_STRENGTHS.includes(data) ? data : undefined)
 
 // The sizes of digits (givens and entered) and of center and corner marks, in percent of SudokuPad's own (docs/research/sudokupad-digit-size.md).
 export const DIGIT_SIZE = 'digitSize'
-export const DIGIT_SIZES = [100, 105, 110, 115, 120]
+export const DIGIT_SIZES = stepsOf(SIZE_RANGES.digitSize)
 export const DIGIT_SIZE_DEFAULT = 100
 const DIGIT_SIZE_KEY = 'UiTweaks_digitSize'
 const savedDigitSize = (data) => (DIGIT_SIZES.includes(data) ? data : undefined)
 export const CENTER_MARK_SIZE = 'centerMarkSize'
 export const CORNER_MARK_SIZE = 'cornerMarkSize'
-export const MARK_SIZES = [100, 110, 120, 130]
+export const MARK_SIZES = stepsOf(MARK_RANGE)
 export const MARK_SIZE_DEFAULT = 100
 const CENTER_MARK_SIZE_KEY = 'UiTweaks_centerMarkSize'
 const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
@@ -59,7 +59,6 @@ export const SLOW_NOTE = '* can slow a very large puzzle.'
 
 export const OPTION_ROWS = [
   ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
-  { name: DIGIT_PAD, key: DIGIT_PAD_KEY, fallback: DIGIT_PAD_DEFAULT, read: savedDigitPad },
   { name: MARK_HALO, key: MARK_HALO_KEY, fallback: MARK_HALO_DEFAULT, read: savedMarkHalo },
   { name: HALO_STRENGTH, key: HALO_STRENGTH_KEY, fallback: HALO_STRENGTH_DEFAULT, read: savedHaloStrength },
   { name: DIGIT_SIZE, key: DIGIT_SIZE_KEY, fallback: DIGIT_SIZE_DEFAULT, read: savedDigitSize },

@@ -4,15 +4,15 @@ import { snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/s
 import { tableKeys, changedRows } from '../../lib/settings-table.js'
 import { writeStyle } from '../../lib/write-style.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID } from './names.js'
-import { OPTIONS, DIGIT_PAD, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { OPTIONS, SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from './right-drag.js'
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage } from './color-pages.js'
-import { buildCss } from './board-css.js'
+import { buildCss, HALO_LAYER_ID } from './board-css.js'
 import { watchHaloCopies } from './halo.js'
 import { sampleBoardSvg, fitCageLabelBox } from './sample.js'
-import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, optionRow, DIGIT_PAD_ROW, BOARD_TEXT_ROWS, COLOR_PAGE_ROWS, SELECT_ROWS } from './dialog-rows.js'
+import { DIALOG_ID, DIALOG_STYLE_ID, DIALOG_CSS, optionRow, BOARD_TEXT_ROWS, COLOR_PAGE_ROWS } from './dialog-rows.js'
 
 // Starts the script on a SudokuPad page: `guard` is the entry's, `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
@@ -102,20 +102,27 @@ export function runPage (guard, skips, VERSION) {
   let recentreBoard = () => {}
 
   // With the halo's copies off, SudokuPad's own outline stays on the text.
-  function writeBoardStyle () {
-    writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...options, [MARK_HALO]: 0 } : options))
+  function writeBoardStyle (shown = options) {
+    writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown))
+  }
+
+  // The dialog's size sliders show on the board while they are dragged: the saved options with the draft's sizes, until the dialog closes (#1730).
+  function previewSizes (draft) {
+    const shown = { ...options }
+    for (const name of SIZE_NAMES) shown[name] = draft[name]
+    // The copies come and go with Off; a size or strength is a style rule alone, so a drag does not redraw them.
+    const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off
+    if (copiesWanted !== (document.getElementById(HALO_LAYER_ID) !== null)) watchHaloCopies(copiesWanted, digitHalo)
+    writeBoardStyle(shown)
   }
 
   function applyOptions (next) {
-    const padChanged = next[DIGIT_PAD] !== options[DIGIT_PAD]
     const rightDragTurnedOn = next.rightDrag && !options.rightDrag
     options = next
     if (rightDragTurnedOn) recentreBoard()
     watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo)
     writeBoardStyle()
     applyLetterKeys(next)
-    // SudokuPad fits #controls to its box only on a resize, so a size change is not seen until one.
-    if (padChanged) window.dispatchEvent(new Event('resize'))
   }
 
   skips.digitHalo = () => {
@@ -160,26 +167,31 @@ export function runPage (guard, skips, VERSION) {
           })
         }
       },
-      restore: () => restoreDefaults()
+      restore: () => restoreDefaults(),
+      // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
+      onClosed: () => previewSizes(options)
     })
     if (!body) return
     const field = (name) => /** @type {HTMLInputElement} */ (body.querySelector(`[data-option="${name}"]`))
     const drawSample = () => {
+      previewSizes(draft)
       const holder = body.querySelector(`.${CLASS_PREFIX}sample-holder`)
       if (!holder) return
       holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting('compactmarks')) })
       fitCageLabelBox(holder)
     }
     const showDraft = (name) => {
-      if (SELECT_ROWS.includes(name)) field(name).value = String(draft[name])
-      else field(name).checked = draft[name]
+      if (SIZE_NAMES.includes(name)) {
+        field(name).value = String(draft[name])
+        body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name])
+      } else field(name).checked = draft[name]
       drawSample()
     }
     const restoreDefaults = () => OPTION_ROWS.forEach((row) => {
       draft[row.name] = DEFAULT_OPTIONS[row.name]
       showDraft(row.name)
     })
-    body.innerHTML = OPTIONS.map(optionRow).join('') + DIGIT_PAD_ROW + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS
+    body.innerHTML = OPTIONS.map(optionRow).join('') + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS
     const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
     const showPageButtons = () => {
       const palette = colorPages.run(() => Framework.app.tools.colour.palette)
@@ -195,9 +207,11 @@ export function runPage (guard, skips, VERSION) {
     showPageButtons()
     OPTION_ROWS.forEach((row) => {
       showDraft(row.name)
-      field(row.name).addEventListener('change', settingsEntry.bind((event) => {
-        draft[row.name] = SELECT_ROWS.includes(row.name) ? Number(event.target.value) : event.target.checked
-        drawSample()
+      const sized = SIZE_NAMES.includes(row.name)
+      // `input` fires at every step of a drag, `change` only when it is let go.
+      field(row.name).addEventListener(sized ? 'input' : 'change', settingsEntry.bind((event) => {
+        draft[row.name] = sized ? Number(event.target.value) : event.target.checked
+        showDraft(row.name)
       }))
     })
   }

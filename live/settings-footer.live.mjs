@@ -34,7 +34,7 @@ const measure = (p) => p.evaluate(() => {
   return {
     scrolls: dialog.scrollHeight > dialog.clientHeight,
     view: { top, bottom, left, width: dialog.clientWidth },
-    row: { top: rowBox.top, bottom: rowBox.bottom },
+    row: { top: rowBox.top, bottom: rowBox.bottom, left: rowBox.left, right: rowBox.right },
     stuck: gap > -0.5 && gap < (parseFloat(window.getComputedStyle(row).bottom) || 0) + 0.5,
     buttons: [...row.querySelectorAll('button')].map((b) => {
       const { top, bottom, left, width, height } = b.getBoundingClientRect()
@@ -47,11 +47,13 @@ const scrollDialog = (p, share) => p.locator('.dialog').evaluate((d, s) => { d.s
 
 const picture = (p, clip) => p.screenshot({ animations: 'disabled', caret: 'hide', clip })
 
-// What shows from the row's top line to the dialog's lower edge, across the dialog's whole width.
+// What shows from the row's top line to the dialog's lower edge, across the row's own width: the side margins need no cover, since the content is inset as far as they are
+// wide, and a glyph's antialiasing on the content column's edge (#1730) is not content under the row.
 async function footerPicture (p) {
   const { view, row } = await measure(p)
   const y = Math.ceil(row.top)
-  return picture(p, { x: view.left, y, width: view.width, height: Math.floor(view.bottom) - y })
+  const x = Math.ceil(row.left)
+  return picture(p, { x, y, width: Math.floor(row.right) - x, height: Math.floor(view.bottom) - y })
 }
 
 // How many pixels of two pictures of one clip differ by more than the renderer's own noise.

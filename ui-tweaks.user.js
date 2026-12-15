@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.120
+// @version      0.1.121
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -44,8 +44,6 @@ var __exports = (() => {
     CELL_WIDTH: () => CELL_WIDTH,
     CENTER_MARK_WIDTHS: () => CENTER_MARK_WIDTHS,
     DEFAULT_OPTIONS: () => DEFAULT_OPTIONS,
-    DIGIT_PAD_LABEL: () => DIGIT_PAD_LABEL,
-    DIGIT_PAD_STEPS: () => DIGIT_PAD_STEPS,
     DIGIT_SIZES: () => DIGIT_SIZES,
     FEATURES: () => FEATURES,
     HALO_STRENGTHS: () => HALO_STRENGTHS,
@@ -54,6 +52,7 @@ var __exports = (() => {
     MARK_SIZES: () => MARK_SIZES,
     OPTIONS: () => OPTIONS,
     READERS: () => READERS,
+    SIZE_RANGES: () => SIZE_RANGES,
     SLOW_NOTE: () => SLOW_NOTE,
     SLOW_OPTIONS: () => SLOW_OPTIONS,
     VERSION: () => VERSION,
@@ -1089,38 +1088,37 @@ ${stack}`;
     { id: "rightDrag", key: "UiTweaks_rightDrag", label: "Right-drag pans only when zoomed in", hint: "With SudokuPad's Test Large Puzzle UI on, a right-drag pans the board only after you zoom in, and zooming back out centers it again.", default: true },
     { id: "wheelMode", key: "UiTweaks_wheelMode", label: "Mouse wheel changes mode", hint: "Over the board or the tool buttons, the wheel selects the next or previous tool button, wrapping round. With Test Large Puzzle UI on, Shift+wheel zooms the board instead.", default: false }
   ];
-  var DIGIT_PAD = "digitPad";
-  var DIGIT_PAD_LABEL = "Digit pad size";
-  var DIGIT_PAD_STEPS = [{ label: "Smaller", percent: 80 }, { label: "Normal", percent: 100 }, { label: "Larger", percent: 125 }, { label: "Largest", percent: 150 }];
-  var DIGIT_PAD_SIZES = DIGIT_PAD_STEPS.map((step) => step.percent);
-  var DIGIT_PAD_DEFAULT = 100;
-  var DIGIT_PAD_KEY = "UiTweaks_digitPad";
-  var OLD_DIGIT_PAD_PERCENTS = [80, 90, 100, 110, 120, 130, 140, 150];
-  var nearestStep = (percent) => DIGIT_PAD_SIZES.reduce((best, size) => {
-    const [gap, bestGap] = [Math.abs(size - percent), Math.abs(best - percent)];
-    return gap < bestGap || gap === bestGap && Math.abs(size - DIGIT_PAD_DEFAULT) < Math.abs(best - DIGIT_PAD_DEFAULT) ? size : best;
-  });
-  var savedDigitPad = (data) => DIGIT_PAD_SIZES.includes(data) || OLD_DIGIT_PAD_PERCENTS.includes(data) ? nearestStep(data) : void 0;
+  var stepsOf = ({ min, max, step }) => Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step);
+  var MARK_RANGE = { min: 100, max: 150, step: 5 };
+  var SIZE_RANGES = {
+    markHalo: { min: 0, max: 10, step: 1 },
+    haloStrength: { min: 20, max: 100, step: 5 },
+    digitSize: { min: 100, max: 130, step: 1 },
+    centerMarkSize: MARK_RANGE,
+    cornerMarkSize: MARK_RANGE
+  };
+  var SIZE_NAMES = Object.keys(SIZE_RANGES);
   var MARK_HALO = "markHalo";
   var MARK_HALO_LABEL = "Halo size";
-  var MARK_HALO_SIZES = [0, 2, 4, 6, 8, 10];
+  var MARK_HALO_SIZES = stepsOf(SIZE_RANGES.markHalo);
   var MARK_HALO_KEY = "UiTweaks_markHalo";
   var MARK_HALO_DEFAULT = 0;
+  var sizeText = (name, value) => name !== MARK_HALO ? `${value}%` : value === MARK_HALO_DEFAULT ? "Off" : `${value} px`;
   var savedMarkHalo = (data) => MARK_HALO_SIZES.includes(data) ? data : void 0;
   var HALO_STRENGTH = "haloStrength";
   var HALO_STRENGTH_LABEL = "Halo strength";
-  var HALO_STRENGTHS = [50, 70, 85, 100];
+  var HALO_STRENGTHS = stepsOf(SIZE_RANGES.haloStrength);
   var HALO_STRENGTH_KEY = "UiTweaks_haloStrength";
   var HALO_STRENGTH_DEFAULT = 70;
   var savedHaloStrength = (data) => HALO_STRENGTHS.includes(data) ? data : void 0;
   var DIGIT_SIZE = "digitSize";
-  var DIGIT_SIZES = [100, 105, 110, 115, 120];
+  var DIGIT_SIZES = stepsOf(SIZE_RANGES.digitSize);
   var DIGIT_SIZE_DEFAULT = 100;
   var DIGIT_SIZE_KEY = "UiTweaks_digitSize";
   var savedDigitSize = (data) => DIGIT_SIZES.includes(data) ? data : void 0;
   var CENTER_MARK_SIZE = "centerMarkSize";
   var CORNER_MARK_SIZE = "cornerMarkSize";
-  var MARK_SIZES = [100, 110, 120, 130];
+  var MARK_SIZES = stepsOf(MARK_RANGE);
   var MARK_SIZE_DEFAULT = 100;
   var CENTER_MARK_SIZE_KEY = "UiTweaks_centerMarkSize";
   var CORNER_MARK_SIZE_KEY = "UiTweaks_cornerMarkSize";
@@ -1129,7 +1127,6 @@ ${stack}`;
   var SLOW_NOTE = "* can slow a very large puzzle.";
   var OPTION_ROWS = [
     ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
-    { name: DIGIT_PAD, key: DIGIT_PAD_KEY, fallback: DIGIT_PAD_DEFAULT, read: savedDigitPad },
     { name: MARK_HALO, key: MARK_HALO_KEY, fallback: MARK_HALO_DEFAULT, read: savedMarkHalo },
     { name: HALO_STRENGTH, key: HALO_STRENGTH_KEY, fallback: HALO_STRENGTH_DEFAULT, read: savedHaloStrength },
     { name: DIGIT_SIZE, key: DIGIT_SIZE_KEY, fallback: DIGIT_SIZE_DEFAULT, read: savedDigitSize },
@@ -1291,24 +1288,6 @@ ${stack}`;
   // </lib:bottom-row>
 
   // src/ui-tweaks/board-css.js
-  var DIGIT_BUTTON_REM = 4;
-  var DIGIT_FONT_REM = 2;
-  var DELETE_EXTRA_REM = 0.3;
-  var DIGIT_FONT_SMALL_REM = 1.4;
-  function digitPadCss(percent) {
-    if (percent === DIGIT_PAD_DEFAULT) return false;
-    const scaled = (value) => rem(value * percent / 100);
-    const side = `${scaled(DIGIT_BUTTON_REM)}rem`;
-    const deleteWidth = `${rem(2 * scaled(DIGIT_BUTTON_REM) + DELETE_EXTRA_REM)}rem`;
-    return [
-      // SudokuPad puts the pen line-mode box at 13rem, over the Delete row of 4rem rows: three rows and a 1rem gap.
-      `.penlinemode { top: ${rem(3 * scaled(DIGIT_BUTTON_REM) + 1)}rem !important; height: ${side} !important; }`,
-      `.controls-input button.digit { flex: 0 0 ${side} !important; width: ${side} !important; height: ${side} !important; font-size: ${scaled(DIGIT_FONT_REM)}rem !important; }`,
-      // SudokuPad's own 8.3rem: two digit columns of 4rem and their 0.3rem of margin, less the Delete key's own margin.
-      `.controls-input button[data-control="delete"] { flex: 0 0 ${deleteWidth} !important; width: ${deleteWidth} !important; height: ${side} !important; }`,
-      `.tool-corner .controls-input button.digit, .tool-centre .controls-input button.digit { font-size: ${scaled(DIGIT_FONT_SMALL_REM)}rem !important; }`
-    ].join("\n");
-  }
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
   var HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`;
   var HALO_CLASS = `${CLASS_PREFIX}halo`;
@@ -1362,7 +1341,7 @@ ${group} { opacity: ${strength / 100}; }`;
   var NO_PUZZLE_FONT = 'body:not([class*="puzzlefont-"])';
   var digitSizeCss = (percent, { classes = [`${NO_PUZZLE_FONT} .cell-given`, `${NO_PUZZLE_FONT} .cell-value`], scope = "", always = false } = {}) => (percent !== DIGIT_SIZE_DEFAULT || always) && `${classes.map((cls) => `${scope ? `${scope} ` : ""}${cls}`).join(", ")} { font-size: calc(3rem * ${percent / 100}) !important; }`;
   function buildCss(options) {
-    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, digitPadCss(options[DIGIT_PAD]), haloCss(options[MARK_HALO], options[HALO_STRENGTH]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE]), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
+    return [options.hideSelect && HIDE_SELECT_CSS, options.wrapButtons && BOTTOM_ROW_CSS, haloCss(options[MARK_HALO], options[HALO_STRENGTH]), digitSizeCss(options[DIGIT_SIZE]), centerMarkCss(options[CENTER_MARK_SIZE]), cornerMarkCss(options[CORNER_MARK_SIZE])].filter(Boolean).join("\n");
   }
 
   // src/ui-tweaks/halo.js
@@ -1677,7 +1656,9 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
   var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
   var DIALOG_CSS = [
     `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: flex; align-items: center; gap: 12px; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}range { min-width: 0; }`,
+    `#${DIALOG_ID} .${CLASS_PREFIX}choice output { text-align: right; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}heading { margin: 14px 0 4px; font-weight: bold; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
@@ -1686,12 +1667,12 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     `body:has(#${DIALOG_ID}) #${NOTICE_HOST_ID} { top: 8px !important; bottom: auto !important; }`
   ].join("\n");
   var optionRow = (option) => `<label class="${CLASS_PREFIX}option"><input type="checkbox" class="${SWITCH_CLASS}" data-option="${option.id}"><span>${option.label}<small>${option.hint}</small></span></label>`;
-  var selectRow = (name, label, choices, hint) => `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice">${label}${SLOW_OPTIONS.includes(name) ? " *" : ""}<select data-option="${name}">${choices.map((choice) => `<option value="${choice.value}">${choice.text}</option>`).join("")}</select></label><small>${hint}</small></div>`;
-  var DIGIT_PAD_ROW = selectRow(DIGIT_PAD, DIGIT_PAD_LABEL, DIGIT_PAD_STEPS.map((step) => ({ value: step.percent, text: step.label })), "Smaller or larger digit buttons. SudokuPad fits the whole controls column to the window, so the digits grow most on a large screen, and on a laptop the other buttons shrink to make room.");
-  var MARK_SIZE_CHOICES = MARK_SIZES.map((size) => ({ value: size, text: `${size}%` }));
-  var BOARD_TEXT_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div><div class="${CLASS_PREFIX}sample-holder"></div>` + selectRow(MARK_HALO, MARK_HALO_LABEL, MARK_HALO_SIZES.map((size) => ({ value: size, text: size === MARK_HALO_DEFAULT ? "Off" : `${size} px` })), "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + selectRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, HALO_STRENGTHS.map((percent) => ({ value: percent, text: `${percent}%` })), "How solid the halo is. Lower is fainter.") + selectRow(DIGIT_SIZE, "Digit size", DIGIT_SIZES.map((size) => ({ value: size, text: `${size}%` })), "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + selectRow(CENTER_MARK_SIZE, "Center mark size", MARK_SIZE_CHOICES, "Bigger center marks. A mark stops growing where it would run past its cell.") + selectRow(CORNER_MARK_SIZE, "Corner mark size", MARK_SIZE_CHOICES, "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>`;
+  var sliderRow = (name, label, hint) => {
+    const { min, max, step } = SIZE_RANGES[name];
+    return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}${SLOW_OPTIONS.includes(name) ? " *" : ""}</span><input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`;
+  };
+  var BOARD_TEXT_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div><div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>`;
   var COLOR_PAGE_ROWS = `<div class="${CLASS_PREFIX}heading">Color pages</div><div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Takes effect at once. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
-  var SELECT_ROWS = [DIGIT_PAD, MARK_HALO, HALO_STRENGTH, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE];
 
   // src/ui-tweaks/page.js
   function runPage(guard2, skips2, VERSION2) {
@@ -1758,18 +1739,23 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     }
     let recentreBoard = () => {
     };
-    function writeBoardStyle() {
-      writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...options, [MARK_HALO]: 0 } : options));
+    function writeBoardStyle(shown = options) {
+      writeStyle(STYLE_ID, buildCss(digitHalo.off ? { ...shown, [MARK_HALO]: 0 } : shown));
+    }
+    function previewSizes(draft) {
+      const shown = { ...options };
+      for (const name of SIZE_NAMES) shown[name] = draft[name];
+      const copiesWanted = Boolean(shown[MARK_HALO]) && !digitHalo.off;
+      if (copiesWanted !== (document.getElementById(HALO_LAYER_ID) !== null)) watchHaloCopies(copiesWanted, digitHalo);
+      writeBoardStyle(shown);
     }
     function applyOptions(next) {
-      const padChanged = next[DIGIT_PAD] !== options[DIGIT_PAD];
       const rightDragTurnedOn = next.rightDrag && !options.rightDrag;
       options = next;
       if (rightDragTurnedOn) recentreBoard();
       watchHaloCopies(Boolean(next[MARK_HALO]) && !digitHalo.off, digitHalo);
       writeBoardStyle();
       applyLetterKeys(next);
-      if (padChanged) window.dispatchEvent(new Event("resize"));
     }
     skips2.digitHalo = () => {
       watchHaloCopies(false, digitHalo);
@@ -1811,7 +1797,9 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
             });
           }
         },
-        restore: () => restoreDefaults()
+        restore: () => restoreDefaults(),
+        // A dragged slider has shown its step on the board; closing without Save puts the saved sizes back (a Save has made them the saved ones).
+        onClosed: () => previewSizes(options)
       });
       if (!body) return;
       const field = (name) => (
@@ -1819,21 +1807,24 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
         body.querySelector(`[data-option="${name}"]`)
       );
       const drawSample = () => {
+        previewSizes(draft);
         const holder = body.querySelector(`.${CLASS_PREFIX}sample-holder`);
         if (!holder) return;
         holder.innerHTML = sampleBoardSvg(draft, { compactMarks: Boolean(Framework.getSetting("compactmarks")) });
         fitCageLabelBox(holder);
       };
       const showDraft = (name) => {
-        if (SELECT_ROWS.includes(name)) field(name).value = String(draft[name]);
-        else field(name).checked = draft[name];
+        if (SIZE_NAMES.includes(name)) {
+          field(name).value = String(draft[name]);
+          body.querySelector(`output[data-readout="${name}"]`).textContent = sizeText(name, draft[name]);
+        } else field(name).checked = draft[name];
         drawSample();
       };
       const restoreDefaults = () => OPTION_ROWS.forEach((row) => {
         draft[row.name] = DEFAULT_OPTIONS[row.name];
         showDraft(row.name);
       });
-      body.innerHTML = OPTIONS.map(optionRow).join("") + DIGIT_PAD_ROW + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS;
+      body.innerHTML = OPTIONS.map(optionRow).join("") + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS;
       const colorPageButton = (act) => (
         /** @type {HTMLButtonElement} */
         body.querySelector(`[data-color-page="${act}"]`)
@@ -1852,9 +1843,10 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
       showPageButtons();
       OPTION_ROWS.forEach((row) => {
         showDraft(row.name);
-        field(row.name).addEventListener("change", settingsEntry.bind((event) => {
-          draft[row.name] = SELECT_ROWS.includes(row.name) ? Number(event.target.value) : event.target.checked;
-          drawSample();
+        const sized = SIZE_NAMES.includes(row.name);
+        field(row.name).addEventListener(sized ? "input" : "change", settingsEntry.bind((event) => {
+          draft[row.name] = sized ? Number(event.target.value) : event.target.checked;
+          showDraft(row.name);
         }));
       });
     }
@@ -1937,7 +1929,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.120";
+  var VERSION = "0.1.121";
   var skips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
