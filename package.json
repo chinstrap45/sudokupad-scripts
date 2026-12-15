@@ -39,7 +39,9 @@
     "ignore": [
       "docs/research/**",
       "dark-page.user.js",
-      "auto-rules-resizer.user.js"
+      "auto-rules-resizer.user.js",
+      "logic-masters-list-tools.user.js",
+      "logic-masters-puzzle-preview.user.js"
     ]
   }
 }
