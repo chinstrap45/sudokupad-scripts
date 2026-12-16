@@ -349,7 +349,7 @@ describe('pages.yml (#1531)', () => {
       fs.writeFileSync(path.join(dir, name, 'site', 'index.html'), home(name))
     }
     fs.writeFileSync(path.join(dir, 'prod', 'script-registry.js'), 'module.exports = { DEV_SCRIPTS: [] }\n')
-    for (const file of ['build-site.js', 'tag-pictures.js', 'site-pages.js', 'script-registry.js']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
+    for (const file of ['build-site.js', 'tag-pictures.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
     const r = spawnSync('bash', ['-e', '-c', command], { cwd: dir, encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
     const out = /path: (\S+)/.exec(stepWith(yml, 'actions/upload-pages-artifact@'))[1]

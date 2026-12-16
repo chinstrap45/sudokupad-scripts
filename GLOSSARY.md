@@ -321,3 +321,9 @@ was judged too heavy. No script.
 - **room** — one shared grid on one SudokuPad puzzle that two or more people solve together, opened by one person and joined
   through a shared link. "Co-op room" where the plain sense of room (as in a note's **box**) could be meant.
   _Avoid_: session, lobby, game.
+
+## Changelog
+
+- **changelog line** — a commit message line `Changelog: <script name>: <one sentence>` saying what users will notice of a change to a script
+  (`<script name>` is the script's `@name` without "SudokuPad "), or `Changelog: none` when they will notice nothing. Several lines may
+  stand in one change. `changelog-check.js` fails a pull request that changes a published script with none.
