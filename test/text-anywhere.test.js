@@ -2231,10 +2231,13 @@ test('one change per gesture: a held size key, a typing session and a delete eac
 })
 
 test('an off-board note in the default color takes the light ink where it reads; a chosen color is only shaded', () => {
-  assert.equal(offBoardInk('#525252', '#000000', '#525252'), '#dddddd')
-  assert.equal(offBoardInk('rgb(82, 82, 82)', '#000000', '#525252'), '#dddddd', 'the same color written another way')
-  assert.equal(offBoardInk('#525252', '#ffffff', '#525252'), null, 'a white page keeps the note\'s own')
-  assert.equal(offBoardInk('#123456', '#000000', '#525252'), readableShade('#123456', '#000000'), 'color 2 changed by the solver')
+  assert.equal(offBoardInk('#525252', '#000000', true), '#dddddd')
+  assert.equal(offBoardInk('rgb(82, 82, 82)', '#000000', true), '#dddddd', 'the same color written another way')
+  assert.equal(offBoardInk('#525252', '#ffffff', true), null, 'a white page keeps the note\'s own')
+  assert.equal(offBoardInk('#123456', '#000000', true), readableShade('#123456', '#000000'), 'color 2 changed by the solver')
+  assert.equal(offBoardInk('#e87cf1', '#000000', true), null, 'color 2 in Pen colors keeps its bright pink hue')
+  assert.equal(offBoardInk('#cc3344', '#000000', true), readableShade('#cc3344', '#000000'), 'chromatic color 2 keeps its hue')
+  assert.equal(offBoardInk('#525252', '#000000', false), readableShade('#525252', '#000000'), 'another color number set to dark gray')
   assert.equal(offBoardInk('#000000', '#000000'), readableShade('#000000', '#000000'), 'another color number')
   assert.equal(offBoardInk('#e87cf1', '#000000'), null, 'a chosen color that reads is left alone')
 })

@@ -7,7 +7,7 @@ import { applyNoteStyle, darkPageColor } from './page.js'
 
 // How a note's text and look become elements.
 /** @param {import('./types.js').Deps} deps */
-export function createNoteView ({ state, parts }) {
+export function createNoteView ({ state }) {
   // `offset` is how far on screen a move has the note from where it is saved.
   const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box)
   // The color a note's text is drawn in: its own, or, off the board on Dark Page's color or in a box it does not read on, offBoardInk's. The saved color number stays.
@@ -20,8 +20,7 @@ export function createNoteView ({ state, parts }) {
     const light = window.getComputedStyle(document.body).getPropertyValue(BODY_BG_VAR).trim() || BOX_WHITE
     const behind = shadedAgainst(note, state.look.boxColor, { ink, page, light })
     if (!behind) return css
-    const starting = note.color === DEFAULT_COLOR ? parts.looks.startingColors().colors[DEFAULT_COLOR] : undefined
-    return offBoardInk(ink, behind, starting) || css
+    return offBoardInk(ink, behind, note.color === DEFAULT_COLOR) || css
   }
   // What the shades are drawn from, so a change of it draws the notes again; '' without Dark Page, where nothing is shaded.
   function shadeKey () {

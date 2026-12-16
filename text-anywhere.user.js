@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.176
+// @version      0.46.177
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -468,6 +468,7 @@ var __exports = (() => {
   var NOTE_COLOR_COUNT = 9;
   var COLOR_NUMBERS = Array.from({ length: NOTE_COLOR_COUNT }, (_, i) => i + 1);
   var DEFAULT_COLOR = 2;
+  var DEFAULT_INK = "#525252";
   var colorVar = (n) => `--text-anywhere-color-${n}`;
   var BODY_BG_VAR = "--body-bg";
   var PAGE_BACKGROUND = `var(${BODY_BG_VAR}, #fff)`;
@@ -1980,9 +1981,9 @@ ${stack}`;
     if (!ink || !ground || contrastRatio(ink, ground) >= MIN_CONTRAST) return null;
     return shadeToContrast(ink, ground, MIN_CONTRAST, false);
   }
-  function offBoardInk(own, behind, starting) {
-    const [ink, start, light, ground] = [own, starting ?? "", LIGHT_TEXT, behind].map(parseColor);
-    const isDefault = ink && start && toHex(ink) === toHex(start);
+  function offBoardInk(own, behind, isDefaultColor = false) {
+    const [ink, light, ground] = [own, LIGHT_TEXT, behind].map(parseColor);
+    const isDefault = isDefaultColor && ink && toHex(ink) === DEFAULT_INK;
     if (isDefault && ground && contrastRatio(light, ground) >= MIN_CONTRAST) return LIGHT_TEXT;
     return readableShade(own, behind);
   }
@@ -3062,7 +3063,7 @@ ${stack}`;
   ].join("\n");
 
   // src/text-anywhere/note-view.js
-  function createNoteView({ state, parts }) {
+  function createNoteView({ state }) {
     const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box);
     function noteInk(note, backdrop) {
       const css = noteColorCss(note.color);
@@ -3073,8 +3074,7 @@ ${stack}`;
       const light = window.getComputedStyle(document.body).getPropertyValue(BODY_BG_VAR).trim() || BOX_WHITE;
       const behind = shadedAgainst(note, state.look.boxColor, { ink, page, light });
       if (!behind) return css;
-      const starting = note.color === DEFAULT_COLOR ? parts.looks.startingColors().colors[DEFAULT_COLOR] : void 0;
-      return offBoardInk(ink, behind, starting) || css;
+      return offBoardInk(ink, behind, note.color === DEFAULT_COLOR) || css;
     }
     function shadeKey() {
       const page = darkPageColor();
@@ -5006,7 +5006,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.176";
+  var VERSION = "0.46.177";
   function boot() {
     if (typeof document === "undefined") return;
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
