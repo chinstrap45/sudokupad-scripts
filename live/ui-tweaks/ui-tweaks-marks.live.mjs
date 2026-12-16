@@ -43,7 +43,7 @@ const CELL_GROUPS = ['cell-givens', 'cell-values', 'cell-candidates', 'cell-penc
 const OUTLINE_WIDTH = '2px'
 
 // docs/research/ui-tweaks/slow-board-text-choices.md has the timing behind this list.
-const SLOW_OPTIONS = ['markHalo']
+const SLOW_OPTIONS = []
 
 const browser = useBrowser()
 
@@ -175,11 +175,11 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
-  it('a * follows the label of exactly the listed options, no choice has one, and one note says what it means', async () => {
+  it('a * follows the label of exactly the listed options, and with none listed there is no note', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     const starred = await p.locator(`${DIALOG} input[data-option]`).evaluateAll((selects) => selects.filter((select) => select.parentElement.firstChild.textContent.endsWith(' *')).map((select) => select.dataset.option))
     assert.deepEqual(starred, SLOW_OPTIONS)
-    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-slow-note`).allTextContents(), ['* can slow a very large puzzle.'])
+    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-slow-note`).count(), 0)
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
