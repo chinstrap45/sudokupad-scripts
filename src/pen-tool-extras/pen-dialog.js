@@ -4,7 +4,7 @@ import { SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
 import { redrawKeepingFocus, setOffNote, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { tableKeys, withPasted } from '../../lib/settings-table.js'
 import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, active, adoptColors, copiedSettings, dialogPalette, readPenColors, saveColors } from './colors.js'
-import { DIALOG_CSS, DIALOG_ID, renderEditor } from './dialog-view.js'
+import { DIALOG_CSS, DIALOG_ID, DIALOG_STYLE_ID, renderEditor } from './dialog-view.js'
 import { effectsOf } from './effects.js'
 import { CLASS_PREFIX, SCRIPT_NAME, dialogs, guard, saveDraft, savedData, scriptVersion, steps } from './runtime.js'
 import { SETTINGS, SETTING_NAMES, SETTING_ROWS, changedSettings, draftWithBox, inForce, settingDefaults } from './settings.js'
@@ -55,7 +55,7 @@ export function openDialog () {
     version: scriptVersion,
     detailsPage: 'pen-tool-extras.html',
     bodyId: DIALOG_ID,
-    styleId: `${DIALOG_ID}-style`,
+    styleId: DIALOG_STYLE_ID,
     css: DIALOG_CSS,
     // The largest, two-column dialog: centred in the window instead of over the board.
     centerOverBoard: false,
