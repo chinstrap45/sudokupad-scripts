@@ -54,7 +54,8 @@ const CORNER_MARK_SIZE_KEY = 'UiTweaks_cornerMarkSize'
 const savedMarkSize = (data) => (MARK_SIZES.includes(data) ? data : undefined)
 
 // The options with a choice that adds more than 100 ms to an entry's redraw on Sudokuvania 2 (docs/research/ui-tweaks/slow-board-text-choices.md).
-export const SLOW_OPTIONS = [MARK_HALO]
+/** @type {string[]} */
+export const SLOW_OPTIONS = []
 export const SLOW_NOTE = '* can slow a very large puzzle.'
 
 export const OPTION_ROWS = [

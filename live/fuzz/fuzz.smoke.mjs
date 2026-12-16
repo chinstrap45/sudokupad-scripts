@@ -505,14 +505,15 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     const tweaks = (p) => p.evaluate(() => ['tab', 'hideSelect', 'wrapButtons'].map((id) => Framework.getData(`UiTweaks_${id}`)))
     const colorOf = (p) => p.evaluate(() => Framework.getData('DarkPage_color'))
 
-    it('Save keeps the two options and a Tab option clicked off and on again, and Cancel keeps none', async () => {
-      assert.deepEqual(await afterSteps(puzzle, [['ui tweaks dialog', [true, true, true, false, true]]], tweaks), [null, true, true], 'the Tab option, back on, is at its default and saves no key')
+    // The fuzz page runs Auto Color Cells, whose row cap wraps the buttons, so Wrap buttons is disabled there and keeps its default (#1739).
+    it('Save keeps Select hidden and a Tab option clicked off and on again, a disabled Wrap buttons saves nothing, and Cancel keeps none', async () => {
+      assert.deepEqual(await afterSteps(puzzle, [['ui tweaks dialog', [true, true, true, false, true]]], tweaks), [null, true, null], 'the Tab option, back on, is at its default and saves no key')
       assert.deepEqual(await afterSteps(puzzle, [['ui tweaks dialog', [true, true, true, false, false]]], tweaks), [null, null, null])
     })
 
     it('Restore defaults then Save puts the options back to the defaults, saved as no key', async () => {
       const first = ['ui tweaks dialog', [true, true, false, false, true]]
-      assert.deepEqual(await afterSteps(puzzle, [first], tweaks), [null, true, true], 'the first Save leaves two options off their defaults')
+      assert.deepEqual(await afterSteps(puzzle, [first], tweaks), [null, true, null], 'the first Save leaves Select hidden off its default')
       assert.deepEqual(await afterSteps(puzzle, [first, ['ui tweaks dialog', [true, true, false, true, true]]], tweaks), [null, null, null])
     })
 

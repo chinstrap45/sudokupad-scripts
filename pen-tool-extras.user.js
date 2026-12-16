@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.6
+// @version      1.34.7
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -3024,6 +3024,41 @@ ${stack}`;
     return layerIn(MARKS_LAYER_ID, false);
   }
 
+  // lib/two-column.js
+  // <lib:two-column>
+  var GRID_LINE_COLOR = "#ddd";
+  var COLUMN_GAP_PX = 24;
+  var ONE_COLUMN_BELOW_PX = 600;
+  var twoColumnCss = ({ editor, prefix, columns, width = "fit-content" }) => [
+    // Sized to its content and centred in the window; the paragraph around the editor loses SudokuPad's bottom margin so the vertical line meets the footer's line.
+    `.dialog:has(${editor}) { width: ${width} !important; max-width: 96vw !important; }`,
+    `.dialog p:has(> ${editor}) { margin-bottom: 0 !important; }`,
+    `.dialog:has(${editor}) .dialog-options { margin-top: 0 !important; }`,
+    `${editor} .${prefix}layout { display: grid; grid-template-columns: ${columns}; margin-top: 8px; }`,
+    // Every cell has its own top line, so the vertical line starts at the line under the title.
+    `${editor} .${prefix}cell { min-width: 0; padding: 10px ${COLUMN_GAP_PX}px 10px 0; border-top: 1px solid ${GRID_LINE_COLOR}; }`,
+    `${editor} .${prefix}cell:nth-child(2n) { border-left: 1px solid ${GRID_LINE_COLOR}; padding: 10px 0 10px ${COLUMN_GAP_PX}px; }`,
+    `${editor} .${prefix}section-title { font-weight: 600; margin: 0 0 4px; }`,
+    // It starts at the vertical line: the column gap and the line's own width back.
+    `${editor} .${prefix}divider { border-top: 1px solid ${GRID_LINE_COLOR}; margin: 10px 0 10px calc(-1 * (${COLUMN_GAP_PX}px + 1px)); }`,
+    `@media (max-width: ${ONE_COLUMN_BELOW_PX}px) {
+${editor} .${prefix}layout { grid-template-columns: minmax(0, 1fr); }
+${editor} .${prefix}cell:nth-child(n) { border-left: none; padding: 10px 0; }
+${editor} .${prefix}divider { margin-left: 0; }
+}`
+  ].join("\n");
+  var twoColumnHtml = (prefix) => {
+    const cell = (markup) => `<div class="${prefix}cell">${markup}</div>`;
+    return {
+      /** @param {...string} cells each block's markup, left to right, then top to bottom */
+      layout: (...cells) => `<div class="${prefix}layout">${cells.map(cell).join("")}</div>`,
+      /** @param {string} text */
+      sectionTitle: (text) => `<div class="${prefix}section-title">${text}</div>`,
+      divider: `<div class="${prefix}divider"></div>`
+    };
+  };
+  // </lib:two-column>
+
   // src/pen-tool-extras/dialog-view.js
   var DIALOG_ID = `${CLASS_PREFIX}editor`;
   var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
@@ -3038,11 +3073,8 @@ ${stack}`;
     return `<svg width="${width}" height="16" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
   };
   var NOTE = `${CLASS_PREFIX}note`;
-  var SECTION_TITLE = `${CLASS_PREFIX}section-title`;
-  var DIVIDER = `<div class="${CLASS_PREFIX}divider"></div>`;
-  var GRID_LINE_COLOR = "#ddd";
+  var { layout, sectionTitle, divider: DIVIDER } = twoColumnHtml(CLASS_PREFIX);
   var MARKS_LINE_COLOR = "#eee";
-  var COLUMN_GAP_PX = 24;
   var SLIDER_PX = 96;
   var MARK_CELL_PX = 28;
   var MARK_COLUMNS = ["x", "circle", "directions", "dot"];
@@ -3051,31 +3083,18 @@ ${stack}`;
     ["Corner", [["cornerX", "Corner X Mark"], ["cornerCircle", "Corner Circle"], null, null]],
     ["Cell", [["cellCross", "Cell Cross"], ["cellCircle", "Cell Circle"], null, ["cellDot", "Cell Dot"]]]
   ];
-  var ONE_COLUMN_BELOW_PX = 600;
   var SLIDER_COLUMNS = `${CLASS_PREFIX}columns`;
   var CELL = `${CLASS_PREFIX}cell`;
   var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
-  var sectionTitle = (text) => `<div class="${SECTION_TITLE}">${text}</div>`;
   var EDITOR = `#${DIALOG_ID}`;
-  var OPTIONS = `.dialog:has(${EDITOR}) .dialog-options`;
   var hiddenRowCss = (name) => `${EDITOR}:not(:has(input[data-box="${SETTINGS[name].dialog.under}"]:checked)) [data-row="${name}"] { visibility: hidden; }`;
   var DIALOG_CSS = [
-    // Sized to its content and centred in the window; the paragraph around the editor loses SudokuPad's bottom margin so the vertical line meets the footer's line.
-    `.dialog:has(${EDITOR}) { width: fit-content !important; max-width: 96vw !important; }`,
-    `.dialog p:has(> ${EDITOR}) { margin-bottom: 0 !important; }`,
-    `${OPTIONS} { margin-top: 0 !important; }`,
+    // The first column is as wide as the marks table; the pen colors fill it and never set it.
+    twoColumnCss({ editor: EDITOR, prefix: CLASS_PREFIX, columns: "max-content 1fr" }),
     ...SETTING_NAMES.filter((name) => SETTINGS[name].dialog.under).map(hiddenRowCss),
     `${EDITOR} .${NOTE} { margin: 6px 0; max-width: 20em; }`,
     // In the first column the note wraps to the column set by the marks table; it never sets it.
     `${EDITOR} .${CELL} .${NOTE} { width: 0; min-width: 100%; max-width: none; }`,
-    // The first column is as wide as the marks table; the pen colors fill it and never set it.
-    `${EDITOR} .${CLASS_PREFIX}layout { display: grid; grid-template-columns: max-content 1fr; margin-top: 8px; }`,
-    // Every cell has its own top line, so the vertical line starts at the line under the title.
-    `${EDITOR} .${CELL} { min-width: 0; padding: 10px ${COLUMN_GAP_PX}px 10px 0; border-top: 1px solid ${GRID_LINE_COLOR}; }`,
-    `${EDITOR} .${CELL}:nth-child(2n) { border-left: 1px solid ${GRID_LINE_COLOR}; padding: 10px 0 10px ${COLUMN_GAP_PX}px; }`,
-    `${EDITOR} .${SECTION_TITLE} { font-weight: 600; margin: 0 0 4px; }`,
-    // It starts at the vertical line: the column gap and the line's own width back.
-    `${EDITOR} .${CLASS_PREFIX}divider { border-top: 1px solid ${GRID_LINE_COLOR}; margin: 10px 0 10px calc(-1 * (${COLUMN_GAP_PX}px + 1px)); }`,
     // Close rows: at 1366x650 the dialog has no height to spare with Save in view.
     // Every slider row has one label column, so the five sliders start at the same x.
     `${EDITOR} .${SLIDER_COLUMNS} { display: grid; grid-template-columns: 8em ${SLIDER_PX}px 2em; column-gap: 8px; align-items: center; }`,
@@ -3093,11 +3112,6 @@ ${stack}`;
     `${EDITOR} .${CELL} small { width: 0; min-width: 100%; }`,
     `${EDITOR} .${CLASS_PREFIX}mark-head { color: ${FIELD_INDENT_COLOR}; }`,
     `${EDITOR} .${CLASS_PREFIX}mark-head svg { stroke-width: 2.6; overflow: visible; }`,
-    `@media (max-width: ${ONE_COLUMN_BELOW_PX}px) {
-${EDITOR} .${CLASS_PREFIX}layout { grid-template-columns: minmax(0, 1fr); }
-${EDITOR} .${CELL}:nth-child(n) { border-left: none; padding: 10px 0; }
-${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
-}`,
     colorBlockCss(CLASS_PREFIX, EDITOR)
   ].join("\n");
   function renderEditor(state) {
@@ -3125,8 +3139,12 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
     const markRow = ([label, boxes]) => `<div>${label}</div>` + boxes.map((b) => b === null ? "<div></div>" : markBox(...b)).join("");
     const columnHead = (picture) => `<div class="${CLASS_PREFIX}mark-head">${markPicture(picture)}</div>`;
     const marksTable = `<div class="${CLASS_PREFIX}marks-table"><div></div>` + MARK_COLUMNS.map(columnHead).join("") + MARK_ROWS.map(markRow).join("") + "</div>";
-    const cell = (markup) => `<div class="${CELL}">${markup}</div>`;
-    return `<div class="${CLASS_PREFIX}layout">` + cell(sectionTitle("Pen colors") + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset)) + cell(section("Line settings") + DIVIDER + section("Line styles")) + cell(sectionTitle("Marks to cycle") + "<small>What clicks step through.</small>" + marksTable) + cell(section("Other")) + "</div>";
+    return layout(
+      sectionTitle("Pen colors") + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset),
+      section("Line settings") + DIVIDER + section("Line styles"),
+      sectionTitle("Marks to cycle") + "<small>What clicks step through.</small>" + marksTable,
+      section("Other")
+    );
   }
 
   // src/pen-tool-extras/pen-dialog.js
@@ -3329,7 +3347,7 @@ ${EDITOR} .${CLASS_PREFIX}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.6";
+  var VERSION = "1.34.7";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

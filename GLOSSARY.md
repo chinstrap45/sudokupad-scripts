@@ -45,7 +45,7 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
   not a SudokuPad change, so it turns no feature off.
 - **Restore defaults** — a settings dialog's button that sets the **draft** of every setting the dialog holds back to its default
   and saves nothing. Text Anywhere's also takes the dialog's Size and Opacity sliders and ticks both **slider boxes**, which Save
-  then applies.
+  then applies. UI Tweaks' also takes the added color pages out of the draft, and leaves a disabled switch as it is.
 - **scripts' section** — the **settings group** labelled "ChinStrap's Script Settings", at the bottom of SudokuPad's settings dialog below
   Experimental, that holds every script's **settings entry**. The first script to start adds it.
 - **settings entry** — the row a script adds to SudokuPad's own settings dialog, in the **scripts' section**, that
