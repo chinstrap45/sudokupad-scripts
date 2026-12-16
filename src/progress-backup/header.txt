@@ -1,0 +1,19 @@
+// ==UserScript==
+// @name         SudokuPad Progress Backup
+// @namespace    https://github.com/caneff/sudokupad-scripts
+// @version      0.1.5
+// @author       ChinStrap
+// @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
+// @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
+// @license      MIT
+// @match        https://sudokupad.app/*
+// @match        https://*.sudokupad.app/*
+// @match        https://crackingthecryptic.com/*
+// @match        https://*.crackingthecryptic.com/*
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_listValues
+// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/progress-backup.user.js
+// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/progress-backup.user.js
+// ==/UserScript==

@@ -20,9 +20,10 @@ const LAST_OLD_COPY = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-s
 const UPDATE_MS = 30000
 // How long after Start Puzzle Tampermonkey has to have run a script.
 const RUN_MS = 10000
-// The served copy says on the page that it ran, so a script Tampermonkey never ran fails apart from one that ran and did not start.
+// The served copy says on the page that it ran, so a script Tampermonkey never ran fails apart from one that ran and did not start. A script
+// with a `@grant` runs in a sandbox whose `window` is not the page's, so it marks `unsafeWindow`.
 const HEADER_END = '// ==/UserScript=='
-const marked = (file) => publishedSource(file).replace(HEADER_END, `${HEADER_END}\n;(window.__ran ||= []).push(${JSON.stringify(file)});`)
+const marked = (file) => publishedSource(file).replace(HEADER_END, `${HEADER_END}\n;((page) => (page.__ran ||= []).push(${JSON.stringify(file)}))(typeof unsafeWindow === 'undefined' ? window : unsafeWindow);`)
 
 // Whether git shows the file on main: only a file that is not there may answer 404 at RAW, so a wrong RAW address cannot pass every file as a fresh install.
 // Only git's own answers that the path is not in origin/main mean no: "does not exist in 'origin/main'", or, for a file this checkout has,

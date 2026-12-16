@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { runOnBrokenSudokuPad, failEachDialogListener, openSettingsDialog, SudokuPadChanged } = require('./broken-sudokupad.js')
-const { guardId, scriptFiles } = require('../script-registry.js')
+const { guardId, scriptFiles, savesSettings } = require('../script-registry.js')
 const { startScript } = require('./unit-start.js')
 const { fakeClaimDocument } = require('./fake-press.js')
 const ROOT = join(__dirname, '..')
@@ -59,12 +59,13 @@ test('every listener a script adds to its settings dialog as it opens runs under
     }
     reached[file] = runs.length
   }
-  // Auto Rules Resizer's dialog adds no listener of its own.
-  assert.deepEqual(Object.keys(reached).filter((file) => reached[file] === 0), ['auto-rules-resizer.user.js'])
+  // Auto Rules Resizer's and Progress Backup's dialogs add no listener of their own.
+  assert.deepEqual(Object.keys(reached).filter((file) => reached[file] === 0), ['auto-rules-resizer.user.js', 'progress-backup.user.js'])
 })
 
 test('a throw in any script\'s Restore defaults stays in the script and closes the dialog', () => {
-  for (const file of SCRIPTS) {
+  // A dialog that saves no setting has no Restore defaults.
+  for (const file of SCRIPTS.filter(savesSettings)) {
     const { buttons, take, escaped, closes, document } = openSettingsDialog(join(ROOT, file), require(join(ROOT, file)).FEATURES, nothingSaved[file])
     escaped.splice(0)
     // Once, for the shell's own read of the dialog: the guard's notice bar reads the page after it.

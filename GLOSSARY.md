@@ -302,9 +302,9 @@ Behavior: `docs/adjustable-grid-labels.md`.
 - **SudokuPad's labels** — the numbers of SudokuPad's own Show Row/Col Labels setting (`#labels-rowcol`), on the top and the left only,
   which Adjustable Grid Labels hides while its **labels** show.
 
-## Progress Backup (planned)
+## Progress Backup
 
-Settled in triage of #1693 (Chris, 2026-12-15); not built yet.
+Behavior: the README's script notes.
 
 - **backup copy** — what Progress Backup holds for one puzzle: its saved progress as SudokuPad last saved it, with when that was.
   Not a checkpoint: it holds no point to go back to, only the latest progress (`.out-of-scope/checkpoints-script.md`).

@@ -25,6 +25,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 | Auto Rules Resizer | Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-rules-resizer.user.js) |
 | UI Tweaks | Small changes to SudokuPad, each chosen in a settings dialog. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/ui-tweaks.user.js) |
 | Adjustable Grid Labels | Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right. [Details](https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html) | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/adjustable-grid-labels.user.js) |
+| Progress Backup | Keeps a copy of your saved progress and Text Anywhere notes outside the browser's site data, and offers to restore it. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/progress-backup.user.js) |
 | Logic Masters Puzzle Preview | Shows puzzle preview images inline on Logic Masters portal pages, cached between visits. | [Install](https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/logic-masters-puzzle-preview.user.js) |
 
 Logic Masters Puzzle Preview's first version is by juggler, published here with their permission. Each of its pictures has its space
@@ -35,7 +36,7 @@ they are waiting, and a click on a **Busy, try later** label tries that picture 
 
 Each SudokuPad script adds an entry to SudokuPad's settings, in the section **ChinStrap's Script Settings** at the bottom. The section is open at first and stays collapsed once you collapse it.
 
-Settings live in the browser's own storage, so another browser profile or device starts with none. Each of those dialogs has **Copy** and **Paste**, two buttons at the right end of the title row: Copy puts that script's settings, as they are now, on the clipboard as one line of JSON, and Paste, in the other browser, saves what the clipboard holds and applies it at once. Paste keeps only that script's own settings, skips any value the script would not accept and says how many, and tells you when the text is not settings. It needs the browser's clipboard permission, which the browser asks for on first use.
+Settings live in the browser's own storage, so another browser profile or device starts with none. Each of those dialogs has **Copy** and **Paste**, two buttons at the right end of the title row: Copy puts that script's settings, as they are now, on the clipboard as one line of JSON, and Paste, in the other browser, saves what the clipboard holds and applies it at once. Paste keeps only that script's own settings, skips any value the script would not accept and says how many, and tells you when the text is not settings. It needs the browser's clipboard permission, which the browser asks for on first use. Progress Backup's dialog saves no setting, so it has no Copy or Paste.
 
 If a SudokuPad update changes something a script needs, that part logs a console warning and turns itself off, and a bar at the bottom of the page names it, with a link to check for an update, a link to report it and a × to dismiss it. A script's button whose part is off is grayed and says why. The script's dialog lists the same part as off. Under every dialog, beside the script's version at the right end, a help link opens in a new tab: the script's own page (**Help: the (script) page**) for a script with one, and **All scripts and help** (the homepage) for the rest. While the error log has entries, **Copy error log** beside it puts the record of each part that has turned off on the clipboard, and **Clear error log** empties it.
 
@@ -134,6 +135,14 @@ Hide the Select button, Wrap buttons, Digit size and the two mark sizes are styl
   sides, or as 2 sides when any was off.
 
 The full reference, with the page attributes that name the r1c1 cell, is [docs/adjustable-grid-labels.md](docs/adjustable-grid-labels.md).
+
+### Progress Backup
+
+- It copies each puzzle's saved progress and Text Anywhere's notes into Tampermonkey's storage when a puzzle page loads, when the page is hidden, and every 60 seconds. A newer save replaces the copy; an older one does not.
+- A puzzle that opens with no saved progress but has a copy shows a bar at the bottom: **Restore your progress (saved date)**. Restore writes the progress back, over any move made while the bar was up, with that puzzle's notes that are missing, and reloads the page. While the bar is up, the copy is not replaced by what you do on the board. The × dismisses it for that copy: the bar comes back only for a newer save.
+- **Restore all**, in its entry in SudokuPad's settings, writes back every copy the browser has lost, and never replaces a newer save with an older copy. A note you deleted comes back too, if its puzzle's notes are gone from the browser altogether, and so does a puzzle you restarted.
+- The copies live in the script's own Tampermonkey storage, in this browser profile. Removing the script removes them. The dev copy keeps its own.
+- SudokuPad's native apps run no userscripts, so their progress is not copied.
 
 ## License
 

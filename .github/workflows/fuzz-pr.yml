@@ -12,6 +12,7 @@ on:
       - auto-rules-resizer.user.js
       - dark-page.user.js
       - pen-tool-extras.user.js
+      - progress-backup.user.js
       - text-anywhere.user.js
       - ui-tweaks.user.js
       - lib/**

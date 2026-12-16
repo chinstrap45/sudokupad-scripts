@@ -8,7 +8,7 @@ import { makeProfileEdits, PROFILE_EDITS } from './fuzz.mjs'
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 import { FUZZ_PUZZLES, puzzleByName } from './puzzle-set.mjs'
-import { scriptFiles, libBlockNames } from '../../script-registry.js'
+import { scriptFiles, libBlockNames, savesSettings } from '../../script-registry.js'
 import { readFileSync } from 'node:fs'
 
 const KIND_SCRIPTS = Object.fromEntries(KINDS.map((k) => [k.kind, k.scripts]))
@@ -1168,7 +1168,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     const dialogs = SETTINGS_SCRIPTS.map(({ entry }) => entry.toLowerCase())
     assert.deepEqual([...words].filter((w) => !dialogs.includes(w)), [], 'a word that is no dialog\'s entry')
     assert.deepEqual([...words].sort(), [...dialogs].sort(), 'every dialog is named by some action')
-    assert.deepEqual(SETTINGS_SCRIPTS.map(({ file }) => file).sort(), scriptFiles().filter((file) => libBlockNames(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')).includes('settings-dialog')).sort())
+    assert.deepEqual(SETTINGS_SCRIPTS.map(({ file }) => file).sort(), scriptFiles().filter((file) => savesSettings(file) && libBlockNames(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')).includes('settings-dialog')).sort())
   })
 
   it('a note color preset action picks a preset of the Text color pulldown, then Save or Cancel', async () => {
