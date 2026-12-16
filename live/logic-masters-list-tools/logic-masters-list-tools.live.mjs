@@ -1,5 +1,5 @@
 // Every request the browser makes is answered by this file's own routes, or aborted: nothing reaches logic-masters.de, whose pages are
-// other authors' work. The pages are synthetic, in the shapes docs/research/logic-masters-observation-list/observation-list-page.md records
+// other authors' work. The pages are synthetic, in the shapes docs/research/logic-masters-list-tools/observation-list-page.md records
 // (the search page's permanent link and the overview's links).
 import { after, afterEach, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
