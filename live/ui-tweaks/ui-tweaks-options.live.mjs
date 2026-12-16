@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { ONE_COLUMN_BELOW_PX } from '../../lib/two-column.js'
-import { COLOR_BY_DIGIT_BUTTON, numberPadText, TEXT_ANYWHERE_BUTTON, UI_TWEAKS_DIALOG } from '../scripts.mjs'
+import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, numberPadText, TEXT_ANYWHERE_BUTTON, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { keydownDefaults } from '../input.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle } from '../settle.mjs'
@@ -308,7 +308,7 @@ describe('with Adjustable Grid Labels', { concurrency: false }, () => {
 
   before(async () => {
     ;({ context, p } = await open(['adjustable-grid-labels.user.js', SCRIPT_FILE]))
-    await p.locator('#control-adjustablegridlabels').waitFor({ state: 'attached' })
+    await p.locator(GRID_LABELS_BUTTON).waitFor({ state: 'attached' })
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
