@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.10
+// @version      0.1.12
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -51,6 +51,21 @@ var __exports = (() => {
     restoreWrites: () => restoreWrites,
     savedTime: () => savedTime
   });
+
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  // </lib:boot>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -1168,7 +1183,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.10";
+  var VERSION = "0.1.12";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;
@@ -1205,11 +1220,7 @@ ${stack}`;
     window.addEventListener("pagehide", copy);
     backup.run(() => window.setInterval(copy, COPY_EVERY_MS));
   }
-  if (typeof document !== "undefined") {
-    const start = () => typeof Framework !== "undefined" && scriptGuard.start(startBackups);
-    if (typeof Framework !== "undefined") start();
-    else document.addEventListener("DOMContentLoaded", start, { once: true });
-  }
+  onSudokuPad(() => scriptGuard.start(startBackups));
   return __toCommonJS(progress_backup_exports);
 })();
 

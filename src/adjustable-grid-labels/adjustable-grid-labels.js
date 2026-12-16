@@ -1,3 +1,4 @@
+import { onSudokuPad } from '../../lib/boot.js'
 import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { runPage } from './page.js'
 import { tableKeys } from '../../lib/settings-table.js'
@@ -8,7 +9,7 @@ import { GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SCRIPT_NAME } from './names.js'
 import { upgradeSaved, EARLIER_LOOK, LOOK_KEY, OPTION_NAMES, sidesOn, migrateSides, upgradedSides, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, copiedSettings, READERS, savedPick, loadPick, savePick, forgetPick, savedLabelledRange, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_ROWS } from './saved.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.8.66'
+const VERSION = '0.8.68'
 // A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'adjustable-grid-labels'
 
@@ -89,10 +90,4 @@ const SETTING_KEYS = tableKeys(SETTING_ROWS)
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
 export { highlightFill, shownHighlight, upgradeSaved, EARLIER_LOOK, LOOK_KEY, fixedNumbers, VERSION, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, DARK_PAGE_COLOR_VAR, labelOf, r1c1OfRange, sideLabels, labelPlacements, fitDecision, bandRects, bandRuns, frameHole, FRAME_ID, selectionBands, cellsName, cornerBox, cornerName, OPTION_NAMES, penSpot, cellMiddle, cellsTouching, sidesOn, migrateSides, upgradedSides, pairedReach, FEATURES, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, buildCss, renderMenu, numberingOf, iconHtml, ICON_INK_ON_DARK, copiedSettings, READERS, r1c1For, savedPick, cellAtPoint, rangeOfCells, loadPick, savePick, forgetPick, savedLabelledRange, labelledRangeIn, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, ROW_BUTTON_RULES, SETTING_KEYS }
 
-// Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
-// that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
-function boot () {
-  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  runPage(scriptGuard, pageSkips, VERSION)
-}
-if (typeof document !== 'undefined') boot()
+onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }))

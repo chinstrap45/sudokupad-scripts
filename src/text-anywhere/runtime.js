@@ -4,9 +4,8 @@ import { PRESS_END_EVENTS } from '../../lib/press-end.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { SLIDER_STEP_KEYS } from '../../lib/panel.js'
 import { installSliderGuards } from '../../lib/slider-row.js'
-import { createGuard } from '../../lib/sudokupad.js'
-import { ACTIVE_CLASS, CHECK_CLASS, PANEL_STYLE_ID, SCRIPT_ID, SCRIPT_NAME, SLIDERS_CLASS, TOOL_NAME } from './constants.js'
-import { FEATURES, LETTER_MODE_CLASS, skipHooks, toolNamesFor, wantsTextTool } from './features.js'
+import { ACTIVE_CLASS, CHECK_CLASS, PANEL_STYLE_ID, SCRIPT_NAME, SLIDERS_CLASS, TOOL_NAME } from './constants.js'
+import { LETTER_MODE_CLASS, skipHooks, toolNamesFor, wantsTextTool } from './features.js'
 import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY } from './keys.js'
 import { readBackground, readColor, savedColorNumber } from './note-look.js'
 import { copyOldKeys, hasSavedData } from './old-keys.js'
@@ -27,8 +26,11 @@ import { createGestures } from './gestures.js'
 import { ARROWS, DELETE_KEYS, createKeyHolds } from './key-holds.js'
 import { createState } from './state.js'
 
-export function runScript (version) {
-  const guard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version, features: FEATURES })
+/**
+ * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
+ * @param {{ version: string }} script
+ */
+export function runPage (guard, { version }) {
   const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features
   // The saved data is read and written only here: with no getData, setData or removeData nothing is read, so the defaults show, and nothing is kept.
   const savedData = guard.storeFor(storage)

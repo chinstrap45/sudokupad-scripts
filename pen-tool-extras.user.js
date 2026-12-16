@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.13
+// @version      1.34.15
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -141,6 +141,21 @@ var __exports = (() => {
     thicknessKeyStep: () => thicknessKeyStep,
     whenReady: () => whenReady
   });
+
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  // </lib:boot>
 
   // lib/color-math.js
   // <lib:color-math>
@@ -3358,7 +3373,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.13";
+  var VERSION = "1.34.15";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -3442,7 +3457,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   var pageRuntime = createRuntime(scriptGuard, { version: VERSION, restyle: applyStyle, saveDraft: saveSettings, syncPanel: syncPenPanel, openSettingsDialog: openSettings });
   function runPage() {
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", runPage, { once: true });
     const start = async () => {
       const { steps, savedData, dialogs } = pageRuntime;
       const app = Framework.app;
@@ -3486,7 +3500,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     };
     scriptGuard.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== "undefined" ? ToolPen : void 0 }) });
   }
-  if (typeof document !== "undefined") runPage();
+  onSudokuPad(runPage);
   return __toCommonJS(pen_tool_extras_exports);
 })();
 

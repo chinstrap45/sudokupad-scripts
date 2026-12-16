@@ -1,3 +1,4 @@
+import { onSudokuPad } from '../../lib/boot.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { copier } from './backups.js'
@@ -6,7 +7,7 @@ import { createDialog } from './dialog.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.10'
+const VERSION = '0.1.12'
 // A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'progress-backup'
 const SCRIPT_NAME = 'Progress Backup'
@@ -51,10 +52,4 @@ function startBackups () {
   backup.run(() => window.setInterval(copy, COPY_EVERY_MS))
 }
 
-if (typeof document !== 'undefined') {
-  // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After that event, a page with no
-  // Framework is not SudokuPad.
-  const start = () => typeof Framework !== 'undefined' && scriptGuard.start(startBackups)
-  if (typeof Framework !== 'undefined') start()
-  else document.addEventListener('DOMContentLoaded', start, { once: true })
-}
+onSudokuPad(() => scriptGuard.start(startBackups))

@@ -31,7 +31,7 @@
  * }} Parts
  */
 /**
- * What runScript hands every factory.
+ * What runPage hands every factory.
  * @typedef {{ version: string, guard: any, storage: any, boardNotes: any, textTool: any, settingsUi: any, presets: any, undoMarks: any, savedData: any, dialogs: any, state: Closed<ReturnType<typeof import('./state.js').createState>>, parts: Parts }} Deps
  */
 

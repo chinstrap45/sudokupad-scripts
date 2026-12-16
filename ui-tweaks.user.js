@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.134
+// @version      0.1.136
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -82,6 +82,21 @@ var __exports = (() => {
     withInertTab: () => withInertTab,
     withoutAddedPages: () => withoutAddedPages
   });
+
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  // </lib:boot>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -1785,7 +1800,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   );
 
   // src/ui-tweaks/page.js
-  function runPage(guard, skips, scriptVersion) {
+  function runPage(guard, { version: scriptVersion, skips }) {
     const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features;
     let options = DEFAULT_OPTIONS;
     let swapped = null;
@@ -2065,7 +2080,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.134";
+  var VERSION = "0.1.136";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -2100,11 +2115,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  function boot() {
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    runPage(scriptGuard, pageSkips, VERSION);
-  }
-  if (typeof document !== "undefined") boot();
+  onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }));
   return __toCommonJS(ui_tweaks_exports);
 })();
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.66
+// @version      0.8.68
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -104,6 +104,21 @@ var __exports = (() => {
     upgradeSaved: () => upgradeSaved,
     upgradedSides: () => upgradedSides
   });
+
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  // </lib:boot>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -1998,7 +2013,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/page.js
-  function runPage(guard, skips, scriptVersion) {
+  function runPage(guard, { version: scriptVersion, skips }) {
     const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features;
     const removeLabels = () => {
       document.getElementById(GROUP_ID)?.remove();
@@ -2666,7 +2681,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.66";
+  var VERSION = "0.8.68";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {
@@ -2739,11 +2754,7 @@ ${stack}`;
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
   var SETTING_KEYS = tableKeys(SETTING_ROWS);
-  function boot() {
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    runPage(scriptGuard, pageSkips, VERSION);
-  }
-  if (typeof document !== "undefined") boot();
+  onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }));
   return __toCommonJS(adjustable_grid_labels_exports);
 })();
 

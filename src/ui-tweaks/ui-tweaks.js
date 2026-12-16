@@ -1,3 +1,4 @@
+import { onSudokuPad } from '../../lib/boot.js'
 import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { runPage } from './page.js'
 import { createGuard } from '../../lib/sudokupad.js'
@@ -12,7 +13,7 @@ import { WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } from './wheel.
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } from './color-pages.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.134'
+const VERSION = '0.1.136'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
@@ -56,10 +57,4 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
 export { VERSION, sampleBoardSvg, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette }
 
-// Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
-// that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
-function boot () {
-  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  runPage(scriptGuard, pageSkips, VERSION)
-}
-if (typeof document !== 'undefined') boot()
+onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }))

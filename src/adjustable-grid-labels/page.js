@@ -23,10 +23,9 @@ import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, f
 // Starts the script on a SudokuPad page: `guard` is the entry's, `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
- * @param {Record<string, () => void>} skips
- * @param {string} scriptVersion the script's version
+ * @param {{ version: string, skips: Record<string, () => void> }} entry
  */
-export function runPage (guard, skips, scriptVersion) {
+export function runPage (guard, { version: scriptVersion, skips }) {
   const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
   const removeLabels = () => {
     document.getElementById(GROUP_ID)?.remove()

@@ -1,3 +1,4 @@
+import { onSudokuPad } from '../../lib/boot.js'
 import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { welcomeBarFeature } from '../../lib/welcome-bar.js'
@@ -8,10 +9,10 @@ import { rulesContainer, clearFit, fitRulesPane } from './fit-pane.js'
 import { SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noSizing, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing } from './sizing.js'
 import { makeTrailing, watchCornerDrag } from './pointer-drag.js'
 import { rulesPane, controlsColumn, showControls, takeOffFit } from './controls.js'
-import { runRules } from './session.js'
+import { runPage } from './session.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.7.115'
+const VERSION = '0.7.117'
 // A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -87,11 +88,4 @@ export {
   FONT_BAR_ID
 }
 
-// Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
-// that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
-function boot () {
-  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  runRules({ guard: scriptGuard, features: scriptGuard.features, script: { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION } })
-}
-
-if (typeof document !== 'undefined') boot()
+onSudokuPad(() => runPage(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION }))

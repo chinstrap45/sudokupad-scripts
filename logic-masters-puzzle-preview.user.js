@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.5.2
+// @version      1.5.4
 // @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -43,6 +43,19 @@ var __exports = (() => {
     imagesToDrop: () => imagesToDrop,
     runQueue: () => runQueue
   });
+
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onDocumentReady(start) {
+    inBrowser(() => {
+      if (document.readyState !== "loading") return start();
+      document.addEventListener("DOMContentLoaded", () => start(), { once: true });
+    });
+  }
+  // </lib:boot>
 
   // src/logic-masters-puzzle-preview/queue.js
   var REQUEST_GAP_MS = 200;
@@ -310,10 +323,7 @@ var __exports = (() => {
     }).observe(document.body, { childList: true, subtree: true });
     setTimeout(pruneImages, PRUNE_DELAY_MS);
   }
-  if (typeof document !== "undefined") {
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-    else init();
-  }
+  onDocumentReady(init);
   return __toCommonJS(logic_masters_puzzle_preview_exports);
 })();
 

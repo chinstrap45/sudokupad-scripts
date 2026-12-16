@@ -1,4 +1,5 @@
 /* global ToolPen */
+import { onSudokuPad } from '../../lib/boot.js'
 import { presetColorSet } from '../../lib/color-set.js'
 import { readCellColor } from '../../lib/palette.js'
 import { PAGE_PRESETS } from '../../lib/pen-presets.js'
@@ -18,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, inForce, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.13'
+const VERSION = '1.34.15'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -125,11 +126,7 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 const pageRuntime = createRuntime(scriptGuard, { version: VERSION, restyle: applyStyle, saveDraft: saveSettings, syncPanel: syncPenPanel, openSettingsDialog: openSettings })
 
 function runPage () {
-  // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
-  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages). A Framework without `getApp`
-  // holds every install step off, which the probe reports.
-  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', runPage, { once: true })
-
+  // A Framework without `getApp` holds every install step off, which the probe reports.
   const start = async () => {
     const { steps, savedData, dialogs } = pageRuntime
     const app = Framework.app
@@ -179,4 +176,4 @@ function runPage () {
   }
   scriptGuard.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== 'undefined' ? ToolPen : undefined }) })
 }
-if (typeof document !== 'undefined') runPage()
+onSudokuPad(runPage)

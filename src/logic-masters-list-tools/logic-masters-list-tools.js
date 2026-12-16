@@ -1,4 +1,5 @@
 /* eslint-env browser */
+import { onDocumentReady } from '../../lib/boot.js'
 import { addCornerMenu, addPuzzleButtons, openedPuzzle, addSearchRandom } from './controls.js'
 import { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, ignoreUrl, stopObservingUrl, puzzleUrl, OBSERVATION_LIST } from './site.js'
 import { RANDOMS_KEY, savedRandoms, allLists, savedAs, addList, renameList, moveList, removeList, defaultList, setDefault } from './lists.js'
@@ -13,7 +14,4 @@ function init () {
   addSearchRandom()
 }
 
-if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init)
-  else init()
-}
+onDocumentReady(init)

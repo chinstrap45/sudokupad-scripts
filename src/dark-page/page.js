@@ -1,3 +1,4 @@
+import { onDocumentReady, onSudokuPad } from '../../lib/boot.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { saveTable } from '../../lib/settings-table.js'
 import { createColorDialog } from './dialog.js'
@@ -71,9 +72,6 @@ export function runPage (guard, script) {
   // At DOMContentLoaded Framework exists (before the app is ready). What it reads is the saved color, and the early
   // read is corrected to it, "nothing saved" included; a read that fails keeps the color already painted.
   function start () {
-    // Tampermonkey can run this before SudokuPad's deferred scripts, at 'interactive' too, so with no Framework it starts again at DOMContentLoaded (#1641). After
-    // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
-    if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', startPage, { once: true })
     guard.probe({ roots: { Framework } })
     const saved = savedPageColor.run(() => readPageColor(Framework), () => pageColor)
     if (saved !== pageColor) {
@@ -85,7 +83,5 @@ export function runPage (guard, script) {
     if (typeof Framework.getApp !== 'function') return addEntry()
     return Framework.getApp().then(addEntry)
   }
-  const startPage = guard.catchStartup(start)
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startPage)
-  else startPage()
+  onDocumentReady(() => onSudokuPad(guard.catchStartup(start)))
 }

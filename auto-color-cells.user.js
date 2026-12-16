@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.15
+// @version      0.30.17
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -110,6 +110,21 @@ var __exports = (() => {
     withAddedPreloads: () => withAddedPreloads,
     withCellProfile: () => withCellProfile
   });
+
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  // </lib:boot>
 
   // lib/bottom-row.js
   // <lib:bottom-row>
@@ -2964,7 +2979,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.15";
+  var VERSION = "0.30.17";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },
@@ -3055,12 +3070,7 @@ ${stack}`;
       coloring.run(() => app.on("restarted", coloring.bind(cancelStartupPass)));
     }
   };
-  function boot() {
-    if (typeof document === "undefined") return;
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    scriptGuard.start(startOnApp);
-  }
-  boot();
+  onSudokuPad(() => scriptGuard.start(startOnApp));
   return __toCommonJS(auto_color_cells_exports);
 })();
 

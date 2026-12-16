@@ -1,5 +1,6 @@
 // Auto Color Cells: colors cells by the digit in them, with colors the player gives to groups of digits, and keeps them in step as the player solves.
 // The entry file declares what the script needs of SudokuPad (FEATURES) and starts it through the guard; npm run build joins the modules in this folder into the one file users install.
+import { onSudokuPad } from '../../lib/boot.js'
 import { BOTTOM_ROW_CSS } from '../../lib/bottom-row.js'
 import { SETTINGS_DIALOG_NEEDS, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
@@ -21,7 +22,7 @@ import { createSession } from './session.js'
 import { createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.30.15'
+const VERSION = '0.30.17'
 
 // Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is
 // what `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": the cells of a puzzle not loaded
@@ -127,11 +128,4 @@ const startOnApp = (app) => {
   }
 }
 
-function boot () {
-  if (typeof document === 'undefined') return
-  // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
-  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
-  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  scriptGuard.start(startOnApp)
-}
-boot()
+onSudokuPad(() => scriptGuard.start(startOnApp))
