@@ -14,7 +14,8 @@ import { SCRIPT_NAME } from './identity.js'
 import { PAGE_COLUMNS, paletteKeyColor, readPalette } from './palette-layout.js'
 import { PROFILES_KEY, activeGroups, cellProfile, preloadedState } from './profiles.js'
 import { PRELOAD_ROWS, READERS, SETTING_ROWS, copiedSettings, unreadableSlots } from './saved-settings.js'
-import { dialogs, editor, guard, loadState, mode, paletteStep, restoredAt, saveState, savedData, scriptVersion, storage } from './session.js'
+
+/** @typedef {import('./session.js').Session} Session */
 
 const DRAGGING_CLASS = `${CLASS_PREFIX}dragging`
 // A slot that is no button is an empty cell of the layout.
@@ -29,22 +30,24 @@ const edgeScroll = (y, rect) => {
 }
 const FOCUSABLE_SLOT = 'button'
 
-function saveDialog (app, oldState, draft) {
+function saveDialog (session, app, oldState, draft) {
+  const { mode, saveState, restoredAt } = session
   saveState(draft)
   const oldGroups = activeGroups(oldState)
   const groups = activeGroups(draft)
   const profiles = { from: cellProfile(oldState, true), to: cellProfile(draft, true) }
   if (mode.on && !sameGroups(oldGroups, groups)) {
-    recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
+    recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, oldGroups, groups, restoredAt)), profiles)
   }
-  redraw()
+  redraw(session)
 }
 
 // Cells a failed Save already colored or cleared stay as they are, an undo step of their own.
 // The mode's key is among them: a Save of the profiles writes it where none is saved (`saveState`).
-const snapshotSave = () => snapshotStore(savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => redraw)
+const snapshotSave = (session) => snapshotStore(session.savedData, [PROFILES_KEY, ...tableKeys(SETTING_ROWS)], () => () => redraw(session))
 
-export function openDialog (app) {
+export function openDialog (session, app) {
+  const { guard, editor, storage, savedData, dialogs, scriptVersion, paletteStep, loadState } = session
   let savedState = loadState()
   const keptSlots = unreadableSlots(savedData, PROFILES_KEY)
   const palette = paletteStep.run(() => readPalette(paletteKeyColor), () => ({ pages: [], note: '' }))
@@ -59,16 +62,16 @@ export function openDialog (app) {
     styleId: DIALOG_STYLE_ID,
     css: STYLE_CSS,
     changed: () => JSON.stringify(draft.state) !== JSON.stringify(savedState),
-    snapshot: snapshotSave,
+    snapshot: () => snapshotSave(session),
     feature: editor,
-    save: () => saveDialog(app, savedState, draft.state),
+    save: () => saveDialog(session, app, savedState, draft.state),
     copyPaste: {
       // A copy with the saved settings off says so, rather than copy the defaults as if they were saved.
       copied: () => storage.runInDialog(() => copiedSettings(savedData)),
       readers: READERS,
       apply: (values) => {
         saveTable(savedData, PRELOAD_ROWS.filter((row) => row.key in values), values)
-        saveDialog(app, savedState, values[PROFILES_KEY] ?? savedState)
+        saveDialog(session, app, savedState, values[PROFILES_KEY] ?? savedState)
         savedState = loadState()
         edit({ type: 'paste', ...(PROFILES_KEY in values ? { state: savedState } : {}) })
         drawAtSelected()

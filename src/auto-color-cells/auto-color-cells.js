@@ -4,7 +4,7 @@ import { BOTTOM_ROW_CSS } from '../../lib/bottom-row.js'
 import { SETTINGS_DIALOG_NEEDS, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { writeStyle } from '../../lib/basics.js'
-import { BOTTOM_ROW_STYLE_ID, BUTTON, BUTTON_CSS, BUTTON_STYLE_ID, closeMenu, installButton, labelButton, listenForButton, redraw } from './button.js'
+import { BOTTOM_ROW_STYLE_ID, BUTTON, BUTTON_CSS, BUTTON_STYLE_ID, closeMenu, installButton, labelButton, listenForButton, followMode, redraw } from './button.js'
 import { createOpening, installCellColoring, whenProgressLoaded } from './cell-coloring.js'
 import { buttonLabel, iconHtml, renderChips } from './chips.js'
 import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isSelectionEntry, planCellColors, planClear, planSwitch, readCentreMarks, toPlanCell } from './color-plan.js'
@@ -17,11 +17,11 @@ import { SCRIPT_ID, SCRIPT_NAME } from './identity.js'
 import { PAGE_COLUMNS, initialPage, isVisibleColor, layoutColors, layoutPages, paletteKeyColor, readPalette, startingBrush } from './palette-layout.js'
 import { MAX_NAME_LENGTH, MAX_PROFILES, PRELOADS, activeGroups, copyProfile, deleteProfile, indexAfterDelete, indexAfterMove, moveProfile, renameProfile, setActive, setProfileGroups, stateFromStored, withAddedPreloads, withCellProfile } from './profiles.js'
 import { MODE_KEY, READERS, copiedSettings, modeWord, pressedMode, savesOldMode, startingMode, storedMode, unreadableSlots } from './saved-settings.js'
-import { addPreloadsOnce, coloring, dialogs, editor, guard, loadGroups, mode, modeButton, savedData, startMode, useGuard } from './session.js'
+import { createSession } from './session.js'
 import { createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.30.10'
+const VERSION = '0.30.15'
 
 // Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is
 // what `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": the cells of a puzzle not loaded
@@ -89,37 +89,40 @@ const FEATURES = {
   }
 }
 
-useGuard(createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES }), VERSION)
+const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
+const pageSession = createSession(scriptGuard, { version: VERSION })
 
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
 export { VERSION, restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, READERS, buttonLabel, copiedSettings, installButton, FEATURES, iconHtml, pressedMode, modeWord, startingMode, storedMode, planClear, colorSteps, planCellColors, planSwitch, groupKeys, isEntryAction, entrySignature, changedIndices, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, dropIndex, asideOf, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, renderPulldowns, renderProfiles, renderMenu, renderChips, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH }
 
 const startOnApp = (app) => {
+  const { editor, dialogs, savedData, modeButton, coloring, loadGroups } = pageSession
+  followMode(pageSession)
   const openEditor = () => editor.run(() => {
     Framework.closeDialog()
-    setTimeout(() => editor.run(() => openDialog(app)), 0)
+    setTimeout(() => editor.run(() => openDialog(pageSession, app)), 0)
   })
   // The features are independent: one that fails to install costs the others nothing.
-  addSettingsEntry(dialogs, editor, { name: 'colorbydigit', content: SCRIPT_NAME, open: () => openDialog(app) })
+  addSettingsEntry(dialogs, editor, { name: 'colorbydigit', content: SCRIPT_NAME, open: () => openDialog(pageSession, app) })
   // An old mode (the ticks, the mode word saved before them, or auto mode's on/off) is read this once and its on/off saved under the mode's key.
   // An install with nothing old saved stores no mode at load: a change of mode, or a save of the profiles, stores it.
-  startMode(storedMode(savedData))
-  if (savesOldMode(savedData)) savedData.setData(MODE_KEY, mode)
-  addPreloadsOnce()
+  pageSession.mode = storedMode(savedData)
+  if (savesOldMode(savedData)) savedData.setData(MODE_KEY, pageSession.mode)
+  pageSession.addPreloadsOnce()
   writeStyle(BOTTOM_ROW_STYLE_ID, BOTTOM_ROW_CSS)
   writeStyle(BUTTON_STYLE_ID, BUTTON_CSS)
   modeButton.run(() => {
-    installButton(Framework, app, modeWord(mode), cellChips(loadGroups()), paletteKeyColor)
-    labelButton()
-    guard.onOff(modeButton, labelButton)
+    installButton(Framework, app, modeWord(pageSession.mode), cellChips(loadGroups()), paletteKeyColor)
+    labelButton(pageSession)
+    scriptGuard.onOff(modeButton, () => labelButton(pageSession))
   })
-  installCellColoring(app)
-  const colorOpening = createOpening(app)
-  modeButton.run(() => listenForButton(app, openEditor))
-  whenProgressLoaded(app, redraw)
+  installCellColoring(pageSession, app)
+  const colorOpening = createOpening(pageSession, app)
+  modeButton.run(() => listenForButton(pageSession, app, openEditor))
+  whenProgressLoaded(pageSession, app, () => redraw(pageSession))
   // A Restart colors the board itself, so a startup pass still waiting would color the board an Undo loads in a group of its own.
-  if (mode.on) {
-    const cancelStartupPass = whenProgressLoaded(app, colorOpening)
+  if (pageSession.mode.on) {
+    const cancelStartupPass = whenProgressLoaded(pageSession, app, colorOpening)
     coloring.run(() => app.on('restarted', coloring.bind(cancelStartupPass)))
   }
 }
@@ -129,6 +132,6 @@ function boot () {
   // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
   // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).
   if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', boot, { once: true })
-  guard.start(startOnApp)
+  scriptGuard.start(startOnApp)
 }
 boot()

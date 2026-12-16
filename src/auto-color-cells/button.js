@@ -14,9 +14,9 @@ import { cellChips } from './groups.js'
 import { paletteKeyColor } from './palette-layout.js'
 import { activeGroups, cellProfile, setActive } from './profiles.js'
 import { modeWord, pressedMode } from './saved-settings.js'
-import { coloring, editor, guard, loadGroups, loadState, mode, modeButton, onModeShown, restoredAt, saveState } from './session.js'
 
 /** @typedef {import('./types.js').Chip} Chip */
+/** @typedef {import('./session.js').Session} Session */
 
 export const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
 
@@ -40,23 +40,23 @@ export const BUTTON_CSS = [
 export const BUTTON_STYLE_ID = 'color-by-digit-button'
 
 // The button turns the cell coloring on and off, so it is off when that is.
-const buttonOffNote = () => guard.offNote([coloring])
+const buttonOffNote = ({ guard, coloring }) => guard.offNote([coloring])
 
 // SudokuPad gives the button the title it was added with and no aria-label.
-export function labelButton () {
+export function labelButton (session) {
   const button = /** @type {HTMLElement | null} */ (document.querySelector(BUTTON))
   if (!button) return
-  const offNote = buttonOffNote()
-  showButtonSwitch(button, offNote === null && mode.on)
-  nameToolButton(button, buttonLabel(modeWord(mode)), offNote)
+  const offNote = buttonOffNote(session)
+  showButtonSwitch(button, offNote === null && session.mode.on)
+  nameToolButton(button, buttonLabel(modeWord(session.mode)), offNote)
 }
 
 // The palette can change after the button was drawn, so the icon is drawn from it again.
-export function redraw () {
-  modeButton.run(() => {
+export function redraw (session) {
+  session.modeButton.run(() => {
     const icon = document.querySelector(`${BUTTON} .icon`)
-    if (icon) icon.outerHTML = iconHtml(modeWord(mode), cellChips(loadGroups()), paletteKeyColor)
-    labelButton()
+    if (icon) icon.outerHTML = iconHtml(modeWord(session.mode), cellChips(session.loadGroups()), paletteKeyColor)
+    labelButton(session)
   })
 }
 
@@ -67,10 +67,12 @@ let menuTimer = null
 let buttonMenu = null
 
 // An open menu shows the profile in force after an Undo or Redo that moved it.
-onModeShown(() => {
-  redraw()
-  buttonMenu?.redraw()
-})
+export function followMode (session) {
+  session.onModeShown(() => {
+    redraw(session)
+    buttonMenu?.redraw()
+  })
+}
 
 const dropLeavingMenu = () => {
   clearTimeout(menuTimer)
@@ -96,29 +98,31 @@ function fadeMenu (pickedRow) {
   }, MENU_BLINK_MS)
 }
 
-function switchProfile (app, index, pickedRow) {
+function switchProfile (session, app, index, pickedRow) {
+  const { mode, loadState, saveState, restoredAt } = session
   const state = loadState()
   fadeMenu(pickedRow)
   if (index === state.active) return
   const next = setActive(state, index)
   saveState(next)
   if (mode.on) {
-    recordingModeStep(app, mode, mode, () => recolor(app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next), restoredAt)), { from: cellProfile(state), to: cellProfile(next) })
+    recordingModeStep(session, app, mode, mode, () => recolor(session, app, (plans) => planSwitch(plans, activeGroups(state), activeGroups(next), restoredAt)), { from: cellProfile(state), to: cellProfile(next) })
   }
-  redraw()
+  redraw(session)
 }
 
-export function listenForButton (app, openEditor) {
+export function listenForButton (session, app, openEditor) {
+  const { modeButton, editor, loadState } = session
   buttonMenu = arrowMenu({
     feature: modeButton,
     button: BUTTON,
     arrow: ARROW,
     menu: MENU,
     pressedClass: PRESSED_CLASS,
-    press: () => { if (buttonOffNote() === null) setMode(app, pressedMode(mode)) },
+    press: () => { if (buttonOffNote(session) === null) setMode(session, app, pressedMode(session.mode)) },
     beforeOpen () {
       dropLeavingMenu()
-      redraw()
+      redraw(session)
       writeStyle(STYLE_ID, STYLE_CSS)
     },
     draw: (element) => drawMenu(element, renderMenu(loadState(), paletteKeyColor, { edit: !editor.off })),
@@ -127,7 +131,7 @@ export function listenForButton (app, openEditor) {
         closeMenu()
         openEditor()
       } else {
-        switchProfile(app, Number(row.dataset.index), row)
+        switchProfile(session, app, Number(row.dataset.index), row)
       }
     }
   })

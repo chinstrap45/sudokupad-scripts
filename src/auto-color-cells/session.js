@@ -8,89 +8,67 @@ import { createModeHistory } from './undo-history.js'
 /** @typedef {Guard['features'][string]} GuardFeature */
 /** @typedef {import('./types.js').Mode} Mode */
 
-// The entry file hands over its guard once, at load, before anything here is read.
-/** @type {Guard} */
-export let guard
-/** @type {GuardFeature} */
-export let storage
-/** @type {GuardFeature} */
-export let coloring
-/** @type {GuardFeature} */
-export let opening
-/** @type {GuardFeature} */
-export let modeButton
-/** @type {GuardFeature} */
-export let editor
-/** @type {GuardFeature} */
-export let paletteStep
-/** @type {GuardFeature} */
-export let loading
-// The saved data is read and written only here: with no getData or setData nothing is read, so the preloads and the starting mode show, and nothing is kept.
-/** @type {any} */
-export let savedData
-/** @type {any} */
-export let dialogs
-// GM_info is absent without Tampermonkey, so the entry file's VERSION is handed over with the guard.
-export let scriptVersion = ''
-
 /**
- * @param {Guard} made
- * @param {string} version
+ * @param {Guard} guard
+ * @param {{ version: string }} script GM_info is absent without Tampermonkey, so the entry file's VERSION is handed in.
  */
-export function useGuard (made, version) {
-  guard = made
-  scriptVersion = version
-  ;({ saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features)
-  savedData = guard.storeFor(storage)
-  dialogs = guard.dialogsFor(editor)
-}
+export function createSession (guard, { version }) {
+  const { saved: storage, cells: coloring, opening, button: modeButton, editor, palette: paletteStep, loading } = guard.features
+  // The saved data is read and written only here: with no getData or setData nothing is read, so the preloads and the starting mode show, and nothing is kept.
+  const savedData = guard.storeFor(storage)
+  const dialogs = guard.dialogsFor(editor)
+  /** @type {Array<() => void>} */
+  const modeListeners = []
+  // The colors a restored coloring has put on each given, by cell index. Turning coloring off or changing the cell profile takes them off that given
+  // with the groups' own, and off no other cell.
+  const restoredOn = new Map()
 
-/** @type {Array<() => void>} */
-const modeListeners = []
-/** @param {() => void} listener Called each time the mode is shown, after it is in force. */
-export const onModeShown = (listener) => { modeListeners.push(listener) }
-
-// Saved profiles with no usable saved mode read as on, so a save of the profiles first saves the mode in force where none is usable.
-export function saveState (state) {
-  if (savedMode(savedData.getData(MODE_KEY)) === undefined) savedData.setData(MODE_KEY, mode)
-  saveEnveloped(savedData, PROFILES_KEY, state)
-}
-export const loadState = () => stateFromStored(savedData)
-
-export function addPreloadsOnce () {
-  for (const { key, names } of ADDED_PRELOADS) {
-    if (savedData.getData(key) === true) continue
-    const state = loadState()
-    const added = withAddedPreloads(state, names)
-    if (added.profiles.length !== state.profiles.length) saveState(added)
-    savedData.setData(key, true)
+  const made = {
+    guard,
+    scriptVersion: version,
+    storage,
+    coloring,
+    opening,
+    modeButton,
+    editor,
+    paletteStep,
+    loading,
+    savedData,
+    dialogs,
+    mode: { ...DEFAULT_MODE },
+    modeHistory: createModeHistory(),
+    restoredOn,
+    restoredAt: (index) => [...(restoredOn.get(index) ?? [])],
+    /** @param {() => void} listener Called each time the mode is shown, after it is in force. */
+    onModeShown: (listener) => { modeListeners.push(listener) },
+    // Saved profiles with no usable saved mode read as on, so a save of the profiles first saves the mode in force where none is usable.
+    saveState (state) {
+      if (savedMode(savedData.getData(MODE_KEY)) === undefined) savedData.setData(MODE_KEY, made.mode)
+      saveEnveloped(savedData, PROFILES_KEY, state)
+    },
+    loadState: () => stateFromStored(savedData),
+    addPreloadsOnce () {
+      for (const { key, names } of ADDED_PRELOADS) {
+        if (savedData.getData(key) === true) continue
+        const state = made.loadState()
+        const added = withAddedPreloads(state, names)
+        if (added.profiles.length !== state.profiles.length) made.saveState(added)
+        savedData.setData(key, true)
+      }
+    },
+    loadGroups: () => activeGroups(made.loadState()),
+    showMode (next) {
+      // The default mode is written, not removed as saveRow would: with the key gone, storedMode reads the mode word or auto mode's on/off saved before it.
+      savedData.setData(MODE_KEY, next)
+      made.showModeOnPage(next)
+    },
+    showModeOnPage (next) {
+      made.mode = next
+      // The button, and an open menu with the profile in force after an Undo or Redo that moved it, draw the mode again.
+      modeListeners.forEach((listener) => listener())
+    }
   }
-}
-export const loadGroups = () => activeGroups(loadState())
-
-export let mode = { ...DEFAULT_MODE }
-
-// The colors a restored coloring has put on each given, by cell index. Turning coloring off or changing the cell profile takes them off that given
-// with the groups' own, and off no other cell.
-export const restoredOn = new Map()
-export const restoredAt = (index) => [...(restoredOn.get(index) ?? [])]
-
-export function showMode (next) {
-  // The default mode is written, not removed as saveRow would: with the key gone, storedMode reads the mode word or auto mode's on/off saved before it.
-  savedData.setData(MODE_KEY, next)
-  showModeOnPage(next)
+  return made
 }
 
-export function showModeOnPage (next) {
-  mode = next
-  // The button, and an open menu with the profile in force after an Undo or Redo that moved it, draw the mode again.
-  modeListeners.forEach((listener) => listener())
-}
-
-export const modeHistory = createModeHistory()
-
-// The mode read from what is saved, in force before anything is drawn.
-/** @param {Mode} next */
-export function startMode (next) {
-  mode = next
-}
+/** @typedef {ReturnType<typeof createSession>} Session */
