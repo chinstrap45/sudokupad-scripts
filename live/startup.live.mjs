@@ -10,7 +10,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { captureConsoleErrors, MODES, openPage, START, startPuzzle } from './page.mjs'
 import { SCRIPTS } from './scripts.mjs'
-import { openWith, scriptSource, useBrowser } from './session.mjs'
+import { openWith, scriptSource, useBrowser, withGmStorage } from './session.mjs'
 
 const CONCURRENCY = 5
 
@@ -69,7 +69,7 @@ describe('startup, run before SudokuPad\'s own scripts', { concurrency: CONCURRE
       // At 'interactive' and before the deferred scripts, where real Tampermonkey was seen to run them.
       const code = `document.addEventListener('readystatechange', () => {
 window.__injectedAt = document.readyState + '/' + typeof Framework;
-${scriptSource(script.file)}
+${withGmStorage(scriptSource(script.file))}
 }, { once: true })`
       const { context, p, errors } = await openPage(browser(), { seed: (page) => page.addInitScript({ content: code }) })
       try {

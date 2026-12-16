@@ -11,7 +11,7 @@ import { filesUnder, read, ROOT } from './repo-files.mjs'
 // tree as text. Blind to real SudokuPad: that the suites and scripts still work there is `npm run test:live`'s to show.
 const require = createRequire(import.meta.url)
 const { fakeStore } = require('./fake-store.js')
-const { scriptFiles, withoutLibBlocks } = require('../script-registry.js')
+const { scriptFiles, withoutLibBlocks, NO_SETTINGS_SCRIPTS } = require('../script-registry.js')
 const hits = (files, pattern) => files.flatMap((file) => read(file).split('\n').flatMap((text, index) => (pattern.test(text) ? [`${file}:${index + 1}`] : [])))
 const liveFiles = filesUnder('live', /\.m?js$/)
 const liveSuites = liveFiles.filter((file) => file.endsWith('.live.mjs'))
@@ -48,7 +48,7 @@ test('every shared module has a test, and it imports the module', () => {
 })
 
 test('every script that copies in lib:settings-dialog has a record in the live settings table, and the three dialog suites loop over the table', () => {
-  const copying = scriptFiles().filter((file) => read(file).includes('// <lib:settings-dialog>'))
+  const copying = scriptFiles().filter((file) => read(file).includes('// <lib:settings-dialog>') && !NO_SETTINGS_SCRIPTS.includes(file))
   assert.ok(copying.includes('ui-tweaks.user.js'), 'UI Tweaks has a settings dialog')
   assert.deepEqual(copying.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
   for (const suite of ['settings-shell', 'settings-copy-paste', 'attacks-storage']) {

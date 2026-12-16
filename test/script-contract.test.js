@@ -108,8 +108,9 @@ for (const file of scriptFiles()) {
   test(`${id}: a start that throws is reported once under the script's name`, async () => {
     const framework = {
       getApp: () => Promise.resolve({}),
-      // Every script's probe reads it, so the throw comes from inside the script's start.
-      get getData () { throw new Error('planted') }
+      // Every script's probe reads it (SETTINGS_DIALOG_NEEDS), so the throw comes from inside the script's start.
+      get getData () { throw new Error('planted') },
+      get addSetting () { throw new Error('planted') }
     }
     await withScript(path.join(__dirname, '..', file), { ...pageStandIn(), Framework: framework }, async ({ warnings }) => {
       await new Promise((resolve) => setImmediate(resolve))

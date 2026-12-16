@@ -9,6 +9,15 @@ import { mutantById, mutantPlant } from './mutants.mjs'
 /** @type {Plant[]} */
 export const PLANTS = [
   {
+    id: 'backup-read-typo',
+    file: 'progress-backup.user.js',
+    kind: 'crash',
+    bug: 'Progress Backup calls a misspelled method as it copies, which turns its backup copies off',
+    find: 'const text = storage.getItem(key);',
+    replace: 'const text = storage.getItm(key);',
+    expect: /getItm/
+  },
+  {
     id: 'tab-turns-pad-to-letters',
     file: 'ui-tweaks.user.js',
     kind: 'rule',

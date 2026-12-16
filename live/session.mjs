@@ -76,7 +76,22 @@ export async function launchPersistent (profileDir, options) {
 
 // A script is a file name from SCRIPT_FILES, or `{ code }` for text of the test's own, such as a script with a break planted.
 /** @param {Script} script */
-const codeOf = (script) => typeof script === 'string' ? scriptSource(script) : script.code
+const codeOf = (script) => withGmStorage(typeof script === 'string' ? scriptSource(script) : script.code)
+
+// Where `withGmStorage` keeps Tampermonkey's storage: a suite that clears the site's data leaves these keys, as a browser leaves the extension's.
+export const GM_PREFIX = '__gm__:'
+// No userscript manager runs here, so a script that is granted Tampermonkey's storage gets the three calls ahead of it, on the page's
+// localStorage under GM_PREFIX. `npm run test:tampermonkey` runs it on the real ones.
+/** @param {string} code */
+export const withGmStorage = (code) => {
+  if (!/^\/\/ @grant\s+GM_/m.test(code)) return code
+  return `;{
+  window.GM_getValue = (key, fallback) => { const held = window.localStorage.getItem('${GM_PREFIX}' + key); return held === null ? fallback : JSON.parse(held) }
+  window.GM_setValue = (key, value) => window.localStorage.setItem('${GM_PREFIX}' + key, JSON.stringify(value))
+  window.GM_listValues = () => Object.keys(window.localStorage).filter((key) => key.startsWith('${GM_PREFIX}')).map((key) => key.slice(${GM_PREFIX.length}))
+}
+${code}`
+}
 
 const checkMode = (mode) => assert.ok(MODES.includes(mode), `no injection mode ${mode}`)
 

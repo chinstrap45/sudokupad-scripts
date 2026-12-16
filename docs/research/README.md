@@ -223,6 +223,9 @@ Includes No Tab Letters, once its own script.
 - `docs/research/ui-tweaks/ui-tweaks-sample-screenshot.mjs` — Takes `docs/research/ui-tweaks/marks-sample-vs-board.png` (#1653): the sample board in
   Board text above the real board's first row set up the same way, at Halo size 6 px, Halo strength 85% and both mark sizes 120%.
 
+- `docs/research/progress-backup/progress-backup-screenshot.mjs` — Takes `docs/research/progress-backup/progress-backup.png`, the
+  homepage's picture of the restore bar (#1693).
+
 ## Co-op room
 
 The research tickets of the co-op room map (#1159), a planned script for one shared grid across machines.
@@ -281,6 +284,9 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   route is EventSub over WebSocket with the streamer's token. The map moved to caneff/twitch-rules-scroller#1563.
 - `docs/research/tooling/greenheat-video-clicks.md` — GreenHeat: what a click on the stream video gives the streamer (2026-11-28,
   #1258, map #1256). Each fact marked read or run.
+- `docs/research/tooling/progress-backup-storage-limit.md` — How much can one script keep with `GM_setValue`? (2026-12-15, #1693).
+  About 64 MB; past it the script no longer runs at all.
+- `docs/research/tooling/progress-backup-storage-probe.mjs` — Takes that measurement in a real Tampermonkey.
 - `docs/research/tooling/tampermonkey-nightly-failures-1322.md` — Two nightly Tampermonkey test failures (2026-11-29, 11-30):
   the install click that raced the closing tab (fixed), and an `adjustable-grid-labels` puzzle-page timeout that does not repeat
   (evidence only).
@@ -340,6 +346,7 @@ Every path:
 - `docs/research/logic-masters-list-tools/logic-masters-list-tools.png`
 - `docs/research/logic-masters-puzzle-preview/logic-masters-puzzle-preview.png`
 - `docs/research/penpa-redirect/penpa-redirect.png`
+- `docs/research/progress-backup/progress-backup.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-lead.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png`
 - `docs/research/pen-tool-extras/pen-tool-extras-slide-1-color.png`

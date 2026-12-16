@@ -1,7 +1,7 @@
 // Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { closeDialogWith, openScriptDialog, openSettings } from './settings.mjs'
-import { gridPoint, placeNote } from './board.mjs'
+import { clickCell, gridPoint, placeNote } from './board.mjs'
 import { openPenTool, PAGE_BUTTON, penEntries } from './pen.mjs'
 import { keydownDefaults } from './input.mjs'
 import { settle } from './settle.mjs'
@@ -19,6 +19,7 @@ export const TEXT_ANYWHERE_EDITOR = '#text-anywhere-dialog'
 export const TEXT_ANYWHERE_STYLE = '#text-anywhere-style'
 export const EXTRAS_EDITOR = '#pen-tool-extras-editor'
 export const PEN_TOOL_EXTRAS_STYLE = 'style#pen-tool-extras-style'
+export const PROGRESS_BACKUP_DIALOG = '#progress-backup-dialog'
 const DARK_PAGE_DIALOG = '#dark-page-dialog'
 export const DARK_PAGE_STYLE = '#dark-page-style'
 export const UI_TWEAKS_DIALOG = '#ui-tweaks-dialog'
@@ -170,6 +171,24 @@ export const SCRIPTS = [
       assert.deepEqual(await settle(edge, ['4']), ['4'], 'the first click made SudokuPad\'s X')
       await p.mouse.click(x, y)
       assert.deepEqual(await settle(edge, ['m']), ['m'], 'the second click made the arrow')
+    }
+  },
+  {
+    name: 'Progress Backup',
+    file: 'progress-backup.user.js',
+    ready: (p) => settingsEntry(p, /^\s*Progress Backup\s*$/).then(() => p.keyboard.press('Escape')).then(() => p.locator('.dialog').waitFor({ state: 'detached' })),
+    control: (p) => settingsEntry(p, /^\s*Progress Backup\s*$/),
+    // A digit is saved by SudokuPad, and hiding the page copies it; the dialog then counts the one puzzle.
+    act: async (p) => {
+      await clickCell(p, 1, 2)
+      await p.keyboard.press('5')
+      await p.evaluate(() => {
+        Framework.app.puzzle.saveProgress(true)
+        window.dispatchEvent(new Event('pagehide'))
+      })
+      await openScriptDialog(p, 'Progress Backup', PROGRESS_BACKUP_DIALOG)
+      await p.locator(PROGRESS_BACKUP_DIALOG).filter({ hasText: '1 puzzle backed up' }).waitFor()
+      await closeDialogWith(p, 'Close', PROGRESS_BACKUP_DIALOG)
     }
   },
   {

@@ -33,6 +33,9 @@
   "standard": {
     "//": "Framework is the global SudokuPad gives a userscript, and ToolLetter the one its letter tool declares. docs/research/ holds frozen scratch scripts from closed investigations; the gate never reads them. A script built from src/ (SOURCE_FOLDERS in script-registry.js) is linted there, and its root file is the build's output.",
     "globals": [
+      "GM_getValue",
+      "GM_listValues",
+      "GM_setValue",
       "Framework",
       "ToolLetter"
     ],
@@ -45,6 +48,7 @@
       "logic-masters-list-tools.user.js",
       "logic-masters-puzzle-preview.user.js",
       "pen-tool-extras.user.js",
+      "progress-backup.user.js",
       "text-anywhere.user.js",
       "ui-tweaks.user.js"
     ]
