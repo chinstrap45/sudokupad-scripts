@@ -5,7 +5,7 @@ import { STYLE_ID, BOARD_ID, PAGE, PAGE_COLOR_VAR, PEN_TOOL_EXTRAS_TRAY_CLASS, T
 import { runPage } from './page.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.7.105'
+const VERSION = '0.7.106'
 // A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'dark-page'
 const SCRIPT_NAME = 'Dark Page'

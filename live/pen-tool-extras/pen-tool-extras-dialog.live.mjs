@@ -179,7 +179,7 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
-  it('the title row holds the Copy and Paste buttons (picture and word) at its right end, level with the title, and the status message to their left', async () => {
+  it('the title row holds the Copy and Paste buttons (picture and word) at its right end, level with the title, and the status message has a full-width line under it', async () => {
     await openSettledEditor(p)
     const copy = p.getByRole('button', { name: 'Copy settings' })
     const paste = p.getByRole('button', { name: 'Paste settings' })
@@ -190,10 +190,17 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     const buttons = [await copy.boundingBox(), await paste.boundingBox()]
     for (const button of buttons) near(button.y + button.height / 2, title.top + title.height / 2, 'level with the title')
     assert.equal(buttons[0].x < buttons[1].x, true)
+    const row = () => rect('.dialog .pen-tool-extras-title-row')
+    const [before, empty, dialog] = [await row(), await rect(STATUS), await rect('.dialog')]
+    assert.equal(empty.height, 0, 'an empty status takes no height')
     await p.evaluate(([sel, text]) => { document.querySelector(sel).textContent = text }, [STATUS, 'Settings copied.'])
-    const status = await rect(STATUS)
-    assert.equal(status.right <= buttons[0].x + 1, true, 'the status is left of the icons')
-    assert.equal(await p.locator('.dialog .pen-tool-extras-title-row').evaluate((row, sel) => row.contains(document.querySelector(sel)), STATUS), true)
+    const [after, status] = [await row(), await rect(STATUS)]
+    assert.equal(after.height, before.height, 'the title row is as tall as before')
+    near(status.left, after.left, 'the status starts where the title row does')
+    near(status.right, after.right, 'and ends where it does')
+    assert.equal(status.top >= after.bottom, true, 'under the title row')
+    assert.equal((await rect('.dialog')).height > dialog.height, true, 'the dialog grows by the line')
+    assert.equal(await p.locator(STATUS).evaluate((el) => window.getComputedStyle(el).textAlign), 'left')
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
@@ -229,16 +236,17 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await closeExtrasEditorWith(p, 'Cancel')
   })
 
-  it('at a narrow window a long status message wraps beside the icons and stays clear of the title', async () => {
+  it('at a narrow window a long status message wraps under the title row and the dialog stays on the screen', async () => {
     await p.setViewportSize({ width: 500, height: 1000 })
     try {
       await openSettledEditor(p)
-      await p.evaluate(([sel, text]) => { document.querySelector(sel).textContent = text }, [STATUS, 'Pasted 3 settings; skipped 2 that did not check out.'])
-      const title = await rect('.dialog .pen-tool-extras-title-row b')
+      const before = (await rect('.dialog')).width
+      await p.evaluate(([sel, text]) => { document.querySelector(sel).textContent = text }, [STATUS, 'Pasted 3 settings; skipped 2 that did not check out. '.repeat(3)])
+      const row = await rect('.dialog .pen-tool-extras-title-row')
       const status = await rect(STATUS)
-      const copy = await p.getByRole('button', { name: 'Copy settings' }).boundingBox()
-      assert.equal(status.left >= title.right - HALF_PIXEL, true, `the status (from ${status.left}) starts after the title (to ${title.right})`)
-      assert.equal(status.right <= copy.x + HALF_PIXEL, true, 'and ends before the icons')
+      assert.equal(status.top >= row.bottom, true, 'under the title row')
+      assert.equal(status.right <= row.right + HALF_PIXEL, true, 'within the row\'s width')
+      near((await rect('.dialog')).width, before, 'the dialog is as wide as before')
       assert.equal((await rect('.dialog')).right <= 500 + 1, true, 'the dialog stays on the screen')
       await closeExtrasEditorWith(p, 'Cancel')
     } finally {

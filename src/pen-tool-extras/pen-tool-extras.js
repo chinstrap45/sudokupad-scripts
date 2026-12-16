@@ -18,7 +18,7 @@ import { SCRIPT_ID, SCRIPT_NAME, bindRuntime, dialogs, savedData, steps } from '
 import { SETTING_NAMES, inForce, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.7'
+const VERSION = '1.34.8'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
