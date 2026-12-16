@@ -18,6 +18,11 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID`, `@namespace` and `@version` stay, so both
   copies share saved settings (Chris, 2026-12-05). The builder stops at a script lacking a line to rewrite, and refuses an out
   folder that holds files.
+- **The changelog page** (#1763): `changelog.html` is not in `site/`: `build-site.js` writes it at the root and under `/dev/`, each from
+  its own checkout's git history (prod from `main`, `/dev/` from `dev`; `pages.yml` checks both out with `fetch-depth: 0`), one entry
+  per `Changelog:` line of a commit message (the GLOSSARY's changelog line), newest first under the commit's UTC date. The prod page
+  leaves out a `DEV_SCRIPTS` script's lines. `changelog.html#<script file stem>` opens it filtered; the homepage and each details
+  page link it.
 - **Install help** (#1537): `site/troubleshooting.html` holds the Chrome switch, the can-break warning, the install-page fix, where
   settings are and phones. The homepage intro, every card and every details page link it and repeat none of it
   (`test/site.test.js`).

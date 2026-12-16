@@ -3,8 +3,10 @@
 // prod's site/ at the root without any DEV_SCRIPTS entry, and under dev/ dev's site/ with a dev copy of every published script (#1529).
 const fs = require('node:fs')
 const path = require('node:path')
+const { execFileSync } = require('node:child_process')
 const { RAW } = require('./tag-pictures.js')
 const { rewritePages } = require('./site-pages.js')
+const { parseChangelogLines } = require('./changelog-check.js')
 
 const DEV_RAW = RAW.replace(/main\/$/, 'dev/')
 const DEV_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/dev/'
@@ -63,14 +65,77 @@ function copySite (checkout, to, rewrite) {
   if (problems.length) throw new Error(problems.join('\n'))
 }
 
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+// The changelog entries of a checkout's git history, newest first: { date (UTC, YYYY-MM-DD), file, name, text }, one per changelog line (#1763).
+// Merge commits are left out, so a promotion that merges does not list its commits twice; a line naming no published script is left out.
+function changelogEntries (checkout, scriptFileByName, leaveOut) {
+  const log = execFileSync('git', ['-C', checkout, 'log', '--no-merges', '--format=%ct%x01%B%x00'], { encoding: 'utf8', maxBuffer: 1 << 28 })
+  return log.split('\0').filter((commit) => commit.trim() !== '').flatMap((commit) => {
+    const [seconds, message] = commit.trim().split('\x01')
+    const date = new Date(Number(seconds) * 1000).toISOString().slice(0, 10)
+    return parseChangelogLines(message).flatMap((line) => {
+      const file = line.none || line.text === '' ? undefined : scriptFileByName(line.name)
+      return file === undefined || leaveOut.includes(file) ? [] : [{ date, file, name: line.name, text: line.text }]
+    })
+  }).map((entry, index) => ({ entry, index })).sort((a, b) => b.entry.date.localeCompare(a.entry.date) || a.index - b.index).map(({ entry }) => entry)
+}
+
+const stemOf = (file) => file.replace(/\.user\.js$/, '')
+
+// The page frame is built here and not kept in site/: site/ holds only pages a person writes, and this one is filled from the history. `#<script file stem>` opens it filtered.
+function changelogPage (entries, scripts) {
+  const dates = [...new Set(entries.map((entry) => entry.date))]
+  const body = dates.length === 0
+    ? '  <p>Nothing is listed here yet.</p>\n'
+    : dates.map((date) => `  <h2>${date}</h2>\n  <ul class="changelog">\n${entries.filter((entry) => entry.date === date).map((entry) => `    <li data-script="${stemOf(entry.file)}"><strong>${escapeHtml(entry.name)}</strong> ${escapeHtml(entry.text)}</li>`).join('\n')}\n  </ul>\n`).join('')
+  const filters = ['<a href="changelog.html" data-filter="">All</a>', ...scripts.map(([file, name]) => `<a href="changelog.html#${stemOf(file)}" data-filter="${stemOf(file)}">${escapeHtml(name)}</a>`)].join('\n    ')
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog: ChinStrap's Puzzle Scripts</title>
+<meta name="description" content="What changed in each script, newest first.">
+<meta name="theme-color" content="#5f519e">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="Fredoka.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="Nunito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="details">
+  <p class="back"><a href="index.html">&larr; All scripts</a></p>
+  <h1>Changelog</h1>
+  <p class="filters">
+    ${filters}
+  </p>
+${body}  <footer><a href="index.html">&larr; All scripts</a> &middot; <a href="https://github.com/chinstrap45/sudokupad-scripts">Source on GitHub</a><br>Questions, bugs or suggestions? Message me on Discord: <a href="https://discord.com/users/184770560356646923">@ChinStrap</a></footer>
+  <script>
+    function filterChangelog () {
+      var stem = location.hash.slice(1)
+      document.querySelectorAll('.changelog li').forEach(function (li) { li.hidden = stem !== '' && li.dataset.script !== stem })
+      document.querySelectorAll('h2').forEach(function (h) { h.hidden = !h.nextElementSibling.querySelector('li:not([hidden])') })
+      document.querySelectorAll('[data-filter]').forEach(function (a) { a.classList.toggle('current', a.dataset.filter === stem) })
+    }
+    addEventListener('hashchange', filterChangelog)
+    filterChangelog()
+  </script>
+</body>
+</html>
+`
+}
+
 function buildSite (prod, dev, out) {
   if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`${out} is not empty`)
-  const { OTHER_SITE_SCRIPTS, publishedScriptFiles } = registryOf(dev)
+  const { OTHER_SITE_SCRIPTS, publishedScriptFiles, scriptFileByName, scriptName } = registryOf(dev)
   const files = publishedScriptFiles()
   // Every copy is made before anything is written, so a script that stops the build leaves no half-built folder.
   const copies = files.map((file) => [file, devCopy(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
   copySite(prod, out, (html) => prodPage(html, registryOf(prod).DEV_SCRIPTS))
   copySite(dev, path.join(out, 'dev'), (html, name) => devPage(html, files, name))
+  const prodScripts = files.filter((file) => !registryOf(prod).DEV_SCRIPTS.includes(file)).map((file) => [file, scriptName(file)])
+  fs.writeFileSync(path.join(out, 'changelog.html'), changelogPage(changelogEntries(prod, scriptFileByName, registryOf(prod).DEV_SCRIPTS), prodScripts))
+  fs.writeFileSync(path.join(out, 'dev', 'changelog.html'), changelogPage(changelogEntries(dev, scriptFileByName, []), files.map((file) => [file, scriptName(file)])).replace('<head>', `<head>\n${NOINDEX}`))
   for (const [file, copy] of copies) fs.writeFileSync(path.join(out, 'dev', file), copy)
 }
 

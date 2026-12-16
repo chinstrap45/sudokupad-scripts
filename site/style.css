@@ -90,3 +90,8 @@ body.details { max-width: 62rem; margin: 2rem auto; padding: 1.5rem 2rem; backgr
 .actions .trouble { font-size: .85rem; color: #555; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 44rem) { .row { grid-template-columns: 1fr; gap: .9rem; } }
+.details .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 0; }
+.details .filters a { padding: .25rem .8rem; border: 3px solid var(--lavender); border-radius: 999px; background: var(--lavender-fill); text-decoration: none; }
+.details .filters a.current { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.details .changelog { padding-left: 1.4rem; }
+.details .changelog li { margin-bottom: .45rem; }

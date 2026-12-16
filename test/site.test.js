@@ -940,3 +940,12 @@ test("Pen Tool Extras' reference page names in its introduction every mark only 
     assert.ok(intro.includes(mark), `the introduction does not name ${mark}`)
   }
 })
+
+// #1763: build-site.js writes changelog.html (it is not in site/); the homepage and each details page link it.
+test(`${HOME} links changelog.html, and each details page links changelog.html#<its script>`, () => {
+  assert.ok(read(HOME).includes('href="changelog.html"'), `${HOME} has no link to changelog.html`)
+  for (const page of PAGES.filter(f => f !== HOME && f !== TROUBLE)) {
+    const stem = page.replace(/\.html$/, '')
+    assert.ok(read(page).includes(`href="changelog.html#${stem}"`), `site/${page} has no link to changelog.html#${stem}`)
+  }
+})

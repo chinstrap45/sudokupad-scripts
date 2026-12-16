@@ -68,6 +68,8 @@ ${body}</body>
 const REGISTRY = (published, { dev = [], otherSite = [] } = {}) => `'use strict'
 module.exports = {
   publishedScriptFiles: () => ${JSON.stringify(published)},
+  scriptName: (file) => ({ 'one.user.js': 'One', 'new.user.js': 'New Thing' })[file],
+  scriptFileByName: (name) => ({ One: 'one.user.js', 'New Thing': 'new.user.js' })[name],
   DEV_SCRIPTS: ${JSON.stringify(dev)},
   OTHER_SITE_SCRIPTS: ${JSON.stringify(otherSite)}
 }
@@ -77,7 +79,14 @@ const DEV_NOTE = '<p class="lede dev-note">Not on the homepage yet: these can ch
 const BANNER = '  <header class="banner">\n    <h1>Scripts</h1>\n  </header>\n'
 
 // One checkout: a SudokuPad script, a script still in development, and the pages that list them.
-const checkout = (t, label, extra = {}) => {
+const git = (dir, args, date) => {
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.test', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.test', ...(date ? { GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } : {}) }
+  const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', env })
+  assert.equal(result.status, 0, result.stderr)
+}
+
+// `history` is [[ISO date, message], ...], oldest first: each becomes an empty commit after the first one that holds the files.
+const checkout = (t, label, extra = {}, history = []) => {
   const dir = tempDir(t)
   write(dir, {
     'script-registry.js': REGISTRY(['one.user.js', 'new.user.js'], { dev: ['new.user.js'], otherSite: ['new.user.js'] }),
@@ -88,6 +97,10 @@ const checkout = (t, label, extra = {}) => {
     'site/style.css': `/* ${label} */\n`,
     ...extra
   })
+  git(dir, ['init', '-q'])
+  git(dir, ['add', '-A'])
+  git(dir, ['commit', '-q', '-m', 'files'], '2026-01-01T00:00:00Z')
+  for (const [date, message] of history) git(dir, ['commit', '-q', '--allow-empty', '-m', message], date)
   return dir
 }
 
@@ -214,4 +227,46 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
     assert.ok(read('dev/index.html').includes(`class="install" href="${file}"`), `the dev homepage has no install link for ${file}`)
     assert.equal(read('index.html').includes(`${MAIN}${file}"`), !DEV_SCRIPTS.includes(file), `the prod homepage and ${file}`)
   }
+})
+
+const HISTORY = [
+  ['2026-12-01T23:30:00Z', 'Old\n\nChangelog: One: Older change.'],
+  ['2026-12-03T01:00:00Z', 'Two lines\n\nChangelog: One: First sentence.\nChangelog: New Thing: Second sentence.'],
+  ['2026-12-03T09:00:00Z', 'Nothing seen\n\nChangelog: none'],
+  ['2026-12-05T12:00:00Z', 'Newest\n\nChangelog: One: Newest <b> change.']
+]
+
+test('changelog.html is at the root and under dev/, newest first under UTC date headings, one entry per line, none for "none"', (t) => {
+  const read = build(t, checkout(t, 'prod', {}, HISTORY), checkout(t, 'dev', {}, HISTORY))
+  for (const name of ['changelog.html', 'dev/changelog.html']) {
+    const html = read(name)
+    const order = ['<h2>2026-12-05</h2>', 'Newest &lt;b&gt; change.', '<h2>2026-12-03</h2>', 'First sentence.', '<h2>2026-12-01</h2>', 'Older change.'].map((text) => html.indexOf(text))
+    assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), `${name}: ${order}`)
+    assert.equal((html.match(/<li /g) ?? []).length, name === 'changelog.html' ? 3 : 4, name)
+    assert.ok(!html.includes('2026-12-02'), name)
+  }
+})
+
+test('a line naming a DEV_SCRIPTS script is on dev/changelog.html only, and dev/ is noindex', (t) => {
+  const read = build(t, checkout(t, 'prod', {}, HISTORY), checkout(t, 'dev', {}, HISTORY))
+  assert.ok(!read('changelog.html').includes('Second sentence.'))
+  assert.ok(!read('changelog.html').includes('data-script="new"'))
+  assert.ok(read('dev/changelog.html').includes('Second sentence.'))
+  assert.ok(read('dev/changelog.html').includes(NOINDEX))
+  assert.ok(!read('changelog.html').includes(NOINDEX))
+})
+
+test('each checkout lists its own history, and each published script has a filter anchor (a DEV_SCRIPTS one on dev/ only)', (t) => {
+  const read = build(t, checkout(t, 'prod', {}, HISTORY.slice(0, 1)), checkout(t, 'dev', {}, HISTORY))
+  assert.ok(!read('changelog.html').includes('Newest'))
+  assert.ok(read('dev/changelog.html').includes('Newest'))
+  assert.ok(read('changelog.html').includes('href="changelog.html#one"'))
+  assert.ok(!read('changelog.html').includes('href="changelog.html#new"'))
+  assert.ok(read('dev/changelog.html').includes('href="changelog.html#new"'))
+})
+
+test('a history with no changelog line still builds a page that says so', (t) => {
+  const read = sample(t)
+  assert.match(read('changelog.html'), /Nothing is listed here yet\./)
+  assert.match(read('dev/changelog.html'), /Nothing is listed here yet\./)
 })
