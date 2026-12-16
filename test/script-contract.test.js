@@ -9,8 +9,9 @@ const { pageStandIn } = require('./page-stand-in.js')
 const { startScript, withScript } = require('./unit-start.js')
 const { headerVersion, headerField } = require('../userscript-header.js')
 
-// The startup promises every script makes, checked once for each file `scriptFiles()` lists; the header promises, for every published script. Each script's own test file keeps its table of
-// which internal holds back which feature; this file holds what is the same for all of them.
+// The startup promises every script makes, checked once for each file `scriptFiles()` lists, and the header promises, for every
+// published script. Each script's own test file keeps its table of which internal holds back which feature; this file holds what is
+// the same for all of them.
 const startOnPage = (file, framework) => startScript(path.join(__dirname, '..', file), { ...pageStandIn(), Framework: framework }).warnings
 
 // A literal, not site-pages.js's RAW, so the headers and RAW are each checked against it rather than against each other.
@@ -21,24 +22,22 @@ test('RAW, the address the site and tests build on, is the chinstrap45 repo\'s',
 })
 
 for (const file of publishedScriptFiles()) {
+  const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
+  const header = source.split('// ==/UserScript==')[0]
+
   test(`${file}: the header updates from its own file in the chinstrap45 repo`, () => {
-    const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
     for (const field of ['updateURL', 'downloadURL']) assert.equal(headerField(source, field), LIVE_RAW + file, field)
   })
-}
-
-for (const file of publishedScriptFiles()) {
-  const source = () => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 
   test(`${file}: the header has no @require, so the installed script is one file`, () => {
-    assert.doesNotMatch(source().split('// ==/UserScript==')[0], /@require/)
+    assert.doesNotMatch(header, /@require/)
   })
 
   test(`${file}: the header gives a home page, the repo's issues as the support link and the MIT license, and no @sandbox`, () => {
-    assert.match(headerField(source(), 'homepageURL'), /^https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/(?:[a-z-]+\.html)?$/)
-    assert.equal(headerField(source(), 'supportURL'), 'https://github.com/chinstrap45/sudokupad-scripts/issues')
-    assert.equal(headerField(source(), 'license'), 'MIT')
-    assert.doesNotMatch(source().split('// ==/UserScript==')[0], /@sandbox/)
+    assert.match(headerField(source, 'homepageURL'), /^https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/(?:[a-z-]+\.html)?$/)
+    assert.equal(headerField(source, 'supportURL'), 'https://github.com/chinstrap45/sudokupad-scripts/issues')
+    assert.equal(headerField(source, 'license'), 'MIT')
+    assert.doesNotMatch(header, /@sandbox/)
   })
 }
 
