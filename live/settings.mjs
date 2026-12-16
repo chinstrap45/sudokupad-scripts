@@ -16,7 +16,7 @@ const CLOSE_WAIT_MS = 2000
 
 // SudokuPad ignores a close until a `setTimeout(0)` it sets at the opening has run, and Escape can beat it, so a later timer is waited for.
 /** @param {Page} p */
-const pastOpening = (p) => p.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0) }))
+export const pastOpening = (p) => p.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0) }))
 
 // Opens SudokuPad's settings dialog and returns it, on a page with or without a script's entry.
 /** @param {Page} p */

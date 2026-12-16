@@ -910,7 +910,7 @@ test('without one internal, only the features that need it are lacking: getApp h
 function startWith (framework) {
   const inBody = []
   const element = () => {
-    const el = { style: {}, children: [], textContent: '', attributes: {}, classList: { toggle () {} }, setAttribute (name, value) { el.attributes[name] = value }, addEventListener () {}, append (...kids) { el.children.push(...kids) }, appendChild (kid) { el.children.push(kid) }, remove () { el.removed = true } }
+    const el = { style: {}, children: [], textContent: '', attributes: {}, classList: { toggle () {} }, setAttribute (name, value) { el.attributes[name] = value }, addEventListener () {}, append (...kids) { el.children.push(...kids) }, insertBefore (kid) { el.children.push(kid) }, getAttribute: (name) => el.attributes[name] ?? null, querySelector: () => element(), querySelectorAll: () => [], appendChild (kid) { el.children.push(kid) }, remove () { el.removed = true } }
     return el
   }
   const textOf = (el) => el.textContent + el.children.map(textOf).join('')
@@ -920,7 +920,8 @@ function startWith (framework) {
     body: { append: (el) => inBody.push(el), appendChild () {}, classList: { toggle () {} } },
     documentElement: { outerHTML: '' },
     getElementById: () => null,
-    querySelector: () => null
+    querySelector: () => null,
+    querySelectorAll: () => []
   }
   const { warnings } = startScript('../auto-rules-resizer.user.js', { document, window: { addEventListener () {} }, Framework: framework })
   const [bar] = inBody.flatMap((host) => host.children).filter((el) => el.attributes['data-script'] === 'auto-rules-resizer' && !el.removed)

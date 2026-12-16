@@ -12,7 +12,7 @@ import { WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } from './wheel.
 import { colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } from './color-pages.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.128'
+const VERSION = '0.1.129'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */

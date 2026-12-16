@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.107
+// @version      0.7.110
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -87,6 +87,7 @@ var __exports = (() => {
   // lib/sudokupad.js
   // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var BOARD_SELECTOR = "#board";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -1017,56 +1018,97 @@ ${stack}`;
   ].join("\n");
   var welcomeBarCss = () => actionBarCss(WELCOME_BAR_CLASS, "open-options");
   var WELCOME_BAR_SUFFIX = "-welcome-bar";
+  var SHARED = "data-welcome-shared";
+  var SCRIPT = "data-welcome-script";
+  var NAME = "data-welcome-name";
+  var TEXT = "data-welcome-text";
+  var DISMISS = "data-welcome-dismiss";
+  var HIDDEN = "data-welcome-hidden";
+  var optionsPath = (name) => `Settings \u203A ${SETTINGS_SECTION.label} \u203A ${name}`;
+  function drawWelcomeBar(bar) {
+    const buttons = [...bar.querySelectorAll(`[${SCRIPT}]`)];
+    if (buttons.length === 0) return bar.remove();
+    const names = buttons.map((button) => button.getAttribute(NAME));
+    const alone = buttons.length === 1;
+    bar.querySelector(`[${TEXT}]`).textContent = alone ? `${names[0]} is on. Its options: ${optionsPath(names[0])}` : `${names.join(" and ")} are on.`;
+    buttons.forEach((button, i) => {
+      button.textContent = alone ? "Open options" : `${names[i]} options`;
+    });
+  }
   var welcomeBarFeature = (script) => ({
     label: "welcome bar",
     needs: { "Framework.getData": "function", "Framework.setData": "function" },
-    onSkip: () => document.querySelectorAll(`.${WELCOME_BAR_CLASS}[data-welcome-bar="${script}"]`).forEach((el) => el.remove())
+    onSkip: () => document.querySelectorAll(`[${SCRIPT}="${script}"]`).forEach((button) => {
+      const bar = button.closest(`.${WELCOME_BAR_CLASS}`);
+      button.remove();
+      drawWelcomeBar(bar);
+    })
   });
   function offerWelcomeBar({ script, name, store, feature, settings, open }) {
     if (feature.off || settings.off) return;
     const key = `${script}${WELCOME_BAR_SUFFIX}`;
-    if (store.getData(key) !== null) return;
+    if (store.getData(key) !== null || document.querySelector(`[${HIDDEN}]`)) return;
     feature.run(() => {
       writeStyle(WELCOME_BAR_STYLE_ID, welcomeBarCss());
-      const answer = () => store.setData(key, true);
-      showActionBar({
-        feature,
-        className: WELCOME_BAR_CLASS,
-        attribute: ["data-welcome-bar", script],
-        text: `${name} is on. Its options: Settings \u203A ${SETTINGS_SECTION.label} \u203A ${name}`,
-        action: { act: "open-options", label: "Open options" },
-        onAction: () => {
-          answer();
-          settings.run(open);
-        },
-        onDismiss: answer
+      let bar = document.querySelector(`.${WELCOME_BAR_CLASS}[${SHARED}]`);
+      if (!bar) {
+        const made = newBar(WELCOME_BAR_CLASS, [SHARED, ""]);
+        made.line.setAttribute(TEXT, "");
+        made.dismiss.setAttribute(DISMISS, "");
+        bar = made.bar;
+      }
+      const button = actionButton("open-options");
+      button.setAttribute(SCRIPT, script);
+      button.setAttribute(NAME, name);
+      const next = [...bar.querySelectorAll(`[${SCRIPT}]`)].find((other) => other.getAttribute(NAME) > name);
+      const dismiss = bar.querySelector(`[${DISMISS}]`);
+      bar.insertBefore(button, next ?? dismiss);
+      drawWelcomeBar(bar);
+      const release = keepPressKeys(feature, bar);
+      const onPress = feature.bind((event) => {
+        if (!event.target.closest?.(BOARD_SELECTOR)) return;
+        noticeHost(document).setAttribute(HIDDEN, "");
+        window.removeEventListener("pointerdown", onPress, true);
+        release();
+        bar.remove();
       });
+      window.addEventListener("pointerdown", onPress, true);
+      const answer = () => {
+        window.removeEventListener("pointerdown", onPress, true);
+        release();
+        store.setData(key, true);
+        button.remove();
+        drawWelcomeBar(bar);
+      };
+      button.addEventListener("click", feature.bind(() => {
+        answer();
+        settings.run(open);
+      }));
+      dismiss.addEventListener("click", feature.bind(answer));
     });
   }
-  function showActionBar({ feature, className, attribute, text, action, onAction, onDismiss }) {
+  function newBar(className, attribute) {
     const bar = document.createElement("div");
     bar.className = className;
     bar.setAttribute(...attribute);
     const line = document.createElement("span");
-    line.textContent = text;
+    const dismiss = dismissButton(document);
+    bar.append(line, dismiss);
+    noticeHost(document).append(bar);
+    return { bar, line, dismiss };
+  }
+  function actionButton(act) {
     const button = document.createElement("button");
     button.type = "button";
-    button.setAttribute("data-act", action.act);
-    button.textContent = action.label;
-    const dismiss = dismissButton(document);
-    const close = (then) => {
-      bar.remove();
-      window.removeEventListener("keydown", keepPressKeys, true);
-      then();
-    };
-    const keepPressKeys = feature.bind((event) => {
+    button.setAttribute("data-act", act);
+    return button;
+  }
+  function keepPressKeys(feature, bar) {
+    const listener = feature.bind((event) => {
       if (["Enter", "NumpadEnter", "Space"].includes(event.code) && bar.contains(event.target)) event.stopPropagation();
     });
-    button.addEventListener("click", feature.bind(() => close(onAction)));
-    dismiss.addEventListener("click", feature.bind(() => close(onDismiss)));
-    window.addEventListener("keydown", keepPressKeys, true);
-    bar.append(line, button, dismiss);
-    noticeHost(document).append(bar);
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
   }
   // </lib:welcome-bar>
 
@@ -1890,7 +1932,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.107";
+  var VERSION = "0.7.110";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {
