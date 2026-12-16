@@ -19,7 +19,7 @@ const MARGIN = [1.5, 9.4]
 const ON_BOARD = [0.5, 2.3]
 const BOXED = [4.5, 9.4]
 const TYPED = [6.5, 9.4]
-const CHOSEN = [3, 9.4]
+const CHOSEN = [0.2, 9.4]
 
 const browser = useBrowser()
 
@@ -69,6 +69,7 @@ describe('Text Anywhere beside the board with Dark Page on', { concurrency: fals
     const shade = await colorOf('chosen')
     assert.notEqual(shade, LIGHT_INK)
     assert.ok(reads(shade, '#000000'), shade)
+    await pickTextAnywhere(p)
     await p.click('.controls-input button[data-key="2"]')
     await p.keyboard.press('Escape')
   })
