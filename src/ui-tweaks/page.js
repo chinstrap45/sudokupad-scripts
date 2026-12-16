@@ -1,4 +1,5 @@
 import { hasChord } from '../../lib/plain.js'
+import { BOARD_SELECTOR } from '../../lib/sudokupad.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
 import { tableKeys, changedRows } from '../../lib/settings-table.js'
@@ -226,7 +227,6 @@ export function runPage (guard, skips, scriptVersion) {
     }, true)
   }
 
-  const BOARD = '#board'
   const TOOL_BAR = '.controls-tool'
   // The buttons in the order they are drawn: the bar fills a column down, then the next one, and another script's button can sit out of page order.
   // A button of the bar that selects no tool (another script's replay button) is left out: pressing it changes no tool, so stepping would stop on it.
@@ -266,7 +266,7 @@ export function runPage (guard, skips, scriptVersion) {
     window.addEventListener('wheel', (event) => wheel.run(() => {
       if (!options.wheelMode || !event.isTrusted || hasChord(event)) return
       const target = /** @type {Element} */ (event.target)
-      const overBoard = target.closest?.(BOARD)
+      const overBoard = target.closest?.(BOARD_SELECTOR)
       if (!overBoard && !target.closest?.(TOOL_BAR)) return
       if (scrollsUnder(event.target, overBoard)) return
       const delta = wheelDelta(event)
@@ -276,7 +276,7 @@ export function runPage (guard, skips, scriptVersion) {
         event.preventDefault()
         event.stopPropagation()
         const { clientX, clientY, deltaMode } = event
-        document.querySelector(BOARD).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }))
+        document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }))
         return
       }
       event.preventDefault()

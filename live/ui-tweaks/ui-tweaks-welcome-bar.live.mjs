@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { assertNoCrash } from '../all-scripts.mjs'
-import { WELCOME_BAR, welcomeBarSuite } from '../welcome-bar.mjs'
+import { assertNoBar, WELCOME_BAR, welcomeBarSuite } from '../welcome-bar.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { settingsScript } from '../scripts.mjs'
 import { openFresh, reloadWith, useBrowser } from '../session.mjs'
@@ -39,9 +39,7 @@ describe('UI Tweaks and Auto Rules Resizer installed together', () => {
     await bar.getByRole('button', { name: 'Dismiss' }).click()
     assert.equal(await bar.count(), 0)
     await reloadWith(p, [])
-    // The bar goes up as a script starts, so by now it would be there: a "nothing happened" window.
-    await p.waitForTimeout(500)
-    assert.equal(await bar.count(), 0)
+    await assertNoBar(p)
   }))
 
   it('one script\'s button answers it alone, and the bar falls back to the other\'s', () => withBoth(async (p, bar) => {

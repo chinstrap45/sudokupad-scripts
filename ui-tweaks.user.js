@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.126
+// @version      0.1.127
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -96,6 +96,7 @@ var __exports = (() => {
   // lib/sudokupad.js
   // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var BOARD_SELECTOR = "#board";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -1018,16 +1019,18 @@ ${stack}`;
   var welcomeBarCss = () => actionBarCss(WELCOME_BAR_CLASS, "open-options");
   var WELCOME_BAR_SUFFIX = "-welcome-bar";
   var SHARED = "data-welcome-shared";
-  var PART = "data-welcome-bar";
+  var SCRIPT = "data-welcome-script";
   var NAME = "data-welcome-name";
-  var PRESSED_BOARD = "#board";
+  var TEXT = "data-welcome-text";
+  var DISMISS = "data-welcome-dismiss";
+  var HIDDEN = "data-welcome-hidden";
   var optionsPath = (name) => `Settings \u203A ${SETTINGS_SECTION.label} \u203A ${name}`;
   function drawWelcomeBar(bar) {
-    const buttons = [...bar.querySelectorAll(`[${PART}]`)];
+    const buttons = [...bar.querySelectorAll(`[${SCRIPT}]`)];
     if (buttons.length === 0) return bar.remove();
     const names = buttons.map((button) => button.getAttribute(NAME));
     const alone = buttons.length === 1;
-    bar.querySelector("[data-welcome-text]").textContent = alone ? `${names[0]} is on. Its options: ${optionsPath(names[0])}` : `${names.join(" and ")} are on.`;
+    bar.querySelector(`[${TEXT}]`).textContent = alone ? `${names[0]} is on. Its options: ${optionsPath(names[0])}` : `${names.join(" and ")} are on.`;
     buttons.forEach((button, i) => {
       button.textContent = alone ? "Open options" : `${names[i]} options`;
     });
@@ -1035,7 +1038,7 @@ ${stack}`;
   var welcomeBarFeature = (script) => ({
     label: "welcome bar",
     needs: { "Framework.getData": "function", "Framework.setData": "function" },
-    onSkip: () => document.querySelectorAll(`[${PART}="${script}"]`).forEach((button) => {
+    onSkip: () => document.querySelectorAll(`[${SCRIPT}="${script}"]`).forEach((button) => {
       const bar = button.closest(`.${WELCOME_BAR_CLASS}`);
       button.remove();
       drawWelcomeBar(bar);
@@ -1044,25 +1047,27 @@ ${stack}`;
   function offerWelcomeBar({ script, name, store, feature, settings, open }) {
     if (feature.off || settings.off) return;
     const key = `${script}${WELCOME_BAR_SUFFIX}`;
-    if (store.getData(key) !== null) return;
+    if (store.getData(key) !== null || document.querySelector(`[${HIDDEN}]`)) return;
     feature.run(() => {
       writeStyle(WELCOME_BAR_STYLE_ID, welcomeBarCss());
       let bar = document.querySelector(`.${WELCOME_BAR_CLASS}[${SHARED}]`);
       if (!bar) {
         const made = newBar(WELCOME_BAR_CLASS, [SHARED, ""]);
-        made.line.setAttribute("data-welcome-text", "");
+        made.line.setAttribute(TEXT, "");
+        made.dismiss.setAttribute(DISMISS, "");
         bar = made.bar;
       }
       const button = actionButton("open-options");
-      button.setAttribute(PART, script);
+      button.setAttribute(SCRIPT, script);
       button.setAttribute(NAME, name);
-      const next = [...bar.querySelectorAll(`[${PART}]`)].find((other) => other.getAttribute(NAME) > name);
-      const dismiss = bar.querySelector('[aria-label="Dismiss"]');
+      const next = [...bar.querySelectorAll(`[${SCRIPT}]`)].find((other) => other.getAttribute(NAME) > name);
+      const dismiss = bar.querySelector(`[${DISMISS}]`);
       bar.insertBefore(button, next ?? dismiss);
       drawWelcomeBar(bar);
       const release = keepPressKeys(feature, bar);
       const onPress = feature.bind((event) => {
-        if (!event.target.closest?.(PRESSED_BOARD)) return;
+        if (!event.target.closest?.(BOARD_SELECTOR)) return;
+        noticeHost(document).setAttribute(HIDDEN, "");
         window.removeEventListener("pointerdown", onPress, true);
         release();
         bar.remove();
@@ -1917,7 +1922,6 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
         });
       }, true);
     }
-    const BOARD = "#board";
     const TOOL_BAR = ".controls-tool";
     function toolButtonsOnScreen() {
       return (
@@ -1949,7 +1953,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
           /** @type {Element} */
           event.target
         );
-        const overBoard = target.closest?.(BOARD);
+        const overBoard = target.closest?.(BOARD_SELECTOR);
         if (!overBoard && !target.closest?.(TOOL_BAR)) return;
         if (scrollsUnder(event.target, overBoard)) return;
         const delta = wheelDelta(event);
@@ -1959,7 +1963,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
           event.preventDefault();
           event.stopPropagation();
           const { clientX, clientY, deltaMode } = event;
-          document.querySelector(BOARD).dispatchEvent(new window.WheelEvent("wheel", { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }));
+          document.querySelector(BOARD_SELECTOR).dispatchEvent(new window.WheelEvent("wheel", { bubbles: true, cancelable: true, view: window, clientX, clientY, deltaMode, deltaY: delta }));
           return;
         }
         event.preventDefault();
@@ -1987,7 +1991,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.126";
+  var VERSION = "0.1.127";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

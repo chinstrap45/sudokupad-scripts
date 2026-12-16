@@ -33,10 +33,17 @@ async function tabTo (p, button) {
   assert.fail(`${TABS} Tabs did not reach the button`)
 }
 
+// No bar goes up: it would as the script starts, so by now it would be there: a "nothing happened" window.
+/** @param {Page} p */
+export async function assertNoBar (p) {
+  await p.waitForTimeout(500)
+  assert.equal(await p.locator(WELCOME_BAR).count(), 0, 'no bar')
+}
+
 /** @param {() => import('playwright').Browser} browser @param {string} file */
 export function welcomeBarSuite (browser, file) {
   const { entry: name, editor } = settingsScript(file)
-  const barOf = (p) => p.locator(`${WELCOME_BAR}:has([data-welcome-bar="${file.replace('.user.js', '')}"])`)
+  const barOf = (p) => p.locator(`${WELCOME_BAR}:has([data-welcome-script="${file.replace('.user.js', '')}"])`)
 
   async function withFresh (body, { scripts = [file], ...options } = {}) {
     const { context, p, errors } = await openFresh(browser(), scripts, { seed: captureConsoleErrors, ...options })
@@ -46,12 +53,6 @@ export function welcomeBarSuite (browser, file) {
     } finally {
       await context.close()
     }
-  }
-
-  // The bar goes up as the script starts, so by now it would be there: a "nothing happened" window.
-  async function assertNoBar (p) {
-    await p.waitForTimeout(500)
-    assert.equal(await p.locator(WELCOME_BAR).count(), 0, 'no bar')
   }
 
   describe(`${name}: the welcome bar`, { concurrency: 4 }, () => {

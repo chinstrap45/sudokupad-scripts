@@ -72,7 +72,7 @@ The full reference, with every profile and setting, is [docs/auto-color-cells.md
 
 Ported from the rules-pane fit of twitch-rules-scroller's stream script, which grew from Nell Gwyn's SudokuPad-ResizeRules.
 
-- After install, a bar at the bottom of the page says the script is on, with an Open options button. Once you answer it, it is gone for good.
+- After install, a bar at the bottom of the page says the script is on, with a button that opens its options. With UI Tweaks installed too, the two share one bar with a button each and one ×. A press on the board hides it until the next load; once you answer it, it is gone for good.
 - In landscape, the rules pane takes all the height the page has to spare (the controls column is lifted so it stays on the page, and keeps SudokuPad's scale) and keeps SudokuPad's width. Only when the rules would still scroll at SudokuPad's own font size does it widen, as far as it takes to stop the scroll at that size and no further than the window's right edge, less 8 px. Only when they would still scroll at the widest does the font shrink, to 70% of SudokuPad's size at the least; below that the rules scroll. Rules that fit take the largest font at which they still do, up to 150% of SudokuPad's size. It refits on a window resize and on each SudokuPad layout.
 - In portrait it leaves SudokuPad as it is.
 - A small A and a large A, in the pane's top edge at its left corner, clear of the text in any window size and even when the rules scroll, move the font a pixel at a time from the fitted size, between 70% and 150% of SudokuPad's own; the one that can go no further is grayed. The large A also widens the pane when the bigger font would scroll at the current width, only as far as it takes. The two buttons show only while the pointer is over the pane, a corner or the buttons.
@@ -82,7 +82,7 @@ Ported from the rules-pane fit of twitch-rules-scroller's stream script, which g
 
 ### UI Tweaks
 
-After install, a bar at the bottom of the page says the script is on, with an Open options button. Once you answer it, it is gone for good.
+After install, a bar at the bottom of the page says the script is on, with a button that opens its options. With Auto Rules Resizer installed too, the two share one bar with a button each and one ×. A press on the board hides it until the next load; once you answer it, it is gone for good.
 
 Its dialog has eleven options, each kept in the browser on Save (the five sizes also show on the board while a slider is dragged). Restore defaults sets the boxes back to how they start, as a draft that Cancel drops:
 
