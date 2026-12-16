@@ -1,9 +1,10 @@
 'use strict'
-// How the modules of src/ fit together, read off their text: how a script starts, who holds the guard, what an entry file exports and in which direction modules import.
+// How the modules of src/ fit together, read off their syntax trees: how a script starts, who holds the guard, what an entry file exports, in which direction modules import and whether every test/live destructure of a built script names a real export.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { parse } = require('acorn')
 const { SOURCE_FOLDERS } = require('../script-registry.js')
 
 const ROOT = path.join(__dirname, '..')
@@ -11,21 +12,112 @@ const modulesOf = (folder) => fs.readdirSync(path.join(ROOT, folder)).filter((f)
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8')
 const entryOf = (folder) => `${folder}/${path.basename(folder)}.js`
 const folders = Object.values(SOURCE_FOLDERS)
+const BOOT_WAITS = new Set(['onSudokuPad', 'onDocumentReady', 'inBrowser'])
 
-// What each `import` or `export ... from` statement names, a JSDoc type's `import()` not among them.
-const importsOf = (file) => [...read(file).matchAll(/^import '([^']+)'|^(?:import|export)\b[^'\n]*(?:\n[^'\n]*)*?from '([^']+)'/gm)]
-  .map((m) => path.join(path.dirname(file), m[1] ?? m[2]))
+/** @param {string} file @param {'module' | 'script'} [sourceType] */
+const astOf = (file, sourceType = 'module') => parse(read(file), { ecmaVersion: 'latest', sourceType })
+const resolved = (fromFile, specifier) => path.join(path.dirname(fromFile), specifier)
+const isLibPath = (file) => file === 'lib' || file.startsWith('lib/')
+/** @param {import('acorn').Identifier | import('acorn').Literal} node */
+const idName = (node) => node.type === 'Identifier' ? node.name : String(node.value)
 
-test('every entry file starts its script through a wait of lib/boot.js, and writes no boot of its own', () => {
+function importsOf (file) {
+  const out = []
+  for (const node of astOf(file).body) {
+    if ((node.type === 'ImportDeclaration' || node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration') && node.source) {
+      out.push(resolved(file, String(node.source.value)))
+    }
+  }
+  return out
+}
+
+function filesUnder (dir, pattern) {
+  const out = []
+  const walk = (rel) => {
+    for (const entry of fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true })) {
+      const next = `${rel}/${entry.name}`
+      if (entry.isDirectory()) walk(next)
+      else if (pattern.test(entry.name)) out.push(next)
+    }
+  }
+  walk(dir)
+  return out.sort()
+}
+
+// Local names in `file` that come from `lib/` directly or through re-exports in sibling `src/` modules.
+function libBoundExports (file, cache = new Map(), visiting = new Set()) {
+  if (cache.has(file)) return cache.get(file)
+  if (visiting.has(file)) return new Set()
+  visiting.add(file)
+  const ast = astOf(file)
+  const fromLib = new Set()
+  for (const node of ast.body) {
+    if (node.type !== 'ImportDeclaration') continue
+    const target = resolved(file, String(node.source.value))
+    if (isLibPath(target)) {
+      for (const spec of node.specifiers) fromLib.add(spec.local.name)
+    } else if (target.startsWith('src/')) {
+      const targetLib = libBoundExports(target, cache, visiting)
+      for (const spec of node.specifiers) {
+        if (spec.type === 'ImportSpecifier' && targetLib.has(idName(spec.imported))) fromLib.add(spec.local.name)
+        else if (spec.type === 'ImportNamespaceSpecifier' && targetLib.size > 0) fromLib.add(spec.local.name)
+      }
+    }
+  }
+  const exportedFromLib = new Set()
+  for (const node of ast.body) {
+    if (node.type === 'ExportNamedDeclaration') {
+      if (node.source) {
+        const target = resolved(file, String(node.source.value))
+        const targetLib = isLibPath(target) ? null : (target.startsWith('src/') ? libBoundExports(target, cache, visiting) : new Set())
+        for (const spec of node.specifiers) {
+          if (targetLib === null || targetLib.has(idName(spec.local))) exportedFromLib.add(idName(spec.exported))
+        }
+      } else {
+        for (const spec of node.specifiers) {
+          if (fromLib.has(idName(spec.local))) exportedFromLib.add(idName(spec.exported))
+        }
+      }
+    } else if (node.type === 'ExportAllDeclaration') {
+      const target = resolved(file, String(node.source.value))
+      if (isLibPath(target)) exportedFromLib.add(`*:${target}`)
+      else if (target.startsWith('src/')) for (const name of libBoundExports(target, cache, visiting)) exportedFromLib.add(name)
+    }
+  }
+  visiting.delete(file)
+  cache.set(file, exportedFromLib)
+  return exportedFromLib
+}
+
+test('every entry file starts its script through a wait imported from lib/boot.js, and writes no boot of its own', () => {
   for (const folder of folders) {
-    const source = read(entryOf(folder))
-    assert.match(source, /^(?:onSudokuPad|onDocumentReady|inBrowser)\(/m, entryOf(folder))
-    assert.doesNotMatch(source, /DOMContentLoaded'|readyState|typeof document/, entryOf(folder))
+    const file = entryOf(folder)
+    const source = read(file)
+    const ast = astOf(file)
+    const importedWaits = new Set()
+    for (const node of ast.body) {
+      if (node.type !== 'ImportDeclaration') continue
+      if (resolved(file, String(node.source.value)) !== 'lib/boot.js') continue
+      for (const spec of node.specifiers) {
+        if (spec.type === 'ImportSpecifier' && BOOT_WAITS.has(idName(spec.imported))) importedWaits.add(spec.local.name)
+      }
+    }
+    const callsWait = ast.body.some((node) => node.type === 'ExpressionStatement' && node.expression.type === 'CallExpression' && node.expression.callee.type === 'Identifier' && importedWaits.has(node.expression.callee.name))
+    assert.equal(callsWait, true, `${file} imports and calls a wait of lib/boot.js`)
+    assert.doesNotMatch(source, /DOMContentLoaded|readyState|typeof document/, file)
   }
 })
 
 test('no module keeps the guard, or anything made from it, in an exported `let` for another to fill and read', () => {
-  const slots = folders.flatMap(modulesOf).flatMap((file) => [...read(file).matchAll(/^export let (\w+)/gm)].map((m) => `${file}: ${m[1]}`))
+  const slots = []
+  for (const file of folders.flatMap(modulesOf)) {
+    for (const node of astOf(file).body) {
+      if (node.type !== 'ExportNamedDeclaration' || node.declaration?.type !== 'VariableDeclaration' || node.declaration.kind !== 'let') continue
+      for (const decl of node.declaration.declarations) {
+        if (decl.id.type === 'Identifier') slots.push(`${file}: ${decl.id.name}`)
+      }
+    }
+  }
   // Pen Tool Extras' pen state: what the pointer and the pickers last did, which the module that sets it owns.
   assert.deepEqual(slots.sort(), [
     'src/pen-tool-extras/colors.js: active', 'src/pen-tool-extras/colors.js: endPenEditMode',
@@ -47,12 +139,58 @@ test('no modules of one script import each other in a ring', () => {
   }
 })
 
-test('no entry file exports a lib/ name: a test reads lib/ itself', () => {
+test('no entry file exports a lib/ name, directly or through another src/ module: a test reads lib/ itself', () => {
   for (const folder of folders) {
-    const source = read(entryOf(folder))
-    const fromLib = [...source.matchAll(/^import \{([^}]*)\} from '\.\.\/\.\.\/lib\//gm)].flatMap((m) => m[1].split(',').map((n) => n.trim()))
-    const exported = [...source.matchAll(/^export \{([^}]*)\}(?! from)/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim()))
-    assert.deepEqual(exported.filter((name) => fromLib.includes(name)), [], entryOf(folder))
-    assert.doesNotMatch(source, /^export [^\n]*from '\.\.\/\.\.\/lib\//m, entryOf(folder))
+    const file = entryOf(folder)
+    assert.deepEqual([...libBoundExports(file)].sort(), [], file)
   }
+})
+
+// The script file name a `require(...)` or `createRequire(...)(...)` call loads when it is in SOURCE_FOLDERS, or null.
+function requiredScript (node) {
+  if (!node || node.type !== 'CallExpression' || node.arguments.length !== 1) return null
+  const arg = node.arguments[0]
+  if (arg.type !== 'Literal' || typeof arg.value !== 'string') return null
+  const { callee } = node
+  const isRequire = callee.type === 'Identifier' && callee.name === 'require'
+  const isCreateRequire = callee.type === 'CallExpression' && callee.callee.type === 'Identifier' && callee.callee.name === 'createRequire'
+  if (!isRequire && !isCreateRequire) return null
+  const base = path.basename(arg.value)
+  return base in SOURCE_FOLDERS ? base : null
+}
+
+test('every test and live file that destructures a built script reads only names that script exports', () => {
+  const exportsByScript = Object.fromEntries(Object.keys(SOURCE_FOLDERS).map((file) => [file, new Set(Object.keys(require(path.join(ROOT, file))))]))
+  const missing = []
+  const files = [...filesUnder('test', /\.m?js$/), ...filesUnder('live', /\.m?js$/)]
+  for (const file of files) {
+    const sourceType = file.endsWith('.mjs') ? 'module' : 'script'
+    let ast
+    try { ast = astOf(file, sourceType) } catch { ast = astOf(file, 'module') }
+    const aliases = new Map()
+    const checkObjectPattern = (pattern, scriptFile) => {
+      for (const prop of pattern.properties) {
+        if (prop.type !== 'Property' || prop.computed || prop.key.type !== 'Identifier') continue
+        if (!exportsByScript[scriptFile].has(prop.key.name)) missing.push(`${file}: ${scriptFile} has no export ${prop.key.name}`)
+      }
+    }
+    const visit = (node) => {
+      if (!node || typeof node !== 'object') return
+      if (node.type === 'VariableDeclarator' && node.init) {
+        const direct = requiredScript(node.init)
+        const aliased = !direct && node.init.type === 'Identifier' ? aliases.get(node.init.name) : null
+        const scriptFile = direct ?? aliased
+        if (scriptFile) {
+          if (node.id.type === 'Identifier') aliases.set(node.id.name, scriptFile)
+          else if (node.id.type === 'ObjectPattern') checkObjectPattern(node.id, scriptFile)
+        }
+      }
+      for (const value of Object.values(node)) {
+        if (Array.isArray(value)) value.forEach(visit)
+        else if (value && typeof value.type === 'string') visit(value)
+      }
+    }
+    visit(ast)
+  }
+  assert.deepEqual(missing, [])
 })

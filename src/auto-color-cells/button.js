@@ -16,7 +16,6 @@ import { activeGroups, cellProfile, setActive } from './profiles.js'
 import { modeWord, pressedMode } from './saved-settings.js'
 
 /** @typedef {import('./types.js').Chip} Chip */
-/** @typedef {import('./session.js').Session} Session */
 
 export const BOTTOM_ROW_STYLE_ID = 'color-by-digit-row'
 

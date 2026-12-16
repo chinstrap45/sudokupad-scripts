@@ -9,11 +9,15 @@ export const RESTORE_BAR_CLASS = 'progress-backup-restore-bar'
 const PUZZLE_WAIT_MS = 10000
 const PUZZLE_POLL_MS = 100
 
+/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
+
 // While the offer is up, the puzzle's copies are in `held`, so a move made before an answer does not replace them.
 /**
- * @param {{ feature: Feature, held: Set<string> }} context
+ * @param {Guard} guard
+ * @param {{ held: Set<string> }} context
  */
-export function offerRestore ({ feature, held }) {
+export function offerRestore (guard, { held }) {
+  const feature = guard.features.restore
   let waited = 0
   const look = feature.bind(() => {
     const puzzleId = Framework.app.puzzle.puzzleId

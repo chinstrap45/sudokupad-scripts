@@ -3,9 +3,9 @@ import { palettePages, readCellColor } from '../../lib/palette.js'
 import { SUDOKUPAD_PRESET, paletteOptions } from '../../lib/pen-presets.js'
 import { redrawKeepingFocus, setOffNote, showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { tableKeys, withPasted } from '../../lib/settings-table.js'
-import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, active, adoptColors, copiedSettings, dialogPalette, readPenColors, saveColors } from './colors.js'
+import { COLORS_KEY, READERS, SUDOKUPAD_COLOR_SET, active, copiedSettings, dialogPalette, readPenColors } from './colors.js'
 import { DIALOG_CSS, DIALOG_ID, DIALOG_STYLE_ID, renderEditor } from './dialog-view.js'
-import { effectsOf } from './effects.js'
+import { adoptColors, effectsOf, saveColors, saveSettings } from './effects.js'
 import { CLASS_PREFIX, SCRIPT_NAME } from './runtime.js'
 import { SETTINGS, SETTING_NAMES, SETTING_ROWS, changedSettings, draftWithBox, inForce, settingDefaults } from './settings.js'
 
@@ -28,7 +28,7 @@ export function openSettings (runtime) {
 }
 
 export function openDialog (runtime) {
-  const { guard, steps, savedData, dialogs, scriptVersion, saveDraft } = runtime
+  const { guard, steps, savedData, dialogs, scriptVersion } = runtime
   /** @type {ColorSet} */
   let set = active
   // Save writes the colors only once a preset is picked or a picker edited, so opening and saving never stands in for the install save.
@@ -72,7 +72,7 @@ export function openDialog (runtime) {
     feature: steps.settings,
     save: () => {
       if (colorsChosen) saveColors(runtime, set)
-      saveDraft(draft)
+      saveSettings(runtime, draft)
     },
     copyPaste: {
       // A copy with the saved settings off says so in the dialog's status line, rather than copy the defaults as if they were saved.
@@ -81,7 +81,7 @@ export function openDialog (runtime) {
       apply: (values) => {
         const pasted = SETTING_NAMES.filter((name) => SETTINGS[name].key in values)
         const next = { ...inForce, ...Object.fromEntries(pasted.map((name) => [name, values[SETTINGS[name].key]])) }
-        saveDraft(next)
+        saveSettings(runtime, next)
         // The draft takes the paste only once every write is done, so a paste the snapshot put back leaves the draft as the dialog shows it.
         const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null
         if (pastedSet) saveColors(runtime, pastedSet)

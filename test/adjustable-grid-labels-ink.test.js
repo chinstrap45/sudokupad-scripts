@@ -1,6 +1,7 @@
-import test from 'node:test'
-import assert from 'node:assert/strict'
-import { inkReader } from '../src/adjustable-grid-labels/ink.js'
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { inkReader } = require('../src/adjustable-grid-labels/ink.js')
 
 const WHOLE = { actualBoundingBoxLeft: -1, actualBoundingBoxRight: 5, actualBoundingBoxAscent: 7, actualBoundingBoxDescent: 0, fontBoundingBoxAscent: 10 }
 

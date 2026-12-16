@@ -57,10 +57,9 @@ export function adoptShow (runtime) {
 }
 
 // A panel slider changes no cell, so nothing goes on the undo stack or in the replay.
-function saveSlider (runtime, input) {
-  const { saveDraft } = runtime
+function saveSlider (input, onSave) {
   const name = input.id === THICKNESS_SLIDER ? 'thickness' : 'opacity'
-  saveDraft({ ...inForce, [name]: Number(input.value) })
+  onSave({ ...inForce, [name]: Number(input.value) })
 }
 
 // The panel may be up for a moment without a line mode pulldown, since SudokuPad builds it in steps.
@@ -115,11 +114,11 @@ function removePanelParts () {
   removePageButtons()
 }
 
-export function installPenPanel (runtime) {
-  const { steps, saveDraft, openSettingsDialog } = runtime
+export function installPenPanel (runtime, { onSave, onOpenSettings }) {
+  const { steps } = runtime
   document.addEventListener('input', (event) => {
     const target = /** @type {HTMLInputElement} */ (event.target)
-    if (target.matches(`.${SLIDERS} input`)) saveSlider(runtime, target)
+    if (target.matches(`.${SLIDERS} input`)) saveSlider(target, onSave)
   })
   // A hidden Thickness slider leaves the keys unused, since a step with nothing to show it on would look like a bug. SudokuPad does not ask a tool for keys while a dialog
   // is open, and a step behind this script's own dialog would be undone by its Save, which writes the settings it opened with.
@@ -130,13 +129,13 @@ export function installPenPanel (runtime) {
     // The key of a + may still be held with Shift, which has switched the tool to Corner.
     if (!thicknessKeysLive(true)) return thicknessHold.stop()
     const next = heldThicknessStep(hold.direction, Date.now() - hold.start, inForce.thickness)
-    if (next !== inForce.thickness) saveDraft({ ...inForce, thickness: next })
+    if (next !== inForce.thickness) onSave({ ...inForce, thickness: next })
   }))
   window.addEventListener('keydown', (event) => steps.penPanel.run(() => {
     if (!thicknessKeysLive(event.shiftKey)) return
     const next = thicknessKeyStep(event, inForce.thickness)
     if (next === null) return
-    saveDraft({ ...inForce, thickness: next })
+    onSave({ ...inForce, thickness: next })
     thicknessHold.press(event.code, thicknessKeyDirection(event))
   }))
   window.addEventListener('keyup', (event) => steps.penPanel.run(() => thicknessHold.release(event.code)))
@@ -145,7 +144,7 @@ export function installPenPanel (runtime) {
   // browser may still send after that tap must not act a second time.
   let tappedAt = -Infinity
   /** @type {[string, () => unknown][]} */
-  const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(runtime, nextLineMode(currentLineMode(runtime))))], [SETTINGS_BUTTON, openSettingsDialog]]
+  const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(runtime, nextLineMode(currentLineMode(runtime))))], [SETTINGS_BUTTON, onOpenSettings]]
   // SudokuPad stops `mousedown` on the buttons it knew at startup, so a press on them never reaches its board; the panel's own buttons come later and need the same stop.
   document.addEventListener('mousedown', (event) => {
     if (/** @type {Element} */ (event.target).closest(controlButtonsSelector)) event.stopPropagation()

@@ -24,8 +24,12 @@ function restoreAll (dialog, held) {
   if (restored.some(([key]) => own.includes(key))) reloadWith(restored, held)
 }
 
-/** @param {{ dialogs: DialogFramework, entry: Feature, name: string, version: string, off: readonly string[], held: Set<string> }} context */
-export function createDialog ({ dialogs, entry, name, version, off, held }) {
+/** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
+
+/** @param {Guard} guard @param {{ name: string, version: string, held: Set<string> }} context */
+export function createDialog (guard, { name, version, held }) {
+  const entry = guard.features.settings
+  const dialogs = guard.dialogsFor(entry)
   return function openDialog () {
     writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)))
     const count = allCopies().filter(([key]) => isProgress(key)).length
@@ -48,6 +52,6 @@ export function createDialog ({ dialogs, entry, name, version, off, held }) {
     if (!body) return
     const dialog = /** @type {HTMLElement} */ (body.closest('.dialog'))
     // No settings to copy or paste, so the only acts are the error log's links.
-    wireDialog(dialog, { buttons, off, name, acts: { feature: entry } }, { doc: document, win: window })
+    wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window })
   }
 }

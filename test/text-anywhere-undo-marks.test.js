@@ -1,6 +1,7 @@
-import test from 'node:test'
-import assert from 'node:assert/strict'
-import { diffItems, applyChange, unapplyChange, isUndoMark, markEntries, sendUndoMark, createMarkTimeline, readChanges, UNDO_MARK } from '../src/text-anywhere/undo-marks.js'
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { diffItems, applyChange, unapplyChange, isUndoMark, markEntries, sendUndoMark, createMarkTimeline, readChanges, UNDO_MARK } = require('../src/text-anywhere/undo-marks.js')
 
 const PEN = 'ß'
 const MARK = `pe:${PEN}1`

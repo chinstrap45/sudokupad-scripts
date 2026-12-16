@@ -43,9 +43,9 @@ function startBackups () {
   const dialogs = scriptGuard.dialogsFor(settings)
   /** @type {Set<string>} */
   const held = new Set()
-  addSettingsEntry(dialogs, settings, { name: 'progressbackup', content: SCRIPT_NAME, open: createDialog({ dialogs, entry: settings, name: SCRIPT_NAME, version: VERSION, off: scriptGuard.off, held }) })
+  addSettingsEntry(dialogs, settings, { name: 'progressbackup', content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held }) })
   const copy = backup.bind(copier(held))
-  restore.run(() => offerRestore({ feature: restore, held }))
+  restore.run(() => offerRestore(scriptGuard, { held }))
   copy()
   document.addEventListener('visibilitychange', () => { if (document.hidden) copy() })
   window.addEventListener('pagehide', copy)

@@ -15,8 +15,6 @@ import { PAGE_COLUMNS, paletteKeyColor, readPalette } from './palette-layout.js'
 import { PROFILES_KEY, activeGroups, cellProfile, preloadedState } from './profiles.js'
 import { PRELOAD_ROWS, READERS, SETTING_ROWS, copiedSettings, unreadableSlots } from './saved-settings.js'
 
-/** @typedef {import('./session.js').Session} Session */
-
 const DRAGGING_CLASS = `${CLASS_PREFIX}dragging`
 // A slot that is no button is an empty cell of the layout.
 const PAINT_GRIDS = `[data-role="paint"], .${CLASS_PREFIX}swatches`

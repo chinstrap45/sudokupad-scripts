@@ -1,6 +1,7 @@
-import test from 'node:test'
-import assert from 'node:assert/strict'
-import { trackRestartUndo } from '../src/auto-color-cells/restart-undo.js'
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { trackRestartUndo } = require('../src/auto-color-cells/restart-undo.js')
 
 const settled = () => new Promise((resolve) => queueMicrotask(() => resolve(undefined)))
 const tracked = (/** @type {any} */ app) => trackRestartUndo(app, (fn) => fn)

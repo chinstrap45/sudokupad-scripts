@@ -1834,25 +1834,16 @@ ${stack}`;
   var GRID_SELECTOR = "#svgrenderer";
   var PEN_LAYER = "#cell-pen";
   var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-  function createRuntime(guard, { version, restyle, saveDraft, syncPanel, openSettingsDialog }) {
+  function createRuntime(guard, { version }) {
     const steps = guard.features;
-    const runtime = {
+    return {
       guard,
       scriptVersion: version,
       steps,
       // The saved data is read and written only here: with the saved settings off nothing is read, so the defaults show, and nothing is kept.
       savedData: guard.storeFor(steps.saved),
-      dialogs: guard.dialogsFor(steps.settings),
-      /** Writes the stylesheet from the settings and pen colors in force. */
-      restyle: () => restyle(runtime),
-      /** Saves a settings draft, runs the effects of what changed and writes the style. @type {(draft: Record<string, any>) => void} */
-      saveDraft: (draft) => saveDraft(runtime, draft),
-      /** Brings the pen panel in step with the page. */
-      syncPanel: () => syncPanel(runtime),
-      /** Opens the settings dialog when the settings step is on. */
-      openSettingsDialog: () => openSettingsDialog(runtime)
+      dialogs: guard.dialogsFor(steps.settings)
     };
-    return runtime;
   }
 
   // src/pen-tool-extras/mark-rules.js
@@ -2129,25 +2120,15 @@ ${stack}`;
     const { steps } = runtime;
     return steps.colors.off ? { pages: [], note: "" } : readPalettePages(SCRIPT_ID);
   }
-  function adoptColors(runtime, set) {
-    const { restyle } = runtime;
+  function setActiveColors(set) {
     active = set;
-    restyle();
     refreshPickers(CLASS_PREFIX, (n) => set.colors[n]);
-  }
-  function saveColors(runtime, set) {
-    const { savedData } = runtime;
-    savedData.setData(COLORS_KEY, storedColorSet(set));
-    adoptColors(runtime, set);
-  }
-  function savePenColor(runtime, pen, value) {
-    saveColors(runtime, editedColorSet(active, pen, value));
   }
   var endPenEditMode = () => {
   };
-  function installPenPickers(runtime) {
+  function installPenPickers(runtime, onSaveColor) {
     const { steps } = runtime;
-    endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: "pen", label: "Pen color", colorOf: (n) => active.colors[n], save: (pen, value) => savePenColor(runtime, pen, value), guard: (toggle) => steps.colors.run(toggle) }).endEditMode;
+    endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: "pen", label: "Pen color", colorOf: (n) => active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode;
   }
 
   // src/pen-tool-extras/pen-lines.js
@@ -2498,14 +2479,13 @@ ${stack}`;
 
   // src/pen-tool-extras/pen-pages.js
   function adoptLineStyles(runtime) {
-    const { steps, savedData, syncPanel } = runtime;
+    const { steps, savedData } = runtime;
     steps.pages.run(() => {
       const pen = pageAfterSave(selectedPen(), inForce.lineStyles);
       if (pen === selectedPen()) return;
       if (ToolPen.tool.active) ToolPen.tool.setSelectedColor(pen);
       else savedData.setData(PEN_KEY, pen);
     });
-    syncPanel();
   }
   var PAGE_BUTTON_LABEL = "Next pen page";
   function removePageButtons() {
@@ -2560,8 +2540,8 @@ ${stack}`;
     if (saved && saved !== selectedPen() && penNumber(saved) === selectedPen()) ToolPen.tool.setSelectedColor(saved);
   }
   var pageAfterSavedPen = (pen) => pen && pageAfterSave(pen, inForce.lineStyles);
-  function installPenPages(runtime, tool) {
-    const { steps, savedData, syncPanel } = runtime;
+  function installPenPages(runtime, tool, onPageChange) {
+    const { steps, savedData } = runtime;
     steps.pages.wrap(tool, "setSelectedColor", function(stock, color) {
       const pen = String(color);
       const page = penPageOf(pen);
@@ -2571,7 +2551,7 @@ ${stack}`;
       stock(pen);
       savedData.setData("ToolPen_color", penNumber(pen));
       savedData.setData(PEN_KEY, pen);
-      syncPanel();
+      onPageChange();
     });
     steps.pages.wrap(tool, "handleToolEnter", function(stock) {
       const saved = pageAfterSavedPen(normalizePen(savedData.getData(PEN_KEY)));
@@ -2797,10 +2777,9 @@ ${stack}`;
     document.querySelectorAll(`.${SLIDERS}`).forEach((el) => el.remove());
     syncPenPanel(runtime);
   }
-  function saveSlider(runtime, input) {
-    const { saveDraft } = runtime;
+  function saveSlider(input, onSave) {
     const name = input.id === THICKNESS_SLIDER ? "thickness" : "opacity";
-    saveDraft({ ...inForce, [name]: Number(input.value) });
+    onSave({ ...inForce, [name]: Number(input.value) });
   }
   var PANEL_CHECK_MS = 1e3;
   var PANEL_MISSES = 2;
@@ -2840,33 +2819,33 @@ ${stack}`;
     document.querySelectorAll(`.${SLIDERS}, .${LINE_MODE_BUTTON}, .${SETTINGS_BUTTON}, .${TRAY_CLASS}`).forEach((el) => el.remove());
     removePageButtons();
   }
-  function installPenPanel(runtime) {
-    const { steps, saveDraft, openSettingsDialog } = runtime;
+  function installPenPanel(runtime, { onSave, onOpenSettings }) {
+    const { steps } = runtime;
     document.addEventListener("input", (event) => {
       const target = (
         /** @type {HTMLInputElement} */
         event.target
       );
-      if (target.matches(`.${SLIDERS} input`)) saveSlider(runtime, target);
+      if (target.matches(`.${SLIDERS} input`)) saveSlider(target, onSave);
     });
     const penToolKeyed = (shifted) => Framework.app.tool === "pen" || shifted && Framework.app.tool === "corner" && Framework.app.prevTool === "pen";
     const thicknessKeysLive = (shifted) => penToolKeyed(shifted) && inForce.show.thickness && !document.querySelector(".dialog");
     const thicknessHold = sliderKeyHold((hold) => steps.penPanel.run(() => {
       if (!thicknessKeysLive(true)) return thicknessHold.stop();
       const next = heldThicknessStep(hold.direction, Date.now() - hold.start, inForce.thickness);
-      if (next !== inForce.thickness) saveDraft({ ...inForce, thickness: next });
+      if (next !== inForce.thickness) onSave({ ...inForce, thickness: next });
     }));
     window.addEventListener("keydown", (event) => steps.penPanel.run(() => {
       if (!thicknessKeysLive(event.shiftKey)) return;
       const next = thicknessKeyStep(event, inForce.thickness);
       if (next === null) return;
-      saveDraft({ ...inForce, thickness: next });
+      onSave({ ...inForce, thickness: next });
       thicknessHold.press(event.code, thicknessKeyDirection(event));
     }));
     window.addEventListener("keyup", (event) => steps.penPanel.run(() => thicknessHold.release(event.code)));
     window.addEventListener("blur", () => steps.penPanel.run(thicknessHold.stop));
     let tappedAt = -Infinity;
-    const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(runtime, nextLineMode(currentLineMode(runtime))))], [SETTINGS_BUTTON, openSettingsDialog]];
+    const actions = [[LINE_MODE_BUTTON, () => steps.penPanel.run(() => applyLineMode(runtime, nextLineMode(currentLineMode(runtime))))], [SETTINGS_BUTTON, onOpenSettings]];
     document.addEventListener("mousedown", (event) => {
       if (
         /** @type {Element} */
@@ -2905,7 +2884,10 @@ ${stack}`;
     arrowSpacing: adoptArrowSpacing,
     outlineWidth: adoptOutline,
     outline: adoptOutline,
-    lineStyles: adoptLineStyles,
+    lineStyles: (runtime) => {
+      adoptLineStyles(runtime);
+      syncPenPanel(runtime);
+    },
     show: adoptShow
   };
   var EFFECT_SETTINGS = Object.fromEntries(SETTING_NAMES.map((name) => [name, { ...SETTINGS[name], effect: EFFECTS[name] ?? SETTINGS[name].effect }]));
@@ -2932,6 +2914,18 @@ ${stack}`;
     if (!changed.length) return;
     effectsOf(changed).forEach((effect) => effect(runtime));
     applyStyle(runtime);
+  }
+  function adoptColors(runtime, set) {
+    setActiveColors(set);
+    applyStyle(runtime);
+  }
+  function saveColors(runtime, set) {
+    const { savedData } = runtime;
+    savedData.setData(COLORS_KEY, storedColorSet(set));
+    adoptColors(runtime, set);
+  }
+  function savePenColor(runtime, pen, value) {
+    saveColors(runtime, editedColorSet(active, pen, value));
   }
 
   // lib/pointer-session.js
@@ -3182,7 +3176,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     steps.settings.run(() => openDialog(runtime));
   }
   function openDialog(runtime) {
-    const { guard, steps, savedData, dialogs, scriptVersion, saveDraft } = runtime;
+    const { guard, steps, savedData, dialogs, scriptVersion } = runtime;
     let set = active;
     let colorsChosen = false;
     let draft = { ...inForce };
@@ -3224,7 +3218,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       feature: steps.settings,
       save: () => {
         if (colorsChosen) saveColors(runtime, set);
-        saveDraft(draft);
+        saveSettings(runtime, draft);
       },
       copyPaste: {
         // A copy with the saved settings off says so in the dialog's status line, rather than copy the defaults as if they were saved.
@@ -3233,7 +3227,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         apply: (values) => {
           const pasted = SETTING_NAMES.filter((name) => SETTINGS[name].key in values);
           const next = { ...inForce, ...Object.fromEntries(pasted.map((name) => [name, values[SETTINGS[name].key]])) };
-          saveDraft(next);
+          saveSettings(runtime, next);
           const pastedSet = COLORS_KEY in values ? readPenColors(values[COLORS_KEY]) : null;
           if (pastedSet) saveColors(runtime, pastedSet);
           draft = withPasted(SETTING_ROWS, draft, values);
@@ -3455,7 +3449,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  var pageRuntime = createRuntime(scriptGuard, { version: VERSION, restyle: applyStyle, saveDraft: saveSettings, syncPanel: syncPenPanel, openSettingsDialog: openSettings });
+  var pageRuntime = createRuntime(scriptGuard, { version: VERSION });
   function runPage() {
     const start = async () => {
       const { steps, savedData, dialogs } = pageRuntime;
@@ -3468,11 +3462,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
       steps.lineReplace.run(() => installLineReplace(pageRuntime, ToolPen.tool));
       steps.arrowLines.run(() => installArrowLines(pageRuntime, app, ToolPen.tool));
       steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick));
-      steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool));
+      steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)));
       steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool));
       steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool, sudokupadClick));
-      steps.colors.run(() => installPenPickers(pageRuntime));
-      steps.penPanel.run(() => installPenPanel(pageRuntime));
+      steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)));
+      steps.penPanel.run(() => installPenPanel(pageRuntime, { onSave: (draft) => saveSettings(pageRuntime, draft), onOpenSettings: () => openSettings(pageRuntime) }));
       watchControls(pageRuntime);
       effectsOf(SETTING_NAMES).forEach((effect) => effect(pageRuntime));
       applyStyle(pageRuntime);

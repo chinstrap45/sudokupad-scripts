@@ -5,7 +5,7 @@ import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { SLIDER_STEP_KEYS } from '../../lib/panel.js'
 import { installSliderGuards } from '../../lib/slider-row.js'
 import { ACTIVE_CLASS, CHECK_CLASS, PANEL_STYLE_ID, SCRIPT_NAME, SLIDERS_CLASS, TOOL_NAME } from './constants.js'
-import { LETTER_MODE_CLASS, skipHooks, toolNamesFor, wantsTextTool } from './features.js'
+import { LETTER_MODE_CLASS, toolNamesFor, wantsTextTool } from './features.js'
 import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY } from './keys.js'
 import { readBackground, readColor, savedColorNumber } from './note-look.js'
 import { copyOldKeys, hasSavedData } from './old-keys.js'
@@ -28,9 +28,9 @@ import { createState } from './state.js'
 
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
- * @param {{ version: string }} script
+ * @param {{ version: string, skips?: Record<string, () => void> }} script
  */
-export function runPage (guard, { version }) {
+export function runPage (guard, { version, skips = {} }) {
   const { saved: storage, notes: boardNotes, tool: textTool, settings: settingsUi, presets, undoMarks } = guard.features
   // The saved data is read and written only here: with no getData, setData or removeData nothing is read, so the defaults show, and nothing is kept.
   const savedData = guard.storeFor(storage)
@@ -303,7 +303,7 @@ export function runPage (guard, { version }) {
     })
   }
   // The features' skips undo what the tool button and the panel put on the page.
-  skipHooks.grayToolButton = parts.toolButton.grayToolButton
-  skipHooks.hidePanel = parts.panel.hidePanel
+  skips.grayToolButton = parts.toolButton.grayToolButton
+  skips.hidePanel = parts.panel.hidePanel
   guard.start(startOnApp)
 }

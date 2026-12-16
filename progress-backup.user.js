@@ -1058,7 +1058,9 @@ ${stack}`;
     const own = puzzleSavedKeys(puzzleId, window.location.href);
     if (restored.some(([key]) => own.includes(key))) reloadWith(restored, held);
   }
-  function createDialog({ dialogs, entry, name, version, off, held }) {
+  function createDialog(guard, { name, version, held }) {
+    const entry = guard.features.settings;
+    const dialogs = guard.dialogsFor(entry);
     return function openDialog() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       const count = allCopies().filter(([key]) => isProgress(key)).length;
@@ -1083,7 +1085,7 @@ ${stack}`;
         /** @type {HTMLElement} */
         body.closest(".dialog")
       );
-      wireDialog(dialog, { buttons, off, name, acts: { feature: entry } }, { doc: document, win: window });
+      wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window });
     };
   }
 
@@ -1144,7 +1146,8 @@ ${stack}`;
   var RESTORE_BAR_CLASS = "progress-backup-restore-bar";
   var PUZZLE_WAIT_MS = 1e4;
   var PUZZLE_POLL_MS = 100;
-  function offerRestore({ feature, held }) {
+  function offerRestore(guard, { held }) {
+    const feature = guard.features.restore;
     let waited = 0;
     const look = feature.bind(() => {
       const puzzleId = Framework.app.puzzle.puzzleId;
@@ -1210,9 +1213,9 @@ ${stack}`;
     const { backup, restore, settings } = scriptGuard.features;
     const dialogs = scriptGuard.dialogsFor(settings);
     const held = /* @__PURE__ */ new Set();
-    addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog({ dialogs, entry: settings, name: SCRIPT_NAME, version: VERSION, off: scriptGuard.off, held }) });
+    addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held }) });
     const copy = backup.bind(copier(held));
-    restore.run(() => offerRestore({ feature: restore, held }));
+    restore.run(() => offerRestore(scriptGuard, { held }));
     copy();
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) copy();

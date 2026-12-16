@@ -1,6 +1,5 @@
-import { CHANGES_PREFIX, INDEX_KEY, KEY_PREFIX, NOTES_PREFIX } from '../../lib/note-keys.js'
+import { CHANGES_PREFIX, KEY_PREFIX, NOTES_PREFIX } from '../../lib/note-keys.js'
 
-export { CHANGES_PREFIX, INDEX_KEY, NOTES_PREFIX }
 // Every key was saved under this prefix before 0.45.0. Each is copied to its new name and kept, so a rolled-back version still finds it.
 export const OLD_KEY_PREFIX = 'DrawTool_'
 export const COLOR_KEY = KEY_PREFIX + 'color'

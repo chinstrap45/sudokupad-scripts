@@ -1,7 +1,7 @@
-import { colorSetCss } from '../../lib/color-set.js'
+import { colorSetCss, editedColorSet, storedColorSet } from '../../lib/color-set.js'
 import { pickerCss } from '../../lib/hold-to-edit.js'
 import { writeStyle } from '../../lib/basics.js'
-import { active, penColorVar } from './colors.js'
+import { COLORS_KEY, active, penColorVar, setActiveColors } from './colors.js'
 import { buildFeedbackCss, buildOpacityCss, buildOutlineCss, buildThicknessCss } from './line-css.js'
 import { adoptOutline } from './line-look.js'
 import { DOT_FILL_CSS } from './mark-rules.js'
@@ -20,7 +20,10 @@ const EFFECTS = {
   arrowSpacing: adoptArrowSpacing,
   outlineWidth: adoptOutline,
   outline: adoptOutline,
-  lineStyles: adoptLineStyles,
+  lineStyles: (runtime) => {
+    adoptLineStyles(runtime)
+    syncPenPanel(runtime)
+  },
   show: adoptShow
 }
 // The settings table's rows, each with its effect.
@@ -53,4 +56,19 @@ export function saveSettings (runtime, draft) {
   if (!changed.length) return
   effectsOf(changed).forEach((effect) => effect(runtime))
   applyStyle(runtime)
+}
+
+export function adoptColors (runtime, set) {
+  setActiveColors(set)
+  applyStyle(runtime)
+}
+
+export function saveColors (runtime, set) {
+  const { savedData } = runtime
+  savedData.setData(COLORS_KEY, storedColorSet(set))
+  adoptColors(runtime, set)
+}
+
+export function savePenColor (runtime, pen, value) {
+  saveColors(runtime, editedColorSet(active, pen, value))
 }

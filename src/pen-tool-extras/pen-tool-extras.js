@@ -5,8 +5,8 @@ import { readCellColor } from '../../lib/palette.js'
 import { PAGE_PRESETS } from '../../lib/pen-presets.js'
 import { SETTINGS_DIALOG_NEEDS, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
-import { COLORS_KEY, adoptColors, installPenPickers, readPenColors, saveColors, startupPenColors, waitForColorTool } from './colors.js'
-import { applyStyle, effectsOf, saveSettings } from './effects.js'
+import { COLORS_KEY, installPenPickers, readPenColors, startupPenColors, waitForColorTool } from './colors.js'
+import { adoptColors, applyStyle, effectsOf, saveColors, savePenColor, saveSettings } from './effects.js'
 import { installHintLayer } from './line-look.js'
 import { installArrowLines, installLineReplace } from './line-tools.js'
 import { installMarks } from './marks.js'
@@ -123,7 +123,7 @@ export { renderEditor, DIALOG_CSS } from './dialog-view.js'
 export { whenReady } from './pen-tool.js'
 
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-const pageRuntime = createRuntime(scriptGuard, { version: VERSION, restyle: applyStyle, saveDraft: saveSettings, syncPanel: syncPenPanel, openSettingsDialog: openSettings })
+const pageRuntime = createRuntime(scriptGuard, { version: VERSION })
 
 function runPage () {
   // A Framework without `getApp` holds every install step off, which the probe reports.
@@ -141,11 +141,11 @@ function runPage () {
     steps.lineReplace.run(() => installLineReplace(pageRuntime, ToolPen.tool))
     steps.arrowLines.run(() => installArrowLines(pageRuntime, app, ToolPen.tool))
     steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick))
-    steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool))
+    steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)))
     steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool))
     steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool, sudokupadClick))
-    steps.colors.run(() => installPenPickers(pageRuntime))
-    steps.penPanel.run(() => installPenPanel(pageRuntime))
+    steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)))
+    steps.penPanel.run(() => installPenPanel(pageRuntime, { onSave: (draft) => saveSettings(pageRuntime, draft), onOpenSettings: () => openSettings(pageRuntime) }))
     watchControls(pageRuntime)
     effectsOf(SETTING_NAMES).forEach((effect) => effect(pageRuntime))
     applyStyle(pageRuntime)

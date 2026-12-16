@@ -1,4 +1,4 @@
-import { CUSTOM, copiedSettingsWithColors, editedColorSet, pastedColorSet, presetColorSet, savedColorSet, storedColorSet } from '../../lib/color-set.js'
+import { CUSTOM, copiedSettingsWithColors, pastedColorSet, presetColorSet, savedColorSet } from '../../lib/color-set.js'
 import { installHoldToEdit, refreshPickers } from '../../lib/hold-to-edit.js'
 import { readPalettePages, readyColorTool } from '../../lib/palette.js'
 import { PAGE_PRESETS, PALETTE_PRESET_LABELS, SUDOKUPAD_PRESET, SUDOKUPAD_SET } from '../../lib/pen-presets.js'
@@ -66,27 +66,15 @@ export function dialogPalette (runtime) {
   return steps.colors.off ? { pages: [], note: '' } : readPalettePages(SCRIPT_ID)
 }
 
-export function adoptColors (runtime, set) {
-  const { restyle } = runtime
+export function setActiveColors (set) {
   active = set
-  restyle()
   refreshPickers(CLASS_PREFIX, (n) => set.colors[n])
-}
-
-export function saveColors (runtime, set) {
-  const { savedData } = runtime
-  savedData.setData(COLORS_KEY, storedColorSet(set))
-  adoptColors(runtime, set)
-}
-
-function savePenColor (runtime, pen, value) {
-  saveColors(runtime, editedColorSet(active, pen, value))
 }
 
 // A page change before the pickers are installed has no edit mode to end.
 export let endPenEditMode = () => {}
 
-export function installPenPickers (runtime) {
+export function installPenPickers (runtime, onSaveColor) {
   const { steps } = runtime
-  endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: 'pen', label: 'Pen color', colorOf: (n) => active.colors[n], save: (pen, value) => savePenColor(runtime, pen, value), guard: (toggle) => steps.colors.run(toggle) }).endEditMode
+  endPenEditMode = installHoldToEdit({ prefix: CLASS_PREFIX, tool: 'pen', label: 'Pen color', colorOf: (n) => active.colors[n], save: onSaveColor, guard: (toggle) => steps.colors.run(toggle) }).endEditMode
 }

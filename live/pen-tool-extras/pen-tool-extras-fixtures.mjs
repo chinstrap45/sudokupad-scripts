@@ -5,6 +5,7 @@
 // rectangle for screenshots. Not a check itself, so `live/**/*.live.mjs` skips it.
 
 import { createRequire } from 'node:module'
+import { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
 import { scaleOf } from '../page.mjs'
 import { openWith, reloadWith, scriptSource } from '../session.mjs'
 import { openPenTool, PAGE_BUTTON, penDrawnCount, penValuesAt } from '../pen.mjs'
@@ -20,7 +21,7 @@ export const STYLE = PEN_TOOL_EXTRAS_STYLE
 export const MARKS_DATA_KEY = 'EdgeMarks_marks'
 
 export const scriptExports = createRequire(import.meta.url)('../../pen-tool-extras.user.js')
-export const { HOLD_TO_EDIT_MS } = scriptExports
+export { HOLD_TO_EDIT_MS }
 // The pickers appear only when the hold timer fires.
 export const HOLD_WAIT_MS = HOLD_TO_EDIT_MS + 5000
 

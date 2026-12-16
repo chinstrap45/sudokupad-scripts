@@ -5,8 +5,6 @@ import { groupKeys } from './groups.js'
 import { cellProfile, withCellProfile } from './profiles.js'
 import { outsideGroups, restoredColoring, strippedGivens } from './undo-history.js'
 
-/** @typedef {import('./session.js').Session} Session */
-
 const allCells = (app) => [].concat(app.puzzle.cells).flat(Infinity)
 
 // SudokuPad undoes everything between groupstart and groupend in one step.

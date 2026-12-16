@@ -5,8 +5,6 @@ import { DEFAULT_MODE, MODE_KEY, savedMode } from './saved-settings.js'
 import { createModeHistory } from './undo-history.js'
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
-/** @typedef {Guard['features'][string]} GuardFeature */
-/** @typedef {import('./types.js').Mode} Mode */
 
 /**
  * @param {Guard} guard
@@ -70,5 +68,3 @@ export function createSession (guard, { version }) {
   }
   return made
 }
-
-/** @typedef {ReturnType<typeof createSession>} Session */

@@ -7,14 +7,13 @@ import { inForce } from './settings.js'
 
 // Lines already drawn in a page that is not enabled still draw: its rules stay in the style.
 export function adoptLineStyles (runtime) {
-  const { steps, savedData, syncPanel } = runtime
+  const { steps, savedData } = runtime
   steps.pages.run(() => {
     const pen = pageAfterSave(selectedPen(), inForce.lineStyles)
     if (pen === selectedPen()) return
     if (ToolPen.tool.active) ToolPen.tool.setSelectedColor(pen)
     else savedData.setData(PEN_KEY, pen)
   })
-  syncPanel()
 }
 
 const PAGE_BUTTON_LABEL = 'Next pen page'
@@ -86,8 +85,8 @@ function restoreSelectedPen (saved) {
 
 const pageAfterSavedPen = (pen) => pen && pageAfterSave(pen, inForce.lineStyles)
 
-export function installPenPages (runtime, tool) {
-  const { steps, savedData, syncPanel } = runtime
+export function installPenPages (runtime, tool, onPageChange) {
+  const { steps, savedData } = runtime
   // SudokuPad's own looks for the button holding the color, so the pad shows the pen's page first, and it
   // saves the pen to `ToolPen_color`, which is put back to the color number the moment it returns.
   // Its own read of `ToolPen_color` gives a number for a digit (`getData` parses), so the color is a string here.
@@ -100,7 +99,7 @@ export function installPenPages (runtime, tool) {
     stock(pen)
     savedData.setData('ToolPen_color', penNumber(pen))
     savedData.setData(PEN_KEY, pen)
-    syncPanel()
+    onPageChange()
   })
   // SudokuPad's own enter selects the saved color number through the wrapper above, which saves it as the
   // pen, so the saved pen is read first.
