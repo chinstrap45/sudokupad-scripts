@@ -88,6 +88,11 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Seam**: `npm test` (`node --test`), against each script's pure functions (`test/`), each shared module's (`lib/*.test.js`),
   the live harness's helper tests (`live/**/*.test.mjs`) and every page in `site/` (`test/site.test.js`: every script has an
   install link on the homepage; `build-site.js` leaves a `DEV_SCRIPTS` one off the prod site)
+- **Narrowed**: `npm test && npm run test:live:changed -- --changed origin/dev`
+- **Listing**: `node live/changed.mjs --list --changed origin/dev`
+- **Slice**: `npm test && npm run lint && npm run test:live:scripts -- --changed origin/dev`
+- **The per-change run** is the `Narrowed` line: `npm test`, then the live files the diff touches (`live/README.md` § The live gate). The full live suite is no
+  gate (#1026): the nightly watch has it.
 - **Blind to**: real SudokuPad: the `Framework` calls, rendering, undo. `npm run test:live` (every `live/**/*.live.mjs`)
   covers them in headless Chromium on a recording of sudokupad.app (`live/README.md` § The recording), with the script injected
   after Start Puzzle by default.
@@ -99,15 +104,13 @@ Before you write or review code: read `CODING_STANDARDS.md`.
 - **Each check runs once** (Chris, 2026-11-28; caneff/agent-skills#2066): the worker runs it before "PR up", and the merge reruns nothing that report names by its
   command, with a pass count and no failure, at the PR's head, while the base is in that head. A moved base or a run the report does not name is run at the merge.
   The controller names each run it skipped in a PR comment. GitHub's `test` check (`npm test` and lint) is the second witness on every PR.
-- Extra run: every change also runs `npm run test:live:changed`, the live files its diff touches (a path it cannot place widens it, and its last line says so;
-  nothing touched runs nothing). `live/README.md` § The live gate has what it selects. The full live suite is no gate (#1026): the nightly watch has it.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
   `@version` alone does not: every script change raises it, and the nightly watch covers a new Tampermonkey.
 - **The fuzz smoke is no gate**: GitHub's pull-request fuzz has `npm run test:fuzz:smoke` for a change under `live/fuzz/`, advisory like the rest of that workflow.
   Read its result on the PR when it is there; nobody waits on it or starts it on the shared box for a merge.
-- **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs only `npm test`, `npm run lint` and
-  `npm run test:live:files -- "live/<script name>/*.live.mjs"` for each script it changes, with no extra run. The spec's integration PR
-  into `dev` is an ordinary change: the lines above apply to it once, against `origin/dev`.
+- **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run: every
+  live file of each script it changes (`live/README.md` § The live gate). The spec's integration PR into `dev` is an ordinary change: the lines above apply to it
+  once, against `origin/dev`.
 - When your change alters behavior on purpose, first change the live tests that check the old behavior, then run them: a
   wrong expectation waits out its time limit.
 - A PR names as owed only what `live/README.md` § The Tampermonkey test says the test does not cover. `crackingthecryptic.com` only redirects to
