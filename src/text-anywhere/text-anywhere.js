@@ -15,7 +15,7 @@ import { diffItems, unapplyChange } from './undo-marks.js'
 import { runPage } from './runtime.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.46.179'
+const VERSION = '0.46.176'
 
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
