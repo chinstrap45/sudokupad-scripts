@@ -17,6 +17,8 @@ const OTHER_SITE_SCRIPTS = ['logic-masters-puzzle-preview.user.js', 'logic-maste
 const DEV_SCRIPTS = ['logic-masters-list-tools.user.js']
 // SudokuPad scripts whose settings dialog saves no setting, so the loops over dialogs of settings leave them out.
 const NO_SETTINGS_SCRIPTS = ['progress-backup.user.js']
+/** @param {string} file */
+const savesSettings = (file) => !NO_SETTINGS_SCRIPTS.includes(file)
 // A script written as ES modules, to the folder its source is in (`npm run build` writes the root file from it; docs/adr/0013-scripts-are-built-from-es-modules.md).
 // Every published script is here; test/build.test.js asserts it.
 const SOURCE_FOLDERS = { 'adjustable-grid-labels.user.js': 'src/adjustable-grid-labels', 'auto-color-cells.user.js': 'src/auto-color-cells', 'auto-rules-resizer.user.js': 'src/auto-rules-resizer', 'dark-page.user.js': 'src/dark-page', 'logic-masters-list-tools.user.js': 'src/logic-masters-list-tools', 'logic-masters-puzzle-preview.user.js': 'src/logic-masters-puzzle-preview', 'pen-tool-extras.user.js': 'src/pen-tool-extras', 'progress-backup.user.js': 'src/progress-backup', 'text-anywhere.user.js': 'src/text-anywhere', 'ui-tweaks.user.js': 'src/ui-tweaks' }
@@ -45,4 +47,4 @@ const guardIds = () => scriptFiles().map((file) => guardId(scriptSource(file)))
 // The scripts that bundle in the welcome bar (lib/welcome-bar.js).
 const welcomeBarScripts = () => scriptFiles().filter((file) => scriptSource(file).includes('// <lib:welcome-bar>'))
 
-module.exports = { SOURCE_FOLDERS, libBlockNames, withoutLibBlocks, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, NO_SETTINGS_SCRIPTS, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
+module.exports = { SOURCE_FOLDERS, libBlockNames, withoutLibBlocks, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

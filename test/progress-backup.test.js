@@ -59,3 +59,11 @@ test('one puzzle\'s restore takes its progress, notes and place in the index, an
   assert.deepEqual(copies, [['progress_abc', held.progress_abc], [NOTES, held[NOTES]], [INDEX, { text: '["abc"]', time: 3 }]])
   assert.deepEqual(puzzleCopies((key) => held[key], 'def', 'https://sudokupad.app/def'), [['progress_def', held.progress_def]])
 })
+
+test('a notes index that holds no list is warned about, never copied and never stops a restore', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  assert.equal(nextCopy(INDEX, '{', undefined, 999), null)
+  assert.equal(nextCopy(INDEX, '7', { text: '["abc"]', time: 5 }, 999), null)
+  assert.deepEqual(nextCopy(INDEX, '["def"]', { text: '{', time: 5 }, 999), { text: '["def"]', time: 999 })
+  assert.deepEqual(restoreWrites([[INDEX, { text: '["abc"]', time: 1 }]], reader({ [INDEX]: '{' })), [])
+})

@@ -6,7 +6,7 @@ import { createDialog } from './dialog.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.3'
+const VERSION = '0.1.5'
 // A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'progress-backup'
 const SCRIPT_NAME = 'Progress Backup'
@@ -40,9 +40,9 @@ export { VERSION, READERS, FEATURES, lackingInternals, isCopied, nextCopy, puzzl
 function startBackups () {
   const { backup, restore, settings } = scriptGuard.features
   const dialogs = scriptGuard.dialogsFor(settings)
-  addSettingsEntry(dialogs, settings, { name: 'progressbackup', content: SCRIPT_NAME, open: createDialog({ dialogs, entry: settings, name: SCRIPT_NAME, version: VERSION }) })
   /** @type {Set<string>} */
   const held = new Set()
+  addSettingsEntry(dialogs, settings, { name: 'progressbackup', content: SCRIPT_NAME, open: createDialog({ dialogs, entry: settings, name: SCRIPT_NAME, version: VERSION, off: scriptGuard.off, held }) })
   const copy = backup.bind(copier(held))
   restore.run(() => offerRestore({ feature: restore, held }))
   copy()

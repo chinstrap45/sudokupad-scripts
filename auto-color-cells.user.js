@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.2
+// @version      0.30.4
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -1042,6 +1042,26 @@ ${stack}`;
     });
   }
   var hasSwitchPicture = (doc) => Boolean(doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue(SWITCH_PICTURE_PROPERTY).trim());
+  function wireDialog(dialog, { buttons, off, name, acts }, { doc, win }) {
+    setOffNote(dialog, off);
+    showErrorLogLinks(dialog, win);
+    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
+    keepOverlayPressOffGrid(dialog, win);
+    wireActs(
+      dialog,
+      /** @type {any} */
+      acts,
+      win
+    );
+    const row = dialog.querySelector(".dialog-options");
+    if (row) {
+      row.querySelectorAll("button").forEach((button, index) => {
+        button.dataset.role = buttons[index].role;
+        actOnKeyClick(button, buttons[index].handler);
+      });
+    }
+    keepFocusInDialog(dialog, name, doc);
+  }
   function showSettingsDialog(framework, { prefix, name, version, detailsPage, bodyId, styleId, css, centerOverBoard = true, off, changed, save, snapshot, feature, copyPaste, restore, extraButtons = [], onClosed }, { doc = document, win = window } = {}) {
     if (typeof snapshot !== "function") throw new Error(`${name}: a settings dialog needs a snapshot`);
     if (!Array.isArray(off)) throw new Error(`${name}: a settings dialog needs the guard's off list`);
@@ -1093,10 +1113,6 @@ ${stack}`;
       /** @type {HTMLElement} */
       body.closest(".dialog")
     );
-    setOffNote(dialog, off);
-    showErrorLogLinks(dialog, win);
-    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
-    keepOverlayPressOffGrid(dialog, win);
     const clearOnEdit = (event) => {
       if (event.type !== "click" || event.target?.closest?.("button")) clearError();
     };
@@ -1105,16 +1121,8 @@ ${stack}`;
       /** @type {Element} */
       event.target
     ));
-    wireActs(dialog, { ...copyPaste, snapshot, feature }, win);
     if (onClosed) watchDialogClosed(body, onClosed, feature, { doc, win });
-    const row = dialog?.querySelector(".dialog-options");
-    if (row) {
-      row.querySelectorAll("button").forEach((button, index) => {
-        button.dataset.role = buttons[index].role;
-        actOnKeyClick(button, buttons[index].handler);
-      });
-    }
-    keepFocusInDialog(dialog, name, doc);
+    wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
   // </lib:settings-dialog>
@@ -2944,7 +2952,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.2";
+  var VERSION = "0.30.4";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

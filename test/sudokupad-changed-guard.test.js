@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { runOnBrokenSudokuPad, failEachDialogListener, openSettingsDialog, SudokuPadChanged } = require('./broken-sudokupad.js')
-const { guardId, scriptFiles, NO_SETTINGS_SCRIPTS } = require('../script-registry.js')
+const { guardId, scriptFiles, savesSettings } = require('../script-registry.js')
 const { startScript } = require('./unit-start.js')
 const { fakeClaimDocument } = require('./fake-press.js')
 const ROOT = join(__dirname, '..')
@@ -65,7 +65,7 @@ test('every listener a script adds to its settings dialog as it opens runs under
 
 test('a throw in any script\'s Restore defaults stays in the script and closes the dialog', () => {
   // A dialog that saves no setting has no Restore defaults.
-  for (const file of SCRIPTS.filter((file) => !NO_SETTINGS_SCRIPTS.includes(file))) {
+  for (const file of SCRIPTS.filter(savesSettings)) {
     const { buttons, take, escaped, closes, document } = openSettingsDialog(join(ROOT, file), require(join(ROOT, file)).FEATURES, nothingSaved[file])
     escaped.splice(0)
     // Once, for the shell's own read of the dialog: the guard's notice bar reads the page after it.

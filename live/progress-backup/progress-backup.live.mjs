@@ -106,6 +106,52 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     assert.equal(await copiedReplay(p, 'first'), await replayOf(p, 'first'))
   }))
 
+  it('Restore after a move made while the bar was up brings back the copy, not the move', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    const replay = await replayOf(p, 'first')
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
+    await typeDigit(p, 3, 3, '7')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    await Promise.all([p.waitForEvent('load'), p.locator(BAR).getByRole('button', { name: 'Restore' }).click()])
+    await startPuzzle(p)
+    assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
+    assert.equal(await digitAt(p, 3, 3), undefined)
+    assert.equal(await copiedReplay(p, 'first'), replay)
+  }))
+
+  it('a dismissed offer does not come back for the same copy', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).getByRole('button', { name: 'Dismiss' }).click()
+    await p.reload({ waitUntil: 'load' })
+    await startPuzzle(p)
+    // A "nothing happened" window, as below.
+    await p.waitForTimeout(500)
+    assert.equal(await p.locator(BAR).count(), 0)
+  }))
+
+  it('Restore all on the puzzle that lost its progress reloads it, and the copy stays the restored one', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    const replay = await replayOf(p, 'first')
+    await leaveAndClear(p)
+    await open('first')
+    await p.locator(BAR).waitFor()
+    await openScriptDialog(p, 'Progress Backup', PROGRESS_BACKUP_DIALOG)
+    await Promise.all([p.waitForEvent('load'), p.locator('.dialog button').filter({ hasText: /^\s*Restore all\s*$/ }).click()])
+    await startPuzzle(p)
+    assert.equal(await settle(() => digitAt(p, 1, 2), '5'), '5')
+    assert.equal(await replayOf(p, 'first'), replay)
+    assert.equal(await copiedReplay(p, 'first'), replay)
+  }))
+
   it('a puzzle that has its progress is offered nothing', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigit(p, 1, 2, '5')

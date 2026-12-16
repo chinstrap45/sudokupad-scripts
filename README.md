@@ -139,8 +139,8 @@ The full reference, with the page attributes that name the r1c1 cell, is [docs/a
 ### Progress Backup
 
 - It copies each puzzle's saved progress and Text Anywhere's notes into Tampermonkey's storage when a puzzle page loads, when the page is hidden, and every 60 seconds. A newer save replaces the copy; an older one does not.
-- A puzzle that opens with no saved progress but has a copy shows a bar at the bottom: **Restore your progress (saved date)**. Restore writes the progress and that puzzle's notes back and reloads the page. While the bar is up, the copy is not replaced by what you do on the board. The × dismisses it.
-- **Restore all**, in its entry in SudokuPad's settings, writes back every copy the browser has lost, and never replaces a newer save with an older copy. A note you deleted comes back too, if its puzzle's notes are gone from the browser altogether.
+- A puzzle that opens with no saved progress but has a copy shows a bar at the bottom: **Restore your progress (saved date)**. Restore writes the progress back, over any move made while the bar was up, with that puzzle's notes that are missing, and reloads the page. While the bar is up, the copy is not replaced by what you do on the board. The × dismisses it for that copy: the bar comes back only for a newer save.
+- **Restore all**, in its entry in SudokuPad's settings, writes back every copy the browser has lost, and never replaces a newer save with an older copy. A note you deleted comes back too, if its puzzle's notes are gone from the browser altogether, and so does a puzzle you restarted.
 - The copies live in the script's own Tampermonkey storage, in this browser profile. Removing the script removes them. The dev copy keeps its own.
 - SudokuPad's native apps run no userscripts, so their progress is not copied.
 

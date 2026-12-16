@@ -1,8 +1,8 @@
 // The bar that offers a puzzle's backup copy when the puzzle opens with no saved progress.
 import { writeStyle } from '../../lib/write-style.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
-import { backupOf, savedText, restoreAndReload } from './backups.js'
-import { progressKey, puzzleCopies, restoreWrites } from './copies.js'
+import { backupOf, dismissedTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
+import { isProgress, progressKey, puzzleCopies, restoreWrites } from './copies.js'
 
 export const RESTORE_BAR_CLASS = 'progress-backup-restore-bar'
 // How long SudokuPad gets to name the puzzle it is loading, and how often it is asked.
@@ -24,20 +24,30 @@ export function offerRestore ({ feature, held }) {
     }
     const key = progressKey(puzzleId)
     const progress = backupOf(key)
-    if (!progress || savedText(key) !== null) return
+    if (!progress || savedText(key) !== null || progress.time <= dismissedTime(key)) return
     const copies = puzzleCopies(backupOf, puzzleId, window.location.href)
     copies.forEach(([copied]) => held.add(copied))
     const release = () => copies.forEach(([copied]) => held.delete(copied))
     writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, 'restore'))
-    showActionBar({
+    const bar = (text, label) => showActionBar({
       feature,
       className: RESTORE_BAR_CLASS,
       attribute: ['data-restore-bar', puzzleId],
-      text: `Restore your progress (saved ${new Date(progress.time).toLocaleString()})`,
-      action: { act: 'restore', label: 'Restore' },
-      onAction: () => restoreAndReload(restoreWrites(copies, savedText)),
-      onDismiss: release
+      text,
+      action: { act: 'restore', label },
+      onAction: restoreThis,
+      onDismiss: () => {
+        rememberDismissed(key, progress.time)
+        release()
+      }
     })
+    // Pressing Restore asks for the copy, so it replaces progress saved by a move made while the bar was up. Notes written since are kept.
+    const restoreThis = () => {
+      const writes = restoreWrites(copies, (saved) => (isProgress(saved) ? null : savedText(saved)))
+      if (writeSaved(writes) < writes.length) return bar('Not restored: the browser has no room. Free some space and try again.', 'Retry')
+      reloadWith(writes, held)
+    }
+    bar(`Restore your progress (saved ${new Date(progress.time).toLocaleString()})`, 'Restore')
   })
   look()
 }

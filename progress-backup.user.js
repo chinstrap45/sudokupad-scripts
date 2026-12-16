@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.3
+// @version      0.1.5
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -782,6 +782,10 @@ ${stack}`;
       `${row} button:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 2px; }`
     ].join("\n");
   }
+  var OFF_NOTE_ATTRIBUTE = 'data-role="off-note"';
+  function setOffNote(dialog, off) {
+    dialog.querySelector(`[${OFF_NOTE_ATTRIBUTE}]`).textContent = off.length > 0 ? `Off because SudokuPad changed: ${off.join(", ")}` : "";
+  }
   var TAB_STOPS = "a[href], button, input, select, textarea, [tabindex]";
   function keepFocusInDialog(dialog, name, doc) {
     for (const [attribute, value] of [["role", "dialog"], ["aria-modal", "true"], ["aria-label", name]]) dialog.setAttribute(attribute, value);
@@ -818,6 +822,26 @@ ${stack}`;
     });
   }
   var hasSwitchPicture = (doc) => Boolean(doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue(SWITCH_PICTURE_PROPERTY).trim());
+  function wireDialog(dialog, { buttons, off, name, acts }, { doc, win }) {
+    setOffNote(dialog, off);
+    showErrorLogLinks(dialog, win);
+    for (const type of ["change", "click"]) dialog.addEventListener(type, () => showErrorLogLinks(dialog, win));
+    keepOverlayPressOffGrid(dialog, win);
+    wireActs(
+      dialog,
+      /** @type {any} */
+      acts,
+      win
+    );
+    const row = dialog.querySelector(".dialog-options");
+    if (row) {
+      row.querySelectorAll("button").forEach((button, index) => {
+        button.dataset.role = buttons[index].role;
+        actOnKeyClick(button, buttons[index].handler);
+      });
+    }
+    keepFocusInDialog(dialog, name, doc);
+  }
   // </lib:settings-dialog>
 
   // lib/store.js
@@ -865,12 +889,21 @@ ${stack}`;
   }
   // </lib:store>
 
+  // lib/note-keys.js
+  // <lib:note-keys>
+  var KEY_PREFIX = "TextAnywhere_";
+  var NOTES_PREFIX = KEY_PREFIX + "notes_";
+  var INDEX_KEY = KEY_PREFIX + "index";
+  var CHANGES_PREFIX = KEY_PREFIX + "changes_";
+  // </lib:note-keys>
+
   // src/progress-backup/copies.js
   var PROGRESS_PREFIX = "progress_";
-  var NOTES_PREFIX = "svencodes_TextAnywhere_notes_";
-  var CHANGES_PREFIX = "svencodes_TextAnywhere_changes_";
-  var NOTES_INDEX_KEY = "svencodes_TextAnywhere_index";
-  var isCopied = (key) => key === NOTES_INDEX_KEY || [PROGRESS_PREFIX, NOTES_PREFIX, CHANGES_PREFIX].some((prefix) => key.startsWith(prefix)) && !/_unreadable\d*$/.test(key);
+  var SAVED_NOTES = `svencodes_${NOTES_PREFIX}`;
+  var SAVED_CHANGES = `svencodes_${CHANGES_PREFIX}`;
+  var NOTES_INDEX_KEY = `svencodes_${INDEX_KEY}`;
+  var SET_ASIDE = new RegExp(`${UNREADABLE_SUFFIX}\\d*$`);
+  var isCopied = (key) => key === NOTES_INDEX_KEY || [PROGRESS_PREFIX, SAVED_NOTES, SAVED_CHANGES].some((prefix) => key.startsWith(prefix)) && !SET_ASIDE.test(key);
   var isProgress = (key) => key.startsWith(PROGRESS_PREFIX);
   function savedTime(text) {
     let saved;
@@ -882,22 +915,27 @@ ${stack}`;
     }
     return Number.isFinite(saved?.time) ? saved.time : null;
   }
-  function mergedIndex(older, newer) {
-    const list = (text) => {
+  function keyList(text) {
+    try {
       const keys = JSON.parse(text);
-      if (!Array.isArray(keys)) throw new Error("a notes index is not a list");
-      return keys;
-    };
-    const last = list(newer);
-    return JSON.stringify([...list(older).filter((key) => !last.includes(key)), ...last]);
+      if (Array.isArray(keys)) return keys;
+      console.warn("progress-backup: a notes index is not a list:", text);
+    } catch (error) {
+      console.warn("progress-backup: a notes index is not JSON:", error);
+    }
+    return null;
+  }
+  function mergedIndex(older, newer) {
+    const last = keyList(newer);
+    return last && JSON.stringify([...(keyList(older) ?? []).filter((key) => !last.includes(key)), ...last]);
   }
   function nextCopy(key, text, held, now) {
     if (isProgress(key)) {
       const time = savedTime(text);
       return time === null || held && time <= held.time ? null : { text, time };
     }
-    const next = key === NOTES_INDEX_KEY && held ? mergedIndex(held.text, text) : text;
-    return held?.text === next ? null : { text: next, time: now };
+    const next = key === NOTES_INDEX_KEY ? mergedIndex(held?.text ?? "[]", text) : text;
+    return next === null || held?.text === next ? null : { text: next, time: now };
   }
   function restoreWrites(copies, read) {
     return [...copies].sort(([, a], [, b]) => b.time - a.time).flatMap(([key, copy]) => {
@@ -910,12 +948,16 @@ ${stack}`;
       }
       if (key !== NOTES_INDEX_KEY) return [];
       const merged = mergedIndex(copy.text, current);
-      return merged === current ? [] : [[key, merged]];
+      return merged === null || merged === current ? [] : [[key, merged]];
     });
+  }
+  function puzzleSavedKeys(puzzleId, href) {
+    const notesKey = puzzleKey(puzzleId, href);
+    return [PROGRESS_PREFIX + puzzleId, SAVED_NOTES + notesKey, SAVED_CHANGES + notesKey];
   }
   function puzzleCopies(lookUp, puzzleId, href) {
     const notesKey = puzzleKey(puzzleId, href);
-    const held = [PROGRESS_PREFIX + puzzleId, NOTES_PREFIX + notesKey, CHANGES_PREFIX + notesKey].flatMap((key) => {
+    const held = puzzleSavedKeys(puzzleId, href).flatMap((key) => {
       const copy = lookUp(key);
       return copy ? [
         /** @type {[string, Copy]} */
@@ -970,17 +1012,20 @@ ${stack}`;
     }
     return written;
   }
-  function restoreAndReload(writes) {
-    writeSaved(writes);
+  function reloadWith(writes, held) {
+    writes.forEach(([key]) => held.add(key));
     window.addEventListener("pagehide", () => writeSaved(writes));
     window.location.reload();
   }
+  var dismissedKey = (key) => `dismissed_copy_${key}`;
+  var dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => Number.isFinite(data) ? data : void 0 }).value ?? 0;
+  var rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time);
 
   // src/progress-backup/dialog.js
   var PREFIX = "progress-backup-";
   var BODY_ID = `${PREFIX}dialog`;
   var puzzles = (count) => `${count} puzzle${count === 1 ? "" : "s"}`;
-  function restoreAll(dialog) {
+  function restoreAll(dialog, held) {
     const writes = restoreWrites(allCopies(), savedText);
     const puzzleId = Framework.app?.puzzle?.puzzleId;
     const written = writeSaved(writes);
@@ -988,21 +1033,23 @@ ${stack}`;
     const count = restored.filter(([key]) => isProgress(key)).length;
     const full = written < writes.length;
     setDialogStatus(dialog, `Restored ${puzzles(count)}${full ? "; the browser has no room for the rest" : ""}.`, { error: full });
-    if (puzzleId && restored.some(([key]) => key.endsWith(puzzleId))) restoreAndReload(restored);
+    const own = puzzleSavedKeys(puzzleId, window.location.href);
+    if (restored.some(([key]) => own.includes(key))) reloadWith(restored, held);
   }
-  function createDialog({ dialogs, entry, name, version }) {
+  function createDialog({ dialogs, entry, name, version, off, held }) {
     return function openDialog() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       const count = allCopies().filter(([key]) => isProgress(key)).length;
       const close = (press) => closeDialogKeepingGrid(dialogs, press, window);
       const buttons = [
-        { content: "Restore all", role: "save", handler: () => entry.run(() => restoreAll(document.getElementById(BODY_ID).closest(".dialog"))) },
+        { content: "Restore all", role: "save", handler: () => entry.run(() => restoreAll(document.getElementById(BODY_ID).closest(".dialog"), held)) },
         { content: "Close", role: "cancel", handler: close }
       ];
       dialogs.showDialog({
         centerOverBoard: true,
         parts: [
           { tag: "text", innerHTML: `<style>${dialogTitleCss(PREFIX)}</style><div class="${PREFIX}title-row"><span><b>${name}</b></span><span ${STATUS_ATTRIBUTE} role="status"></span></div>` },
+          { tag: "text", innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
           { tag: "text", innerHTML: `<div id="${BODY_ID}"><p>${puzzles(count)} backed up. Restore all writes back every saved progress and note that this browser has lost.</p></div>` },
           { tag: "options", options: buttons.map(({ content, handler }) => ({ tag: "button", content, handler })) },
           { tag: "text", innerHTML: renderBottomRow({ prefix: PREFIX, name, version }) }
@@ -1014,16 +1061,7 @@ ${stack}`;
         /** @type {HTMLElement} */
         body.closest(".dialog")
       );
-      showErrorLogLinks(dialog, window);
-      keepOverlayPressOffGrid(dialog, window);
-      wireActs(dialog, { copied: () => "", readers: {}, apply: () => {
-      }, snapshot: () => () => {
-      }, feature: entry }, window);
-      dialog.querySelectorAll(".dialog-options button").forEach((button, index) => {
-        button.dataset.role = buttons[index].role;
-        actOnKeyClick(button, () => buttons[index].handler(void 0));
-      });
-      keepFocusInDialog(dialog, name, document);
+      wireDialog(dialog, { buttons, off, name, acts: { feature: entry } }, { doc: document, win: window });
     };
   }
 
@@ -1082,26 +1120,35 @@ ${stack}`;
       }
       const key = progressKey(puzzleId);
       const progress = backupOf(key);
-      if (!progress || savedText(key) !== null) return;
+      if (!progress || savedText(key) !== null || progress.time <= dismissedTime(key)) return;
       const copies = puzzleCopies(backupOf, puzzleId, window.location.href);
       copies.forEach(([copied]) => held.add(copied));
       const release = () => copies.forEach(([copied]) => held.delete(copied));
       writeStyle(`${RESTORE_BAR_CLASS}-style`, actionBarCss(RESTORE_BAR_CLASS, "restore"));
-      showActionBar({
+      const bar = (text, label) => showActionBar({
         feature,
         className: RESTORE_BAR_CLASS,
         attribute: ["data-restore-bar", puzzleId],
-        text: `Restore your progress (saved ${new Date(progress.time).toLocaleString()})`,
-        action: { act: "restore", label: "Restore" },
-        onAction: () => restoreAndReload(restoreWrites(copies, savedText)),
-        onDismiss: release
+        text,
+        action: { act: "restore", label },
+        onAction: restoreThis,
+        onDismiss: () => {
+          rememberDismissed(key, progress.time);
+          release();
+        }
       });
+      const restoreThis = () => {
+        const writes = restoreWrites(copies, (saved) => isProgress(saved) ? null : savedText(saved));
+        if (writeSaved(writes) < writes.length) return bar("Not restored: the browser has no room. Free some space and try again.", "Retry");
+        reloadWith(writes, held);
+      };
+      bar(`Restore your progress (saved ${new Date(progress.time).toLocaleString()})`, "Restore");
     });
     look();
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.3";
+  var VERSION = "0.1.5";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;
@@ -1127,8 +1174,8 @@ ${stack}`;
   function startBackups() {
     const { backup, restore, settings } = scriptGuard.features;
     const dialogs = scriptGuard.dialogsFor(settings);
-    addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog({ dialogs, entry: settings, name: SCRIPT_NAME, version: VERSION }) });
     const held = /* @__PURE__ */ new Set();
+    addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog({ dialogs, entry: settings, name: SCRIPT_NAME, version: VERSION, off: scriptGuard.off, held }) });
     const copy = backup.bind(copier(held));
     restore.run(() => offerRestore({ feature: restore, held }));
     copy();

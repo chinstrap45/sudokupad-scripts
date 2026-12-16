@@ -43,7 +43,7 @@ export function copier (held) {
   }
 }
 
-// Writes each value, newest first, and stops at the first the browser refuses. Returns how many were written.
+// Writes each value in the order given and stops at the first the browser refuses. Returns how many were written.
 /** @param {[string, string][]} writes */
 export function writeSaved (writes) {
   let written = 0
@@ -59,11 +59,18 @@ export function writeSaved (writes) {
   return written
 }
 
-// SudokuPad's `beforeunload` saves the page's own progress, and removes the key of a board with nothing on it, so the values are written
-// again at `pagehide`, which comes after it.
-/** @param {[string, string][]} writes */
-export function restoreAndReload (writes) {
-  writeSaved(writes)
+// Reloads so the page reads what was just written. SudokuPad's `beforeunload` saves the page's own progress, and removes the key of a board
+// with nothing on it, so the values are written again at `pagehide`, which comes after it; until then `held` keeps the copier off them.
+/** @param {[string, string][]} writes @param {Set<string>} held */
+export function reloadWith (writes, held) {
+  writes.forEach(([key]) => held.add(key))
   window.addEventListener('pagehide', () => writeSaved(writes))
   window.location.reload()
 }
+
+// The `time` of the copy whose offer was dismissed, so the same copy is not offered at every visit: a restarted puzzle has no saved progress.
+const dismissedKey = (key) => `dismissed_copy_${key}`
+/** @param {string} key */
+export const dismissedTime = (key) => loadEnveloped(gmStore, { key: dismissedKey(key), read: (data) => (Number.isFinite(data) ? data : undefined) }).value ?? 0
+/** @param {string} key @param {number} time */
+export const rememberDismissed = (key, time) => saveEnveloped(gmStore, dismissedKey(key), time)

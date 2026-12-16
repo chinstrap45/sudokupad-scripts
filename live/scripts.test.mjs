@@ -8,14 +8,14 @@ import { headerField } from '../userscript-header.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 // The frozen handovers (AGENTS.md): each still copies the module in, has no live check of its own, and is never edited.
-const { HANDOVERS, NO_SETTINGS_SCRIPTS } = createRequire(import.meta.url)('../script-registry.js')
+const { HANDOVERS, savesSettings } = createRequire(import.meta.url)('../script-registry.js')
 const FROZEN = Object.keys(HANDOVERS)
 const copiesSettingsDialog = (file) => readFileSync(ROOT + file, 'utf8').includes('// <lib:settings-dialog>')
 const installable = () => readdirSync(ROOT).filter((file) => file.endsWith('.user.js') && !FROZEN.includes(file))
 
 describe('the live settings-dialog records', () => {
   it('every script that copies in lib:settings-dialog has a record', () => {
-    const copying = installable().filter((file) => copiesSettingsDialog(file) && !NO_SETTINGS_SCRIPTS.includes(file))
+    const copying = installable().filter((file) => copiesSettingsDialog(file) && savesSettings(file))
     assert.deepEqual(copying.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
   })
 
