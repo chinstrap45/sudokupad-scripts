@@ -50,14 +50,38 @@ describe('color pages', { concurrency: false }, () => {
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('Add color page adds a fourth page, and Remove is off until one is added', async () => {
+  it('Add color page then Cancel adds no page, and Remove is off until the draft has one', async () => {
     await openDialog(p)
     assert.equal(await remove(p).isDisabled(), true)
     await add(p).click()
-    assert.equal(await settle(() => pageCount(p), 4), 4)
     assert.equal(await remove(p).isDisabled(), false)
-    assert.equal(await p.evaluate(() => Framework.getData('ToolColor_palette').pages.length), 4, 'Add saves the palette itself')
+    assert.equal(await pageCount(p), 3, 'the palette waits for Save')
     await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.equal(await pageCount(p), 3)
+  })
+
+  it('Add color page then Save adds a fourth page and saves the palette', async () => {
+    await openDialog(p)
+    await add(p).click()
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await pageCount(p), 4)
+    assert.equal(await p.evaluate(() => Framework.getData('ToolColor_palette').pages.length), 4)
+  })
+
+  it('Remove last added page then Cancel keeps the page', async () => {
+    await openDialog(p)
+    await remove(p).click()
+    assert.equal(await remove(p).isDisabled(), true)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.equal(await pageCount(p), 4)
+  })
+
+  it('Restore defaults removes the added pages from the draft, so Cancel keeps them', async () => {
+    await openDialog(p)
+    await dialogButton(p, 'Restore defaults').click()
+    assert.equal(await remove(p).isDisabled(), true)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.equal(await pageCount(p), 4)
   })
 
   it('each button of the new page shows its color after paging with the page button, and after Tab', async () => {
@@ -100,18 +124,18 @@ describe('color pages', { concurrency: false }, () => {
     }
   })
 
-  it('three pages can be added, and Remove last added page drops one with its keys, leaving the cells their colors', async () => {
+  it('three pages can be added, and Save after removing them drops their keys, leaving the cells their colors', async () => {
     await openDialog(p)
     await add(p).click()
     await add(p).click()
-    assert.equal(await settle(() => pageCount(p), 6), 6)
     assert.equal(await add(p).isDisabled(), true)
-    for (const left of [5, 4, 3]) {
-      await remove(p).click()
-      assert.equal(await settle(() => pageCount(p), left), left)
-    }
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await pageCount(p), 6)
+    await openDialog(p)
+    for (let step = 0; step < 3; step++) await remove(p).click()
     assert.equal(await remove(p).isDisabled(), true)
-    await dialogButton(p, 'Cancel').click()
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await pageCount(p), 3)
     assert.equal(await p.evaluate(() => Object.keys(Framework.getData('ToolColor_palette').colors).length), 30)
     assert.equal(await p.evaluate(() => Framework.app.puzzle.cells.filter((cell) => cell.colours.includes('u6')).length), 1)
   })

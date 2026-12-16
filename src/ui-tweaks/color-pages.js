@@ -73,3 +73,20 @@ export function removeColorPage (palette) {
   const colors = Object.fromEntries(Object.entries(palette.colors).filter(([key]) => shown.has(key) || !palette.pages[at].includes(key)))
   return { ...palette, colors, pages }
 }
+
+// Every added page gone: what Restore defaults does to the draft's pages. Null when there is none.
+/** @param {{ colors: Record<string, string>, pages: string[][] }} palette */
+export function withoutAddedPages (palette) {
+  let next = null
+  for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less
+  return next
+}
+
+// The same colors on the same pages. The order of `colors`' keys does not count: removing a page and adding it again moves its keys to the end.
+/**
+ * @param {{ colors: Record<string, string>, pages: string[][] }} a
+ * @param {{ colors: Record<string, string>, pages: string[][] }} b
+ */
+export const samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) &&
+  Object.keys(a.colors).length === Object.keys(b.colors).length &&
+  Object.entries(a.colors).every(([key, color]) => b.colors[key] === color)

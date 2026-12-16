@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount } = require('../ui-tweaks.user.js')
+const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedSettings, buildCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../ui-tweaks.user.js')
 
 test('the defaults: Tab never switches to letters and Right-drag pans only when zoomed in are on, the other four are off', () => {
   assert.deepEqual(DEFAULT_OPTIONS, { tab: true, buttonOnly: false, hideSelect: false, wrapButtons: false, rightDrag: true, wheelMode: false, markHalo: 0, haloStrength: 70, digitSize: 100, centerMarkSize: 100, cornerMarkSize: 100 })
@@ -733,4 +733,20 @@ test('paintablePalette: a key SudokuPad cannot paint with is renamed to a free a
 
 test('paintablePalette: nothing to rename, or no palette object, is null', () => {
   for (const given of [stockPalette(), undefined, null, '{}', {}, { colors: {}, pages: 'x' }]) assert.equal(paintablePalette(given), null)
+})
+
+test('withoutAddedPages: every added page goes, a page of the solver\'s own stays, and null when there is none', () => {
+  const stock = stockPalette()
+  assert.equal(withoutAddedPages(stock), null)
+  const own = { ...stock, pages: [...stock.pages, ['1', '2']] }
+  assert.deepEqual(withoutAddedPages(addColorPage(addColorPage(own))), own)
+})
+
+test('samePalette: key order does not count; a color, a key or a page does', () => {
+  const one = addColorPage(stockPalette())
+  const reordered = { ...one, colors: Object.fromEntries(Object.entries(one.colors).reverse()) }
+  assert.equal(samePalette(one, reordered), true)
+  assert.equal(samePalette(one, { ...one, colors: { ...one.colors, u1: 'rgb(1, 2, 3)' } }), false)
+  assert.equal(samePalette(one, { ...one, colors: { ...one.colors, x: 'rgb(1, 2, 3)' } }), false)
+  assert.equal(samePalette(one, { ...one, pages: stockPalette().pages }), false)
 })

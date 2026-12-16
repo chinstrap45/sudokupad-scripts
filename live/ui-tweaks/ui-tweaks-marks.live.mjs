@@ -167,7 +167,7 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
     assert.equal(await p.locator(HALO).inputValue(), '0')
     assert.equal(await p.locator(STRENGTH).inputValue(), '70')
-    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-heading`).allTextContents(), ['Board text', 'Color pages'])
+    assert.deepEqual(await p.locator(`${DIALOG} .ui-tweaks-section-title`).allTextContents(), ['Keys and buttons', 'Board text', 'Color pages'])
     const range = (selector) => p.locator(selector).evaluate((el) => ({ type: el.type, min: el.min, max: el.max, step: el.step }))
     assert.deepEqual(await range(HALO), { type: 'range', min: '0', max: '10', step: '1' })
     assert.deepEqual(await range(STRENGTH), { type: 'range', min: '20', max: '100', step: '5' })
@@ -792,7 +792,7 @@ describe('The sample board in Board text, with no reload between checks', { conc
 
   it('sits at the top of Board text, with five cells and one text of each kind', async () => {
     await openScriptDialog(p, 'UI Tweaks', DIALOG)
-    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-heading + .ui-tweaks-sample-holder > #ui-tweaks-sample`).count(), 1)
+    assert.equal(await p.locator(`${DIALOG} .ui-tweaks-section-title + .ui-tweaks-sample-holder > #ui-tweaks-sample`).count(), 1)
     // Five cells and the cage total's label box.
     assert.equal(await p.locator(`${SAMPLE} > rect`).count(), 6)
     for (const [name, , sampleClass] of KINDS) assert.ok(await p.locator(`${SAMPLE} ${sampleClass}`).count() >= 1, name)
