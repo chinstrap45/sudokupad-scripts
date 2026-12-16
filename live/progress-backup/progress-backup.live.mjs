@@ -152,6 +152,24 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     assert.equal(await copiedReplay(p, 'first'), replay)
   }))
 
+  it('Restore all over an older saved board keeps the newer copy through the reload', () => withPage(async ({ p, open }) => {
+    await open('first')
+    await typeDigit(p, 1, 2, '5')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    const older = await saved(p, 'progress_backup-first')
+    await typeDigit(p, 3, 3, '7')
+    await p.evaluate(() => Framework.app.puzzle.saveProgress(true))
+    const replay = await replayOf(p, 'first')
+    await p.goto(EMPTY_PAGE)
+    await p.evaluate((text) => window.localStorage.setItem('progress_backup-first', text), older)
+    await open('first')
+    await openScriptDialog(p, 'Progress Backup', PROGRESS_BACKUP_DIALOG)
+    await Promise.all([p.waitForEvent('load'), p.locator('.dialog button').filter({ hasText: /^\s*Restore all\s*$/ }).click()])
+    await startPuzzle(p)
+    assert.equal(await settle(() => digitAt(p, 3, 3), '7'), '7')
+    assert.equal(await copiedReplay(p, 'first'), replay)
+  }))
+
   it('a puzzle that has its progress is offered nothing', () => withPage(async ({ p, open }) => {
     await open('first')
     await typeDigit(p, 1, 2, '5')
