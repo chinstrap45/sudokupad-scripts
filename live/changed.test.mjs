@@ -242,7 +242,7 @@ describe('the command line', () => {
   })
 })
 
-describe('live/README.md', () => {
+describe('live/README.md on the paths with no live effect', () => {
   it('names every path the live gate gives no live effect (#1735)', () => {
     const readme = readFileSync(new URL('./README.md', import.meta.url), 'utf8')
     const paragraph = readme.split('\n\n').find((p) => p.includes('touch no live file by themselves'))

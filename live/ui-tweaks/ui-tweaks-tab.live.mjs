@@ -18,7 +18,7 @@ const WARNING = /ui-tweaks/
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('UI Tweaks tab: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors
 
   // The tests below are one ordered sequence on one page: each starts from the letter mode the one

@@ -358,7 +358,7 @@ describe('failureTitle', () => {
   })
 })
 
-describe('the did-not-run title in the workflow', () => {
+describe('fuzz.yml did-not-run title', () => {
   it('is the same text fuzz.yml files under, so the open-issue check matches across the two', () => {
     const yml = readFileSync(new URL('../../.github/workflows/fuzz.yml', import.meta.url), 'utf8')
     assert.match(yml, new RegExp(`title: '${didNotRunIssue('x').title}'`))

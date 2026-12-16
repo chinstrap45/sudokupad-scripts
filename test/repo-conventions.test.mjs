@@ -130,6 +130,16 @@ test('GLOSSARY.md opens with Shared and SudokuPad, each section is in alphabetic
   assert.deepEqual(sections.flatMap((section) => section.entries).filter((entry) => entry.length > 600), [])
 })
 
+test('no two test files declare the same top-level suite name', () => {
+  const files = ['test', 'live', 'lib'].flatMap((dir) => filesUnder(dir, /\.(test|live|smoke)\.m?js$/))
+  assert.ok(files.length > 100, `${files.length} test files are read`)
+  const homes = new Map()
+  for (const file of files) {
+    for (const [, , name] of read(file).matchAll(/^describe\(\s*(['"`])((?:\\.|(?!\1).)*)\1/gm)) homes.set(name, new Set(homes.get(name)).add(file))
+  }
+  assert.deepEqual([...homes].filter(([, where]) => where.size > 1).map(([name, where]) => `${name}: ${[...where].join(', ')}`), [])
+})
+
 test('.audit-ignore.md cites a test by its title, never a line number', () => {
   assert.deepEqual(hits(['.audit-ignore.md'], /\.m?js:\d+/), [])
 })

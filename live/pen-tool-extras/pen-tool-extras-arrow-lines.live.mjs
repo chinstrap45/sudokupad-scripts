@@ -35,7 +35,7 @@ const headings = (arrowsPath) => {
   return out
 }
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras arrow lines: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, read, editor
 
   const saved = (key) => read((k) => Framework.getData(k), key)

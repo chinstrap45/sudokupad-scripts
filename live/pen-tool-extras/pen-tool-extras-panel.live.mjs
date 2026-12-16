@@ -21,7 +21,7 @@ const OPACITY = '#pen-tool-extras-opacity'
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras panel: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, read, editor
 
   const saved = (key) => read((k) => Framework.getData(k), key)

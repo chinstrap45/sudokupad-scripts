@@ -40,7 +40,7 @@ describe('closing a context with a route in flight', () => {
   })
 })
 
-describe('the fuzz on SudokuPad', () => {
+describe('the fuzz closing path on SudokuPad', () => {
   const browser = useBrowser()
 
   it('closes a page with a route in flight and no error follows', async () => {

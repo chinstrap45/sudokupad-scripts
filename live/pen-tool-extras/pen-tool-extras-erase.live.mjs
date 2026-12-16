@@ -17,7 +17,7 @@ const KEYS = ['PenColor_pen', 'PenColor_colors', 'PenColor_thickness', 'PenColor
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras erase: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, read, editor
 
   const buttonClick = async (button, point) => {
