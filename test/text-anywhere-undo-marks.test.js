@@ -381,3 +381,10 @@ test('describes says whether notes are the starting set with some of the changes
   assert.equal(timeline.describes([b]), false)
   assert.equal(timeline.describes([]), false)
 })
+
+test('unapplyChange takes a change\'s splices back to front, so two removals at one place come back in their order', () => {
+  const [a, b] = [note('a'), note('b', 1)]
+  const change = [{ at: 0, removed: [a], added: [] }, { at: 0, removed: [b], added: [] }]
+  assert.deepEqual(applyChange([a, b], change), [])
+  assert.deepEqual(unapplyChange([], change), [a, b])
+})
