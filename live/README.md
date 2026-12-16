@@ -57,7 +57,7 @@ A path it cannot place widens the run to every live file, and says which path: `
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.
 
-**A slice of a spec** runs `npm run test:live:scripts -- --changed origin/spec-<n>` instead (`AGENTS.md` § End-to-end seam, #1698). It is `live/changed.mjs --scripts`:
+**A slice of a spec** runs `npm run test:live:scripts -- --changed origin/spec-<n>` instead (`AGENTS.md` § End-to-end seam, #1698). It is `live/changed.mjs --whole-scripts`:
 a changed script (its root file, its `src/` folder or a `lib/` module it imports) selects every file of `live/<script name>/` and nothing else. Every other path
 selects, widens and reports as above.
 

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { changedPaths, installersOf, isAbsent, libImportersOf, liveFilesIn, plan, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
+import { changedPaths, installersOf, isAbsent, libImportersOf, liveFilesIn, NO_LIVE_DIRS, NO_LIVE_FILES, plan, planFor, reachOf, referencesOf, runLiveFiles, selectLiveFiles } from './changed.mjs'
 
 // The two tables of every script, which select the top-level live files only (#1276).
 const TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
@@ -228,6 +228,25 @@ describe('selectLiveFiles with wholeScripts: the slice scope (#1698)', () => {
     assert.deepEqual(select('live/session.mjs'), { files: ['live/startup.live.mjs'], widenedBy: null })
     assert.deepEqual(select('docs/a.md'), { files: [], widenedBy: null })
     assert.deepEqual(select('dark-page.user.js', 'surprise.txt'), { files: [...liveFiles].sort(), widenedBy: 'surprise.txt' })
+  })
+})
+
+describe('the command line', () => {
+  it('npm run test:live:scripts selects the whole folder of a changed script, against the ref it is given (#1698)', () => {
+    const [node, file, ...args] = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts['test:live:scripts'].split(' ')
+    assert.deepEqual([node, file], ['node', 'live/changed.mjs'])
+    const asked = []
+    const { files } = planFor([...args, '--changed', 'origin/spec-9'], (ref) => { asked.push(ref); return ['ui-tweaks.user.js'] })
+    assert.deepEqual(asked, ['origin/spec-9'])
+    assert.deepEqual(files, liveFilesIn().filter((f) => f.startsWith('live/ui-tweaks/')))
+  })
+})
+
+describe('live/README.md', () => {
+  it('names every path the live gate gives no live effect (#1735)', () => {
+    const readme = readFileSync(new URL('./README.md', import.meta.url), 'utf8')
+    const paragraph = readme.split('\n\n').find((p) => p.includes('touch no live file by themselves'))
+    for (const name of [...NO_LIVE_DIRS.map((d) => `${d}/`), ...NO_LIVE_FILES]) assert.ok(paragraph.includes(`\`${name}\``), name)
   })
 })
 
