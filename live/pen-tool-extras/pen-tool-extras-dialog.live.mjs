@@ -191,6 +191,7 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     for (const button of buttons) near(button.y + button.height / 2, title.top + title.height / 2, 'level with the title')
     assert.equal(buttons[0].x < buttons[1].x, true)
     const row = () => rect('.dialog .pen-tool-extras-title-row')
+    near(buttons[1].x + buttons[1].width, (await row()).right, 'Paste ends where the title row does')
     const [before, empty, dialog] = [await row(), await rect(STATUS), await rect('.dialog')]
     assert.equal(empty.height, 0, 'an empty status takes no height')
     await p.evaluate(([sel, text]) => { document.querySelector(sel).textContent = text }, [STATUS, 'Settings copied.'])
