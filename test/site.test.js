@@ -336,7 +336,7 @@ test(`${HOME} has one row per script in order, each with an Install button besid
 // #1731: an installed script's homepage link in Tampermonkey opens the page about that script.
 test('a script with a details page names it as its @homepageURL', () => {
   for (const [name, details] of ROWS.filter(([, details]) => details)) {
-    const source = fs.readFileSync(path.join(ROOT, name.toLowerCase().replace(/ /g, '-') + SCRIPT_SUFFIX), 'utf8')
+    const source = fs.readFileSync(path.join(ROOT, fileOf(name)), 'utf8')
     assert.equal(headerField(source, 'homepageURL'), `https://chinstrap45.github.io/sudokupad-scripts/${details}`, name)
   }
 })
@@ -852,13 +852,13 @@ for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzz
 }
 
 // The README (this repo's published-to-prod scripts) lists neither Penpa+ Redirect, whose script is elsewhere, nor a dev script.
-const homeOrder = () => rowsOf(read(HOME)).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1]).filter(n => n !== PENPA_REDIRECT_NAME && !DEV_SCRIPTS.includes(fileOf(n)))
+const homeNames = () => rowsOf(read(HOME)).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])
+const homeOrder = () => homeNames().filter(n => n !== PENPA_REDIRECT_NAME && !DEV_SCRIPTS.includes(fileOf(n)))
 test("the README's table and its script notes follow the homepage's order", () => {
   const table = [...README.matchAll(/^\| ([^|]*?) \| .* \| \[Install\]\(/gm)].map(m => m[1]).filter(n => n !== 'Script')
   assert.deepEqual(table.filter(n => homeOrder().includes(n)), homeOrder())
   const notes = [...README.matchAll(/^### (.*)$/gm)].map(m => m[1])
-  const shown = rowsOf(read(HOME)).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])
-  assert.deepEqual(notes, shown.filter(n => notes.includes(n)))
+  assert.deepEqual(notes, homeNames().filter(n => notes.includes(n)))
   assert.ok(notes.length > 0, 'the README has script notes')
 })
 
