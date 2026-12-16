@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.112
+// @version      0.7.113
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -442,8 +442,11 @@ ${stack}`;
   }
   // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  // <lib:basics>
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -453,14 +456,7 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
-
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  // </lib:basics>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -1940,7 +1936,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.112";
+  var VERSION = "0.7.113";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

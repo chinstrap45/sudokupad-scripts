@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.7
+// @version      0.30.8
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -566,8 +566,15 @@ ${stack}`;
   }
   // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  // <lib:basics>
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var PRIMARY_BUTTON = 0;
+  var SECONDARY_BUTTON = 2;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -577,18 +584,8 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
-
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
-  var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  var PRIMARY_BUTTON = 0;
-  var SECONDARY_BUTTON = 2;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
+  // </lib:basics>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -1151,11 +1148,6 @@ ${stack}`;
   }
   // </lib:pointer-session>
 
-  // lib/wrap-index.js
-  // <lib:wrap-index>
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:wrap-index>
-
   // lib/arrow-menu.js
   // <lib:arrow-menu>
   var ARROW_BOX_PX = 14;
@@ -1420,8 +1412,7 @@ ${stack}`;
   }
   // </lib:off-button>
 
-  // lib/restart-undo.js
-  // <lib:restart-undo>
+  // src/auto-color-cells/restart-undo.js
   function trackRestartUndo(app, wrap) {
     let restartLength = 0;
     const atRestart = () => app.puzzle.undoStack.length <= restartLength;
@@ -1452,7 +1443,6 @@ ${stack}`;
       }
     };
   }
-  // </lib:restart-undo>
 
   // src/auto-color-cells/groups.js
   var NUMPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -2958,7 +2948,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.7";
+  var VERSION = "0.30.8";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

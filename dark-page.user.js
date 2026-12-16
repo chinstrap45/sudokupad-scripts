@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.107
+// @version      0.7.108
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -420,8 +420,11 @@ ${stack}`;
   }
   // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  // <lib:basics>
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -431,14 +434,7 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
-
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  // </lib:basics>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -1292,7 +1288,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.107";
+  var VERSION = "0.7.108";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {

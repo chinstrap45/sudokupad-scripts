@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { trackRestartUndo } from './restart-undo.js'
+import { trackRestartUndo } from '../src/auto-color-cells/restart-undo.js'
 
-const settled = () => new Promise((resolve) => queueMicrotask(resolve))
-const tracked = (app) => trackRestartUndo(app, (fn) => fn)
+const settled = () => new Promise((resolve) => queueMicrotask(() => resolve(undefined)))
+const tracked = (/** @type {any} */ app) => trackRestartUndo(app, (fn) => fn)
 
 // SudokuPad's app and puzzle as the Restart-Undo tracker sees them: PortableEvents' `on`, the undo stack and the board a Restart kept.
 function restartPage () {
@@ -136,7 +136,7 @@ test('the tracker\'s listeners run through the wrapper it is given, so a script\
   const page = restartPage()
   const caught = []
   const guard = (fn) => (...args) => { try { return fn(...args) } catch (error) { caught.push(error.name) } }
-  trackRestartUndo(page.app, guard)
+  trackRestartUndo(/** @type {any} */ (page.app), guard)
   page.app.puzzle.undoStack = null
   for (const event of ['reset', 'progressloaded', 'act']) page.trigger(event)
   assert.deepEqual(caught, ['TypeError', 'TypeError', 'TypeError'])

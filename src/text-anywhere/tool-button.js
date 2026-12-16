@@ -1,5 +1,5 @@
 import { nameToolButton } from '../../lib/off-button.js'
-import { writeStyle } from '../../lib/write-style.js'
+import { writeStyle } from '../../lib/basics.js'
 import { BUTTON_ICON, SCRIPT_NAME, TOOL_BUTTON_STYLE_ID, TOOL_NAME } from './constants.js'
 import { TOOL_BUTTON_CSS } from './styles.js'
 

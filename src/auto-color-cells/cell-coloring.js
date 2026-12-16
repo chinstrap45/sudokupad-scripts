@@ -1,5 +1,5 @@
 // Coloring the board's cells in step with the mode: one undo step per change, the opening and a Restart handled apart.
-import { trackRestartUndo } from '../../lib/restart-undo.js'
+import { trackRestartUndo } from './restart-undo.js'
 import { changedIndices, colorSteps, enteredIndices, entrySignature, isEntryAction, isFogged, isSelectionEntry, planCellColors, planClear, toPlanCell } from './color-plan.js'
 import { groupKeys } from './groups.js'
 import { cellProfile, withCellProfile } from './profiles.js'

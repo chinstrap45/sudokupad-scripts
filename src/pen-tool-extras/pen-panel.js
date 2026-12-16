@@ -1,5 +1,5 @@
 /* global ToolPen */
-import { sliderKeyHold } from '../../lib/slider-keys.js'
+import { sliderKeyHold } from '../../lib/panel.js'
 import { installSliderGuards } from '../../lib/slider-row.js'
 import { redrawArrowLines } from './line-tools.js'
 import { LINE_MODE_BUTTON, LINE_MODE_KEY, LINE_MODE_PULLDOWN, OPACITY_SLIDER, PEN_PANEL, SETTINGS_BUTTON, SLIDERS, THICKNESS_SLIDER, TRAY_CLASS, controlButtonsSelector, nextLineMode, normalizeLineMode, renderLineModeButton, renderPanelSliders, renderSettingsButton } from './panel-view.js'

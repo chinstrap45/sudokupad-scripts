@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.131
+// @version      0.1.132
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -85,15 +85,25 @@ var __exports = (() => {
     withoutAddedPages: () => withoutAddedPages
   });
 
-  // lib/plain.js
-  // <lib:plain>
+  // lib/basics.js
+  // <lib:basics>
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var rem = (value) => Math.round(value * 100) / 100;
   var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
   var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    style.textContent = css;
+  }
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
+  // </lib:basics>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -451,19 +461,6 @@ ${stack}`;
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
   // </lib:sudokupad>
-
-  // lib/write-style.js
-  // <lib:write-style>
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    style.textContent = css;
-  }
-  // </lib:write-style>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -1263,11 +1260,6 @@ ${stack}`;
   function isHeldTabToStop(event, { toolOn, dialogOpen }) {
     return event.key === TAB_KEY && event.repeat === true && toolOn && !dialogOpen;
   }
-
-  // lib/wrap-index.js
-  // <lib:wrap-index>
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:wrap-index>
 
   // src/ui-tweaks/wheel.js
   var WHEEL_NOTCH = 100;
@@ -2075,7 +2067,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.131";
+  var VERSION = "0.1.132";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

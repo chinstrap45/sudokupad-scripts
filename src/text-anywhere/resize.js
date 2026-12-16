@@ -1,4 +1,4 @@
-import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/plain.js'
+import { PRIMARY_BUTTON, PRIMARY_HELD } from '../../lib/basics.js'
 import { autoSized, resizedNote } from './geometry.js'
 import { NOTE_ELEMENT, boardMap, contentBox, cornerCursor, cornerPoint, eventPoint, holdCursor } from './page.js'
 

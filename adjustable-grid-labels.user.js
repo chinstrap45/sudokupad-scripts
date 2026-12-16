@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.63
+// @version      0.8.64
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -522,20 +522,25 @@ ${stack}`;
   }
   // </lib:pointer-session>
 
-  // lib/plain.js
-  // <lib:plain>
+  // lib/basics.js
+  // <lib:basics>
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var rem = (value) => Math.round(value * 100) / 100;
   var PRIMARY_BUTTON = 0;
   var SECONDARY_BUTTON = 2;
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
-  // </lib:plain>
-
-  // lib/wrap-index.js
-  // <lib:wrap-index>
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    style.textContent = css;
+  }
   var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:wrap-index>
+  // </lib:basics>
 
   // lib/arrow-menu.js
   // <lib:arrow-menu>
@@ -844,8 +849,7 @@ ${stack}`;
   }
   // </lib:color-math>
 
-  // lib/ink.js
-  // <lib:ink>
+  // src/adjustable-grid-labels/ink.js
   var INK_KEYS = ["left", "right", "ascent", "descent"];
   function inkReader(element, weight) {
     const style = window.getComputedStyle(element);
@@ -860,20 +864,6 @@ ${stack}`;
       return ink;
     };
   }
-  // </lib:ink>
-
-  // lib/write-style.js
-  // <lib:write-style>
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    style.textContent = css;
-  }
-  // </lib:write-style>
 
   // lib/off-button.js
   // <lib:off-button>
@@ -1547,7 +1537,7 @@ ${stack}`;
     cornerBottomRight: { values: ["u", "x"] },
     cornerFar: { values: ["v", "y"] },
     cellDot: { values: ["z"] },
-    // Text Anywhere's undo mark (lib/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
+    // Text Anywhere's undo mark (src/text-anywhere/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
     textAnywhereUndoMark: { values: ["\xDF"], row: 0, col: 0 }
   };
   // </lib:pen-claims>
@@ -2678,7 +2668,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.63";
+  var VERSION = "0.8.64";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

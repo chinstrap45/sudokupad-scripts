@@ -5,7 +5,7 @@ import { parseColor } from '../../lib/color-math.js'
 import { palettePages } from '../../lib/palette.js'
 import { SETTINGS_DIALOG_NEEDS, addSettingsEntry, pastedSettings } from '../../lib/settings-dialog.js'
 import { createGuard, lackingInternals } from '../../lib/sudokupad.js'
-import { writeStyle } from '../../lib/write-style.js'
+import { writeStyle } from '../../lib/basics.js'
 import { BOTTOM_ROW_STYLE_ID, BUTTON, BUTTON_CSS, BUTTON_STYLE_ID, closeMenu, installButton, labelButton, listenForButton, redraw } from './button.js'
 import { createOpening, installCellColoring, whenProgressLoaded } from './cell-coloring.js'
 import { buttonLabel, iconHtml, renderChips } from './chips.js'
@@ -23,7 +23,7 @@ import { addPreloadsOnce, coloring, dialogs, editor, guard, loadGroups, mode, mo
 import { createModeHistory, restoredColoring, strippedGivens } from './undo-history.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.30.7'
+const VERSION = '0.30.8'
 
 // Each feature with the SudokuPad internals it cannot work without. A path's first part is a root of `guard.probe`: `Framework`, or `app`, which is
 // what `Framework.getApp` resolves to. Not declared, because a check at startup cannot tell them from "not there yet": the cells of a puzzle not loaded

@@ -1,4 +1,4 @@
-import { PRIMARY_BUTTON, SECONDARY_HELD } from '../../lib/plain.js'
+import { PRIMARY_BUTTON, SECONDARY_HELD } from '../../lib/basics.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { pressIsClaimed } from '../../lib/press-claim.js'
 import { holdsMark, penValuesOf } from './mark-rules.js'

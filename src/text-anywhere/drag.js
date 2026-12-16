@@ -1,4 +1,4 @@
-import { heldRamp } from '../../lib/slider-keys.js'
+import { heldRamp } from '../../lib/panel.js'
 import { REACH_MARGIN_PX, reachablePoint } from './geometry.js'
 /** @import { Rect } from './types.js' */
 

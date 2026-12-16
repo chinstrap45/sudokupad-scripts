@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { diffItems, applyChange, unapplyChange, isUndoMark, markEntries, sendUndoMark, createMarkTimeline, readChanges, UNDO_MARK } from './undo-marks.js'
+import { diffItems, applyChange, unapplyChange, isUndoMark, markEntries, sendUndoMark, createMarkTimeline, readChanges, UNDO_MARK } from '../src/text-anywhere/undo-marks.js'
 
 const PEN = 'ß'
 const MARK = `pe:${PEN}1`
@@ -70,6 +70,7 @@ test('markEntries is the group the pen tool sends, with the selection put back i
 
 test('sendUndoMark acts through app.act only, and closes the group when an act throws', () => {
   const acts = []
+  /** @type {any} */
   const app = { grid: { getCell: (r, c) => `r${r}c${c}` }, puzzle: { inGroup: false, selectedCells: ['s'] }, act: (a) => acts.push(a.type) }
   sendUndoMark(app, { pen: PEN, row: 0, col: 0 })
   assert.deepEqual(acts, ['groupstart', 'deselect', 'select', 'pen', 'deselect', 'select', 'groupend'])

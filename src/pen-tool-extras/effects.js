@@ -1,6 +1,6 @@
 import { colorSetCss } from '../../lib/color-set.js'
 import { pickerCss } from '../../lib/hold-to-edit.js'
-import { writeStyle } from '../../lib/write-style.js'
+import { writeStyle } from '../../lib/basics.js'
 import { active, penColorVar } from './colors.js'
 import { buildFeedbackCss, buildOpacityCss, buildOutlineCss, buildThicknessCss } from './line-css.js'
 import { adoptOutline } from './line-look.js'

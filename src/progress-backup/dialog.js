@@ -2,7 +2,7 @@
 import {
   closeDialogKeepingGrid, dialogShellCss, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, setDialogStatus, wireDialog
 } from '../../lib/settings-dialog.js'
-import { writeStyle } from '../../lib/write-style.js'
+import { writeStyle } from '../../lib/basics.js'
 import { allCopies, reloadWith, savedText, writeSaved } from './backups.js'
 import { isProgress, puzzleSavedKeys, restoreWrites } from './copies.js'
 

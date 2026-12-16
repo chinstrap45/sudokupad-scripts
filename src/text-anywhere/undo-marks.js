@@ -2,7 +2,7 @@
 // never draws, on one cell) in a group of its own, so SudokuPad stores, undoes, redoes, saves and replays it like any pen stroke. Nothing wraps Undo: after each action
 // the state shown is the starting state with the changes of the marks still on the stack applied in order (docs/research/text-anywhere/undo-marker.md).
 // A change is a list of splices, `{ at, removed, added }`, over a list of items (Text Anywhere's notes); The functions take `pen`, `row` and `col` from the caller, so a second script claims its own pen value in lib/pen-claims.js and passes that.
-import { PEN_CLAIMS } from './pen-claims.js'
+import { PEN_CLAIMS } from '../../lib/pen-claims.js'
 
 // Text Anywhere's mark: its pen value and cell, as claimed in lib/pen-claims.js.
 export const UNDO_MARK = { pen: PEN_CLAIMS.textAnywhereUndoMark.values[0], row: PEN_CLAIMS.textAnywhereUndoMark.row, col: PEN_CLAIMS.textAnywhereUndoMark.col }

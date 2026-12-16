@@ -6,6 +6,7 @@ Each entry is a definition. What a thing does (ranges, saved keys, Undo rules) i
 
 Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 
+- **basics** — `lib/basics.js`, the small helpers and named values that scripts and the other shared modules read.
 - **button switch** — the small on/off switch at the top left of Auto Color Cells' and Adjustable Grid Labels' buttons, in the shape of
   SudokuPad's own settings toggle.
 - **closing test** — the test a spec's last ticket once added to pin the whole spec's rules against the tree, retired in #1029;
@@ -227,7 +228,7 @@ Behavior: `docs/text-anywhere.md`.
 - **text box** — see **text** (a note).
 - **undo mark** — the invisible pen stroke (pen value `ß` on r1c1, in a group of its own) Text Anywhere sends through `app.act` when a note
   change finishes, so SudokuPad's Undo and Redo step the note change in order with the digits. The notes shown are the **starting set**
-  with the changes of the undo marks still on the stack applied (`lib/undo-marks.js`, `docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`).
+  with the changes of the undo marks still on the stack applied (`src/text-anywhere/undo-marks.js`, `docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`).
 
 ## UI Tweaks
 

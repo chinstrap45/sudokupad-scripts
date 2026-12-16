@@ -1,5 +1,5 @@
 // The editor dialog: opening it, wiring its controls and saving what it holds.
-import { PRIMARY_BUTTON, hasChord } from '../../lib/plain.js'
+import { PRIMARY_BUTTON, hasChord } from '../../lib/basics.js'
 import { trackPointer } from '../../lib/pointer-session.js'
 import { showSettingsDialog, snapshotStore } from '../../lib/settings-dialog.js'
 import { saveTable, tableKeys } from '../../lib/settings-table.js'

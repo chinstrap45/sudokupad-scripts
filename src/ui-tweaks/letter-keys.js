@@ -1,4 +1,4 @@
-import { typedIntoField } from '../../lib/plain.js'
+import { typedIntoField } from '../../lib/basics.js'
 
 const TOGGLE_KEY = '/'
 const TAB_KEY = 'Tab'

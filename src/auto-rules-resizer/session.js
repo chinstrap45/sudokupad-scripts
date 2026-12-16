@@ -1,6 +1,6 @@
 // A running script: the saved sizing of the open puzzle, the fit of the page and what keeps it fitted.
 import { currentPuzzleKey } from '../../lib/store.js'
-import { writeStyle } from '../../lib/write-style.js'
+import { writeStyle } from '../../lib/basics.js'
 import { addSettingsEntry } from '../../lib/settings-dialog.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { ID } from './ids.js'

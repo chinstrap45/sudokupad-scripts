@@ -18,7 +18,7 @@ import { SCRIPT_ID, SCRIPT_NAME, bindRuntime, dialogs, savedData, steps } from '
 import { SETTING_NAMES, inForce, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.9'
+const VERSION = '1.34.10'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -121,7 +121,7 @@ export { darkenColor } from '../../lib/oklab.js'
 export { buildThicknessCss, buildOpacityCss, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, markGrowthScale } from './line-css.js'
 export { enabledPages, stepEnabledPage, pageAfterSave, PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, normalizePen } from './pen-values.js'
 export { LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, holdsLineOfType, lineReplaceActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, arrowLine, arrowLineOf, lineSegmentsOf, crossPoint, crossTo, FULL_WIDTH_VALUES, arrowHeads } from './pen-lines.js'
-export { HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS } from '../../lib/slider-keys.js'
+export { HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS } from '../../lib/panel.js'
 export { normalizeLineMode, LINE_MODES, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, TRAY_CLASS } from './panel-view.js'
 export { buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon } from './page-look.js'
 export { renderEditor, DIALOG_CSS } from './dialog-view.js'

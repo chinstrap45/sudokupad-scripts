@@ -1,4 +1,4 @@
-import { SECONDARY_BUTTON } from '../../lib/plain.js'
+import { SECONDARY_BUTTON } from '../../lib/basics.js'
 import { CORNER_RADIUS, CORNER_RADIUS_MAX, hitRadiusAt, marksAtPoint } from './mark-rules.js'
 import { GRID_SELECTOR, PEN_LAYER, SVG_NAMESPACE, steps } from './runtime.js'
 import { inForce } from './settings.js'

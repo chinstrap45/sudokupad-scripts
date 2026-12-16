@@ -1,4 +1,4 @@
-import { hasChord } from '../../lib/plain.js'
+import { hasChord } from '../../lib/basics.js'
 import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { ACTIVE_CLASS, LAYER_ID, PANEL_STYLE_ID, SETTINGS_CLASS, TOOL_NAME } from './constants.js'
 

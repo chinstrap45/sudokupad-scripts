@@ -6,7 +6,7 @@ Status: accepted, 2026-12-06 (Chris, 2026-12-06, in the grilling after the proto
 A finished change to the notes puts one **undo mark** on SudokuPad's undo stack: an invisible pen stroke (pen value `ß` on r1c1) in
 a group of its own, sent through `app.act`. SudokuPad stores, undoes, redoes, saves and replays it as it does any pen stroke.
 Text Anywhere wraps no Undo. After each action it shows the starting set of notes with the changes of the undo marks still on
-`undoStack` applied in order (`lib/undo-marks.js`; the prototype is `docs/research/text-anywhere/undo-marker.md`).
+`undoStack` applied in order (`src/text-anywhere/undo-marks.js`; the prototype is `docs/research/text-anywhere/undo-marker.md`).
 
 Why: ADR 0004 kept the notes off the stack because the only design known then put the script's code in front of every Undo, where
 a bug could damage the solver's digits. This design has no script code in Undo's path: a bug in Text Anywhere's reading of the

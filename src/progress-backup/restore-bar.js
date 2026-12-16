@@ -1,5 +1,5 @@
 // The bar that offers a puzzle's backup copy when the puzzle opens with no saved progress.
-import { writeStyle } from '../../lib/write-style.js'
+import { writeStyle } from '../../lib/basics.js'
 import { actionBarCss, showActionBar } from '../../lib/welcome-bar.js'
 import { backupOf, dismissedTime, rememberDismissed, reloadWith, savedText, writeSaved } from './backups.js'
 import { isProgress, progressKey, puzzleCopies, restoreWrites } from './copies.js'

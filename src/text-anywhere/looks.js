@@ -1,7 +1,7 @@
 import { colorSetCss, storedColorSet } from '../../lib/color-set.js'
 import { refreshPickers } from '../../lib/hold-to-edit.js'
 import { readCellColor, readPenColor } from '../../lib/palette.js'
-import { writeStyle } from '../../lib/write-style.js'
+import { writeStyle } from '../../lib/basics.js'
 import { CLASS_PREFIX, COLORS_STYLE_ID, OPACITY_LABEL, OPACITY_RANGE, OPACITY_SLIDER, SIZE_LABEL, SIZE_SLIDER, WIDTH_RANGE, colorVar } from './constants.js'
 import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY } from './keys.js'
 import { lookTarget, panelLooks } from './note-changes.js'

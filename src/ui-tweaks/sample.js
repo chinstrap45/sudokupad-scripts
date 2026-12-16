@@ -1,4 +1,4 @@
-import { rem } from '../../lib/plain.js'
+import { rem } from '../../lib/basics.js'
 import { CLASS_PREFIX } from './names.js'
 import { MARK_HALO, HALO_STRENGTH, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE } from './options.js'
 import { HALO_CLASS, haloStrokeCss, centerMarkCss, cornerMarkCss, digitSizeCss } from './board-css.js'

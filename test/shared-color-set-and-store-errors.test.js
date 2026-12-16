@@ -22,7 +22,7 @@ Object.assign(globalThis, { Framework, document: fakeClaimDocument() })
 const { createGuard, ERROR_LOG_KEY } = require('../lib/sudokupad.js')
 const { wireActs } = /** @type {Record<string, any>} */ (require('../lib/settings-dialog.js'))
 const { editedColorSet } = require('../lib/color-set.js')
-const { escapeHtml } = require('../lib/plain.js')
+const { escapeHtml } = require('../lib/basics.js')
 
 const NINE = { 1: '#010101', 2: '#020202', 3: '#030303', 4: '#040404', 5: '#050505', 6: '#060606', 7: '#070707', 8: '#080808', 9: '#090909' }
 

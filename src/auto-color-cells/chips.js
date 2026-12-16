@@ -2,7 +2,7 @@
 import { arrowBoxHtml } from '../../lib/arrow-menu.js'
 import { buttonSwitchHtml } from '../../lib/button-switch.js'
 import { contrastRatio, parseColor } from '../../lib/color-math.js'
-import { escapeHtml } from '../../lib/plain.js'
+import { escapeHtml } from '../../lib/basics.js'
 import { CHIP_MAX_GROUPS } from './groups.js'
 import { SCRIPT_NAME } from './identity.js'
 import { MODE_NAMES } from './saved-settings.js'
