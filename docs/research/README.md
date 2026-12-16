@@ -284,6 +284,7 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   route is EventSub over WebSocket with the streamer's token. The map moved to caneff/twitch-rules-scroller#1563.
 - `docs/research/tooling/greenheat-video-clicks.md` — GreenHeat: what a click on the stream video gives the streamer (2026-11-28,
   #1258, map #1256). Each fact marked read or run.
+- `docs/research/tooling/redraw-probe.mjs` — Times each handler a script runs and counts the page's mutations, for the two redraw-cost measurements (#432, 2026-11-07).
 - `docs/research/tooling/progress-backup-storage-limit.md` — How much can one script keep with `GM_setValue`? (2026-12-15, #1693).
   About 64 MB; past it the script no longer runs at all.
 - `docs/research/tooling/progress-backup-storage-probe.mjs` — Takes that measurement in a real Tampermonkey.

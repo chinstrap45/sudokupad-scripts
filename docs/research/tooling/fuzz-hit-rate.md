@@ -16,7 +16,7 @@ test. The fast-check facts marked "source" were read from `node_modules/fast-che
   (`fuzz-planted-bugs.md` § Fourth run).
 - **The next is to see what the actions never reach**: V8 coverage of the six scripts during a fuzz run. The one missed plant (`redraw-typo`) sat in code no action
   reached; a coverage report names every such function at once, with no plant written. The scripts are injected as inline `<script>` text with no URL, so they need a
-  `//# sourceURL=` tag to show up in Playwright's coverage (the repo already does this in `live/redraw-probe.mjs`).
+  `//# sourceURL=` tag to show up in Playwright's coverage (the repo already does this in `docs/research/tooling/redraw-probe.mjs`).
 - **Then longer lists** (20 to about 40 or 50 steps) and **parallel hunts** on the 4-core runner: both buy more state per night for little code.
 - **The plant harness cannot measure any of this yet.** With one seed per plant and 9 of 10 caught in under 2 minutes, it is saturated: a change that doubles the hit
   rate would show as "still 9 of 10". Measure with several seeds, a short budget, and catch fraction plus median time to catch, A against B on the same seeds.
@@ -85,7 +85,7 @@ snapshot; a failure is replayed by index and shrunk for at most 10 minutes.
   counters" and prevents optimized code; `takePreciseCoverage` "Collect[s] coverage data ... and resets execution counters", so a per-action delta is possible
   through a CDP session, which Playwright's wrapper does not expose.
 - **What it takes here**: `installAtIdle` (`live/session.mjs`) inserts each script as an inline `<script>` element with no URL, which the coverage API treats as anonymous.
-  Appending `\n//# sourceURL=<file>.user.js` to the injected text (as `tagged` in `live/redraw-probe.mjs` already does) names it. Then collect coverage per list in
+  Appending `\n//# sourceURL=<file>.user.js` to the injected text (as `tagged` in `docs/research/tooling/redraw-probe.mjs` already does) names it. Then collect coverage per list in
   `openTarget`/`close`, merge by function name and offset over the night, and print the functions of each script with a count of 0. A plant would no longer be
   needed to find an action gap. The offsets refer to the injected text, which is the file on disk plus the tag, so mapping back to lines is direct.
 - **Coverage-guided fuzzing for JS**: Jazzer.js (Code Intelligence, https://github.com/CodeIntelligenceTesting/jazzer.js, last commit 2026-11-02 as shown) is "a

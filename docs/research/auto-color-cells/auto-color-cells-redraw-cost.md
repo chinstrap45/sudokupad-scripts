@@ -5,7 +5,7 @@ Measured 2026-11-07 on a 9x9 (the live harness's puzzle, 51 empty cells) in head
 
 ## How it was taken
 
-`live/redraw-probe.mjs` wraps `MutationObserver`, `requestAnimationFrame` and `addEventListener` before the page loads. A callback
+`docs/research/tooling/redraw-probe.mjs` wraps `MutationObserver`, `requestAnimationFrame` and `addEventListener` before the page loads. A callback
 registered from the script (found by a `sourceURL` tag on the injected code) is timed with `performance.now()`. A native observer on
 `document` counts every node added or removed, by the nearest ancestor with an id. One event is one entry, with two frames before and
 after it, so the board's own redraw has settled. Headless Chromium clamps `performance.now()` to 0.1 ms, so a single call reads 0 or

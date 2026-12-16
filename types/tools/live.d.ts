@@ -73,7 +73,6 @@ interface Window {
   __pressLogged: boolean
   __presses: Array<[type: string, button: number, defaultPrevented: boolean]>
   __prevented: Record<string, boolean[]>
-  __probe: ProbeRecording & { on: boolean }
   __recordMenu: (defaultPrevented: boolean) => void
   __refits: number
   __swatchClicks: number
@@ -109,10 +108,4 @@ interface Window {
   savedPalette: any
   seenMinus: boolean[]
   undoActs: number
-}
-
-// What live/redraw-probe.mjs records in the page.
-interface ProbeRecording {
-  handlerMs: Array<{ kind: string, ms: number }>
-  mutations: Array<{ type: string, added: number, removed: number, where: string }>
 }
