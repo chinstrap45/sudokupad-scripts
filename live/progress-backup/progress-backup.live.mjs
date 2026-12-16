@@ -96,7 +96,7 @@ describe('Progress Backup', { concurrency: 3 }, () => {
       await typeDigit(p, 3, 3, digit)
       await p.evaluate(() => {
         Framework.app.puzzle.saveProgress(true)
-        window.dispatchEvent(new Event('pagehide'))
+        window.dispatchEvent(new PageTransitionEvent('pagehide'))
       })
     }
     await moveAndHide('7')

@@ -184,7 +184,7 @@ export const SCRIPTS = [
       await p.keyboard.press('5')
       await p.evaluate(() => {
         Framework.app.puzzle.saveProgress(true)
-        window.dispatchEvent(new Event('pagehide'))
+        window.dispatchEvent(new PageTransitionEvent('pagehide'))
       })
       await openScriptDialog(p, 'Progress Backup', PROGRESS_BACKUP_DIALOG)
       await p.locator(PROGRESS_BACKUP_DIALOG).filter({ hasText: '1 puzzle backed up' }).waitFor()
