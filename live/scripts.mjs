@@ -176,7 +176,9 @@ export const SCRIPTS = [
   {
     name: 'Progress Backup',
     file: 'progress-backup.user.js',
-    ready: (p) => settingsEntry(p, /^\s*Progress Backup\s*$/).then(() => p.keyboard.press('Escape')).then(() => p.locator('.dialog').waitFor({ state: 'detached' })),
+    // It starts in the call that injects it and shows nothing until the settings are open, so there is nothing to wait for. Opening them here
+    // would press the settings button under another script's notice (attack 56).
+    ready: async () => {},
     control: (p) => settingsEntry(p, /^\s*Progress Backup\s*$/),
     // A digit is saved by SudokuPad, and hiding the page copies it; the dialog then counts the one puzzle.
     act: async (p) => {
