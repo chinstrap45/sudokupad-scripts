@@ -1,5 +1,6 @@
 // `npm run test:live:changed` (#1026): runs the live files a change touches, not the whole suite, which the nightly watch (`live/watch.mjs`) runs on GitHub.
-//   node live/changed.mjs [--changed <ref>] [--list]
+//   node live/changed.mjs [--changed <ref>] [--list] [--whole-scripts]
+// `--whole-scripts` selects every live file of each script the diff touches, and for that script nothing else.
 // `--changed <ref>` (default origin/dev, where work lands; `landing-ref.js`) is the base: the paths the branch committed since it, plus what is edited or untracked. `--list` prints the
 // selected files, one per line, and runs nothing. Otherwise it first waits for the 1-minute load to fall under 8, up to 15 minutes (`live/load-wait.mjs`, #1332), then runs them with `npm run test:live:files`, so they get the time limit and the width cap.
 // What a path selects, and which paths widen the run to every live file: `live/README.md` § The live gate. The last line says `(narrowed: ...)` or
@@ -21,7 +22,9 @@ const RUNNER_CHECK = 'live/startup.live.mjs'
 // The tables of every script, loaded by nearly every suite: a change to one selects the top-level live files, which load every script through it, and no folder of its
 // own (#1276). A row changes in the same diff as its script, whose own change selects the script's folder.
 const SCRIPT_TABLES = ['live/scripts.mjs', 'live/all-scripts.mjs']
-const NO_LIVE_EFFECT = [/^(docs|test|hooks|\.github|lib)\//, /\.md$/, /^live\//, /^(LICENSE|\.gitignore|build\.js|sync-slides\.js|site-pages\.js|landing-ref\.js|build-site\.js|perf-baseline\.json)$/]
+export const NO_LIVE_DIRS = ['docs', 'test', 'hooks', '.github', 'lib', 'types']
+export const NO_LIVE_FILES = ['LICENSE', '.gitignore', 'build.js', 'sync-slides.js', 'site-pages.js', 'landing-ref.js', 'build-site.js', 'perf-baseline.json', 'typecheck.js', 'tsconfig.json', 'tsconfig.tools.json']
+const NO_LIVE_EFFECT = [(path) => NO_LIVE_DIRS.some((dir) => path.startsWith(`${dir}/`)), (path) => path.endsWith('.md') || path.startsWith('live/'), (path) => NO_LIVE_FILES.includes(path)]
 const sorted = (files) => [...new Set(files)].sort()
 
 // Every relative path written as a string, and every bare `*.user.js` name (a suite that injects another script loads it from the repo root by that name).
@@ -146,16 +149,20 @@ export function libImportersOf (sources, read = readOrNull, filesIn = (folder) =
 
 // `scripts`: the root `*.user.js` of the scripts that run on SudokuPad (`scriptFiles()` of `script-registry.js`). `libImporters`: `libImportersOf`'s answer.
 // A path under `src/<script name>/` counts as that script's root file, and a `lib/<name>.js` as the root file of each script that imports it.
-/** @param {{ changed: string[], liveFiles: string[], reach: Map<string, Set<string>>, scripts: string[], installers?: Set<string>, libImporters?: Map<string, string[]> }} selection */
-export function selectLiveFiles ({ changed, liveFiles, reach, scripts, installers = new Set(), libImporters = new Map() }) {
+// `wholeScripts`: a changed script selects its own folder only, without the top-level files, the installers or the suites that name it. Every other path selects,
+// and widens, as without it.
+/** @param {{ changed: string[], liveFiles: string[], reach: Map<string, Set<string>>, scripts: string[], installers?: Set<string>, libImporters?: Map<string, string[]>, wholeScripts?: boolean }} selection */
+export function selectLiveFiles ({ changed, liveFiles, reach, scripts, installers = new Set(), libImporters = new Map(), wholeScripts = false }) {
   const picked = new Set()
   let widenedBy = null
   const placedAs = (path) => {
     const source = /^src\/([^/]+)\//.exec(path)
-    return source ? [`${source[1]}.user.js`] : [path, ...libImporters.get(path) ?? []]
+    if (source) return [`${source[1]}.user.js`]
+    const importers = libImporters.get(path) ?? []
+    return wholeScripts && importers.length ? importers : [path, ...importers]
   }
   for (const path of changed.flatMap(placedAs)) {
-    let placed = NO_LIVE_EFFECT.some((rule) => rule.test(path))
+    let placed = NO_LIVE_EFFECT.some((rule) => rule(path))
     if (liveFiles.includes(path)) picked.add(path)
     if (RUNNER_FILES.includes(path)) {
       if (liveFiles.includes(RUNNER_CHECK)) picked.add(RUNNER_CHECK)
@@ -163,8 +170,10 @@ export function selectLiveFiles ({ changed, liveFiles, reach, scripts, installer
     }
     if (/^[^/]+\.user\.js$/.test(path)) {
       const folder = `live/${path.replace(/\.user\.js$/, '')}/`
-      for (const file of liveFiles) if (file.startsWith(folder) || (scripts.includes(path) && (posix.dirname(file) === 'live' || installers.has(file)))) picked.add(file)
+      const loadsIt = (file) => !wholeScripts && scripts.includes(path) && (posix.dirname(file) === 'live' || installers.has(file))
+      for (const file of liveFiles) if (file.startsWith(folder) || loadsIt(file)) picked.add(file)
       placed = true
+      if (wholeScripts) continue
     }
     if (SCRIPT_TABLES.includes(path)) {
       for (const file of liveFiles) if (posix.dirname(file) === 'live') picked.add(file)
@@ -199,12 +208,19 @@ export function changedPaths (ref, cwd = ROOT) {
   ])
 }
 
-/** @param {{ changed: string[] }} change */
-export function plan ({ changed }) {
+/** @param {{ changed: string[], wholeScripts?: boolean }} change */
+export function plan ({ changed, wholeScripts }) {
   const liveFiles = liveFilesIn()
   const { scriptFiles, SOURCE_FOLDERS } = createRequire(import.meta.url)('../script-registry.js')
   const reach = reachOf(liveFiles)
-  return { ...selectLiveFiles({ changed, liveFiles, reach, scripts: scriptFiles(), installers: installersOf(liveFiles, reach), libImporters: libImportersOf(SOURCE_FOLDERS) }), total: liveFiles.length }
+  return { ...selectLiveFiles({ changed, liveFiles, reach, scripts: scriptFiles(), installers: installersOf(liveFiles, reach), libImporters: libImportersOf(SOURCE_FOLDERS), wholeScripts }), total: liveFiles.length }
+}
+
+// `args`: the command line after the file's name. `changed`: the paths changed since a ref.
+/** @param {string[]} args @param {(ref: string) => string[]} [changed] */
+export function planFor (args, changed = changedPaths) {
+  const { values } = parseArgs({ args, options: { changed: { type: 'string', default: landingRef(ROOT) }, list: { type: 'boolean' }, 'whole-scripts': { type: 'boolean' } } })
+  return { ...plan({ changed: changed(values.changed), wholeScripts: values['whole-scripts'] }), list: values.list }
 }
 
 // Waits for the load (#1332), then runs the files through `npm run test:live:files`; resolves the exit status. `wait` and `run` are the seams a test replaces.
@@ -222,10 +238,9 @@ export async function runLiveFiles (files, {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { values } = parseArgs({ options: { changed: { type: 'string', default: landingRef(ROOT) }, list: { type: 'boolean' } } })
-  const { files, widenedBy, total } = plan({ changed: changedPaths(values.changed) })
+  const { files, widenedBy, total, list } = planFor(process.argv.slice(2))
   const note = widenedBy === null ? `(narrowed: ${files.length} of ${total} live files)` : `(widened: ${widenedBy} is not a path it can place, so every live file)`
-  if (values.list) {
+  if (list) {
     files.forEach((f) => console.log(f))
     console.error(note)
   } else if (files.length === 0) {
