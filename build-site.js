@@ -31,12 +31,12 @@ function devCopy (file, source, needsName) {
     head = rewriteLine(head, `^(// @${field}[ \\t]+).*$`, `$1${DEV_PAGES}${file}`, `${file}: @${field}`)
   }
   const copy = source.replace(header[0], () => head)
-  const declaration = '^[ \\t]*const SCRIPT_NAME\\b.*$'
+  const declaration = '^[ \\t]*(?:const|var) SCRIPT_NAME\\b.*$'
   if (!needsName && !new RegExp(declaration, 'm').test(copy)) return copy
   return rewriteLine(copy, declaration, (line) => {
-    const quoted = /^([ \t]*const SCRIPT_NAME = '[^'\\]*)('[ \t]*)$/.exec(line)
+    const quoted = /^([ \t]*(?:const|var) SCRIPT_NAME = (['"])[^'"\\]*)(\2;?[ \t]*)$/.exec(line)
     if (quoted === null) throw new Error(`${file}: SCRIPT_NAME is not a plain quoted string`)
-    return `${quoted[1]}${SUFFIX}${quoted[2]}`
+    return `${quoted[1]}${SUFFIX}${quoted[3]}`
   }, `${file}: SCRIPT_NAME`)
 }
 

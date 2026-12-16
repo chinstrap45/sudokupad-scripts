@@ -5,9 +5,11 @@
     "noEmit": true,
     "strict": false,
     "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "lib": ["es2023", "es2024.collection", "dom", "dom.iterable"],
     "types": []
   },
-  "include": ["lib/**/*.js", "types/*.d.ts", "*.user.js"],
+  "include": ["lib/**/*.js", "src/**/*.js", "types/*.d.ts", "*.user.js"],
   "exclude": ["lib/**/*.test.js", "color-by-digit.user.js"]
 }

@@ -1,16 +1,15 @@
 // A note beside the board with Dark Page on is drawn in a shade that reads on what is behind it (#1494).
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { openWith, reloadWith, useBrowser } from '../session.mjs'
 import { closeDialogWith, openScriptDialog, savedValue, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 import { DARK_PAGE_STYLE, scriptRecord } from '../scripts.mjs'
 import { settle } from '../settle.mjs'
+import { contrastRatio, parseColor } from '../../lib/color-math.js'
 
 const { BOX_KEY, COLORS_KEY, DARK_GRAY: OWN, DARK_GRAY_HEX, SCRIPT_FILE, SETTINGS_EDITOR: EDITOR, SELECTION, TEXT_BOX, TEXTS, TOOL_BUTTON, pickTextAnywhere, frames, noteAt } = textAnywhere
-const { contrastRatio, parseColor } = createRequire(import.meta.url)('../../test/load-lib.js').loadLib(['color-math'], ['contrastRatio', 'parseColor'])
 const SCRIPTS = ['dark-page.user.js', SCRIPT_FILE]
 const DARK_PAGE_EDITOR = scriptRecord('dark-page.user.js').dialog.editor
 // Every note here is in OWN, the dark gray a fresh install starts on.

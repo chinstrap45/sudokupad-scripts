@@ -217,8 +217,8 @@ describe('fuzz-pr.yml (#724)', () => {
     assert.ok(!covered('color-by-digit.user.js'), 'the frozen handover is not fuzzed')
   })
 
-  it('runs on a change to the shared-code copier and to the script registry', () => {
-    for (const file of ['sync-lib.js', 'script-registry.js']) assert.ok(covered(file), file)
+  it('runs on a change to the script registry', () => {
+    for (const file of ['script-registry.js']) assert.ok(covered(file), file)
   })
 
   it('puts in focus each changed script the registry lists for SudokuPad, and no other changed *.user.js', () => {
@@ -249,7 +249,7 @@ describe('fuzz-pr.yml (#724)', () => {
       }
     }
     const outside = [...seen].filter((f) => !f.startsWith('live/fuzz/'))
-    for (const file of ['live/session.mjs', 'script-registry.js', 'test/load-lib.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
+    for (const file of ['live/session.mjs', 'script-registry.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
     for (const file of outside) assert.ok(covered(file), `${file} is imported by the fuzz and no path of fuzz-pr.yml covers it`)
   })
 

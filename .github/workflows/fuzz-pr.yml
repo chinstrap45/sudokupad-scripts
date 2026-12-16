@@ -34,8 +34,6 @@ on:
       - live/settle.mjs
       - live/text-anywhere/text-anywhere-fixtures.mjs
       - script-registry.js
-      - sync-lib.js
-      - test/load-lib.js
       - userscript-header.js
       - package-lock.json
       - .github/actions/setup-repo/**

@@ -31,6 +31,7 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 
 - a `*.live.mjs`: itself;
 - a root `*.user.js`: `live/<script name>/*.live.mjs`, and for a SudokuPad script every top-level `live/*.live.mjs`, since most of them load every script;
+- a file under `src/<script name>/`: the same live files as that script's root `*.user.js`, and a `lib/<name>.js` a script built from `src/` imports (directly or through another module): the same for each such script;
 - `site/`: `live/site-slideshow.live.mjs`;
 - `package.json` or `node-test.js`, which every live run goes through: `live/startup.live.mjs`, so one live file runs through the changed runner;
 - a file a live file names by a relative path in a string (`./x.mjs`, `../script-registry.js`, `createRequire(...)('../../x.user.js')`,
@@ -49,7 +50,7 @@ npm run test:live:changed -- [--changed <ref>] [--list]
   What it gives up: a table change that breaks one script's folder suites while that script is untouched shows in the nightly
   watch, not at the merge (Chris, 2026-11-28).
 
-Docs, `test/`, `.github/`, `lib/` and `sync-lib.js` (a script their change reaches changes in the same diff), `hooks/`,
+Docs, `test/`, `.github/`, `hooks/`,
 `perf-baseline.json`, `site-pages.js`, `landing-ref.js`, `build-site.js` and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their tests run in `npm test`.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
@@ -437,7 +438,7 @@ harness or to a wrong rule, and says so. The measure behind the ruling is `docs/
 ## The pull-request fuzz
 
 `.github/workflows/fuzz-pr.yml` (#724) fuzzes a pull request for 5 minutes (`npm run test:fuzz -- --minutes 5 --shrink-minutes 3`), so a bug a change adds shows on the pull request and not in the nightly the morning after.
-It runs on a `pull_request` whose paths are a SudokuPad script's `*.user.js`, `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `script-registry.js`, `sync-lib.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
+It runs on a `pull_request` whose paths are a SudokuPad script's `*.user.js`, `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `script-registry.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
 A change under `live/fuzz/` also runs `npm run test:fuzz:smoke` after the fuzz (the `harness` step reads the diff against the base), since the harness's own unit tests run on a fake page and the smoke is its test on the real one. A change under `live/fuzz/` alone fuzzes with no `--focus`, as a change to `lib/` does.
 
 - **It is advisory** (#1030). `dev` has no branch protection, so it is no required check: a red run is read, not waited on, and a merge does not wait for the 5 minutes. Three of the pull requests merged before this ruling were merged red.

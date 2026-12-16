@@ -5,8 +5,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { quietly, fakeStore, quotaError } = require('./fake-store.js')
-const { loadLib } = require('./load-lib.js')
-const { parseColor, contrastRatio, toOklab } = loadLib(['color-math', 'oklab'], ['parseColor', 'contrastRatio', 'toOklab'])
+const { parseColor, contrastRatio } = require('../lib/color-math.js')
+const { toOklab } = require('../lib/oklab.js')
 const { sessionOn } = require('./note-session.js')
 const { withoutPath } = require('./unit-start.js')
 const { failEachListener } = require('./broken-sudokupad.js')
@@ -1989,11 +1989,11 @@ test('noteChanged: a new note changes with any text, and not with none', () => {
 const OLD_NAME_RECORDS = ['docs/research/site/site-text-anywhere-fit-screenshot.mjs', 'docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md', 'docs/adr/0011-the-old-install-address-is-removed.md']
 const RETIRED_NAME = /draw.?tool/i
 const RETIRED_IN_TEXT_ANYWHERE = /draw.?tool|drawing/i
-const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|live\/text-anywhere\/|docs\/research\/text-anywhere\/)/.test(file)
+const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|src\/text-anywhere\/|live\/text-anywhere\/|docs\/research\/text-anywhere\/)/.test(file)
 const KEPT_NAMES = [
   /DrawTool_\w*/g,
   // The old notes prefix, after DrawTool_.
-  /OLD_KEY_PREFIX \+ 'drawing_'/g,
+  /OLD_KEY_PREFIX \+ ['"]drawing_['"]/g,
   // SudokuPad's own markup tool flag.
   /isDrawingMode/g,
   // The glossary says what the script was called, so a reader of the old DrawTool_ keys finds why they say DrawTool.

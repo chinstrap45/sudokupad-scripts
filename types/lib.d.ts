@@ -1,4 +1,4 @@
-// The types lib/'s JSDoc shares. A lib module is a global script, so these are global too.
+// The types lib/'s JSDoc shares. This file has no import or export, so they are global, and every lib module sees them.
 
 type Rgb = number[]
 

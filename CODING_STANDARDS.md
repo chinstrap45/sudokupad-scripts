@@ -54,7 +54,7 @@ every one.
 ## Style
 
 9. **Reuse the existing helper; never write a second copy.** Two copies drift when
-   a fix lands in one. This holds across scripts too: a helper two scripts need goes in `lib/` and `node sync-lib.js` copies it in. The Shared code bullet in `AGENTS.md` has the rule for the marked blocks.
+   a fix lands in one. This holds across scripts too: a helper two scripts need goes in `lib/` and each script imports it. The Shared code bullet in `AGENTS.md` has the rule for the built copies.
 10. **Name a magic number or key once.** A bare value copied to a second place
     diverges when the first changes.
 11. **No parameter, flag or function that nothing calls.** An unused option is a
@@ -76,3 +76,18 @@ every one.
     right-click erase, an edit mode and a settings dialog. Each was built from its
     own ticket, so 12 mismatches shipped that every test passed (#754–#763). A
     reviewer names the twin and checks the diff against it.
+
+## Structure
+
+15. **A script written as modules in `src/<script name>/` splits by four rules** (ADR 0013), in the vocabulary of the `codebase-design`
+    skill: a module is one file and its interface is what it exports.
+    1. Pure functions sit apart from the code that touches SudokuPad or the DOM, so a test calls them with no page.
+    2. Each module hides one decision likely to change (Dark Page's `page-css.js` is what a dark page looks like, `page-color.js` is how
+       the page color is saved) behind a small interface: the names it exports, which another module reads and never reaches past. A line
+       goes where it keeps that decision in one place.
+    3. A few deep modules beat many shallow ones: when a module's interface is as large as its body, merge it back into the module that
+       calls it.
+    4. The entry file declares `FEATURES` and starts the script through the SudokuPad guard (`createGuard`), and holds little else.
+
+    A file over 1,000 lines is a prompt to look at these rules again, not a rule of its own. Shared code stays in `lib/`, imported by
+    a relative path ending in `.js`; `npm run build` joins the modules into the root `*.user.js`.

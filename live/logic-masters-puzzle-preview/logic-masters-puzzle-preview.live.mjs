@@ -34,10 +34,11 @@ const PUZZLE_LINKS = 'a[href*="Raetsel/zeigen.php?id="]'
 // A 1x1 PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
-const PAUSE_LINE = 'const BUSY_PAUSE_MS = 30 * 1000'
-const TIMEOUT_LINE = 'const REQUEST_TIMEOUT_MS = 20 * 1000'
-const BOX_LINE = `const PREVIEW_PX = ${BOX_PX} `
-const scriptWithPause = (pause) => SOURCE.replace(PAUSE_LINE, `const BUSY_PAUSE_MS = ${pause}`).replace(TIMEOUT_LINE, `const REQUEST_TIMEOUT_MS = ${TIMEOUT_MS}`)
+// The lines as the build writes them (`npm run build`: esbuild spells const as var and 1000 as 1e3).
+const PAUSE_LINE = 'var BUSY_PAUSE_MS = 30 * 1e3'
+const TIMEOUT_LINE = 'var REQUEST_TIMEOUT_MS = 20 * 1e3'
+const BOX_LINE = `var PREVIEW_PX = ${BOX_PX};`
+const scriptWithPause = (pause) => SOURCE.replace(PAUSE_LINE, `var BUSY_PAUSE_MS = ${pause}`).replace(TIMEOUT_LINE, `var REQUEST_TIMEOUT_MS = ${TIMEOUT_MS}`)
 assert.ok(SOURCE.includes(PAUSE_LINE) && SOURCE.includes(TIMEOUT_LINE), `${PAUSE_LINE} or ${TIMEOUT_LINE} is not in the script, so it is not shortened`)
 assert.ok(SOURCE.includes(BOX_LINE), `${BOX_LINE} is not in the script, so BOX_PX is not its box`)
 

@@ -14,6 +14,7 @@
     "look": "node live/look.mjs",
     "watch:live": "node live/watch.mjs",
     "test:tampermonkey": "node --test --test-timeout=1200000 --test-concurrency=1 \"live/**/*.tampermonkey.mjs\"",
+    "build": "node build.js",
     "lint": "standard && npm run typecheck",
     "typecheck": "node typecheck.js"
   },
@@ -23,19 +24,29 @@
   "devDependencies": {
     "@types/node": "24.19.4",
     "acorn": "^8.19.0",
+    "esbuild": "0.28.2",
     "fast-check": "^4.10.2",
     "playwright": "^1.64.1",
     "standard": "^17.1.2",
     "typescript": "7.0.2"
   },
   "standard": {
-    "//": "Framework is the global SudokuPad gives a userscript, and ToolLetter the one its letter tool declares. docs/research/ holds frozen scratch scripts from closed investigations; the gate never reads them.",
+    "//": "Framework is the global SudokuPad gives a userscript, and ToolLetter the one its letter tool declares. docs/research/ holds frozen scratch scripts from closed investigations; the gate never reads them. A script built from src/ (SOURCE_FOLDERS in script-registry.js) is linted there, and its root file is the build's output.",
     "globals": [
       "Framework",
       "ToolLetter"
     ],
     "ignore": [
-      "docs/research/**"
+      "docs/research/**",
+      "adjustable-grid-labels.user.js",
+      "auto-color-cells.user.js",
+      "dark-page.user.js",
+      "auto-rules-resizer.user.js",
+      "logic-masters-list-tools.user.js",
+      "logic-masters-puzzle-preview.user.js",
+      "pen-tool-extras.user.js",
+      "text-anywhere.user.js",
+      "ui-tweaks.user.js"
     ]
   }
 }

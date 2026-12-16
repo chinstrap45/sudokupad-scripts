@@ -8,15 +8,14 @@ const { spawnSync, execFileSync } = require('node:child_process')
 
 // Blind to real SudokuPad: most members of its globals are `any` in types/sudokupad.d.ts, so a wrong argument to one passes here, and only the live tests run them.
 const ROOT = path.join(__dirname, '..')
-const SCRIPT = 'pen-tool-extras.user.js'
-// Inside the script's own function, where the linter knows the lib names.
-const EXPORTS_GUARD = "  if (typeof module !== 'undefined' && module.exports) {"
+// A source module of a built script: the plant goes at its end (a script built from src/ is checked through its sources, not its root file).
+const SOURCE = 'src/pen-tool-extras/pen-tool-extras.js'
 const WRONG_LIB_ARGUMENT = "wrapIndex('one', 1, 3)\n"
 // Wrong only where types/tools/ is not read, so only the check of lib/ and the scripts sees it.
 const WRONG_DOM_ARGUMENT = "document.body.setAttribute('data-planted', 1)\n"
 
-// `npm run lint` over a copy of the working tree, each file in `plants` passed through its edit, so the live tree is never edited.
-function lintCopy (plants) {
+// `npm run lint` (or `script`) over a copy of the working tree, each file in `plants` passed through its edit, so the live tree is never edited.
+function lintCopy (plants, script = 'lint') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'typecheck-'))
   try {
     const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' })
@@ -30,7 +29,7 @@ function lintCopy (plants) {
       assert.notEqual(planted, text, `nothing was planted in ${file}`)
       fs.writeFileSync(path.join(dir, file), planted)
     }
-    const { status, stdout, stderr } = spawnSync('npm', ['run', 'lint'], { cwd: dir, encoding: 'utf8' })
+    const { status, stdout, stderr } = spawnSync('npm', ['run', script], { cwd: dir, encoding: 'utf8' })
     return { status, output: stdout + stderr }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
@@ -45,9 +44,8 @@ function assertWrongArgument ({ status, output }, file, line = '\\d+') {
 }
 
 describe('the type check in npm run lint (#1368)', () => {
-  it('passes over the tree, reading neither a copied lib block nor the frozen color-by-digit.user.js', () => {
+  it('passes over the tree, reading not the frozen color-by-digit.user.js', () => {
     const { status, output } = lintCopy({
-      [SCRIPT]: (text) => text.replace(/^ *\/\/ <\/lib:wrap-index>$/m, (close) => `  ${WRONG_LIB_ARGUMENT}${close}`),
       'color-by-digit.user.js': append("Math.abs('one')\n")
     })
     assert.equal(status, 0, output)
@@ -61,14 +59,21 @@ describe('the type check in npm run lint (#1368)', () => {
     let line
     const result = lintCopy({
       'lib/wrap-index.js': append(WRONG_DOM_ARGUMENT),
-      [SCRIPT]: (text) => {
-        const [before, after] = text.split(EXPORTS_GUARD)
-        line = before.split('\n').length
-        return `${before}  ${WRONG_DOM_ARGUMENT}${EXPORTS_GUARD}${after}`
+      [SOURCE]: (text) => {
+        line = text.split('\n').length
+        return text + WRONG_DOM_ARGUMENT
       }
     })
     assertWrongArgument(result, 'lib/wrap-index.js')
-    assertWrongArgument(result, SCRIPT, line)
+    assertWrongArgument(result, SOURCE, line)
+  })
+
+  it('fails on a lib name a src/ module uses without importing it', () => {
+    let line
+    // The type check alone: StandardJS's no-undef would refuse this first in `npm run lint`.
+    const { status, output } = lintCopy({ [SOURCE]: (text) => { line = text.split('\n').length; return text + 'wrapIndex(1, 1, 3)\n' } }, 'typecheck')
+    assert.notEqual(status, 0, output)
+    assert.match(output, new RegExp(`^${SOURCE.replaceAll('.', '\\.')}\\(${line},\\d+\\): error TS2304`, 'm'))
   })
 
   it('fails on a wrong argument to a Node call in live/ and in test/', () => {

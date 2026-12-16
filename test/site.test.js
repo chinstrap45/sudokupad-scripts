@@ -682,7 +682,7 @@ const assertDeclaredAtFileShape = (img, file, what) => {
 const colorValues = (text) => [...text.matchAll(/#[0-9a-f]{6}/gi)].map(m => m[0])
 const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 test("the slides' five pen colors are far from SudokuPad's nine", () => {
-  const sudokupad = fs.readFileSync(path.join(ROOT, 'pen-tool-extras.user.js'), 'utf8').match(/const SUDOKUPAD_PEN_COLORS = Object\.freeze\(\{([^}]*)\}\)/)
+  const sudokupad = fs.readFileSync(path.join(ROOT, 'pen-tool-extras.user.js'), 'utf8').match(/(?:const|var) SUDOKUPAD_PEN_COLORS = Object\.freeze\(\{([^}]*)\}\)/)
   assert.ok(sudokupad, 'pen-tool-extras.user.js has no SUDOKUPAD_PEN_COLORS')
   const script = fs.readFileSync(path.join(ROOT, 'docs', 'research', 'pen-tool-extras', 'pen-tool-extras-recolor.mjs'), 'utf8').match(/export const PICTURE_PEN_COLORS = \[([^\]]*)\]/)
   assert.ok(script, 'pen-tool-extras-recolor.mjs has no PICTURE_PEN_COLORS')

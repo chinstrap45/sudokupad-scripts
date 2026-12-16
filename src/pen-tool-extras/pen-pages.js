@@ -1,0 +1,144 @@
+/* global ToolPen */
+import { nameToolButton } from '../../lib/off-button.js'
+import { endPenEditMode } from './colors.js'
+import { PAGE_ATTRIBUTE, PAGE_BUTTON, renderPageIcon } from './page-look.js'
+import { PEN_COLOR_KEYS, PEN_KEY, PEN_PAGES, digitKeyPen, enabledPages, hasModifier, normalizePen, pageAfterSave, penCharOn, penNumber, penPageOf, stepEnabledPage } from './pen-values.js'
+import { guard, savedData, steps, syncPanel } from './runtime.js'
+import { inForce } from './settings.js'
+
+// Lines already drawn in a page that is not enabled still draw: its rules stay in the style.
+export function adoptLineStyles () {
+  steps.pages.run(() => {
+    const pen = pageAfterSave(selectedPen(), inForce.lineStyles)
+    if (pen === selectedPen()) return
+    if (ToolPen.tool.active) ToolPen.tool.setSelectedColor(pen)
+    else savedData.setData(PEN_KEY, pen)
+  })
+  syncPanel()
+}
+
+const PAGE_BUTTON_LABEL = 'Next pen page'
+
+export function removePageButtons () {
+  document.querySelectorAll(`.${PAGE_BUTTON}`).forEach((el) => el.remove())
+}
+
+export function putStockPenBack () {
+  const pen = selectedPen()
+  if (penPageOf(pen) >= 1) ToolPen.tool.setSelectedColor(penNumber(pen))
+}
+
+// SudokuPad's own selection reads `ToolPen_color` with `getData`, which parses a saved '3' into the number 3, so the selection can be a number.
+export const selectedPen = () => String(ToolPen.tool.selectedColor)
+
+function currentPage () {
+  return Math.max(0, penPageOf(selectedPen()))
+}
+
+// As SudokuPad's color tool does for its pages, each button keeps its `data-key` and takes the pen's character as its `data-value` (and title), since the button press and the
+// selection both read `data-value`. Button 0 is not a pen.
+export function setPadPage (page) {
+  document.querySelectorAll('.controls-input button[data-key]').forEach((/** @type {HTMLElement} */ button) => {
+    const index = PEN_COLOR_KEYS.indexOf(button.dataset.key)
+    if (index === -1) return
+    const pen = PEN_PAGES[page].chars[index]
+    button.dataset.value = pen
+    button.setAttribute('title', pen)
+    button.setAttribute(PAGE_ATTRIBUTE, String(page + 1))
+  })
+}
+
+// The picture is only rewritten when what it shows changed, so the page's mutation watcher does not loop on it.
+// With pen pages off the button stays, grayed, and says why: its press and the wheel over it already do nothing then.
+export function syncPageButton (pulldown) {
+  const show = () => {
+    if (!hasPageToTurnTo()) return removePageButtons()
+    let button = /** @type {HTMLElement | null} */ (document.querySelector(`.${PAGE_BUTTON}`))
+    if (!button) {
+      pulldown.insertAdjacentHTML('afterend', `<button class="${PAGE_BUTTON}" data-control="penpage"></button>`)
+      button = /** @type {HTMLElement} */ (document.querySelector(`.${PAGE_BUTTON}`))
+    }
+    nameToolButton(button, PAGE_BUTTON_LABEL, guard.offNote([steps.pages]))
+    // With the step off the pen is not read, so this stays safe as the step's own fallback: a throw there would leave the guard and turn the pen panel off.
+    const page = steps.pages.off ? 0 : currentPage()
+    const shown = `${page}:${inForce.dash}:${enabledPages(inForce.lineStyles)}`
+    if (button.dataset.shown === shown) return
+    button.innerHTML = renderPageIcon(page, inForce.dash, inForce.lineStyles)
+    button.dataset.shown = shown
+  }
+  steps.pages.run(show, show)
+}
+
+const hasPageToTurnTo = () => enabledPages(inForce.lineStyles).length > 1
+
+function turnPage (delta) {
+  const number = penNumber(selectedPen()) || PEN_COLOR_KEYS[0]
+  ToolPen.tool.setSelectedColor(penCharOn(stepEnabledPage(currentPage(), delta, inForce.lineStyles), number))
+}
+
+// The selected pen is saved under PEN_KEY, and `ToolPen_color` keeps only its color number. After a
+// reload SudokuPad has selected that number on the first page; the saved pen replaces it when its color
+// number is that one, so a number changed by stock SudokuPad (the script removed for a while) wins.
+function restoreSelectedPen (saved) {
+  if (saved && saved !== selectedPen() && penNumber(saved) === selectedPen()) ToolPen.tool.setSelectedColor(saved)
+}
+
+const pageAfterSavedPen = (pen) => pen && pageAfterSave(pen, inForce.lineStyles)
+
+export function installPenPages (tool) {
+  // SudokuPad's own looks for the button holding the color, so the pad shows the pen's page first, and it
+  // saves the pen to `ToolPen_color`, which is put back to the color number the moment it returns.
+  // Its own read of `ToolPen_color` gives a number for a digit (`getData` parses), so the color is a string here.
+  steps.pages.wrap(tool, 'setSelectedColor', function (stock, color) {
+    const pen = String(color)
+    const page = penPageOf(pen)
+    if (page === -1) return stock(color)
+    if (page !== currentPage()) endPenEditMode()
+    setPadPage(page)
+    stock(pen)
+    savedData.setData('ToolPen_color', penNumber(pen))
+    savedData.setData(PEN_KEY, pen)
+    syncPanel()
+  })
+  // SudokuPad's own enter selects the saved color number through the wrapper above, which saves it as the
+  // pen, so the saved pen is read first.
+  steps.pages.wrap(tool, 'handleToolEnter', function (stock) {
+    const saved = pageAfterSavedPen(normalizePen(savedData.getData(PEN_KEY)))
+    stock()
+    restoreSelectedPen(saved)
+  })
+  // The panel's buttons are shared with the other tools, which read their `data-value`.
+  steps.pages.wrap(tool, 'handleToolExit', function (stock) {
+    stock()
+    setPadPage(0)
+  })
+  // SudokuPad asks every tool's `handleKeydown` before its key handlers, and stops at the first that answers, so
+  // answering a digit here keeps it from the tool's own digit handler, which never selects a pen, and
+  // answering Tab here also keeps it from the letter tool's Tab binding (which does nothing in the pen tool in
+  // SudokuPad now, with UI Tweaks' Tab option on or not), and the key's default of moving the focus is stopped.
+  // Shift+Tab is left alone: a held Shift is the letter tool's own temporary switch.
+  if (typeof tool.handleKeydown !== 'function') tool.handleKeydown = () => false
+  steps.pages.wrap(tool, 'handleKeydown', function (stock, event) {
+    const penToolOn = Framework.app.tool === this.name
+    const digitPen = penToolOn && digitKeyPen(event, currentPage())
+    if (digitPen) {
+      event.preventDefault()
+      tool.setSelectedColor(digitPen)
+      return true
+    }
+    if (!hasPageToTurnTo() || !penToolOn || event.code !== 'Tab' || hasModifier(event)) return stock(event)
+    event.preventDefault()
+    turnPage(1)
+    return true
+  })
+  document.addEventListener('click', (event) => steps.pages.run(() => {
+    if (/** @type {Element} */ (event.target).closest(`.${PAGE_BUTTON}`)) turnPage(1)
+  }))
+  // The wheel turns the page only over the page button, as SudokuPad's color tool does over its own, and like that one it does not cancel the wheel.
+  document.addEventListener('wheel', (event) => steps.pages.run(() => {
+    const target = /** @type {Element} */ (event.target)
+    if (event.deltaY === 0 || !hasPageToTurnTo() || !target.closest(`.${PAGE_BUTTON}`)) return
+    turnPage(event.deltaY < 0 ? -1 : 1)
+  }))
+  if (tool.active) restoreSelectedPen(pageAfterSavedPen(normalizePen(savedData.getData(PEN_KEY))))
+}

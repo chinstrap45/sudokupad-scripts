@@ -11,8 +11,7 @@ import { filesUnder, read, ROOT } from './repo-files.mjs'
 // tree as text. Blind to real SudokuPad: that the suites and scripts still work there is `npm run test:live`'s to show.
 const require = createRequire(import.meta.url)
 const { fakeStore } = require('./fake-store.js')
-const { scriptFiles } = require('../script-registry.js')
-const { withoutLibBlocks } = require('../sync-lib.js')
+const { scriptFiles, withoutLibBlocks } = require('../script-registry.js')
 const hits = (files, pattern) => files.flatMap((file) => read(file).split('\n').flatMap((text, index) => (pattern.test(text) ? [`${file}:${index + 1}`] : [])))
 const liveFiles = filesUnder('live', /\.m?js$/)
 const liveSuites = liveFiles.filter((file) => file.endsWith('.live.mjs'))
@@ -37,13 +36,13 @@ test('no unit test builds a store that reads undefined for a missing key, and th
   assert.equal(fakeStore({ kept: 0 }).getData('kept'), 0)
 })
 
-test('every shared module has a test, and it loads the module through the one loader', () => {
+test('every shared module has a test, and it imports the module', () => {
   const modules = readdirSync(new URL('lib/', ROOT)).filter((file) => file.endsWith('.js') && !file.endsWith('.test.js'))
   assert.ok(modules.length > 10, `${modules.length} shared modules are read`)
   for (const file of modules) {
     const testFile = `lib/${file.replace(/\.js$/, '.test.js')}`
     assert.ok(existsSync(new URL(testFile, ROOT)), `${testFile} is missing`)
-    assert.match(read(testFile), /require\('\.\.\/test\/load-lib\.js'\)/, `${testFile} loads through test/load-lib.js`)
+    assert.match(read(testFile), new RegExp(`\\bfrom '\\./${file.replace(/\.js$/, '').replaceAll('.', '\\.')}\\.js'`), `${testFile} imports the module`)
     assert.doesNotMatch(read(testFile), /new Function/, testFile)
   }
 })
@@ -77,7 +76,7 @@ test('every script declares its features through the shared guard', () => {
 })
 
 test('the tests read the script list from the registry, and the contract test loops over it', () => {
-  const tests = filesUnder('test', /\.test\.m?js$/).filter((file) => !['test/sync-lib.test.js', 'test/script-registry.test.js', 'test/repo-conventions.test.mjs'].includes(file))
+  const tests = filesUnder('test', /\.test\.m?js$/).filter((file) => !['test/script-registry.test.js', 'test/repo-conventions.test.mjs'].includes(file))
   assert.ok(tests.length > 30, `${tests.length} test files are read`)
   // A listing of the root by extension, or a regex over the lib block markers, is the registry's or the sync tool's grammar written again. A pattern for `@version` is
   // test/userscript-header.test.js's to catch.

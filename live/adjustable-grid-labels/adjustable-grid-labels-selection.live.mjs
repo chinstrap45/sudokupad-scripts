@@ -370,7 +370,7 @@ describe('Adjustable Grid Labels\' selection highlight', { concurrency: false },
   describe('under the guard', () => {
     it('a throw in the highlight turns only it off with a skip line: the labels stay and a selection still works', async () => {
       const skip = /^adjustable-grid-labels: selection highlight skipped because SudokuPad changed:/
-      const code = scriptSource(FILE).replace('function selectionBands (cells, cellSize, bands, labels) {', 'function selectionBands (cells, cellSize, bands, labels) {\n    throw new Error(\'planted\')')
+      const code = scriptSource(FILE).replace('function selectionBands(cells, cellSize, bands, labels) {', 'function selectionBands(cells, cellSize, bands, labels) {\n    throw new Error(\'planted\')')
       let oneSkip
       ;({ context, p, errors, oneSkip } = await withPlant(browser(), code, skip, { seed: plantEarlierInstall }))
       await p.locator(LABELS).first().waitFor({ state: 'attached' })

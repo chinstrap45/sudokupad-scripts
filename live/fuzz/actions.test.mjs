@@ -8,8 +8,7 @@ import { makeProfileEdits, PROFILE_EDITS } from './fuzz.mjs'
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 import { FUZZ_PUZZLES, puzzleByName } from './puzzle-set.mjs'
-import { scriptFiles } from '../../script-registry.js'
-import { libBlockNames } from '../../sync-lib.js'
+import { scriptFiles, libBlockNames } from '../../script-registry.js'
 import { readFileSync } from 'node:fs'
 
 const KIND_SCRIPTS = Object.fromEntries(KINDS.map((k) => [k.kind, k.scripts]))

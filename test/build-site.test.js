@@ -201,7 +201,7 @@ test('an output folder that already holds files is refused and left as it was', 
 
 test("the repo's own tree, as both checkouts, builds a dev copy of every published script", (t) => {
   const read = build(t, ROOT, ROOT)
-  const kept = (source) => source.split('\n').filter((line) => /^\/\/ @(namespace|version) |^ *const SCRIPT_ID = /.test(line))
+  const kept = (source) => source.split('\n').filter((line) => /^\/\/ @(namespace|version) |^ *(?:const|var) SCRIPT_ID = /.test(line))
   assert.ok(read('dev/index.html').includes(DEV_NOTE), 'the dev homepage has no dev sentence')
   for (const page of ['index.html', 'troubleshooting.html']) assert.ok(read(`dev/${page}`).includes('<meta name="robots" content="noindex">'), `dev/${page} is not noindex`)
   for (const file of publishedScriptFiles()) {
@@ -209,7 +209,7 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
     const copy = read(`dev/${file}`)
     assert.match(copy, /^\/\/ @name .* \(dev\)$/m, file)
     for (const field of ['updateURL', 'downloadURL']) assert.match(copy, new RegExp(`^// @${field} +${DEV_PAGES}${file}$`, 'm'), file)
-    if (scriptFiles().includes(file)) assert.match(copy, /^ *const SCRIPT_NAME = '.* \(dev\)'$/m, file)
+    if (scriptFiles().includes(file)) assert.match(copy, /^ *(?:const|var) SCRIPT_NAME = ['"].* \(dev\)['"];?$/m, file)
     assert.deepEqual(kept(copy), kept(source), file)
     assert.ok(read('dev/index.html').includes(`class="install" href="${file}"`), `the dev homepage has no install link for ${file}`)
     assert.equal(read('index.html').includes(`${MAIN}${file}"`), !DEV_SCRIPTS.includes(file), `the prod homepage and ${file}`)

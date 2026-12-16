@@ -21,11 +21,8 @@
 //   noteColors    the nine note colors, `--text-anywhere-color-N` as computed
 //   uiTweaksOffNote  the text of the off-note in the UI Tweaks dialog the last 'ui tweaks dialog' action opened, read as it opened; null before any (the dialog is closed by the time a snapshot is read)
 //   noteBoxes     one { text, fill, expected } per finished note with a box: its computed fill, and the fill of the box color Text Anywhere has saved (`boxFill` of the stored value and the note's color), both as computed rgb text
-import { createRequire } from 'node:module'
 
-// The shared color module is pasted text for the scripts, not a module, so it is evaluated here by the lib tests' loader.
-const { loadLib } = createRequire(import.meta.url)('../../test/load-lib.js')
-const { parseColor, wcagLuminance } = loadLib(['color-math'], ['parseColor', 'wcagLuminance'])
+import { parseColor, wcagLuminance } from '../../lib/color-math.js'
 
 // The Dark Page rule: a page color this light or lighter is not dark. WCAG relative luminance, 0 black to 1 white; the fuzz's dark colors are under 0.02.
 const DARK_PAGE_MAX_LUMINANCE = 0.2

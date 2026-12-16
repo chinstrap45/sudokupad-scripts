@@ -1,0 +1,11 @@
+# Paths a code review leaves out of its diff: build output that test/build.test.js pins to its src/ folder (spec #1681).
+# One git pathspec per line; keep in step with SOURCE_FOLDERS in script-registry.js.
+adjustable-grid-labels.user.js
+auto-color-cells.user.js
+auto-rules-resizer.user.js
+dark-page.user.js
+logic-masters-list-tools.user.js
+logic-masters-puzzle-preview.user.js
+pen-tool-extras.user.js
+text-anywhere.user.js
+ui-tweaks.user.js

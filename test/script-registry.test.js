@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { scriptFiles, publishedScriptFiles, scriptSource, guardId, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, scriptSource, guardId, libBlockNames, withoutLibBlocks, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
 
 test('scriptFiles lists every *.user.js at the root but a handover and a script of another site, and each handover names a script', () => {
   const root = fs.readdirSync(path.join(__dirname, '..')).filter((f) => f.endsWith('.user.js')).sort()
@@ -15,9 +15,9 @@ test('scriptFiles lists every *.user.js at the root but a handover and a script 
   assert.ok(Object.values(HANDOVERS).every((file) => scriptFiles().includes(file)), 'every handover names a script')
 })
 
-test('guardId reads the id a script hands its guard, and says so when a script has no such call', () => {
-  assert.equal(guardId("const guard = createGuard({ script: 'dark-page', features: FEATURES })"), 'dark-page')
-  assert.throws(() => guardId('const guard = createGuard(FEATURES)'), /no createGuard/)
+test('guardId reads the id a script hands its guard, and says so when a script has no such line', () => {
+  assert.throws(() => guardId('const guard = createGuard(FEATURES)'), /no SCRIPT_ID/)
+  assert.equal(guardId('var SCRIPT_ID = "dark-page";'), 'dark-page')
   assert.equal(guardId("  const SCRIPT_ID = 'ui-tweaks'\n  const guard = createGuard({ script: SCRIPT_ID, features: FEATURES })"), 'ui-tweaks')
 })
 
@@ -25,4 +25,10 @@ test('scriptSource gives a root script as it is on disk, and refuses any other f
   const [file] = scriptFiles()
   assert.equal(scriptSource(file), fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))
   for (const other of ['package.json', 'color-by-digit.user.js', OTHER_SITE_SCRIPTS[0]]) assert.throws(() => scriptSource(other), { message: `no script ${other}` })
+})
+
+test('libBlockNames and withoutLibBlocks read a block whose name has a digit', () => {
+  const source = '// own\n  // <lib:color-2>\n  body\n  // </lib:color-2>\n// <lib:plain>\nx\n// </lib:plain>\n// tail\n'
+  assert.deepEqual(libBlockNames(source), ['color-2', 'plain'])
+  assert.equal(withoutLibBlocks(source), '// own\n  \n\n// tail\n')
 })

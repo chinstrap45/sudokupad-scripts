@@ -1,0 +1,23 @@
+// ==UserScript==
+// @name         SudokuPad Auto Rules Resizer
+// @namespace    https://github.com/caneff/sudokupad-scripts
+// @version      0.7.104
+// @author       ChinStrap
+// @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
+// @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
+// @supportURL   https://github.com/chinstrap45/sudokupad-scripts/issues
+// @license      MIT
+// @match        https://sudokupad.app/*
+// @match        https://*.sudokupad.app/*
+// @match        https://crackingthecryptic.com/*
+// @match        https://*.crackingthecryptic.com/*
+// @grant        none
+// @run-at       document-idle
+// @updateURL    https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-rules-resizer.user.js
+// @downloadURL  https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/auto-rules-resizer.user.js
+// ==/UserScript==
+
+// Credit: Auto Rules Resizer grew from Nell Gwyn's SudokuPad-ResizeRules 0.1.5. It takes from that script:
+//   - the two drag corners and the way each grows the pane (top-right grows it right and up, bottom-left left and down);
+//   - the cyan corner;
+//   - the font + and - buttons;

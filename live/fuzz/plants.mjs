@@ -22,8 +22,8 @@ export const PLANTS = [
     file: 'ui-tweaks.user.js',
     kind: 'crash',
     bug: 'UI Tweaks\' Tab handler calls a misspelled method, a page error on every Tab',
-    find: 'function ignoreKey (event) {\n    event.preventDefault()',
-    replace: 'function ignoreKey (event) {\n    event.preventDefalt()',
+    find: 'function ignoreKey(event) {\n    event.preventDefault()',
+    replace: 'function ignoreKey(event) {\n    event.preventDefalt()',
     expect: /preventDefalt/
   },
   {
@@ -31,8 +31,8 @@ export const PLANTS = [
     file: 'auto-color-cells.user.js',
     kind: 'rule',
     bug: 'Auto Color Cells gives a 5 the color of a 4',
-    find: ': keyOfDigit[placed]\n',
-    replace: ': keyOfDigit[placed === \'5\' ? \'4\' : placed]\n',
+    find: ': keyOfDigit[placed];\n',
+    replace: ': keyOfDigit[placed === "5" ? "4" : placed];\n',
     expect: /digit-cells-colored/
   },
   {
@@ -58,8 +58,8 @@ export const PLANTS = [
     file: 'text-anywhere.user.js',
     kind: 'crash',
     bug: 'Text Anywhere logs a console.error every time it loads the saved notes',
-    find: '    setNotesHidden(false)\n    puzzleNotes = savedNotes.load(',
-    replace: '    setNotesHidden(false)\n    console.error(\'text-anywhere: restart cache not cleared\')\n    puzzleNotes = savedNotes.load(',
+    find: '      setNotesHidden(false);\n      puzzleNotes = savedNotes.load(',
+    replace: '      setNotesHidden(false);\n      console.error("text-anywhere: restart cache not cleared");\n      puzzleNotes = savedNotes.load(',
     expect: /restart cache not cleared/
   },
   {
@@ -67,8 +67,8 @@ export const PLANTS = [
     file: 'text-anywhere.user.js',
     kind: 'rule',
     bug: 'Text Anywhere saves a changed box color but keeps drawing boxes in the old one',
-    find: '    look[name] = value\n    saveLook(savedData, row, value)',
-    replace: '    look[name] = name === \'boxColor\' ? look[name] : value\n    saveLook(savedData, row, value)',
+    find: '      look[name] = value;\n      saveLook(savedData, row, value);',
+    replace: '      look[name] = name === "boxColor" ? look[name] : value;\n      saveLook(savedData, row, value);',
     expect: /note-box-color/
   },
   {
@@ -76,8 +76,8 @@ export const PLANTS = [
     file: 'dark-page.user.js',
     kind: 'rule',
     bug: 'Dark Page paints a saved color as a light gray',
-    find: '    pageColor = color\n    style.textContent = buildCss(pageColor)\n  }\n\n  const DIALOG_ID',
-    replace: '    pageColor = color === DEFAULT_COLOR ? color : \'#f4f4f4\'\n    style.textContent = buildCss(pageColor)\n  }\n\n  const DIALOG_ID',
+    find: '      pageColor = color;\n      style.textContent = buildCss(pageColor);\n    }\n    const dialogs',
+    replace: '      pageColor = color === DEFAULT_COLOR ? color : "#f4f4f4";\n      style.textContent = buildCss(pageColor);\n    }\n    const dialogs',
     expect: /page-stays-dark/
   },
   {
@@ -103,8 +103,8 @@ export const PLANTS = [
     file: 'auto-color-cells.user.js',
     kind: 'rule',
     bug: 'Auto Color Cells takes a digit entered within 30 ms of the last one for a key repeat and leaves its cell uncolored, a guard against a double fire that fires on a fast second entry',
-    find: 'const touched = [...app.puzzle.selectedCells]\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action)',
-    replace: 'const touched = [...app.puzzle.selectedCells]\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action)\n        const sinceLast = Date.now() - (window.lastEntryAt ?? -Infinity)\n        window.lastEntryAt = Date.now()\n        if (sinceLast < 30) return stock(action)',
+    find: 'const touched = [...app.puzzle.selectedCells];\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action);',
+    replace: 'const touched = [...app.puzzle.selectedCells];\n        if (!touched.some((cell) => mayChange(action, cell))) return stock(action);\n        const sinceLast = Date.now() - (window.lastEntryAt ?? -Infinity);\n        window.lastEntryAt = Date.now();\n        if (sinceLast < 30) return stock(action);',
     expect: /digit-cells-colored/
   },
   {
