@@ -13,11 +13,11 @@ const { headerVersion, headerField } = require('../userscript-header.js')
 // which internal holds back which feature; this file holds what is the same for all of them.
 const startOnPage = (file, framework) => startScript(path.join(__dirname, '..', file), { ...pageStandIn(), Framework: framework }).warnings
 
-// A literal, not tag-pictures.js's RAW, so the headers and RAW are each checked against it rather than against each other.
+// A literal, not site-pages.js's RAW, so the headers and RAW are each checked against it rather than against each other.
 const LIVE_RAW = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/'
 
 test('RAW, the address the site and tests build on, is the chinstrap45 repo\'s', () => {
-  assert.equal(require('../tag-pictures.js').RAW, LIVE_RAW)
+  assert.equal(require('../site-pages.js').RAW, LIVE_RAW)
 })
 
 for (const file of publishedScriptFiles()) {

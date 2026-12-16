@@ -2,17 +2,18 @@
 // The site builder (build-site.js), driven from outside: a prod and a dev checkout in, the folder Pages deploys out.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { spawnSync } = require('node:child_process')
+const { execFileSync, spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
 const { publishedScriptFiles, scriptFiles, DEV_SCRIPTS } = require('../script-registry.js')
+const { TAG_LENGTH } = require('../site-pages.js')
 
 const ROOT = path.join(__dirname, '..')
 const BUILDER = path.join(ROOT, 'build-site.js')
 const MAIN = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/'
-const DEV_RAW = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/dev/'
+const PROD_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/'
 const DEV_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/dev/'
 const NOINDEX = '<meta name="robots" content="noindex">'
 
@@ -46,7 +47,7 @@ const script = (file, name, { constant = name, version = '1.0.0' } = {}) => [
 
 const row = (file, name) => [
   '  <section class="row">',
-  `    <img src="${MAIN}pictures/abc1234/docs/${file}.png">`,
+  `    <img src="../docs/${file}.png">`,
   `    <h2>${name}</h2>`,
   `    <a class="install" href="${MAIN}${file}">Install</a>`,
   '  </section>',
@@ -58,7 +59,7 @@ const page = (title, body) => `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>${title}</title>
-<meta property="og:image" content="${MAIN}pictures/abc1234/docs/card.png">
+<meta property="og:image" content="../docs/card.png">
 </head>
 <body>
 ${body}</body>
@@ -76,6 +77,14 @@ module.exports = {
 const DEV_NOTE = '<p class="lede dev-note">Not on the homepage yet: these can change or break without notice.</p>'
 const BANNER = '  <header class="banner">\n    <h1>Scripts</h1>\n  </header>\n'
 
+// The pictures a checkout's pages name, each holding its own bytes, so a built name says which checkout it came from.
+const PICTURES = ['card', 'one.user.js', 'new.user.js', 'last.user.js']
+const picturesOf = (label) => Object.fromEntries(PICTURES.map((name) => [`docs/${name}.png`, `${label} ${name}`]))
+// The name the builder gives a picture: git's own blob hash, which the builder does not ask git for.
+const builtName = (bytes, name) => `img/${execFileSync('git', ['hash-object', '--stdin'], { input: bytes, encoding: 'utf8' }).slice(0, TAG_LENGTH)}-${name}.png`
+const builtPage = (label, title, body) => page(title, body)
+  .replace('../docs/card.png', PROD_PAGES + (label === 'dev' ? 'dev/' : '') + builtName(`${label} card`, 'card'))
+
 // One checkout: a SudokuPad script, a script still in development, and the pages that list them.
 const checkout = (t, label, extra = {}) => {
   const dir = tempDir(t)
@@ -86,6 +95,7 @@ const checkout = (t, label, extra = {}) => {
     'site/index.html': page(`${label} home`, BANNER + row('one.user.js', 'One') + row('new.user.js', 'New Thing') + row('last.user.js', 'Last')),
     'site/one.html': page(`${label} one`, `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`),
     'site/style.css': `/* ${label} */\n`,
+    ...picturesOf(label),
     ...extra
   })
   return dir
@@ -93,10 +103,15 @@ const checkout = (t, label, extra = {}) => {
 
 const run = (prod, dev, out) => spawnSync(process.execPath, [BUILDER, prod, dev, out], { encoding: 'utf8' })
 
-const build = (t, prod, dev) => {
+const buildOut = (t, prod, dev) => {
   const out = path.join(tempDir(t), 'out')
   const result = run(prod, dev, out)
   assert.equal(result.status, 0, result.stderr)
+  return out
+}
+
+const build = (t, prod, dev) => {
+  const out = buildOut(t, prod, dev)
   return (name) => fs.readFileSync(path.join(out, name), 'utf8')
 }
 
@@ -110,25 +125,70 @@ test("prod's site/ is at the root and dev's under dev/, each from its own checko
   assert.equal(read('dev/style.css'), '/* dev */\n')
 })
 
-test("prod's pages keep their install links and pictures on main and carry no noindex", (t) => {
+test("prod's pages keep their install links on main and carry no noindex", (t) => {
   const read = sample(t)
-  assert.equal(read('one.html'), page('prod one', `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`))
+  assert.equal(read('one.html'), builtPage('prod', 'prod one', `  <a class="install" href="${MAIN}one.user.js">Install</a>\n`))
 })
 
-test('every dev page carries noindex, links the dev copies and loads its pictures from dev', (t) => {
+test('every dev page carries noindex and links the dev copies', (t) => {
   const read = sample(t)
   for (const name of ['dev/index.html', 'dev/one.html']) {
     assert.ok(read(name).includes(NOINDEX), `${name} has no noindex`)
     assert.ok(!read(name).includes(MAIN), `${name} still names main`)
   }
   assert.ok(read('dev/one.html').includes('href="one.user.js"'), 'the install link is not the dev copy beside the page')
-  assert.ok(read('dev/index.html').includes(`src="${DEV_RAW}pictures/abc1234/docs/one.user.js.png"`))
-  assert.ok(read('dev/index.html').includes(`<meta property="og:image" content="${DEV_RAW}pictures/abc1234/docs/card.png">`))
+})
+
+test('each site serves the pictures its own pages name, from its own checkout, under img/<blob hash>-<file name> (#1683)', (t) => {
+  const out = buildOut(t, checkout(t, 'prod'), checkout(t, 'dev'))
+  const sites = [
+    { label: 'prod', dir: '', names: ['card', 'one.user.js', 'last.user.js'] },
+    { label: 'dev', dir: 'dev/', names: PICTURES }
+  ]
+  for (const { label, dir, names } of sites) {
+    const home = fs.readFileSync(path.join(out, dir, 'index.html'), 'utf8')
+    for (const name of names.filter((n) => n !== 'card')) assert.ok(home.includes(`<img src="${builtName(`${label} ${name}`, name)}">`), `${dir}index.html does not load ${name}`)
+    assert.ok(home.includes(`<meta property="og:image" content="${PROD_PAGES}${dir}${builtName(`${label} card`, 'card')}">`), `${dir}index.html has no absolute preview picture`)
+    const held = fs.readdirSync(path.join(out, dir, 'img')).sort()
+    assert.deepEqual(held, names.map((name) => builtName(`${label} ${name}`, name).slice(4)).sort(), `${dir}img/`)
+    for (const name of names) assert.equal(fs.readFileSync(path.join(out, dir, builtName(`${label} ${name}`, name)), 'utf8'), `${label} ${name}`)
+  }
+})
+
+test('a <source> picture is renamed too, and a commented-out one is left alone, its file missing or not', (t) => {
+  const body = '  <picture><source media="x" srcset="../docs/card.png"><img class="a" src="../docs/card.png"></picture>\n  <!-- <img src="../docs/gone.png"> -->\n'
+  const read = build(t, checkout(t, 'prod', { 'site/one.html': page('one', body) }), checkout(t, 'dev'))
+  const card = builtName('prod card', 'card')
+  assert.ok(read('one.html').includes(`srcset="${card}"><img class="a" src="${card}">`), read('one.html'))
+  assert.ok(read('one.html').includes('<!-- <img src="../docs/gone.png"> -->'))
+})
+
+test('a picture address that is no repo path is left as it is: main still names raw addresses until a promotion', (t) => {
+  const body = `  <img src="${MAIN}pictures/abc1234/docs/card.png">\n`
+  const read = build(t, checkout(t, 'prod', { 'site/one.html': page('one', body) }), checkout(t, 'dev'))
+  assert.ok(read('one.html').includes(body))
+})
+
+test('changing the bytes of a picture changes its built name', (t) => {
+  const prod = checkout(t, 'prod')
+  const nameIn = () => /<img src="([^"]*)">/.exec(build(t, prod, checkout(t, 'dev'))('index.html'))[1]
+  const before = nameIn()
+  write(prod, { 'docs/one.user.js.png': 'retaken' })
+  const after = nameIn()
+  assert.notEqual(after, before)
+  assert.equal(after, builtName('retaken', 'one.user.js'))
+})
+
+test('a page that names a picture its checkout lacks stops the build, naming the page and the picture', (t) => {
+  const prod = checkout(t, 'prod', { 'site/one.html': page('one', '  <img src="../docs/gone.png">\n') })
+  const result = run(prod, checkout(t, 'dev'), path.join(tempDir(t), 'out'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /one\.html.*docs\/gone\.png/)
 })
 
 test('a DEV_SCRIPTS entry is left off the prod homepage, its neighbours kept, and is on the dev homepage', (t) => {
   const read = sample(t)
-  assert.equal(read('index.html'), page('prod home', BANNER + row('one.user.js', 'One') + row('last.user.js', 'Last')))
+  assert.equal(read('index.html').replace(new RegExp(`img/\\w{${TAG_LENGTH}}-([\\w.]+)\\.png"`, 'g'), (_, name) => `../docs/${name}.png"`).replace(PROD_PAGES, ''), page('prod home', BANNER + row('one.user.js', 'One') + row('last.user.js', 'Last')))
   assert.match(read('dev/index.html'), /<h2>New Thing<\/h2>\s*<a class="install" href="new\.user\.js">/)
 })
 
@@ -203,6 +263,11 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
   const read = build(t, ROOT, ROOT)
   const kept = (source) => source.split('\n').filter((line) => /^\/\/ @(namespace|version) |^ *(?:const|var) SCRIPT_ID = /.test(line))
   assert.ok(read('dev/index.html').includes(DEV_NOTE), 'the dev homepage has no dev sentence')
+  for (const name of ['index.html', 'dev/index.html']) {
+    const pictures = [...read(name).matchAll(/<(?:img|source)\b[^>]*?\b(?:src|srcset)="([^"]*)"/g)].map((m) => m[1])
+    assert.ok(pictures.length > 0, `${name} loads no picture`)
+    for (const picture of pictures) assert.match(picture, new RegExp(`^img/[0-9a-f]{${TAG_LENGTH}}-[\\w.-]+$`), name)
+  }
   for (const page of ['index.html', 'troubleshooting.html']) assert.ok(read(`dev/${page}`).includes('<meta name="robots" content="noindex">'), `dev/${page} is not noindex`)
   for (const file of publishedScriptFiles()) {
     const source = fs.readFileSync(path.join(ROOT, file), 'utf8')

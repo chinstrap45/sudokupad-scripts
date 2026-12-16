@@ -5,7 +5,7 @@ const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const { RAW, PICTURES, TAG_LENGTH, TAGGED_PATH, pictureTags, pictureAddress, pictureFile, tagOf } = require('../tag-pictures.js')
+const { RAW, pictureAddress, repoPicture, mapPictures, picturesOn } = require('../site-pages.js')
 const { scriptFiles, publishedScriptFiles, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
 const { headerField } = require('../userscript-header.js')
 const SCRIPT_SUFFIX = '.user.js'
@@ -40,24 +40,11 @@ const metaOf = (head, key) => (head.match(new RegExp(`<meta (?:name|property)="$
 const plain = html => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
 const targets = page => [...page.matchAll(/\b(?:href|src|srcset)="([^"]*)"/g)].map(m => m[1])
 const scriptLinks = page => targets(page).filter(t => t.endsWith(SCRIPT_SUFFIX) && t !== PENPA_REDIRECT_RAW && t !== PENPA_REDIRECT_SOURCE)
-const screenshots = page => targets(page).filter(t => t.startsWith(RAW) && !t.endsWith(SCRIPT_SUFFIX)).map(pictureFile)
+const screenshots = page => picturesOn(page).map(repoPicture).filter(file => file !== null)
 // A link into the site itself: not a URL with a scheme and not a fragment. The site is served from a
 // subpath on GitHub Pages, so these must be relative.
-const siteLinks = page => targets(page).filter(t => !/^([a-z][a-z0-9+.-]*:|#)/i.test(t))
-
-test('every picture of a repo file on every page is addressed under a tag folder matching its file, and pictures/ holds that copy', () => {
-  const wanted = new Set()
-  for (const name of PAGES) {
-    for (const { file, tag } of pictureTags(read(name))) {
-      assert.equal(tag, tagOf(file), `site/${name}: ${file} has tag ${tag}, its file hashes to ${tagOf(file)}; run: node tag-pictures.js`)
-      const copy = `${PICTURES}${tag}/${file}`
-      wanted.add(copy)
-      assert.equal(fs.existsSync(path.join(ROOT, copy)) && fs.readFileSync(path.join(ROOT, copy)).equals(fs.readFileSync(path.join(ROOT, file))), true, `site/${name}: ${copy} is missing or differs from ${file}; run: node tag-pictures.js`)
-    }
-  }
-  const held = fs.readdirSync(path.join(ROOT, PICTURES), { recursive: true }).map(f => PICTURES + f.split(path.sep).join('/')).filter(f => fs.statSync(path.join(ROOT, f)).isFile())
-  assert.deepEqual(held.filter(f => !wanted.has(f)), [], 'pictures/ holds copies no page shows; run: node tag-pictures.js')
-})
+// A picture is addressed by its repo path, outside site/, so it is no link into the site.
+const siteLinks = page => targets(mapPictures(page, () => '#')).filter(t => !/^([a-z][a-z0-9+.-]*:|#)/i.test(t))
 
 // #342: docs/research/ has one folder per script, and site/ for pictures of a whole page.
 // A script's folder is named for the script, from its @name less any SudokuPad prefix (Logic Masters Puzzle Preview has none).
@@ -106,7 +93,9 @@ for (const name of PAGES) {
     }
   })
 
-  test(`every screenshot ${name} loads from raw GitHub is tracked by git`, { skip: name === TROUBLE && 'it shows no picture' }, () => {
+  // #1683: a page names a picture by its path in the repo, and build-site.js copies it into the site it deploys.
+  test(`every picture ${name} names is a file of the repo, by its path, that git tracks`, () => {
+    for (const address of picturesOn(page)) assert.notEqual(repoPicture(address), null, `site/${name} names the picture ${address}, not by its repo path`)
     const shots = screenshots(page)
     assert.ok(shots.length > 0, `no screenshots found on ${name}`)
     const tracked = execFileSync('git', ['ls-files', '--', ...shots], { cwd: ROOT, encoding: 'utf8' }).split('\n')
@@ -143,8 +132,8 @@ test('every page has a favicon that exists, a meta description and Open Graph ti
     for (const key of ['og:title', 'og:description', 'og:image']) assert.ok(meta(key), `site/${name} has no ${key}`)
     assert.equal(meta('og:title'), head.match(/<title>([^<]*)<\/title>/)[1], `site/${name}: og:title is not its <title>`)
     assert.equal(meta('og:description'), meta('description'), `site/${name}: og:description is not its description`)
-    // A preview picture is fetched by the chat site, so its address is absolute, and it is a picture of a repo file.
-    assert.ok(meta('og:image').startsWith(RAW), `site/${name}: og:image is not a repo picture at ${RAW}`)
+    // It is a picture of a repo file, by its path; build-site.js writes the absolute address a chat site can fetch.
+    assert.ok(repoPicture(meta('og:image')), `site/${name}: og:image is not a repo picture`)
   }
 })
 
@@ -315,7 +304,6 @@ const featureGrid = name => {
 
 const altOf = img => (img.match(/alt="([^"]*)"/) || [])[1] || ''
 const imgs = html => [...html.matchAll(/<img\b[^>]*>/g)].map(m => m[0])
-const withoutTag = img => img.replace(new RegExp(TAGGED_PATH.source.slice(1)), '')
 
 test(`${DETAILS} has no picture inside its feature grid, and no figure but the pen panel`, () => {
   const page = read(DETAILS)
@@ -434,19 +422,19 @@ for (const { heading, page: file, id } of SHOWS) {
 
   const animated = slides.filter(s => s.animation)
   if (animated.length) {
-    test(`${heading}'s animated slides each have a tracked WebP and a tracked still PNG, both tagged on ${file} and ${HOME}`, () => {
+    test(`${heading}'s animated slides each have a tracked WebP and a tracked still PNG, both on ${file} and ${HOME}`, () => {
       const pages = [HOME, file].map((page) => [page, fs.readFileSync(path.join(SITE_DIR, page), 'utf8')])
       for (const { picture, animation } of animated) {
         assert.match(animation, /\.webp$/, `${animation} is not a WebP`)
         const tracked = execFileSync('git', ['ls-files', '--', dir + animation, dir + picture], { cwd: ROOT, encoding: 'utf8' }).split('\n')
         assert.deepEqual(tracked.filter(Boolean).sort(), [dir + animation, dir + picture].sort(), `${animation} and ${picture} must both be tracked`)
         for (const [page, raw] of pages) {
-          assert.ok(raw.includes(`srcset="${pictureAddress(dir + animation)}"`), `${page} has no tagged <source> for ${animation}`)
-          assert.ok(raw.includes(`src="${pictureAddress(dir + picture)}"`), `${page} has no tagged still ${picture}`)
+          assert.ok(raw.includes(`srcset="${pictureAddress(dir + animation)}"`), `${page} has no <source> for ${animation}`)
+          assert.ok(raw.includes(`src="${pictureAddress(dir + picture)}"`), `${page} has no still ${picture}`)
         }
       }
       for (const [page, raw] of pages) {
-        assert.equal(raw.split(`srcset="${RAW}${PICTURES}`).slice(1).filter(part => part.slice(TAG_LENGTH + 1).startsWith(dir)).length, animated.length, `${page} has one WebP <source> per animated slide`)
+        assert.equal(raw.split(`srcset="${pictureAddress(dir)}`).length - 1, animated.length, `${page} has one WebP <source> per animated slide`)
       }
     })
   }
@@ -653,7 +641,7 @@ test('every page asks for a large link preview: card, site name, picture size an
     assert.equal(meta('twitter:card'), 'summary_large_image', `${where}: twitter:card is not summary_large_image`)
     assert.equal(meta('og:site_name'), siteName, `${where}: og:site_name is not the homepage title`)
     assert.equal(meta('theme-color'), accent, `${where}: theme-color is not the --accent of style.css`)
-    const file = pictureFile(meta('og:image'))
+    const file = repoPicture(meta('og:image'))
     const [width, height] = pictureSize(file)
     assert.equal(meta('og:image:width'), String(width), `${where}: og:image:width is not ${file}'s width`)
     assert.equal(meta('og:image:height'), String(height), `${where}: og:image:height is not ${file}'s height`)
@@ -701,7 +689,7 @@ test(`${CBD} shows the settings dialog as one annotated picture whose alt text n
   assert.ok(m, `site/${CBD} has no <h2>The settings dialog</h2>`)
   const found = imgs(m[1])
   assert.equal(found.length, 1, 'the settings dialog section is not one picture')
-  assert.ok(withoutTag(found[0]).includes(`src="${RAW}docs/research/auto-color-cells/auto-color-cells-dialog-annotated.png"`))
+  assert.ok(found[0].includes(`src="${pictureAddress('docs/research/auto-color-cells/auto-color-cells-dialog-annotated.png')}"`))
   const alt = (found[0].match(/alt="([^"]*)"/) || [])[1] || ''
   for (const label of ['Settings icons', 'Profile pulldown', 'Selected profile', 'Profile list', 'Palette and digits', 'Bottom row']) {
     assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)
@@ -727,7 +715,7 @@ test(`${DRAW} shows the Text Anywhere panel as an intro and one annotated pictur
   const found = imgs(m[1])
   assert.equal(found.length, 1, 'the Text Anywhere panel section is not one picture')
   assert.doesNotMatch(m[1], /<ol\b|<li\b/, 'the Text Anywhere panel section is the intro and the picture only')
-  assert.ok(withoutTag(found[0]).includes(`src="${RAW}docs/research/text-anywhere/text-anywhere-panel-annotated.png"`))
+  assert.ok(found[0].includes(`src="${pictureAddress('docs/research/text-anywhere/text-anywhere-panel-annotated.png')}"`))
   const alt = altOf(found[0])
   for (const label of ['Color buttons', 'Background', 'Clear all', 'Settings', 'Size', 'Opacity']) {
     assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)

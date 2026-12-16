@@ -2,11 +2,10 @@
 // Run after editing site/slideshows.json: node sync-slides.js
 // site/slideshows.json is the one source of every slideshow's pictures, alt text and captions. This rewrites each
 // `<!-- slideshow:id -->` ... `<!-- /slideshow:id -->` block in the pages of site/ from it, so the first slide and its caption
-// show with scripting off. The picture tags and the copies under pictures/ are written here too, so tag-pictures.js has nothing left to do for them.
+// show with scripting off.
 const fs = require('node:fs')
 const path = require('node:path')
-const { pictureAddress, syncPictureCopies, tagOf } = require('./tag-pictures.js')
-const { SITE_DIR, runOnSite } = require('./site-pages.js')
+const { SITE_DIR, pictureAddress, runOnSite } = require('./site-pages.js')
 
 const SHOWS = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'slideshows.json'), 'utf8'))
 const BLOCK = /^([ \t]*)<!-- slideshow:([\w-]+) -->\n[\s\S]*?\n[ \t]*<!-- \/slideshow:\2 -->/gm
@@ -18,7 +17,7 @@ const slidesOn = ({ lead, slides }, page) => lead && page === HOME_PAGE ? [lead,
 
 const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-const renderShow = (show, indent, page, hashOf = tagOf) => {
+const renderShow = (show, indent, page) => {
   const { name, dir, width, height } = show
   const slides = slidesOn(show, page)
   const at = n => ' '.repeat(indent + n)
@@ -28,10 +27,10 @@ const renderShow = (show, indent, page, hashOf = tagOf) => {
     `${at(2)}<div class="slide-frame">`,
     ...slides.flatMap((slide, i) => {
       const { picture, animation, alt } = slide
-      const still = n => `${at(n)}<img class="slide${current(i)}" src="${pictureAddress(dir + picture, hashOf)}" alt="${escape(alt)}" width="${slide.width ?? width}" height="${slide.height ?? height}">`
+      const still = n => `${at(n)}<img class="slide${current(i)}" src="${pictureAddress(dir + picture)}" alt="${escape(alt)}" width="${slide.width ?? width}" height="${slide.height ?? height}">`
       // A visitor who prefers reduced motion gets the still picture alone; the animation is only a <source> for everyone else.
       return animation
-        ? [`${at(4)}<picture>`, `${at(6)}<source media="(prefers-reduced-motion: no-preference)" srcset="${pictureAddress(dir + animation, hashOf)}">`, still(6), `${at(4)}</picture>`]
+        ? [`${at(4)}<picture>`, `${at(6)}<source media="(prefers-reduced-motion: no-preference)" srcset="${pictureAddress(dir + animation)}">`, still(6), `${at(4)}</picture>`]
         : [still(4)]
     }),
     `${at(2)}</div>`,
@@ -44,7 +43,7 @@ const renderShow = (show, indent, page, hashOf = tagOf) => {
   ].join('\n')
 }
 
-const syncText = (text, page, shows = SHOWS, hashOf = tagOf) => {
+const syncText = (text, page, shows = SHOWS) => {
   // Without the page's name the homepage would read as a details page and lose every lead.
   if (typeof page !== 'string' || !page) throw new TypeError('syncText needs the page\'s file name')
   const problems = []
@@ -55,16 +54,13 @@ const syncText = (text, page, shows = SHOWS, hashOf = tagOf) => {
     // The name is each pager button's accessible name, so a show without one would read "Previous: undefined".
     if (typeof shows[id].name !== 'string' || !shows[id].name) { problems.push(`slideshow ${id} in slideshows.json has no "name"`); return block }
     blocks++
-    return `${space}<!-- slideshow:${id} -->\n${renderShow(shows[id], space.length, page, hashOf)}\n${space}<!-- /slideshow:${id} -->`
+    return `${space}<!-- slideshow:${id} -->\n${renderShow(shows[id], space.length, page)}\n${space}<!-- /slideshow:${id} -->`
   })
   const openings = [...text.matchAll(OPENING)].length
   if (openings !== blocks + problems.length) problems.push(`${openings - blocks - problems.length} <!-- slideshow:id --> marker(s) with no closing marker, or not on a line of their own`)
   return { text: problems.length ? text : out, problems }
 }
 
-if (require.main === module) {
-  runOnSite(syncText)
-  syncPictureCopies()
-}
+if (require.main === module) runOnSite(syncText)
 
 module.exports = { renderShow, slidesOn, syncText, SHOWS, escape }
