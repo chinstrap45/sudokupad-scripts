@@ -9,7 +9,7 @@ import { clickCell, currentTool } from './board.mjs'
 import { captureConsoleErrors, openPage, startPuzzle } from './page.mjs'
 import { DARK_PAGE_STYLE, settingsScript } from './scripts.mjs'
 import { installAtIdle, openFresh, openWith, reloadWith } from './session.mjs'
-import { openSettingsDialog, SECTION_LABEL } from './settings.mjs'
+import { openSettingsDialog, pastOpening, SECTION_LABEL } from './settings.mjs'
 
 const { contrastRatio } = createRequire(import.meta.url)('../test/contrast.js')
 
@@ -75,6 +75,7 @@ export function welcomeBarSuite (browser, file) {
       await openOptions(barOf(p)).click()
       await p.locator(editor).waitFor({ state: 'visible' })
       assert.equal(await p.locator(WELCOME_BAR).count(), 0)
+      await pastOpening(p)
       await p.keyboard.press('Escape')
       await p.locator(editor).waitFor({ state: 'detached' })
       await reloadWith(p, [])
@@ -135,6 +136,7 @@ export function welcomeBarSuite (browser, file) {
           assert.deepEqual(await selected(p), before)
           if (button === openOptions) {
             await p.locator(editor).waitFor({ state: 'visible' })
+            await pastOpening(p)
             await p.keyboard.press('Escape')
             await p.locator(editor).waitFor({ state: 'detached' })
           }
