@@ -2,14 +2,13 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openWith, useBrowser } from './session.mjs'
+import { MENU_OVERHANG_PX } from '../lib/arrow-menu.js'
 import { COLOR_BY_DIGIT_BUTTON, GRID_LABELS_BUTTON, GRID_LABELS_MENU } from './scripts.mjs'
 
 const MENUS = [
   { file: 'auto-color-cells.user.js', button: COLOR_BY_DIGIT_BUTTON, menu: '#color-by-digit-menu' },
   { file: 'adjustable-grid-labels.user.js', button: GRID_LABELS_BUTTON, menu: GRID_LABELS_MENU }
 ]
-// lib/arrow-menu.js's MENU_OVERHANG_PX, typed out: how far the menu's right edge passes the button's where nothing clamps it.
-const OVERHANG_PX = 8
 
 const browser = useBrowser()
 
@@ -32,10 +31,10 @@ for (const { file, button, menu } of MENUS) {
       } finally { await context.close() }
     })
 
-    it('at 1200x900 opens with its right edge just past the button\'s, as before', async () => {
+    it('at 1200x900 opens with its right edge just past the button\'s, unclamped', async () => {
       const { context, errors, menu, button: at } = await openAt(1200, 900)
       try {
-        assert.equal(Math.abs(menu.x + menu.width - at.x - at.width - OVERHANG_PX) <= 1, true, JSON.stringify({ menu, at }))
+        assert.equal(Math.abs(menu.x + menu.width - at.x - at.width - MENU_OVERHANG_PX) <= 1, true, JSON.stringify({ menu, at }))
         assert.deepEqual(errors, [])
       } finally { await context.close() }
     })

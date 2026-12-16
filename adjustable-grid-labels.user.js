@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.62
+// @version      0.8.63
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -933,7 +933,6 @@ ${stack}`;
   var PRESS_LAYER = "box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)";
   var STATUS_ATTRIBUTE = 'data-role="settings-status"';
   var STATUS_SELECTOR = `[${STATUS_ATTRIBUTE}]`;
-  var STATUS_LINE_HTML = `<div ${STATUS_ATTRIBUTE} role="status"></div>`;
   var REFUSAL_ATTRIBUTE = 'data-role="refusal"';
   var refusalId = (fieldId) => `${fieldId}-refusal`;
   function setDialogStatus(dialog, message, { error = false } = {}) {
@@ -1068,8 +1067,9 @@ ${stack}`;
   };
   var titleButton = (act, word, picture) => `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`;
   var AUTHOR = "ChinStrap";
-  function renderDialogTitle({ prefix, name }) {
-    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span><span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span></div>${STATUS_LINE_HTML}`;
+  function renderDialogTitle({ prefix, name, copyPaste = true }) {
+    const tools = copyPaste ? `<span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span>` : "";
+    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span>${tools}</div><div ${STATUS_ATTRIBUTE} role="status"></div>`;
   }
   var BARE_BUTTON = "background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;";
   var ERROR_LOG_ATTRIBUTE = 'data-role="error-log"';
@@ -2678,7 +2678,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.62";
+  var VERSION = "0.8.63";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

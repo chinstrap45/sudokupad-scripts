@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.111
+// @version      0.7.112
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -88,6 +88,7 @@ var __exports = (() => {
   // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var BOARD_SELECTOR = "#board";
+  var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -530,7 +531,6 @@ ${stack}`;
   var PRESS_LAYER = "box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .1)";
   var STATUS_ATTRIBUTE = 'data-role="settings-status"';
   var STATUS_SELECTOR = `[${STATUS_ATTRIBUTE}]`;
-  var STATUS_LINE_HTML = `<div ${STATUS_ATTRIBUTE} role="status"></div>`;
   var REFUSAL_ATTRIBUTE = 'data-role="refusal"';
   var refusalId = (fieldId) => `${fieldId}-refusal`;
   function setDialogStatus(dialog, message, { error = false } = {}) {
@@ -667,8 +667,9 @@ ${stack}`;
   };
   var titleButton = (act, word, picture) => `<button type="button" data-act="${act}" title="${word} settings" aria-label="${word} settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${picture}</svg>${word}</button>`;
   var AUTHOR = "ChinStrap";
-  function renderDialogTitle({ prefix, name }) {
-    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span><span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span></div>${STATUS_LINE_HTML}`;
+  function renderDialogTitle({ prefix, name, copyPaste = true }) {
+    const tools = copyPaste ? `<span class="${prefix}tools">${titleButton("copy-settings", "Copy", COPY_PASTE_PICTURES.copy)}${titleButton("paste-settings", "Paste", COPY_PASTE_PICTURES.paste)}</span>` : "";
+    return `<style>${dialogTitleCss(prefix)}</style><div class="${prefix}title-row"><span><b>${name}</b></span>${tools}</div><div ${STATUS_ATTRIBUTE} role="status"></div>`;
   }
   var BARE_BUTTON = "background: none !important; border: none !important; box-shadow: none !important; margin: 0 !important; width: auto !important; min-width: 0 !important; height: auto !important; cursor: pointer;";
   var ERROR_LOG_ATTRIBUTE = 'data-role="error-log"';
@@ -1610,7 +1611,10 @@ ${stack}`;
     /** @type {HTMLElement} */
     document.querySelector(".puzzle-rules")
   );
-  var controlsColumn = () => document.getElementById("controls");
+  var controlsColumn = () => (
+    /** @type {HTMLElement | null} */
+    document.querySelector(CONTROLS_SELECTOR)
+  );
   function place(el, left, top, width, height) {
     el.style.left = `${Math.max(0, Math.min(left, window.innerWidth - width))}px`;
     el.style.top = `${Math.max(0, Math.min(top, window.innerHeight - height))}px`;
@@ -1936,7 +1940,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.111";
+  var VERSION = "0.7.112";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

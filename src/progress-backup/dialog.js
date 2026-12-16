@@ -1,6 +1,6 @@
 // The settings dialog: how many puzzles have a backup copy, and Restore all. It saves no setting, so it has no Save row of lib/settings-dialog.js's shell.
 import {
-  closeDialogKeepingGrid, dialogShellCss, dialogTitleCss, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, setDialogStatus, STATUS_LINE_HTML, wireDialog
+  closeDialogKeepingGrid, dialogShellCss, hasSwitchPicture, OFF_NOTE_ATTRIBUTE, renderBottomRow, renderDialogTitle, setDialogStatus, wireDialog
 } from '../../lib/settings-dialog.js'
 import { writeStyle } from '../../lib/write-style.js'
 import { allCopies, reloadWith, savedText, writeSaved } from './backups.js'
@@ -37,7 +37,7 @@ export function createDialog ({ dialogs, entry, name, version, off, held }) {
     dialogs.showDialog({
       centerOverBoard: true,
       parts: [
-        { tag: 'text', innerHTML: `<style>${dialogTitleCss(PREFIX)}</style><div class="${PREFIX}title-row"><span><b>${name}</b></span></div>${STATUS_LINE_HTML}` },
+        { tag: 'text', innerHTML: renderDialogTitle({ prefix: PREFIX, name, copyPaste: false }) },
         { tag: 'text', innerHTML: `<div class="${PREFIX}off-note" ${OFF_NOTE_ATTRIBUTE}></div>` },
         { tag: 'text', innerHTML: `<div id="${BODY_ID}"><p>${puzzles(count)} backed up. Restore all writes back every saved progress and note that this browser has lost.</p></div>` },
         { tag: 'options', options: buttons.map(({ content, handler }) => ({ tag: 'button', content, handler })) },

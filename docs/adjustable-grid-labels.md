@@ -139,7 +139,7 @@ as Auto Color Cells' is, and sharing the row's width cap from `lib/bottom-row.js
   left while they do not (`aria-pressed` says the same); the button keeps an unselected SudokuPad button's face either way, since a
   purple fill means a selected tool in SudokuPad (Chris, 2026-12-05). SudokuPad runs a bottom-row button's handler on press, so a press on the body never reaches it: the
   release of a short press acts (a hold that opened the menu does not).
-- Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Auto Color Cells' has) opens the menu above the button;
+- Its **corner arrow** (`lib/arrow-menu.js`'s `arrowBoxHtml`, the same box Auto Color Cells' has) opens the menu above the button, never left of SudokuPad's controls column, so never over the board beside it;
   the arrow toggles it, and a **right click** or a **hold** on the button opens it too. The button and its menu are
   `lib/arrow-menu.js`, shared with Auto Color Cells, so both open and close alike. A press outside the menu, Escape, a resize of the
   window or a lost focus closes it. From the keyboard, Enter or Space on the arrow, or the Menu key on the focused button, opens

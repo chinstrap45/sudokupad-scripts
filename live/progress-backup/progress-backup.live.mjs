@@ -202,6 +202,8 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     await p.locator(PROGRESS_BACKUP_DIALOG).filter({ hasText: '2 puzzles backed up' }).waitFor()
     await p.locator('.dialog button').filter({ hasText: /^\s*Restore all\s*$/ }).click()
     await p.locator('.dialog [data-role="settings-status"]').filter({ hasText: 'Restored 2 puzzles.' }).waitFor()
+    const [row, status] = await Promise.all(['[class$="title-row"]', '[data-role="settings-status"]'].map((each) => p.locator(`.dialog ${each}`).boundingBox()))
+    assert.equal(status.y >= row.y + row.height, true, `the status is under the title row: ${JSON.stringify([row, status])}`)
     const replays = (texts) => texts.slice(0, 2).map((text) => JSON.parse(text).replay)
     const after = await values()
     assert.deepEqual(replays(after), replays(before))
