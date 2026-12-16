@@ -1,13 +1,16 @@
 'use strict'
 // Writes the folder GitHub Pages deploys: node build-site.js <prod checkout> <dev checkout> <out folder>
 // prod's site/ at the root without any DEV_SCRIPTS entry, and under dev/ dev's site/ with a dev copy of every published script (#1529).
+const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
-const { RAW } = require('./tag-pictures.js')
-const { rewritePages } = require('./site-pages.js')
+const { RAW, mapPictures, repoPicture, rewritePages } = require('./site-pages.js')
 
+const PROD_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/'
+const DEV_PAGES = `${PROD_PAGES}dev/`
 const DEV_RAW = RAW.replace(/main\/$/, 'dev/')
-const DEV_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/dev/'
+// How much of a picture's git blob hash its built name carries.
+const TAG_LENGTH = 7
 const SUFFIX = ' (dev)'
 const NOINDEX = '<meta name="robots" content="noindex">'
 const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
@@ -57,9 +60,39 @@ function devPage (html, files, name) {
   return { text, problems: [] }
 }
 
-function copySite (checkout, to, rewrite) {
+// Copies each picture the page names from the checkout to img/<blob hash>-<file name> beside the pages, and points the page at the
+// copy: a changed picture gets a new name, so no cache serves old bytes. A preview picture is fetched by a chat site, so its
+// address is absolute.
+function placePictures (html, checkout, to, pages) {
+  const problems = []
+  const text = mapPictures(html, (address, head) => {
+    const file = repoPicture(address)
+    if (file === null) return address
+    let bytes
+    try {
+      bytes = fs.readFileSync(path.join(checkout, file))
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      problems.push(`names the picture ${file}, which its checkout does not have`)
+      return address
+    }
+    const hash = crypto.createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
+    const name = `img/${hash.slice(0, TAG_LENGTH)}-${path.basename(file)}`
+    fs.mkdirSync(path.join(to, 'img'), { recursive: true })
+    fs.writeFileSync(path.join(to, name), bytes)
+    return head.startsWith('<meta') ? `${pages}${name}` : name
+  })
+  return { text, problems }
+}
+
+function copySite (checkout, to, pages, rewrite) {
   fs.cpSync(path.join(checkout, 'site'), to, { recursive: true })
-  const problems = rewritePages(to, rewrite)
+  const problems = rewritePages(to, (html, name) => {
+    const page = rewrite(html, name)
+    // After the rewrite, so a picture of an entry it took off the page is not copied.
+    const placed = placePictures(page.text, checkout, to, pages)
+    return { text: placed.text, problems: [...page.problems, ...placed.problems] }
+  })
   if (problems.length) throw new Error(problems.join('\n'))
 }
 
@@ -69,8 +102,8 @@ function buildSite (prod, dev, out) {
   const files = publishedScriptFiles()
   // Every copy is made before anything is written, so a script that stops the build leaves no half-built folder.
   const copies = files.map((file) => [file, devCopy(file, fs.readFileSync(path.join(dev, file), 'utf8'), !OTHER_SITE_SCRIPTS.includes(file))])
-  copySite(prod, out, (html) => prodPage(html, registryOf(prod).DEV_SCRIPTS))
-  copySite(dev, path.join(out, 'dev'), (html, name) => devPage(html, files, name))
+  copySite(prod, out, PROD_PAGES, (html) => prodPage(html, registryOf(prod).DEV_SCRIPTS))
+  copySite(dev, path.join(out, 'dev'), DEV_PAGES, (html, name) => devPage(html, files, name))
   for (const [file, copy] of copies) fs.writeFileSync(path.join(out, 'dev', file), copy)
 }
 

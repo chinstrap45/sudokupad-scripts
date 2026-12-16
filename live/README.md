@@ -79,7 +79,7 @@ Undo back to the start, Restart, and a Text Anywhere note typed (`typeText`) or 
 Two openers serve audits and mock-ups. `openFresh(browser(), scripts, options)` (`live/session.mjs`) is `openWith` at `document-idle`
 with no script setting saved and no `ready` step: the page a new user meets right after install (peeking Sven stays off, § Peeking Sven).
 Every other opener plants each welcome bar (`lib/welcome-bar.js`) as answered, so no bar lies over a check; `firstRun: true` leaves them up, and `openFresh` sets it. `openSitePage(browser(), file, { viewport })`
-(`live/site-page.mjs`) opens a page of `site/` from disk, light, at device scale 1, with its tagged pictures served from `pictures/`.
+(`live/site-page.mjs`) opens a page of `site/` from disk, light, at device scale 1, with its pictures read from the repo paths it names.
 The settings dialogs' buttons are `live/settings.mjs`'s (`STATUS`, `actButton`). Each script with a dialog has one record in `live/scripts.mjs`
 (`SETTINGS_SCRIPTS`: entry, editor, owned-key pattern, typed-out keys, `open`), which the settings-shell, copy-paste and storage suites loop over;
 `live/scripts.test.mjs` fails when a script that copies in `lib:settings-dialog` has none.

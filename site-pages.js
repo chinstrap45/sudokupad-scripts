@@ -1,9 +1,30 @@
 'use strict'
-// The one walk over the pages of site/ that node sync-slides.js and node tag-pictures.js share.
+// What the site's tools share: the walk over the pages of site/, and how a page addresses a picture of this repo.
 const fs = require('node:fs')
 const path = require('node:path')
 
 const SITE_DIR = path.join(__dirname, 'site')
+// Where installed copies and the site's install links load a script from.
+const RAW = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/'
+
+// A page of site/ names a picture by its path in the repo, so it shows when opened from the checkout; build-site.js renames it.
+const FROM_SITE = '../'
+const pictureAddress = (file) => `${FROM_SITE}${file}`
+const repoPicture = (address) => address.startsWith(FROM_SITE) ? address.slice(FROM_SITE.length) : null
+
+const COMMENT = /(<!--[\s\S]*?-->)/
+const PICTURE_ADDRESS = /(<(?:img|source)\b[^>]*?\b(?:src|srcset)="|<meta property="og:image" content=")([^"]*)"/g
+
+// Every picture address of a page replaced by to(address, head), `head` being the markup before it. Comments are left alone: a
+// commented-out picture may name a file that no longer exists.
+const mapPictures = (html, to) => html.split(COMMENT).map((part, i) =>
+  i % 2 ? part : part.replace(PICTURE_ADDRESS, (_, head, address) => `${head}${to(address, head)}"`)).join('')
+
+const picturesOn = (html) => {
+  const found = []
+  mapPictures(html, (address) => { found.push(address); return address })
+  return found
+}
 
 const rewritePages = (dir, rewrite) => fs.readdirSync(dir).filter(f => f.endsWith('.html')).flatMap(name => {
   const page = path.join(dir, name)
@@ -19,4 +40,4 @@ const runOnSite = (rewrite) => {
   if (problems.length) process.exitCode = 1
 }
 
-module.exports = { SITE_DIR, rewritePages, runOnSite }
+module.exports = { SITE_DIR, RAW, pictureAddress, repoPicture, mapPictures, picturesOn, rewritePages, runOnSite }

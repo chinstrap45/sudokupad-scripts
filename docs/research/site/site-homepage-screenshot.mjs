@@ -1,19 +1,14 @@
 // Takes docs/research/site/site-homepage-desktop.png and checks site/index.html at desktop width (1280),
 // light and dark: no horizontal scroll, every image loaded, and the Install buttons lined up.
-// Every entry has a picture and puts Install in the right-hand text column, all at one offset (#1181). The page's
-// raw.githubusercontent.com images come from this checkout, since a branch is not on main yet.
+// Every entry has a picture and puts Install in the right-hand text column, all at one offset (#1181).
 // The dark one goes to $SHOTS, else /tmp.
 // Run from the repo root: node docs/research/site/site-homepage-screenshot.mjs
 import { chromium } from 'playwright'
-import { readFileSync } from 'node:fs'
-
-import { RAW, pictureFile } from '../../../tag-pictures.js'
 const root = new URL('../../../', import.meta.url)
 const browser = await chromium.launch()
 for (const [name, width] of [['desktop', 1280]]) {
   for (const scheme of ['light', 'dark']) {
     const page = await (await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme })).newPage()
-    await page.route(RAW + '**', (r) => r.fulfill({ body: readFileSync(new URL(pictureFile(r.request().url()), root)), contentType: 'image/png' }))
     await page.goto(new URL('site/index.html', root).href, { waitUntil: 'load' })
     const m = await page.evaluate(() => {
       const installOffsets = (sel) => [...new Set([...document.querySelectorAll(sel + ' .install')].map((a) => a.getBoundingClientRect().left - a.closest('section').getBoundingClientRect().left))]
