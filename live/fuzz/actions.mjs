@@ -61,8 +61,9 @@ import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 
 const require = createRequire(import.meta.url)
 const { THICKNESS, DASH, ARROW_SPACING } = require('../../pen-tool-extras.user.js')
-const { BOX_LINES, BOX_PRESETS, CORNERS, HELD_REPEAT_MS, SPEED_WINDOW_MS } = require('../../text-anywhere.user.js')
+const { BOX_LINES, BOX_PRESETS, CORNERS, SPEED_WINDOW_MS } = require('../../text-anywhere.user.js')
 const { scriptFiles } = require('../../script-registry.js')
+const { HELD_REPEAT_MS } = require('../../lib/panel.js')
 
 const scriptFile = (name) => `${name}.user.js`
 /** @type {(file: string) => string} */
@@ -88,7 +89,7 @@ const textOrCopy = (texts) => fc.oneof({ weight: COPY_WEIGHT, arbitrary: fc.cons
 export const UI_TWEAKS_TEXTS = [null, '{"UiTweaks_hideSelect":true}', '{"UiTweaks_wrapButtons":true,"UiTweaks_hideSelect":false}', '{"UiTweaks_tab":true,"UiTweaks_hideSelect":true,"UiTweaks_wrapButtons":true}', '{"UiTweaks_hideSelect":"yes"}', '{"Other_key":1}', '[]', 'not json', '']
 export const DARK_PAGE_TEXTS = [null, '{"DarkPage_color":"#101030"}', '{"DarkPage_color":"#002010"}', '{"DarkPage_color":"#000000","Other_key":1}', '{"DarkPage_color":"blue"}', '{"Other_key":1}', '[]', 'not json', '']
 // The texts of the other four dialogs (#928), each a Copy press (null), settings its own reader takes (the shapes its Copy writes) and texts it takes none from;
-// `actions.test.mjs` checks each against the script's `pastedSettings`. Auto Color Cells' `ColorByDigit_mode`, `ColorByDigit_auto` and `ColorByDigit_ticks` are a mode in the shapes copies have carried it, which a paste ignores (#1625),
+// `actions.test.mjs` checks each with `pastedSettings` and the script's readers. Auto Color Cells' `ColorByDigit_mode`, `ColorByDigit_auto` and `ColorByDigit_ticks` are a mode in the shapes copies have carried it, which a paste ignores (#1625),
 // a preload mark pasted at its default removes the key (the store's `removeData`), and a limit of null is no limit (`savedLimit`).
 const PROFILES_TEXT = '{"ColorByDigit_profiles":{"profiles":[{"name":"Mine","groups":[{"key":"1","digits":["1","3","5","7","9"]},{"key":"2","digits":["0","2","4","6","8"]}]}],"active":0}}'
 const NOTE_COLORS_TEXT = `{"TextAnywhere_colors":{${Array.from({ length: 9 }, (_, i) => `"${i + 1}":"#${String(i + 1).repeat(2)}33aa"`).join(',')}}}`
@@ -140,7 +141,7 @@ export const RICH_NOTES = ['- one\n- **two**', '- [ ] buy\n- [x] sold', '```\nsu
 const CHECK_BOX_NOTE = RICH_NOTES[1]
 const TALL_NOTE = RICH_NOTES.find((text) => text.split('\n').length > BOX_LINES)
 export const NOTE_SLIDERS = SLIDERS.filter((name) => name.startsWith('note '))
-// What a note edit types into a reopened note, and the size keys (`SLIDER_STEP_KEYS` of lib/slider-keys.js).
+// What a note edit types into a reopened note, and the size keys (`SLIDER_STEP_KEYS` of lib/panel.js).
 export const MORE_TEXT = 'ab'
 export const SIZE_KEYS = ['+', '=', '-']
 const MAX_SIZE_PRESSES = 3

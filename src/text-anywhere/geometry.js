@@ -1,4 +1,4 @@
-import { rem } from '../../lib/plain.js'
+import { rem } from '../../lib/basics.js'
 import { BACKGROUND_PAD_X, BACKGROUND_PAD_Y, BOX_LINES, BOX_WIDTH_EM, CHAR_WIDTH, CLICK_SLOP, GRABBABLE_EM, LINE_HEIGHT, MIN_BOX_EM, OUTLINE_EM, RECTANGLE_CLICK_PX } from './constants.js'
 import { lineChars, lineScale, parsedText } from './markdown.js'
 /** @import { TextNote, Rect, PointMap } from './types.js' */

@@ -3,6 +3,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const textAnywhere = require('../text-anywhere.user.js')
+const { HELD_RAMP_MS, HELD_REPEAT_MS, HELD_SLIDER_MAX_STEPS, heldSliderSteps } = require('../lib/panel.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
 
 // Typed out as the independent source: SudokuPad's own nine pen colors
 // (tool-pen.css) are what the "SudokuPad colors" preset sets.
@@ -42,9 +44,9 @@ test('Text Anywhere\'s Size slider range and text size, a missing opacity read a
   // Copy carries the colors, the size, opacity, their slider boxes, outline, box color, frame and font (defaults here) and no notes; Paste keeps its own values, skips a bad size or colors and counts them (a bad outline, box color, frame or font reads as its default).
   const copied = JSON.parse(textAnywhere.copiedSettings(fakeStore({ TextAnywhere_colors: PEN, TextAnywhere_width: 3.5, TextAnywhere_notes_x: [text] })))
   assert.deepEqual(copied, { TextAnywhere_colors: PEN, TextAnywhere_width: 3.5, TextAnywhere_opacity: 100, TextAnywhere_sizeShown: true, TextAnywhere_opacityShown: true, TextAnywhere_outline: 'medium', TextAnywhere_box: 'page', TextAnywhere_frame: false, TextAnywhere_font: 'proportional' })
-  const pasted = textAnywhere.pastedSettings(JSON.stringify({ ...copied, TextAnywhere_width: 99, PenToolExtras_x: 1 }), textAnywhere.READERS)
+  const pasted = pastedSettings(JSON.stringify({ ...copied, TextAnywhere_width: 99, PenToolExtras_x: 1 }), textAnywhere.READERS)
   assert.deepEqual(pasted, { values: { TextAnywhere_colors: PEN, TextAnywhere_opacity: 100, TextAnywhere_sizeShown: true, TextAnywhere_opacityShown: true, TextAnywhere_outline: 'medium', TextAnywhere_box: 'page', TextAnywhere_frame: false, TextAnywhere_font: 'proportional' }, skipped: 1 })
-  assert.throws(() => textAnywhere.pastedSettings('not settings', textAnywhere.READERS))
+  assert.throws(() => pastedSettings('not settings', textAnywhere.READERS))
 })
 
 test('Text Anywhere\'s note color is 2 with nothing saved and a saved 1 stays 1', () => {
@@ -55,7 +57,7 @@ test('Text Anywhere\'s note color is 2 with nothing saved and a saved 1 stays 1'
 })
 
 test('a new note\'s size follows the cell size against a 9x9, and holding + or - repeats faster as it is held, up to a cap', () => {
-  const { newNoteWidth, textSizeFor, DEFAULT_WIDTH, REFERENCE_GRID, heldSliderSteps, HELD_SLIDER_MAX_STEPS, HELD_REPEAT_MS, HELD_RAMP_MS } = textAnywhere
+  const { newNoteWidth, textSizeFor, DEFAULT_WIDTH, REFERENCE_GRID } = textAnywhere
   assert.equal(REFERENCE_GRID, 9)
   assert.equal(newNoteWidth(DEFAULT_WIDTH, 9), DEFAULT_WIDTH)
   // Measured in cells, the drawn size on a 4x4 and a 16x16 is within a fifth of a 9x9's.

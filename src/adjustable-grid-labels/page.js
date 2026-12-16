@@ -2,9 +2,9 @@ import { arrowMenuCss, MENU_ROW_CSS, MENU_MUTED, MENU_ACTIVE_FILL, MENU_ACTIVE_I
 import { BOTTOM_ROW_CSS, installBottomRowButton } from '../../lib/bottom-row.js'
 import { showButtonSwitch } from '../../lib/button-switch.js'
 import { parseColor, toHex } from '../../lib/color-math.js'
-import { inkReader } from '../../lib/ink.js'
+import { inkReader } from './ink.js'
 import { nameToolButton } from '../../lib/off-button.js'
-import { rem, PRIMARY_BUTTON, MIN_TARGET_PX } from '../../lib/plain.js'
+import { rem, PRIMARY_BUTTON, MIN_TARGET_PX, writeStyle } from '../../lib/basics.js'
 import { pressIsClaimed, claimPress } from '../../lib/press-claim.js'
 import { dropUntilPressEnds } from '../../lib/press-end.js'
 import { SWITCH_CLASS, PRESS_LAYER, snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
@@ -13,7 +13,6 @@ import { watchPageStyles } from '../../lib/page-style-watch.js'
 import { installSliderGuards, sliderCss } from '../../lib/slider-row.js'
 import { currentPuzzleKey } from '../../lib/store.js'
 import { SUDOKUPAD_PURPLE, NOTICE_BAR_CSS } from '../../lib/sudokupad.js'
-import { writeStyle } from '../../lib/write-style.js'
 import { darkPageColor, darkPage, labelGroup, drawnBoxes, screenshotRule } from './board.js'
 import { sideLabels, labelPlacements, selectionBands, BAND_PER_FONT, bandRects, fitDecision, bandRuns, BOARD_SELECTOR, FRAME_ID, frameHole, cellsName, cornerBox, cornerName, cellMiddle, penSpot, cellsTouching, pairedReach, r1c1For, labelledRangeIn, rangeOfCells, numberingOf, cellAtPoint } from './labels.js'
 import { RUN_CLASS, darkFrame, fixedNumbers, highlightFill, shownHighlight, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, sizeRow, MENU_SLIDER_ROW, colorRow, frameRow, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml, DIALOG_ID, DIALOG_CSS } from './look.js'
@@ -24,10 +23,9 @@ import { loadPick, savePick, forgetPick, loadLabelledRange, saveLabelledRange, f
 // Starts the script on a SudokuPad page: `guard` is the entry's, `skips` is filled with what a feature's failure undoes (`FEATURES`' `onSkip`s).
 /**
  * @param {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} guard
- * @param {Record<string, () => void>} skips
- * @param {string} scriptVersion the script's version
+ * @param {{ version: string, skips: Record<string, () => void> }} entry
  */
-export function runPage (guard, skips, scriptVersion) {
+export function runPage (guard, { version: scriptVersion, skips }) {
   const { saved, labels, settings: settingsEntry, pick, button, highlight } = guard.features
   const removeLabels = () => {
     document.getElementById(GROUP_ID)?.remove()

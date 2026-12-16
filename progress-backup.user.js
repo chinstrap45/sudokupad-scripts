@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.8
+// @version      0.1.9
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -46,12 +46,26 @@ var __exports = (() => {
     READERS: () => READERS,
     VERSION: () => VERSION,
     isCopied: () => isCopied,
-    lackingInternals: () => lackingInternals,
     nextCopy: () => nextCopy,
     puzzleCopies: () => puzzleCopies,
     restoreWrites: () => restoreWrites,
     savedTime: () => savedTime
   });
+
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  // </lib:boot>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -409,8 +423,11 @@ ${stack}`;
   }
   // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  // <lib:basics>
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -420,14 +437,7 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
-
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  // </lib:basics>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -1048,7 +1058,9 @@ ${stack}`;
     const own = puzzleSavedKeys(puzzleId, window.location.href);
     if (restored.some(([key]) => own.includes(key))) reloadWith(restored, held);
   }
-  function createDialog({ dialogs, entry, name, version, off, held }) {
+  function createDialog(guard, { name, version, held }) {
+    const entry = guard.features.settings;
+    const dialogs = guard.dialogsFor(entry);
     return function openDialog() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       const count = allCopies().filter(([key]) => isProgress(key)).length;
@@ -1073,7 +1085,7 @@ ${stack}`;
         /** @type {HTMLElement} */
         body.closest(".dialog")
       );
-      wireDialog(dialog, { buttons, off, name, acts: { feature: entry } }, { doc: document, win: window });
+      wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window });
     };
   }
 
@@ -1134,7 +1146,8 @@ ${stack}`;
   var RESTORE_BAR_CLASS = "progress-backup-restore-bar";
   var PUZZLE_WAIT_MS = 1e4;
   var PUZZLE_POLL_MS = 100;
-  function offerRestore({ feature, held }) {
+  function offerRestore(guard, { held }) {
+    const feature = guard.features.restore;
     let waited = 0;
     const look = feature.bind(() => {
       const puzzleId = Framework.app.puzzle.puzzleId;
@@ -1173,7 +1186,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.8";
+  var VERSION = "0.1.9";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;
@@ -1200,9 +1213,9 @@ ${stack}`;
     const { backup, restore, settings } = scriptGuard.features;
     const dialogs = scriptGuard.dialogsFor(settings);
     const held = /* @__PURE__ */ new Set();
-    addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog({ dialogs, entry: settings, name: SCRIPT_NAME, version: VERSION, off: scriptGuard.off, held }) });
+    addSettingsEntry(dialogs, settings, { name: "progressbackup", content: SCRIPT_NAME, open: createDialog(scriptGuard, { name: SCRIPT_NAME, version: VERSION, held }) });
     const copy = backup.bind(copier(held));
-    restore.run(() => offerRestore({ feature: restore, held }));
+    restore.run(() => offerRestore(scriptGuard, { held }));
     copy();
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) copy();
@@ -1210,11 +1223,7 @@ ${stack}`;
     window.addEventListener("pagehide", copy);
     backup.run(() => window.setInterval(copy, COPY_EVERY_MS));
   }
-  if (typeof document !== "undefined") {
-    const start = () => typeof Framework !== "undefined" && scriptGuard.start(startBackups);
-    if (typeof Framework !== "undefined") start();
-    else document.addEventListener("DOMContentLoaded", start, { once: true });
-  }
+  onSudokuPad(() => scriptGuard.start(startBackups));
   return __toCommonJS(progress_backup_exports);
 })();
 

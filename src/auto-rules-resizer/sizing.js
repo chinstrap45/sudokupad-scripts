@@ -1,5 +1,5 @@
 // A puzzle's own sizing (the font offset and the corner drag): what is saved for it and how a step changes it.
-import { isPlainObject } from '../../lib/plain.js'
+import { isPlainObject } from '../../lib/basics.js'
 import { loadIndexed, saveIndexed, forgetIndexed } from '../../lib/puzzle-index.js'
 import { noRulesDrag } from './fit-math.js'
 

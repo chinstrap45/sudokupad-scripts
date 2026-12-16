@@ -7,9 +7,11 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const {
-  LOOKS, READERS, tableKeys, pasteReaders, readLooks, changedRows, copiedSettings, pastedSettings, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, BOX_KEY,
+  LOOKS, READERS, readLooks, copiedSettings, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, BOX_KEY,
   FRAME_KEY, FONT_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, FEATURES
 } = require('../text-anywhere.user.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { changedRows, pasteReaders, tableKeys } = require('../lib/settings-table.js')
 
 test('the looks table holds every saved look once, and a look added to it reaches Copy, Paste, the start load and Save\'s changed rows', () => {
   assert.deepEqual(tableKeys(LOOKS), [WIDTH_KEY, OPACITY_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, OUTLINE_KEY, BOX_KEY, FRAME_KEY, FONT_KEY])

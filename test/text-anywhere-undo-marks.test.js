@@ -1,6 +1,7 @@
-import test from 'node:test'
-import assert from 'node:assert/strict'
-import { diffItems, applyChange, unapplyChange, isUndoMark, markEntries, sendUndoMark, createMarkTimeline, readChanges, UNDO_MARK } from './undo-marks.js'
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { diffItems, applyChange, unapplyChange, isUndoMark, markEntries, sendUndoMark, createMarkTimeline, readChanges, UNDO_MARK } = require('../src/text-anywhere/undo-marks.js')
 
 const PEN = 'ß'
 const MARK = `pe:${PEN}1`
@@ -70,6 +71,7 @@ test('markEntries is the group the pen tool sends, with the selection put back i
 
 test('sendUndoMark acts through app.act only, and closes the group when an act throws', () => {
   const acts = []
+  /** @type {any} */
   const app = { grid: { getCell: (r, c) => `r${r}c${c}` }, puzzle: { inGroup: false, selectedCells: ['s'] }, act: (a) => acts.push(a.type) }
   sendUndoMark(app, { pen: PEN, row: 0, col: 0 })
   assert.deepEqual(acts, ['groupstart', 'deselect', 'select', 'pen', 'deselect', 'select', 'groupend'])
@@ -379,4 +381,11 @@ test('describes says whether notes are the starting set with some of the changes
   assert.equal(timeline.describes([a, b]), true)
   assert.equal(timeline.describes([b]), false)
   assert.equal(timeline.describes([]), false)
+})
+
+test('unapplyChange takes a change\'s splices back to front, so two removals at one place come back in their order', () => {
+  const [a, b] = [note('a'), note('b', 1)]
+  const change = [{ at: 0, removed: [a], added: [] }, { at: 0, removed: [b], added: [] }]
+  assert.deepEqual(applyChange([a, b], change), [])
+  assert.deepEqual(unapplyChange([], change), [a, b])
 })

@@ -1,4 +1,4 @@
-import { MIN_TARGET_PX } from '../../lib/plain.js'
+import { MIN_TARGET_PX } from '../../lib/basics.js'
 import { NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 import { SWITCH_CLASS } from '../../lib/settings-dialog.js'
 import { twoColumnCss, twoColumnHtml } from '../../lib/two-column.js'

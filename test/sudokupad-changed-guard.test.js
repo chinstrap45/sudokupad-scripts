@@ -7,6 +7,7 @@ const { runOnBrokenSudokuPad, failEachDialogListener, openSettingsDialog, Sudoku
 const { guardId, scriptFiles, savesSettings } = require('../script-registry.js')
 const { startScript } = require('./unit-start.js')
 const { fakeClaimDocument } = require('./fake-press.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
 const ROOT = join(__dirname, '..')
 
 const SCRIPTS = scriptFiles()
@@ -17,7 +18,7 @@ const SCRIPTS = scriptFiles()
 // `npm run test:live`'s (`live/*/*-guard.live.mjs` and the rest).
 test('every script names each of its features and holds back every feature that needs SudokuPad on a page with none', () => {
   for (const file of SCRIPTS) {
-    const { FEATURES, lackingInternals } = require(join(ROOT, file))
+    const { FEATURES } = require(join(ROOT, file))
     for (const [name, { label }] of Object.entries(FEATURES)) assert.equal(typeof label, 'string', `${file} ${name}`)
     // A page with no SudokuPad holds back every feature that names an internal.
     const required = Object.keys(FEATURES).filter((name) => Object.keys(FEATURES[name].needs).length > 0).sort()

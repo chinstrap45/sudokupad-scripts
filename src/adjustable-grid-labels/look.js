@@ -1,7 +1,7 @@
 import { arrowBoxHtml, MENU_DIVIDER_HTML } from '../../lib/arrow-menu.js'
 import { buttonSwitchHtml } from '../../lib/button-switch.js'
 import { parseColor, toHex } from '../../lib/color-math.js'
-import { rem } from '../../lib/plain.js'
+import { rem } from '../../lib/basics.js'
 import { DIALOG_BUTTON_FACE, dialogShellCss } from '../../lib/settings-dialog.js'
 import { sliderRowMarkup } from '../../lib/slider-row.js'
 import { BOARD_SELECTOR, FRAME_ID } from './labels.js'

@@ -1,4 +1,4 @@
-import { PRIMARY_BUTTON } from '../../lib/plain.js'
+import { PRIMARY_BUTTON } from '../../lib/basics.js'
 import { BACKGROUND_CLASS, EMPTY_CLASS, HIT_MARGIN_PX, LINE_HEIGHT, SLIDERS_CLASS, TOOL_NAME } from './constants.js'
 import { viewShift } from './drag.js'
 import { grownBox, inBox, placedNote, roundPoint } from './geometry.js'

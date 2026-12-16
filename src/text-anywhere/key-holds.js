@@ -1,4 +1,4 @@
-import { HELD_TICK_MS, heldSliderSteps, sliderKeyHold } from '../../lib/slider-keys.js'
+import { HELD_TICK_MS, heldSliderSteps, sliderKeyHold } from '../../lib/panel.js'
 import { NUDGING_CLASS } from './constants.js'
 import { NUDGE_PX, NUDGE_SHIFT_PX, nudgeStep } from './drag.js'
 import { boardMap, dialogIsOpen, notesLayer } from './page.js'

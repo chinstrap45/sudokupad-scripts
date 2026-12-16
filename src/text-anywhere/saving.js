@@ -1,4 +1,4 @@
-import { UNDO_MARK, applyChange, createMarkTimeline, diffItems, sameItems, sendUndoMark } from '../../lib/undo-marks.js'
+import { UNDO_MARK, applyChange, createMarkTimeline, diffItems, sameItems, sendUndoMark } from './undo-marks.js'
 import { OK_LABEL } from './constants.js'
 import { parsedTexts } from './markdown.js'
 import { noteHold } from './note-changes.js'
@@ -28,7 +28,7 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     forgetParsedTexts()
     savedNotes.save(notes)
   }
-  // The notes as the undo marks on SudokuPad's undo stack describe them (lib/undo-marks.js). Used only while the undo marks feature is on.
+  // The notes as the undo marks on SudokuPad's undo stack describe them (src/text-anywhere/undo-marks.js). Used only while the undo marks feature is on.
   const marks = createMarkTimeline({ pen: UNDO_MARK.pen })
   const marking = () => !undoMarks.off
   // `before`, the notes before a gesture that sends an undo mark, is given by that gesture only; any other

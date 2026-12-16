@@ -1,10 +1,11 @@
-import { isPlainObject } from '../../lib/plain.js'
+import { isPlainObject } from '../../lib/basics.js'
+import { INDEX_KEY, NOTES_PREFIX } from '../../lib/note-keys.js'
 import { KEPT_PUZZLES, moveIndexed, readKeptIndex, saveIndexed, writeAt } from '../../lib/puzzle-index.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
-import { readChanges } from '../../lib/undo-marks.js'
+import { readChanges } from './undo-marks.js'
 import { DEFAULT_OPACITY, OLD_KINDS, TEXT_KIND } from './constants.js'
 import { isNumber, roundToTenth } from './geometry.js'
-import { INDEX_KEY, NOTES_PREFIX, changesKey, notesKey, restartedKey } from './keys.js'
+import { changesKey, notesKey, restartedKey } from './keys.js'
 import { savedColorNumber } from './note-look.js'
 /** @import { TextNote } from './types.js' */
 

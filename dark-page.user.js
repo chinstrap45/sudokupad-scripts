@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.108
+// @version      0.7.109
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -59,11 +59,30 @@ var __exports = (() => {
     buildCss: () => buildCss,
     copiedSettings: () => copiedSettings,
     earlyColor: () => earlyColor,
-    lackingInternals: () => lackingInternals,
-    pastedSettings: () => pastedSettings,
     readPageColor: () => readPageColor,
     swatchIndexOf: () => swatchIndexOf
   });
+
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  function onDocumentReady(start) {
+    inBrowser(() => {
+      if (document.readyState !== "loading") return start();
+      document.addEventListener("DOMContentLoaded", () => start(), { once: true });
+    });
+  }
+  // </lib:boot>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -421,8 +440,11 @@ ${stack}`;
   }
   // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  // <lib:basics>
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -432,14 +454,7 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
-
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  // </lib:basics>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -1282,7 +1297,6 @@ ${stack}`;
       }, save: saveColor }
     });
     function start() {
-      if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", startPage, { once: true });
       guard.probe({ roots: { Framework } });
       const saved = savedPageColor.run(() => readPageColor(Framework), () => pageColor);
       if (saved !== pageColor) {
@@ -1293,13 +1307,11 @@ ${stack}`;
       if (typeof Framework.getApp !== "function") return addEntry();
       return Framework.getApp().then(addEntry);
     }
-    const startPage = guard.catchStartup(start);
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startPage);
-    else startPage();
+    onDocumentReady(() => onSudokuPad(guard.catchStartup(start)));
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.108";
+  var VERSION = "0.7.109";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {
@@ -1317,7 +1329,7 @@ ${stack}`;
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  if (typeof document !== "undefined") runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION });
+  inBrowser(() => runPage(scriptGuard, { name: SCRIPT_NAME, version: VERSION }));
   return __toCommonJS(dark_page_exports);
 })();
 

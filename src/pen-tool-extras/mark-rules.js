@@ -2,7 +2,7 @@
 /** @typedef {import('./pen-lines.js').Rc} Rc */
 import { PEN_CLAIMS } from '../../lib/pen-claims.js'
 import { PEN_CORNER_VALUES, PEN_EDGE_MARKS, penMarkPoint } from '../../lib/pen-marks.js'
-import { wrapIndex } from '../../lib/wrap-index.js'
+import { wrapIndex } from '../../lib/basics.js'
 import { COLOR_CHARS } from './pen-values.js'
 import { CLASS_PREFIX } from './runtime.js'
 

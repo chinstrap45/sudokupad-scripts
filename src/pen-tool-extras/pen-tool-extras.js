@@ -1,11 +1,12 @@
 /* global ToolPen */
+import { onSudokuPad } from '../../lib/boot.js'
 import { presetColorSet } from '../../lib/color-set.js'
 import { readCellColor } from '../../lib/palette.js'
 import { PAGE_PRESETS } from '../../lib/pen-presets.js'
 import { SETTINGS_DIALOG_NEEDS, addSettingsEntry } from '../../lib/settings-dialog.js'
 import { createGuard } from '../../lib/sudokupad.js'
-import { COLORS_KEY, adoptColors, installPenPickers, readPenColors, saveColors, startupPenColors, waitForColorTool } from './colors.js'
-import { applyStyle, effectsOf, saveSettings } from './effects.js'
+import { COLORS_KEY, installPenPickers, readPenColors, startupPenColors, waitForColorTool } from './colors.js'
+import { adoptColors, applyStyle, effectsOf, saveColors, savePenColor, saveSettings } from './effects.js'
 import { installHintLayer } from './line-look.js'
 import { installArrowLines, installLineReplace } from './line-tools.js'
 import { installMarks } from './marks.js'
@@ -14,11 +15,11 @@ import { installDragColor, installPenErase } from './pen-erase.js'
 import { installPenPages, putStockPenBack, setPadPage } from './pen-pages.js'
 import { installPenPanel, syncPenPanel, watchControls } from './pen-panel.js'
 import { trackButton, turnPenToolOn } from './pen-tool.js'
-import { SCRIPT_ID, SCRIPT_NAME, bindRuntime, dialogs, savedData, steps } from './runtime.js'
+import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, inForce, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.9'
+const VERSION = '1.34.10'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -43,7 +44,7 @@ const FEATURES = {
     label: 'settings',
     needs: SETTINGS_DIALOG_NEEDS,
     onSkip () {
-      syncPenPanel()
+      syncPenPanel(pageRuntime)
       Framework.closeDialog()
     }
   },
@@ -57,7 +58,7 @@ const FEATURES = {
     onSkip () {
       setPadPage(0)
       putStockPenBack()
-      syncPenPanel()
+      syncPenPanel(pageRuntime)
     }
   },
   arrowLines: {
@@ -85,8 +86,8 @@ const FEATURES = {
     label: 'pen panel',
     needs: { ...APP, 'ToolPen.tool': 'object' },
     onSkip () {
-      applyStyle()
-      syncPenPanel()
+      applyStyle(pageRuntime)
+      syncPenPanel(pageRuntime)
     }
   },
   penErase: {
@@ -111,35 +112,23 @@ const FEATURES = {
 export { VERSION, FEATURES }
 export { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, MARK_VALUES, MARKS_LAYER_ID, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, stepType, addedMark, isEdgeActs, penValuesOf, planActs, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES } from './mark-rules.js'
 export { READERS, copiedSettings, readPenColors, startupPenColors, PRESET_LABELS } from './colors.js'
-export { pastedSettings } from '../../lib/settings-dialog.js'
 export { EFFECT_SETTINGS as SETTINGS, effectsOf } from './effects.js'
 export { draftWithBox, slider, flag, flags, settingDefaults, readSettings, changedSettings, saveChangedSettings, OUTLINE_WIDTH, ARROW_SPACING, DASH, normalizeMarkSettings, THICKNESS, OPACITY } from './settings.js'
-export { saveRow } from '../../lib/settings-table.js'
-export { presetColorSet } from '../../lib/color-set.js'
-export { parseColor } from '../../lib/color-math.js'
-export { darkenColor } from '../../lib/oklab.js'
 export { buildThicknessCss, buildOpacityCss, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, markGrowthScale } from './line-css.js'
 export { enabledPages, stepEnabledPage, pageAfterSave, PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, normalizePen } from './pen-values.js'
 export { LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, holdsLineOfType, lineReplaceActs, linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, arrowLine, arrowLineOf, lineSegmentsOf, crossPoint, crossTo, FULL_WIDTH_VALUES, arrowHeads } from './pen-lines.js'
-export { HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS } from '../../lib/slider-keys.js'
 export { normalizeLineMode, LINE_MODES, renderPanelSliders, renderLineModeButton, renderSettingsButton, nextLineMode, PANEL_CSS, TRAY_CLASS } from './panel-view.js'
 export { buildPagesCss, pageSwatch, PAGE_BUTTON_ANGLE, renderPageIcon } from './page-look.js'
 export { renderEditor, DIALOG_CSS } from './dialog-view.js'
-export { lackingInternals } from '../../lib/sudokupad.js'
 export { whenReady } from './pen-tool.js'
-export { SUDOKUPAD_PEN_COLORS } from '../../lib/pen-presets.js'
-export { HOLD_TO_EDIT_MS } from '../../lib/hold-to-edit.js'
 
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-bindRuntime({ guard: scriptGuard, version: VERSION, applyStyle, saveSettings, syncPenPanel, openSettings })
+const pageRuntime = createRuntime(scriptGuard, { version: VERSION })
 
 function runPage () {
-  // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
-  // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages). A Framework without `getApp`
-  // holds every install step off, which the probe reports.
-  if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', runPage, { once: true })
-
+  // A Framework without `getApp` holds every install step off, which the probe reports.
   const start = async () => {
+    const { steps, savedData, dialogs } = pageRuntime
     const app = Framework.app
     // Read before the panel is built, which the first sync does with the pen tool already on.
     Object.assign(inForce, readSettings(savedData))
@@ -148,25 +137,25 @@ function runPage () {
     trackButton()
     // SudokuPad's own clickCell, read once before either wrap, so both wraps call SudokuPad's and not each other's whatever their order.
     const sudokupadClick = typeof ToolPen !== 'undefined' && ToolPen.tool ? ToolPen.tool.clickCell : undefined
-    steps.penErase.run(() => installPenErase(app, ToolPen.tool, sudokupadClick))
-    steps.lineReplace.run(() => installLineReplace(ToolPen.tool))
-    steps.arrowLines.run(() => installArrowLines(app, ToolPen.tool))
-    steps.marks.run(() => installMarks(app, ToolPen.tool, sudokupadClick))
-    steps.pages.run(() => installPenPages(ToolPen.tool))
-    steps.dragHint.run(() => installHintLayer(ToolPen.tool))
-    steps.dragColor.run(() => installDragColor(app, ToolPen.tool, sudokupadClick))
-    steps.colors.run(installPenPickers)
-    steps.penPanel.run(installPenPanel)
-    watchControls()
-    effectsOf(SETTING_NAMES).forEach((effect) => effect())
-    applyStyle()
-    addSettingsEntry(dialogs, steps.settings, { name: 'pentoolextras', content: SCRIPT_NAME, open: openDialog })
-    turnPenToolOn()
+    steps.penErase.run(() => installPenErase(pageRuntime, app, ToolPen.tool, sudokupadClick))
+    steps.lineReplace.run(() => installLineReplace(pageRuntime, ToolPen.tool))
+    steps.arrowLines.run(() => installArrowLines(pageRuntime, app, ToolPen.tool))
+    steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick))
+    steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)))
+    steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool))
+    steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool, sudokupadClick))
+    steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)))
+    steps.penPanel.run(() => installPenPanel(pageRuntime, { onSave: (draft) => saveSettings(pageRuntime, draft), onOpenSettings: () => openSettings(pageRuntime) }))
+    watchControls(pageRuntime)
+    effectsOf(SETTING_NAMES).forEach((effect) => effect(pageRuntime))
+    applyStyle(pageRuntime)
+    addSettingsEntry(dialogs, steps.settings, { name: 'pentoolextras', content: SCRIPT_NAME, open: () => openDialog(pageRuntime) })
+    turnPenToolOn(pageRuntime)
     const colorsAtStart = startupPenColors(savedData.getData(COLORS_KEY), hasColorTool)
-    if (colorsAtStart.load) return adoptColors(colorsAtStart.load)
+    if (colorsAtStart.load) return adoptColors(pageRuntime, colorsAtStart.load)
     // The install save, once. Off (no Framework.setData) there is nothing to save with.
     if (steps.colorSave.off) return
-    if (colorsAtStart.save) return saveColors(colorsAtStart.save)
+    if (colorsAtStart.save) return saveColors(pageRuntime, colorsAtStart.save)
     let tool
     try {
       tool = await waitForColorTool()
@@ -183,8 +172,8 @@ function runPage () {
     } catch (error) {
       steps.colors.skip(error)
     }
-    if (derived) saveColors(derived)
+    if (derived) saveColors(pageRuntime, derived)
   }
   scriptGuard.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== 'undefined' ? ToolPen : undefined }) })
 }
-if (typeof document !== 'undefined') runPage()
+onSudokuPad(runPage)

@@ -7,6 +7,10 @@ const { join } = require('node:path')
 const { fakeStore } = require('./fake-store.js')
 const { guardId } = require('../script-registry.js')
 const ta = require('../text-anywhere.user.js')
+const { INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
+const { readIndex } = require('../lib/puzzle-index.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { tableKeys } = require('../lib/settings-table.js')
 
 const SCRIPT = 'text-anywhere.user.js'
 
@@ -28,7 +32,7 @@ test('the tool, the guard id and every saved key are Text Anywhere\'s', () => {
   const id = guardId(readFileSync(join(__dirname, '..', SCRIPT), 'utf8'))
   assert.equal(id, 'text-anywhere')
   assert.equal(ta.TOOL_NAME, 'textanywhere')
-  for (const key of [ta.COLOR_KEY, ta.BACKGROUND_KEY, ta.COLORS_KEY, ...ta.tableKeys(ta.LOOKS), ta.INDEX_KEY, ta.NOTES_PREFIX, ta.RESTARTED_PREFIX]) assert.match(key, /^TextAnywhere_/)
+  for (const key of [ta.COLOR_KEY, ta.BACKGROUND_KEY, ta.COLORS_KEY, ...tableKeys(ta.LOOKS), INDEX_KEY, NOTES_PREFIX, ta.RESTARTED_PREFIX]) assert.match(key, /^TextAnywhere_/)
 })
 
 test('a board saved by 0.44.14 starts with its notes and settings under the new keys, and the old keys stay', () => {
@@ -37,7 +41,7 @@ test('a board saved by 0.44.14 starts with its notes and settings under the new 
   ta.copyOldKeys(store)
   assert.deepEqual(ta.loadNotes(store, 'p1').notes, [NOTE])
   assert.equal(store.getData(ta.RESTARTED_PREFIX + 'p2'), null, 'Restart\'s kept notes are not copied: nothing reads them')
-  assert.deepEqual(ta.readIndex(store.getData(ta.INDEX_KEY)), ['p1', 'p2'])
+  assert.deepEqual(readIndex(store.getData(INDEX_KEY)), ['p1', 'p2'])
   assert.deepEqual(ta.readLooks(store), NEW_LOOKS)
   assert.equal(ta.readColor(store.getData(ta.COLOR_KEY)), 4)
   assert.equal(ta.readBackground(store.getData(ta.BACKGROUND_KEY)), true)
@@ -56,14 +60,14 @@ test('a start the browser refused room for leaves the index unsaved, and the nex
   const store = fakeStore(saved)
   // The guarded store drops a write the browser refuses, after telling the user.
   ta.copyOldKeys({ ...store, setData: (key, value) => { if (JSON.stringify(value).length < 1000) store.setData(key, value) } })
-  assert.equal(store.getData(ta.INDEX_KEY), null)
+  assert.equal(store.getData(INDEX_KEY), null)
   ta.copyOldKeys(store)
   assert.deepEqual(ta.loadNotes(store, 'big').notes, big)
-  assert.deepEqual(ta.readIndex(store.getData(ta.INDEX_KEY)), ['small', 'big'])
+  assert.deepEqual(readIndex(store.getData(INDEX_KEY)), ['small', 'big'])
 })
 
 test('settings text 0.44.14 copied pastes under the new keys', () => {
-  const { values, skipped } = ta.pastedSettings(JSON.stringify(OLD_COPIED), ta.READERS, ta.withNewKeys)
+  const { values, skipped } = pastedSettings(JSON.stringify(OLD_COPIED), ta.READERS, ta.withNewKeys)
   assert.equal(skipped, 0)
   assert.deepEqual(values, Object.fromEntries(Object.entries(OLD_COPIED).map(([key, value]) => [key.replace(/^DrawTool_/, 'TextAnywhere_'), value])))
 })

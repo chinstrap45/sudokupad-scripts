@@ -1,5 +1,5 @@
 // The backup copies in Tampermonkey's storage, one value a saved key, and the writes back into localStorage.
-import { isPlainObject } from '../../lib/plain.js'
+import { isPlainObject } from '../../lib/basics.js'
 import { loadEnveloped, saveEnveloped } from '../../lib/store.js'
 import { isCopied, nextCopy } from './copies.js'
 /** @import { Copy } from './copies.js' */

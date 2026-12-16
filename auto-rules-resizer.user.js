@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.112
+// @version      0.7.113
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -63,7 +63,6 @@ var __exports = (() => {
     draggedPane: () => draggedPane,
     fitRulesPane: () => fitRulesPane,
     isLandscape: () => isLandscape,
-    lackingInternals: () => lackingInternals,
     largestSize: () => largestSize,
     limitFromBox: () => limitFromBox,
     loadSizing: () => loadSizing,
@@ -73,7 +72,6 @@ var __exports = (() => {
     noSizing: () => noSizing,
     offsetFontPx: () => offsetFontPx,
     openSizing: () => openSizing,
-    pastedSettings: () => pastedSettings,
     readLimits: () => readLimits,
     rulesContainer: () => rulesContainer,
     rulesRoom: () => rulesRoom,
@@ -83,6 +81,21 @@ var __exports = (() => {
     stepSizing: () => stepSizing,
     watchCornerDrag: () => watchCornerDrag
   });
+
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  // </lib:boot>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -442,8 +455,11 @@ ${stack}`;
   }
   // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  // <lib:basics>
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -453,14 +469,7 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
-
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  // </lib:basics>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -1802,7 +1811,8 @@ ${stack}`;
 
   // src/auto-rules-resizer/session.js
   var RESIZE_MS = 100;
-  function runRules({ guard, features, script }) {
+  function runPage(guard, script) {
+    const { features } = guard;
     const { fit: rulesFit, refit: rulesRefit, sizing: savedSizing, savedMaxSize, welcomeBar, settings: settingsEntry } = features;
     const state = { limits: noLimits() };
     const sizingStore = guard.storeFor(savedSizing);
@@ -1940,7 +1950,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.112";
+  var VERSION = "0.7.113";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {
@@ -1974,11 +1984,7 @@ ${stack}`;
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  function boot() {
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    runRules({ guard: scriptGuard, features: scriptGuard.features, script: { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION } });
-  }
-  if (typeof document !== "undefined") boot();
+  onSudokuPad(() => runPage(scriptGuard, { id: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION }));
   return __toCommonJS(auto_rules_resizer_exports);
 })();
 

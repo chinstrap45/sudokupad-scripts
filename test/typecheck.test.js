@@ -52,19 +52,19 @@ describe('the type check in npm run lint (#1368)', () => {
   })
 
   it('fails on a wrong argument to a lib export, which the linter alone accepts', () => {
-    assertWrongArgument(lintCopy({ 'lib/wrap-index.js': append(WRONG_LIB_ARGUMENT) }), 'lib/wrap-index.js')
+    assertWrongArgument(lintCopy({ 'lib/basics.js': append(WRONG_LIB_ARGUMENT) }), 'lib/basics.js')
   })
 
   it('checks lib/ and the scripts without the types only live/ and test/ have, naming the line', () => {
     let line
     const result = lintCopy({
-      'lib/wrap-index.js': append(WRONG_DOM_ARGUMENT),
+      'lib/basics.js': append(WRONG_DOM_ARGUMENT),
       [SOURCE]: (text) => {
         line = text.split('\n').length
         return text + WRONG_DOM_ARGUMENT
       }
     })
-    assertWrongArgument(result, 'lib/wrap-index.js')
+    assertWrongArgument(result, 'lib/basics.js')
     assertWrongArgument(result, SOURCE, line)
   })
 

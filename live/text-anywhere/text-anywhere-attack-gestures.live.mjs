@@ -2,7 +2,6 @@
 /* global window */
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { captureConsoleErrors } from '../page.mjs'
 import { settle, stable } from '../settle.mjs'
@@ -12,8 +11,7 @@ import { assertSliderDragEndsOnHotkey } from '../slider.mjs'
 import { OTHER_TOOL, OTHER_TOOL_KEY } from '../all-scripts.mjs'
 import { middleOf } from '../input.mjs'
 
-const { HANDLES, KEYPAD, NOT_NOTES, OPACITY_KEY, OPACITY_SLIDER, PICKER, SELECTION_RECTANGLE, SIZE_SLIDER, TEXT_BOX, TEXTS, WIDTH_KEY } = textAnywhere
-const { HOLD_TO_EDIT_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { HANDLES, HOLD_TO_EDIT_MS, KEYPAD, NOT_NOTES, OPACITY_KEY, OPACITY_SLIDER, PICKER, SELECTION_RECTANGLE, SIZE_SLIDER, TEXT_BOX, TEXTS, WIDTH_KEY } = textAnywhere
 const COLOR_BUTTON = `${KEYPAD} button[data-key="4"]`
 // In cells from the grid's top left: the note's start, a drag's end (a move by BY) and a cell clear of both.
 const NOTE_AT = [4.5, 4.5]

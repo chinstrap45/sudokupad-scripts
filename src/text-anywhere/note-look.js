@@ -1,7 +1,7 @@
 import { LIGHT_TEXT, contrastRatio, parseColor, savedHex, toHex } from '../../lib/color-math.js'
 import { shadeToContrast } from '../../lib/oklab.js'
-import { escapeHtml, rem } from '../../lib/plain.js'
-import { savedSliderValue, steppedSlider } from '../../lib/slider-keys.js'
+import { escapeHtml, rem } from '../../lib/basics.js'
+import { savedSliderValue, steppedSlider } from '../../lib/panel.js'
 import { BACKGROUND_RADIUS, BOX_SHAPE_CSS, CLASS_PREFIX, DEFAULT_COLOR, DEFAULT_INK, DEFAULT_OPACITY, DEFAULT_WIDTH, MARGIN_COLOR, MAX_WIDTH, MIN_WIDTH, NOTE_COLOR_COUNT, NOTE_COLOR_VAR, NOTE_OPACITY_VAR, NOTE_OWN_COLOR_VAR, OPACITY_RANGE, OUTLINES, OUTLINE_EM, OUTLINE_LABELS, PAGE_BACKGROUND, PIXEL_VAR, WIDTH_RANGE, WIDTH_STEP, colorVar } from './constants.js'
 import { inBox, notePadding, roundToTenth } from './geometry.js'
 /** @import { TextNote, Rect, Run } from './types.js' */

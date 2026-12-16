@@ -4,6 +4,8 @@ const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const extras = require('../pen-tool-extras.user.js')
 const byDigit = require('../auto-color-cells.user.js')
+const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
+const { saveRow } = require('../lib/settings-table.js')
 
 const inlineStyles = (html) => html.match(/\sstyle="[^"]*"/g) || []
 
@@ -34,7 +36,7 @@ test('Pen Tool Extras keeps its saved pen values, its one color-character map, i
   }))
 
   // Marks in the settings table: one row under the old key, read through the old circle names, saved like every other row.
-  const { SETTINGS, readSettings, saveRow } = extras
+  const { SETTINGS, readSettings } = extras
   assert.equal(SETTINGS.marks.key, 'EdgeMarks_marks')
   assert.deepEqual(extras.draftWithBox({ marks: SETTINGS.marks.fallback }, 'marks.x', false).marks, { ...SETTINGS.marks.fallback, x: false }, 'a marks box writes the table\'s row')
   const saved = { EdgeMarks_marks: { x: true, directions: true, dot: false, cornerX: true, cornerDot: false } }
@@ -50,7 +52,7 @@ test('Pen Tool Extras keeps its saved pen values, its one color-character map, i
   assert.deepEqual(kept.EdgeMarks_marks, { ...SETTINGS.marks.fallback, directions: false }, 'one unticked writes the key')
 
   // The Pen Tool Extras editor carries no inline style and Auto Color Cells' editor only its swatch colors.
-  const state = /** @type {Parameters<typeof extras.renderEditor>[0]} */ (/** @type {unknown} */ ({ colors: extras.SUDOKUPAD_PEN_COLORS, preset: 'sudokupad', presets: ['sudokupad'], missing: [], ...extras.settingDefaults(), off: [] }))
+  const state = /** @type {Parameters<typeof extras.renderEditor>[0]} */ (/** @type {unknown} */ ({ colors: SUDOKUPAD_PEN_COLORS, preset: 'sudokupad', presets: ['sudokupad'], missing: [], ...extras.settingDefaults(), off: [] }))
   assert.deepEqual(inlineStyles(extras.renderEditor(state)), [])
   const colorOf = (key) => ['#ff0000', '#00ff00', '#0000ff'][Number(key)]
   const html = byDigit.renderEditor({ groups: [{ key: '1', digits: ['1'] }], pages: byDigit.layoutPages([['0', '1', '2']], 0, colorOf), page: 0, brush: '1' })

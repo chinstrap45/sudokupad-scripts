@@ -7,8 +7,10 @@ const path = require('node:path')
 const { startScript } = require('./unit-start.js')
 const { fakeStore, asStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
-const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, lackingInternals, FEATURES, copiedSettings, pastedSettings, READERS, PAGE_COLOR_VAR, PAGE_SWATCHES, swatchIndexOf } = require('../dark-page.user.js')
+const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_COLOR_VAR, PAGE_SWATCHES, swatchIndexOf } = require('../dark-page.user.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 
 function rules () {

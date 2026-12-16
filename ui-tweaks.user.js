@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.131
+// @version      0.1.132
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -66,13 +66,11 @@ var __exports = (() => {
     copiedSettings: () => copiedSettings,
     ignoreKey: () => ignoreKey,
     isHeldTabToStop: () => isHeldTabToStop,
-    lackingInternals: () => lackingInternals,
     letterKeyHandlers: () => letterKeyHandlers,
     limitRightDrag: () => limitRightDrag,
     opensOnDigits: () => opensOnDigits,
     paintablePalette: () => paintablePalette,
     pastedOptions: () => pastedOptions,
-    pastedSettings: () => pastedSettings,
     readOptions: () => readOptions,
     removeColorPage: () => removeColorPage,
     samePalette: () => samePalette,
@@ -85,15 +83,20 @@ var __exports = (() => {
     withoutAddedPages: () => withoutAddedPages
   });
 
-  // lib/plain.js
-  // <lib:plain>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
-  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  // </lib:plain>
+  // lib/boot.js
+  // <lib:boot>
+  function inBrowser(start) {
+    if (typeof document !== "undefined") start();
+  }
+  function onSudokuPad(start) {
+    inBrowser(() => {
+      if (typeof Framework !== "undefined") return start();
+      document.addEventListener("DOMContentLoaded", () => {
+        if (typeof Framework !== "undefined") start();
+      }, { once: true });
+    });
+  }
+  // </lib:boot>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -452,8 +455,14 @@ ${stack}`;
   }
   // </lib:sudokupad>
 
-  // lib/write-style.js
-  // <lib:write-style>
+  // lib/basics.js
+  // <lib:basics>
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
+  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
   function writeStyle(id, css, doc = document) {
     let style = doc.getElementById(id);
     if (!style) {
@@ -463,7 +472,8 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:write-style>
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
+  // </lib:basics>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -1264,11 +1274,6 @@ ${stack}`;
     return event.key === TAB_KEY && event.repeat === true && toolOn && !dialogOpen;
   }
 
-  // lib/wrap-index.js
-  // <lib:wrap-index>
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:wrap-index>
-
   // src/ui-tweaks/wheel.js
   var WHEEL_NOTCH = 100;
   var WHEEL_LINE = WHEEL_NOTCH / 3;
@@ -1795,7 +1800,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   );
 
   // src/ui-tweaks/page.js
-  function runPage(guard, skips, scriptVersion) {
+  function runPage(guard, { version: scriptVersion, skips }) {
     const { saved, letterKeys, rightDrag, colorPages, wheel, welcomeBar, digitHalo, settings: settingsEntry } = guard.features;
     let options = DEFAULT_OPTIONS;
     let swapped = null;
@@ -2075,7 +2080,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.131";
+  var VERSION = "0.1.132";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
@@ -2110,11 +2115,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     }
   };
   var scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES });
-  function boot() {
-    if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
-    runPage(scriptGuard, pageSkips, VERSION);
-  }
-  if (typeof document !== "undefined") boot();
+  onSudokuPad(() => runPage(scriptGuard, { version: VERSION, skips: pageSkips }));
   return __toCommonJS(ui_tweaks_exports);
 })();
 
