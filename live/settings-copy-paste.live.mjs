@@ -60,6 +60,22 @@ for (const script of SETTINGS_SCRIPTS) {
       assert.deepEqual(await ownedSettings(p, script), before)
     })
 
+    it('puts a failed Paste\'s status on a full-width line under the title row, which stays as tall as it was (#1742)', async () => {
+      const layout = () => p.locator(STATUS).evaluate((status) => {
+        const box = (el) => { const { left, right, top, bottom, height } = el.getBoundingClientRect(); return { left, right, top, bottom, height } }
+        return { status: box(status), row: box(status.closest('.dialog').querySelector('[class$="title-row"]')), align: window.getComputedStyle(status).textAlign }
+      })
+      await p.locator(STATUS).evaluate((status) => { status.textContent = '' })
+      const before = await layout()
+      assert.equal(before.status.height, 0, 'an empty status takes no height')
+      await paste(p, 'not json')
+      const { status, row, align } = await layout()
+      assert.equal(row.height, before.row.height, 'the title row is as tall as before')
+      assert.equal(status.top >= row.bottom, true, `under the title row: ${JSON.stringify([row, status])}`)
+      assert.deepEqual([Math.round(status.left), Math.round(status.right)], [Math.round(row.left), Math.round(row.right)], 'as wide as the row')
+      assert.equal(align, 'left')
+    })
+
     it('had no page error', () => assert.deepEqual(errors, []))
   })
 }
