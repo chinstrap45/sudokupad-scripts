@@ -1,5 +1,6 @@
 import { DARK_PAGE_COLOR_VAR, HELD_CURSOR_CLASS, HELD_CURSOR_VAR, LAYER_ID, SCROLLS_CLASS, TEXT_CLASS } from './constants.js'
 import { roundToTenth } from './geometry.js'
+import { CONTROLS_SELECTOR } from '../../lib/sudokupad.js'
 
 // What is read off SudokuPad's page and the drawn elements: the board's place on screen, the notes' layer, what a press is over.
 
@@ -8,7 +9,6 @@ export const boardSvg = () => Framework.app.svgRenderer.getElem()
 export const ABOVE_NOTES = '.dialog-overlay, #appmenu, [role="menu"]'
 const CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`
 // The control panel's box is larger than what is drawn in it: a div with no text, fill or picture of its own is only layout.
-const CONTROLS_BOX = '#controls'
 const isLayoutOnly = (element) => {
   if (element.tagName !== 'DIV') return false
   const style = window.getComputedStyle(element)
@@ -19,7 +19,7 @@ const isLayoutOnly = (element) => {
 export const overControl = (event) => {
   if (!(event.target instanceof window.Element)) return false
   if (event.target.closest(CONTROLS) !== null) return true
-  const box = event.target.closest(CONTROLS_BOX)
+  const box = event.target.closest(CONTROLS_SELECTOR)
   if (box === null) return false
   return document.elementsFromPoint(event.clientX, event.clientY).some((element) => box.contains(element) && !isLayoutOnly(element))
 }

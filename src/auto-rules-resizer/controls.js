@@ -1,5 +1,5 @@
 // The widgets the script puts on the page (the font bar and the two drag corners), and what finds the rules pane and its column.
-import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
+import { SUDOKUPAD_PURPLE, CONTROLS_SELECTOR } from '../../lib/sudokupad.js'
 import { CONTROL_HOVER } from '../../lib/settings-dialog.js'
 import { CLASS_PREFIX, ID, FONT_BAR_ID } from './ids.js'
 import { clearFit } from './fit-pane.js'
@@ -51,7 +51,7 @@ const STYLE = `
 
 const computedStyle = (el) => window.getComputedStyle(el)
 const rulesPane = () => /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
-const controlsColumn = () => document.getElementById('controls')
+const controlsColumn = () => /** @type {HTMLElement | null} */ (document.querySelector(CONTROLS_SELECTOR))
 
 // Sizes are passed in: a corner hidden until hover measures 0 x 0.
 function place (el, left, top, width, height) {
