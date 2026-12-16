@@ -58,10 +58,11 @@ group's color and keeps it in step as you solve. The button turns coloring on an
   or off. Settings copied before this version are accepted: a separate digit profile or digit colors set off in them are ignored.
 - **The mode** is on or off. A switch at the button's top left (`lib/button-switch.js`) is filled with its knob right while
   coloring is on and outlined with its knob left while it is off or the button is grayed. The chips draw the mode the way it
-  colors the board: on fills the cells with their group colors and SudokuPad's blue digits; off draws them white and gray. The
-  button's tooltip names the mode too, `Auto Color Cells: On` or `Auto Color Cells: Off`. A short press on the button turns
-  coloring on or off: turning on colors the grid and turning off takes the active profile's group colors off. Only the button
-  does this: the settings dialog's Save, Restore defaults and Paste settings leave coloring on or off as it was.
+  colors the board: on fills the cells with their group colors and SudokuPad's blue digits; off draws them white and gray (dark
+  with light gray digits under Dark Page's dark buttons). The button's tooltip names the mode too, `Auto Color Cells: On` or
+  `Auto Color Cells: Off`. A short press on the button turns coloring on or off: turning on colors the grid and turning off takes
+  the active profile's group colors off. Only the button does this: the settings dialog's Save, Restore defaults and Paste
+  settings leave coloring on or off as it was.
 - **A grayed button**: when cell coloring is off because SudokuPad changed, the button is grayed and says so
   ([What every script shares](shared.md)), and a press changes nothing. The profile menu still opens.
 - **Saved**, the mode is `ColorByDigit_ticks`, `{ on }`. A fresh install starts off, so installing the script changes nothing

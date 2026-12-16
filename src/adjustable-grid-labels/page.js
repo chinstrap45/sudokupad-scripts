@@ -528,7 +528,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
   // hex of its own takes from the default or the page (the numbers) or mixes with the band under it (the highlight).
   const COLOR_SHOWN = {
     color: (values) => ({ value: chosenHex(values.color) || unchosenColor(values), readout: chosenHex(values.color) || (values.color === QUIET_COLOR ? 'default' : 'page text color'), unset: values.color === DEFAULT_SETTINGS.color }),
-    band: (values) => ({ value: values.band, readout: values.band, unset: values.band === DEFAULT_SETTINGS.band }),
+    band: (values) => ({ value: values.band, readout: values.band === DEFAULT_SETTINGS.band ? 'default' : values.band, unset: values.band === DEFAULT_SETTINGS.band }),
     highlightColor: (values) => ({ value: shownHighlight(values, darkPage(), darkPageColor()), readout: values.highlightColor || 'band tint', unset: !values.highlightColor })
   }
   function drawControl (root, name, values) {

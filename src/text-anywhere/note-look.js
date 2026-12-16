@@ -1,8 +1,8 @@
-import { contrastRatio, parseColor, savedHex, toHex } from '../../lib/color-math.js'
+import { LIGHT_TEXT, contrastRatio, parseColor, savedHex, toHex } from '../../lib/color-math.js'
 import { shadeToContrast } from '../../lib/oklab.js'
 import { escapeHtml, rem } from '../../lib/basics.js'
 import { savedSliderValue, steppedSlider } from '../../lib/panel.js'
-import { BACKGROUND_RADIUS, BOX_SHAPE_CSS, CLASS_PREFIX, DEFAULT_COLOR, DEFAULT_OPACITY, DEFAULT_WIDTH, MARGIN_COLOR, MAX_WIDTH, MIN_WIDTH, NOTE_COLOR_COUNT, NOTE_COLOR_VAR, NOTE_OPACITY_VAR, NOTE_OWN_COLOR_VAR, OPACITY_RANGE, OUTLINES, OUTLINE_EM, OUTLINE_LABELS, PAGE_BACKGROUND, PIXEL_VAR, WIDTH_RANGE, WIDTH_STEP, colorVar } from './constants.js'
+import { BACKGROUND_RADIUS, BOX_SHAPE_CSS, CLASS_PREFIX, DEFAULT_COLOR, DEFAULT_INK, DEFAULT_OPACITY, DEFAULT_WIDTH, MARGIN_COLOR, MAX_WIDTH, MIN_WIDTH, NOTE_COLOR_COUNT, NOTE_COLOR_VAR, NOTE_OPACITY_VAR, NOTE_OWN_COLOR_VAR, OPACITY_RANGE, OUTLINES, OUTLINE_EM, OUTLINE_LABELS, PAGE_BACKGROUND, PIXEL_VAR, WIDTH_RANGE, WIDTH_STEP, colorVar } from './constants.js'
 import { inBox, notePadding, roundToTenth } from './geometry.js'
 /** @import { TextNote, Rect, Run } from './types.js' */
 
@@ -39,6 +39,20 @@ export function readableShade (own, behind) {
   const [ink, ground] = [own, behind].map(parseColor)
   if (!ink || !ground || contrastRatio(ink, ground) >= MIN_CONTRAST) return null
   return shadeToContrast(ink, ground, MIN_CONTRAST, false)
+}
+
+// An off-board note's ink on `behind`: the default color, `own` equal to DEFAULT_INK on DEFAULT_COLOR, takes the light ink where that reads;
+// a chosen color is only shaded until it reads. null where the note keeps `own`.
+/**
+ * @param {string} own
+ * @param {string} behind
+ * @param {boolean} [isDefaultColor] true for a note in DEFAULT_COLOR
+ */
+export function offBoardInk (own, behind, isDefaultColor = false) {
+  const [ink, light, ground] = [own, LIGHT_TEXT, behind].map(parseColor)
+  const isDefault = isDefaultColor && ink && toHex(ink) === DEFAULT_INK
+  if (isDefault && ground && contrastRatio(light, ground) >= MIN_CONTRAST) return LIGHT_TEXT
+  return readableShade(own, behind)
 }
 
 // The color an off-board note's text must read on: Dark Page's color `page`, or its box's. null where the note keeps its own color: with no Dark Page,

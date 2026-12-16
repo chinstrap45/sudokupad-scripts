@@ -9,7 +9,7 @@ import { GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SCRIPT_NAME } from './names.js'
 import { upgradeSaved, EARLIER_LOOK, LOOK_KEY, OPTION_NAMES, sidesOn, migrateSides, upgradedSides, DEFAULT_SETTINGS, SIZE_RANGE, readSettings, saveSettings, copiedSettings, READERS, savedPick, loadPick, savePick, forgetPick, savedLabelledRange, loadLabelledRange, saveLabelledRange, forgetLabelledRange, PICK_PREFIX, PICK_INDEX_KEY, RANGE_PREFIX, RANGE_INDEX_KEY, SETTING_ROWS } from './saved.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.8.64'
+const VERSION = '0.8.65'
 // A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'adjustable-grid-labels'
 

@@ -64,8 +64,8 @@ The full reference, with every profile and setting, is [docs/auto-color-cells.md
 
 - Pick one of six swatches (black, navy, green, plum, brown, slate) or **Custom…** in the settings dialog, or use Restore defaults to go back to black. The page behind the dialog shows the color. The choice is kept and applies without a reload.
 - The page's own text turns dark on a light color.
-- On a dark color, the control buttons go dark gray with light purple icons, and the two tool panels (Pen Tool Extras and Text Anywhere) and the dimmed background behind a dialog go dark too. On a light color, they stay as SudokuPad draws them.
-- A Text Anywhere note beside the board in a color too dark to read on the page is drawn in a lighter shade of it (darker, on a light page color). Its saved color stays.
+- On a dark color, the control buttons go dark gray with light purple icons, and the two tool panels (Pen Tool Extras and Text Anywhere), Auto Color Cells' chips while its coloring is off and the dimmed background behind a dialog go dark too. On a light color, they stay as SudokuPad draws them.
+- On a dark page, a Text Anywhere note beside the board in the default color is drawn in a light ink. One in another color too dark to read on the page is drawn in a lighter shade of it (darker, on a light page color). Its saved color stays.
 - Puzzle colors stay as intended, unlike SudokuPad's dark mode.
 
 ### Auto Rules Resizer

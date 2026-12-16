@@ -4,6 +4,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { scriptFiles, scriptSource } = require('../script-registry.js')
 const darkPage = require('../dark-page.user.js')
+const autoColorCells = require('../auto-color-cells.user.js')
 const penToolExtras = require('../pen-tool-extras.user.js')
 const textAnywhere = require('../text-anywhere.user.js')
 const autoRulesResizer = require('../auto-rules-resizer.user.js')
@@ -24,6 +25,17 @@ test('a pasted copy of any script\'s settings is named for that script by the sh
 })
 
 const darkCss = darkPage.buildCss(darkPage.DEFAULT_COLOR)
+
+test('Dark Page darkens Auto Color Cells\' Off chips by the ids and roles Auto Color Cells draws them with', () => {
+  const html = autoColorCells.iconHtml('off', [{ digit: '1', cellKey: '1' }], () => '#f00')
+  assert.ok(html.includes('data-role="switch" data-on="false"'), html)
+  assert.ok(html.includes('data-role="chips"'), html)
+  assert.ok(html.includes('fill="none"'), html)
+  const offChips = `#${darkPage.CHIP_BUTTON_ID}:has([data-role="switch"][data-on="false"]) [data-role="chips"]`
+  assert.ok(darkCss.includes(`${offChips} rect:not([fill="none"])`), 'no Off chips cell-fill rule excluding the fill="none" outline in Dark Page\'s CSS')
+  assert.ok(darkCss.includes(`${offChips} text`), 'no Off chips digit-fill rule in Dark Page\'s CSS')
+  assert.equal(autoColorCells.BUTTON, `#${darkPage.CHIP_BUTTON_ID}`)
+})
 
 test('Dark Page styles the Pen Tool Extras tray by the class Pen Tool Extras gives it', () => {
   assert.equal(darkPage.PEN_TOOL_EXTRAS_TRAY_CLASS, penToolExtras.TRAY_CLASS)
