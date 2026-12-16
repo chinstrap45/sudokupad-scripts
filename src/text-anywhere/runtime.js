@@ -4,6 +4,7 @@ import { colorSetCss, editedColorSet, hexColor, storedColorSet } from '../../lib
 import { installHoldToEdit, pickerCss, refreshPickers } from '../../lib/hold-to-edit.js'
 import { nameToolButton } from '../../lib/off-button.js'
 import { paletteNoteHtml, readCellColor, readPenColor } from '../../lib/palette.js'
+import { watchPageStyles } from '../../lib/page-style-watch.js'
 import { PANEL_COLUMNS, SETTINGS_ICON_SVG, TRAY_COLOR, panelCss } from '../../lib/panel.js'
 import { PRESETS_LEFT_OUT, missingColorsText } from '../../lib/pen-presets.js'
 import { PRIMARY_BUTTON, PRIMARY_HELD, SECONDARY_BUTTON, SECONDARY_HELD, hasChord, typedIntoField } from '../../lib/plain.js'
@@ -120,17 +121,6 @@ export function runScript (version) {
     return JSON.stringify([page, colorSet?.colors ?? COLOR_NUMBERS.map(readPenColor)])
   }
   let shadedFor = ''
-
-  // Dark Page's color and Text Anywhere's own colors reach the page as style elements, in the head or, from a script run before the head was there, beside it.
-  function watchShades () {
-    const mutations = new window.MutationObserver((records) => {
-      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === 'STYLE' && node.parentNode === document.documentElement) mutations.observe(node, { childList: true })
-      inFrame('shade', () => { if (shadeKey() !== shadedFor) showBoxes() }, boardNotes)
-    })
-    mutations.observe(document.head, { childList: true, subtree: true, characterData: true })
-    mutations.observe(document.documentElement, { childList: true })
-    for (const node of document.documentElement.children) if (node.nodeName === 'STYLE') mutations.observe(node, { childList: true })
-  }
 
   function styleNote (element, note, map) {
     const backdrop = backdropOf(note, map)
@@ -2365,7 +2355,7 @@ export function runScript (version) {
       app.puzzle.on('progressloaded', undoMarks.bind(marksLoaded))
     })
     boardNotes.run(() => {
-      watchShades()
+      watchPageStyles(() => inFrame('shade', () => { if (shadeKey() !== shadedFor) showBoxes() }, boardNotes))
       app.puzzle.on('loaded', boardNotes.bind(showSavedNotes))
       app.on('restarted', boardNotes.bind(restartNotes))
       if (app.puzzle.currentPuzzle) showSavedNotes()

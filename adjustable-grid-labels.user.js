@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.57
+// @version      0.8.58
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1423,6 +1423,20 @@ ${stack}`;
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
   // </lib:settings-table>
 
+  // lib/page-style-watch.js
+  // <lib:page-style-watch>
+  function watchPageStyles(onChange) {
+    const root = document.documentElement;
+    const mutations = new window.MutationObserver((records) => {
+      for (const { addedNodes } of records) for (const node of addedNodes || []) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
+      onChange();
+    });
+    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
+    mutations.observe(root, { childList: true, attributes: true });
+    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
+  }
+  // </lib:page-style-watch>
+
   // lib/slider-row.js
   // <lib:slider-row>
   var SLIDER_TRACK_REM = 0.8;
@@ -2630,15 +2644,6 @@ ${stack}`;
         if (range) saveLabelledRange(pickStore, currentPuzzleKey(), range);
       })));
       applySettings(read);
-      labels.run(() => {
-        let wasDark = darkPage();
-        new window.MutationObserver(labels.bind(() => {
-          const dark = darkPage();
-          if (dark === wasDark) return;
-          wasDark = dark;
-          paintLabels();
-        })).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-      });
       addSettingsEntry(dialogs, settingsEntry, { name: "adjustablegridlabels", content: SCRIPT_NAME, open: openDialog });
       button.run(() => {
         installButton();
@@ -2648,21 +2653,26 @@ ${stack}`;
           showButtonState();
           buttonMenu.redraw();
         });
-        let inkWasDark = darkPage();
-        new window.MutationObserver(button.bind(() => {
-          const dark = darkPage();
-          if (dark === inkWasDark) return;
-          inkWasDark = dark;
-          showButtonState();
-        })).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
       });
+      const followDarkPage = () => {
+        let wasDark = darkPage();
+        watchPageStyles(() => {
+          const dark = darkPage();
+          if (dark === wasDark) return;
+          wasDark = dark;
+          paintLabels();
+          button.run(showButtonState);
+        });
+      };
+      labels.run(followDarkPage);
+      if (labels.off) button.run(followDarkPage);
     };
     Object.assign(skips, { removeLabels, stopSelection, endPick: () => endPick?.(), closeButtonMenu: () => buttonMenu.close() });
     guard.start(start);
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.57";
+  var VERSION = "0.8.58";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

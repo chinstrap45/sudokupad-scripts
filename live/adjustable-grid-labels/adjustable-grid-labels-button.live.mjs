@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
 import { readyForPicture } from '../page.mjs'
+import { cellState, emptyCell, enter } from '../board.mjs'
 import { SWITCH_OFF, SWITCH_ON, switchOn, assertSwitchPlaced } from '../button-switch.mjs'
 import { BUTTON, closeClean, DIALOG, expectedLabels, FILE, GROUP_ID, MENU, open, openMenu, readLabels, savedKeys, sidesOf, SUDOKUPAD_LABELS, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
@@ -200,5 +201,40 @@ describe('Adjustable Grid Labels with a failing button', () => {
     } finally {
       await context.close()
     }
+  })
+})
+
+describe('Adjustable Grid Labels\' Dark Page watch', { concurrency: false }, () => {
+  let context, p, errors
+
+  beforeEach(async () => { ;({ context, p, errors } = await open(browser())) })
+  afterEach(() => closeClean({ context, errors }))
+
+  // Each read of the page color is a forced style recalculation (#1696).
+  it('an entry reads no page color; a style added beside the head still turns the icon\'s numbers dark', async () => {
+    await p.evaluate(() => {
+      const real = window.getComputedStyle
+      ;/** @type {any} */ (window).pageColorReads = 0
+      window.getComputedStyle = (element, ...rest) => {
+        const stack = String(new Error().stack)
+        // The selected cell's highlight reads the color itself on each act, watch or no watch.
+        if (element === document.body && stack.includes('darkPageColor') && !stack.includes('paintSelection')) /** @type {any} */ (window).pageColorReads++
+        return real.call(window, element, ...rest)
+      }
+    })
+    const cell = await emptyCell(p)
+    await enter(p, ...cell, '5')
+    assert.equal(await settle(async () => JSON.parse(await cellState(p, cell)).value, '5'), '5', 'the entry is on the board')
+    // A second of SudokuPad's own timer ticking over.
+    await p.waitForTimeout(1100)
+    assert.equal(await p.evaluate(() => /** @type {any} */ (window).pageColorReads), 0)
+
+    const ink = () => p.locator(`${BUTTON} svg text`).first().evaluate((text) => window.getComputedStyle(text).fill)
+    await p.evaluate(() => {
+      const style = document.createElement('style')
+      document.documentElement.appendChild(style)
+      style.textContent = 'body { --dark-page-color: #000000 }'
+    })
+    assert.equal(await settle(ink, 'rgb(42, 42, 42)'), 'rgb(42, 42, 42)')
   })
 })
