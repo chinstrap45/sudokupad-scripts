@@ -515,7 +515,8 @@ function envFor (p, puzzle, { beforeReload, reads }) {
       reads.uiTweaksOffNote = await p.locator(`.dialog:has(${UI_TWEAKS_DIALOG}) [data-role="off-note"]`).textContent()
       const box = (id) => p.locator(`${UI_TWEAKS_DIALOG} input[data-option="${id}"]`)
       await box('hideSelect').setChecked(hideSelect)
-      await box('wrapButtons').setChecked(wrapButtons)
+      // Disabled while another script wraps the row.
+      if (await box('wrapButtons').isEnabled()) await box('wrapButtons').setChecked(wrapButtons)
       // The Tab option ends where it began: a rule says Tab never switches to letters.
       if (toggleTab) {
         const was = await box('tab').isChecked()
