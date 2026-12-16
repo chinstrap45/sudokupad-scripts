@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.58
+// @version      0.8.59
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1425,14 +1425,14 @@ ${stack}`;
 
   // lib/page-style-watch.js
   // <lib:page-style-watch>
-  function watchPageStyles(onChange) {
+  function watchPageStyles(onChange, { attributes = false } = {}) {
     const root = document.documentElement;
     const mutations = new window.MutationObserver((records) => {
-      for (const { addedNodes } of records) for (const node of addedNodes || []) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
+      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
       onChange();
     });
     mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
-    mutations.observe(root, { childList: true, attributes: true });
+    mutations.observe(root, { childList: true, attributes });
     for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
   }
   // </lib:page-style-watch>
@@ -2657,12 +2657,12 @@ ${stack}`;
       const followDarkPage = () => {
         let wasDark = darkPage();
         watchPageStyles(() => {
-          const dark = darkPage();
+          const dark = (labels.off ? button : labels).run(darkPage, () => wasDark);
           if (dark === wasDark) return;
           wasDark = dark;
           paintLabels();
           button.run(showButtonState);
-        });
+        }, { attributes: true });
       };
       labels.run(followDarkPage);
       if (labels.off) button.run(followDarkPage);
@@ -2672,7 +2672,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.58";
+  var VERSION = "0.8.59";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

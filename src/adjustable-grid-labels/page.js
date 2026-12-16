@@ -714,12 +714,13 @@ export function runPage (guard, skips, scriptVersion) {
     const followDarkPage = () => {
       let wasDark = darkPage()
       watchPageStyles(() => {
-        const dark = darkPage()
+        // Guarded by whichever feature still runs, so one turning off leaves the other following.
+        const dark = (labels.off ? button : labels).run(darkPage, () => wasDark)
         if (dark === wasDark) return
         wasDark = dark
         paintLabels()
         button.run(showButtonState)
-      })
+      }, { attributes: true })
     }
     labels.run(followDarkPage)
     if (labels.off) button.run(followDarkPage)

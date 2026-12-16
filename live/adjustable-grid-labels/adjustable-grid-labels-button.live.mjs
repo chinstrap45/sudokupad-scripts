@@ -211,7 +211,7 @@ describe('Adjustable Grid Labels\' Dark Page watch', { concurrency: false }, () 
   afterEach(() => closeClean({ context, errors }))
 
   // Each read of the page color is a forced style recalculation (#1696).
-  it('an entry reads no page color; a style added beside the head still turns the icon\'s numbers dark', async () => {
+  it('an entry makes the watch read no page color; a style added beside the head still turns the icon\'s numbers dark', async () => {
     await p.evaluate(() => {
       const real = window.getComputedStyle
       ;/** @type {any} */ (window).pageColorReads = 0
@@ -232,9 +232,11 @@ describe('Adjustable Grid Labels\' Dark Page watch', { concurrency: false }, () 
     const ink = () => p.locator(`${BUTTON} svg text`).first().evaluate((text) => window.getComputedStyle(text).fill)
     await p.evaluate(() => {
       const style = document.createElement('style')
+      style.id = 'planted-dark-page'
       document.documentElement.appendChild(style)
-      style.textContent = 'body { --dark-page-color: #000000 }'
     })
+    // The text is set in a later step, as Dark Page does when its color changes.
+    await p.evaluate(() => { document.getElementById('planted-dark-page').textContent = 'body { --dark-page-color: #000000 }' })
     assert.equal(await settle(ink, 'rgb(42, 42, 42)'), 'rgb(42, 42, 42)')
   })
 })
