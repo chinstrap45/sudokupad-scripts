@@ -13,8 +13,8 @@ const entryOf = (folder) => `${folder}/${path.basename(folder)}.js`
 const folders = Object.values(SOURCE_FOLDERS)
 
 // What each `import` or `export ... from` statement names, a JSDoc type's `import()` not among them.
-const importsOf = (file) => [...read(file).matchAll(/^(?:import|export)\b[^'\n]*(?:\n[^'\n]*)*?from '([^']+)'/gm)]
-  .map((m) => path.join(path.dirname(file), m[1]))
+const importsOf = (file) => [...read(file).matchAll(/^import '([^']+)'|^(?:import|export)\b[^'\n]*(?:\n[^'\n]*)*?from '([^']+)'/gm)]
+  .map((m) => path.join(path.dirname(file), m[1] ?? m[2]))
 
 test('every entry file starts its script through a wait of lib/boot.js, and writes no boot of its own', () => {
   for (const folder of folders) {
