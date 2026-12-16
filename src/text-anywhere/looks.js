@@ -7,12 +7,17 @@ import { BACKGROUND_KEY, COLORS_KEY, COLOR_KEY } from './keys.js'
 import { lookTarget, panelLooks } from './note-changes.js'
 import { nextNoteWidth, readOpacity, readWidth, sizeStep, steppedNote, textSizeFor } from './note-look.js'
 import { boardSize } from './page.js'
-import { LOOKS, dialogPalette, lookRow, penColorSet, readLooks, readNoteColorSet, saveLook, startColorSet } from './saved-looks.js'
+import { LOOKS, dialogPalette, lookRow, penColorSet, readNoteColorSet, saveLook, startColorSet } from './saved-looks.js'
+
+// `read` puts a value off the slider's steps on the default, where the row's reader would refuse it: a slider always sets a look.
+export const SLIDER_LOOKS = {
+  [SIZE_SLIDER]: { name: 'width', shown: 'sizeShown', label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
+  [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
+}
 
 // The color and look choices: what a choice changes, and what is saved of it.
+/** @param {import('./types.js').Deps} deps */
 export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
-  // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
-  const look = readLooks(/** @type {any} */ ({ getData: () => null }))
   function changeOpen (change) {
     parts.noteList.writeNote(state.textBox.index, change(state.textBox.note))
     parts.panel.showPanelValues()
@@ -48,7 +53,7 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   }
   function setLook (name, value) {
     const row = lookRow(name)
-    look[name] = value
+    state.look[name] = value
     saveLook(savedData, row, value)
     if (row.redraws) showBoxes()
     if (row.shows) parts.panel.showSliderRows()
@@ -78,12 +83,7 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
   }
   const panelValues = () => {
     const notes = targetNotes()
-    return notes ? panelLooks(notes) : { color: state.color, width: look.width, opacity: look.opacity }
-  }
-  // `read` puts a value off the slider's steps on the default, where the row's reader would refuse it: a slider always sets a look.
-  const SLIDER_LOOKS = {
-    [SIZE_SLIDER]: { name: 'width', shown: 'sizeShown', label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
-    [OPACITY_SLIDER]: { name: 'opacity', shown: 'opacityShown', label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
+    return notes ? panelLooks(notes) : { color: state.color, width: state.look.width, opacity: state.look.opacity }
   }
   // A width the panel shows for a note is that note's, scaled to this grid; the next note's is saved in 9x9 units.
   const setNextLook = (name, value) => setLook(name, name === 'width' && targetNotes() ? readWidth(nextNoteWidth(value, boardSize())) : value)
@@ -101,5 +101,5 @@ export function createLooks ({ boardNotes, presets, savedData, state, parts }) {
     parts.panel.showPanelValues()
   }
 
-  return { look, showBoxes, showColors, SLIDER_LOOKS, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, stepSize, pickColor }
+  return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, stepSize, pickColor }
 }

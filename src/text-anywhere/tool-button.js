@@ -3,11 +3,13 @@ import { writeStyle } from '../../lib/write-style.js'
 import { BUTTON_ICON, SCRIPT_NAME, TOOL_BUTTON_STYLE_ID, TOOL_NAME } from './constants.js'
 import { TOOL_BUTTON_CSS } from './styles.js'
 
+export const TOOL_BUTTON_CONTENT = `<div class="icon">${BUTTON_ICON}</div>Text`
+
 // The tool's button, and how it stays, grayed, when the tool fails.
+/** @param {import('./types.js').Deps} deps */
 export function createToolButton ({ guard, textTool }) {
   // What SudokuPad's tool buttons act on (docs/research/sudokupad-custom-tool.md § The right button).
   const PRESS_TYPES = ['mousedown', 'touchstart']
-  const TOOL_BUTTON_CONTENT = `<div class="icon">${BUTTON_ICON}</div>Text`
   // A tool that could not start has no button yet (`Framework.addTool` sits inside the feature), so one is made here, with what SudokuPad's own tool buttons hold.
   function toolButtonOrNew () {
     const existing = document.getElementById(`control-${TOOL_NAME}`)
@@ -39,5 +41,5 @@ export function createToolButton ({ guard, textTool }) {
     }
   }
 
-  return { grayToolButton, TOOL_BUTTON_CONTENT }
+  return { grayToolButton }
 }

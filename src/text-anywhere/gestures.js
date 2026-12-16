@@ -5,6 +5,7 @@ import { noteOpacity } from './note-look.js'
 import { NOTE_ELEMENT, boardMap, darkPageColor, holdCursor, notesLayer, placeOver } from './page.js'
 
 // A press on the notes or the board: click, selection rectangle, move and erase.
+/** @param {import('./types.js').Deps} deps */
 export function createGestures ({ state, parts }) {
   const notesOnBoard = (map) => state.puzzleNotes.map((note) => boardView(note, map.toBoard))
   // Keeps the pointer's samples of the last SPEED_WINDOW_MS and draws a move again once the pointer has stood still that long, so a note held near a line then snaps.
@@ -45,7 +46,7 @@ export function createGestures ({ state, parts }) {
   // A held Ctrl or Shift switches the tool for as long as it is held with the button still down, which loses nothing: `kept` lets the move end as the release would.
   function endGesture (kept = false) {
     parts.keyHolds.stopHold()
-    parts.keyHolds.sizeHold.stop()
+    parts.keyHolds.stopSizeHold()
     parts.saving.releaseHeld()
     parts.board.flushFrame()
     state.erasing = null
@@ -68,7 +69,7 @@ export function createGestures ({ state, parts }) {
     const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]]
     return { left: Math.min(ax, bx), top: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay) }
   }
-  const notesInRectangle = (d, map) => state.notesHidden ? [] : notesTouched(notesOnBoard(map), map.toBoard(d.points[0]), map.toBoard(d.points[d.points.length - 1]), parts.looks.look.outline)
+  const notesInRectangle = (d, map) => state.notesHidden ? [] : notesTouched(notesOnBoard(map), map.toBoard(d.points[0]), map.toBoard(d.points[d.points.length - 1]), state.look.outline)
   function showRectangle (d) {
     if (!d.rectangle) {
       d.rectangle = document.createElement('div')
@@ -116,8 +117,8 @@ export function createGestures ({ state, parts }) {
     if (!note) return { offset: raw, guides: [] }
     const reach = SELECTION_OFFSET_PX + SELECTION_OUTLINE_PX / 2
     const lines = (axis) => gridLines(Framework.app.grid[axis === 0 ? 'cols' : 'rows'], (k) => map.toScreen(axis === 0 ? [k * CELL_UNITS, 0] : [0, k * CELL_UNITS])[axis])
-    const box = noteScreenBox(note, map, parts.looks.look.outline)
-    const others = state.puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, parts.looks.look.outline))
+    const box = noteScreenBox(note, map, state.look.outline)
+    const others = state.puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, state.look.outline))
     const snaps = [['left', 'right'], ['top', 'bottom']].map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
       lines: lines(axis), reach, others: others.map((other) => ({ lo: other[near], hi: other[far] }))
     }))
@@ -185,7 +186,7 @@ export function createGestures ({ state, parts }) {
   function touchAlong (from, to, map) {
     const [a, b] = [from, to].map(map.toScreen)
     for (const note of state.puzzleNotes) {
-      if (touchesBox(grownBox(noteScreenBox(note, map, parts.looks.look.outline), HIT_MARGIN_PX), a, b)) state.erasing.touched.add(note)
+      if (touchesBox(grownBox(noteScreenBox(note, map, state.look.outline), HIT_MARGIN_PX), a, b)) state.erasing.touched.add(note)
     }
   }
   function touchMoves () {

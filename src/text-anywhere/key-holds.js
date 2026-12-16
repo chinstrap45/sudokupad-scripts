@@ -3,15 +3,17 @@ import { NUDGING_CLASS } from './constants.js'
 import { NUDGE_PX, NUDGE_SHIFT_PX, nudgeStep } from './drag.js'
 import { boardMap, dialogIsOpen, notesLayer } from './page.js'
 
+export const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+export const DELETE_KEYS = { Delete: true, Backspace: true }
+
 // What a key press or a held key does to the selected notes or the next size.
+/** @param {import('./types.js').Deps} deps */
 export function createKeyHolds ({ state, parts }) {
-  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
-  const DELETE_KEYS = { Delete: true, Backspace: true }
   function nudgeSelected (direction, step) {
     const map = boardMap()
     const moved = parts.board.movedBy(state.selected.map((index) => ({ index, note: state.puzzleNotes[index] })), direction.map((v) => v * step), map)
     if (!moved.every(({ middle }) => parts.board.reachable(middle))) return
-    parts.saving.gestureHold.start(state.puzzleNotes)
+    parts.saving.startHold()
     parts.board.place(moved, map)
     parts.board.keepDrawnPoints(state.selected, map)
     state.nudged = true
@@ -85,5 +87,7 @@ export function createKeyHolds ({ state, parts }) {
     endNudge()
   }
 
-  return { endNudge, stopHold, saveNudge, sizeHold, showChrome, ARROWS, DELETE_KEYS, pressArrow, pressSizeKey, releaseKey }
+  const stopSizeHold = () => sizeHold.stop()
+
+  return { endNudge, stopHold, saveNudge, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey }
 }

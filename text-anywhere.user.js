@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.170
+// @version      0.46.171
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -3051,7 +3051,7 @@ ${stack}`;
 
   // src/text-anywhere/note-view.js
   function createNoteView({ state, parts }) {
-    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, parts.looks.look.outline).map((v, i) => v + offset[i]), map.box);
+    const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box);
     function noteInk(note, backdrop) {
       const css = noteColorCss(note.color);
       if (backdrop !== MARGIN_COLOR) return css;
@@ -3059,7 +3059,7 @@ ${stack}`;
       if (!page) return css;
       const ink = state.colorSet ? state.colorSet.colors[note.color] : readPenColor(note.color);
       const light = window.getComputedStyle(document.body).getPropertyValue(BODY_BG_VAR).trim() || BOX_WHITE;
-      const behind = shadedAgainst(note, parts.looks.look.boxColor, { ink, page, light });
+      const behind = shadedAgainst(note, state.look.boxColor, { ink, page, light });
       return behind && readableShade(ink, behind) || css;
     }
     function shadeKey() {
@@ -3069,7 +3069,7 @@ ${stack}`;
     }
     function styleNote(element, note, map) {
       const backdrop = backdropOf(note, map);
-      applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, parts.looks.look, noteInk(note, backdrop)));
+      applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, state.look, noteInk(note, backdrop)));
       element.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg));
     }
     function struckPieces(text) {
@@ -3171,9 +3171,9 @@ ${stack}`;
   // </lib:off-button>
 
   // src/text-anywhere/tool-button.js
+  var TOOL_BUTTON_CONTENT = `<div class="icon">${BUTTON_ICON}</div>Text`;
   function createToolButton({ guard, textTool }) {
     const PRESS_TYPES = ["mousedown", "touchstart"];
-    const TOOL_BUTTON_CONTENT = `<div class="icon">${BUTTON_ICON}</div>Text`;
     function toolButtonOrNew() {
       const existing = document.getElementById(`control-${TOOL_NAME}`);
       if (existing) return existing;
@@ -3205,15 +3205,15 @@ ${stack}`;
         }, { capture: true, passive: false });
       }
     }
-    return { grayToolButton, TOOL_BUTTON_CONTENT };
+    return { grayToolButton };
   }
 
   // src/text-anywhere/looks.js
+  var SLIDER_LOOKS = {
+    [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
+    [OPACITY_SLIDER]: { name: "opacity", shown: "opacityShown", label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
+  };
   function createLooks({ boardNotes, presets, savedData, state, parts }) {
-    const look = readLooks(
-      /** @type {any} */
-      { getData: () => null }
-    );
     function changeOpen(change) {
       parts.noteList.writeNote(state.textBox.index, change(state.textBox.note));
       parts.panel.showPanelValues();
@@ -3250,7 +3250,7 @@ ${stack}`;
     }
     function setLook(name, value) {
       const row = lookRow(name);
-      look[name] = value;
+      state.look[name] = value;
       saveLook(savedData, row, value);
       if (row.redraws) showBoxes();
       if (row.shows) parts.panel.showSliderRows();
@@ -3280,11 +3280,7 @@ ${stack}`;
     }
     const panelValues = () => {
       const notes = targetNotes();
-      return notes ? panelLooks(notes) : { color: state.color, width: look.width, opacity: look.opacity };
-    };
-    const SLIDER_LOOKS = {
-      [SIZE_SLIDER]: { name: "width", shown: "sizeShown", label: SIZE_LABEL, range: WIDTH_RANGE, read: readWidth, change: (value) => (note) => ({ ...note, size: textSizeFor(value) }) },
-      [OPACITY_SLIDER]: { name: "opacity", shown: "opacityShown", label: OPACITY_LABEL, range: OPACITY_RANGE, read: readOpacity, change: (value) => (note) => ({ ...note, opacity: value }) }
+      return notes ? panelLooks(notes) : { color: state.color, width: state.look.width, opacity: state.look.opacity };
     };
     const setNextLook = (name, value) => setLook(name, name === "width" && targetNotes() ? readWidth(nextNoteWidth(value, boardSize())) : value);
     function slideLook(input) {
@@ -3299,17 +3295,17 @@ ${stack}`;
       }
       parts.panel.showPanelValues();
     }
-    return { look, showBoxes, showColors, SLIDER_LOOKS, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, stepSize, pickColor };
+    return { showBoxes, showColors, startingColors, applyPasted, setLook, keepStartingColors, saveColors, firstColors, backgroundShown, slideLook, pressBackground, panelValues, stepSize, pickColor };
   }
 
   // src/text-anywhere/dialog.js
   function createDialog({ version, guard, storage, settingsUi, presets, savedData, dialogs, state, parts }) {
     const snapshotSave = () => snapshotStore(savedData, [COLORS_KEY, ...tableKeys(LOOKS)], () => {
       const wasColorSet = state.colorSet;
-      const wasLooks = { ...parts.looks.look };
+      const wasLooks = { ...state.look };
       return () => {
         state.colorSet = wasColorSet;
-        Object.assign(parts.looks.look, wasLooks);
+        Object.assign(state.look, wasLooks);
         parts.panel.showPanelValues();
         parts.looks.showColors();
         if (state.colorSet) refreshPickers(CLASS_PREFIX, (n) => state.colorSet.colors[n]);
@@ -3347,9 +3343,9 @@ ${stack}`;
       const { pages, note: paletteNote } = dialogPalette(presets.off);
       let draft = state.colorSet ?? parts.looks.firstColors(pages);
       let colorsEdited = false;
-      let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, parts.looks.look[name]]));
-      let draftCustom = savedHex(parts.looks.look.boxColor) ?? BOX_WHITE;
-      const editedLooks = () => changedRows(LOOKS, draftLooks, parts.looks.look);
+      let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, state.look[name]]));
+      let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE;
+      const editedLooks = () => changedRows(LOOKS, draftLooks, state.look);
       const box = settingsUi.run(() => showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -3376,7 +3372,7 @@ ${stack}`;
           apply: (values) => {
             parts.looks.applyPasted(values);
             draftLooks = withPasted(LOOKS, draftLooks, values);
-            if (BOX_KEY in values) draftCustom = savedHex(parts.looks.look.boxColor) ?? draftCustom;
+            if (BOX_KEY in values) draftCustom = savedHex(state.look.boxColor) ?? draftCustom;
             if (COLORS_KEY in values) {
               draft = state.colorSet;
               colorsEdited = false;
@@ -3396,7 +3392,7 @@ ${stack}`;
       const sliderRowHtml = ({ name, shown, label, range }) => `<div class="${CLASS_PREFIX}slider-setting"><label for="${CLASS_PREFIX}setting-${name}">${label}</label><input type="range" id="${CLASS_PREFIX}setting-${name}" data-role="slider" data-look="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${draftLooks[name]}"><output data-readout="${name}">${draftLooks[name]}</output></div><label class="${CLASS_PREFIX}under"><input type="checkbox" class="${SWITCH_CLASS}" data-role="shown" data-look="${shown}"${draftLooks[shown] ? " checked" : ""}>Slider in panel</label>`;
       const draw = () => {
         const options = presetChoices(draft.preset, presetOptions(pages.length), PRESET_LABELS);
-        const html = `<div class="${CLASS_PREFIX}section-title">Colors</div><div class="${CLASS_PREFIX}colors-row">` + renderColorBlock({ prefix: CLASS_PREFIX, label: "Text color preset", options, swatches: COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) + `<div class="${CLASS_PREFIX}slider-column">${Object.values(parts.looks.SLIDER_LOOKS).map(sliderRowHtml).join("")}</div></div>` + paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) + (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : "") + `<div class="${CLASS_PREFIX}font-row"><span class="${CLASS_PREFIX}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` + renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[state.color] });
+        const html = `<div class="${CLASS_PREFIX}section-title">Colors</div><div class="${CLASS_PREFIX}colors-row">` + renderColorBlock({ prefix: CLASS_PREFIX, label: "Text color preset", options, swatches: COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) + `<div class="${CLASS_PREFIX}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join("")}</div></div>` + paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) + (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : "") + `<div class="${CLASS_PREFIX}font-row"><span class="${CLASS_PREFIX}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` + renderSamplePicks({ outline: draftLooks.outline, box: draftLooks.boxColor, custom: draftCustom, frame: draftLooks.frame, textColor: draft.colors[state.color] });
         redrawKeepingFocus(box, () => {
           box.innerHTML = html;
         });
@@ -3406,7 +3402,7 @@ ${stack}`;
         const target = event.target;
         if (!target.matches('input[data-role="slider"]')) return;
         const name = target.dataset.look;
-        const { read } = Object.values(parts.looks.SLIDER_LOOKS).find((slider) => slider.name === name);
+        const { read } = Object.values(SLIDER_LOOKS).find((slider) => slider.name === name);
         draftLooks[name] = read(Number(target.value));
         box.querySelector(`output[data-readout="${name}"]`).textContent = draftLooks[name];
       }));
@@ -3475,7 +3471,7 @@ ${stack}`;
       button.setAttribute("aria-label", label);
       button.setAttribute("aria-pressed", shown === null ? "mixed" : String(shown));
     }
-    const sliderRowsMarkup = () => Object.entries(parts.looks.SLIDER_LOOKS).map(([id, { name, shown, label, range }]) => sliderRowMarkup(SLIDER_ROW_CLASS, parts.looks.look[shown], { id, label, range, value: parts.looks.look[name] })).join("");
+    const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS).map(([id, { name, shown, label, range }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range, value: state.look[name] })).join("");
     function showSliderRows() {
       const sliderRows = document.querySelector(`.${SLIDER_ROWS_CLASS}`);
       if (sliderRows) sliderRows.innerHTML = sliderRowsMarkup();
@@ -3525,14 +3521,14 @@ ${stack}`;
       const looks = parts.looks.panelValues();
       unmarkColor();
       if (looks.color !== null) keypad().querySelector(`button[data-key="${looks.color}"]`).classList.add("current");
-      if (parts.looks.look.sizeShown) {
+      if (state.look.sizeShown) {
         const slider = (
           /** @type {HTMLInputElement} */
           document.getElementById(SIZE_SLIDER)
         );
         slider.value = looks.width;
       }
-      if (parts.looks.look.opacityShown) {
+      if (state.look.opacityShown) {
         const slider = (
           /** @type {HTMLInputElement} */
           document.getElementById(OPACITY_SLIDER)
@@ -3625,7 +3621,7 @@ ${stack}`;
       const shown = shownNotes.get(element) ?? {};
       if (shown.text !== note.text) element.replaceChildren(...parts.noteView.noteContent(note.text));
       const ink = parts.noteView.noteInk(note, backdrop);
-      const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, parts.looks.look, ink) : noteStyle(note, drawnPoint(note), 1, backdrop, parts.looks.look, ink);
+      const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, state.look, ink) : noteStyle(note, drawnPoint(note), 1, backdrop, state.look, ink);
       const drawn = JSON.stringify(style);
       if (drawn !== shown.drawn) {
         applyNoteStyle(element, style);
@@ -3651,7 +3647,7 @@ ${stack}`;
       }
       return inserted;
     }
-    const measuredFor = (note, map) => JSON.stringify([note.text, note.size, note.box, Boolean(note.bg), parts.looks.look.outline, layerFont, note.fixed ? map.scale : null]);
+    const measuredFor = (note, map) => JSON.stringify([note.text, note.size, note.box, Boolean(note.bg), state.look.outline, layerFont, note.fixed ? map.scale : null]);
     function measureNotes(notes, map) {
       const stale = notes.filter(({ element, note }) => shownNotes.get(element).measured !== measuredFor(note, map));
       const rooms = stale.map(({ element }) => scrollRoom(element));
@@ -3670,7 +3666,7 @@ ${stack}`;
       const map = boardMap();
       lastLayout = layoutKey(map);
       state.shadedFor = parts.noteView.shadeKey();
-      const font = noteFontFamily(parts.looks.look.noteFont, window.getComputedStyle(svg).fontFamily);
+      const font = noteFontFamily(state.look.noteFont, window.getComputedStyle(svg).fontFamily);
       if (font !== layerFont) layer.style.fontFamily = layerFont = font;
       noteGroups(layer);
       placeBoardGroup(map);
@@ -3704,18 +3700,18 @@ ${stack}`;
       }
     }
     function reachOf(note, map) {
-      const { left, right, top, bottom } = noteScreenBox(note, map, parts.looks.look.outline);
+      const { left, right, top, bottom } = noteScreenBox(note, map, state.look.outline);
       const win = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
       const drawn = screenPoint(note, map.toScreen);
-      const toMiddle = noteMiddle(note, map, parts.looks.look.outline).map((v, i) => v - drawn[i]);
+      const toMiddle = noteMiddle(note, map, state.look.outline).map((v, i) => v - drawn[i]);
       const storedAt = note.fixed ?? map.toScreen(note.at);
       const reached = reachablePoint(storedAt.map((v, i) => v + toMiddle[i]), [right - left, bottom - top], win).map((v, i) => v - toMiddle[i]);
       if (note.fixed) return roundPoint(reached);
       return reached.every((v, i) => Math.abs(v - storedAt[i]) <= PIXEL_SNAP_EPSILON_PX) ? note.at : roundPoint(map.toBoard(reached));
     }
-    const selectedBox = (map) => state.selected.length === 1 ? noteScreenBox(state.puzzleNotes[state.selected[0]], map, parts.looks.look.outline) : null;
+    const selectedBox = (map) => state.selected.length === 1 ? noteScreenBox(state.puzzleNotes[state.selected[0]], map, state.look.outline) : null;
     function showSelection(map, offset = [0, 0]) {
-      const outlines = state.textBox ? [{ box: state.textBox.box, color: parts.noteView.noteInk(state.textBox.note, parts.noteView.backdropOf(state.textBox.note, map)) }] : (state.previewed ?? state.selected).map((index) => ({ box: noteScreenBox(state.puzzleNotes[index], map, parts.looks.look.outline) }));
+      const outlines = state.textBox ? [{ box: state.textBox.box, color: parts.noteView.noteInk(state.textBox.note, parts.noteView.backdropOf(state.textBox.note, map)) }] : (state.previewed ?? state.selected).map((index) => ({ box: noteScreenBox(state.puzzleNotes[index], map, state.look.outline) }));
       const layer = notesLayer();
       const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)];
       for (const element of shown.slice(outlines.length)) element.remove();
@@ -3765,7 +3761,7 @@ ${stack}`;
       const map = boardMap();
       const drawn = state.puzzleNotes.filter((note) => note[NOTE_ELEMENT]?.isConnected);
       const onTop = [...drawn.filter((note) => !note.fixed), ...drawn.filter((note) => note.fixed)];
-      return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, parts.looks.look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null;
+      return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, state.look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null;
     }
     const indexOfNote = (element) => element ? state.puzzleNotes.findIndex((note) => note[NOTE_ELEMENT] === element) : -1;
     const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX);
@@ -3791,7 +3787,7 @@ ${stack}`;
     const isHandle = (target) => handles.some(({ element }) => element === target);
     const movedBy = (moves, [dx, dy], map) => moves.map(({ index, note }) => {
       const [x, y] = screenPoint(note, map.toScreen);
-      const [middleX, middleY] = noteMiddle(note, map, parts.looks.look.outline);
+      const [middleX, middleY] = noteMiddle(note, map, state.look.outline);
       return { index, note, point: [x + dx, y + dy], middle: [middleX + dx, middleY + dy] };
     });
     function place(moved, map) {
@@ -3853,7 +3849,7 @@ ${stack}`;
       redraw();
     }
     function changeSelected(change, continuing) {
-      parts.saving.gestureHold.start(state.puzzleNotes);
+      parts.saving.startHold();
       for (const i of state.selected) state.puzzleNotes[i] = change(state.puzzleNotes[i]);
       if (continuing) parts.saving.writeNotes();
       else parts.saving.releaseHeld();
@@ -3899,7 +3895,7 @@ ${stack}`;
     function cancelInput() {
       parts.keyHolds.stopHold();
       state.nudged = false;
-      parts.saving.gestureHold.drop();
+      parts.saving.dropHold();
       if (state.drag?.move) parts.gestures.clearMove(state.drag);
       if (state.drag) parts.gestures.clearDrag(state.drag);
       state.drag = null;
@@ -3915,7 +3911,7 @@ ${stack}`;
       cancelInput();
       state.puzzleNotes = [];
       setNotesHidden(false);
-      state.puzzleNotes = parts.saving.savedNotes.load(currentPuzzleKey());
+      state.puzzleNotes = parts.saving.loadSaved(currentPuzzleKey());
       parts.saving.loadMarks();
       parts.saving.forgetParsedTexts();
       redraw();
@@ -3923,7 +3919,7 @@ ${stack}`;
     function clearNotes() {
       state.puzzleNotes = [];
       cancelInput();
-      parts.saving.savedNotes.replaceUnreadable();
+      parts.saving.replaceUnreadable();
     }
     function clearAll() {
       const before = state.puzzleNotes.slice();
@@ -3936,10 +3932,7 @@ ${stack}`;
       clearNotes();
       parts.saving.writeNotes();
       state.loadedMarks = null;
-      if (parts.saving.marking()) {
-        parts.saving.marks.restart();
-        parts.saving.savedNotes.saveChanges(parts.saving.marks.snapshot());
-      }
+      parts.saving.restartMarks();
       redraw();
     }
     function confirmClear() {
@@ -4075,7 +4068,16 @@ ${stack}`;
         state.puzzleNotes = marks.shown().slice();
       });
     }
-    return { releaseHeld, saveNotes, writeNotes, gestureHold, forgetParsedTexts, loadMarks, savedNotes, marks, marking, marksLoaded, stepMarks };
+    const startHold = () => gestureHold.start(state.puzzleNotes);
+    const dropHold = () => gestureHold.drop();
+    const loadSaved = (key) => savedNotes.load(key);
+    const replaceUnreadable = () => savedNotes.replaceUnreadable();
+    function restartMarks() {
+      if (!marking()) return;
+      marks.restart();
+      savedNotes.saveChanges(marks.snapshot());
+    }
+    return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks };
   }
 
   // src/text-anywhere/text-box.js
@@ -4097,8 +4099,8 @@ ${stack}`;
       showEdgeCursor(state.hoverPoint);
     }
     function newNote(point, map) {
-      const size = textSizeFor(newNoteWidth(parts.looks.look.width, boardSize()));
-      const placed = placedNote(textNote(map.toBoard(point), "", state.color, size, state.background, parts.looks.look.opacity), point, map);
+      const size = textSizeFor(newNoteWidth(state.look.width, boardSize()));
+      const placed = placedNote(textNote(map.toBoard(point), "", state.color, size, state.background, state.look.opacity), point, map);
       const halfLine = LINE_HEIGHT * size / 2;
       return { ...placed, at: roundPoint([placed.at[0], placed.at[1] - halfLine]) };
     }
@@ -4438,7 +4440,7 @@ ${stack}`;
     }
     function endGesture(kept = false) {
       parts.keyHolds.stopHold();
-      parts.keyHolds.sizeHold.stop();
+      parts.keyHolds.stopSizeHold();
       parts.saving.releaseHeld();
       parts.board.flushFrame();
       state.erasing = null;
@@ -4460,7 +4462,7 @@ ${stack}`;
       const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]];
       return { left: Math.min(ax, bx), top: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay) };
     }
-    const notesInRectangle = (d, map) => state.notesHidden ? [] : notesTouched(notesOnBoard(map), map.toBoard(d.points[0]), map.toBoard(d.points[d.points.length - 1]), parts.looks.look.outline);
+    const notesInRectangle = (d, map) => state.notesHidden ? [] : notesTouched(notesOnBoard(map), map.toBoard(d.points[0]), map.toBoard(d.points[d.points.length - 1]), state.look.outline);
     function showRectangle(d) {
       if (!d.rectangle) {
         d.rectangle = document.createElement("div");
@@ -4505,8 +4507,8 @@ ${stack}`;
       if (!note) return { offset: raw, guides: [] };
       const reach = SELECTION_OFFSET_PX + SELECTION_OUTLINE_PX / 2;
       const lines = (axis) => gridLines(Framework.app.grid[axis === 0 ? "cols" : "rows"], (k) => map.toScreen(axis === 0 ? [k * CELL_UNITS, 0] : [0, k * CELL_UNITS])[axis]);
-      const box = noteScreenBox(note, map, parts.looks.look.outline);
-      const others = state.puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, parts.looks.look.outline));
+      const box = noteScreenBox(note, map, state.look.outline);
+      const others = state.puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, state.look.outline));
       const snaps = [["left", "right"], ["top", "bottom"]].map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
         lines: lines(axis),
         reach,
@@ -4575,7 +4577,7 @@ ${stack}`;
     function touchAlong(from, to, map) {
       const [a, b] = [from, to].map(map.toScreen);
       for (const note of state.puzzleNotes) {
-        if (touchesBox(grownBox(noteScreenBox(note, map, parts.looks.look.outline), HIT_MARGIN_PX), a, b)) state.erasing.touched.add(note);
+        if (touchesBox(grownBox(noteScreenBox(note, map, state.look.outline), HIT_MARGIN_PX), a, b)) state.erasing.touched.add(note);
       }
     }
     function touchMoves() {
@@ -4591,14 +4593,14 @@ ${stack}`;
   }
 
   // src/text-anywhere/key-holds.js
+  var ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  var DELETE_KEYS = { Delete: true, Backspace: true };
   function createKeyHolds({ state, parts }) {
-    const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    const DELETE_KEYS = { Delete: true, Backspace: true };
     function nudgeSelected(direction, step) {
       const map = boardMap();
       const moved = parts.board.movedBy(state.selected.map((index) => ({ index, note: state.puzzleNotes[index] })), direction.map((v) => v * step), map);
       if (!moved.every(({ middle }) => parts.board.reachable(middle))) return;
-      parts.saving.gestureHold.start(state.puzzleNotes);
+      parts.saving.startHold();
       parts.board.place(moved, map);
       parts.board.keepDrawnPoints(state.selected, map);
       state.nudged = true;
@@ -4667,12 +4669,18 @@ ${stack}`;
       if (heldArrows.size > 0) return;
       endNudge();
     }
-    return { endNudge, stopHold, saveNudge, sizeHold, showChrome, ARROWS, DELETE_KEYS, pressArrow, pressSizeKey, releaseKey };
+    const stopSizeHold = () => sizeHold.stop();
+    return { endNudge, stopHold, saveNudge, stopSizeHold, showChrome, pressArrow, pressSizeKey, releaseKey };
   }
 
   // src/text-anywhere/state.js
   function createState() {
     return {
+      // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
+      look: readLooks(
+        /** @type {any} */
+        { getData: () => null }
+      ),
       shadedFor: "",
       color: DEFAULT_COLOR,
       background: false,
@@ -4726,23 +4734,23 @@ ${stack}`;
     const savedData = guard.storeFor(storage);
     const dialogs = guard.dialogsFor(settingsUi);
     const state = createState();
-    const modules = (
-      /** @type {any} */
+    const parts = (
+      /** @type {import('./types.js').Parts} */
       {}
     );
-    const deps = { version, guard, storage, boardNotes, textTool, settingsUi, presets, undoMarks, savedData, dialogs, state, parts: modules };
-    modules.noteView = createNoteView(deps);
-    modules.toolButton = createToolButton(deps);
-    modules.looks = createLooks(deps);
-    modules.dialog = createDialog(deps);
-    modules.panel = createPanel(deps);
-    modules.board = createBoard(deps);
-    modules.noteList = createNoteList(deps);
-    modules.saving = createSaving(deps);
-    modules.textBox = createTextBox(deps);
-    modules.resize = createResize(deps);
-    modules.gestures = createGestures(deps);
-    modules.keyHolds = createKeyHolds(deps);
+    const deps = { version, guard, storage, boardNotes, textTool, settingsUi, presets, undoMarks, savedData, dialogs, state, parts };
+    parts.noteView = createNoteView(deps);
+    parts.toolButton = createToolButton(deps);
+    parts.looks = createLooks(deps);
+    parts.dialog = createDialog(deps);
+    parts.panel = createPanel(deps);
+    parts.board = createBoard(deps);
+    parts.noteList = createNoteList(deps);
+    parts.saving = createSaving(deps);
+    parts.textBox = createTextBox(deps);
+    parts.resize = createResize(deps);
+    parts.gestures = createGestures(deps);
+    parts.keyHolds = createKeyHolds(deps);
     function stopUndoInGesture(event) {
       if (state.pressHeld && (isCommandKey(event, "KeyZ") || isCommandKey(event, "KeyY")) && underTextAnywhere()) event.stopImmediatePropagation();
     }
@@ -4780,21 +4788,21 @@ ${stack}`;
           const at = map.toBoard(point);
           state.erasing = { last: at, pending: [], touched: /* @__PURE__ */ new Set() };
           state.pressHeld = true;
-          modules.gestures.touchAlong(at, at, map);
+          parts.gestures.touchAlong(at, at, map);
           return true;
         }
         if (event.button !== PRIMARY_BUTTON) return false;
-        const element = state.edgeNote ?? modules.board.pressedNote(event);
+        const element = state.edgeNote ?? parts.board.pressedNote(event);
         state.edgeNote = null;
         const box = event.target.closest(`.${CHECK_CLASS}`);
         if (element && box) {
-          modules.noteList.tickCheck(element, box);
+          parts.noteList.tickCheck(element, box);
           return true;
         }
-        const start = modules.board.indexOfNote(element);
+        const start = parts.board.indexOfNote(element);
         const shift = event.shiftKey;
-        if (start !== -1 && !shift && !state.selected.includes(start)) modules.noteList.select([start]);
-        if (start !== -1 && !shift) modules.keyHolds.endNudge();
+        if (start !== -1 && !shift && !state.selected.includes(start)) parts.noteList.select([start]);
+        if (start !== -1 && !shift) parts.keyHolds.endNudge();
         const move = start === -1 || shift ? null : state.selected.map((index) => ({ index, note: state.puzzleNotes[index] }));
         state.drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null };
         state.pressHeld = true;
@@ -4803,57 +4811,57 @@ ${stack}`;
       // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
       handleInputMove(event) {
         if (event.type === "mousemove" && (state.erasing || state.drag) && !(event.buttons & (state.erasing ? SECONDARY_HELD : PRIMARY_HELD))) {
-          modules.gestures.endGesture();
+          parts.gestures.endGesture();
           return false;
         }
         if (state.erasing) {
           state.erasing.pending.push(eventPoint(event));
-          modules.board.inFrame("erase", modules.gestures.touchMoves);
+          parts.board.inFrame("erase", parts.gestures.touchMoves);
           return true;
         }
         if (!state.drag) return false;
         if (event.type === "mousemove") state.holdShift = event.shiftKey;
         if (state.drag.cancelled) return true;
         state.drag.pending.push(eventPoint(event));
-        modules.gestures.recordSample(state.drag, eventPoint(event));
-        modules.board.inFrame("drag", modules.gestures.dragMoves);
+        parts.gestures.recordSample(state.drag, eventPoint(event));
+        parts.board.inFrame("drag", parts.gestures.dragMoves);
         return true;
       },
       handleInputup(event) {
-        modules.board.flushFrame();
+        parts.board.flushFrame();
         if (state.erasing) {
           state.erasing.pending.push(eventPoint(event));
-          modules.gestures.touchMoves();
-          modules.gestures.endErase();
+          parts.gestures.touchMoves();
+          parts.gestures.endErase();
           return true;
         }
         if (!state.drag) return false;
-        modules.gestures.endDrag(modules.gestures.clickNote);
+        parts.gestures.endDrag(parts.gestures.clickNote);
         return true;
       },
       handleToolEnter() {
-        if (!state.colorSet) modules.looks.saveColors(modules.looks.firstColors());
+        if (!state.colorSet) parts.looks.saveColors(parts.looks.firstColors());
         notesLayer().classList.add(ACTIVE_CLASS);
-        modules.panel.showPanel();
+        parts.panel.showPanel();
       },
       handleToolExit() {
         state.returnTool = null;
         notesLayer().classList.remove(ACTIVE_CLASS);
         state.hoverPoint = null;
-        modules.board.showHover();
-        modules.keyHolds.showChrome();
-        modules.gestures.endGesture(Framework.app.prevTool === TOOL_NAME);
-        if (state.textBox) modules.textBox.finishText();
+        parts.board.showHover();
+        parts.keyHolds.showChrome();
+        parts.gestures.endGesture(Framework.app.prevTool === TOOL_NAME);
+        if (state.textBox) parts.textBox.finishText();
         state.selected = [];
-        modules.board.renderNotes();
-        modules.panel.hidePanel();
-        modules.panel.unmarkColor();
+        parts.board.renderNotes();
+        parts.panel.hidePanel();
+        parts.panel.unmarkColor();
       },
       // A digit key or keypad button gets the button's data-value. With Text Anywhere current it picks a color, and no key
       // or button enters anything in a cell.
       handleToolButton(value) {
         const picked = savedColorNumber(value);
-        if (picked !== void 0 && !state.erasing && !state.drag && !state.resizing) modules.looks.pickColor(picked);
+        if (picked !== void 0 && !state.erasing && !state.drag && !state.resizing) parts.looks.pickColor(picked);
         return true;
       },
       // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there. Shift would otherwise switch to Corner for as long as it is held (that
@@ -4862,37 +4870,37 @@ ${stack}`;
         if (Framework.app.tool !== TOOL_NAME) return false;
         state.holdShift = event.shiftKey;
         if (event.key === "Shift") {
-          if (state.drag?.move) modules.board.inFrame("drag", modules.gestures.dragMoves);
+          if (state.drag?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
           return true;
         }
         if (event.key === "Escape" && state.erasing) {
           state.erasing = null;
           return true;
         }
-        if (state.erasing && (modules.keyHolds.ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || modules.keyHolds.DELETE_KEYS[event.key])) return true;
+        if (state.erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true;
         if (event.key === "Escape" && state.drag && !state.drag.cancelled) {
-          modules.gestures.cancelDrag();
+          parts.gestures.cancelDrag();
           return true;
         }
         if (event.key === "Escape" && state.resizing && !state.resizing.cancelled) {
-          modules.resize.cancelResize();
+          parts.resize.cancelResize();
           return true;
         }
         if (event.key === "Enter" && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !state.drag) {
           event.preventDefault();
-          modules.textBox.openText(state.selected[0]);
+          parts.textBox.openText(state.selected[0]);
           return true;
         }
-        const sizeDirection = hasChord(event) || !modules.looks.look.sizeShown ? void 0 : SLIDER_STEP_KEYS[event.key];
+        const sizeDirection = hasChord(event) || !state.look.sizeShown ? void 0 : SLIDER_STEP_KEYS[event.key];
         if (sizeDirection && !state.textBox) {
-          if (!state.drag && !state.resizing) modules.keyHolds.pressSizeKey(event.code, sizeDirection);
+          if (!state.drag && !state.resizing) parts.keyHolds.pressSizeKey(event.code, sizeDirection);
           return true;
         }
-        if ((state.drag?.move || state.resizing) && modules.keyHolds.ARROWS[event.key]) return true;
+        if ((state.drag?.move || state.resizing) && ARROWS[event.key]) return true;
         if (state.selected.length === 0) return false;
-        if (event.key === "Escape") modules.noteList.select([]);
-        else if (modules.keyHolds.ARROWS[event.key]) modules.keyHolds.pressArrow(event.key, event.shiftKey);
-        else if (modules.keyHolds.DELETE_KEYS[event.key]) modules.noteList.deleteSelected();
+        if (event.key === "Escape") parts.noteList.select([]);
+        else if (ARROWS[event.key]) parts.keyHolds.pressArrow(event.key, event.shiftKey);
+        else if (DELETE_KEYS[event.key]) parts.noteList.deleteSelected();
         else return false;
         return true;
       },
@@ -4900,10 +4908,10 @@ ${stack}`;
       // this tool and ends the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection, whether or not its press deleted a note.
       handleKeyup(event) {
         state.holdShift = event.shiftKey;
-        if (event.key === "Shift" && state.drag?.move) modules.board.inFrame("drag", modules.gestures.dragMoves);
+        if (event.key === "Shift" && state.drag?.move) parts.board.inFrame("drag", parts.gestures.dragMoves);
         if (Framework.app.tool !== TOOL_NAME) return false;
-        if (modules.keyHolds.DELETE_KEYS[event.key]) return true;
-        return state.selected.length > 0 && Boolean(modules.keyHolds.ARROWS[event.key]);
+        if (DELETE_KEYS[event.key]) return true;
+        return state.selected.length > 0 && Boolean(ARROWS[event.key]);
       }
     };
     const tool = Object.fromEntries(Object.entries(toolHandlers).map(([name, handler]) => [name, typeof handler === "function" ? (...args) => textTool.run(() => handler(...args), () => false) : handler]));
@@ -4911,80 +4919,80 @@ ${stack}`;
       if (!storage.off) copyOldKeys(savedData);
       state.freshInstall = !hasSavedData(savedData);
       state.color = readColor(savedData.getData(COLOR_KEY));
-      Object.assign(modules.looks.look, readLooks(savedData));
+      Object.assign(state.look, readLooks(savedData));
       state.background = readBackground(savedData.getData(BACKGROUND_KEY));
       state.colorSet = readNoteColorSet(savedData.getData(COLORS_KEY));
-      modules.looks.showColors();
+      parts.looks.showColors();
       textTool.run(() => {
         writeStyle(PANEL_STYLE_ID, PANEL_CSS);
         textTool.wrap(app, "getToolNames", function(stock) {
           return toolNamesFor(stock(), this.currentEvent);
         });
         Framework.addTool({
-          button: { name: TOOL_NAME, title: SCRIPT_NAME, content: modules.toolButton.TOOL_BUTTON_CONTENT },
+          button: { name: TOOL_NAME, title: SCRIPT_NAME, content: TOOL_BUTTON_CONTENT },
           tool
         });
         window.addEventListener("contextmenu", textTool.bind(suppressMenu));
-        modules.panel.installColorPickers();
-        window.addEventListener("blur", textTool.bind(() => modules.gestures.endGesture()));
+        parts.panel.installColorPickers();
+        window.addEventListener("blur", textTool.bind(() => parts.gestures.endGesture()));
         installSliderGuards(`.${SLIDERS_CLASS}`);
-        window.addEventListener("pointerdown", textTool.bind(modules.textBox.finishTextOnPress), { capture: true });
-        window.addEventListener("mousedown", textTool.bind(modules.textBox.openNoteOnDoubleClick), { capture: true });
-        window.addEventListener("mousedown", textTool.bind(modules.textBox.keepNoteFocus), { capture: true });
-        window.addEventListener("pointerup", textTool.bind(modules.textBox.returnFocusToNote), { capture: true });
-        window.addEventListener("pointerup", textTool.bind(modules.textBox.forgetPress), { capture: true });
+        window.addEventListener("pointerdown", textTool.bind(parts.textBox.finishTextOnPress), { capture: true });
+        window.addEventListener("mousedown", textTool.bind(parts.textBox.openNoteOnDoubleClick), { capture: true });
+        window.addEventListener("mousedown", textTool.bind(parts.textBox.keepNoteFocus), { capture: true });
+        window.addEventListener("pointerup", textTool.bind(parts.textBox.returnFocusToNote), { capture: true });
+        window.addEventListener("pointerup", textTool.bind(parts.textBox.forgetPress), { capture: true });
         for (const type of PRESS_END_EVENTS) window.addEventListener(type, textTool.bind(() => {
           state.pressHeld = false;
         }), { capture: true });
-        window.addEventListener("wheel", textTool.bind(modules.board.scrollNote), { capture: true, passive: false });
-        window.addEventListener("mousemove", textTool.bind(modules.resize.resizeMove), { capture: true });
+        window.addEventListener("wheel", textTool.bind(parts.board.scrollNote), { capture: true, passive: false });
+        window.addEventListener("mousemove", textTool.bind(parts.resize.resizeMove), { capture: true });
         window.addEventListener("mousemove", textTool.bind((event) => {
-          modules.keyHolds.showChrome();
+          parts.keyHolds.showChrome();
           state.hoverPoint = overControl(event) ? null : eventPoint(event);
-          modules.textBox.showEdgeCursor(modules.board.isHandle(event.target) ? null : state.hoverPoint);
-          modules.board.inFrame("hover", modules.board.showHover);
+          parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : state.hoverPoint);
+          parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseout", textTool.bind((event) => {
           if (event.relatedTarget) return;
           state.hoverPoint = null;
-          modules.board.inFrame("hover", modules.board.showHover);
+          parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
-        window.addEventListener("mouseup", textTool.bind(modules.resize.endResize), { capture: true });
-        for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, textTool.bind(modules.textBox.keepBoxKeys), { capture: true });
+        window.addEventListener("mouseup", textTool.bind(parts.resize.endResize), { capture: true });
+        for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, textTool.bind(parts.textBox.keepBoxKeys), { capture: true });
         window.addEventListener("keydown", textTool.bind(stopCellCopy), { capture: true });
         window.addEventListener("keydown", textTool.bind(stopUndoInGesture), { capture: true });
         window.addEventListener("keydown", textTool.bind(switchOnT), { capture: true });
-        window.addEventListener("keyup", textTool.bind(modules.keyHolds.releaseKey), { capture: true });
-        window.addEventListener("pagehide", textTool.bind(modules.textBox.saveOpenNote));
+        window.addEventListener("keyup", textTool.bind(parts.keyHolds.releaseKey), { capture: true });
+        window.addEventListener("pagehide", textTool.bind(parts.textBox.saveOpenNote));
         document.addEventListener("visibilitychange", textTool.bind(() => {
           if (document.visibilityState !== "hidden") return;
-          modules.keyHolds.sizeHold.stop();
-          modules.saving.releaseHeld();
-          modules.textBox.saveOpenNote();
+          parts.keyHolds.stopSizeHold();
+          parts.saving.releaseHeld();
+          parts.textBox.saveOpenNote();
         }));
       });
-      if (textTool.off) modules.toolButton.grayToolButton();
-      addSettingsEntry(dialogs, settingsUi, { name: "textanywhere", content: SCRIPT_NAME, open: modules.dialog.openDialog });
+      if (textTool.off) parts.toolButton.grayToolButton();
+      addSettingsEntry(dialogs, settingsUi, { name: "textanywhere", content: SCRIPT_NAME, open: parts.dialog.openDialog });
       undoMarks.run(() => {
-        app.puzzle.on("act", undoMarks.bind(modules.saving.stepMarks));
-        app.puzzle.on("progressloaded", undoMarks.bind(modules.saving.marksLoaded));
+        app.puzzle.on("act", undoMarks.bind(parts.saving.stepMarks));
+        app.puzzle.on("progressloaded", undoMarks.bind(parts.saving.marksLoaded));
       });
       boardNotes.run(() => {
-        watchPageStyles(() => modules.board.inFrame("shade", () => {
-          if (modules.noteView.shadeKey() !== state.shadedFor) modules.looks.showBoxes();
+        watchPageStyles(() => parts.board.inFrame("shade", () => {
+          if (parts.noteView.shadeKey() !== state.shadedFor) parts.looks.showBoxes();
         }, boardNotes));
-        app.puzzle.on("loaded", boardNotes.bind(modules.noteList.showSavedNotes));
-        app.on("restarted", boardNotes.bind(modules.noteList.restartNotes));
-        if (app.puzzle.currentPuzzle) modules.noteList.showSavedNotes();
+        app.puzzle.on("loaded", boardNotes.bind(parts.noteList.showSavedNotes));
+        app.on("restarted", boardNotes.bind(parts.noteList.restartNotes));
+        if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes();
       });
     };
-    skipHooks.grayToolButton = modules.toolButton.grayToolButton;
-    skipHooks.hidePanel = modules.panel.hidePanel;
+    skipHooks.grayToolButton = parts.toolButton.grayToolButton;
+    skipHooks.hidePanel = parts.panel.hidePanel;
     guard.start(startOnApp);
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.170";
+  var VERSION = "0.46.171";
   function boot() {
     if (typeof document === "undefined") return;
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });

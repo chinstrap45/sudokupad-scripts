@@ -10,15 +10,17 @@ import { CLASS_PREFIX, COLOR_NUMBERS, SCRIPT_NAME, readOutline } from './constan
 import { BOX_KEY, COLORS_KEY, withNewKeys } from './keys.js'
 import { BOX_CUSTOM, BOX_WHITE, readFont, renderFontChoice, renderSamplePicks } from './note-look.js'
 import { LOOKS, PRESET_LABELS, READERS, copiedSettings, dialogDefaults, dialogPalette, noteColorSet, presetOptions } from './saved-looks.js'
+import { SLIDER_LOOKS } from './looks.js'
 
 // The settings dialog.
+/** @param {import('./types.js').Deps} deps */
 export function createDialog ({ version, guard, storage, settingsUi, presets, savedData, dialogs, state, parts }) {
   const snapshotSave = () => snapshotStore(savedData, [COLORS_KEY, ...tableKeys(LOOKS)], () => {
     const wasColorSet = state.colorSet
-    const wasLooks = { ...parts.looks.look }
+    const wasLooks = { ...state.look }
     return () => {
       state.colorSet = wasColorSet
-      Object.assign(parts.looks.look, wasLooks)
+      Object.assign(state.look, wasLooks)
       parts.panel.showPanelValues()
       parts.looks.showColors()
       if (state.colorSet) refreshPickers(CLASS_PREFIX, (n) => state.colorSet.colors[n])
@@ -56,9 +58,9 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
     const { pages, note: paletteNote } = dialogPalette(presets.off)
     let draft = state.colorSet ?? parts.looks.firstColors(pages)
     let colorsEdited = false
-    let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, parts.looks.look[name]]))
-    let draftCustom = savedHex(parts.looks.look.boxColor) ?? BOX_WHITE
-    const editedLooks = () => changedRows(LOOKS, draftLooks, parts.looks.look)
+    let draftLooks = Object.fromEntries(LOOKS.map(({ name }) => [name, state.look[name]]))
+    let draftCustom = savedHex(state.look.boxColor) ?? BOX_WHITE
+    const editedLooks = () => changedRows(LOOKS, draftLooks, state.look)
     const box = settingsUi.run(() => showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -86,7 +88,7 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
           parts.looks.applyPasted(values)
           // The draft takes only what was pasted: an edit to anything else is still there for Save.
           draftLooks = withPasted(LOOKS, draftLooks, values)
-          if (BOX_KEY in values) draftCustom = savedHex(parts.looks.look.boxColor) ?? draftCustom
+          if (BOX_KEY in values) draftCustom = savedHex(state.look.boxColor) ?? draftCustom
           if (COLORS_KEY in values) {
             draft = state.colorSet
             colorsEdited = false
@@ -114,7 +116,7 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
       const html = `<div class="${CLASS_PREFIX}section-title">Colors</div>` +
         `<div class="${CLASS_PREFIX}colors-row">` +
         renderColorBlock({ prefix: CLASS_PREFIX, label: 'Text color preset', options, swatches: COLOR_NUMBERS.map((n) => ({ key: String(n), value: draft.colors[n], label: `Text color ${n}` })) }) +
-        `<div class="${CLASS_PREFIX}slider-column">${Object.values(parts.looks.SLIDER_LOOKS).map(sliderRowHtml).join('')}</div></div>` +
+        `<div class="${CLASS_PREFIX}slider-column">${Object.values(SLIDER_LOOKS).map(sliderRowHtml).join('')}</div></div>` +
         paletteNoteHtml(paletteNote, PRESETS_LEFT_OUT) +
         (draft.missing.length ? `<div data-role="missing-note">${missingColorsText(draft.missing, draft.fromPreset)}</div>` : '') +
         `<div class="${CLASS_PREFIX}font-row"><span class="${CLASS_PREFIX}section-title">Font</span>${renderFontChoice(draftLooks.noteFont)}</div>` +
@@ -127,7 +129,7 @@ export function createDialog ({ version, guard, storage, settingsUi, presets, sa
       const target = event.target
       if (!target.matches('input[data-role="slider"]')) return
       const name = target.dataset.look
-      const { read } = Object.values(parts.looks.SLIDER_LOOKS).find((slider) => slider.name === name)
+      const { read } = Object.values(SLIDER_LOOKS).find((slider) => slider.name === name)
       draftLooks[name] = read(Number(target.value))
       box.querySelector(`output[data-readout="${name}"]`).textContent = draftLooks[name]
     }))

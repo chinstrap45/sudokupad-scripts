@@ -6,9 +6,10 @@ import { BOX_WHITE, flagStyle, noteBackdrop, noteColorCss, noteStyle, readableSh
 import { applyNoteStyle, darkPageColor } from './page.js'
 
 // How a note's text and look become elements.
+/** @param {import('./types.js').Deps} deps */
 export function createNoteView ({ state, parts }) {
   // `offset` is how far on screen a move has the note from where it is saved.
-  const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, parts.looks.look.outline).map((v, i) => v + offset[i]), map.box)
+  const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box)
   // The color a note's text is drawn in: its own, or, off the board on Dark Page's color or in a box it does not read on, a shade of it. The saved color number stays.
   function noteInk (note, backdrop) {
     const css = noteColorCss(note.color)
@@ -17,7 +18,7 @@ export function createNoteView ({ state, parts }) {
     if (!page) return css
     const ink = state.colorSet ? state.colorSet.colors[note.color] : readPenColor(note.color)
     const light = window.getComputedStyle(document.body).getPropertyValue(BODY_BG_VAR).trim() || BOX_WHITE
-    const behind = shadedAgainst(note, parts.looks.look.boxColor, { ink, page, light })
+    const behind = shadedAgainst(note, state.look.boxColor, { ink, page, light })
     return (behind && readableShade(ink, behind)) || css
   }
   // What the shades are drawn from, so a change of it draws the notes again; '' without Dark Page, where nothing is shaded.
@@ -28,7 +29,7 @@ export function createNoteView ({ state, parts }) {
   }
   function styleNote (element, note, map) {
     const backdrop = backdropOf(note, map)
-    applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, parts.looks.look, noteInk(note, backdrop)))
+    applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, state.look, noteInk(note, backdrop)))
     element.classList.toggle(TEXT_BACKGROUND_CLASS, Boolean(note.bg))
   }
   // A struck run is drawn by its own line, not `text-decoration: line-through`: the browser paints a decoration's halo shadow over the letters, which hides their top half. Each word and each

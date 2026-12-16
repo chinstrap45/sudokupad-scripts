@@ -3,8 +3,10 @@ import { installHoldToEdit } from '../../lib/hold-to-edit.js'
 import { SETTINGS_ICON_SVG } from '../../lib/panel.js'
 import { sliderRowMarkup } from '../../lib/slider-row.js'
 import { BACKGROUND_CLASS, BACKGROUND_FILL_CLASS, CLASS_PREFIX, CLEAR_CLASS, HIDE_ALL_CLASS, OPACITY_SLIDER, SETTINGS_CLASS, SIZE_SLIDER, SLIDERS_CLASS, SLIDER_ROWS_CLASS, SLIDER_ROW_CLASS, TEXT_GLYPH, TOOL_NAME, TRAY_CLASS } from './constants.js'
+import { SLIDER_LOOKS } from './looks.js'
 
 // The controls under the keypad.
+/** @param {import('./types.js').Deps} deps */
 export function createPanel ({ textTool, settingsUi, state, parts }) {
   const SETTINGS_LABEL = 'Text Anywhere settings'
   const controlIcon = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
@@ -32,8 +34,8 @@ export function createPanel ({ textTool, settingsUi, state, parts }) {
     button.setAttribute('aria-pressed', shown === null ? 'mixed' : String(shown))
   }
   // A hidden slider keeps an empty row so the other keeps its place.
-  const sliderRowsMarkup = () => Object.entries(parts.looks.SLIDER_LOOKS)
-    .map(([id, { name, shown, label, range }]) => sliderRowMarkup(SLIDER_ROW_CLASS, parts.looks.look[shown], { id, label, range, value: parts.looks.look[name] })).join('')
+  const sliderRowsMarkup = () => Object.entries(SLIDER_LOOKS)
+    .map(([id, { name, shown, label, range }]) => sliderRowMarkup(SLIDER_ROW_CLASS, state.look[shown], { id, label, range, value: state.look[name] })).join('')
   function showSliderRows () {
     // A paste while another tool is current has no panel on the page.
     const sliderRows = document.querySelector(`.${SLIDER_ROWS_CLASS}`)
@@ -86,8 +88,8 @@ export function createPanel ({ textTool, settingsUi, state, parts }) {
     unmarkColor()
     if (looks.color !== null) keypad().querySelector(`button[data-key="${looks.color}"]`).classList.add('current')
     // A slider the dialog hid has no element; one shown and missing throws into the feature guard.
-    if (parts.looks.look.sizeShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(SIZE_SLIDER)); slider.value = looks.width }
-    if (parts.looks.look.opacityShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(OPACITY_SLIDER)); slider.value = looks.opacity }
+    if (state.look.sizeShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(SIZE_SLIDER)); slider.value = looks.width }
+    if (state.look.opacityShown) { const slider = /** @type {HTMLInputElement} */ (document.getElementById(OPACITY_SLIDER)); slider.value = looks.opacity }
     showBackground()
     const clear = /** @type {HTMLElement} */ (document.querySelector(`.${CLEAR_CLASS}`))
     const label = state.selected.length ? DELETE_SELECTED_LABEL : CLEAR_LABEL

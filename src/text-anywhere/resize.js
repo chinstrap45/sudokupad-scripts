@@ -3,6 +3,7 @@ import { autoSized, resizedNote } from './geometry.js'
 import { NOTE_ELEMENT, boardMap, contentBox, cornerCursor, cornerPoint, eventPoint, holdCursor } from './page.js'
 
 // A drag of a resize handle, and a double click that resets the size.
+/** @param {import('./types.js').Deps} deps */
 export function createResize ({ state, parts }) {
   const resizedIndex = () => state.textBox ? state.textBox.index : state.selected.length === 1 ? state.selected[0] : null
   // A press on a handle, with any button, keeps the note's focus and never reaches SudokuPad; only the left button resizes.

@@ -10,6 +10,7 @@ import { ABOVE_NOTES, NOTE_ELEMENT, boardMap, boardSize, eventPoint, holdCursor,
 import { PANEL } from './styles.js'
 
 // The note open for typing.
+/** @param {import('./types.js').Deps} deps */
 export function createTextBox ({ textTool, state, parts }) {
   let endedByEnter = false
   // Restyles the open note and puts the handles on its corners. The note is shown moved in from the window's edge when its box would cross it: the view of it,
@@ -31,8 +32,8 @@ export function createTextBox ({ textTool, state, parts }) {
   }
   // A new note starts at screen point `point`: its first line's middle is on the point, so its stored point is a half line up.
   function newNote (point, map) {
-    const size = textSizeFor(newNoteWidth(parts.looks.look.width, boardSize()))
-    const placed = placedNote(textNote(map.toBoard(point), '', state.color, size, state.background, parts.looks.look.opacity), point, map)
+    const size = textSizeFor(newNoteWidth(state.look.width, boardSize()))
+    const placed = placedNote(textNote(map.toBoard(point), '', state.color, size, state.background, state.look.opacity), point, map)
     const halfLine = LINE_HEIGHT * size / 2
     return { ...placed, at: roundPoint([placed.at[0], placed.at[1] - halfLine]) }
   }

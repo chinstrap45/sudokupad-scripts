@@ -5,6 +5,7 @@ import { noteHold } from './note-changes.js'
 import { noteSession, readNotes } from './notes-store.js'
 
 // How a change to the notes is kept: the saved notes and the undo marks.
+/** @param {import('./types.js').Deps} deps */
 export function createSaving ({ textTool, undoMarks, savedData, state, parts }) {
   const reported = new Set()
   // The solver loses work they think is kept, so each failure is shown once a page in SudokuPad's own dialog. Its
@@ -139,5 +140,16 @@ export function createSaving ({ textTool, undoMarks, savedData, state, parts }) 
     })
   }
 
-  return { releaseHeld, saveNotes, writeNotes, gestureHold, forgetParsedTexts, loadMarks, savedNotes, marks, marking, marksLoaded, stepMarks }
+  const startHold = () => gestureHold.start(state.puzzleNotes)
+  const dropHold = () => gestureHold.drop()
+  const loadSaved = (key) => savedNotes.load(key)
+  const replaceUnreadable = () => savedNotes.replaceUnreadable()
+  // Restart leaves the starting set of the undo marks empty.
+  function restartMarks () {
+    if (!marking()) return
+    marks.restart()
+    savedNotes.saveChanges(marks.snapshot())
+  }
+
+  return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks }
 }

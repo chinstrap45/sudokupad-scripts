@@ -15,7 +15,7 @@ import { boardMap, dialogIsOpen, eventPoint, notesLayer, overControl } from './p
 import { readLooks, readNoteColorSet } from './saved-looks.js'
 import { PANEL_CSS } from './styles.js'
 import { createNoteView } from './note-view.js'
-import { createToolButton } from './tool-button.js'
+import { TOOL_BUTTON_CONTENT, createToolButton } from './tool-button.js'
 import { createLooks } from './looks.js'
 import { createDialog } from './dialog.js'
 import { createPanel } from './panel.js'
@@ -25,7 +25,7 @@ import { createSaving } from './saving.js'
 import { createTextBox } from './text-box.js'
 import { createResize } from './resize.js'
 import { createGestures } from './gestures.js'
-import { createKeyHolds } from './key-holds.js'
+import { ARROWS, DELETE_KEYS, createKeyHolds } from './key-holds.js'
 import { createState } from './state.js'
 
 export function runScript (version) {
@@ -37,20 +37,20 @@ export function runScript (version) {
 
   const state = createState()
   // Each module reaches another through `parts`, read when it runs, so the order they are made in does not matter.
-  const modules = /** @type {any} */ ({})
-  const deps = { version, guard, storage, boardNotes, textTool, settingsUi, presets, undoMarks, savedData, dialogs, state, parts: modules }
-  modules.noteView = createNoteView(deps)
-  modules.toolButton = createToolButton(deps)
-  modules.looks = createLooks(deps)
-  modules.dialog = createDialog(deps)
-  modules.panel = createPanel(deps)
-  modules.board = createBoard(deps)
-  modules.noteList = createNoteList(deps)
-  modules.saving = createSaving(deps)
-  modules.textBox = createTextBox(deps)
-  modules.resize = createResize(deps)
-  modules.gestures = createGestures(deps)
-  modules.keyHolds = createKeyHolds(deps)
+  const parts = /** @type {import('./types.js').Parts} */ ({})
+  const deps = { version, guard, storage, boardNotes, textTool, settingsUi, presets, undoMarks, savedData, dialogs, state, parts }
+  parts.noteView = createNoteView(deps)
+  parts.toolButton = createToolButton(deps)
+  parts.looks = createLooks(deps)
+  parts.dialog = createDialog(deps)
+  parts.panel = createPanel(deps)
+  parts.board = createBoard(deps)
+  parts.noteList = createNoteList(deps)
+  parts.saving = createSaving(deps)
+  parts.textBox = createTextBox(deps)
+  parts.resize = createResize(deps)
+  parts.gestures = createGestures(deps)
+  parts.keyHolds = createKeyHolds(deps)
 
   // Notes are off Undo and Redo, and a gesture holds them as they were at the press: an Undo or Redo mid-gesture would take a step off SudokuPad's stack that the player did not mean to (#1308).
   // The press stays held after Ctrl has switched SudokuPad to Centre and ended the drag, so the tool is read as stopCellCopy reads it. The key's default is left alone.
@@ -98,21 +98,21 @@ export function runScript (version) {
         const at = map.toBoard(point)
         state.erasing = { last: at, pending: [], touched: new Set() }
         state.pressHeld = true
-        modules.gestures.touchAlong(at, at, map)
+        parts.gestures.touchAlong(at, at, map)
         return true
       }
       if (event.button !== PRIMARY_BUTTON) return false
-      const element = state.edgeNote ?? modules.board.pressedNote(event)
+      const element = state.edgeNote ?? parts.board.pressedNote(event)
       state.edgeNote = null
       const box = event.target.closest(`.${CHECK_CLASS}`)
       if (element && box) {
-        modules.noteList.tickCheck(element, box)
+        parts.noteList.tickCheck(element, box)
         return true
       }
-      const start = modules.board.indexOfNote(element)
+      const start = parts.board.indexOfNote(element)
       const shift = event.shiftKey
-      if (start !== -1 && !shift && !state.selected.includes(start)) modules.noteList.select([start])
-      if (start !== -1 && !shift) modules.keyHolds.endNudge()
+      if (start !== -1 && !shift && !state.selected.includes(start)) parts.noteList.select([start])
+      if (start !== -1 && !shift) parts.keyHolds.endNudge()
       const move = start === -1 || shift ? null : state.selected.map((index) => ({ index, note: state.puzzleNotes[index] }))
       state.drag = { start, move, points: [point], pending: [], samples: [[...point, window.performance.now()]], settle: null, shift, detail: event.detail, rectangle: null }
       state.pressHeld = true
@@ -121,12 +121,12 @@ export function runScript (version) {
     // A release the page never saw (off the window, or under another tool) leaves the button up on the next move.
     handleInputMove (event) {
       if (event.type === 'mousemove' && (state.erasing || state.drag) && !(event.buttons & (state.erasing ? SECONDARY_HELD : PRIMARY_HELD))) {
-        modules.gestures.endGesture()
+        parts.gestures.endGesture()
         return false
       }
       if (state.erasing) {
         state.erasing.pending.push(eventPoint(event))
-        modules.board.inFrame('erase', modules.gestures.touchMoves)
+        parts.board.inFrame('erase', parts.gestures.touchMoves)
         return true
       }
       if (!state.drag) return false
@@ -134,47 +134,47 @@ export function runScript (version) {
       if (state.drag.cancelled) return true
       // The browser goes on sending a held drag's moves past the window's edge, so the frame checks each one.
       state.drag.pending.push(eventPoint(event))
-      modules.gestures.recordSample(state.drag, eventPoint(event))
-      modules.board.inFrame('drag', modules.gestures.dragMoves)
+      parts.gestures.recordSample(state.drag, eventPoint(event))
+      parts.board.inFrame('drag', parts.gestures.dragMoves)
       return true
     },
     handleInputup (event) {
-      modules.board.flushFrame()
+      parts.board.flushFrame()
       if (state.erasing) {
         state.erasing.pending.push(eventPoint(event))
-        modules.gestures.touchMoves()
-        modules.gestures.endErase()
+        parts.gestures.touchMoves()
+        parts.gestures.endErase()
         return true
       }
       if (!state.drag) return false
       // A click acts only on the release of Text Anywhere's own press, never on a release or click alone.
-      modules.gestures.endDrag(modules.gestures.clickNote)
+      parts.gestures.endDrag(parts.gestures.clickNote)
       return true
     },
     handleToolEnter () {
-      if (!state.colorSet) modules.looks.saveColors(modules.looks.firstColors())
+      if (!state.colorSet) parts.looks.saveColors(parts.looks.firstColors())
       notesLayer().classList.add(ACTIVE_CLASS)
-      modules.panel.showPanel()
+      parts.panel.showPanel()
     },
     handleToolExit () {
       state.returnTool = null
       notesLayer().classList.remove(ACTIVE_CLASS)
       state.hoverPoint = null
-      modules.board.showHover()
-      modules.keyHolds.showChrome()
-      modules.gestures.endGesture(Framework.app.prevTool === TOOL_NAME)
-      if (state.textBox) modules.textBox.finishText()
+      parts.board.showHover()
+      parts.keyHolds.showChrome()
+      parts.gestures.endGesture(Framework.app.prevTool === TOOL_NAME)
+      if (state.textBox) parts.textBox.finishText()
       state.selected = []
-      modules.board.renderNotes()
-      modules.panel.hidePanel()
-      modules.panel.unmarkColor()
+      parts.board.renderNotes()
+      parts.panel.hidePanel()
+      parts.panel.unmarkColor()
     },
     // A digit key or keypad button gets the button's data-value. With Text Anywhere current it picks a color, and no key
     // or button enters anything in a cell.
     handleToolButton (value) {
       const picked = savedColorNumber(value)
       // A held erase, move or resize keeps the notes as they were at the press, and a color pick would be put back by its end.
-      if (picked !== undefined && !state.erasing && !state.drag && !state.resizing) modules.looks.pickColor(picked)
+      if (picked !== undefined && !state.erasing && !state.drag && !state.resizing) parts.looks.pickColor(picked)
       return true
     },
     // SudokuPad calls every tool's handleKeydown first, and true ends the keydown there. Shift would otherwise switch to Corner for as long as it is held (that
@@ -183,7 +183,7 @@ export function runScript (version) {
       if (Framework.app.tool !== TOOL_NAME) return false
       state.holdShift = event.shiftKey
       if (event.key === 'Shift') {
-        if (state.drag?.move) modules.board.inFrame('drag', modules.gestures.dragMoves)
+        if (state.drag?.move) parts.board.inFrame('drag', parts.gestures.dragMoves)
         return true
       }
       if (event.key === 'Escape' && state.erasing) {
@@ -191,33 +191,33 @@ export function runScript (version) {
         return true
       }
       // A key that changes notes would replace the ones the erase touched, so it waits for the release.
-      if (state.erasing && (modules.keyHolds.ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || modules.keyHolds.DELETE_KEYS[event.key])) return true
+      if (state.erasing && (ARROWS[event.key] || SLIDER_STEP_KEYS[event.key] || DELETE_KEYS[event.key])) return true
       if (event.key === 'Escape' && state.drag && !state.drag.cancelled) {
-        modules.gestures.cancelDrag()
+        parts.gestures.cancelDrag()
         return true
       }
       if (event.key === 'Escape' && state.resizing && !state.resizing.cancelled) {
-        modules.resize.cancelResize()
+        parts.resize.cancelResize()
         return true
       }
       if (event.key === 'Enter' && !hasChord(event) && !event.shiftKey && state.selected.length === 1 && !state.textBox && !state.drag) {
         event.preventDefault()
-        modules.textBox.openText(state.selected[0])
+        parts.textBox.openText(state.selected[0])
         return true
       }
       // With the Size slider out of the panel a step would have nothing to show it on, as Pen Tool Extras' + and - with its Thickness slider hidden.
-      const sizeDirection = hasChord(event) || !modules.looks.look.sizeShown ? undefined : SLIDER_STEP_KEYS[event.key]
+      const sizeDirection = hasChord(event) || !state.look.sizeShown ? undefined : SLIDER_STEP_KEYS[event.key]
       if (sizeDirection && !state.textBox) {
         // A gesture holds its notes as they were at the press, and its release would put the old size back.
-        if (!state.drag && !state.resizing) modules.keyHolds.pressSizeKey(event.code, sizeDirection)
+        if (!state.drag && !state.resizing) parts.keyHolds.pressSizeKey(event.code, sizeDirection)
         return true
       }
       // A nudge would move or save a note the gesture holds as it was at the press.
-      if ((state.drag?.move || state.resizing) && modules.keyHolds.ARROWS[event.key]) return true
+      if ((state.drag?.move || state.resizing) && ARROWS[event.key]) return true
       if (state.selected.length === 0) return false
-      if (event.key === 'Escape') modules.noteList.select([])
-      else if (modules.keyHolds.ARROWS[event.key]) modules.keyHolds.pressArrow(event.key, event.shiftKey)
-      else if (modules.keyHolds.DELETE_KEYS[event.key]) modules.noteList.deleteSelected()
+      if (event.key === 'Escape') parts.noteList.select([])
+      else if (ARROWS[event.key]) parts.keyHolds.pressArrow(event.key, event.shiftKey)
+      else if (DELETE_KEYS[event.key]) parts.noteList.deleteSelected()
       else return false
       return true
     },
@@ -225,10 +225,10 @@ export function runScript (version) {
     // this tool and ends the selection. A Delete or Backspace leaves nothing selected, so its release is claimed with or without a selection, whether or not its press deleted a note.
     handleKeyup (event) {
       state.holdShift = event.shiftKey
-      if (event.key === 'Shift' && state.drag?.move) modules.board.inFrame('drag', modules.gestures.dragMoves)
+      if (event.key === 'Shift' && state.drag?.move) parts.board.inFrame('drag', parts.gestures.dragMoves)
       if (Framework.app.tool !== TOOL_NAME) return false
-      if (modules.keyHolds.DELETE_KEYS[event.key]) return true
-      return state.selected.length > 0 && Boolean(modules.keyHolds.ARROWS[event.key])
+      if (DELETE_KEYS[event.key]) return true
+      return state.selected.length > 0 && Boolean(ARROWS[event.key])
     }
   }
   // SudokuPad calls these. A throw from one turns the Text Anywhere tool off, and the event goes on to SudokuPad's own tools.
@@ -237,72 +237,72 @@ export function runScript (version) {
     if (!storage.off) copyOldKeys(savedData)
     state.freshInstall = !hasSavedData(savedData)
     state.color = readColor(savedData.getData(COLOR_KEY))
-    Object.assign(modules.looks.look, readLooks(savedData))
+    Object.assign(state.look, readLooks(savedData))
     state.background = readBackground(savedData.getData(BACKGROUND_KEY))
     state.colorSet = readNoteColorSet(savedData.getData(COLORS_KEY))
-    modules.looks.showColors()
+    parts.looks.showColors()
     // The features are independent: one that fails to install costs the others nothing.
     textTool.run(() => {
       writeStyle(PANEL_STYLE_ID, PANEL_CSS)
       textTool.wrap(app, 'getToolNames', function (stock) { return toolNamesFor(stock(), this.currentEvent) })
       Framework.addTool({
-        button: { name: TOOL_NAME, title: SCRIPT_NAME, content: modules.toolButton.TOOL_BUTTON_CONTENT },
+        button: { name: TOOL_NAME, title: SCRIPT_NAME, content: TOOL_BUTTON_CONTENT },
         tool
       })
       window.addEventListener('contextmenu', textTool.bind(suppressMenu))
-      modules.panel.installColorPickers()
-      window.addEventListener('blur', textTool.bind(() => modules.gestures.endGesture()))
+      parts.panel.installColorPickers()
+      window.addEventListener('blur', textTool.bind(() => parts.gestures.endGesture()))
       installSliderGuards(`.${SLIDERS_CLASS}`)
-      window.addEventListener('pointerdown', textTool.bind(modules.textBox.finishTextOnPress), { capture: true })
-      window.addEventListener('mousedown', textTool.bind(modules.textBox.openNoteOnDoubleClick), { capture: true })
-      window.addEventListener('mousedown', textTool.bind(modules.textBox.keepNoteFocus), { capture: true })
+      window.addEventListener('pointerdown', textTool.bind(parts.textBox.finishTextOnPress), { capture: true })
+      window.addEventListener('mousedown', textTool.bind(parts.textBox.openNoteOnDoubleClick), { capture: true })
+      window.addEventListener('mousedown', textTool.bind(parts.textBox.keepNoteFocus), { capture: true })
       // After the slider guards' own release handler, which takes the focus off the slider.
-      window.addEventListener('pointerup', textTool.bind(modules.textBox.returnFocusToNote), { capture: true })
-      window.addEventListener('pointerup', textTool.bind(modules.textBox.forgetPress), { capture: true })
+      window.addEventListener('pointerup', textTool.bind(parts.textBox.returnFocusToNote), { capture: true })
+      window.addEventListener('pointerup', textTool.bind(parts.textBox.forgetPress), { capture: true })
       for (const type of PRESS_END_EVENTS) window.addEventListener(type, textTool.bind(() => { state.pressHeld = false }), { capture: true })
-      window.addEventListener('wheel', textTool.bind(modules.board.scrollNote), { capture: true, passive: false })
-      window.addEventListener('mousemove', textTool.bind(modules.resize.resizeMove), { capture: true })
+      window.addEventListener('wheel', textTool.bind(parts.board.scrollNote), { capture: true, passive: false })
+      window.addEventListener('mousemove', textTool.bind(parts.resize.resizeMove), { capture: true })
       window.addEventListener('mousemove', textTool.bind((event) => {
-        modules.keyHolds.showChrome()
+        parts.keyHolds.showChrome()
         state.hoverPoint = overControl(event) ? null : eventPoint(event)
-        modules.textBox.showEdgeCursor(modules.board.isHandle(event.target) ? null : state.hoverPoint)
-        modules.board.inFrame('hover', modules.board.showHover)
+        parts.textBox.showEdgeCursor(parts.board.isHandle(event.target) ? null : state.hoverPoint)
+        parts.board.inFrame('hover', parts.board.showHover)
       }), { capture: true })
       window.addEventListener('mouseout', textTool.bind((event) => {
         if (event.relatedTarget) return
         state.hoverPoint = null
-        modules.board.inFrame('hover', modules.board.showHover)
+        parts.board.inFrame('hover', parts.board.showHover)
       }), { capture: true })
-      window.addEventListener('mouseup', textTool.bind(modules.resize.endResize), { capture: true })
-      for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(modules.textBox.keepBoxKeys), { capture: true })
+      window.addEventListener('mouseup', textTool.bind(parts.resize.endResize), { capture: true })
+      for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(parts.textBox.keepBoxKeys), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopCellCopy), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopUndoInGesture), { capture: true })
       window.addEventListener('keydown', textTool.bind(switchOnT), { capture: true })
-      window.addEventListener('keyup', textTool.bind(modules.keyHolds.releaseKey), { capture: true })
-      window.addEventListener('pagehide', textTool.bind(modules.textBox.saveOpenNote))
+      window.addEventListener('keyup', textTool.bind(parts.keyHolds.releaseKey), { capture: true })
+      window.addEventListener('pagehide', textTool.bind(parts.textBox.saveOpenNote))
       document.addEventListener('visibilitychange', textTool.bind(() => {
         if (document.visibilityState !== 'hidden') return
-        modules.keyHolds.sizeHold.stop()
-        modules.saving.releaseHeld()
-        modules.textBox.saveOpenNote()
+        parts.keyHolds.stopSizeHold()
+        parts.saving.releaseHeld()
+        parts.textBox.saveOpenNote()
       }))
     })
     // A tool off at the probe never ran its feature, so its skip undid nothing and no button is on the page.
-    if (textTool.off) modules.toolButton.grayToolButton()
-    addSettingsEntry(dialogs, settingsUi, { name: 'textanywhere', content: SCRIPT_NAME, open: modules.dialog.openDialog })
+    if (textTool.off) parts.toolButton.grayToolButton()
+    addSettingsEntry(dialogs, settingsUi, { name: 'textanywhere', content: SCRIPT_NAME, open: parts.dialog.openDialog })
     undoMarks.run(() => {
-      app.puzzle.on('act', undoMarks.bind(modules.saving.stepMarks))
-      app.puzzle.on('progressloaded', undoMarks.bind(modules.saving.marksLoaded))
+      app.puzzle.on('act', undoMarks.bind(parts.saving.stepMarks))
+      app.puzzle.on('progressloaded', undoMarks.bind(parts.saving.marksLoaded))
     })
     boardNotes.run(() => {
-      watchPageStyles(() => modules.board.inFrame('shade', () => { if (modules.noteView.shadeKey() !== state.shadedFor) modules.looks.showBoxes() }, boardNotes))
-      app.puzzle.on('loaded', boardNotes.bind(modules.noteList.showSavedNotes))
-      app.on('restarted', boardNotes.bind(modules.noteList.restartNotes))
-      if (app.puzzle.currentPuzzle) modules.noteList.showSavedNotes()
+      watchPageStyles(() => parts.board.inFrame('shade', () => { if (parts.noteView.shadeKey() !== state.shadedFor) parts.looks.showBoxes() }, boardNotes))
+      app.puzzle.on('loaded', boardNotes.bind(parts.noteList.showSavedNotes))
+      app.on('restarted', boardNotes.bind(parts.noteList.restartNotes))
+      if (app.puzzle.currentPuzzle) parts.noteList.showSavedNotes()
     })
   }
   // The features' skips undo what the tool button and the panel put on the page.
-  skipHooks.grayToolButton = modules.toolButton.grayToolButton
-  skipHooks.hidePanel = modules.panel.hidePanel
+  skipHooks.grayToolButton = parts.toolButton.grayToolButton
+  skipHooks.hidePanel = parts.panel.hidePanel
   guard.start(startOnApp)
 }

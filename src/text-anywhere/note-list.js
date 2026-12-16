@@ -6,6 +6,7 @@ import { clearAsk, followKept, pressCancelledByDelete } from './note-changes.js'
 import { boardMap, holdCursor, notesLayer } from './page.js'
 
 // The notes held and selected, and what an edit of the whole list does.
+/** @param {import('./types.js').Deps} deps */
 export function createNoteList ({ textTool, state, parts }) {
   const selectedNotes = () => state.selected.map((i) => state.puzzleNotes[i])
   const readNote = (index) => state.textBox ? state.textBox.note : state.puzzleNotes[index]
@@ -39,7 +40,7 @@ export function createNoteList ({ textTool, state, parts }) {
   }
   // A change that goes on (a slider's input events, a held size key) is saved as it goes and sends its one mark at its release; any other is one mark now.
   function changeSelected (change, continuing) {
-    parts.saving.gestureHold.start(state.puzzleNotes)
+    parts.saving.startHold()
     for (const i of state.selected) state.puzzleNotes[i] = change(state.puzzleNotes[i])
     // A change still going on is saved as it goes, with no mark.
     if (continuing) parts.saving.writeNotes()
@@ -89,7 +90,7 @@ export function createNoteList ({ textTool, state, parts }) {
   function cancelInput () {
     parts.keyHolds.stopHold()
     state.nudged = false
-    parts.saving.gestureHold.drop()
+    parts.saving.dropHold()
     if (state.drag?.move) parts.gestures.clearMove(state.drag)
     if (state.drag) parts.gestures.clearDrag(state.drag)
     state.drag = null
@@ -105,7 +106,7 @@ export function createNoteList ({ textTool, state, parts }) {
     cancelInput()
     state.puzzleNotes = []
     setNotesHidden(false)
-    state.puzzleNotes = parts.saving.savedNotes.load(currentPuzzleKey())
+    state.puzzleNotes = parts.saving.loadSaved(currentPuzzleKey())
     parts.saving.loadMarks()
     parts.saving.forgetParsedTexts()
     redraw()
@@ -114,7 +115,7 @@ export function createNoteList ({ textTool, state, parts }) {
   function clearNotes () {
     state.puzzleNotes = []
     cancelInput()
-    parts.saving.savedNotes.replaceUnreadable()
+    parts.saving.replaceUnreadable()
   }
   function clearAll () {
     const before = state.puzzleNotes.slice()
@@ -129,10 +130,7 @@ export function createNoteList ({ textTool, state, parts }) {
     clearNotes()
     parts.saving.writeNotes()
     state.loadedMarks = null
-    if (parts.saving.marking()) {
-      parts.saving.marks.restart()
-      parts.saving.savedNotes.saveChanges(parts.saving.marks.snapshot())
-    }
+    parts.saving.restartMarks()
     redraw()
   }
   function confirmClear () {

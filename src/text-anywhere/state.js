@@ -1,8 +1,11 @@
 import { DEFAULT_COLOR } from './constants.js'
+import { readLooks } from './saved-looks.js'
 
 // The variables more than one module reads or writes.
 export function createState () {
   return {
+    // Width and opacity are the next note's; outline and font are every note's, and box color and frame every boxed note's.
+    look: readLooks(/** @type {any} */ ({ getData: () => null })),
     shadedFor: '',
     color: DEFAULT_COLOR,
     background: false,

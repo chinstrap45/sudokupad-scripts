@@ -4,6 +4,7 @@ import { noteFontFamily, noteStyle } from './note-look.js'
 import { ABOVE_NOTES, NOTE_ELEMENT, SCROLL, applyNoteStyle, boardMap, boardSvg, contentBox, cornerCursor, cornerPoint, eventPoint, noteOf, notesLayer, placeOver, scrollRoom } from './page.js'
 
 // Where and how the closed notes, their outlines and handles are drawn, and which note is under a point.
+/** @param {import('./types.js').Deps} deps */
 export function createBoard ({ boardNotes, textTool, state, parts }) {
   let handles = []
   const shownNotes = new WeakMap()
@@ -63,7 +64,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     const shown = shownNotes.get(element) ?? {}
     if (shown.text !== note.text) element.replaceChildren(...parts.noteView.noteContent(note.text))
     const ink = parts.noteView.noteInk(note, backdrop)
-    const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, parts.looks.look, ink) : noteStyle(note, drawnPoint(note), 1, backdrop, parts.looks.look, ink)
+    const style = note.fixed ? noteStyle(note, drawnPoint(note), map.scale, backdrop, state.look, ink) : noteStyle(note, drawnPoint(note), 1, backdrop, state.look, ink)
     const drawn = JSON.stringify(style)
     if (drawn !== shown.drawn) {
       applyNoteStyle(element, style)
@@ -91,7 +92,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     return inserted
   }
   // A note's size depends on these, on the layer's font, and on the board's scale for a fixed note, which is drawn in screen pixels.
-  const measuredFor = (note, map) => JSON.stringify([note.text, note.size, note.box, Boolean(note.bg), parts.looks.look.outline, layerFont, note.fixed ? map.scale : null])
+  const measuredFor = (note, map) => JSON.stringify([note.text, note.size, note.box, Boolean(note.bg), state.look.outline, layerFont, note.fixed ? map.scale : null])
   // Measures the notes whose size may have changed, every read before every write: whether its text runs past its box, then, with its scroll bar's
   // room settled, its text's size in board units.
   function measureNotes (notes, map) {
@@ -114,7 +115,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     const map = boardMap()
     lastLayout = layoutKey(map)
     state.shadedFor = parts.noteView.shadeKey()
-    const font = noteFontFamily(parts.looks.look.noteFont, window.getComputedStyle(svg).fontFamily)
+    const font = noteFontFamily(state.look.noteFont, window.getComputedStyle(svg).fontFamily)
     if (font !== layerFont) layer.style.fontFamily = layerFont = font
     noteGroups(layer)
     placeBoardGroup(map)
@@ -154,19 +155,19 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
   }
   // The point, in the units the note's own point is stored in, where the note is wholly inside the window and nearest where it is stored.
   function reachOf (note, map) {
-    const { left, right, top, bottom } = noteScreenBox(note, map, parts.looks.look.outline)
+    const { left, right, top, bottom } = noteScreenBox(note, map, state.look.outline)
     const win = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
     // The box is where the note is drawn now, which may not be its stored point, so the middle is taken from the stored point by the box's own offset from the drawn one.
     const drawn = screenPoint(note, map.toScreen)
-    const toMiddle = noteMiddle(note, map, parts.looks.look.outline).map((v, i) => v - drawn[i])
+    const toMiddle = noteMiddle(note, map, state.look.outline).map((v, i) => v - drawn[i])
     const storedAt = note.fixed ?? map.toScreen(note.at)
     const reached = reachablePoint(storedAt.map((v, i) => v + toMiddle[i]), [right - left, bottom - top], win).map((v, i) => v - toMiddle[i])
     if (note.fixed) return roundPoint(reached)
     return reached.every((v, i) => Math.abs(v - storedAt[i]) <= PIXEL_SNAP_EPSILON_PX) ? note.at : roundPoint(map.toBoard(reached))
   }
-  const selectedBox = (map) => state.selected.length === 1 ? noteScreenBox(state.puzzleNotes[state.selected[0]], map, parts.looks.look.outline) : null
+  const selectedBox = (map) => state.selected.length === 1 ? noteScreenBox(state.puzzleNotes[state.selected[0]], map, state.look.outline) : null
   function showSelection (map, offset = [0, 0]) {
-    const outlines = state.textBox ? [{ box: state.textBox.box, color: parts.noteView.noteInk(state.textBox.note, parts.noteView.backdropOf(state.textBox.note, map)) }] : (state.previewed ?? state.selected).map((index) => ({ box: noteScreenBox(state.puzzleNotes[index], map, parts.looks.look.outline) }))
+    const outlines = state.textBox ? [{ box: state.textBox.box, color: parts.noteView.noteInk(state.textBox.note, parts.noteView.backdropOf(state.textBox.note, map)) }] : (state.previewed ?? state.selected).map((index) => ({ box: noteScreenBox(state.puzzleNotes[index], map, state.look.outline) }))
     const layer = notesLayer()
     const shown = [...layer.querySelectorAll(`.${SELECTION_CLASS}`)]
     for (const element of shown.slice(outlines.length)) element.remove()
@@ -217,7 +218,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
     const map = boardMap()
     const drawn = state.puzzleNotes.filter((note) => note[NOTE_ELEMENT]?.isConnected)
     const onTop = [...drawn.filter((note) => !note.fixed), ...drawn.filter((note) => note.fixed)]
-    return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, parts.looks.look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null
+    return onTop[noteAtPoint(onTop.map((note) => noteScreenBox(note, map, state.look.outline)), point, margin)]?.[NOTE_ELEMENT] ?? null
   }
   const indexOfNote = (element) => element ? state.puzzleNotes.findIndex((note) => note[NOTE_ELEMENT] === element) : -1
   const pressedNote = (event) => noteOf(event) ?? noteAt(eventPoint(event), HIT_MARGIN_PX)
@@ -250,7 +251,7 @@ export function createBoard ({ boardNotes, textTool, state, parts }) {
    */
   const movedBy = (moves, [dx, dy], map) => moves.map(({ index, note }) => {
     const [x, y] = screenPoint(note, map.toScreen)
-    const [middleX, middleY] = noteMiddle(note, map, parts.looks.look.outline)
+    const [middleX, middleY] = noteMiddle(note, map, state.look.outline)
     return { index, note, point: [x + dx, y + dy], middle: [middleX + dx, middleY + dy] }
   })
   function place (moved, map) {
