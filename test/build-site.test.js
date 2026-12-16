@@ -8,6 +8,7 @@ const os = require('node:os')
 const path = require('node:path')
 
 const { publishedScriptFiles, scriptFiles, DEV_SCRIPTS } = require('../script-registry.js')
+const { TAG_LENGTH } = require('../site-pages.js')
 
 const ROOT = path.join(__dirname, '..')
 const BUILDER = path.join(ROOT, 'build-site.js')
@@ -80,7 +81,7 @@ const BANNER = '  <header class="banner">\n    <h1>Scripts</h1>\n  </header>\n'
 const PICTURES = ['card', 'one.user.js', 'new.user.js', 'last.user.js']
 const picturesOf = (label) => Object.fromEntries(PICTURES.map((name) => [`docs/${name}.png`, `${label} ${name}`]))
 // The name the builder gives a picture: git's own blob hash, which the builder does not ask git for.
-const builtName = (bytes, name) => `img/${execFileSync('git', ['hash-object', '--stdin'], { input: bytes, encoding: 'utf8' }).slice(0, 7)}-${name}.png`
+const builtName = (bytes, name) => `img/${execFileSync('git', ['hash-object', '--stdin'], { input: bytes, encoding: 'utf8' }).slice(0, TAG_LENGTH)}-${name}.png`
 const builtPage = (label, title, body) => page(title, body)
   .replace('../docs/card.png', PROD_PAGES + (label === 'dev' ? 'dev/' : '') + builtName(`${label} card`, 'card'))
 
@@ -162,6 +163,12 @@ test('a <source> picture is renamed too, and a commented-out one is left alone, 
   assert.ok(read('one.html').includes('<!-- <img src="../docs/gone.png"> -->'))
 })
 
+test('a picture address that is no repo path is left as it is: main still names raw addresses until a promotion', (t) => {
+  const body = `  <img src="${MAIN}pictures/abc1234/docs/card.png">\n`
+  const read = build(t, checkout(t, 'prod', { 'site/one.html': page('one', body) }), checkout(t, 'dev'))
+  assert.ok(read('one.html').includes(body))
+})
+
 test('changing the bytes of a picture changes its built name', (t) => {
   const prod = checkout(t, 'prod')
   const nameIn = () => /<img src="([^"]*)">/.exec(build(t, prod, checkout(t, 'dev'))('index.html'))[1]
@@ -181,7 +188,7 @@ test('a page that names a picture its checkout lacks stops the build, naming the
 
 test('a DEV_SCRIPTS entry is left off the prod homepage, its neighbours kept, and is on the dev homepage', (t) => {
   const read = sample(t)
-  assert.equal(read('index.html').replace(/img\/\w{7}-([\w.]+)\.png"/g, (_, name) => `../docs/${name}.png"`).replace(PROD_PAGES, ''), page('prod home', BANNER + row('one.user.js', 'One') + row('last.user.js', 'Last')))
+  assert.equal(read('index.html').replace(new RegExp(`img/\\w{${TAG_LENGTH}}-([\\w.]+)\\.png"`, 'g'), (_, name) => `../docs/${name}.png"`).replace(PROD_PAGES, ''), page('prod home', BANNER + row('one.user.js', 'One') + row('last.user.js', 'Last')))
   assert.match(read('dev/index.html'), /<h2>New Thing<\/h2>\s*<a class="install" href="new\.user\.js">/)
 })
 
@@ -259,7 +266,7 @@ test("the repo's own tree, as both checkouts, builds a dev copy of every publish
   for (const name of ['index.html', 'dev/index.html']) {
     const pictures = [...read(name).matchAll(/<(?:img|source)\b[^>]*?\b(?:src|srcset)="([^"]*)"/g)].map((m) => m[1])
     assert.ok(pictures.length > 0, `${name} loads no picture`)
-    for (const picture of pictures) assert.match(picture, /^img\/[0-9a-f]{7}-[\w.-]+$/, name)
+    for (const picture of pictures) assert.match(picture, new RegExp(`^img/[0-9a-f]{${TAG_LENGTH}}-[\\w.-]+$`), name)
   }
   for (const page of ['index.html', 'troubleshooting.html']) assert.ok(read(`dev/${page}`).includes('<meta name="robots" content="noindex">'), `dev/${page} is not noindex`)
   for (const file of publishedScriptFiles()) {

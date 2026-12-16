@@ -97,8 +97,7 @@ for (const name of PAGES) {
   test(`every picture ${name} names is a file of the repo, by its path, that git tracks`, () => {
     for (const address of picturesOn(page)) assert.notEqual(repoPicture(address), null, `site/${name} names the picture ${address}, not by its repo path`)
     const shots = screenshots(page)
-    assert.ok(shots.length > 0 || name === TROUBLE, `no screenshots found on ${name}`)
-    if (shots.length === 0) return
+    assert.ok(shots.length > 0, `no screenshots found on ${name}`)
     const tracked = execFileSync('git', ['ls-files', '--', ...shots], { cwd: ROOT, encoding: 'utf8' }).split('\n')
     for (const f of shots) assert.ok(tracked.includes(f), `site/${name} loads ${f}, which git does not track`)
   })
@@ -133,7 +132,7 @@ test('every page has a favicon that exists, a meta description and Open Graph ti
     for (const key of ['og:title', 'og:description', 'og:image']) assert.ok(meta(key), `site/${name} has no ${key}`)
     assert.equal(meta('og:title'), head.match(/<title>([^<]*)<\/title>/)[1], `site/${name}: og:title is not its <title>`)
     assert.equal(meta('og:description'), meta('description'), `site/${name}: og:description is not its description`)
-    // A preview picture is fetched by the chat site, so its address is absolute, and it is a picture of a repo file.
+    // It is a picture of a repo file, by its path; build-site.js writes the absolute address a chat site can fetch.
     assert.ok(repoPicture(meta('og:image')), `site/${name}: og:image is not a repo picture`)
   }
 })

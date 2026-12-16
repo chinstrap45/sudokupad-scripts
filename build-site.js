@@ -4,13 +4,11 @@
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
-const { RAW, mapPictures, repoPicture, rewritePages } = require('./site-pages.js')
+const { RAW, TAG_LENGTH, mapPictures, repoPicture, rewritePages } = require('./site-pages.js')
 
 const PROD_PAGES = 'https://chinstrap45.github.io/sudokupad-scripts/'
 const DEV_PAGES = `${PROD_PAGES}dev/`
 const DEV_RAW = RAW.replace(/main\/$/, 'dev/')
-// How much of a picture's git blob hash its built name carries.
-const TAG_LENGTH = 7
 const SUFFIX = ' (dev)'
 const NOINDEX = '<meta name="robots" content="noindex">'
 const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
@@ -65,8 +63,10 @@ function devPage (html, files, name) {
 // address is absolute.
 function placePictures (html, checkout, to, pages) {
   const problems = []
-  const text = mapPictures(html, (address, head) => {
+  const text = mapPictures(html, (address, preview) => {
     const file = repoPicture(address)
+    // Left as it is: until a promotion, prod is built from a main whose pages still name raw GitHub addresses, which main serves.
+    // test/site.test.js refuses such an address in this checkout's site/.
     if (file === null) return address
     let bytes
     try {
@@ -80,7 +80,7 @@ function placePictures (html, checkout, to, pages) {
     const name = `img/${hash.slice(0, TAG_LENGTH)}-${path.basename(file)}`
     fs.mkdirSync(path.join(to, 'img'), { recursive: true })
     fs.writeFileSync(path.join(to, name), bytes)
-    return head.startsWith('<meta') ? `${pages}${name}` : name
+    return preview ? `${pages}${name}` : name
   })
   return { text, problems }
 }

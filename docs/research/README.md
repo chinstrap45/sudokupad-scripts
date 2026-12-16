@@ -316,7 +316,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
 
 ## Published pictures: do not move
 
-The site and the README link these by raw GitHub address on `main`, so a moved picture breaks a page.
+The pages of `site/` name these by repo path, and the site builder copies them into the deployed site: move one only together
+with the pages and `site/slideshows.json` that name it.
 Every path:
 
 - `docs/research/adjustable-grid-labels/adjustable-grid-labels-lead.png`
