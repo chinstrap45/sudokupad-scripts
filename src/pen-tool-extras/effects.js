@@ -2,7 +2,6 @@ import { colorSetCss } from '../../lib/color-set.js'
 import { pickerCss } from '../../lib/hold-to-edit.js'
 import { writeStyle } from '../../lib/write-style.js'
 import { active, penColorVar } from './colors.js'
-import { DIALOG_CSS } from './dialog-view.js'
 import { buildFeedbackCss, buildOpacityCss, buildOutlineCss, buildThicknessCss } from './line-css.js'
 import { adoptOutline } from './line-look.js'
 import { DOT_FILL_CSS } from './mark-rules.js'
@@ -43,7 +42,6 @@ export function applyStyle () {
     buildFeedbackCss(inForce.dash),
     DOT_FILL_CSS,
     pickerCss(CLASS_PREFIX, 'pen'),
-    DIALOG_CSS,
     steps.penPanel.off ? '' : PANEL_CSS
   ].join('\n'))
 }

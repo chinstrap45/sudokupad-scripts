@@ -8,7 +8,7 @@ import { chromium } from 'playwright'
 import { BUTTON, buttonPoint, GIVENS, SEED, savedProfiles, MODE_STORAGE_KEY } from '../../../live/auto-color-cells/auto-color-cells-fixtures.mjs'
 import { openPage, startPuzzle } from '../../../live/page.mjs'
 import { addScripts } from '../../../live/session.mjs'
-import { combine, PROBE_INIT, PROBE_TAG, round, startProbe, stopProbe, sum, summarize, tagged, worstEventMs } from '../../../live/redraw-probe.mjs'
+import { combine, PROBE_INIT, PROBE_TAG, round, startProbe, stopProbe, sum, summarize, tagged, worstEventMs } from '../tooling/redraw-probe.mjs'
 
 const script = readFileSync(new URL('../../../auto-color-cells.user.js', import.meta.url), 'utf8')
 const EMPTY = [...GIVENS].flatMap((d, i) => (d === '0' ? [[Math.floor(i / 9), i % 9]] : []))

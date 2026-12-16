@@ -50,11 +50,16 @@ npm run test:live:changed -- [--changed <ref>] [--list]
   What it gives up: a table change that breaks one script's folder suites while that script is untouched shows in the nightly
   watch, not at the merge (Chris, 2026-11-28).
 
-Docs, `test/`, `.github/`, `hooks/`,
-`perf-baseline.json`, `site-pages.js`, `landing-ref.js`, `build-site.js` and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their tests run in `npm test`.
+A path under `docs/`, `test/`, `.github/`, `hooks/`, `types/` or `lib/`, any `*.md`, a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`), `LICENSE`,
+`.gitignore`, `build.js`, `sync-slides.js`, `site-pages.js`, `landing-ref.js`, `build-site.js`, `perf-baseline.json`, `typecheck.js`, `tsconfig.json` and
+`tsconfig.tools.json` touch no live file by themselves: their tests run in `npm test` and `npm run lint`. A `lib/` module a script imports still selects that script's files, as above.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.
+
+**A slice of a spec** runs `npm run test:live:scripts -- --changed origin/spec-<n>` instead (`AGENTS.md` § End-to-end seam, #1698). It is `live/changed.mjs --whole-scripts`:
+a changed script (its root file, its `src/` folder or a `lib/` module it imports) selects every file of `live/<script name>/` and nothing else. Every other path
+selects, widens and reports as above.
 
 **It waits for load first** (#1332, Chris, 2026-12-01). The live waits that failed at merge (attack 78's `#control-pen`, the Clear all dialog) failed only at 1-minute load 16-33 on the 32-core box.
 Before it runs the files, `live/changed.mjs` waits (`live/load-wait.mjs`) until the 1-minute load average is under 8, polling every 15 s, and prints `load wait: ...` first.
@@ -490,7 +495,7 @@ trip from the browser to the script, and a change in it is a change in kind only
 
 Attack 78's board and its drags are `live/crowded-board.mjs`'s, which that attack uses too, so the two measure one board. The
 drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. It leaves out the
-handler timer of `live/redraw-probe.mjs` the ruling also names: a handler's time is not the time to the result.
+handler timer the ruling also names: a handler's time is not the time to the result.
 
 `perf-baseline.json` at the repo root holds the script (`node live/time.mjs`) and each metric's baseline seconds, in the format
 the `performance` audit reads (`{"script": ..., "metrics": {name: seconds}}`; caneff/agent-skills#2012). The audit runs the

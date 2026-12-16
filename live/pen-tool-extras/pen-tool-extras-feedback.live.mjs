@@ -16,7 +16,7 @@ const HEADS = '.pen-tool-extras-hint-arrows'
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras feedback: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, reader, read
 
   const moveTo = async (point) => { await p.mouse.move(...await gridPoint(p, point)) }

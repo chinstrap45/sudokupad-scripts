@@ -1,0 +1,203 @@
+import { GUIDE_CLASS, GUIDE_PX, HIT_MARGIN_PX, MOVING_OPACITY, RECTANGLE_CLASS, SELECTION_OFFSET_PX, SELECTION_OUTLINE_PX } from './constants.js'
+import { CELL_UNITS, SETTLE_SLACK_MS, SPEED_WINDOW_MS, axisLocked, gridLines, isPlacing, lockedAxis, snapAxis } from './drag.js'
+import { boardView, drawnPoint, grownBox, isClick, isSmallRectangle, noteScreenBox, notesTouched, roundToTenth, screenPoint, touchesBox } from './geometry.js'
+import { noteOpacity } from './note-look.js'
+import { NOTE_ELEMENT, boardMap, darkPageColor, holdCursor, notesLayer, placeOver } from './page.js'
+
+// A press on the notes or the board: click, selection rectangle, move and erase.
+/** @param {import('./types.js').Deps} deps */
+export function createGestures ({ state, parts }) {
+  const notesOnBoard = (map) => state.puzzleNotes.map((note) => boardView(note, map.toBoard))
+  // Keeps the pointer's samples of the last SPEED_WINDOW_MS and draws a move again once the pointer has stood still that long, so a note held near a line then snaps.
+  function recordSample (d, point) {
+    const now = window.performance.now()
+    d.samples = [...d.samples.filter(([, , time]) => time >= now - SPEED_WINDOW_MS), [...point, now]]
+    clearTimeout(d.settle)
+    if (d.move) d.settle = setTimeout(() => { if (state.drag === d) parts.board.inFrame('drag', dragMoves) }, SPEED_WINDOW_MS + SETTLE_SLACK_MS)
+  }
+  function clearDrag (d, between = () => {}) {
+    clearTimeout(d.settle)
+    between()
+    d.rectangle?.remove()
+    if (state.previewed) {
+      state.previewed = null
+      parts.board.showSelection(boardMap())
+    }
+  }
+  /** @param {(ended?: any) => void} [click] */
+  function endDrag (click = () => {}) {
+    const ended = state.drag
+    state.drag = null
+    clearDrag(ended, () => holdCursor(null))
+    if (ended.cancelled) return
+    if (isClick(ended.points)) click(ended)
+    else if (ended.move) endMove(ended)
+    else if (ended.start === -1) selectInRectangle(ended, click)
+  }
+  // Cancelling a drag puts the notes back where they were at the press. The press stays the tool's until its release, which then does nothing.
+  function cancelDrag () {
+    const d = state.drag
+    if (d.move) clearMove(d)
+    clearDrag(d)
+    Object.assign(d, { move: null, rectangle: null, pending: [], cancelled: true })
+    parts.noteList.redraw()
+  }
+  // A press that never moved opens no text box. A lost pointer (a blur, a tool switch, a move with the button up) cancels an erase, a move and a resize as Escape does, so nothing is saved that the release never confirmed.
+  // A held Ctrl or Shift switches the tool for as long as it is held with the button still down, which loses nothing: `kept` lets the move end as the release would.
+  function endGesture (kept = false) {
+    parts.keyHolds.stopHold()
+    parts.keyHolds.stopSizeHold()
+    parts.saving.releaseHeld()
+    parts.board.flushFrame()
+    state.erasing = null
+    if (!kept) state.pressHeld = false
+    if (state.drag && !kept && !state.drag.cancelled) cancelDrag()
+    if (state.drag) endDrag()
+    if (state.resizing && !kept) parts.resize.loseResize()
+    parts.keyHolds.saveNudge()
+  }
+  // The second press of a double-click has a click count (`detail`) of 2.
+  function clickNote ({ start, points, shift, detail }) {
+    if (start === -1) {
+      if (state.selected.length) parts.noteList.select([])
+      else parts.textBox.openText(-1, points[0])
+    } else if (detail >= 2) parts.textBox.openText(start, points[0])
+    else if (shift) parts.noteList.select(state.selected.includes(start) ? state.selected.filter((i) => i !== start) : [...state.selected, start])
+    else parts.noteList.select([start])
+  }
+  function rectangleBox ({ points }) {
+    const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]]
+    return { left: Math.min(ax, bx), top: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay) }
+  }
+  const notesInRectangle = (d, map) => state.notesHidden ? [] : notesTouched(notesOnBoard(map), map.toBoard(d.points[0]), map.toBoard(d.points[d.points.length - 1]), state.look.outline)
+  function showRectangle (d) {
+    if (!d.rectangle) {
+      d.rectangle = document.createElement('div')
+      d.rectangle.className = RECTANGLE_CLASS
+      notesLayer().appendChild(d.rectangle)
+    }
+    const box = rectangleBox(d)
+    placeOver(d.rectangle, { left: box.left, top: box.top, right: box.left + box.width, bottom: box.top + box.height })
+    const map = boardMap()
+    state.previewed = rectangleSelection(d, notesInRectangle(d, map))
+    parts.board.showSelection(map)
+  }
+  const rectangleSelection = (d, touched) => d.shift ? [...new Set([...state.selected, ...touched])] : touched
+  function selectInRectangle (d, click) {
+    const map = boardMap()
+    const touched = notesInRectangle(d, map)
+    if (touched.length === 0 && isSmallRectangle(d.points)) return click(d)
+    parts.noteList.select(rectangleSelection(d, touched))
+  }
+  const dragDelta = (d, [px, py] = d.points[d.points.length - 1]) => [px - d.points[0][0], py - d.points[0][1]]
+  const dragOffset = (d, point) => axisLocked(dragDelta(d, point), state.holdShift)
+  // While a move is in progress each moving note's element follows the pointer by a translation, in the units of its own group, and nothing is drawn again.
+  function showMove (d, map) {
+    const { offset: [dx, dy], guides } = snappedOffset(d, map)
+    // The release drops the note where this showed it, so it never jumps.
+    d.shown = [dx, dy]
+    parts.board.showHandles(null)
+    parts.board.showSelection(map, [dx, dy])
+    showGuides(guides)
+    const dark = darkPageColor() !== ''
+    for (const { note } of d.move) {
+      const element = note[NOTE_ELEMENT]
+      if (!element) continue
+      // On Dark Page the note takes the look of where it is over now: its shade, its halo and a Page box.
+      if (dark) parts.board.showNote(element, note, map, parts.noteView.backdropOf(note, map, [dx, dy]))
+      const [x, y] = screenPoint(note, map.toScreen)
+      const [tx, ty] = note.fixed ? [dx, dy] : map.toBoard([x + dx, y + dy]).map((v, i) => v - drawnPoint(note)[i])
+      element.style.translate = `${tx}px ${ty}px`
+      element.style.opacity = String(noteOpacity(note) * MOVING_OPACITY)
+    }
+  }
+  function snappedOffset (d, map) {
+    const raw = dragOffset(d)
+    const note = state.puzzleNotes[d.start]
+    if (!note) return { offset: raw, guides: [] }
+    const reach = SELECTION_OFFSET_PX + SELECTION_OUTLINE_PX / 2
+    const lines = (axis) => gridLines(Framework.app.grid[axis === 0 ? 'cols' : 'rows'], (k) => map.toScreen(axis === 0 ? [k * CELL_UNITS, 0] : [0, k * CELL_UNITS])[axis])
+    const box = noteScreenBox(note, map, state.look.outline)
+    const others = state.puzzleNotes.filter((other, i) => !d.move.some(({ index }) => index === i)).map((other) => noteScreenBox(other, map, state.look.outline))
+    const snaps = [['left', 'right'], ['top', 'bottom']].map(([near, far], axis) => snapAxis(box[near] + raw[axis], box[far] + raw[axis], {
+      lines: lines(axis), reach, others: others.map((other) => ({ lo: other[near], hi: other[far] }))
+    }))
+    // A fast drag passes the lines freely: only a note being placed is pulled. With Shift held the locked axis stays as it is, and only the free one is pulled.
+    if (!isPlacing(d.samples, window.performance.now())) return { offset: raw, guides: [] }
+    const locked = state.holdShift ? lockedAxis(dragDelta(d)) : -1
+    if (locked !== -1) snaps[locked] = null
+    const offset = raw.map((v, axis) => v + (snaps[axis]?.shift ?? 0))
+    // The pull may carry a note past what the pointer left reachable, so then the note stays where the pointer put it.
+    if (!parts.board.movedBy(d.move, offset, map).every(({ middle }) => parts.board.reachable(middle))) return { offset: raw, guides: [] }
+    // The pressed note then lands on whole device pixels, as it will once let go, and a guide moves with it so the outline lies on its guide.
+    const ratio = window.devicePixelRatio
+    // Read at the first move, before any translation moves the note, and not at the press, which a click never needs.
+    d.origin ??= (({ left, top }) => [left, top])(note[NOTE_ELEMENT].getBoundingClientRect())
+    const crisp = d.origin.map((side, axis) => Math.round((side + offset[axis]) * ratio) / ratio - side - offset[axis])
+    return { offset: offset.map((v, axis) => v + crisp[axis]), guides: snaps.map((snap, axis) => snap ? snap.guide + crisp[axis] : null) }
+  }
+  function showGuides (guides) {
+    const layer = notesLayer()
+    ;['x', 'y'].forEach((axis, i) => {
+      let line = /** @type {HTMLElement | null} */ (layer.querySelector(`.${GUIDE_CLASS}[data-axis="${axis}"]`))
+      if (guides?.[i] == null) return line?.remove()
+      line ??= layer.appendChild(Object.assign(document.createElement('div'), { className: GUIDE_CLASS }))
+      line.dataset.axis = axis
+      const at = `${roundToTenth(guides[i] - GUIDE_PX / 2)}px`
+      const thick = `${GUIDE_PX}px`
+      Object.assign(line.style, axis === 'x' ? { left: at, top: '0', width: thick, height: '100%' } : { top: at, left: '0', height: thick, width: '100%' })
+    })
+  }
+  function clearMove (d) {
+    showGuides(null)
+    for (const { note } of d.move) if (note[NOTE_ELEMENT]) Object.assign(note[NOTE_ELEMENT].style, { translate: '', opacity: String(noteOpacity(note)) })
+  }
+  function dragMoves () {
+    if (!state.drag || state.drag.cancelled) return
+    const d = state.drag
+    const map = boardMap()
+    for (const point of d.pending.splice(0)) if (!d.move || moveKeepsReachable(d, point, map)) d.points.push(point)
+    if (isClick(d.points)) return
+    if (d.move) {
+      holdCursor('move')
+      showMove(d, map)
+    } else if (d.start === -1) showRectangle(d)
+  }
+  const moveKeepsReachable = (d, point, map) => parts.board.movedBy(d.move, dragOffset(d, point), map).every(({ middle }) => parts.board.reachable(middle))
+  function endMove (d) {
+    const before = state.puzzleNotes.slice()
+    const map = boardMap()
+    parts.board.place(parts.board.movedBy(d.move, d.shown, map), map)
+    clearMove(d)
+    const indices = d.move.map(({ index }) => index)
+    parts.board.keepDrawnPoints(indices, map)
+    parts.board.renderNotes()
+    parts.board.snapToPixels(indices)
+    parts.saving.saveNotes(before)
+  }
+  function endErase () {
+    const { touched } = state.erasing
+    state.erasing = null
+    const before = state.puzzleNotes.slice()
+    if (!parts.noteList.keepNotes((note) => !touched.has(note))) return
+    parts.saving.saveNotes(before)
+    parts.noteList.redraw()
+  }
+  function touchAlong (from, to, map) {
+    const [a, b] = [from, to].map(map.toScreen)
+    for (const note of state.puzzleNotes) {
+      if (touchesBox(grownBox(noteScreenBox(note, map, state.look.outline), HIT_MARGIN_PX), a, b)) state.erasing.touched.add(note)
+    }
+  }
+  function touchMoves () {
+    if (!state.erasing) return
+    const map = boardMap()
+    for (const point of state.erasing.pending.splice(0)) {
+      const at = map.toBoard(point)
+      touchAlong(state.erasing.last, at, map)
+      state.erasing.last = at
+    }
+  }
+
+  return { showMove, endGesture, cancelDrag, clearDrag, clearMove, dragMoves, clickNote, endDrag, endErase, touchMoves, recordSample, touchAlong }
+}

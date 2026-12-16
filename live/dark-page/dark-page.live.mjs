@@ -168,7 +168,7 @@ async function expectWhiteIsBoardBox (p, color) {
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Dark Page: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors
 
   const read = (fn, arg) => p.evaluate(fn, arg)

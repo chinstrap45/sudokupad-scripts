@@ -143,7 +143,7 @@ const watchWarnings = (warned) => (page, errors) => {
   captureConsoleErrors(page, errors)
 }
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras guard: injected after Start Puzzle', { concurrency: false }, () => {
   for (const kase of CASES) {
     describe(kase.name, { concurrency: false }, () => {
       let context, p, errors, warned, read

@@ -245,7 +245,7 @@ test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Script
   assert.equal(m[1], "ChinStrap's Puzzle Scripts")
   assert.match(m[2], /<a href="https:\/\/sudokupad\.app">SudokuPad<\/a>/)
   assert.match(m[2], /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
-  assert.equal(plain(m[2]), 'Userscripts for SudokuPad. Needs Tampermonkey, on desktop. Install not working?')
+  assert.equal(plain(m[2]), 'Userscripts for SudokuPad and other puzzle sites. Needs Tampermonkey, on desktop. Install not working?')
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
   assert.doesNotMatch(home, /class="(?:warning|footnote|needs)"/, 'the box, the footnote and the requirements paragraph are on the troubleshooting page now')
 })
@@ -331,6 +331,14 @@ test(`${HOME} has one row per script in order, each with an Install button besid
     const script = name.toLowerCase().replace(/ /g, '-') + SCRIPT_SUFFIX
     assert.match(row, new RegExp(`<p class="actions"><a class="install" href="${RAW.replace(/\./g, '\\.')}${script}">Install<span class="visually-hidden"> ${name}</span></a>${details ? `<a href="${details}">Details &rarr;</a>` : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a></p>`), name)
   })
+})
+
+// #1731: an installed script's homepage link in Tampermonkey opens the page about that script.
+test('a script with a details page names it as its @homepageURL', () => {
+  for (const [name, details] of ROWS.filter(([, details]) => details)) {
+    const source = fs.readFileSync(path.join(ROOT, fileOf(name)), 'utf8')
+    assert.equal(headerField(source, 'homepageURL'), `https://chinstrap45.github.io/sudokupad-scripts/${details}`, name)
+  }
 })
 
 test('the Install button is styled once, in style.css, and shared by every page', () => {
@@ -844,12 +852,13 @@ for (const { name, details } of [...SUMMARY_SCRIPTS, { name: 'Logic Masters Puzz
 }
 
 // The README (this repo's published-to-prod scripts) lists neither Penpa+ Redirect, whose script is elsewhere, nor a dev script.
-const homeOrder = () => rowsOf(read(HOME)).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1]).filter(n => n !== PENPA_REDIRECT_NAME && !DEV_SCRIPTS.includes(fileOf(n)))
+const homeNames = () => rowsOf(read(HOME)).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])
+const homeOrder = () => homeNames().filter(n => n !== PENPA_REDIRECT_NAME && !DEV_SCRIPTS.includes(fileOf(n)))
 test("the README's table and its script notes follow the homepage's order", () => {
   const table = [...README.matchAll(/^\| ([^|]*?) \| .* \| \[Install\]\(/gm)].map(m => m[1]).filter(n => n !== 'Script')
   assert.deepEqual(table.filter(n => homeOrder().includes(n)), homeOrder())
   const notes = [...README.matchAll(/^### (.*)$/gm)].map(m => m[1])
-  assert.deepEqual(notes, homeOrder().filter(n => notes.includes(n)))
+  assert.deepEqual(notes, homeNames().filter(n => notes.includes(n)))
   assert.ok(notes.length > 0, 'the README has script notes')
 })
 
@@ -872,6 +881,20 @@ test('the Dark Page and Auto Rules Resizer cards are their summary and one sente
     const sentences = rest.split(/(?<=\.)\s+/).filter(Boolean)
     assert.ok(sentences.length <= 1, `the ${name} card adds: ${rest}`)
   }
+})
+
+// #1746: List Tools' summary is its card's own first sentence, not its @description, so the card is held to two sentences in all.
+test('the Logic Masters List Tools card is its summary and one sentence at most', () => {
+  const card = cardOf('Logic Masters List Tools')
+  assert.ok(card.split(/(?<=\.)\s+/).length <= 2, `the card says: ${card}`)
+})
+
+test(`${HOME} credits the AI in its header only, not in its footer (#1746)`, () => {
+  assert.doesNotMatch(plain(read(HOME).match(/<footer>([\s\S]*?)<\/footer>/)[1]), /Claude/)
+})
+
+test("Auto Color Cells' first slide says what it shows (#1746)", () => {
+  assert.equal(SOURCE['auto-color-cells'].slides[0].caption, 'Colors cells by group as you solve')
 })
 
 const CONTACT = 'Questions, bugs or suggestions? Message me on Discord: @ChinStrap'

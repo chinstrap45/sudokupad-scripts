@@ -40,6 +40,33 @@ describe('the settings dialog layout', { concurrency: false }, () => {
       window.requestAnimationFrame(frame)
     }), STILL_FRAMES)
   }
+  const DIALOG_SHEET = 'pen-tool-extras-editor-style'
+  const idsOfSheetsStylingEditor = () => p.evaluate((selector) => [...document.querySelectorAll('style')]
+    .filter((el) => el.textContent.includes(`${selector} .pen-tool-extras-layout`)).map((el) => el.id), EXTRAS_EDITOR)
+
+  // Runs first: nothing has opened the dialog yet.
+  it('the dialog CSS is in no style element until the dialog opens, and a Save of a new thickness, opacity and color leaves it unwritten', async () => {
+    assert.deepEqual(await idsOfSheetsStylingEditor(), [], 'before the first open')
+    await openSettledEditor(p)
+    assert.deepEqual(await idsOfSheetsStylingEditor(), [DIALOG_SHEET])
+    const sheetText = await p.evaluateHandle((id) => document.getElementById(id).firstChild, DIALOG_SHEET)
+    for (const name of ['thickness', 'opacity']) {
+      await editor().locator(`input[data-setting="${name}"]`).evaluate((el) => {
+        el.value = String(Number(el.value) === Number(el.min) ? el.max : el.min)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    await editor().locator('input[data-role="swatch"]').first().evaluate((el) => {
+      el.value = '#123456'
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await closeExtrasEditorWith(p, 'Save')
+    assert.deepEqual(await idsOfSheetsStylingEditor(), [DIALOG_SHEET], 'the page style holds none of it after Save')
+    // Writing a sheet's textContent replaces its text node.
+    assert.equal(await p.evaluate(([id, text]) => document.getElementById(id).firstChild === text, [DIALOG_SHEET, sheetText]), true, 'the dialog sheet was not rewritten')
+  })
+
   // A failed check leaves its dialog open, which would fail every check after it for a reason that is not theirs.
   afterEach(async () => { if (await editor().count()) await closeExtrasEditorWith(p, 'Cancel') })
   const rect = (selector) => p.locator(selector).first().evaluate((el) => { const { left, right, top, bottom, width, height } = el.getBoundingClientRect(); return { left, right, top, bottom, width, height } })

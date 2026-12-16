@@ -9,6 +9,7 @@ import { CLASS_PREFIX } from './runtime.js'
 import { SETTINGS, SETTING_NAMES } from './settings.js'
 
 export const DIALOG_ID = `${CLASS_PREFIX}editor`
+export const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
 
 const MARK_PICTURES = {
   x: ['16', '<path d="M3 3 L13 13 M13 3 L3 13"/>'],
