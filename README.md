@@ -144,6 +144,14 @@ The full reference, with the page attributes that name the r1c1 cell, is [docs/a
 - The copies live in the script's own Tampermonkey storage, in this browser profile. Removing the script removes them. The dev copy keeps its own.
 - SudokuPad's native apps run no userscripts, so their progress is not copied.
 
+### Logic Masters List Tools
+
+- A corner button on every Logic Masters [portal](https://logic-masters.de/Raetselportal/) page opens a random puzzle you have not solved from your default list, and the ▾ beside it opens the menu of your lists. Picking a list there opens a puzzle from it and makes it the default; your observation list is there from the start.
+- To add a search of your own, choose **+ Add this search** in the menu on its page. **Manage lists...** renames, reorders and removes lists, and adds one from a pasted permanent link.
+- Beside a search's permanent link, **Random from this search** picks from it without saving it.
+- On a puzzle it opened, **Next** picks again and **Ignore** puts the puzzle on the site's Ignore list first.
+- On your observation list, a separate **Unobserve all solveds** button takes every solved puzzle off the list, after asking, one request every two seconds.
+
 ## License
 
 [MIT](LICENSE)
