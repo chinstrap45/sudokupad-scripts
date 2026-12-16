@@ -33,7 +33,8 @@ const SWITCH_ROWS = {
 const COLUMNS = {
   'auto-color-cells.user.js': '.cbd-column',
   'pen-tool-extras.user.js': '.pen-tool-extras-cell',
-  'text-anywhere.user.js': '.text-anywhere-slider-column'
+  'text-anywhere.user.js': '.text-anywhere-slider-column',
+  'ui-tweaks.user.js': '.ui-tweaks-cell'
 }
 // The labels that were hard to understand, each with the start of the line under it.
 const EXPLAINED = {

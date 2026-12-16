@@ -9,10 +9,10 @@ import { sampleBoardSvg } from './sample.js'
 import { withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { limitRightDrag } from './right-drag.js'
 import { WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
-import { colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount } from './color-pages.js'
+import { colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } from './color-pages.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.127'
+const VERSION = '0.1.129'
 
 // What a feature's failure undoes lives in the page code (page.js), which fills this before the script starts.
 /** @type {Record<string, () => void>} */
@@ -54,7 +54,7 @@ const FEATURES = {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
-export { VERSION, sampleBoardSvg, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount }
+export { VERSION, sampleBoardSvg, OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, pastedOptions, READERS, copiedSettings, pastedSettings, buildCss, withInertTab, ignoreKey, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop, lackingInternals, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette }
 
 // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
 // that event, a page with no Framework is not SudokuPad (the match covers other crackingthecryptic.com pages).

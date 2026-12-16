@@ -1,8 +1,8 @@
 # Which Board text choices slow a very large puzzle (#1652, 2026-12-13)
 
-UI Tweaks marks the Board text options that can slow a big puzzle with a `*` on the label and a note, "* can slow a very large puzzle." The list is
-`SLOW_OPTIONS` in `ui-tweaks.user.js`; `test/ui-tweaks.test.js` fails when it and the table below disagree. An option is listed when any of its choices adds
-more than 100 ms to an entry's redraw (Chris, 2026-12-13), a Halo size at either strength.
+UI Tweaks can mark a Board text option that slows a big puzzle with a `*` on its label and a note, "* can slow a very large puzzle." The list is
+`SLOW_OPTIONS` in `src/ui-tweaks/options.js`; `test/ui-tweaks.test.js` fails when it and the table below disagree. An option is listed when any of its choices adds
+more than 100 ms to an entry's redraw (Chris, 2026-12-13), a Halo size at either strength. No option is listed now.
 
 The Halo size rows were taken again on 2026-12-15 for the stroke halo (#1677), which draws the copies with a stroke and the strength as the group's opacity
 in place of the blur filter, by the same script against SudokuPad 0.620.0 and UI Tweaks 0.1.116, on a box whose 1-minute load average was about 3 of 32 cores;
@@ -33,16 +33,16 @@ The size rows became sliders on 2026-12-15 (#1730). The table keeps the choices 
 
 | Choice | Added ms |
 | --- | --- |
-| Halo size 2 px at 70% | 34 |
-| Halo size 2 px at 100% | 35 |
-| Halo size 4 px at 70% | 36 |
-| Halo size 4 px at 100% | 111 |
-| Halo size 6 px at 70% | -79 |
-| Halo size 6 px at 100% | 50 |
-| Halo size 8 px at 70% | 52 |
-| Halo size 8 px at 100% | 47 |
-| Halo size 10 px at 70% | 49 |
-| Halo size 10 px at 100% | 49 |
+| Halo size 2 px at 70% | 42 |
+| Halo size 2 px at 100% | 49 |
+| Halo size 4 px at 70% | 43 |
+| Halo size 4 px at 100% | 48 |
+| Halo size 6 px at 70% | 15 |
+| Halo size 6 px at 100% | 48 |
+| Halo size 8 px at 70% | 34 |
+| Halo size 8 px at 100% | 51 |
+| Halo size 10 px at 70% | 65 |
+| Halo size 10 px at 100% | 58 |
 | Digit size 105% | -1 |
 | Digit size 110% | 16 |
 | Digit size 115% | 15 |
@@ -54,12 +54,14 @@ The size rows became sliders on 2026-12-15 (#1730). The table keeps the choices 
 | Corner mark size 120% | 0 |
 | Corner mark size 130% | -2 |
 
+The Halo size rows are the second run of 2026-12-15 (below), except 4 px at 100%, which is from the run of 4 px alone: in a whole run the fourth row reads slow.
+
 ## What it means
 
-Halo size 4 px at 100% adds 111 ms, so Halo size stays starred. That row is an outlier: the other nine halo rows read from -79 to 52 ms, and this row's
-entries took 310 ms against 218 to 235 ms for its neighbours, with no order by size or strength. It was taken once, so the star rests on that one row and a second
-run may drop it (the test then fails until `SLOW_OPTIONS` drops the star by hand). The stroke halo's entry cost is about 35 to 50 ms in headless software raster, against the filter's up to
-135 ms there. An entry redraws the copies of the group it changed. Digit size and the Center and Corner mark sizes add at most 16 ms and are not listed.
+No choice adds more than 100 ms, so none is starred. The stroke halo adds 15 to 65 ms at every size and strength in headless software raster, against the
+filter's up to 135 ms there. An entry redraws the copies of the group it changed. Digit size and the Center and Corner mark sizes add at most 16 ms.
+
+The first run of the stroke halo read 111 ms for 4 px at 100%, which starred Halo size until the second run (#1697).
 
 ### A second run of the halo rows (2026-12-15)
 
@@ -67,11 +69,11 @@ The same script, 7 rounds, only the Halo size rows (`node docs/research/ui-tweak
 2 px at 70% 42, 2 px at 100% 49, 4 px at 70% 43, 4 px at 100% 191, 6 px at 70% 15, 6 px at 100% 48, 8 px at 70% 34, 8 px at 100% 51, 10 px at 70% 65,
 10 px at 100% 58. The fourth row was slow again, and so was its baseline (264 ms against 168 to 233 ms for the others). Taken alone
 (`... 7 "Halo size 4 px"`), 4 px at 70% adds 48 ms and 4 px at 100% adds 48 ms against a 183 ms baseline: the slow row is the fourth row of a run, not
-the 4 px choice. The stroke halo adds 15 to 65 ms at every size and strength, under the 100 ms line, so the star on Halo size can come off (#1697).
+the 4 px choice. The stroke halo adds 15 to 65 ms at every size and strength, under the 100 ms line.
 
 ## Starred options
 
-Halo size.
+None. `SLOW_OPTIONS` is empty, and the dialog shows no star and no note.
 
 ## In Chris's own Chrome (#1672, 2026-12-15)
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.127
+// @version      0.1.129
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -75,12 +75,14 @@ var __exports = (() => {
     pastedSettings: () => pastedSettings,
     readOptions: () => readOptions,
     removeColorPage: () => removeColorPage,
+    samePalette: () => samePalette,
     sampleBoardSvg: () => sampleBoardSvg,
     saveOptions: () => saveOptions,
     setLetterModeUnder: () => setLetterModeUnder,
     steppedIndex: () => steppedIndex,
     wheelDelta: () => wheelDelta,
-    withInertTab: () => withInertTab
+    withInertTab: () => withInertTab,
+    withoutAddedPages: () => withoutAddedPages
   });
 
   // lib/plain.js
@@ -1112,6 +1114,13 @@ ${stack}`;
   }
   // </lib:welcome-bar>
 
+  // lib/bottom-row.js
+  // <lib:bottom-row>
+  var BOTTOM_ROW = ".controls-aux";
+  var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
+  var rowIsCapped = (doc, ownStyleId) => [...doc.querySelectorAll("style")].some((style) => style.id !== ownStyleId && /\.controls-aux\s*\{\s*max-width:/.test(style.textContent));
+  // </lib:bottom-row>
+
   // lib/settings-table.js
   // <lib:settings-table>
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
@@ -1186,7 +1195,7 @@ ${stack}`;
   var CENTER_MARK_SIZE_KEY = "UiTweaks_centerMarkSize";
   var CORNER_MARK_SIZE_KEY = "UiTweaks_cornerMarkSize";
   var savedMarkSize = (data) => MARK_SIZES.includes(data) ? data : void 0;
-  var SLOW_OPTIONS = [MARK_HALO];
+  var SLOW_OPTIONS = [];
   var SLOW_NOTE = "* can slow a very large puzzle.";
   var OPTION_ROWS = [
     ...OPTIONS.map((option) => ({ name: option.id, key: option.key, fallback: option.default, read: savedBoolean })),
@@ -1343,12 +1352,12 @@ ${stack}`;
     const colors = Object.fromEntries(Object.entries(palette.colors).filter(([key]) => shown.has(key) || !palette.pages[at].includes(key)));
     return { ...palette, colors, pages };
   }
-
-  // lib/bottom-row.js
-  // <lib:bottom-row>
-  var BOTTOM_ROW = ".controls-aux";
-  var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
-  // </lib:bottom-row>
+  function withoutAddedPages(palette) {
+    let next = null;
+    for (let less = removeColorPage(palette); less; less = removeColorPage(less)) next = less;
+    return next;
+  }
+  var samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) && Object.keys(a.colors).length === Object.keys(b.colors).length && Object.entries(a.colors).every(([key, color]) => b.colors[key] === color);
 
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
@@ -1714,15 +1723,52 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     for (const [name, value] of Object.entries({ x, y: y + 2, width, height: height - 3 })) box.setAttribute(name, String(value));
   }
 
+  // lib/two-column.js
+  // <lib:two-column>
+  var GRID_LINE_COLOR = "#ddd";
+  var COLUMN_GAP_PX = 24;
+  var ONE_COLUMN_BELOW_PX = 600;
+  var twoColumnCss = ({ editor, prefix, columns, width = "fit-content" }) => [
+    // Sized to its content and centred in the window; the paragraph around the editor loses SudokuPad's bottom margin so the vertical line meets the footer's line.
+    `.dialog:has(${editor}) { width: ${width} !important; max-width: 96vw !important; }`,
+    `.dialog p:has(> ${editor}) { margin-bottom: 0 !important; }`,
+    `.dialog:has(${editor}) .dialog-options { margin-top: 0 !important; }`,
+    `${editor} .${prefix}layout { display: grid; grid-template-columns: ${columns}; margin-top: 8px; }`,
+    // Every cell has its own top line, so the vertical line starts at the line under the title.
+    `${editor} .${prefix}cell { min-width: 0; padding: 10px ${COLUMN_GAP_PX}px 10px 0; border-top: 1px solid ${GRID_LINE_COLOR}; }`,
+    `${editor} .${prefix}cell:nth-child(2n) { border-left: 1px solid ${GRID_LINE_COLOR}; padding: 10px 0 10px ${COLUMN_GAP_PX}px; }`,
+    `${editor} .${prefix}section-title { font-weight: 600; margin: 0 0 4px; }`,
+    // It starts at the vertical line: the column gap and the line's own width back.
+    `${editor} .${prefix}divider { border-top: 1px solid ${GRID_LINE_COLOR}; margin: 10px 0 10px calc(-1 * (${COLUMN_GAP_PX}px + 1px)); }`,
+    `@media (max-width: ${ONE_COLUMN_BELOW_PX}px) {
+${editor} .${prefix}layout { grid-template-columns: minmax(0, 1fr); }
+${editor} .${prefix}cell:nth-child(n) { border-left: none; padding: 10px 0; }
+${editor} .${prefix}divider { margin-left: 0; }
+}`
+  ].join("\n");
+  var twoColumnHtml = (prefix) => {
+    const cell = (markup) => `<div class="${prefix}cell">${markup}</div>`;
+    return {
+      /** @param {...string} cells each block's markup, left to right, then top to bottom */
+      layout: (...cells) => `<div class="${prefix}layout">${cells.map(cell).join("")}</div>`,
+      /** @param {string} text */
+      sectionTitle: (text) => `<div class="${prefix}section-title">${text}</div>`,
+      divider: `<div class="${prefix}divider"></div>`
+    };
+  };
+  // </lib:two-column>
+
   // src/ui-tweaks/dialog-rows.js
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
   var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
+  var COLUMNS = "minmax(0, 400px) minmax(0, 450px)";
   var DIALOG_CSS = [
+    twoColumnCss({ editor: `#${DIALOG_ID}`, prefix: CLASS_PREFIX, columns: COLUMNS, width: "max-content" }),
+    `#${DIALOG_ID} input[data-option]:disabled { opacity: 0.5; cursor: default; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}range { min-width: 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}choice output { text-align: right; }`,
-    `#${DIALOG_ID} .${CLASS_PREFIX}heading { margin: 14px 0 4px; font-weight: bold; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}sample-holder { margin: 6px 0 10px; }`,
     `#${DIALOG_ID} [data-color-page] { font: inherit; min-height: ${MIN_TARGET_PX}px; margin: 4px 8px 4px 0; padding: 4px 12px; }`,
     `#${DIALOG_ID} [data-color-page]:disabled { opacity: 0.5; }`,
@@ -1734,8 +1780,15 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     const { min, max, step } = SIZE_RANGES[name];
     return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}${SLOW_OPTIONS.includes(name) ? " *" : ""}</span><input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`;
   };
-  var BOARD_TEXT_ROWS = `<div class="${CLASS_PREFIX}heading">Board text</div><div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>`;
-  var COLOR_PAGE_ROWS = `<div class="${CLASS_PREFIX}heading">Color pages</div><div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Takes effect at once. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
+  var { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX);
+  var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
+  var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + // The note explains the *, so it shows only while an option is starred.
+  (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
+  var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
+  var dialogBody = () => layout(
+    SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),
+    BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS
+  );
 
   // src/ui-tweaks/page.js
   function runPage(guard, skips, scriptVersion) {
@@ -1791,13 +1844,17 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
         tool.savePalette(renamed);
       });
     }
-    function changeColorPages(change) {
-      colorPages.run(() => {
+    const currentPalette = () => colorPages.run(() => Framework.app.tools.colour.palette);
+    function savePalette(next) {
+      colorPages.runInDialog(() => {
         const tool = Framework.app.tools.colour;
-        const next = change(tool.palette);
-        if (!next) return;
-        tool.setPalette(next);
-        tool.savePalette(next);
+        writeOrRestore(() => {
+          const was = tool.palette;
+          return () => tool.setPalette(was);
+        }, () => {
+          tool.setPalette(next);
+          tool.savePalette(next);
+        });
       });
     }
     let recentreBoard = () => {
@@ -1832,6 +1889,13 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
     });
     function openDialog() {
       const draft = { ...options };
+      let pages = null;
+      const draftPalette = () => pages ?? currentPalette();
+      const pagesChanged = () => {
+        if (pages === null) return false;
+        const palette = currentPalette();
+        return !palette || !samePalette(pages, palette);
+      };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
         name: SCRIPT_NAME,
@@ -1840,12 +1904,14 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
         bodyId: DIALOG_ID,
         styleId: DIALOG_STYLE_ID,
         css: DIALOG_CSS,
-        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0,
+        changed: () => changedRows(OPTION_ROWS, draft, options).length > 0 || pagesChanged(),
+        centerOverBoard: false,
         snapshot: snapshotSave,
         feature: settingsEntry,
         save: () => {
           saveOptions(savedOptionsStore, draft);
           applyOptions({ ...draft });
+          if (pagesChanged()) savePalette(pages);
         },
         copyPaste: {
           copied: () => saved.runInDialog(() => copiedSettings(savedOptionsStore)),
@@ -1883,23 +1949,37 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
         } else field(name).checked = draft[name];
         drawSample();
       };
-      const restoreDefaults = () => OPTION_ROWS.forEach((row) => {
-        draft[row.name] = DEFAULT_OPTIONS[row.name];
-        showDraft(row.name);
-      });
-      body.innerHTML = OPTIONS.map(optionRow).join("") + BOARD_TEXT_ROWS + COLOR_PAGE_ROWS;
+      const restoreDefaults = () => {
+        OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
+          draft[row.name] = DEFAULT_OPTIONS[row.name];
+          showDraft(row.name);
+        });
+        colorPages.run(() => {
+          const palette = draftPalette();
+          if (palette) pages = withoutAddedPages(palette) ?? pages;
+        });
+        showPageButtons();
+      };
+      body.innerHTML = dialogBody();
+      if (rowIsCapped(document, STYLE_ID)) {
+        field("wrapButtons").disabled = true;
+        field("wrapButtons").parentElement.querySelector("small").textContent = "Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.";
+      }
       const colorPageButton = (act) => (
         /** @type {HTMLButtonElement} */
         body.querySelector(`[data-color-page="${act}"]`)
       );
-      const showPageButtons = () => {
-        const palette = colorPages.run(() => Framework.app.tools.colour.palette);
+      function showPageButtons() {
+        const palette = draftPalette();
         colorPageButton("add").disabled = !palette || !addColorPage(palette);
         colorPageButton("remove").disabled = !palette || !removeColorPage(palette);
-      };
+      }
       for (const act of ["add", "remove"]) {
         colorPageButton(act).addEventListener("click", settingsEntry.bind((event) => {
-          changeColorPages(event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage);
+          const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
+          colorPages.run(() => {
+            pages = change(draftPalette()) ?? pages;
+          });
           showPageButtons();
         }));
       }
@@ -1991,7 +2071,7 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.127";
+  var VERSION = "0.1.129";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
