@@ -241,7 +241,7 @@ describe('Adjustable Grid Labels\' Light frame under Dark Page', { concurrency: 
     assert.equal((await readUntil(() => look(p), (value) => value.frame)).frame, true)
     assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), '#eeeeee')
     await p.locator(`${DIALOG} [data-act="default-band"]`).click()
-    assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), '#ffffff')
+    assert.equal(await p.locator(`${DIALOG} [data-readout="band"]`).textContent(), 'default')
   })
 })
 

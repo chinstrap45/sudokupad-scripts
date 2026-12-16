@@ -1,8 +1,8 @@
 import { readPenColor } from '../../lib/palette.js'
-import { BODY_BG_VAR, CHECK_CLASS, CHECK_DONE_CLASS, CODE_BLOCK_CLASS, CODE_CLASS, COLOR_NUMBERS, DONE_OPACITY, MARGIN_COLOR, STRIKE_CLASS, STRIKE_PIECE_CLASS, TEXT_BACKGROUND_CLASS, TEXT_BOX_CLASS, TEXT_CLASS } from './constants.js'
+import { BODY_BG_VAR, CHECK_CLASS, CHECK_DONE_CLASS, CODE_BLOCK_CLASS, CODE_CLASS, COLOR_NUMBERS, DEFAULT_COLOR, DONE_OPACITY, MARGIN_COLOR, STRIKE_CLASS, STRIKE_PIECE_CLASS, TEXT_BACKGROUND_CLASS, TEXT_BOX_CLASS, TEXT_CLASS } from './constants.js'
 import { noteMiddle, screenPoint } from './geometry.js'
 import { FLAGS, SUBTEXT_OPACITY, levelIndentEm, lineScale, markerIndentEm, parsedText, pieceKinds } from './markdown.js'
-import { BOX_WHITE, flagStyle, noteBackdrop, noteColorCss, noteStyle, readableShade, shadedAgainst } from './note-look.js'
+import { BOX_WHITE, flagStyle, noteBackdrop, noteColorCss, noteStyle, offBoardInk, shadedAgainst } from './note-look.js'
 import { applyNoteStyle, darkPageColor } from './page.js'
 
 // How a note's text and look become elements.
@@ -10,7 +10,7 @@ import { applyNoteStyle, darkPageColor } from './page.js'
 export function createNoteView ({ state, parts }) {
   // `offset` is how far on screen a move has the note from where it is saved.
   const backdropOf = (note, map, offset = [0, 0]) => noteBackdrop(noteMiddle(note, map, state.look.outline).map((v, i) => v + offset[i]), map.box)
-  // The color a note's text is drawn in: its own, or, off the board on Dark Page's color or in a box it does not read on, a shade of it. The saved color number stays.
+  // The color a note's text is drawn in: its own, or, off the board on Dark Page's color or in a box it does not read on, offBoardInk's. The saved color number stays.
   function noteInk (note, backdrop) {
     const css = noteColorCss(note.color)
     if (backdrop !== MARGIN_COLOR) return css
@@ -19,7 +19,9 @@ export function createNoteView ({ state, parts }) {
     const ink = state.colorSet ? state.colorSet.colors[note.color] : readPenColor(note.color)
     const light = window.getComputedStyle(document.body).getPropertyValue(BODY_BG_VAR).trim() || BOX_WHITE
     const behind = shadedAgainst(note, state.look.boxColor, { ink, page, light })
-    return (behind && readableShade(ink, behind)) || css
+    if (!behind) return css
+    const starting = note.color === DEFAULT_COLOR ? parts.looks.startingColors().colors[DEFAULT_COLOR] : undefined
+    return offBoardInk(ink, behind, starting) || css
   }
   // What the shades are drawn from, so a change of it draws the notes again; '' without Dark Page, where nothing is shaded.
   function shadeKey () {

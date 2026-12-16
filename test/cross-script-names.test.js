@@ -24,6 +24,15 @@ test('a pasted copy of any script\'s settings is named for that script by the sh
 
 const darkCss = darkPage.buildCss(darkPage.DEFAULT_COLOR)
 
+test('Dark Page darkens Auto Color Cells\' Off chips by the ids and roles Auto Color Cells draws them with', () => {
+  const autoColorCells = require('../auto-color-cells.user.js')
+  const html = autoColorCells.iconHtml('off', [{ digit: '1', cellKey: '1' }], () => '#f00')
+  assert.ok(html.includes('data-role="switch" data-on="false"'), html)
+  assert.ok(html.includes('data-role="chips"'), html)
+  assert.ok(darkCss.includes(`#${darkPage.CHIP_BUTTON_ID}:has([data-role="switch"][data-on="false"]) [data-role="chips"]`), 'no Off chips rule in Dark Page\'s CSS')
+  assert.equal(autoColorCells.BUTTON, `#${darkPage.CHIP_BUTTON_ID}`)
+})
+
 test('Dark Page styles the Pen Tool Extras tray by the class Pen Tool Extras gives it', () => {
   assert.equal(darkPage.PEN_TOOL_EXTRAS_TRAY_CLASS, penToolExtras.TRAY_CLASS)
   assert.ok(darkCss.includes(`.${penToolExtras.TRAY_CLASS}`), `no .${penToolExtras.TRAY_CLASS} rule in Dark Page's CSS`)

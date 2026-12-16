@@ -7,7 +7,7 @@ The full reference. What a solver sees is in the README's script notes; this pag
 the settings dialog and the guard, is in [What every script shares](shared.md).
 
 Dark Page paints the page outside the board the page color, black unless the solver picks another, and darkens the control
-buttons, the two tool panels and the dialog's dimmed background. It starts at document-start. A dark page means Dark Page;
+buttons, the two tool panels, Auto Color Cells' chips while its coloring is off and the dialog's dimmed background. It starts at document-start. A dark page means Dark Page;
 SudokuPad's own dark mode is not supported.
 
 ## The board box

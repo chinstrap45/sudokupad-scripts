@@ -11,6 +11,7 @@ import { contrastRatio, parseColor } from '../../lib/color-math.js'
 
 const { BOX_KEY, COLORS_KEY, DARK_GRAY: OWN, DARK_GRAY_HEX, SCRIPT_FILE, SETTINGS_EDITOR: EDITOR, SELECTION, TEXT_BOX, TEXTS, TOOL_BUTTON, pickTextAnywhere, frames, noteAt } = textAnywhere
 const SCRIPTS = ['dark-page.user.js', SCRIPT_FILE]
+const LIGHT_INK = 'rgb(221, 221, 221)'
 const DARK_PAGE_EDITOR = scriptRecord('dark-page.user.js').dialog.editor
 // Every note here is in OWN, the dark gray a fresh install starts on.
 // Cell spots: in the margin right of the board, left of it, and r1c3, empty.
@@ -18,6 +19,7 @@ const MARGIN = [1.5, 9.4]
 const ON_BOARD = [0.5, 2.3]
 const BOXED = [4.5, 9.4]
 const TYPED = [6.5, 9.4]
+const CHOSEN = [3, 9.4]
 
 const browser = useBrowser()
 
@@ -52,14 +54,23 @@ describe('Text Anywhere beside the board with Dark Page on', { concurrency: fals
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('a note off the board is drawn lighter until it reads on the black page; the note on the board, the saved color and the swatch stay', async () => {
-    const shade = await colorOf('margin')
-    assert.notEqual(shade, OWN)
-    assert.ok(reads(shade, '#000000'), shade)
+  it('a note in the default color off the board is drawn in a light ink; the note on the board, the saved color and the swatch stay', async () => {
+    assert.equal(await colorOf('margin'), LIGHT_INK)
     assert.equal(await colorOf('board'), OWN)
     assert.deepEqual((await textAnywhere.saved(p)).map((note) => note.color), [2, 2])
     assert.equal(await p.locator('.controls-input button[data-key="2"]').evaluate((b) => window.getComputedStyle(b, '::after').color), OWN)
     assert.equal((await savedValue(p, COLORS_KEY))[2], DARK_GRAY_HEX)
+  })
+
+  it('a note in a chosen color off the board is shaded until it reads, never drawn in the light ink', async () => {
+    await pickTextAnywhere(p)
+    await p.click('.controls-input button[data-key="3"]')
+    await type(CHOSEN, 'chosen')
+    const shade = await colorOf('chosen')
+    assert.notEqual(shade, LIGHT_INK)
+    assert.ok(reads(shade, '#000000'), shade)
+    await p.click('.controls-input button[data-key="2"]')
+    await p.keyboard.press('Escape')
   })
 
   it('the shade follows the note while it is open for typing, its caret and its outline with it', async () => {

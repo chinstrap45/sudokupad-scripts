@@ -362,6 +362,19 @@ describe('the switch on the button at 1024x450 (#1544)', () => {
   }
 })
 
+describe('the Off chips under Dark Page (#1744)', () => {
+  it('have a dark fill and light gray digits, and take their groups\' colors again when on', async () => {
+    const { context, p } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES), also: [scriptSource('dark-page.user.js')] })
+    try {
+      const off = { cells: [['rgb(42, 42, 42)', 'rgb(187, 187, 187)'], ['rgb(42, 42, 42)', 'rgb(187, 187, 187)']], outline: 'rgb(170, 170, 170)' }
+      await modeTo(p, 'Off')
+      assert.deepEqual(await settle(() => chipLookOn(p), off), off)
+      await modeTo(p, 'On')
+      assert.notEqual((await chipLookOn(p)).cells[0][0], off.cells[0][0])
+    } finally { await context.close() }
+  })
+})
+
 // The starting mode: with no mode saved, the mode word saved before the ticks, else on unless auto mode was saved off; the ticks saved
 // while the script also colored digits read Cell and Both as on, Digit and Off as off (#1619). Digit colors saved off (the old Digit
 // pulldown's None) changed a saved Digit to Off, which is off either way. Each old shape is saved over as on or off at load.

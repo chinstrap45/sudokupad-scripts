@@ -1,4 +1,4 @@
-import { contrastRatio, parseColor, savedHex, toHex } from '../../lib/color-math.js'
+import { LIGHT_TEXT, contrastRatio, parseColor, savedHex, toHex } from '../../lib/color-math.js'
 import { shadeToContrast } from '../../lib/oklab.js'
 import { escapeHtml, rem } from '../../lib/plain.js'
 import { savedSliderValue, steppedSlider } from '../../lib/slider-keys.js'
@@ -39,6 +39,20 @@ export function readableShade (own, behind) {
   const [ink, ground] = [own, behind].map(parseColor)
   if (!ink || !ground || contrastRatio(ink, ground) >= MIN_CONTRAST) return null
   return shadeToContrast(ink, ground, MIN_CONTRAST, false)
+}
+
+// An off-board note's ink on `behind`: the default color, `own` the same as the fresh install's `starting` one, takes the light ink where that reads;
+// a chosen color is only shaded until it reads. null where the note keeps `own`.
+/**
+ * @param {string} own
+ * @param {string} behind
+ * @param {string} [starting] given for a note in the default color number
+ */
+export function offBoardInk (own, behind, starting) {
+  const [ink, start, light, ground] = [own, starting ?? '', LIGHT_TEXT, behind].map(parseColor)
+  const isDefault = ink && start && toHex(ink) === toHex(start)
+  if (isDefault && ground && contrastRatio(light, ground) >= MIN_CONTRAST) return LIGHT_TEXT
+  return readableShade(own, behind)
 }
 
 // The color an off-board note's text must read on: Dark Page's color `page`, or its box's. null where the note keeps its own color: with no Dark Page,
