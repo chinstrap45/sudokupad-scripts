@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.8
+// @version      0.30.10
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -73,7 +73,6 @@ var __exports = (() => {
     isEntryAction: () => isEntryAction,
     isSelectionEntry: () => isSelectionEntry,
     isVisibleColor: () => isVisibleColor,
-    lackingInternals: () => lackingInternals,
     layoutColors: () => layoutColors,
     layoutPages: () => layoutPages,
     modeWord: () => modeWord,
@@ -81,9 +80,6 @@ var __exports = (() => {
     normalizeGroups: () => normalizeGroups,
     openingDraft: () => openingDraft,
     paintDigit: () => paintDigit,
-    palettePages: () => palettePages,
-    parseColor: () => parseColor,
-    pastedSettings: () => pastedSettings,
     planCellColors: () => planCellColors,
     planClear: () => planClear,
     planSwitch: () => planSwitch,
@@ -125,89 +121,6 @@ var __exports = (() => {
     app.refreshControls();
   }
   // </lib:bottom-row>
-
-  // lib/color-math.js
-  // <lib:color-math>
-  var clamp255 = (x) => Math.max(0, Math.min(255, x));
-  var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
-  var HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
-  var HEX_ALPHA = /^#[0-9a-f]{3}([0-9a-f])$|^#[0-9a-f]{6}([0-9a-f]{2})$/;
-  var alphaOf = (text) => text.endsWith("%") ? Number(text.slice(0, -1)) / 100 : Number(text);
-  function colorFunction(value) {
-    const fn = COLOR_FUNCTION.exec(value);
-    if (!fn) return null;
-    const parts = fn[2].split(/[,/\s]+/).filter(Boolean);
-    return { kind: fn[1], args: parts.slice(0, 3), alpha: parts.length > 3 ? alphaOf(parts[3]) : void 0 };
-  }
-  function isTransparent(text) {
-    if (typeof text !== "string") return false;
-    const value = text.trim().toLowerCase();
-    if (value === "transparent") return true;
-    const hex = HEX_ALPHA.exec(value);
-    if (hex) return parseInt(hex[1] ?? hex[2], 16) === 0;
-    const fn = colorFunction(value);
-    return Boolean(fn && fn.alpha <= 0);
-  }
-  function parseColor(text) {
-    if (typeof text !== "string" || isTransparent(text)) return null;
-    const value = text.trim().toLowerCase();
-    const hex = HEX_DIGITS.exec(value);
-    if (hex) {
-      const digits = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
-      return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
-    }
-    const fn = colorFunction(value);
-    if (!fn || fn.kind !== "rgb" || fn.args.length < 3) return null;
-    const channels = fn.args.map(Number);
-    return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)));
-  }
-  function wcagLuminance(rgb) {
-    const [r, g, b] = rgb.map((c) => {
-      const x = c / 255;
-      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  }
-  function contrastRatio(one, other) {
-    const a = wcagLuminance(one) + 0.05;
-    const b = wcagLuminance(other) + 0.05;
-    return Math.max(a, b) / Math.min(a, b);
-  }
-  // </lib:color-math>
-
-  // lib/palette.js
-  // <lib:palette>
-  var colorTool = () => Framework.app?.tools?.colour;
-  var BAD_PALETTE = "SudokuPad's color palette has no pages of color keys";
-  function palettePages() {
-    const palette = colorTool()?.palette;
-    if (!palette) return [];
-    if (!Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) throw new Error(BAD_PALETTE);
-    return palette.pages;
-  }
-  function readPalettePages(scriptId) {
-    try {
-      return { pages: palettePages(), note: "" };
-    } catch (error) {
-      console.warn(`${scriptId}: ${error.message}`);
-      return { pages: [], note: error.message };
-    }
-  }
-  var paletteNoteHtml = (note, outcome, className = "") => note ? `<div${className ? ` class="${className}"` : ""} data-role="palette-note">${note}, so ${outcome}.</div>` : "";
-  function readRootColor(name) {
-    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    const probe = document.createElement("span");
-    probe.style.color = value;
-    if (!probe.style.color) return "";
-    document.body.appendChild(probe);
-    try {
-      return window.getComputedStyle(probe).color;
-    } finally {
-      probe.remove();
-    }
-  }
-  var readCellColor = (key) => readRootColor(`--cell-color-${key}`);
-  // </lib:palette>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -2145,6 +2058,55 @@ ${stack}`;
     });
   }
 
+  // lib/color-math.js
+  // <lib:color-math>
+  var clamp255 = (x) => Math.max(0, Math.min(255, x));
+  var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
+  var HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
+  var HEX_ALPHA = /^#[0-9a-f]{3}([0-9a-f])$|^#[0-9a-f]{6}([0-9a-f]{2})$/;
+  var alphaOf = (text) => text.endsWith("%") ? Number(text.slice(0, -1)) / 100 : Number(text);
+  function colorFunction(value) {
+    const fn = COLOR_FUNCTION.exec(value);
+    if (!fn) return null;
+    const parts = fn[2].split(/[,/\s]+/).filter(Boolean);
+    return { kind: fn[1], args: parts.slice(0, 3), alpha: parts.length > 3 ? alphaOf(parts[3]) : void 0 };
+  }
+  function isTransparent(text) {
+    if (typeof text !== "string") return false;
+    const value = text.trim().toLowerCase();
+    if (value === "transparent") return true;
+    const hex = HEX_ALPHA.exec(value);
+    if (hex) return parseInt(hex[1] ?? hex[2], 16) === 0;
+    const fn = colorFunction(value);
+    return Boolean(fn && fn.alpha <= 0);
+  }
+  function parseColor(text) {
+    if (typeof text !== "string" || isTransparent(text)) return null;
+    const value = text.trim().toLowerCase();
+    const hex = HEX_DIGITS.exec(value);
+    if (hex) {
+      const digits = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
+      return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
+    }
+    const fn = colorFunction(value);
+    if (!fn || fn.kind !== "rgb" || fn.args.length < 3) return null;
+    const channels = fn.args.map(Number);
+    return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)));
+  }
+  function wcagLuminance(rgb) {
+    const [r, g, b] = rgb.map((c) => {
+      const x = c / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function contrastRatio(one, other) {
+    const a = wcagLuminance(one) + 0.05;
+    const b = wcagLuminance(other) + 0.05;
+    return Math.max(a, b) / Math.min(a, b);
+  }
+  // </lib:color-math>
+
   // src/auto-color-cells/identity.js
   var SCRIPT_ID = "color-by-digit";
   var SCRIPT_NAME = "Auto Color Cells";
@@ -2251,6 +2213,40 @@ ${stack}`;
     ].join("\n");
   }
   // </lib:color-block>
+
+  // lib/palette.js
+  // <lib:palette>
+  var colorTool = () => Framework.app?.tools?.colour;
+  var BAD_PALETTE = "SudokuPad's color palette has no pages of color keys";
+  function palettePages() {
+    const palette = colorTool()?.palette;
+    if (!palette) return [];
+    if (!Array.isArray(palette.pages) || !palette.pages.every(Array.isArray)) throw new Error(BAD_PALETTE);
+    return palette.pages;
+  }
+  function readPalettePages(scriptId) {
+    try {
+      return { pages: palettePages(), note: "" };
+    } catch (error) {
+      console.warn(`${scriptId}: ${error.message}`);
+      return { pages: [], note: error.message };
+    }
+  }
+  var paletteNoteHtml = (note, outcome, className = "") => note ? `<div${className ? ` class="${className}"` : ""} data-role="palette-note">${note}, so ${outcome}.</div>` : "";
+  function readRootColor(name) {
+    const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const probe = document.createElement("span");
+    probe.style.color = value;
+    if (!probe.style.color) return "";
+    document.body.appendChild(probe);
+    try {
+      return window.getComputedStyle(probe).color;
+    } finally {
+      probe.remove();
+    }
+  }
+  var readCellColor = (key) => readRootColor(`--cell-color-${key}`);
+  // </lib:palette>
 
   // src/auto-color-cells/palette-layout.js
   function isVisibleColor(value) {
@@ -2948,7 +2944,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.8";
+  var VERSION = "0.30.10";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

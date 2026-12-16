@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.176
+// @version      0.46.177
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -65,11 +65,7 @@ var __exports = (() => {
     FONT_KEY: () => FONT_KEY,
     FRAME_COLOR: () => FRAME_COLOR,
     FRAME_KEY: () => FRAME_KEY,
-    HELD_RAMP_MS: () => HELD_RAMP_MS,
-    HELD_REPEAT_MS: () => HELD_REPEAT_MS,
-    HELD_SLIDER_MAX_STEPS: () => HELD_SLIDER_MAX_STEPS,
     HIT_MARGIN_PX: () => HIT_MARGIN_PX,
-    HOLD_TO_EDIT_MS: () => HOLD_TO_EDIT_MS,
     INDEX_KEY: () => INDEX_KEY,
     LINE_HEIGHT: () => LINE_HEIGHT,
     LOOKS: () => LOOKS,
@@ -100,7 +96,6 @@ var __exports = (() => {
     SNAP_MAX_SPEED: () => SNAP_MAX_SPEED,
     SNAP_PX: () => SNAP_PX,
     SPEED_WINDOW_MS: () => SPEED_WINDOW_MS,
-    SUDOKUPAD_PEN_COLORS: () => SUDOKUPAD_PEN_COLORS,
     TOOL_NAME: () => TOOL_NAME,
     TRAY_CLASS: () => TRAY_CLASS,
     VERSION: () => VERSION,
@@ -111,7 +106,6 @@ var __exports = (() => {
     boardView: () => boardView,
     boxChoice: () => boxChoice,
     boxFill: () => boxFill,
-    changedRows: () => changedRows,
     clearAsk: () => clearAsk,
     closedSymbols: () => closedSymbols,
     closedText: () => closedText,
@@ -128,12 +122,10 @@ var __exports = (() => {
     grownBox: () => grownBox,
     haloShadow: () => haloShadow,
     hasSavedData: () => hasSavedData,
-    heldSliderSteps: () => heldSliderSteps,
     indexAfterKeep: () => indexAfterKeep,
     isClick: () => isClick,
     isPlacing: () => isPlacing,
     isSmallRectangle: () => isSmallRectangle,
-    lackingInternals: () => lackingInternals,
     loadNotes: () => loadNotes,
     lockedAxis: () => lockedAxis,
     lookTarget: () => lookTarget,
@@ -155,15 +147,12 @@ var __exports = (() => {
     nudgeStep: () => nudgeStep,
     panelLooks: () => panelLooks,
     parseMarkdown: () => parseMarkdown,
-    pasteReaders: () => pasteReaders,
-    pastedSettings: () => pastedSettings,
     penColorSet: () => penColorSet,
     pieceKinds: () => pieceKinds,
     placedNote: () => placedNote,
     pointerSpeed: () => pointerSpeed,
     presetOptions: () => presetOptions,
     pressCancelledByDelete: () => pressCancelledByDelete,
-    puzzleKey: () => puzzleKey,
     rawOffset: () => rawOffset,
     reachablePoint: () => reachablePoint,
     readBackground: () => readBackground,
@@ -171,7 +160,6 @@ var __exports = (() => {
     readColor: () => readColor,
     readFont: () => readFont,
     readFrame: () => readFrame,
-    readIndex: () => readIndex,
     readLooks: () => readLooks,
     readNoteColorSet: () => readNoteColorSet,
     readNotes: () => readNotes,
@@ -193,19 +181,16 @@ var __exports = (() => {
     startColorSet: () => startColorSet,
     steppedNote: () => steppedNote,
     symbolJustTyped: () => symbolJustTyped,
-    tableKeys: () => tableKeys,
     textNote: () => textNote,
     textRect: () => textRect,
     textSizeFor: () => textSizeFor,
     toggledCheck: () => toggledCheck,
     toolNamesFor: () => toolNamesFor,
-    touchIndex: () => touchIndex,
     touchesBox: () => touchesBox,
     unapplyChange: () => unapplyChange,
     viewShift: () => viewShift,
     wantsTextTool: () => wantsTextTool,
-    withNewKeys: () => withNewKeys,
-    withPasted: () => withPasted
+    withNewKeys: () => withNewKeys
   });
 
   // lib/basics.js
@@ -2697,6 +2682,91 @@ ${stack}`;
     });
   }
 
+  // lib/page-style-watch.js
+  // <lib:page-style-watch>
+  function watchPageStyles(onChange, { attributes = false } = {}) {
+    const root = document.documentElement;
+    const mutations = new window.MutationObserver((records) => {
+      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
+      onChange();
+    });
+    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
+    mutations.observe(root, { childList: true, attributes });
+    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
+  }
+  // </lib:page-style-watch>
+
+  // src/text-anywhere/page.js
+  var boardSvg = () => Framework.app.svgRenderer.getElem();
+  var ABOVE_NOTES = '.dialog-overlay, #appmenu, [role="menu"]';
+  var CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`;
+  var isLayoutOnly = (element) => {
+    if (element.tagName !== "DIV") return false;
+    const style = window.getComputedStyle(element);
+    const ownText = [...element.childNodes].some((node) => node.nodeType === window.Node.TEXT_NODE && node.textContent.trim() !== "");
+    return !ownText && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.backgroundImage === "none";
+  };
+  var overControl = (event) => {
+    if (!(event.target instanceof window.Element)) return false;
+    if (event.target.closest(CONTROLS) !== null) return true;
+    const box = event.target.closest(CONTROLS_SELECTOR);
+    if (box === null) return false;
+    return document.elementsFromPoint(event.clientX, event.clientY).some((element) => box.contains(element) && !isLayoutOnly(element));
+  };
+  function notesLayer() {
+    let layer = document.getElementById(LAYER_ID);
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.id = LAYER_ID;
+      document.body.appendChild(layer);
+    }
+    return layer;
+  }
+  var eventPoint = (event) => [event.clientX, event.clientY];
+  var boardSize = () => Math.max(Framework.app.puzzle.rows, Framework.app.puzzle.cols);
+  function boardMap() {
+    const svg = boardSvg();
+    const ctm = svg.getScreenCTM();
+    const through = (matrix) => ([x, y]) => {
+      const p = new window.DOMPoint(x, y).matrixTransform(matrix);
+      return [p.x, p.y];
+    };
+    const { left, top, right, bottom } = svg.getBoundingClientRect();
+    return { box: { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
+  }
+  function applyNoteStyle(element, style) {
+    for (const [name, value] of Object.entries(style)) {
+      if (name.startsWith("--")) element.style.setProperty(name, value);
+      else element.style[name] = value;
+    }
+  }
+  var darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim();
+  var NOTE_ELEMENT = /* @__PURE__ */ Symbol("note element");
+  var SCROLL = /* @__PURE__ */ Symbol("scroll");
+  var cornerPoint = (box, corner, opposite = false) => [0, 1].map((i) => corner[i] < 0 !== opposite ? [box.left, box.top][i] : [box.right, box.bottom][i]);
+  function placeOver(element, { left, top, right, bottom }, offset = [0, 0]) {
+    Object.assign(element.style, { left: `${roundToTenth(left + offset[0])}px`, top: `${roundToTenth(top + offset[1])}px`, width: `${roundToTenth(right - left)}px`, height: `${roundToTenth(bottom - top)}px` });
+  }
+  var cornerCursor = (corner) => corner[0] * corner[1] > 0 ? "nwse-resize" : "nesw-resize";
+  function holdCursor(cursor) {
+    const root = document.documentElement;
+    root.classList.toggle(HELD_CURSOR_CLASS, cursor !== null);
+    if (cursor === null) root.style.removeProperty(HELD_CURSOR_VAR);
+    else root.style.setProperty(HELD_CURSOR_VAR, cursor);
+  }
+  function contentBox(element, unit = 1) {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    const style = window.getComputedStyle(element);
+    const pad = (side) => parseFloat(style[`padding${side}`]) * unit;
+    return { left: left + pad("Left"), top: top + pad("Top"), right: right - pad("Right"), bottom: bottom - pad("Bottom") };
+  }
+  var scrollRoom = (element) => element.scrollHeight - element.clientHeight;
+  function markScrolling(element) {
+    element.classList.toggle(SCROLLS_CLASS, scrollRoom(element) > 1);
+  }
+  var noteOf = (event) => event.target instanceof window.Element ? event.target.closest(`#${LAYER_ID} .${TEXT_CLASS}`) : null;
+  var dialogIsOpen = () => document.querySelector(".dialog") !== null;
+
   // lib/color-block.js
   // <lib:color-block>
   var SWATCH_PX = 34;
@@ -2867,91 +2937,6 @@ ${stack}`;
     return { endEditMode };
   }
   // </lib:hold-to-edit>
-
-  // lib/page-style-watch.js
-  // <lib:page-style-watch>
-  function watchPageStyles(onChange, { attributes = false } = {}) {
-    const root = document.documentElement;
-    const mutations = new window.MutationObserver((records) => {
-      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
-      onChange();
-    });
-    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
-    mutations.observe(root, { childList: true, attributes });
-    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
-  }
-  // </lib:page-style-watch>
-
-  // src/text-anywhere/page.js
-  var boardSvg = () => Framework.app.svgRenderer.getElem();
-  var ABOVE_NOTES = '.dialog-overlay, #appmenu, [role="menu"]';
-  var CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`;
-  var isLayoutOnly = (element) => {
-    if (element.tagName !== "DIV") return false;
-    const style = window.getComputedStyle(element);
-    const ownText = [...element.childNodes].some((node) => node.nodeType === window.Node.TEXT_NODE && node.textContent.trim() !== "");
-    return !ownText && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.backgroundImage === "none";
-  };
-  var overControl = (event) => {
-    if (!(event.target instanceof window.Element)) return false;
-    if (event.target.closest(CONTROLS) !== null) return true;
-    const box = event.target.closest(CONTROLS_SELECTOR);
-    if (box === null) return false;
-    return document.elementsFromPoint(event.clientX, event.clientY).some((element) => box.contains(element) && !isLayoutOnly(element));
-  };
-  function notesLayer() {
-    let layer = document.getElementById(LAYER_ID);
-    if (!layer) {
-      layer = document.createElement("div");
-      layer.id = LAYER_ID;
-      document.body.appendChild(layer);
-    }
-    return layer;
-  }
-  var eventPoint = (event) => [event.clientX, event.clientY];
-  var boardSize = () => Math.max(Framework.app.puzzle.rows, Framework.app.puzzle.cols);
-  function boardMap() {
-    const svg = boardSvg();
-    const ctm = svg.getScreenCTM();
-    const through = (matrix) => ([x, y]) => {
-      const p = new window.DOMPoint(x, y).matrixTransform(matrix);
-      return [p.x, p.y];
-    };
-    const { left, top, right, bottom } = svg.getBoundingClientRect();
-    return { box: { left, top, right, bottom }, toBoard: through(ctm.inverse()), toScreen: through(ctm), scale: ctm.a, matrix: [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f] };
-  }
-  function applyNoteStyle(element, style) {
-    for (const [name, value] of Object.entries(style)) {
-      if (name.startsWith("--")) element.style.setProperty(name, value);
-      else element.style[name] = value;
-    }
-  }
-  var darkPageColor = () => window.getComputedStyle(document.body).getPropertyValue(DARK_PAGE_COLOR_VAR).trim();
-  var NOTE_ELEMENT = /* @__PURE__ */ Symbol("note element");
-  var SCROLL = /* @__PURE__ */ Symbol("scroll");
-  var cornerPoint = (box, corner, opposite = false) => [0, 1].map((i) => corner[i] < 0 !== opposite ? [box.left, box.top][i] : [box.right, box.bottom][i]);
-  function placeOver(element, { left, top, right, bottom }, offset = [0, 0]) {
-    Object.assign(element.style, { left: `${roundToTenth(left + offset[0])}px`, top: `${roundToTenth(top + offset[1])}px`, width: `${roundToTenth(right - left)}px`, height: `${roundToTenth(bottom - top)}px` });
-  }
-  var cornerCursor = (corner) => corner[0] * corner[1] > 0 ? "nwse-resize" : "nesw-resize";
-  function holdCursor(cursor) {
-    const root = document.documentElement;
-    root.classList.toggle(HELD_CURSOR_CLASS, cursor !== null);
-    if (cursor === null) root.style.removeProperty(HELD_CURSOR_VAR);
-    else root.style.setProperty(HELD_CURSOR_VAR, cursor);
-  }
-  function contentBox(element, unit = 1) {
-    const { left, top, right, bottom } = element.getBoundingClientRect();
-    const style = window.getComputedStyle(element);
-    const pad = (side) => parseFloat(style[`padding${side}`]) * unit;
-    return { left: left + pad("Left"), top: top + pad("Top"), right: right - pad("Right"), bottom: bottom - pad("Bottom") };
-  }
-  var scrollRoom = (element) => element.scrollHeight - element.clientHeight;
-  function markScrolling(element) {
-    element.classList.toggle(SCROLLS_CLASS, scrollRoom(element) > 1);
-  }
-  var noteOf = (event) => event.target instanceof window.Element ? event.target.closest(`#${LAYER_ID} .${TEXT_CLASS}`) : null;
-  var dialogIsOpen = () => document.querySelector(".dialog") !== null;
 
   // src/text-anywhere/styles.js
   var LAYER_Z = 20;
@@ -4986,7 +4971,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.176";
+  var VERSION = "0.46.177";
   function boot() {
     if (typeof document === "undefined") return;
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });

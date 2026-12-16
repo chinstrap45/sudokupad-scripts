@@ -1,5 +1,5 @@
-import { SETTINGS_DIALOG_NEEDS, pastedSettings } from '../../lib/settings-dialog.js'
-import { createGuard, lackingInternals } from '../../lib/sudokupad.js'
+import { SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
+import { createGuard } from '../../lib/sudokupad.js'
 import { welcomeBarFeature } from '../../lib/welcome-bar.js'
 import { FONT_BAR_ID } from './ids.js'
 import { LIMITS, limitFromBox, noLimits, readLimits, saveLimits, READERS, copiedSettings } from './limits.js'
@@ -11,7 +11,7 @@ import { rulesPane, controlsColumn, showControls, takeOffFit } from './controls.
 import { runRules } from './session.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.7.113'
+const VERSION = '0.7.115'
 // A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
@@ -51,9 +51,40 @@ const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version:
 
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
 export {
-  READERS, VERSION, copiedSettings, pastedSettings, LIMITS, limitFromBox, readLimits, saveLimits, noLimits, autoPaneFit, largestSize, rulesRoom, rulesContainer, rulesWidth,
-  autoFontPx, offsetFontPx, fitRulesPane, clearFit, dragRulesBox, clampDrag, draggedPane, loadSizing, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY,
-  openSizing, adoptSizings, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, lackingInternals, FEATURES, FONT_BAR_ID
+  READERS,
+  VERSION,
+  copiedSettings,
+  LIMITS,
+  limitFromBox,
+  readLimits,
+  saveLimits,
+  noLimits,
+  autoPaneFit,
+  largestSize,
+  rulesRoom,
+  rulesContainer,
+  rulesWidth,
+  autoFontPx,
+  offsetFontPx,
+  fitRulesPane,
+  clearFit,
+  dragRulesBox,
+  clampDrag,
+  draggedPane,
+  loadSizing,
+  saveSizing,
+  stepSizing,
+  noSizing,
+  SIZING_KEY_PREFIX,
+  SIZING_INDEX_KEY,
+  openSizing,
+  adoptSizings,
+  noRulesDrag,
+  isLandscape,
+  makeTrailing,
+  watchCornerDrag,
+  FEATURES,
+  FONT_BAR_ID
 }
 
 // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After

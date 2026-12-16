@@ -25,9 +25,9 @@ const kindsDrawn = (seed, count) => (kind) => {
   if (!drawn.has(key)) drawn.set(key, actionsOf(sample(seed, count)))
   return drawn.get(key).filter((a) => a.kind === kind)
 }
-// What each script takes is its own reader's say: how many settings its `pastedSettings` takes from `text`, through the upgrade its Paste passes where it has one. A refused text is one it takes none from.
+// What each script takes is its own reader's say: how many settings `pastedSettings` takes from `text` with its readers, through the upgrade its Paste passes where it has one. A refused text is one it takes none from.
 const taken = (script, text) => {
-  try { return Object.keys(script.pastedSettings(text, script.READERS, script.withNewKeys).values).length } catch (error) {
+  try { return Object.keys(pastedSettings(text, script.READERS, script.withNewKeys).values).length } catch (error) {
     if (!/^that is not a copy of these settings/.test(error.message)) throw error
     return 0
   }
@@ -37,7 +37,9 @@ const { THICKNESS, DASH, ARROW_SPACING } = createRequire(import.meta.url)('../..
 const UI_TWEAKS = createRequire(import.meta.url)('../../ui-tweaks.user.js')
 const DARK_PAGE = createRequire(import.meta.url)('../../dark-page.user.js')
 const AUTO_RULES_RESIZER = createRequire(import.meta.url)('../../auto-rules-resizer.user.js')
-const { BOX_LINES, HELD_REPEAT_MS, SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { BOX_LINES, SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { HELD_REPEAT_MS } = createRequire(import.meta.url)('../../lib/panel.js')
+const { pastedSettings } = createRequire(import.meta.url)('../../lib/settings-dialog.js')
 
 const runOn = async (action, options) => {
   const target = await fakeTargets(options).openTarget()
@@ -849,7 +851,7 @@ describe('focusing the actions on a script (#724)', () => {
     it('no pasted text turns the Tab option off, since a rule says Tab never switches to letters', () => {
       for (const text of UI_TWEAKS_TEXTS.filter((t) => t !== null)) {
         try {
-          assert.notEqual(UI_TWEAKS.pastedSettings(text, UI_TWEAKS.READERS).values.UiTweaks_tab, false, text)
+          assert.notEqual(pastedSettings(text, UI_TWEAKS.READERS).values.UiTweaks_tab, false, text)
         } catch (error) {
           if (!/^that is not a copy of these settings/.test(error.message)) throw error
         }

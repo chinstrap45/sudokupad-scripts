@@ -3,10 +3,11 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const extras = require('../pen-tool-extras.user.js')
+const { saveRow } = require('../lib/settings-table.js')
 
 // Blind to real SudokuPad (`npm run test:live` covers the `Framework` calls, rendering and undo there), and to saved settings from an older version.
 test('Pen Tool Extras\' settings table is the one source of its defaults, its save rule and its saved mark names', () => {
-  const { SETTINGS, settingDefaults, readSettings, saveRow, changedSettings } = extras
+  const { SETTINGS, settingDefaults, readSettings, changedSettings } = extras
   const store = fakeStore()
   const saved = store.data
 

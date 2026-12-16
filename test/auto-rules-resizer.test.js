@@ -9,8 +9,10 @@ const { startScript } = require('./unit-start.js')
 const {
   LIMITS, limitFromBox, readLimits, saveLimits, noLimits, autoPaneFit,
   largestSize, rulesRoom, rulesContainer, rulesWidth, autoFontPx, offsetFontPx, fitRulesPane, clearFit,
-  copiedSettings, pastedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, lackingInternals, FEATURES
+  copiedSettings, READERS, dragRulesBox, clampDrag, draggedPane, loadSizing, openSizing, adoptSizings, saveSizing, stepSizing, noSizing, SIZING_KEY_PREFIX, SIZING_INDEX_KEY, noRulesDrag, isLandscape, makeTrailing, watchCornerDrag, FEATURES
 } = require('../auto-rules-resizer.user.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 const [MAX_WIDTH, MAX_HEIGHT] = LIMITS
 const MAX_WIDTH_KEY = 'AutoRulesResizer_maxWidth'

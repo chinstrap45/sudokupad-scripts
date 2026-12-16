@@ -11,20 +11,25 @@ const { startScript } = require('./unit-start.js')
 const { pageStandIn } = require('./page-stand-in.js')
 const { SUDOKUPAD_PURPLE } = require('../lib/sudokupad.js')
 const {
-  SUDOKUPAD_PEN_COLORS,
-  readPenColors, presetColorSet, startupPenColors, PRESET_LABELS,
+  readPenColors, startupPenColors, PRESET_LABELS,
   buildThicknessCss, buildOpacityCss, renderPanelSliders, renderLineModeButton, nextLineMode, PANEL_CSS, renderEditor, DIALOG_CSS, markGrowthScale, MARK_VALUES, DASH, OPACITY, THICKNESS, FULL_WIDTH_VALUES, buildOutlineCss, buildFeedbackCss, renderOutlineFilter, OUTLINE_FILTER_ID, OUTLINE_WIDTH,
-  copiedSettings, pastedSettings, READERS, SETTINGS, draftWithBox, slider, flags, settingDefaults, readSettings, changedSettings, saveRow, saveChangedSettings, effectsOf,
+  copiedSettings, READERS, SETTINGS, draftWithBox, slider, flags, settingDefaults, readSettings, changedSettings, saveChangedSettings, effectsOf,
   stepType, EDGE_CYCLE, normalizeMarkSettings, shapePath,
   CORNER_VALUES, cornerAt, cornerStorage, cornerMarks,
   clickedMarks, marksAtPoint, holdsMark, DOT_FILL_CSS,
-  PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, HELD_REPEAT_MS, HELD_RAMP_MS, HELD_SLIDER_MAX_STEPS, normalizePen, buildPagesCss, pageSwatch, renderSettingsButton, PAGE_BUTTON_ANGLE, renderPageIcon, normalizeLineMode, LINE_MODES,
+  PEN_PAGES, penPageOf, penNumber, penCharOn, digitKeyPen, thicknessKeyStep, heldThicknessStep, normalizePen, buildPagesCss, pageSwatch, renderSettingsButton, PAGE_BUTTON_ANGLE, renderPageIcon, normalizeLineMode, LINE_MODES,
   LINE_VALUES, directionCharOf, arrowLineWayOf, ARROW_LINE, lineSegment, splitLineActs, holdsLineOfType, lineReplaceActs, arrowLine,
   ARROW_SPACING, enabledPages, stepEnabledPage, pageAfterSave,
   linePoints, lineIdentityOf, segmentNear, connectedLine, eraseActs, LINE_HIT_RADIUS, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX,
-  lackingInternals, FEATURES, arrowHeads,
+  FEATURES, arrowHeads,
   addedMark, arrowLineOf, isEdgeActs, penValuesOf, planActs, lineSegmentsOf, whenReady, crossPoint, crossTo
 } = require('../pen-tool-extras.user.js')
+const { presetColorSet } = require('../lib/color-set.js')
+const { HELD_RAMP_MS, HELD_REPEAT_MS, HELD_SLIDER_MAX_STEPS } = require('../lib/panel.js')
+const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
+const { saveRow } = require('../lib/settings-table.js')
+const { lackingInternals } = require('../lib/sudokupad.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 const savedAs = (name, data) => readSettings(fakeStore({ [SETTINGS[name].key]: data }))[name]
 

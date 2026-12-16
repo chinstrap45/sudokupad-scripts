@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.132
+// @version      0.1.134
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -66,13 +66,11 @@ var __exports = (() => {
     copiedSettings: () => copiedSettings,
     ignoreKey: () => ignoreKey,
     isHeldTabToStop: () => isHeldTabToStop,
-    lackingInternals: () => lackingInternals,
     letterKeyHandlers: () => letterKeyHandlers,
     limitRightDrag: () => limitRightDrag,
     opensOnDigits: () => opensOnDigits,
     paintablePalette: () => paintablePalette,
     pastedOptions: () => pastedOptions,
-    pastedSettings: () => pastedSettings,
     readOptions: () => readOptions,
     removeColorPage: () => removeColorPage,
     samePalette: () => samePalette,
@@ -84,26 +82,6 @@ var __exports = (() => {
     withInertTab: () => withInertTab,
     withoutAddedPages: () => withoutAddedPages
   });
-
-  // lib/basics.js
-  // <lib:basics>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
-  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    style.textContent = css;
-  }
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:basics>
 
   // lib/sudokupad.js
   // <lib:sudokupad>
@@ -461,6 +439,26 @@ ${stack}`;
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
   // </lib:sudokupad>
+
+  // lib/basics.js
+  // <lib:basics>
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
+  var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    style.textContent = css;
+  }
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
+  // </lib:basics>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -2067,7 +2065,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.132";
+  var VERSION = "0.1.134";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

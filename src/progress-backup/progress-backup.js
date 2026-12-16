@@ -1,4 +1,4 @@
-import { createGuard, lackingInternals } from '../../lib/sudokupad.js'
+import { createGuard } from '../../lib/sudokupad.js'
 import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { copier } from './backups.js'
 import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } from './copies.js'
@@ -6,7 +6,7 @@ import { createDialog } from './dialog.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.9'
+const VERSION = '0.1.10'
 // A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
 const SCRIPT_ID = 'progress-backup'
 const SCRIPT_NAME = 'Progress Backup'
@@ -35,7 +35,7 @@ const FEATURES = {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The tests in test/ require the built file for these names (build.js hands them to module.exports).
-export { VERSION, READERS, FEATURES, lackingInternals, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime }
+export { VERSION, READERS, FEATURES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime }
 
 function startBackups () {
   const { backup, restore, settings } = scriptGuard.features

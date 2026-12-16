@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.10
+// @version      1.34.11
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -52,11 +52,7 @@ var __exports = (() => {
     EDGE_CYCLE: () => EDGE_CYCLE,
     FEATURES: () => FEATURES,
     FULL_WIDTH_VALUES: () => FULL_WIDTH_VALUES,
-    HELD_RAMP_MS: () => HELD_RAMP_MS,
-    HELD_REPEAT_MS: () => HELD_REPEAT_MS,
-    HELD_SLIDER_MAX_STEPS: () => HELD_SLIDER_MAX_STEPS,
     HIT_FLOOR_PX: () => HIT_FLOOR_PX,
-    HOLD_TO_EDIT_MS: () => HOLD_TO_EDIT_MS,
     LINE_HIT_RADIUS: () => LINE_HIT_RADIUS,
     LINE_HIT_RADIUS_MAX: () => LINE_HIT_RADIUS_MAX,
     LINE_MODES: () => LINE_MODES,
@@ -72,7 +68,6 @@ var __exports = (() => {
     PRESET_LABELS: () => PRESET_LABELS,
     READERS: () => READERS,
     SETTINGS: () => EFFECT_SETTINGS,
-    SUDOKUPAD_PEN_COLORS: () => SUDOKUPAD_PEN_COLORS,
     THICKNESS: () => THICKNESS,
     TRAY_CLASS: () => TRAY_CLASS,
     VERSION: () => VERSION,
@@ -95,7 +90,6 @@ var __exports = (() => {
     cornerStorage: () => cornerStorage,
     crossPoint: () => crossPoint,
     crossTo: () => crossTo,
-    darkenColor: () => darkenColor,
     digitKeyPen: () => digitKeyPen,
     directionCharOf: () => directionCharOf,
     draftWithBox: () => draftWithBox,
@@ -109,7 +103,6 @@ var __exports = (() => {
     holdsLineOfType: () => holdsLineOfType,
     holdsMark: () => holdsMark,
     isEdgeActs: () => isEdgeActs,
-    lackingInternals: () => lackingInternals,
     lineIdentityOf: () => lineIdentityOf,
     linePoints: () => linePoints,
     lineReplaceActs: () => lineReplaceActs,
@@ -123,14 +116,11 @@ var __exports = (() => {
     normalizePen: () => normalizePen,
     pageAfterSave: () => pageAfterSave,
     pageSwatch: () => pageSwatch,
-    parseColor: () => parseColor,
-    pastedSettings: () => pastedSettings,
     penCharOn: () => penCharOn,
     penNumber: () => penNumber,
     penPageOf: () => penPageOf,
     penValuesOf: () => penValuesOf,
     planActs: () => planActs,
-    presetColorSet: () => presetColorSet,
     readPenColors: () => readPenColors,
     readSettings: () => readSettings,
     renderEditor: () => renderEditor,
@@ -140,7 +130,6 @@ var __exports = (() => {
     renderPanelSliders: () => renderPanelSliders,
     renderSettingsButton: () => renderSettingsButton,
     saveChangedSettings: () => saveChangedSettings,
-    saveRow: () => saveRow,
     segmentNear: () => segmentNear,
     settingDefaults: () => settingDefaults,
     shapePath: () => shapePath,
@@ -3339,7 +3328,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.10";
+  var VERSION = "1.34.11";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

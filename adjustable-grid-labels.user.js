@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.64
+// @version      0.8.66
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -81,13 +81,11 @@ var __exports = (() => {
     labelOf: () => labelOf,
     labelPlacements: () => labelPlacements,
     labelledRangeIn: () => labelledRangeIn,
-    lackingInternals: () => lackingInternals,
     loadLabelledRange: () => loadLabelledRange,
     loadPick: () => loadPick,
     migrateSides: () => migrateSides,
     numberingOf: () => numberingOf,
     pairedReach: () => pairedReach,
-    pastedSettings: () => pastedSettings,
     penSpot: () => penSpot,
     r1c1For: () => r1c1For,
     r1c1OfRange: () => r1c1OfRange,
@@ -464,23 +462,25 @@ ${stack}`;
   }
   // </lib:sudokupad>
 
-  // lib/press-claim.js
-  // <lib:press-claim>
-  var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
-  var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
-  var pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null;
-  function claimPress() {
-    document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(pressClaimCount() + 1));
-    let held = true;
-    return () => {
-      if (!held) return;
-      held = false;
-      const left = pressClaimCount() - 1;
-      if (left > 0) document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(left));
-      else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
-    };
+  // lib/basics.js
+  // <lib:basics>
+  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  var rem = (value) => Math.round(value * 100) / 100;
+  var PRIMARY_BUTTON = 0;
+  var SECONDARY_BUTTON = 2;
+  var DIALOG_PURPLE = "#6b3fa0";
+  var MIN_TARGET_PX = 24;
+  function writeStyle(id, css, doc = document) {
+    let style = doc.getElementById(id);
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = id;
+      doc.head.appendChild(style);
+    }
+    style.textContent = css;
   }
-  // </lib:press-claim>
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
+  // </lib:basics>
 
   // lib/press-end.js
   // <lib:press-end>
@@ -503,394 +503,23 @@ ${stack}`;
   }
   // </lib:press-end>
 
-  // lib/pointer-session.js
-  // <lib:pointer-session>
-  var CAPTURE = { capture: true };
-  function trackPointer(target, { move, end = () => {
-  } }) {
-    const finish = (event) => {
-      stop();
-      end(event);
-    };
-    const stop = () => {
-      target.removeEventListener("pointermove", move, CAPTURE);
-      PRESS_END_EVENTS.forEach((type) => target.removeEventListener(type, finish, CAPTURE));
-    };
-    target.addEventListener("pointermove", move, CAPTURE);
-    PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
-    return stop;
-  }
-  // </lib:pointer-session>
-
-  // lib/basics.js
-  // <lib:basics>
-  var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-  var rem = (value) => Math.round(value * 100) / 100;
-  var PRIMARY_BUTTON = 0;
-  var SECONDARY_BUTTON = 2;
-  var DIALOG_PURPLE = "#6b3fa0";
-  var MIN_TARGET_PX = 24;
-  function writeStyle(id, css, doc = document) {
-    let style = doc.getElementById(id);
-    if (!style) {
-      style = doc.createElement("style");
-      style.id = id;
-      doc.head.appendChild(style);
-    }
-    style.textContent = css;
-  }
-  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:basics>
-
-  // lib/arrow-menu.js
-  // <lib:arrow-menu>
-  var ARROW_BOX_PX = 14;
-  function arrowBoxHtml(label, title) {
-    return '<span data-role="menu" role="button" tabindex="0" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + "px;height:" + ARROW_BOX_PX + `px;border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`;
-  }
-  var arrowMenuCss = (arrow, menu) => [
-    `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`,
-    `${arrow}:focus-visible, ${menu} [data-act]:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 1px; }`,
-    `${arrow}:focus-visible { box-shadow: 0 0 0 5px #fff; }`
-  ].join("\n");
-  var MENU_ROW_CSS = "display:flex;align-items:center;gap:8px;height:26px;padding:0 8px 0 6px;border-radius:6px";
-  var MENU_MUTED = "#8a8496";
-  var MENU_ACTIVE_FILL = "#f1ebfb";
-  var MENU_ACTIVE_INK = "#5b2a9a";
-  var MENU_HOVER_FILL = "#f6f3f9";
-  var MENU_DIVIDER_HTML = '<div style="height:1px;background:#ece8f2;margin:4px"></div>';
-  var MENU_FOOT_CSS = "padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868";
-  var MENU_BOX_CSS = "position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow-y:auto;box-sizing:border-box;padding:6px;border-radius:10px;background:#fff;color:#1d1b26;box-shadow:0 10px 30px rgba(30,20,60,.28),0 0 0 1px rgba(0,0,0,.08);font:14px/1.2 sans-serif;text-align:left;user-select:none";
-  var MENU_HOLD_MS = 500;
-  var MENU_HOLD_SLOP_PX = 10;
-  var MENU_EDGE_PX = 4;
-  var MENU_GAP_PX = 12;
-  var MENU_OVERHANG_PX = 8;
-  var MENU_ACTION_EVENTS = ["click", "input", "change", "keydown"];
-  var MENU_FIELD = "input:not([type=checkbox])";
-  var ARROW_STEP = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
-  var ACTIVATE_KEYS = ["Enter", " "];
-  function arrowMenu({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {
-  } }) {
-    let menu = null;
-    let releaseClaim = null;
-    let held = false;
-    let ownAction = false;
-    const within = (event, selector) => event.target.closest && event.target.closest(selector);
-    const onArrow = (event) => within(event, arrow);
-    const onButtonProper = (event) => within(event, button) && !onArrow(event);
-    const items = () => [...menu.querySelectorAll("[data-act]")];
-    const focusedItem = () => menu ? items().indexOf(document.activeElement) : -1;
-    const focusedByKeyboard = () => focusedItem() >= 0 || Boolean(menu?.contains(document.activeElement) && document.activeElement.matches(":focus-visible"));
-    function release() {
-      const leaving = menu;
-      const fromKeyboard = focusedByKeyboard();
-      releaseClaim?.();
-      releaseClaim = null;
-      menu = null;
+  // lib/press-claim.js
+  // <lib:press-claim>
+  var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
+  var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
+  var pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null;
+  function claimPress() {
+    document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(pressClaimCount() + 1));
+    let held = true;
+    return () => {
+      if (!held) return;
       held = false;
-      if (fromKeyboard) document.querySelector(button)?.focus();
-      return leaving;
-    }
-    const close = () => release()?.remove();
-    function place() {
-      const element = document.querySelector(button);
-      if (!menu || !element) return;
-      const rect = element.getBoundingClientRect();
-      const columnLeft = document.querySelector(CONTROLS_SELECTOR)?.getBoundingClientRect().left ?? 0;
-      const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, columnLeft, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX);
-      menu.style.left = `${Math.max(left, 0)}px`;
-      menu.style.top = `${Math.max(rect.top - menu.offsetHeight - MENU_GAP_PX, MENU_EDGE_PX)}px`;
-    }
-    function open() {
-      close();
-      beforeOpen();
-      if (!document.querySelector(button)) return;
-      menu = document.createElement("div");
-      menu.id = menuSelector.slice(1);
-      menu.setAttribute("role", "menu");
-      menu.style.cssText = MENU_BOX_CSS;
-      document.body.appendChild(menu);
-      draw(menu);
-      releaseClaim = claimPress();
-      menu.addEventListener("pointerdown", feature.bind((event) => {
-        held = Boolean(event.target.closest(MENU_FIELD));
-      }));
-      for (const type of ["mousedown", "pointerdown"]) menu.addEventListener(type, feature.bind((event) => event.stopPropagation()));
-      place();
-    }
-    const focusFirst = () => {
-      if (menu) items()[0]?.focus();
-    };
-    function onItemKey(event) {
-      const item = within(event, "[data-act]");
-      if (!item) return;
-      if (ARROW_STEP[event.key]) {
-        event.preventDefault();
-        const usable = items().filter((each) => !each.disabled);
-        usable[wrapIndex(usable.indexOf(item), ARROW_STEP[event.key], usable.length)].focus();
-      } else if (ACTIVATE_KEYS.includes(event.key) && (event.repeat || !item.matches("button"))) {
-        event.preventDefault();
-        if (!event.repeat) act(item);
-      }
-    }
-    function listen() {
-      const toggle = (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (menu) close();
-        else open();
-      };
-      document.addEventListener("mousedown", feature.bind((event) => {
-        if (onButtonProper(event)) event.stopPropagation();
-        if (onArrow(event) || onButtonProper(event) || within(event, menuSelector) && !within(event, MENU_FIELD)) event.preventDefault();
-      }), true);
-      document.addEventListener("click", feature.bind((event) => {
-        if (onArrow(event)) return toggle(event);
-        const item = within(event, `${menuSelector} [data-act]`);
-        if (!item) return;
-        event.preventDefault();
-        event.stopPropagation();
-        act(item);
-      }), true);
-      document.addEventListener("touchstart", feature.bind((event) => {
-        if (onArrow(event)) toggle(event);
-        else if (onButtonProper(event)) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }), { capture: true, passive: false });
-      document.addEventListener("contextmenu", feature.bind((event) => {
-        if (!within(event, button)) return;
-        event.preventDefault();
-        if (menu) return;
-        const fromKeyboard = event.button !== SECONDARY_BUTTON && document.querySelector(button).contains(document.activeElement);
-        open();
-        if (fromKeyboard) focusFirst();
-      }), true);
-      let hold = null;
-      const endHold = () => {
-        clearTimeout(hold);
-        hold = null;
-      };
-      const setPressed = (on) => document.querySelector(button)?.classList.toggle(pressedClass, on);
-      document.addEventListener("pointerdown", feature.bind((event) => {
-        if (menu && !within(event, menuSelector) && !onArrow(event)) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          if (event.button === PRIMARY_BUTTON) dropUntilPressEnds(["click"], document);
-          close();
-          return;
-        }
-        endHold();
-        if (!onButtonProper(event) || event.pointerType === "mouse" && event.button !== PRIMARY_BUTTON) return;
-        const { clientX, clientY } = event;
-        const moved = (e) => Math.hypot(e.clientX - clientX, e.clientY - clientY) > MENU_HOLD_SLOP_PX;
-        setPressed(true);
-        hold = setTimeout(() => {
-          hold = null;
-          feature.run(open);
-        }, MENU_HOLD_MS);
-        trackPointer(document, {
-          move: (e) => {
-            if (moved(e)) {
-              endHold();
-              setPressed(false);
-            }
-          },
-          end: (e) => {
-            setPressed(false);
-            feature.run(() => {
-              if (hold !== null && e.type === "pointerup") press();
-            });
-            endHold();
-          }
-        });
-      }), true);
-      window.addEventListener("keydown", feature.bind((event) => {
-        if (ACTIVATE_KEYS.includes(event.key) && onArrow(event)) {
-          if (event.repeat) return;
-          toggle(event);
-          focusFirst();
-          return;
-        }
-        if (!menu) return;
-        if (event.key !== "Escape") {
-          if (!menu.contains(event.target)) return;
-          event.stopPropagation();
-          onItemKey(event);
-          return;
-        }
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        close();
-      }), true);
-      MENU_ACTION_EVENTS.forEach((type) => window.addEventListener(type, feature.bind((event) => {
-        if (!menu?.contains(event.target)) return;
-        ownAction = true;
-        setTimeout(() => {
-          ownAction = false;
-        }, 0);
-      }), true));
-      window.addEventListener("resize", feature.bind(() => {
-        if (!menu) return;
-        if (!ownAction) close();
-        else if (!held) place();
-      }));
-      PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, feature.bind(() => {
-        if (!held) return;
-        held = false;
-        place();
-      }), true));
-      window.addEventListener("blur", feature.bind(() => {
-        if (!menu) return;
-        const focused = (
-          /** @type {HTMLInputElement | null} */
-          document.activeElement
-        );
-        if (focused?.type !== "color" || !menu.contains(focused)) close();
-      }));
-    }
-    return {
-      listen,
-      close,
-      release,
-      isOpen: () => menu !== null,
-      // The redraw replaces the items, so a focused one hands the focus to its successor.
-      redraw() {
-        if (!menu) return;
-        const focused = focusedItem();
-        draw(menu);
-        if (focused >= 0) items()[focused]?.focus();
-      }
+      const left = pressClaimCount() - 1;
+      if (left > 0) document.documentElement.setAttribute(PRESS_CLAIM_ATTRIBUTE, String(left));
+      else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:arrow-menu>
-
-  // lib/bottom-row.js
-  // <lib:bottom-row>
-  var BOTTOM_ROW = ".controls-aux";
-  var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
-  function installBottomRowButton(framework, app, { name, title, content }) {
-    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick() {
-    } });
-    app.refreshControls();
-  }
-  // </lib:bottom-row>
-
-  // lib/button-switch.js
-  // <lib:button-switch>
-  function buttonSwitchHtml(on) {
-    const picture = on ? '<path fill="currentColor" fill-rule="evenodd" d="M5.5 0h9a5.5 5.5 0 0 1 0 11h-9a5.5 5.5 0 0 1 0-11ZM14.5 2a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z"/>' : '<rect x=".75" y=".75" width="18.5" height="9.5" rx="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="3" fill="currentColor"/>';
-    return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0"><svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`;
-  }
-  function showButtonSwitch(button, on) {
-    const drawn = button.querySelector('[data-role="switch"]');
-    if (drawn) drawn.outerHTML = buttonSwitchHtml(on);
-  }
-  // </lib:button-switch>
-
-  // lib/color-math.js
-  // <lib:color-math>
-  var clamp255 = (x) => Math.max(0, Math.min(255, x));
-  var LIGHT_TEXT = "#dddddd";
-  var DARK_TEXT = "#222222";
-  var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
-  var HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
-  var HEX_ALPHA = /^#[0-9a-f]{3}([0-9a-f])$|^#[0-9a-f]{6}([0-9a-f]{2})$/;
-  var SAVED_HEX = /^#[0-9a-f]{6}$/i;
-  var savedHex = (value) => typeof value === "string" && SAVED_HEX.test(value) ? value.toLowerCase() : void 0;
-  var alphaOf = (text) => text.endsWith("%") ? Number(text.slice(0, -1)) / 100 : Number(text);
-  function colorFunction(value) {
-    const fn = COLOR_FUNCTION.exec(value);
-    if (!fn) return null;
-    const parts = fn[2].split(/[,/\s]+/).filter(Boolean);
-    return { kind: fn[1], args: parts.slice(0, 3), alpha: parts.length > 3 ? alphaOf(parts[3]) : void 0 };
-  }
-  function isTransparent(text) {
-    if (typeof text !== "string") return false;
-    const value = text.trim().toLowerCase();
-    if (value === "transparent") return true;
-    const hex = HEX_ALPHA.exec(value);
-    if (hex) return parseInt(hex[1] ?? hex[2], 16) === 0;
-    const fn = colorFunction(value);
-    return Boolean(fn && fn.alpha <= 0);
-  }
-  function parseColor(text) {
-    if (typeof text !== "string" || isTransparent(text)) return null;
-    const value = text.trim().toLowerCase();
-    const hex = HEX_DIGITS.exec(value);
-    if (hex) {
-      const digits = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
-      return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
-    }
-    const fn = colorFunction(value);
-    if (!fn || fn.kind !== "rgb" || fn.args.length < 3) return null;
-    const channels = fn.args.map(Number);
-    return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)));
-  }
-  var toHex = (rgb) => "#" + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, "0")).join("");
-  function wcagLuminance(rgb) {
-    const [r, g, b] = rgb.map((c) => {
-      const x = c / 255;
-      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  }
-  function contrastRatio(one, other) {
-    const a = wcagLuminance(one) + 0.05;
-    const b = wcagLuminance(other) + 0.05;
-    return Math.max(a, b) / Math.min(a, b);
-  }
-  function textColorFor(background, light = LIGHT_TEXT, dark = DARK_TEXT) {
-    const rgb = parseColor(background);
-    if (!rgb) throw new RangeError(`color-math: ${background} is not a color`);
-    return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark;
-  }
-  // </lib:color-math>
-
-  // src/adjustable-grid-labels/ink.js
-  var INK_KEYS = ["left", "right", "ascent", "descent"];
-  function inkReader(element, weight) {
-    const style = window.getComputedStyle(element);
-    const context = document.createElement("canvas").getContext("2d");
-    context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    return (text) => {
-      const metrics = context.measureText(text);
-      const ink = { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent, fontAscent: metrics.fontBoundingBoxAscent };
-      for (const key of INK_KEYS) {
-        if (!Number.isFinite(ink[key])) throw new Error(`the browser gave no ${key} measure for the ink of "${text}"`);
-      }
-      return ink;
-    };
-  }
-
-  // lib/off-button.js
-  // <lib:off-button>
-  var OFF_BUTTON_CLASS = "sudokupad-scripts-off";
-  var OFF_BUTTON_STYLE_ID = "sudokupad-scripts-off-button";
-  var OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`;
-  var OFF_BUTTON_GRAY = "filter: grayscale(1); opacity: .35;";
-  var OFF_BUTTON_CSS = [
-    `${OFF_BUTTON} { color: #8a8a8a !important; cursor: default !important; box-shadow: none !important; }`,
-    `${OFF_BUTTON} .icon > :not([data-role="menu"]) { ${OFF_BUTTON_GRAY} }`,
-    // A button with no `.icon` holds its picture directly.
-    `${OFF_BUTTON} > svg { ${OFF_BUTTON_GRAY} }`
-  ].join("\n");
-  function nameToolButton(button, label, offNote) {
-    const off = offNote !== null;
-    if (off) writeStyle(OFF_BUTTON_STYLE_ID, OFF_BUTTON_CSS, button.ownerDocument);
-    const name = off ? offNote : label;
-    button.title = name;
-    button.setAttribute("aria-label", name);
-    button.classList.toggle(OFF_BUTTON_CLASS, off);
-    if (off) button.setAttribute("aria-disabled", "true");
-    else button.removeAttribute("aria-disabled");
-    const arrow = button.querySelector('[data-role="menu"]');
-    if (off) arrow?.setAttribute("aria-disabled", "false");
-    else arrow?.removeAttribute("aria-disabled");
-  }
-  // </lib:off-button>
+  // </lib:press-claim>
 
   // lib/settings-dialog.js
   // <lib:settings-dialog>
@@ -1395,6 +1024,375 @@ ${stack}`;
     return body;
   }
   // </lib:settings-dialog>
+
+  // lib/pointer-session.js
+  // <lib:pointer-session>
+  var CAPTURE = { capture: true };
+  function trackPointer(target, { move, end = () => {
+  } }) {
+    const finish = (event) => {
+      stop();
+      end(event);
+    };
+    const stop = () => {
+      target.removeEventListener("pointermove", move, CAPTURE);
+      PRESS_END_EVENTS.forEach((type) => target.removeEventListener(type, finish, CAPTURE));
+    };
+    target.addEventListener("pointermove", move, CAPTURE);
+    PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
+    return stop;
+  }
+  // </lib:pointer-session>
+
+  // lib/arrow-menu.js
+  // <lib:arrow-menu>
+  var ARROW_BOX_PX = 14;
+  function arrowBoxHtml(label, title) {
+    return '<span data-role="menu" role="button" tabindex="0" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + "px;height:" + ARROW_BOX_PX + `px;border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`;
+  }
+  var arrowMenuCss = (arrow, menu) => [
+    `${arrow}::after { content: ''; position: absolute; inset: -${(MIN_TARGET_PX - ARROW_BOX_PX) / 2}px; }`,
+    `${arrow}:focus-visible, ${menu} [data-act]:focus-visible { outline: 2px solid ${SUDOKUPAD_PURPLE}; outline-offset: 1px; }`,
+    `${arrow}:focus-visible { box-shadow: 0 0 0 5px #fff; }`
+  ].join("\n");
+  var MENU_ROW_CSS = "display:flex;align-items:center;gap:8px;height:26px;padding:0 8px 0 6px;border-radius:6px";
+  var MENU_MUTED = "#8a8496";
+  var MENU_ACTIVE_FILL = "#f1ebfb";
+  var MENU_ACTIVE_INK = "#5b2a9a";
+  var MENU_HOVER_FILL = "#f6f3f9";
+  var MENU_DIVIDER_HTML = '<div style="height:1px;background:#ece8f2;margin:4px"></div>';
+  var MENU_FOOT_CSS = "padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px;color:#5d5868";
+  var MENU_BOX_CSS = "position:fixed;z-index:10000;width:max-content;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow-y:auto;box-sizing:border-box;padding:6px;border-radius:10px;background:#fff;color:#1d1b26;box-shadow:0 10px 30px rgba(30,20,60,.28),0 0 0 1px rgba(0,0,0,.08);font:14px/1.2 sans-serif;text-align:left;user-select:none";
+  var MENU_HOLD_MS = 500;
+  var MENU_HOLD_SLOP_PX = 10;
+  var MENU_EDGE_PX = 4;
+  var MENU_GAP_PX = 12;
+  var MENU_OVERHANG_PX = 8;
+  var MENU_ACTION_EVENTS = ["click", "input", "change", "keydown"];
+  var MENU_FIELD = "input:not([type=checkbox])";
+  var ARROW_STEP = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+  var ACTIVATE_KEYS = ["Enter", " "];
+  function arrowMenu({ feature, button, arrow, menu: menuSelector, pressedClass, press, draw, act, beforeOpen = () => {
+  } }) {
+    let menu = null;
+    let releaseClaim = null;
+    let held = false;
+    let ownAction = false;
+    const within = (event, selector) => event.target.closest && event.target.closest(selector);
+    const onArrow = (event) => within(event, arrow);
+    const onButtonProper = (event) => within(event, button) && !onArrow(event);
+    const items = () => [...menu.querySelectorAll("[data-act]")];
+    const focusedItem = () => menu ? items().indexOf(document.activeElement) : -1;
+    const focusedByKeyboard = () => focusedItem() >= 0 || Boolean(menu?.contains(document.activeElement) && document.activeElement.matches(":focus-visible"));
+    function release() {
+      const leaving = menu;
+      const fromKeyboard = focusedByKeyboard();
+      releaseClaim?.();
+      releaseClaim = null;
+      menu = null;
+      held = false;
+      if (fromKeyboard) document.querySelector(button)?.focus();
+      return leaving;
+    }
+    const close = () => release()?.remove();
+    function place() {
+      const element = document.querySelector(button);
+      if (!menu || !element) return;
+      const rect = element.getBoundingClientRect();
+      const columnLeft = document.querySelector(CONTROLS_SELECTOR)?.getBoundingClientRect().left ?? 0;
+      const left = Math.min(Math.max(rect.right - menu.offsetWidth + MENU_OVERHANG_PX, columnLeft, MENU_EDGE_PX), window.innerWidth - menu.offsetWidth - MENU_EDGE_PX);
+      menu.style.left = `${Math.max(left, 0)}px`;
+      menu.style.top = `${Math.max(rect.top - menu.offsetHeight - MENU_GAP_PX, MENU_EDGE_PX)}px`;
+    }
+    function open() {
+      close();
+      beforeOpen();
+      if (!document.querySelector(button)) return;
+      menu = document.createElement("div");
+      menu.id = menuSelector.slice(1);
+      menu.setAttribute("role", "menu");
+      menu.style.cssText = MENU_BOX_CSS;
+      document.body.appendChild(menu);
+      draw(menu);
+      releaseClaim = claimPress();
+      menu.addEventListener("pointerdown", feature.bind((event) => {
+        held = Boolean(event.target.closest(MENU_FIELD));
+      }));
+      for (const type of ["mousedown", "pointerdown"]) menu.addEventListener(type, feature.bind((event) => event.stopPropagation()));
+      place();
+    }
+    const focusFirst = () => {
+      if (menu) items()[0]?.focus();
+    };
+    function onItemKey(event) {
+      const item = within(event, "[data-act]");
+      if (!item) return;
+      if (ARROW_STEP[event.key]) {
+        event.preventDefault();
+        const usable = items().filter((each) => !each.disabled);
+        usable[wrapIndex(usable.indexOf(item), ARROW_STEP[event.key], usable.length)].focus();
+      } else if (ACTIVATE_KEYS.includes(event.key) && (event.repeat || !item.matches("button"))) {
+        event.preventDefault();
+        if (!event.repeat) act(item);
+      }
+    }
+    function listen() {
+      const toggle = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (menu) close();
+        else open();
+      };
+      document.addEventListener("mousedown", feature.bind((event) => {
+        if (onButtonProper(event)) event.stopPropagation();
+        if (onArrow(event) || onButtonProper(event) || within(event, menuSelector) && !within(event, MENU_FIELD)) event.preventDefault();
+      }), true);
+      document.addEventListener("click", feature.bind((event) => {
+        if (onArrow(event)) return toggle(event);
+        const item = within(event, `${menuSelector} [data-act]`);
+        if (!item) return;
+        event.preventDefault();
+        event.stopPropagation();
+        act(item);
+      }), true);
+      document.addEventListener("touchstart", feature.bind((event) => {
+        if (onArrow(event)) toggle(event);
+        else if (onButtonProper(event)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }), { capture: true, passive: false });
+      document.addEventListener("contextmenu", feature.bind((event) => {
+        if (!within(event, button)) return;
+        event.preventDefault();
+        if (menu) return;
+        const fromKeyboard = event.button !== SECONDARY_BUTTON && document.querySelector(button).contains(document.activeElement);
+        open();
+        if (fromKeyboard) focusFirst();
+      }), true);
+      let hold = null;
+      const endHold = () => {
+        clearTimeout(hold);
+        hold = null;
+      };
+      const setPressed = (on) => document.querySelector(button)?.classList.toggle(pressedClass, on);
+      document.addEventListener("pointerdown", feature.bind((event) => {
+        if (menu && !within(event, menuSelector) && !onArrow(event)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (event.button === PRIMARY_BUTTON) dropUntilPressEnds(["click"], document);
+          close();
+          return;
+        }
+        endHold();
+        if (!onButtonProper(event) || event.pointerType === "mouse" && event.button !== PRIMARY_BUTTON) return;
+        const { clientX, clientY } = event;
+        const moved = (e) => Math.hypot(e.clientX - clientX, e.clientY - clientY) > MENU_HOLD_SLOP_PX;
+        setPressed(true);
+        hold = setTimeout(() => {
+          hold = null;
+          feature.run(open);
+        }, MENU_HOLD_MS);
+        trackPointer(document, {
+          move: (e) => {
+            if (moved(e)) {
+              endHold();
+              setPressed(false);
+            }
+          },
+          end: (e) => {
+            setPressed(false);
+            feature.run(() => {
+              if (hold !== null && e.type === "pointerup") press();
+            });
+            endHold();
+          }
+        });
+      }), true);
+      window.addEventListener("keydown", feature.bind((event) => {
+        if (ACTIVATE_KEYS.includes(event.key) && onArrow(event)) {
+          if (event.repeat) return;
+          toggle(event);
+          focusFirst();
+          return;
+        }
+        if (!menu) return;
+        if (event.key !== "Escape") {
+          if (!menu.contains(event.target)) return;
+          event.stopPropagation();
+          onItemKey(event);
+          return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+      }), true);
+      MENU_ACTION_EVENTS.forEach((type) => window.addEventListener(type, feature.bind((event) => {
+        if (!menu?.contains(event.target)) return;
+        ownAction = true;
+        setTimeout(() => {
+          ownAction = false;
+        }, 0);
+      }), true));
+      window.addEventListener("resize", feature.bind(() => {
+        if (!menu) return;
+        if (!ownAction) close();
+        else if (!held) place();
+      }));
+      PRESS_END_EVENTS.forEach((type) => window.addEventListener(type, feature.bind(() => {
+        if (!held) return;
+        held = false;
+        place();
+      }), true));
+      window.addEventListener("blur", feature.bind(() => {
+        if (!menu) return;
+        const focused = (
+          /** @type {HTMLInputElement | null} */
+          document.activeElement
+        );
+        if (focused?.type !== "color" || !menu.contains(focused)) close();
+      }));
+    }
+    return {
+      listen,
+      close,
+      release,
+      isOpen: () => menu !== null,
+      // The redraw replaces the items, so a focused one hands the focus to its successor.
+      redraw() {
+        if (!menu) return;
+        const focused = focusedItem();
+        draw(menu);
+        if (focused >= 0) items()[focused]?.focus();
+      }
+    };
+  }
+  // </lib:arrow-menu>
+
+  // lib/bottom-row.js
+  // <lib:bottom-row>
+  var BOTTOM_ROW = ".controls-aux";
+  var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
+  function installBottomRowButton(framework, app, { name, title, content }) {
+    framework.addControlButton({ parent: BOTTOM_ROW, name, title, content, onClick() {
+    } });
+    app.refreshControls();
+  }
+  // </lib:bottom-row>
+
+  // lib/button-switch.js
+  // <lib:button-switch>
+  function buttonSwitchHtml(on) {
+    const picture = on ? '<path fill="currentColor" fill-rule="evenodd" d="M5.5 0h9a5.5 5.5 0 0 1 0 11h-9a5.5 5.5 0 0 1 0-11ZM14.5 2a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z"/>' : '<rect x=".75" y=".75" width="18.5" height="9.5" rx="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="3" fill="currentColor"/>';
+    return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0"><svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`;
+  }
+  function showButtonSwitch(button, on) {
+    const drawn = button.querySelector('[data-role="switch"]');
+    if (drawn) drawn.outerHTML = buttonSwitchHtml(on);
+  }
+  // </lib:button-switch>
+
+  // lib/color-math.js
+  // <lib:color-math>
+  var clamp255 = (x) => Math.max(0, Math.min(255, x));
+  var LIGHT_TEXT = "#dddddd";
+  var DARK_TEXT = "#222222";
+  var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
+  var HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
+  var HEX_ALPHA = /^#[0-9a-f]{3}([0-9a-f])$|^#[0-9a-f]{6}([0-9a-f]{2})$/;
+  var SAVED_HEX = /^#[0-9a-f]{6}$/i;
+  var savedHex = (value) => typeof value === "string" && SAVED_HEX.test(value) ? value.toLowerCase() : void 0;
+  var alphaOf = (text) => text.endsWith("%") ? Number(text.slice(0, -1)) / 100 : Number(text);
+  function colorFunction(value) {
+    const fn = COLOR_FUNCTION.exec(value);
+    if (!fn) return null;
+    const parts = fn[2].split(/[,/\s]+/).filter(Boolean);
+    return { kind: fn[1], args: parts.slice(0, 3), alpha: parts.length > 3 ? alphaOf(parts[3]) : void 0 };
+  }
+  function isTransparent(text) {
+    if (typeof text !== "string") return false;
+    const value = text.trim().toLowerCase();
+    if (value === "transparent") return true;
+    const hex = HEX_ALPHA.exec(value);
+    if (hex) return parseInt(hex[1] ?? hex[2], 16) === 0;
+    const fn = colorFunction(value);
+    return Boolean(fn && fn.alpha <= 0);
+  }
+  function parseColor(text) {
+    if (typeof text !== "string" || isTransparent(text)) return null;
+    const value = text.trim().toLowerCase();
+    const hex = HEX_DIGITS.exec(value);
+    if (hex) {
+      const digits = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
+      return [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
+    }
+    const fn = colorFunction(value);
+    if (!fn || fn.kind !== "rgb" || fn.args.length < 3) return null;
+    const channels = fn.args.map(Number);
+    return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)));
+  }
+  var toHex = (rgb) => "#" + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, "0")).join("");
+  function wcagLuminance(rgb) {
+    const [r, g, b] = rgb.map((c) => {
+      const x = c / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function contrastRatio(one, other) {
+    const a = wcagLuminance(one) + 0.05;
+    const b = wcagLuminance(other) + 0.05;
+    return Math.max(a, b) / Math.min(a, b);
+  }
+  function textColorFor(background, light = LIGHT_TEXT, dark = DARK_TEXT) {
+    const rgb = parseColor(background);
+    if (!rgb) throw new RangeError(`color-math: ${background} is not a color`);
+    return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark;
+  }
+  // </lib:color-math>
+
+  // src/adjustable-grid-labels/ink.js
+  var INK_KEYS = ["left", "right", "ascent", "descent"];
+  function inkReader(element, weight) {
+    const style = window.getComputedStyle(element);
+    const context = document.createElement("canvas").getContext("2d");
+    context.font = `${style.fontStyle} ${weight ?? style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return (text) => {
+      const metrics = context.measureText(text);
+      const ink = { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight, ascent: metrics.actualBoundingBoxAscent, descent: metrics.actualBoundingBoxDescent, fontAscent: metrics.fontBoundingBoxAscent };
+      for (const key of INK_KEYS) {
+        if (!Number.isFinite(ink[key])) throw new Error(`the browser gave no ${key} measure for the ink of "${text}"`);
+      }
+      return ink;
+    };
+  }
+
+  // lib/off-button.js
+  // <lib:off-button>
+  var OFF_BUTTON_CLASS = "sudokupad-scripts-off";
+  var OFF_BUTTON_STYLE_ID = "sudokupad-scripts-off-button";
+  var OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`;
+  var OFF_BUTTON_GRAY = "filter: grayscale(1); opacity: .35;";
+  var OFF_BUTTON_CSS = [
+    `${OFF_BUTTON} { color: #8a8a8a !important; cursor: default !important; box-shadow: none !important; }`,
+    `${OFF_BUTTON} .icon > :not([data-role="menu"]) { ${OFF_BUTTON_GRAY} }`,
+    // A button with no `.icon` holds its picture directly.
+    `${OFF_BUTTON} > svg { ${OFF_BUTTON_GRAY} }`
+  ].join("\n");
+  function nameToolButton(button, label, offNote) {
+    const off = offNote !== null;
+    if (off) writeStyle(OFF_BUTTON_STYLE_ID, OFF_BUTTON_CSS, button.ownerDocument);
+    const name = off ? offNote : label;
+    button.title = name;
+    button.setAttribute("aria-label", name);
+    button.classList.toggle(OFF_BUTTON_CLASS, off);
+    if (off) button.setAttribute("aria-disabled", "true");
+    else button.removeAttribute("aria-disabled");
+    const arrow = button.querySelector('[data-role="menu"]');
+    if (off) arrow?.setAttribute("aria-disabled", "false");
+    else arrow?.removeAttribute("aria-disabled");
+  }
+  // </lib:off-button>
 
   // lib/settings-table.js
   // <lib:settings-table>
@@ -2668,7 +2666,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.64";
+  var VERSION = "0.8.66";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

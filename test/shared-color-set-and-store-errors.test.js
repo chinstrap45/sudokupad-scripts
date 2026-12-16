@@ -23,6 +23,8 @@ const { createGuard, ERROR_LOG_KEY } = require('../lib/sudokupad.js')
 const { wireActs } = /** @type {Record<string, any>} */ (require('../lib/settings-dialog.js'))
 const { editedColorSet } = require('../lib/color-set.js')
 const { escapeHtml } = require('../lib/basics.js')
+const { presetColorSet } = require('../lib/color-set.js')
+const { pastedSettings } = require('../lib/settings-dialog.js')
 
 const NINE = { 1: '#010101', 2: '#020202', 3: '#030303', 4: '#040404', 5: '#050505', 6: '#060606', 7: '#070707', 8: '#080808', 9: '#090909' }
 
@@ -41,7 +43,7 @@ test('both scripts read one saved color set the same way: Custom is the string c
 test('a preset set carries the page its missing pens came from, and an edit drops only the edited pen from them', () => {
   const pages = [['k0', 'k1', 'k2', 'k3']]
   const readCell = (key) => (key === 'k1' ? 'rgb(200, 0, 0)' : 'transparent')
-  const picked = penToolExtras.presetColorSet('page-1', pages, readCell)
+  const picked = presetColorSet('page-1', pages, readCell)
   assert.deepEqual([picked.fromPreset, picked.missing], ['page-1', [2, 3, 4, 5, 6, 7, 8, 9]])
   assert.equal(penToolExtras.startupPenColors(null, false).save.fromPreset, 'sudokupad')
   const edited = editedColorSet(picked, 4, 'rgb(1, 2, 3)')
@@ -83,7 +85,7 @@ test('a refused saved row reads as its fallback, and a refused pasted one is ski
   const store = fakeStore({ TextAnywhere_width: 0.3, TextAnywhere_opacity: 55 })
   const looks = textAnywhere.readLooks(store)
   assert.deepEqual([looks.width, looks.opacity], [textAnywhere.DEFAULT_WIDTH, 55])
-  const { values, skipped } = textAnywhere.pastedSettings(JSON.stringify({ TextAnywhere_width: 0.3, TextAnywhere_opacity: 55 }), textAnywhere.READERS, textAnywhere.withNewKeys)
+  const { values, skipped } = pastedSettings(JSON.stringify({ TextAnywhere_width: 0.3, TextAnywhere_opacity: 55 }), textAnywhere.READERS, textAnywhere.withNewKeys)
   assert.deepEqual([values, skipped], [{ TextAnywhere_opacity: 55 }, 1])
 })
 

@@ -9,6 +9,8 @@ const ROOT = join(__dirname, '..')
 const SCRIPTS = ['adjustable-grid-labels', 'auto-color-cells', 'auto-rules-resizer', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
 const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(join(ROOT, `${name}.user.js`))]))
 
+const { lackingInternals } = require('../lib/sudokupad.js')
+
 // A SudokuPad holding every internal `needs` names, but for `omit`; a leaf takes the least value its kind accepts.
 const LEAVES = { function: () => () => {}, array: () => [], integer: () => 0, number: () => 0, object: () => ({}) }
 const rootsFor = (needs, omit) => {
@@ -25,7 +27,7 @@ const rootsFor = (needs, omit) => {
 
 test('every script\'s settings feature declares the three dialog calls, and a SudokuPad lacking one turns the feature off', () => {
   const NEEDED = ['Framework.addSetting', 'Framework.showDialog', 'Framework.closeDialog']
-  for (const [name, { FEATURES, lackingInternals }] of Object.entries(scripts)) {
+  for (const [name, { FEATURES }] of Object.entries(scripts)) {
     const found = Object.entries(FEATURES).find(([, { needs }]) => NEEDED.every((path) => path in needs))
     assert.ok(found, `${name} has a feature declaring ${NEEDED.join(', ')}`)
     const [feature, { needs }] = found

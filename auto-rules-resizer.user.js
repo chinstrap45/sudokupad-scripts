@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.113
+// @version      0.7.115
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -63,7 +63,6 @@ var __exports = (() => {
     draggedPane: () => draggedPane,
     fitRulesPane: () => fitRulesPane,
     isLandscape: () => isLandscape,
-    lackingInternals: () => lackingInternals,
     largestSize: () => largestSize,
     limitFromBox: () => limitFromBox,
     loadSizing: () => loadSizing,
@@ -73,7 +72,6 @@ var __exports = (() => {
     noSizing: () => noSizing,
     offsetFontPx: () => offsetFontPx,
     openSizing: () => openSizing,
-    pastedSettings: () => pastedSettings,
     readLimits: () => readLimits,
     rulesContainer: () => rulesContainer,
     rulesRoom: () => rulesRoom,
@@ -1936,7 +1934,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.113";
+  var VERSION = "0.7.115";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

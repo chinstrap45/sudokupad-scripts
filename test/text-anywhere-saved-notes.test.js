@@ -3,6 +3,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
 const textAnywhere = require('../text-anywhere.user.js')
+const { readIndex } = require('../lib/puzzle-index.js')
+const { puzzleKey } = require('../lib/store.js')
 
 // Blind to real SudokuPad: the Text button, the mouse and keys, a later click finding its note (the browser's own hit test), the notes on the board,
 // the text box, the dialogs, Restart and the reload are `npm run test:live`'s.
@@ -21,14 +23,14 @@ test('Text Anywhere keeps its notes per puzzle, drops the oldest past 50 puzzles
   const oldStroke = { kind: 'stroke', color: 1, width: 6, points: [[0, 0], [64, 64]] }
 
   // Saved under the puzzle's key and read back the same; another puzzle keeps its own.
-  const key = textAnywhere.puzzleKey(undefined, 'https://sudokupad.app/scl123')
+  const key = puzzleKey(undefined, 'https://sudokupad.app/scl123')
   const store = fakeStore()
   const saved = store.data
   textAnywhere.saveNotesTo(store, 'other', [sum])
   textAnywhere.saveNotesTo(store, key, [sum], [oldStroke])
   assert.deepEqual(textAnywhere.readNotes(JSON.parse(JSON.stringify(saved[textAnywhere.NOTES_PREFIX + key].data))), { notes: [sum], kept: [oldStroke] })
   assert.deepEqual(saved[textAnywhere.NOTES_PREFIX + 'other'], { v: 0, data: [sum] })
-  assert.deepEqual(textAnywhere.readIndex(saved[textAnywhere.INDEX_KEY]), ['other', key])
+  assert.deepEqual(readIndex(saved[textAnywhere.INDEX_KEY]), ['other', key])
 
   // Notes on 49 more puzzles, the 51st, drops the oldest, 'other', and keeps this one and the 49 after it.
   for (let i = 1; i <= 49; i++) textAnywhere.saveNotesTo(store, `p${i}`, [sum])
