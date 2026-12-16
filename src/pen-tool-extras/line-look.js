@@ -3,7 +3,7 @@ import { HINT_ARROWS_CLASS, HINT_LAYER_ID, HINT_WIDTH, OUTLINE_HOLDER_ID, render
 import { CELL_UNITS, arrowLineWayOf, arrowRun } from './pen-lines.js'
 import { selectedPen } from './pen-pages.js'
 import { layerIn } from './pen-tool.js'
-import { SVG_NAMESPACE, steps } from './runtime.js'
+import { SVG_NAMESPACE } from './runtime.js'
 import { inForce } from './settings.js'
 
 export function adoptOutline () {
@@ -17,7 +17,8 @@ function hintLayer () {
 }
 
 // SudokuPad draws the drag highlight inside the pen layer; it moves to the layer beside it, so the pen layer's opacity and outline do not touch it.
-export function installHintLayer (tool) {
+export function installHintLayer (runtime, tool) {
+  const { steps } = runtime
   steps.dragHint.wrap(tool, 'drawLineHint', function (stock, ...args) {
     stock(...args)
     const layer = hintLayer()

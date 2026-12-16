@@ -1,6 +1,6 @@
 import { SECONDARY_BUTTON } from '../../lib/basics.js'
 import { CORNER_RADIUS, CORNER_RADIUS_MAX, hitRadiusAt, marksAtPoint } from './mark-rules.js'
-import { GRID_SELECTOR, PEN_LAYER, SVG_NAMESPACE, steps } from './runtime.js'
+import { GRID_SELECTOR, PEN_LAYER, SVG_NAMESPACE } from './runtime.js'
 import { inForce } from './settings.js'
 
 // SudokuPad calls `clickCell` on the release, with no event, so the button is read from the pointer events before it.
@@ -113,7 +113,8 @@ const PEN_SETTING = 'toolpen'
 
 const SETTINGS_TIMEOUT_MS = 10000
 
-export async function turnPenToolOn () {
+export async function turnPenToolOn (runtime) {
+  const { steps } = runtime
   if (steps.penTool.off) return
   try {
     // `Framework.getApp` resolves before SudokuPad reads its saved settings, and until then the pen tool reads as off.

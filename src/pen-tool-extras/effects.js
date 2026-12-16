@@ -9,7 +9,7 @@ import { buildPagesCss } from './page-look.js'
 import { adoptLineStyles } from './pen-pages.js'
 import { adoptArrowSpacing, adoptOpacity, adoptShow, adoptThickness, syncPenPanel } from './pen-panel.js'
 import { PANEL_CSS } from './panel-view.js'
-import { CLASS_PREFIX, STYLE_ID, savedData, steps } from './runtime.js'
+import { CLASS_PREFIX, STYLE_ID } from './runtime.js'
 import { SETTINGS as ROWS, SETTING_NAMES, inForce, saveChangedSettings } from './settings.js'
 
 // What each setting does once `inForce` holds its new value; the style is written after the effects, so an effect need not. A row not here keeps the effect its row has.
@@ -32,7 +32,8 @@ export function effectsOf (names) {
 }
 
 // The panel rules are left out once SudokuPad's line mode pulldown, whose row they take, is not ours to hide.
-export function applyStyle () {
+export function applyStyle (runtime) {
+  const { steps } = runtime
   writeStyle(STYLE_ID, [
     colorSetCss(active.colors, penColorVar),
     buildThicknessCss(inForce.thickness),
@@ -46,9 +47,10 @@ export function applyStyle () {
   ].join('\n'))
 }
 
-export function saveSettings (draft) {
+export function saveSettings (runtime, draft) {
+  const { savedData } = runtime
   const changed = saveChangedSettings(savedData, draft, inForce)
   if (!changed.length) return
-  effectsOf(changed).forEach((effect) => effect())
-  applyStyle()
+  effectsOf(changed).forEach((effect) => effect(runtime))
+  applyStyle(runtime)
 }

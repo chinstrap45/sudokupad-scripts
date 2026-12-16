@@ -14,11 +14,11 @@ import { installDragColor, installPenErase } from './pen-erase.js'
 import { installPenPages, putStockPenBack, setPadPage } from './pen-pages.js'
 import { installPenPanel, syncPenPanel, watchControls } from './pen-panel.js'
 import { trackButton, turnPenToolOn } from './pen-tool.js'
-import { SCRIPT_ID, SCRIPT_NAME, bindRuntime, dialogs, savedData, steps } from './runtime.js'
+import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, inForce, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.11'
+const VERSION = '1.34.13'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -43,7 +43,7 @@ const FEATURES = {
     label: 'settings',
     needs: SETTINGS_DIALOG_NEEDS,
     onSkip () {
-      syncPenPanel()
+      syncPenPanel(pageRuntime)
       Framework.closeDialog()
     }
   },
@@ -57,7 +57,7 @@ const FEATURES = {
     onSkip () {
       setPadPage(0)
       putStockPenBack()
-      syncPenPanel()
+      syncPenPanel(pageRuntime)
     }
   },
   arrowLines: {
@@ -85,8 +85,8 @@ const FEATURES = {
     label: 'pen panel',
     needs: { ...APP, 'ToolPen.tool': 'object' },
     onSkip () {
-      applyStyle()
-      syncPenPanel()
+      applyStyle(pageRuntime)
+      syncPenPanel(pageRuntime)
     }
   },
   penErase: {
@@ -122,7 +122,7 @@ export { renderEditor, DIALOG_CSS } from './dialog-view.js'
 export { whenReady } from './pen-tool.js'
 
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
-bindRuntime({ guard: scriptGuard, version: VERSION, applyStyle, saveSettings, syncPenPanel, openSettings })
+const pageRuntime = createRuntime(scriptGuard, { version: VERSION, restyle: applyStyle, saveDraft: saveSettings, syncPanel: syncPenPanel, openSettingsDialog: openSettings })
 
 function runPage () {
   // Tampermonkey can run this before SudokuPad's deferred scripts, so with no Framework it starts again at DOMContentLoaded (#1641). After
@@ -131,6 +131,7 @@ function runPage () {
   if (typeof Framework === 'undefined') return document.addEventListener('DOMContentLoaded', runPage, { once: true })
 
   const start = async () => {
+    const { steps, savedData, dialogs } = pageRuntime
     const app = Framework.app
     // Read before the panel is built, which the first sync does with the pen tool already on.
     Object.assign(inForce, readSettings(savedData))
@@ -139,25 +140,25 @@ function runPage () {
     trackButton()
     // SudokuPad's own clickCell, read once before either wrap, so both wraps call SudokuPad's and not each other's whatever their order.
     const sudokupadClick = typeof ToolPen !== 'undefined' && ToolPen.tool ? ToolPen.tool.clickCell : undefined
-    steps.penErase.run(() => installPenErase(app, ToolPen.tool, sudokupadClick))
-    steps.lineReplace.run(() => installLineReplace(ToolPen.tool))
-    steps.arrowLines.run(() => installArrowLines(app, ToolPen.tool))
-    steps.marks.run(() => installMarks(app, ToolPen.tool, sudokupadClick))
-    steps.pages.run(() => installPenPages(ToolPen.tool))
-    steps.dragHint.run(() => installHintLayer(ToolPen.tool))
-    steps.dragColor.run(() => installDragColor(app, ToolPen.tool, sudokupadClick))
-    steps.colors.run(installPenPickers)
-    steps.penPanel.run(installPenPanel)
-    watchControls()
-    effectsOf(SETTING_NAMES).forEach((effect) => effect())
-    applyStyle()
-    addSettingsEntry(dialogs, steps.settings, { name: 'pentoolextras', content: SCRIPT_NAME, open: openDialog })
-    turnPenToolOn()
+    steps.penErase.run(() => installPenErase(pageRuntime, app, ToolPen.tool, sudokupadClick))
+    steps.lineReplace.run(() => installLineReplace(pageRuntime, ToolPen.tool))
+    steps.arrowLines.run(() => installArrowLines(pageRuntime, app, ToolPen.tool))
+    steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick))
+    steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool))
+    steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool))
+    steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool, sudokupadClick))
+    steps.colors.run(() => installPenPickers(pageRuntime))
+    steps.penPanel.run(() => installPenPanel(pageRuntime))
+    watchControls(pageRuntime)
+    effectsOf(SETTING_NAMES).forEach((effect) => effect(pageRuntime))
+    applyStyle(pageRuntime)
+    addSettingsEntry(dialogs, steps.settings, { name: 'pentoolextras', content: SCRIPT_NAME, open: () => openDialog(pageRuntime) })
+    turnPenToolOn(pageRuntime)
     const colorsAtStart = startupPenColors(savedData.getData(COLORS_KEY), hasColorTool)
-    if (colorsAtStart.load) return adoptColors(colorsAtStart.load)
+    if (colorsAtStart.load) return adoptColors(pageRuntime, colorsAtStart.load)
     // The install save, once. Off (no Framework.setData) there is nothing to save with.
     if (steps.colorSave.off) return
-    if (colorsAtStart.save) return saveColors(colorsAtStart.save)
+    if (colorsAtStart.save) return saveColors(pageRuntime, colorsAtStart.save)
     let tool
     try {
       tool = await waitForColorTool()
@@ -174,7 +175,7 @@ function runPage () {
     } catch (error) {
       steps.colors.skip(error)
     }
-    if (derived) saveColors(derived)
+    if (derived) saveColors(pageRuntime, derived)
   }
   scriptGuard.start(start, { roots: () => ({ ToolPen: typeof ToolPen !== 'undefined' ? ToolPen : undefined }) })
 }
