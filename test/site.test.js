@@ -334,7 +334,7 @@ test(`${HOME} has one row per script in order, each with an Install button besid
 })
 
 // #1731: an installed script's homepage link in Tampermonkey opens the page about that script.
-test("a script with a details page names it as its @homepageURL", () => {
+test('a script with a details page names it as its @homepageURL', () => {
   for (const [name, details] of ROWS.filter(([, details]) => details)) {
     const source = fs.readFileSync(path.join(ROOT, name.toLowerCase().replace(/ /g, '-') + SCRIPT_SUFFIX), 'utf8')
     assert.equal(headerField(source, 'homepageURL'), `https://chinstrap45.github.io/sudokupad-scripts/${details}`, name)
@@ -857,7 +857,8 @@ test("the README's table and its script notes follow the homepage's order", () =
   const table = [...README.matchAll(/^\| ([^|]*?) \| .* \| \[Install\]\(/gm)].map(m => m[1]).filter(n => n !== 'Script')
   assert.deepEqual(table.filter(n => homeOrder().includes(n)), homeOrder())
   const notes = [...README.matchAll(/^### (.*)$/gm)].map(m => m[1])
-  assert.deepEqual(notes, homeOrder().filter(n => notes.includes(n)))
+  const shown = rowsOf(read(HOME)).map(r => r.match(/<h2>([^<]*)<\/h2>/)[1])
+  assert.deepEqual(notes, shown.filter(n => notes.includes(n)))
   assert.ok(notes.length > 0, 'the README has script notes')
 })
 
@@ -880,6 +881,20 @@ test('the Dark Page and Auto Rules Resizer cards are their summary and one sente
     const sentences = rest.split(/(?<=\.)\s+/).filter(Boolean)
     assert.ok(sentences.length <= 1, `the ${name} card adds: ${rest}`)
   }
+})
+
+// #1746: List Tools' summary is its card's own first sentence, not its @description, so the card is held to two sentences in all.
+test('the Logic Masters List Tools card is its summary and one sentence at most', () => {
+  const card = cardOf('Logic Masters List Tools')
+  assert.ok(card.split(/(?<=\.)\s+/).length <= 2, `the card says: ${card}`)
+})
+
+test(`${HOME} credits the AI in its header only, not in its footer (#1746)`, () => {
+  assert.doesNotMatch(plain(read(HOME).match(/<footer>([\s\S]*?)<\/footer>/)[1]), /Claude/)
+})
+
+test("Auto Color Cells' first slide says what it shows (#1746)", () => {
+  assert.equal(SOURCE['auto-color-cells'].slides[0].caption, 'Colors cells by group as you solve')
 })
 
 const CONTACT = 'Questions, bugs or suggestions? Message me on Discord: @ChinStrap'
