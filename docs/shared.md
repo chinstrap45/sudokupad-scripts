@@ -102,12 +102,16 @@ The guard is `lib/sudokupad.js`.
 
 ## The welcome bar
 
-UI Tweaks and Auto Rules Resizer put nothing on the page until you use them, so after install each shows a bar at the bottom:
-"<script> is on. Its options: Settings › ChinStrap's Script Settings › <script>", with an **Open options** button that opens its dialog
-and a × that dismisses it (`lib/welcome-bar.js`). It shows on every load until answered and never after: either button saves the answer
-under `<script>-welcome-bar`, which Restore defaults and Copy settings leave alone. A copy installed before the bar existed shows it once
-too. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle, and with both scripts the two bars stack. With
-Framework's `getData` or `setData` missing, or the settings dialog off, it does not show.
+UI Tweaks and Auto Rules Resizer put nothing on the page until you use them, so after install a bar at the bottom says they are on
+(`lib/welcome-bar.js`). With one script waiting it reads "<script> is on. Its options: Settings › ChinStrap's Script Settings ›
+<script>", with an **Open options** button that opens its dialog and a × that dismisses it. With both waiting they share one bar:
+"Auto Rules Resizer and UI Tweaks are on.", a **<script> options** button for each, and one × that answers both. A script's button
+answers it alone, and the bar goes back to the other's.
+
+A press on the board hides the bar until the next load. It comes back on every load until answered and never after: a button or the ×
+saves the answer under `<script>-welcome-bar`, which Restore defaults and Copy settings leave alone. A copy installed before the bar
+existed shows it once too. It hides while a SudokuPad dialog is open, so it comes up after Start Puzzle. With Framework's `getData`
+or `setData` missing, or the settings dialog off, it does not show.
 
 ## Saved values
 

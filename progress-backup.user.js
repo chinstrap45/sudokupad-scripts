@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.5
+// @version      0.1.6
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1078,30 +1078,43 @@ ${stack}`;
     `.${bar} [data-act="${act}"]:hover { background: ${CONTROL_HOVER}; }`,
     `.${bar} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`
   ].join("\n");
-  function showActionBar({ feature, className, attribute, text, action, onAction, onDismiss }) {
+  function newBar(className, attribute) {
     const bar = document.createElement("div");
     bar.className = className;
     bar.setAttribute(...attribute);
     const line = document.createElement("span");
-    line.textContent = text;
+    const dismiss = dismissButton(document);
+    bar.append(line, dismiss);
+    noticeHost(document).append(bar);
+    return { bar, line, dismiss };
+  }
+  function actionButton(act) {
     const button = document.createElement("button");
     button.type = "button";
-    button.setAttribute("data-act", action.act);
-    button.textContent = action.label;
-    const dismiss = dismissButton(document);
-    const close = (then) => {
-      bar.remove();
-      window.removeEventListener("keydown", keepPressKeys, true);
-      then();
-    };
-    const keepPressKeys = feature.bind((event) => {
+    button.setAttribute("data-act", act);
+    return button;
+  }
+  function keepPressKeys(feature, bar) {
+    const listener = feature.bind((event) => {
       if (["Enter", "NumpadEnter", "Space"].includes(event.code) && bar.contains(event.target)) event.stopPropagation();
     });
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
+  }
+  function showActionBar({ feature, className, attribute, text, action, onAction, onDismiss }) {
+    const { bar, line, dismiss } = newBar(className, attribute);
+    line.textContent = text;
+    const button = actionButton(action.act);
+    button.textContent = action.label;
+    bar.insertBefore(button, dismiss);
+    const release = keepPressKeys(feature, bar);
+    const close = (then) => {
+      bar.remove();
+      release();
+      then();
+    };
     button.addEventListener("click", feature.bind(() => close(onAction)));
     dismiss.addEventListener("click", feature.bind(() => close(onDismiss)));
-    window.addEventListener("keydown", keepPressKeys, true);
-    bar.append(line, button, dismiss);
-    noticeHost(document).append(bar);
   }
   // </lib:welcome-bar>
 
@@ -1148,7 +1161,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.5";
+  var VERSION = "0.1.6";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;
