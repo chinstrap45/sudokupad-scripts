@@ -53,7 +53,7 @@ const CORNERS = {
 
 const browser = useBrowser()
 
-describe('injected after Start Puzzle', { concurrency: false }, () => {
+describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: false }, () => {
   let context, p, errors, read, editor
   const saved = () => read((k) => Framework.getData(k), DATA_KEY)
 

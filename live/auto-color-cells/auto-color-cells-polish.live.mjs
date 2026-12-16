@@ -35,7 +35,7 @@ const keyboardFocus = async (p, locator) => {
 }
 const activeSlot = (p, containerSelector) => p.evaluate((selector) => [...document.querySelectorAll(selector)].indexOf(document.activeElement), containerSelector)
 
-describe('the dialog', { concurrency: false }, () => {
+describe('Auto Color Cells: the dialog', { concurrency: false }, () => {
   let context, p, cdp
   before(async () => {
     ({ context, p } = await openSession(browser(), script))

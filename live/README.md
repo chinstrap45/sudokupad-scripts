@@ -495,7 +495,7 @@ trip from the browser to the script, and a change in it is a change in kind only
 
 Attack 78's board and its drags are `live/crowded-board.mjs`'s, which that attack uses too, so the two measure one board. The
 drag's own time (the mouse's 8 steps) is in the two pen lines and the note move: they are what a player does. It leaves out the
-handler timer of `live/redraw-probe.mjs` the ruling also names: a handler's time is not the time to the result.
+handler timer the ruling also names: a handler's time is not the time to the result.
 
 `perf-baseline.json` at the repo root holds the script (`node live/time.mjs`) and each metric's baseline seconds, in the format
 the `performance` audit reads (`{"script": ..., "metrics": {name: seconds}}`; caneff/agent-skills#2012). The audit runs the

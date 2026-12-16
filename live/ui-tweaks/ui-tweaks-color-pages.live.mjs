@@ -42,7 +42,7 @@ async function goToPage (p, page, press) {
   assert.equal(await pageNumber(p), page)
 }
 
-describe('color pages', { concurrency: false }, () => {
+describe('UI Tweaks: color pages', { concurrency: false }, () => {
   const browser = useBrowser()
   let context, p, errors
 
