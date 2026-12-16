@@ -9,6 +9,7 @@ import { pressIsClaimed, claimPress } from '../../lib/press-claim.js'
 import { dropUntilPressEnds } from '../../lib/press-end.js'
 import { SWITCH_CLASS, PRESS_LAYER, snapshotStore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
 import { tableKeys, changedRows, withPasted } from '../../lib/settings-table.js'
+import { watchPageStyles } from '../../lib/page-style-watch.js'
 import { installSliderGuards, sliderCss } from '../../lib/slider-row.js'
 import { currentPuzzleKey } from '../../lib/store.js'
 import { SUDOKUPAD_PURPLE, NOTICE_BAR_CSS } from '../../lib/sudokupad.js'
@@ -703,29 +704,26 @@ export function runPage (guard, skips, scriptVersion) {
       if (range) saveLabelledRange(pickStore, currentPuzzleKey(), range)
     })))
     applySettings(read)
-    // Dark Page can turn on, off or change its color while the page is open, and its style is in the head or, when it ran before there was one, on <html>.
-    labels.run(() => {
-      let wasDark = darkPage()
-      new window.MutationObserver(labels.bind(() => {
-        const dark = darkPage()
-        if (dark === wasDark) return
-        wasDark = dark
-        paintLabels()
-      })).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
-    })
     addSettingsEntry(dialogs, settingsEntry, { name: 'adjustablegridlabels', content: SCRIPT_NAME, open: openDialog })
     button.run(() => {
       installButton(); buttonMenu.listen(); listenForMenuControls()
       guard.onOff(button, () => { showButtonState(); buttonMenu.redraw() })
-      // The icon's ink follows Dark Page too, whether or not the labels feature runs.
-      let inkWasDark = darkPage()
-      new window.MutationObserver(button.bind(() => {
-        const dark = darkPage()
-        if (dark === inkWasDark) return
-        inkWasDark = dark
-        showButtonState()
-      })).observe(document.documentElement, { childList: true, subtree: true, characterData: true })
     })
+    // Dark Page can turn on, off or change its color while the page is open; the labels and the button's icon follow. One watch for both,
+    // set up under the button when the labels are off.
+    const followDarkPage = () => {
+      let wasDark = darkPage()
+      watchPageStyles(() => {
+        // Guarded by whichever feature still runs, so one turning off leaves the other following.
+        const dark = (labels.off ? button : labels).run(darkPage, () => wasDark)
+        if (dark === wasDark) return
+        wasDark = dark
+        paintLabels()
+        button.run(showButtonState)
+      }, { attributes: true })
+    }
+    labels.run(followDarkPage)
+    if (labels.off) button.run(followDarkPage)
   }
   Object.assign(skips, { removeLabels, stopSelection, endPick: () => endPick?.(), closeButtonMenu: () => buttonMenu.close() })
   guard.start(start)

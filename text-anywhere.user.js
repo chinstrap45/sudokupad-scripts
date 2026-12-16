@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.167
+// @version      0.46.169
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -2802,6 +2802,20 @@ ${stack}`;
   }
   // </lib:off-button>
 
+  // lib/page-style-watch.js
+  // <lib:page-style-watch>
+  function watchPageStyles(onChange, { attributes = false } = {}) {
+    const root = document.documentElement;
+    const mutations = new window.MutationObserver((records) => {
+      for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === root) mutations.observe(node, { childList: true });
+      onChange();
+    });
+    mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
+    mutations.observe(root, { childList: true, attributes });
+    for (const node of root.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
+  }
+  // </lib:page-style-watch>
+
   // lib/slider-row.js
   // <lib:slider-row>
   var SLIDER_TRACK_REM = 0.8;
@@ -2969,17 +2983,6 @@ ${stack}`;
       return JSON.stringify([page, colorSet?.colors ?? COLOR_NUMBERS.map(readPenColor)]);
     }
     let shadedFor = "";
-    function watchShades() {
-      const mutations = new window.MutationObserver((records) => {
-        for (const { addedNodes } of records) for (const node of addedNodes) if (node.nodeName === "STYLE" && node.parentNode === document.documentElement) mutations.observe(node, { childList: true });
-        inFrame("shade", () => {
-          if (shadeKey() !== shadedFor) showBoxes();
-        }, boardNotes);
-      });
-      mutations.observe(document.head, { childList: true, subtree: true, characterData: true });
-      mutations.observe(document.documentElement, { childList: true });
-      for (const node of document.documentElement.children) if (node.nodeName === "STYLE") mutations.observe(node, { childList: true });
-    }
     function styleNote(element, note, map) {
       const backdrop = backdropOf(note, map);
       applyNoteStyle(element, noteStyle(note, screenPoint(note, map.toScreen), map.scale, backdrop, look, noteInk(note, backdrop)));
@@ -4858,7 +4861,9 @@ ${stack}`;
         app.puzzle.on("progressloaded", undoMarks.bind(marksLoaded));
       });
       boardNotes.run(() => {
-        watchShades();
+        watchPageStyles(() => inFrame("shade", () => {
+          if (shadeKey() !== shadedFor) showBoxes();
+        }, boardNotes));
         app.puzzle.on("loaded", boardNotes.bind(showSavedNotes));
         app.on("restarted", boardNotes.bind(restartNotes));
         if (app.puzzle.currentPuzzle) showSavedNotes();
@@ -4870,7 +4875,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.167";
+  var VERSION = "0.46.169";
   function boot() {
     if (typeof document === "undefined") return;
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
