@@ -99,7 +99,7 @@ function addSlot (menu) {
   if (saved) return disabled(`Saved as "${saved.name}"`)
   const add = makeButton(ADD_LABEL)
   add.addEventListener('click', () => {
-    // The search page states none of its criteria (docs/research/logic-masters-observation-list), so there is no name to suggest.
+    // The search page states none of its criteria (docs/research/logic-masters-list-tools), so there is no name to suggest.
     const name = element('input', { type: 'text', className: 'lm-lt-input', placeholder: 'Name' })
     name.setAttribute('aria-label', 'Name for this search')
     name.style.flex = '1'

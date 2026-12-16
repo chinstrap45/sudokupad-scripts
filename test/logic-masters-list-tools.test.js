@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, allLists, addList, renameList, moveList, removeList, defaultList, setDefault, savedAs, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST } = require('../logic-masters-list-tools.user.js')
 
-// The page's own markup (docs/research/logic-masters-observation-list/observation-list-page.md), with synthetic ids and titles.
+// The page's own markup (docs/research/logic-masters-list-tools/observation-list-page.md), with synthetic ids and titles.
 const link = (kind, id) => `<a class="rp_uebersicht_${kind}" href="/Raetselportal/Raetsel/zeigen.php?id=${id}" title="Puzzle ${id}">${id}</a>`
 const OVERVIEW = `<h2>Someone</h2>${link('notsolved', 'A1')} ${link('solved', 'B2')}<h2>Other</h2>${link('mine', 'C3')} ${link('bewmiss', 'D4')} ${link('notsolved', 'E5')}
 <a href="/Raetselportal/Raetsel/zeigen.php?id=F6">a link with no class</a><a class="rp_uebersicht_notsolved" href="/Raetselportal/Benutzer/allgemein.php?name=x">not a puzzle</a>`

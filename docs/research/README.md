@@ -141,7 +141,13 @@ the first version.
 
 ### Logic Masters List Tools
 
-No note of its own: the pages and links it uses are in `docs/research/logic-masters-observation-list/observation-list-page.md`.
+- `docs/research/logic-masters-list-tools/observation-list-page.md` — The observation list page's address, markup and
+  paging (2026-12-01). Verdict: one `table.rp_raetselliste` of 20 rows a page, each with a `list_<id>` checkbox and a
+  `zeigen.php?id=<id>` link; more pages are `start=20`, `start=40`, … and page 1 does not give the count. The search's overview page
+  (`Statistik/uebersicht.php?suchliste=beobachtung`) lists the whole list in one request, solved state included; its
+  `sort=zufall` is not random. Ignore, Stop observing and the search's batch actions are plain `GET` links to
+  the site's `listen.php?list=…` (`aktion=add`, `delete`, `massadd`, `massdel`).
+
 `docs/research/logic-masters-list-tools/logic-masters-list-tools-screenshot.mjs` takes the picture on the homepage entry, which only the dev site keeps, from made-up pages, and three for review beside it:
 `docs/research/logic-masters-list-tools/corner-closed.png`, `docs/research/logic-masters-list-tools/inline-add.png` and
 `docs/research/logic-masters-list-tools/manage-lists.png`.
@@ -246,17 +252,6 @@ The research tickets of the co-op room map (#1159), a planned script for one sha
   extension; the Project 9x9 frame API mirrors every entry out but writes only digits in; SudokuPad's own scripts boot on another
   origin, but the code is Sven's and not licensed for reuse. Read from 0.616.0, partly run with
   `docs/research/co-op-room/other-ways-probe.mjs`.
-
-## Logic Masters observation list
-
-Research for a script that randomizes the Logic Masters observation list.
-
-- `docs/research/logic-masters-observation-list/observation-list-page.md` — The observation list page's address, markup and
-  paging (2026-12-01). Verdict: one `table.rp_raetselliste` of 20 rows a page, each with a `list_<id>` checkbox and a
-  `zeigen.php?id=<id>` link; more pages are `start=20`, `start=40`, … and page 1 does not give the count. The search's overview page
-  (`Statistik/uebersicht.php?suchliste=beobachtung`) lists the whole list in one request, solved state included; its
-  `sort=zufall` is not random. Ignore, Stop observing and the search's batch actions are plain `GET` links to
-  the site's `listen.php?list=…` (`aktion=add`, `delete`, `massadd`, `massdel`).
 
 ## Setter hints
 

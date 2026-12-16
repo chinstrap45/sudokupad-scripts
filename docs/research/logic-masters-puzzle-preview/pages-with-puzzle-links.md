@@ -21,7 +21,7 @@ the top 100 page link to that could list puzzles. Each count is the number of `z
 | `Statistik/uebersicht.php?<search>` (a search's overview) | every result | one page, no paging (373 links in 62 KB for one search) |
 
 Also paged by 20, from earlier notes: the observation list (`Einstellungen/listen.php`) and a search's result pages
-(`Suche/erweitert.php`), both in `docs/research/logic-masters-observation-list/observation-list-page.md`.
+(`Suche/erweitert.php`), both in `docs/research/logic-masters-list-tools/observation-list-page.md`.
 
 ## Verdict
 
