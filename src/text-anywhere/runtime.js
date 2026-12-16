@@ -52,7 +52,7 @@ export function runScript (version) {
   parts.gestures = createGestures(deps)
   parts.keyHolds = createKeyHolds(deps)
 
-  // Notes are off Undo and Redo, and a gesture holds them as they were at the press: an Undo or Redo mid-gesture would take a step off SudokuPad's stack that the player did not mean to (#1308).
+  // A note change sends its undo mark only when the press ends (ADR 0010), so an Undo mid-gesture would take off the step before it, under a note still being dragged (#1308).
   // The press stays held after Ctrl has switched SudokuPad to Centre and ended the drag, so the tool is read as stopCellCopy reads it. The key's default is left alone.
   // Pen Tool Extras has no twin: its strokes are SudokuPad's own undo steps, so an Undo mid-stroke is SudokuPad's to act on (docs/agents/keys.md).
   function stopUndoInGesture (event) {

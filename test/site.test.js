@@ -245,7 +245,7 @@ test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Script
   assert.equal(m[1], "ChinStrap's Puzzle Scripts")
   assert.match(m[2], /<a href="https:\/\/sudokupad\.app">SudokuPad<\/a>/)
   assert.match(m[2], /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
-  assert.equal(plain(m[2]), 'Userscripts for SudokuPad. Needs Tampermonkey, on desktop. Install not working?')
+  assert.equal(plain(m[2]), 'Userscripts for SudokuPad and other puzzle sites. Needs Tampermonkey, on desktop. Install not working?')
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
   assert.doesNotMatch(home, /class="(?:warning|footnote|needs)"/, 'the box, the footnote and the requirements paragraph are on the troubleshooting page now')
 })
@@ -331,6 +331,14 @@ test(`${HOME} has one row per script in order, each with an Install button besid
     const script = name.toLowerCase().replace(/ /g, '-') + SCRIPT_SUFFIX
     assert.match(row, new RegExp(`<p class="actions"><a class="install" href="${RAW.replace(/\./g, '\\.')}${script}">Install<span class="visually-hidden"> ${name}</span></a>${details ? `<a href="${details}">Details &rarr;</a>` : ''}<a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a></p>`), name)
   })
+})
+
+// #1731: an installed script's homepage link in Tampermonkey opens the page about that script.
+test("a script with a details page names it as its @homepageURL", () => {
+  for (const [name, details] of ROWS.filter(([, details]) => details)) {
+    const source = fs.readFileSync(path.join(ROOT, name.toLowerCase().replace(/ /g, '-') + SCRIPT_SUFFIX), 'utf8')
+    assert.equal(headerField(source, 'homepageURL'), `https://chinstrap45.github.io/sudokupad-scripts/${details}`, name)
+  }
 })
 
 test('the Install button is styled once, in style.css, and shared by every page', () => {
