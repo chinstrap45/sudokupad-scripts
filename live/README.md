@@ -50,8 +50,9 @@ npm run test:live:changed -- [--changed <ref>] [--list]
   What it gives up: a table change that breaks one script's folder suites while that script is untouched shows in the nightly
   watch, not at the merge (Chris, 2026-11-28).
 
-Docs, `test/`, `.github/`, `hooks/`,
-`perf-baseline.json`, `site-pages.js`, `landing-ref.js`, `build-site.js` and a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`) touch no live file: their tests run in `npm test`.
+A path under `docs/`, `test/`, `.github/`, `hooks/`, `types/` or `lib/`, any `*.md`, a `live/` file no live file loads (`watch.mjs`, `look.mjs`, `fuzz/`), `LICENSE`,
+`.gitignore`, `build.js`, `sync-slides.js`, `site-pages.js`, `landing-ref.js`, `build-site.js`, `perf-baseline.json`, `typecheck.js`, `tsconfig.json` and
+`tsconfig.tools.json` touch no live file by themselves: their tests run in `npm test` and `npm run lint`. A `lib/` module a script imports still selects that script's files, as above.
 A path it cannot place widens the run to every live file, and says which path: `package-lock.json` (a new Playwright is a new Chromium), `.nvmrc`, a new top-level directory. Its last line says `(narrowed: <k> of <n> live files)` or `(widened: <path> ...)`, and an empty selection prints
 `no live file touched`, never nothing. A file it cannot read (anything but "no such file") stops it with the error. `--list` prints the files one per line and runs none. The run goes through `npm run test:live:files`, so it has the time limit and the width cap.
 A new `*.live.mjs` needs no edit anywhere: it is found by its name.

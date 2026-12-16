@@ -190,6 +190,11 @@ describe('selectLiveFiles', () => {
     }
   })
 
+  it('places a type declaration or a typecheck setup file as touching no live file (#1735)', () => {
+    assert.deepEqual(select('types/lib.d.ts', 'tsconfig.json'), { files: [], widenedBy: null })
+    assert.deepEqual(select('types/sudokupad.d.ts', 'typecheck.js', 'tsconfig.tools.json'), { files: [], widenedBy: null })
+  })
+
   it('widens to every live file for a path it cannot place, and names the path', () => {
     for (const p of ['package-lock.json', '.nvmrc', 'brand-new-dir/x.js', 'surprise.txt']) {
       assert.deepEqual(select('docs/a.md', p), { files: [...liveFiles].sort(), widenedBy: p }, p)
