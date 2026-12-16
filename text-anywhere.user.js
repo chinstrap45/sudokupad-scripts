@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.173
+// @version      0.46.174
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -871,6 +871,7 @@ var __exports = (() => {
   // lib/sudokupad.js
   // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
+  var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
   var MOVED_FILES = { "color-by-digit": "auto-color-cells" };
@@ -2841,7 +2842,6 @@ ${stack}`;
   var boardSvg = () => Framework.app.svgRenderer.getElem();
   var ABOVE_NOTES = '.dialog-overlay, #appmenu, [role="menu"]';
   var CONTROLS = `.topbar, ${ABOVE_NOTES}, button, a, input, select, textarea`;
-  var CONTROLS_BOX = "#controls";
   var isLayoutOnly = (element) => {
     if (element.tagName !== "DIV") return false;
     const style = window.getComputedStyle(element);
@@ -2851,7 +2851,7 @@ ${stack}`;
   var overControl = (event) => {
     if (!(event.target instanceof window.Element)) return false;
     if (event.target.closest(CONTROLS) !== null) return true;
-    const box = event.target.closest(CONTROLS_BOX);
+    const box = event.target.closest(CONTROLS_SELECTOR);
     if (box === null) return false;
     return document.elementsFromPoint(event.clientX, event.clientY).some((element) => box.contains(element) && !isLayoutOnly(element));
   };
@@ -4996,7 +4996,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.173";
+  var VERSION = "0.46.174";
   function boot() {
     if (typeof document === "undefined") return;
     if (typeof Framework === "undefined") return document.addEventListener("DOMContentLoaded", boot, { once: true });
