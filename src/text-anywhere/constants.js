@@ -22,6 +22,7 @@ export const NOTE_COLOR_COUNT = 9
 export const COLOR_NUMBERS = Array.from({ length: NOTE_COLOR_COUNT }, (_, i) => i + 1)
 // On a fresh install color 2 is #525252, 7.81:1 on white; color 1 (#919191) is 3.15:1.
 export const DEFAULT_COLOR = 2
+export const DEFAULT_INK = '#525252'
 
 export const colorVar = (n) => `--text-anywhere-color-${n}`
 

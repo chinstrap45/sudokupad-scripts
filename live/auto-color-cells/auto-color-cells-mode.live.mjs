@@ -47,7 +47,7 @@ describe('the mode, saved Off, injected after Start Puzzle', { concurrency: fals
       on: keys.map((_, i) => [color[i], i === 1 ? 'rgb(25, 86, 187)' : DEFAULT_FILL]),
       off: keys.map(() => [WHITE, 'rgb(136, 136, 136)'])
     }[mode]
-    return { cells, outline: mode === 'off' ? 'rgb(170, 170, 170)' : BLACK }
+    return { cells, outline: mode === 'off' ? 'rgb(170, 170, 170)' : BLACK, outlineFill: 'none' }
   }
   const chipLook = () => chipLookOn(p)
   const assertLook = async (mode) => { const want = await lookOf(mode); assert.deepEqual(await settle(chipLook, want), want) }
@@ -360,6 +360,21 @@ describe('the switch on the button at 1024x450 (#1544)', () => {
       } finally { await context.close() }
     })
   }
+})
+
+describe('the Off chips under Dark Page (#1744)', () => {
+  it('have a dark fill and light gray digits, and take their groups\' colors again when on', async () => {
+    const { context, p } = await openSession(browser(), script, { saved: savedProfiles(PLANTED_PROFILES), also: [scriptSource('dark-page.user.js')] })
+    try {
+      const off = { cells: [['rgb(42, 42, 42)', 'rgb(187, 187, 187)'], ['rgb(42, 42, 42)', 'rgb(187, 187, 187)']], outline: 'rgb(170, 170, 170)', outlineFill: 'none' }
+      const color = await Promise.all(['1', '2'].map((key) => paletteColorOn(p, key)))
+      const on = { cells: [[color[0], DEFAULT_FILL], [color[1], 'rgb(25, 86, 187)']], outline: 'rgb(0, 0, 0)', outlineFill: 'none' }
+      await modeTo(p, 'Off')
+      assert.deepEqual(await settle(() => chipLookOn(p), off), off)
+      await modeTo(p, 'On')
+      assert.deepEqual(await settle(() => chipLookOn(p), on), on)
+    } finally { await context.close() }
+  })
 })
 
 // The starting mode: with no mode saved, the mode word saved before the ticks, else on unless auto mode was saved off; the ticks saved

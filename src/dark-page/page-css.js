@@ -22,6 +22,10 @@ const TRAY_BUTTON = 'button:not([data-key])'
 // Auto Rules Resizer's font bar, on the page's body beside the rules pane, wears SudokuPad's button face, so it goes dark with SudokuPad's buttons.
 export const RULES_FONT_BAR_ID = 'auto-rules-resizer-font'
 const SCRIPT_BUTTONS = [`#${RULES_FONT_BAR_ID} button`]
+// Auto Color Cells' button, whose chips are white with gray digits while its switch is off. Its name; test/cross-script-names.test.js holds it equal.
+export const CHIP_BUTTON_ID = 'control-colorbydigit'
+const OFF_CHIPS = `#${CHIP_BUTTON_ID}:has([data-role="switch"][data-on="false"]) [data-role="chips"]`
+const OFF_CHIP_INK = '#bbbbbb'
 // A step above a black page and below BUTTON_BG, as the light tray sits between SudokuPad's white page and its white buttons.
 const TRAY_BG = '#1d1a20'
 // SudokuPad's own overlay is rgba(60, 60, 60, .7), which lightens any page darker than #3c3c3c.
@@ -69,7 +73,10 @@ export function buildCss (pageColor) {
     pageRule(TRAY_PANELS.map((panel) => `${panel} button[aria-pressed="true"]`), `background-color: ${TRAY_BG}`),
     pageRule(TRAYS, `background-color: ${TRAY_BG}`),
     pageRule(['.dialog-overlay'], `background-color: ${OVERLAY_BG}`),
-    pageRule(['.controls-input::after'], `border-color: ${BUTTON_BORDER}`)
+    pageRule(['.controls-input::after'], `border-color: ${BUTTON_BORDER}`),
+    // The outline round the run is the one rect with no fill.
+    pageRule([`${OFF_CHIPS} rect:not([fill="none"])`], `fill: ${BUTTON_BG}`),
+    pageRule([`${OFF_CHIPS} text`], `fill: ${OFF_CHIP_INK}`)
   ]
   return [
     rule(PAGE, `background-color: ${pageColor}`, `${PAGE_COLOR_VAR}: ${pageColor}`),
