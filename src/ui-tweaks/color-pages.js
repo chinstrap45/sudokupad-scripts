@@ -74,7 +74,7 @@ export function removeColorPage (palette) {
   return { ...palette, colors, pages }
 }
 
-// Every added page gone: what Restore defaults does to the draft's pages. Null when there is none.
+// Every added page gone, or null when there is none.
 /** @param {{ colors: Record<string, string>, pages: string[][] }} palette */
 export function withoutAddedPages (palette) {
   let next = null

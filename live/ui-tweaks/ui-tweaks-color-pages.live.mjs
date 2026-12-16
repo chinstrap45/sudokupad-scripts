@@ -191,6 +191,24 @@ describe('a palette saved with extra keys before the script ran', () => {
   })
 })
 
+describe('the color pages fail while the draft holds a new one', () => {
+  const browser = useBrowser()
+  let context, p
+
+  before(async () => { ;({ context, p } = await openWith(browser(), [SCRIPT_FILE])) })
+  after(async () => { await context.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('Save says it did not save, and keeps the dialog open', async () => {
+    await openDialog(p)
+    await add(p).click()
+    await p.evaluate(() => Object.defineProperty(Framework.app.tools.colour, 'palette', { configurable: true, get () { throw new Error('gone') } }))
+    await dialogButton(p, 'Save').click()
+    assert.match(await p.locator('.dialog').textContent(), /Not saved/)
+    await closeDialogWith(p, 'Cancel', DIALOG)
+  })
+})
+
 describe('a color tool the script cannot read', () => {
   const browser = useBrowser()
   let context, p

@@ -1,11 +1,11 @@
 import { hasChord } from '../../lib/plain.js'
 import { offerWelcomeBar } from '../../lib/welcome-bar.js'
 import { snapshotStore, writeOrRestore, addSettingsEntry, showSettingsDialog } from '../../lib/settings-dialog.js'
-import { BOTTOM_ROW_CSS } from '../../lib/bottom-row.js'
+import { rowIsCapped } from '../../lib/bottom-row.js'
 import { tableKeys, changedRows } from '../../lib/settings-table.js'
 import { writeStyle } from '../../lib/write-style.js'
 import { SCRIPT_ID, SCRIPT_NAME, CLASS_PREFIX, STYLE_ID } from './names.js'
-import { OPTIONS, SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
+import { SIZE_NAMES, sizeText, MARK_HALO, OPTION_ROWS, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, pastedOptions } from './options.js'
 import { LETTER_MODE_KEY, letterKeyHandlers, setLetterModeUnder, opensOnDigits, isHeldTabToStop } from './letter-keys.js'
 import { wheelDelta, accumulateWheel, steppedIndex } from './wheel.js'
 import { limitRightDrag } from './right-drag.js'
@@ -148,12 +148,12 @@ export function runPage (guard, skips, scriptVersion) {
     // The draft's palette, once Add, Remove or Restore defaults has changed the pages.
     let pages = null
     const draftPalette = () => pages ?? currentPalette()
+    // A palette that cannot be read counts as changed, so Save tries to write the draft and says that it cannot.
     const pagesChanged = () => {
+      if (pages === null) return false
       const palette = currentPalette()
-      return pages !== null && palette !== undefined && !samePalette(pages, palette)
+      return !palette || !samePalette(pages, palette)
     }
-    // Set once the elements exist; Restore defaults calls it.
-    let showPageButtons = () => {}
     const body = showSettingsDialog(dialogs, {
       prefix: CLASS_PREFIX,
       name: SCRIPT_NAME,
@@ -206,7 +206,8 @@ export function runPage (guard, skips, scriptVersion) {
       drawSample()
     }
     const restoreDefaults = () => {
-      OPTION_ROWS.forEach((row) => {
+      // A disabled switch keeps its saved value: the player cannot see or undo a change to it.
+      OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
         draft[row.name] = DEFAULT_OPTIONS[row.name]
         showDraft(row.name)
       })
@@ -216,14 +217,14 @@ export function runPage (guard, skips, scriptVersion) {
       })
       showPageButtons()
     }
-    body.innerHTML = dialogBody(OPTIONS)
+    body.innerHTML = dialogBody()
     // Another script's row cap (Auto Color Cells, Adjustable Grid Labels) is the same rule, so Wrap buttons would change nothing.
-    if ([...document.querySelectorAll('style')].some((style) => style.id !== STYLE_ID && style.textContent === BOTTOM_ROW_CSS)) {
+    if (rowIsCapped(document, STYLE_ID)) {
       field('wrapButtons').disabled = true
       field('wrapButtons').parentElement.querySelector('small').textContent = 'Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.'
     }
     const colorPageButton = (act) => /** @type {HTMLButtonElement} */ (body.querySelector(`[data-color-page="${act}"]`))
-    showPageButtons = () => {
+    function showPageButtons () {
       const palette = draftPalette()
       colorPageButton('add').disabled = !palette || !addColorPage(palette)
       colorPageButton('remove').disabled = !palette || !removeColorPage(palette)

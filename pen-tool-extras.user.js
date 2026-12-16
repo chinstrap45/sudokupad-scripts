@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.5
+// @version      1.34.6
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -2058,9 +2058,9 @@ ${stack}`;
   var GRID_LINE_COLOR = "#ddd";
   var COLUMN_GAP_PX = 24;
   var ONE_COLUMN_BELOW_PX = 600;
-  var twoColumnCss = ({ editor, prefix, columns }) => [
+  var twoColumnCss = ({ editor, prefix, columns, width = "fit-content" }) => [
     // Sized to its content and centred in the window; the paragraph around the editor loses SudokuPad's bottom margin so the vertical line meets the footer's line.
-    `.dialog:has(${editor}) { width: fit-content !important; max-width: 96vw !important; }`,
+    `.dialog:has(${editor}) { width: ${width} !important; max-width: 96vw !important; }`,
     `.dialog p:has(> ${editor}) { margin-bottom: 0 !important; }`,
     `.dialog:has(${editor}) .dialog-options { margin-top: 0 !important; }`,
     `${editor} .${prefix}layout { display: grid; grid-template-columns: ${columns}; margin-top: 8px; }`,
@@ -2076,6 +2076,16 @@ ${editor} .${prefix}cell:nth-child(n) { border-left: none; padding: 10px 0; }
 ${editor} .${prefix}divider { margin-left: 0; }
 }`
   ].join("\n");
+  var twoColumnHtml = (prefix) => {
+    const cell = (markup) => `<div class="${prefix}cell">${markup}</div>`;
+    return {
+      /** @param {...string} cells each block's markup, left to right, then top to bottom */
+      layout: (...cells) => `<div class="${prefix}layout">${cells.map(cell).join("")}</div>`,
+      /** @param {string} text */
+      sectionTitle: (text) => `<div class="${prefix}section-title">${text}</div>`,
+      divider: `<div class="${prefix}divider"></div>`
+    };
+  };
   // </lib:two-column>
 
   // src/pen-tool-extras/dialog-view.js
@@ -2091,8 +2101,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     return `<svg width="${width}" height="16" viewBox="0 0 ${width} 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
   };
   var NOTE = `${CLASS_PREFIX}note`;
-  var SECTION_TITLE = `${CLASS_PREFIX}section-title`;
-  var DIVIDER = `<div class="${CLASS_PREFIX}divider"></div>`;
+  var { layout, sectionTitle, divider: DIVIDER } = twoColumnHtml(CLASS_PREFIX);
   var MARKS_LINE_COLOR = "#eee";
   var SLIDER_PX = 96;
   var MARK_CELL_PX = 28;
@@ -2105,7 +2114,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var SLIDER_COLUMNS = `${CLASS_PREFIX}columns`;
   var CELL = `${CLASS_PREFIX}cell`;
   var missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : "";
-  var sectionTitle = (text) => `<div class="${SECTION_TITLE}">${text}</div>`;
   var EDITOR = `#${DIALOG_ID}`;
   var hiddenRowCss = (name) => `${EDITOR}:not(:has(input[data-box="${SETTINGS[name].dialog.under}"]:checked)) [data-row="${name}"] { visibility: hidden; }`;
   var DIALOG_CSS = [
@@ -2159,8 +2167,12 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const markRow = ([label, boxes]) => `<div>${label}</div>` + boxes.map((b) => b === null ? "<div></div>" : markBox(...b)).join("");
     const columnHead = (picture) => `<div class="${CLASS_PREFIX}mark-head">${markPicture(picture)}</div>`;
     const marksTable = `<div class="${CLASS_PREFIX}marks-table"><div></div>` + MARK_COLUMNS.map(columnHead).join("") + MARK_ROWS.map(markRow).join("") + "</div>";
-    const cell = (markup) => `<div class="${CELL}">${markup}</div>`;
-    return `<div class="${CLASS_PREFIX}layout">` + cell(sectionTitle("Pen colors") + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset)) + cell(section("Line settings") + DIVIDER + section("Line styles")) + cell(sectionTitle("Marks to cycle") + "<small>What clicks step through.</small>" + marksTable) + cell(section("Other")) + "</div>";
+    return layout(
+      sectionTitle("Pen colors") + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset),
+      section("Line settings") + DIVIDER + section("Line styles"),
+      sectionTitle("Marks to cycle") + "<small>What clicks step through.</small>" + marksTable,
+      section("Other")
+    );
   }
 
   // src/pen-tool-extras/pen-lines.js
@@ -3333,7 +3345,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.5";
+  var VERSION = "1.34.6";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

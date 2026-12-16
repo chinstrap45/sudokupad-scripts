@@ -1,5 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { ONE_COLUMN_BELOW_PX } from '../../lib/two-column.js'
 import { COLOR_BY_DIGIT_BUTTON, numberPadText, TEXT_ANYWHERE_BUTTON, UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { keydownDefaults } from '../input.mjs'
 import { closeDialogWith, dialogButton, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
@@ -20,6 +21,7 @@ const EXTRA_BUTTONS = ['five', 'six', 'seven']
 const browser = useBrowser()
 
 const box = (p, id) => p.locator(`${DIALOG} input[data-option="${id}"]`)
+const wrapNote = (p) => p.locator(`${DIALOG} label:has(input[data-option="wrapButtons"]) small`).textContent()
 const openDialog = (p) => openScriptDialog(p, 'UI Tweaks', DIALOG)
 async function chooseAndSave (p, choices) {
   await openDialog(p)
@@ -190,20 +192,32 @@ describe('the choices survive a reload', { concurrency: false }, () => {
 describe('with Auto Color Cells, Pen Tool Extras and Text Anywhere in the row', { concurrency: false }, () => {
   let context, p, errors
 
+  const scripts = ['auto-color-cells.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', SCRIPT_FILE]
+
   before(async () => {
-    ;({ context, p, errors } = await open(['auto-color-cells.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', SCRIPT_FILE]))
+    ;({ context, p, errors } = await open(scripts))
     await p.evaluate(() => Framework.setSetting('toolpen', true))
+    // Saved on, as by a player who chose it before installing Auto Color Cells.
+    await p.evaluate(() => Framework.setData('UiTweaks_wrapButtons', true))
+    await reloadWith(p, scripts)
+    await ready(p)
     await p.locator(COLOR_BY_DIGIT_BUTTON).waitFor({ state: 'visible' })
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
 
-  it('Wrap buttons is off to the touch, its note says why, and its saved value is kept', async () => {
+  const savedWrap = () => p.evaluate(() => Framework.getData('UiTweaks_wrapButtons'))
+
+  it('Wrap buttons is off to the touch, its note says why, and its saved value is kept by Save and Restore defaults', async () => {
     await openDialog(p)
     assert.equal(await box(p, 'wrapButtons').isDisabled(), true)
-    assert.equal(await box(p, 'wrapButtons').isChecked(), false)
-    assert.match(await p.locator(`${DIALOG} label:has(input[data-option="wrapButtons"]) small`).textContent(), /already wraps this row/)
-    await closeDialogWith(p, 'Cancel', DIALOG)
+    assert.equal(await box(p, 'wrapButtons').isChecked(), true)
+    assert.match(await wrapNote(p), /already wraps this row/)
+    await dialogButton(p, 'Restore defaults').click()
+    await box(p, 'hideSelect').check()
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await savedWrap(), true)
+    await chooseAndSave(p, { hideSelect: false })
   })
 
   it('five buttons are on the first line, Auto Color Cells\'s among them, under an inline max-width too', async () => {
@@ -278,8 +292,8 @@ describe('the dialog\'s two columns', { concurrency: false }, () => {
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 
-  it('below 600 px wide the columns stack', async () => {
-    await p.setViewportSize({ width: 560, height: 900 })
+  it(`below ${ONE_COLUMN_BELOW_PX} px wide the columns stack`, async () => {
+    await p.setViewportSize({ width: ONE_COLUMN_BELOW_PX - 40, height: 900 })
     await openDialog(p)
     const [left, right] = await columns()
     assert.equal(left.x, right.x)
@@ -302,6 +316,7 @@ describe('with Adjustable Grid Labels', { concurrency: false }, () => {
   it('Wrap buttons is disabled', async () => {
     await openDialog(p)
     assert.equal(await box(p, 'wrapButtons').isDisabled(), true)
+    assert.match(await wrapNote(p), /already wraps this row/)
     await closeDialogWith(p, 'Cancel', DIALOG)
   })
 })

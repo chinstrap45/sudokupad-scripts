@@ -2,7 +2,7 @@ import { colorBlockCss, presetChoices, renderColorBlock } from '../../lib/color-
 import { paletteNoteHtml } from '../../lib/palette.js'
 import { PRESETS_LEFT_OUT, missingColorsText } from '../../lib/pen-presets.js'
 import { FIELD_INDENT_COLOR, FIELD_INDENT_PX, SWITCH_CLASS } from '../../lib/settings-dialog.js'
-import { twoColumnCss } from '../../lib/two-column.js'
+import { twoColumnCss, twoColumnHtml } from '../../lib/two-column.js'
 import { PRESET_LABELS } from './colors.js'
 import { PEN_COLOR_KEYS } from './pen-values.js'
 import { CLASS_PREFIX } from './runtime.js'
@@ -24,9 +24,7 @@ const markPicture = (key) => {
 
 const NOTE = `${CLASS_PREFIX}note`
 
-const SECTION_TITLE = `${CLASS_PREFIX}section-title`
-
-const DIVIDER = `<div class="${CLASS_PREFIX}divider"></div>`
+const { layout, sectionTitle, divider: DIVIDER } = twoColumnHtml(CLASS_PREFIX)
 
 const MARKS_LINE_COLOR = '#eee'
 
@@ -47,8 +45,6 @@ const SLIDER_COLUMNS = `${CLASS_PREFIX}columns`
 const CELL = `${CLASS_PREFIX}cell`
 
 const missingNote = (missing, fromPreset) => missing.length ? `<div class="${NOTE}">${missingColorsText(missing, fromPreset)}</div>` : ''
-
-const sectionTitle = (text) => `<div class="${SECTION_TITLE}">${text}</div>`
 
 const EDITOR = `#${DIALOG_ID}`
 
@@ -118,10 +114,9 @@ export function renderEditor (state) {
   const marksTable = `<div class="${CLASS_PREFIX}marks-table">` +
     '<div></div>' + MARK_COLUMNS.map(columnHead).join('') + MARK_ROWS.map(markRow).join('') +
     '</div>'
-  const cell = (markup) => `<div class="${CELL}">${markup}</div>`
-  return `<div class="${CLASS_PREFIX}layout">` +
-    cell(sectionTitle('Pen colors') + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset)) +
-    cell(section('Line settings') + DIVIDER + section('Line styles')) +
-    cell(sectionTitle('Marks to cycle') + '<small>What clicks step through.</small>' + marksTable) +
-    cell(section('Other')) + '</div>'
+  return layout(
+    sectionTitle('Pen colors') + colorBlock + paletteNoteHtml(state.paletteNote, PRESETS_LEFT_OUT, NOTE) + missingNote(state.missing, state.fromPreset),
+    section('Line settings') + DIVIDER + section('Line styles'),
+    sectionTitle('Marks to cycle') + '<small>What clicks step through.</small>' + marksTable,
+    section('Other'))
 }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.127
+// @version      0.1.128
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1076,6 +1076,7 @@ ${stack}`;
   // <lib:bottom-row>
   var BOTTOM_ROW = ".controls-aux";
   var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
+  var rowIsCapped = (doc, ownStyleId) => [...doc.querySelectorAll("style")].some((style) => style.id !== ownStyleId && /\.controls-aux\s*\{\s*max-width:/.test(style.textContent));
   // </lib:bottom-row>
 
   // lib/settings-table.js
@@ -1685,9 +1686,9 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
   var GRID_LINE_COLOR = "#ddd";
   var COLUMN_GAP_PX = 24;
   var ONE_COLUMN_BELOW_PX = 600;
-  var twoColumnCss = ({ editor, prefix, columns }) => [
+  var twoColumnCss = ({ editor, prefix, columns, width = "fit-content" }) => [
     // Sized to its content and centred in the window; the paragraph around the editor loses SudokuPad's bottom margin so the vertical line meets the footer's line.
-    `.dialog:has(${editor}) { width: fit-content !important; max-width: 96vw !important; }`,
+    `.dialog:has(${editor}) { width: ${width} !important; max-width: 96vw !important; }`,
     `.dialog p:has(> ${editor}) { margin-bottom: 0 !important; }`,
     `.dialog:has(${editor}) .dialog-options { margin-top: 0 !important; }`,
     `${editor} .${prefix}layout { display: grid; grid-template-columns: ${columns}; margin-top: 8px; }`,
@@ -1703,6 +1704,16 @@ ${editor} .${prefix}cell:nth-child(n) { border-left: none; padding: 10px 0; }
 ${editor} .${prefix}divider { margin-left: 0; }
 }`
   ].join("\n");
+  var twoColumnHtml = (prefix) => {
+    const cell = (markup) => `<div class="${prefix}cell">${markup}</div>`;
+    return {
+      /** @param {...string} cells each block's markup, left to right, then top to bottom */
+      layout: (...cells) => `<div class="${prefix}layout">${cells.map(cell).join("")}</div>`,
+      /** @param {string} text */
+      sectionTitle: (text) => `<div class="${prefix}section-title">${text}</div>`,
+      divider: `<div class="${prefix}divider"></div>`
+    };
+  };
   // </lib:two-column>
 
   // src/ui-tweaks/dialog-rows.js
@@ -1710,9 +1721,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   var DIALOG_STYLE_ID = `${DIALOG_ID}-style`;
   var COLUMNS = "minmax(0, 400px) minmax(0, 450px)";
   var DIALOG_CSS = [
-    twoColumnCss({ editor: `#${DIALOG_ID}`, prefix: CLASS_PREFIX, columns: COLUMNS }),
-    // The dialog is placed at left 50%, so `fit-content` would stop at half the window; `max-content` lets the two columns have their width.
-    `.dialog:has(#${DIALOG_ID}) { width: max-content !important; }`,
+    twoColumnCss({ editor: `#${DIALOG_ID}`, prefix: CLASS_PREFIX, columns: COLUMNS, width: "max-content" }),
     `#${DIALOG_ID} input[data-option]:disabled { opacity: 0.5; cursor: default; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
     `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
@@ -1729,15 +1738,15 @@ ${editor} .${prefix}divider { margin-left: 0; }
     const { min, max, step } = SIZE_RANGES[name];
     return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}${SLOW_OPTIONS.includes(name) ? " *" : ""}</span><input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`;
   };
-  var sectionTitle = (text) => `<div class="${CLASS_PREFIX}section-title">${text}</div>`;
+  var { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX);
   var SWITCH_ROWS_TITLE = sectionTitle("Keys and buttons");
   var BOARD_TEXT_ROWS = sectionTitle("Board text") + `<div class="${CLASS_PREFIX}sample-holder"></div>` + sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") + sliderRow(HALO_STRENGTH, HALO_STRENGTH_LABEL, "How solid the halo is. Lower is fainter.") + sliderRow(DIGIT_SIZE, "Digit size", "Bigger givens and entered digits. A custom puzzle font keeps its own size.") + sliderRow(CENTER_MARK_SIZE, "Center mark size", "Bigger center marks. A mark stops growing where it would run past its cell.") + sliderRow(CORNER_MARK_SIZE, "Corner mark size", "Bigger corner marks. They stay in their cell but may overlap each other or a center mark.") + // The note explains the *, so it shows only while an option is starred.
   (SLOW_OPTIONS.length ? `<small class="${CLASS_PREFIX}slow-note">${SLOW_NOTE}</small>` : "");
   var COLOR_PAGE_ROWS = sectionTitle("Color pages") + `<div class="${CLASS_PREFIX}option"><button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button><small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>`;
-  var dialogBody = (switches) => {
-    const cell = (markup) => `<div class="${CLASS_PREFIX}cell">${markup}</div>`;
-    return `<div class="${CLASS_PREFIX}layout">` + cell(SWITCH_ROWS_TITLE + switches.map(optionRow).join("")) + cell(BOARD_TEXT_ROWS + `<div class="${CLASS_PREFIX}divider"></div>` + COLOR_PAGE_ROWS) + "</div>";
-  };
+  var dialogBody = () => layout(
+    SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(""),
+    BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS
+  );
 
   // src/ui-tweaks/page.js
   function runPage(guard, skips, scriptVersion) {
@@ -1841,10 +1850,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       let pages = null;
       const draftPalette = () => pages ?? currentPalette();
       const pagesChanged = () => {
+        if (pages === null) return false;
         const palette = currentPalette();
-        return pages !== null && palette !== void 0 && !samePalette(pages, palette);
-      };
-      let showPageButtons = () => {
+        return !palette || !samePalette(pages, palette);
       };
       const body = showSettingsDialog(dialogs, {
         prefix: CLASS_PREFIX,
@@ -1900,7 +1908,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
         drawSample();
       };
       const restoreDefaults = () => {
-        OPTION_ROWS.forEach((row) => {
+        OPTION_ROWS.filter((row) => !field(row.name).disabled).forEach((row) => {
           draft[row.name] = DEFAULT_OPTIONS[row.name];
           showDraft(row.name);
         });
@@ -1910,8 +1918,8 @@ ${editor} .${prefix}divider { margin-left: 0; }
         });
         showPageButtons();
       };
-      body.innerHTML = dialogBody(OPTIONS);
-      if ([...document.querySelectorAll("style")].some((style) => style.id !== STYLE_ID && style.textContent === BOTTOM_ROW_CSS)) {
+      body.innerHTML = dialogBody();
+      if (rowIsCapped(document, STYLE_ID)) {
         field("wrapButtons").disabled = true;
         field("wrapButtons").parentElement.querySelector("small").textContent = "Auto Color Cells or Adjustable Grid Labels already wraps this row, so this has no effect.";
       }
@@ -1919,11 +1927,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
         /** @type {HTMLButtonElement} */
         body.querySelector(`[data-color-page="${act}"]`)
       );
-      showPageButtons = () => {
+      function showPageButtons() {
         const palette = draftPalette();
         colorPageButton("add").disabled = !palette || !addColorPage(palette);
         colorPageButton("remove").disabled = !palette || !removeColorPage(palette);
-      };
+      }
       for (const act of ["add", "remove"]) {
         colorPageButton(act).addEventListener("click", settingsEntry.bind((event) => {
           const change = event.currentTarget.dataset.colorPage === "add" ? addColorPage : removeColorPage;
@@ -2022,7 +2030,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.127";
+  var VERSION = "0.1.128";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

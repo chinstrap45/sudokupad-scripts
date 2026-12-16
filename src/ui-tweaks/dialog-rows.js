@@ -1,18 +1,16 @@
 import { MIN_TARGET_PX } from '../../lib/plain.js'
 import { NOTICE_HOST_ID } from '../../lib/sudokupad.js'
 import { SWITCH_CLASS } from '../../lib/settings-dialog.js'
-import { twoColumnCss } from '../../lib/two-column.js'
+import { twoColumnCss, twoColumnHtml } from '../../lib/two-column.js'
 import { CLASS_PREFIX } from './names.js'
-import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, SLOW_OPTIONS, SLOW_NOTE } from './options.js'
+import { SIZE_RANGES, MARK_HALO, MARK_HALO_LABEL, HALO_STRENGTH, HALO_STRENGTH_LABEL, DIGIT_SIZE, CENTER_MARK_SIZE, CORNER_MARK_SIZE, SLOW_OPTIONS, SLOW_NOTE, OPTIONS } from './options.js'
 
 export const DIALOG_ID = `${CLASS_PREFIX}dialog`
 export const DIALOG_STYLE_ID = `${DIALOG_ID}-style`
 // Room for a switch's line and for a slider row. The tracks give way in a window too narrow for both.
 const COLUMNS = 'minmax(0, 400px) minmax(0, 450px)'
 export const DIALOG_CSS = [
-  twoColumnCss({ editor: `#${DIALOG_ID}`, prefix: CLASS_PREFIX, columns: COLUMNS }),
-  // The dialog is placed at left 50%, so `fit-content` would stop at half the window; `max-content` lets the two columns have their width.
-  `.dialog:has(#${DIALOG_ID}) { width: max-content !important; }`,
+  twoColumnCss({ editor: `#${DIALOG_ID}`, prefix: CLASS_PREFIX, columns: COLUMNS, width: 'max-content' }),
   `#${DIALOG_ID} input[data-option]:disabled { opacity: 0.5; cursor: default; }`,
   `#${DIALOG_ID} .${CLASS_PREFIX}option { margin: 6px 0; }`,
   `#${DIALOG_ID} .${CLASS_PREFIX}choice { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 12px; }`,
@@ -37,7 +35,7 @@ const sliderRow = (name, label, hint) => {
   const { min, max, step } = SIZE_RANGES[name]
   return `<div class="${CLASS_PREFIX}option"><label class="${CLASS_PREFIX}choice"><span>${label}${SLOW_OPTIONS.includes(name) ? ' *' : ''}</span><input type="range" class="${CLASS_PREFIX}range" data-option="${name}" min="${min}" max="${max}" step="${step}"><output data-readout="${name}"></output></label><small>${hint}</small></div>`
 }
-const sectionTitle = (text) => `<div class="${CLASS_PREFIX}section-title">${text}</div>`
+const { layout, sectionTitle, divider } = twoColumnHtml(CLASS_PREFIX)
 const SWITCH_ROWS_TITLE = sectionTitle('Keys and buttons')
 const BOARD_TEXT_ROWS = sectionTitle('Board text') + `<div class="${CLASS_PREFIX}sample-holder"></div>` +
   sliderRow(MARK_HALO, MARK_HALO_LABEL, "An outline in SudokuPad's outline color behind every number on the board (givens, entered digits, center and corner marks, cage totals and the text of overlays and underlays), so they read on colored cells. While it is on, SudokuPad's own outline is off on that text. Larger sizes cost more on big puzzles.") +
@@ -52,13 +50,7 @@ const COLOR_PAGE_ROWS = sectionTitle('Color pages') + `<div class="${CLASS_PREFI
   '<button type="button" data-color-page="add">Add color page</button> <button type="button" data-color-page="remove">Remove last added page</button>' +
   "<small>A page of nine more cell colors, after SudokuPad's three. Recolor a page with SudokuPad's Alt edit mode.</small></div>"
 
-/**
- * The dialog's body: the switches on the left, Board text then Color pages on the right.
- * @param {readonly { id: string, label: string, hint: string }[]} switches
- */
-export const dialogBody = (switches) => {
-  const cell = (markup) => `<div class="${CLASS_PREFIX}cell">${markup}</div>`
-  return `<div class="${CLASS_PREFIX}layout">` +
-    cell(SWITCH_ROWS_TITLE + switches.map(optionRow).join('')) +
-    cell(BOARD_TEXT_ROWS + `<div class="${CLASS_PREFIX}divider"></div>` + COLOR_PAGE_ROWS) + '</div>'
-}
+// The dialog's body: the switches on the left, Board text then Color pages on the right.
+export const dialogBody = () => layout(
+  SWITCH_ROWS_TITLE + OPTIONS.map(optionRow).join(''),
+  BOARD_TEXT_ROWS + divider + COLOR_PAGE_ROWS)
