@@ -13,7 +13,7 @@ import { watchPageStyles } from '../../lib/page-style-watch.js'
 import { installSliderGuards, sliderCss } from '../../lib/slider-row.js'
 import { currentPuzzleKey } from '../../lib/store.js'
 import { SUDOKUPAD_PURPLE, NOTICE_BAR_CSS } from '../../lib/sudokupad.js'
-import { darkPageColor, darkPage, labelGroup, drawnBoxes, screenshotRule } from './board.js'
+import { darkPageColor, darkPage, labelGroup, drawnBoxes, halfOuterBorder, screenshotRule } from './board.js'
 import { sideLabels, labelPlacements, selectionBands, BAND_PER_FONT, bandRects, fitDecision, bandRuns, BOARD_SELECTOR, FRAME_ID, frameHole, cellsName, cornerBox, cornerName, cellMiddle, penSpot, cellsTouching, pairedReach, r1c1For, labelledRangeIn, rangeOfCells, numberingOf, cellAtPoint } from './labels.js'
 import { RUN_CLASS, darkFrame, fixedNumbers, highlightFill, shownHighlight, buildCss, BUTTON_NAME, BUTTON, MENU, ARROW, MENU_SIZE_ID, ROW_CLASS, sizeRow, MENU_SLIDER_ROW, colorRow, frameRow, renderMenu, buttonLabel, ICON_INK_VAR, ICON_INK, ICON_INK_ON_DARK, iconHtml, DIALOG_ID, DIALOG_CSS } from './look.js'
 import { SCRIPT_NAME, CLASS_PREFIX, STYLE_ID, GROUP_ID, R1C1_ROW_ATTR, R1C1_COL_ATTR, SVG_NS } from './names.js'
@@ -74,7 +74,7 @@ export function runPage (guard, { version: scriptVersion, skips }) {
     const cellSize = renderer.constructor.CellSize
     const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize)
     const sides = sidesOn(settings.sides)
-    labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach)
+    labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg))
     const bands = labelBands.map(({ side, ...box }) => {
       const rect = document.createElementNS(SVG_NS, 'rect')
       Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))

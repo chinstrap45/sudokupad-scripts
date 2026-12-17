@@ -92,7 +92,9 @@ export function labelPlacements (labels, cellSize, bands, inkOf) {
 
 // The band of each side that is on, as a rectangle in board units: `band` thick, from `reach` past the grid's edge outward. `reach` is how far each side stands
 // out from the grid (`pairedReach` reads it off the puzzle's drawing), so a band and its labels sit clear of the drawing; a reach of 0 or less, or no `reach`,
-// moves nothing.
+// moves nothing. `border` is half the puzzle's outer border's width, which is drawn centred on the grid's edge: no band starts nearer than that, so it never
+// paints over the border's outer half (#1783). Past a reach that is larger, the art itself covers the border. `frameHole` stays at the reach: the strip between
+// it and a band is the dark frame's own color.
 // A band runs on past the grid's end into the corner it shares with a neighbouring side that is on, out to that side's outer edge, so the two join as one piece;
 // a corner beside a side that is off is left alone.
 /**
@@ -101,10 +103,11 @@ export function labelPlacements (labels, cellSize, bands, inkOf) {
  * @param {Record<string, boolean>} sides
  * @param {number} band
  * @param {Reach} [reach]
+ * @param {number} [border]
  */
-export function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}) {
+export function bandRects ({ rows, cols }, cellSize, sides, band, reach = {}, border = 0) {
   const [width, height] = [cols * cellSize, rows * cellSize]
-  const from = (side) => reachOf(reach, side)
+  const from = (side) => Math.max(reachOf(reach, side), border)
   // `0 - n` below and in `frameHole`, not `-n`: a reach of 0 must read as 0 and not -0.
   const into = (side) => (sides[side] ? from(side) + band : 0)
   const [left, right, top, bottom] = [into('left'), into('right'), into('top'), into('bottom')]

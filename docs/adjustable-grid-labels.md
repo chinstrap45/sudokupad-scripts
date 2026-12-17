@@ -39,7 +39,7 @@ In the dialog, a line of small text under Frame under Dark Page (there only whil
 
 - **Where**: in `<g id="adjustable-grid-labels">`, the **label group**, the last child of the board SVG (`#svgrenderer`), on the
   sides the settings have on (2 sides: the top and the left; 4 sides: all four). Each side has a **band** behind its labels, a
-  `<rect>` from the grid's edge outward, as Penpa's
+  `<rect>` from the grid's edge outward (past half the puzzle's outer border, which SudokuPad draws centred on that edge, so the band never covers it), as Penpa's
   coordinates sit in its board's gutter: the band is 30/19 of the label's font size thick (Penpa's 30px gutter against its 19px label,
   `docs/ui/desk.css`), and each label's ink is centred on it and on its row or column. A digit's ink sits off-centre in its box, a "1"
   most, so a label placed by its box (as SudokuPad's are, by `text-anchor`) would sit off-centre. The script measures each label's ink

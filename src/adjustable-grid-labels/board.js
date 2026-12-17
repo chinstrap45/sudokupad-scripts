@@ -41,6 +41,13 @@ export function drawnBoxes (svg) {
   })
 }
 
+// Half the width of the puzzle's outer border, in board units: the widest stroke SudokuPad draws in its grid layer, which is the box's border, centred on the grid's
+// edge.
+export function halfOuterBorder (svg) {
+  const widths = [...(svg.querySelector('#cell-grids')?.querySelectorAll('[stroke-width]') ?? [])].map((element) => Number.parseFloat(element.getAttribute('stroke-width') ?? ''))
+  return Math.max(0, ...widths.filter(Number.isFinite)) / 2
+}
+
 // SudokuPad's Screenshot copies the whole board SVG (`PuzzleTools.puzzleToSvg`), so what the script draws in it would be in every screenshot
 // (docs/research/sudokupad-screenshot-tool.md). The copy's root has no id, so a rule scoped to `svg:not(#svgrenderer)` hides the labels and the Dark Page frame
 // there and nowhere else; the style travels inside the group, which the copy keeps whole.
