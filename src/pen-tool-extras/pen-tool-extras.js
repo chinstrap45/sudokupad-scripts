@@ -19,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, inForce, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.12'
+const VERSION = '1.34.13'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -96,7 +96,7 @@ const FEATURES = {
   },
   dragColor: {
     label: 'line color pickup',
-    needs: { ...APP, ...PEN_ACTIONS, 'ToolPen.tool.drawLineHint': 'function', 'ToolPen.tool.getInputRc': 'function', 'Framework.app.xyToRCExact': 'function', ...GRID_SIZE, ...CELLS }
+    needs: { ...APP, 'ToolPen.tool.drawLineHint': 'function', 'ToolPen.tool.actSend': 'function', 'ToolPen.tool.clickCell': 'function', 'Framework.app.xyToRCExact': 'function', ...CELLS }
   },
   lineReplace: {
     label: 'line replace',

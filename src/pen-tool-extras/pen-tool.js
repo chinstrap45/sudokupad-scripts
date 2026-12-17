@@ -6,7 +6,7 @@ import { inForce } from './settings.js'
 // SudokuPad calls `clickCell` on the release, with no event, so the button is read from the pointer events before it.
 export let lastButton = 0
 
-// The pen of the line or mark the current press started on, which the drag draws in instead of the selected pen; else null.
+// The pen of the line the current press started on, which the drag draws in instead of the selected pen; else null.
 export let lentPen = null
 
 export const lendPen = (pen) => {
