@@ -136,9 +136,11 @@ export const RULES = [
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []
       const { mode, cells } = now.page.colorByDigit
-      const opening = (i) => colorsCells(mode) && cells[i]?.given && OPENING_CELL.test(now.page.cells[i])
+      // A reload brings back the cells SudokuPad saved as selected with an empty undo stack (#1788), and a selection is no board content.
+      const unselected = withoutCellSelection(now.page).cells
+      const opening = (i) => colorsCells(mode) && cells[i]?.given && OPENING_CELL.test(unselected[i])
       return [
-        ...now.page.cells.flatMap((cell, i) => (cell === '' || opening(i) ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
+        ...now.page.cells.flatMap((cell, i) => (unselected[i] === '' || opening(i) ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
         ...now.page.penDrawn.map((stroke) => `the undo stack is empty but a pen stroke is still drawn: ${stroke}`),
         ...cells.flatMap(({ colours }, i) => (colours.length === 0 || opening(i) ? [] : [`the undo stack is empty but cell ${i} is still colored ${colours.join(',')}`]))
       ]

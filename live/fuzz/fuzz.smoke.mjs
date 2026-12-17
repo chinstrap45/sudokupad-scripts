@@ -232,6 +232,11 @@ describe('the fuzz on SudokuPad', { concurrency: false }, () => {
     await fuzzScripted({ browser: browser(), puzzle: puzzleByName('4x4'), steps: [['restart', false], ['undo all', null], ['reload', null]] })
   })
 
+  it('a reload that brings back the cell SudokuPad saved as selected leaves the board at its start (#1788)', async () => {
+    // Seed 1307664263's shrink: the arrow keys on the focused slider move SudokuPad's selection, and after the reload the undo stack was empty with r1c8 still selected.
+    await fuzzScripted({ browser: browser(), puzzle: puzzleByName('cages 9x9'), steps: [['slider keys', [0, 0, 2]], ['reload', null]] })
+  })
+
   it('a reload after Undo back to the start took the colors off the givens goes back to the saved Auto Color Cells mode (#1600)', async () => {
     // Seed 1557's shrink: the button read Off before the last reload, on that page only, and On (then Cell), the saved mode, after it.
     const puzzle = puzzleByName('16x16')
