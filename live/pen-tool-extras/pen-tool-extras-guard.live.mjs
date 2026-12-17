@@ -35,7 +35,7 @@ function planted (anchor, line) {
 const CASES = [
   { name: 'pen pages missing', off: 'pen pages', warns: missing('pen pages', 'ToolPen.tool.handleToolExit'), pageButtonOff: true, breaks: 'ToolPen.tool.handleToolExit = undefined' },
   { name: 'line preview missing', off: 'line preview, line color pickup', warns: missing('line preview, line color pickup', 'ToolPen.tool.drawLineHint'), noDrag: true, breaks: 'ToolPen.tool.drawLineHint = undefined' },
-  { name: 'marks missing', off: 'marks, pen erase, line color pickup', warns: missing('marks, pen erase, line color pickup', 'Framework.app.grid.rows'), edgeAgain: null, breaks: 'Framework.app.grid.rows = String(Framework.app.grid.rows)' },
+  { name: 'marks missing', off: 'marks, pen erase', warns: missing('marks, pen erase', 'Framework.app.grid.rows'), edgeAgain: null, breaks: 'Framework.app.grid.rows = String(Framework.app.grid.rows)' },
   // SudokuPad's own clicks read xyToRCExact too, so it is hidden from the script's startup check only, and SudokuPad's own is back after it. The marks need it for the size of their hit zones.
   {
     name: 'pen erase missing',
