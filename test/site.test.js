@@ -476,7 +476,7 @@ const DETAIL_CONTENT = [
       'Marks on grid corners Click near a corner for an X or a circle.',
       'Marks in cells Click the center of a cell for a circle, a cross or a dot.',
       'Swap a line\'s type Drag a solid, dashed or arrow pen over a line of another type to replace it.',
-      'Draw in a line\'s color Tick the box in the settings, then drag from a line or mark to draw in its pen.',
+      'Draw in a line\'s color Tick the box in the settings, then drag from a line to draw in its pen.',
       'Erase a whole line Right-click a line to erase all of it, or a mark to erase that.',
       'White outlines An outline keeps lines readable over colored cells.'
     ],

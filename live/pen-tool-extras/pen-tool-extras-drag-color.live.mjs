@@ -1,5 +1,5 @@
-// #1639: with the box ticked, a drag that starts on a pen line or pen mark draws in that line's or mark's pen, and SudokuPad erases
-// and draws with it as usual. The selected pen is another one throughout.
+// #1639: with the box ticked, a drag that starts on a pen line draws in that line's pen, and SudokuPad erases and draws with it as
+// usual. The selected pen is another one throughout. A drag from a mark and no line draws in the selected pen (#1785).
 /* global Framework */
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
@@ -17,7 +17,7 @@ const LABEL = 'Drag from a line uses its color'
 
 const browser = useBrowser()
 
-describe('a drag from a line or mark takes its pen', { concurrency: false }, () => {
+describe('a drag from a line takes its pen', { concurrency: false }, () => {
   let context, p, errors, read, editor
 
   // The pen each entry was drawn with: the last character of `r,c:<value><pen>`.
@@ -114,7 +114,7 @@ describe('a drag from a line or mark takes its pen', { concurrency: false }, () 
   /** @type {[string, [number, number], number][]} */
   const marks = [['a cell circle', [2.5, 2.5], 1], ['a cell cross', [2.5, 2.5], 2], ['a cell dot', [2.5, 2.5], 3], ['an edge mark', [2.5, 3.0], 1], ['a corner mark', [3.0, 3.0], 1]]
   for (const [name, at, clicks] of marks) {
-    it(`a drag from ${name} draws in its pen`, async () => {
+    it(`a drag from ${name} and no line draws in the selected pen`, async () => {
       await setBox(true)
       await selectPenOnPage(p, 1, 3)
       for (let i = 0; i < clicks; i++) {
@@ -129,7 +129,7 @@ describe('a drag from a line or mark takes its pen', { concurrency: false }, () 
       await drag(p, [at, [at[0] + 2, at[1]]])
       const line = await added(mark)
       assert.ok(line.length > 0)
-      assert.deepEqual(pens(line), ['3'])
+      assert.deepEqual(pens(line), ['1'])
     })
   }
 

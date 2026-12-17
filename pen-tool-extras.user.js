@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.10
+// @version      1.34.13
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -3340,15 +3340,11 @@ ${editor} .${prefix}divider { margin-left: 0; }
       menuOwed = false;
     }, resetErase), true);
   }
-  function penAtPoint(tool, stockClick, point) {
+  function penAtPoint(point) {
     const line = lineAtPoint(lineSegmentsOf(Framework.app.puzzle.cells), point, cellPixels());
-    if (line !== null) return lineIdentityOf(line.color) || null;
-    const mark = heldMarksAt(tool, stockClick, point);
-    if (mark === null) return null;
-    const held = mark.cell.pen.find((valueColor) => valueColor[0] === mark.values[0]);
-    return lineIdentityOf(held.slice(1)) || null;
+    return line === null ? null : lineIdentityOf(line.color) || null;
   }
-  function installDragColor(runtime, app, tool, sudokupadClick) {
+  function installDragColor(runtime, app, tool) {
     const { steps } = runtime;
     const borrow = (stock, ...args) => lentPen === null ? stock(...args) : withOwnProperty(tool, "selectedColor", lentPen, () => stock(...args));
     steps.dragColor.wrap(tool, "drawLineHint", borrow);
@@ -3360,14 +3356,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     window.addEventListener("pointerdown", steps.dragColor.bind((event) => {
       lendPen(null);
       if (!inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return;
-      lendPen(penAtPoint(tool, sudokupadClick, pointerRc(event)));
+      lendPen(penAtPoint(pointerRc(event)));
     }, () => {
       lendPen(null);
     }), true);
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.10";
+  var VERSION = "1.34.13";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",
@@ -3437,7 +3433,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
     },
     dragColor: {
       label: "line color pickup",
-      needs: { ...APP, ...PEN_ACTIONS, "ToolPen.tool.drawLineHint": "function", "ToolPen.tool.getInputRc": "function", "Framework.app.xyToRCExact": "function", ...GRID_SIZE, ...CELLS }
+      needs: { ...APP, "ToolPen.tool.drawLineHint": "function", "ToolPen.tool.actSend": "function", "ToolPen.tool.clickCell": "function", "Framework.app.xyToRCExact": "function", ...CELLS }
     },
     lineReplace: {
       label: "line replace",
@@ -3464,7 +3460,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
       steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick));
       steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)));
       steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool));
-      steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool, sudokupadClick));
+      steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool));
       steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)));
       steps.penPanel.run(() => installPenPanel(pageRuntime, { onSave: (draft) => saveSettings(pageRuntime, draft), onOpenSettings: () => openSettings(pageRuntime) }));
       watchControls(pageRuntime);
