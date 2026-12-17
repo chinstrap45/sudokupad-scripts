@@ -19,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, inForce, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.11'
+const VERSION = '1.34.12'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -143,7 +143,7 @@ function runPage () {
     steps.marks.run(() => installMarks(pageRuntime, app, ToolPen.tool, sudokupadClick))
     steps.pages.run(() => installPenPages(pageRuntime, ToolPen.tool, () => syncPenPanel(pageRuntime)))
     steps.dragHint.run(() => installHintLayer(pageRuntime, ToolPen.tool))
-    steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool, sudokupadClick))
+    steps.dragColor.run(() => installDragColor(pageRuntime, app, ToolPen.tool))
     steps.colors.run(() => installPenPickers(pageRuntime, (pen, value) => savePenColor(pageRuntime, pen, value)))
     steps.penPanel.run(() => installPenPanel(pageRuntime, { onSave: (draft) => saveSettings(pageRuntime, draft), onOpenSettings: () => openSettings(pageRuntime) }))
     watchControls(pageRuntime)

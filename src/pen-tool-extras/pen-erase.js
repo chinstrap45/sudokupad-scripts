@@ -97,7 +97,7 @@ function penAtPoint (point) {
 // SudokuPad reads `selectedColor` when it draws a drag's preview and when it sends the drag, so the pressed line's pen is lent to
 // the tool for those two calls alone: the selected pen never changes, and a press that draws nothing clicks with it. Installed
 // after the other wraps, so the arrow lines read the lent pen too.
-export function installDragColor (runtime, app, tool, sudokupadClick) {
+export function installDragColor (runtime, app, tool) {
   const { steps } = runtime
   const borrow = (stock, ...args) => lentPen === null ? stock(...args) : withOwnProperty(tool, 'selectedColor', lentPen, () => stock(...args))
   steps.dragColor.wrap(tool, 'drawLineHint', borrow)
