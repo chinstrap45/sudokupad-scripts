@@ -42,7 +42,7 @@ export function drawnBoxes (svg) {
 }
 
 // Half the width of the puzzle's outer border, in board units: the widest stroke SudokuPad draws in its grid layer, which is the box's border, centred on the grid's
-// edge. 0 when the layer is not there or draws no stroke.
+// edge.
 export function halfOuterBorder (svg) {
   const widths = [...(svg.querySelector('#cell-grids')?.querySelectorAll('[stroke-width]') ?? [])].map((element) => Number.parseFloat(element.getAttribute('stroke-width') ?? ''))
   return Math.max(0, ...widths.filter(Number.isFinite)) / 2

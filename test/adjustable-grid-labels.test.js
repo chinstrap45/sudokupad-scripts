@@ -164,6 +164,12 @@ test('bandRects: a band starts past the outer border\'s outer half, so it never 
   assert.deepEqual(rects.right, { side: 'right', x: 129.5, y: -49.5, width: 48, height: 291 })
 })
 
+test('bandRects: a reach past the border keeps the band at the reach, and a reach inside it at the border', () => {
+  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, { top: true }, 48, { top: 10, left: 0 }, 1.5).map((rect) => [rect.side, rect]))
+  assert.equal(rects.top.y, -58)
+  assert.equal(bandRects({ rows: 3, cols: 2 }, 64, { top: true }, 48, { top: 1 }, 1.5)[0].y, -49.5)
+})
+
 test('bandRects: a side that is off leaves the two corners beside it unfilled', () => {
   const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, { top: true, bottom: false, left: true, right: true }, 48).map((rect) => [rect.side, rect]))
   assert.deepEqual(rects.top, { side: 'top', x: -48, y: -48, width: 224, height: 48 })
