@@ -131,14 +131,16 @@ export const RULES = [
   {
     name: 'undo-to-start',
     // All scripts: SudokuPad's own start is a board with nothing but its givens, which its serialized state leaves out. Pen strokes and cell colors ride the undo
-    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). One exception: Auto Color Cells' coloring of an unplayed puzzle is the board Undo
-    // rebuilds from, so in On mode a given may hold colors and nothing else.
+    // stack, so what is drawn goes too; Text Anywhere's notes are not read here (a note's undo mark is an invisible stroke that goes with the rest). Two exceptions: Auto Color Cells' coloring of an unplayed puzzle is the board Undo
+    // rebuilds from, so in On mode a given may hold colors and nothing else; and a cell's selection flag is left out, since a reload brings back the cells
+    // SudokuPad saved as selected with an empty undo stack (#1788), and a selection is no board content.
     check: ({ now }) => {
       if (now.page.undoDepth !== 0) return []
       const { mode, cells } = now.page.colorByDigit
-      const opening = (i) => colorsCells(mode) && cells[i]?.given && OPENING_CELL.test(now.page.cells[i])
+      const unselected = withoutCellSelection(now.page).cells
+      const opening = (i) => colorsCells(mode) && cells[i]?.given && OPENING_CELL.test(unselected[i])
       return [
-        ...now.page.cells.flatMap((cell, i) => (cell === '' || opening(i) ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
+        ...now.page.cells.flatMap((cell, i) => (unselected[i] === '' || opening(i) ? [] : [`the undo stack is empty but cell ${i} still holds ${JSON.stringify(cell)}`])),
         ...now.page.penDrawn.map((stroke) => `the undo stack is empty but a pen stroke is still drawn: ${stroke}`),
         ...cells.flatMap(({ colours }, i) => (colours.length === 0 || opening(i) ? [] : [`the undo stack is empty but cell ${i} is still colored ${colours.join(',')}`]))
       ]
