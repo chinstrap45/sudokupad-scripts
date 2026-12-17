@@ -66,6 +66,18 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.ok(top.every(([, , y]) => y < 0 && y > -51), JSON.stringify(top))
   })
 
+  it('no band covers the outer half of the puzzle\'s outer border (#1783)', async () => {
+    await open()
+    const { half, edges } = await p.evaluate(() => {
+      const size = Framework.app.svgRenderer.constructor.CellSize
+      const widths = [...document.querySelectorAll('#cell-grids [stroke-width]')].map((e) => Number.parseFloat(e.getAttribute('stroke-width')))
+      const [top, bottom, left, right] = [...document.querySelectorAll('#adjustable-grid-labels > rect')].map((r) => ['x', 'y', 'width', 'height'].map((name) => Number(r.getAttribute(name))))
+      return { half: Math.max(...widths) / 2, edges: { top: -(top[1] + top[3]), bottom: bottom[1] - 9 * size, left: -(left[0] + left[2]), right: right[0] - 9 * size } }
+    })
+    assert.ok(half > 0, 'the grid layer draws a border')
+    for (const side of ['top', 'bottom', 'left', 'right']) assert.ok(edges[side] >= half, `the ${side} band starts ${edges[side]} past the grid, clear of the border's ${half}`)
+  })
+
   it('a mark in the solver\'s own pen layer past the grid moves nothing', async () => {
     await open()
     const before = await placed(p)

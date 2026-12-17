@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.65
+// @version      0.8.66
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -1645,9 +1645,9 @@ ${stack}`;
       return (flat ? labels.cols : labels.rows).flatMap((text, index) => text === "" ? [] : [{ side, text, x: across(text, flat ? centre(index) : x + width / 2), y: down(text, flat ? y + height / 2 : centre(index)) }]);
     });
   }
-  function bandRects({ rows, cols }, cellSize, sides, band, reach = {}) {
+  function bandRects({ rows, cols }, cellSize, sides, band, reach = {}, border = 0) {
     const [width, height] = [cols * cellSize, rows * cellSize];
-    const from = (side) => reachOf(reach, side);
+    const from = (side) => reachOf(reach, side) + border;
     const into = (side) => sides[side] ? from(side) + band : 0;
     const [left, right, top, bottom] = [into("left"), into("right"), into("top"), into("bottom")];
     const rects = {
@@ -2005,6 +2005,10 @@ ${stack}`;
       return [{ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
     });
   }
+  function halfOuterBorder(svg) {
+    const widths = [...svg.querySelector("#cell-grids")?.querySelectorAll("[stroke-width]") ?? []].map((element) => Number.parseFloat(element.getAttribute("stroke-width") ?? ""));
+    return Math.max(0, ...widths.filter(Number.isFinite)) / 2;
+  }
   var SCREENSHOT_CSS = `svg:not(${BOARD_SELECTOR}) #${GROUP_ID}, svg:not(${BOARD_SELECTOR}) #${FRAME_ID} { display: none; }`;
   function screenshotRule() {
     const style = document.createElementNS(SVG_NS, "style");
@@ -2053,7 +2057,7 @@ ${stack}`;
       const cellSize = renderer.constructor.CellSize;
       const band = BAND_PER_FONT * Number.parseFloat(window.getComputedStyle(probe).fontSize);
       const sides = sidesOn(settings.sides);
-      labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach);
+      labelBands = bandRects({ rows, cols }, cellSize, sides, band, reach, halfOuterBorder(svg));
       const bands = labelBands.map(({ side, ...box }) => {
         const rect = document.createElementNS(SVG_NS, "rect");
         Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value));
@@ -2681,7 +2685,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.65";
+  var VERSION = "0.8.66";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

@@ -156,6 +156,14 @@ test('bandRects: a band for each side that is on, the grid\'s edge to `band` out
   assert.deepEqual(bandRects(grid, 64, { top: false, bottom: false, left: false, right: false }, 48), [])
 })
 
+test('bandRects: a band starts past the outer border\'s outer half, so it never paints over the border', () => {
+  const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, ALL_SIDES, 48, { top: 0, bottom: 0, left: 0, right: 0 }, 1.5).map((rect) => [rect.side, rect]))
+  assert.deepEqual(rects.top, { side: 'top', x: -49.5, y: -49.5, width: 227, height: 48 })
+  assert.deepEqual(rects.bottom, { side: 'bottom', x: -49.5, y: 193.5, width: 227, height: 48 })
+  assert.deepEqual(rects.left, { side: 'left', x: -49.5, y: -49.5, width: 48, height: 291 })
+  assert.deepEqual(rects.right, { side: 'right', x: 129.5, y: -49.5, width: 48, height: 291 })
+})
+
 test('bandRects: a side that is off leaves the two corners beside it unfilled', () => {
   const rects = Object.fromEntries(bandRects({ rows: 3, cols: 2 }, 64, { top: true, bottom: false, left: true, right: true }, 48).map((rect) => [rect.side, rect]))
   assert.deepEqual(rects.top, { side: 'top', x: -48, y: -48, width: 224, height: 48 })
