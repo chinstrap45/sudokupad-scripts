@@ -54,13 +54,12 @@ describe('the rules', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///5//12', '', ''], colorByDigit: colorByDigit('On', [['5', ['5'], true], [''], ['']]) }),
         ['the undo stack is empty but cell 0 still holds "///5//12"', 'the undo stack is empty but cell 0 is still colored 5'])
     })
-    // A reload brings back SudokuPad's saved selection with an empty undo stack (#1788): the selection is no board content.
     it('leaves out the selection flag of a cell, which a reload can bring back with an empty undo stack (#1788)', () => {
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '////1', ''] }), [])
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['///6/1', '', ''], colorByDigit: colorByDigit('On', [['5', ['6'], true], [''], ['']]) }), [])
     })
     it('still fails for a selected cell that holds more than the selection', () => {
-      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '5///', ''] }), ['the undo stack is empty but cell 1 still holds "5///"'])
+      assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '//12//1', ''] }), ['the undo stack is empty but cell 1 still holds "//12//1"'])
       assert.deepEqual(check('undo-to-start', { undoDepth: 0, cells: ['', '5////1', ''] }), ['the undo stack is empty but cell 1 still holds "5////1"'])
     })
     it('leaves the notes alone, which this rule does not read', () => {

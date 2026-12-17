@@ -342,7 +342,9 @@ npm run test:fuzz -- [--seed <n>] [--minutes <m>] [--runs <k>] [--path <printed 
     stack depth and the letter pad, which a reload does not promise to keep, and the rules pane. The fuzz's reload saves SudokuPad's settings first (#1557): SudokuPad saves them late, and a page
     that loads with the pen tool off replays every stroke in color 1 (`docs/research/pen-reload-color.md`).
   - `undo-to-start` also checks that no pen stroke is drawn and no cell is colored, but for a given colored in On mode, which is Auto Color Cells'
-    coloring of an unplayed puzzle (#1496). A cell's selection flag is left out: a reload brings back the cells SudokuPad saved as selected with an empty undo stack (#1788). Text Anywhere's notes are not read: a note's undo mark is an invisible stroke that goes with the rest (ADR 0010).
+    coloring of an unplayed puzzle (#1496). A cell's selection flag is left out: a reload brings back the cells SudokuPad saved
+    as selected with an empty undo stack (#1788). Text Anywhere's notes are not read: a note's undo mark is an invisible stroke
+    that goes with the rest (ADR 0010).
 - **A failure** is shrunk (for 10 minutes at most) and printed with the seed, the shortest list that still fails as numbered steps, the one command that
   replays it (`npm run test:fuzz -- --seed <n> --path <path>`, which runs that one list and does not shrink) and the newest records of the shared error log
   (kept in the page's `localStorage` by the scripts' guard), or a line saying the log could not be read. The exit is 1.
