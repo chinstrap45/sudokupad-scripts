@@ -88,14 +88,10 @@ export function installPenErase (runtime, app, tool, sudokupadClick) {
   }, resetErase), true)
 }
 
-// The pen of the line or mark at `point`, a line first as the right click erase takes it, or null.
-function penAtPoint (tool, stockClick, point) {
+// The pen of the line at `point`, or null: only a pen line lends its color, never a mark (Chris, 2026-12-17).
+function penAtPoint (point) {
   const line = lineAtPoint(lineSegmentsOf(Framework.app.puzzle.cells), point, cellPixels())
-  if (line !== null) return lineIdentityOf(line.color) || null
-  const mark = heldMarksAt(tool, stockClick, point)
-  if (mark === null) return null
-  const held = mark.cell.pen.find((valueColor) => valueColor[0] === mark.values[0])
-  return lineIdentityOf(held.slice(1)) || null
+  return line === null ? null : lineIdentityOf(line.color) || null
 }
 
 // SudokuPad reads `selectedColor` when it draws a drag's preview and when it sends the drag, so the pressed line's pen is lent to
@@ -114,6 +110,6 @@ export function installDragColor (runtime, app, tool, sudokupadClick) {
   window.addEventListener('pointerdown', steps.dragColor.bind((event) => {
     lendPen(null)
     if (!inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return
-    lendPen(penAtPoint(tool, sudokupadClick, pointerRc(event)))
+    lendPen(penAtPoint(pointerRc(event)))
   }, () => { lendPen(null) }), true)
 }

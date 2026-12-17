@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.10
+// @version      1.34.11
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -3340,13 +3340,9 @@ ${editor} .${prefix}divider { margin-left: 0; }
       menuOwed = false;
     }, resetErase), true);
   }
-  function penAtPoint(tool, stockClick, point) {
+  function penAtPoint(point) {
     const line = lineAtPoint(lineSegmentsOf(Framework.app.puzzle.cells), point, cellPixels());
-    if (line !== null) return lineIdentityOf(line.color) || null;
-    const mark = heldMarksAt(tool, stockClick, point);
-    if (mark === null) return null;
-    const held = mark.cell.pen.find((valueColor) => valueColor[0] === mark.values[0]);
-    return lineIdentityOf(held.slice(1)) || null;
+    return line === null ? null : lineIdentityOf(line.color) || null;
   }
   function installDragColor(runtime, app, tool, sudokupadClick) {
     const { steps } = runtime;
@@ -3360,14 +3356,14 @@ ${editor} .${prefix}divider { margin-left: 0; }
     window.addEventListener("pointerdown", steps.dragColor.bind((event) => {
       lendPen(null);
       if (!inForce.dragColor || event.button !== PRIMARY_BUTTON || pressIsClaimed() || !overGridInPenTool(app, event)) return;
-      lendPen(penAtPoint(tool, sudokupadClick, pointerRc(event)));
+      lendPen(penAtPoint(pointerRc(event)));
     }, () => {
       lendPen(null);
     }), true);
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.10";
+  var VERSION = "1.34.11";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

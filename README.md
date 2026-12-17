@@ -50,7 +50,7 @@ Message me on Discord, [@ChinStrap](https://discord.com/users/184770560356646923
 
 A drag over a line of another type (solid, dashed or arrow) replaces it with your pen; one that starts on a line of your pen's own type erases.
 
-With **Drag from a line uses its color** ticked in its settings (off at first), a drag that starts on a pen line or mark takes
+With **Drag from a line uses its color** ticked in its settings (off at first), a drag that starts on a pen line takes
 that pen: along the line it erases it, and off the line it draws a new one. The pen you had selected stays selected. The full
 reference is [docs/pen-tool-extras.md](docs/pen-tool-extras.md).
 
