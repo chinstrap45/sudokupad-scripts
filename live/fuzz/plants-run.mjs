@@ -2,10 +2,11 @@
 // on K seeds with a short budget each, and prints per plant the fraction of seeds that caught it and the median time to catch, with a total. Two or more configurations
 // (`configs.mjs`) run on the same seeds and print side by side. Each catch is replayed from its own path and the ones that fail to repeat are counted. The shipped
 // `*.user.js` are only read. Not in `npm test`: it runs for (plants x seeds x configurations x budget).
-//   npm run fuzz:plants -- [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--shrink-minutes <m>] [--plant <id> ...] [--config <name> ...] [--no-replay-check] [--coverage]
+//   npm run fuzz:plants -- [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--shrink-minutes <m>] [--plant <id> ...] [--config <name> ...] [--no-replay-check] [--coverage] [--shard <part>/<parts>] [--json <path>]
+// `--shard 1/4` runs every fourth plant; `--json` also writes the runs to a file, a part of the monthly score (`score.mjs`, #1749), which takes one configuration.
 // `--coverage` runs every hunt with the scripts tagged and V8 coverage on (`coverage.mjs`, #729), to compare a run with and without it on the same seeds.
 // `--config` twice or more compares them (the first is the baseline); with none the run is the default configuration. The seeds are `--seed` and the K-1 after it, the same for every plant and configuration.
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { configNames, DEFAULT_CONFIG } from './configs.mjs'
@@ -17,22 +18,25 @@ import { numberOption } from './cli-number.mjs'
 import { applyPlant, PLANTS, plantById } from './plants.mjs'
 import { compareTable } from './plants-stats.mjs'
 import { seedList, sweep } from './plants-sweep.mjs'
+import { shardPlants } from './score.mjs'
 
 const DEFAULT_SEEDS = 5
 const DEFAULT_BUDGET_SECONDS = 60
 // A catch is shrunk only for the replay check, which needs a path, not a short list.
 const DEFAULT_SHRINK_MINUTES = 0.5
 
-const { values } = parseArgs({ options: { seeds: { type: 'string' }, budget: { type: 'string' }, seed: { type: 'string' }, 'shrink-minutes': { type: 'string' }, plant: { type: 'string', multiple: true }, config: { type: 'string', multiple: true }, 'no-replay-check': { type: 'boolean' }, coverage: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { seeds: { type: 'string' }, budget: { type: 'string' }, seed: { type: 'string' }, 'shrink-minutes': { type: 'string' }, plant: { type: 'string', multiple: true }, config: { type: 'string', multiple: true }, 'no-replay-check': { type: 'boolean' }, coverage: { type: 'boolean' }, shard: { type: 'string' }, json: { type: 'string' } } })
 const number = (name, fallback, options) => numberOption(values, name, fallback, options)
 const count = number('seeds', DEFAULT_SEEDS, { positive: true, integer: true })
 const budget = number('budget', DEFAULT_BUDGET_SECONDS, { positive: true })
 const shrinkMinutes = number('shrink-minutes', DEFAULT_SHRINK_MINUTES, { positive: true })
 const base = number('seed', Math.floor(Math.random() * 2 ** 30), { integer: true })
 const seeds = seedList({ base, count })
-const plants = values.plant ? values.plant.map(plantById) : PLANTS
+const chosen = values.plant ? values.plant.map(plantById) : PLANTS
+const plants = values.shard ? shardPlants(chosen, values.shard) : chosen
 // A name that is no configuration or is named twice, and a plant whose find text no longer matches, stop the run before the browser starts.
 const configs = configNames(values.config ?? [DEFAULT_CONFIG])
+if (values.json && configs.length > 1) throw new Error('--json takes one --config')
 for (const plant of plants) applyPlant(plant, readFileSync(new URL(`../../${plant.file}`, import.meta.url), 'utf8'))
 
 console.log(`planting ${plants.length} bugs on ${seeds.length} seeds (${seeds.join(', ')}) under ${configs.join(', ')}: ${budget} s per hunt over ${FUZZ_PUZZLES.length} puzzles, at most ${plants.length * seeds.length * configs.length * budget / 60} min of hunting`)
@@ -57,3 +61,4 @@ try {
   await browser.close()
 }
 console.log(`\n${compareTable(runs, { kinds, budget })}`)
+if (values.json) writeFileSync(values.json, JSON.stringify({ kind: 'plants', budget, config: configs[0], seeds, runs: runs[configs[0]].map(({ plant, caught, seconds, other }) => ({ plant, caught, seconds, other })) }))
