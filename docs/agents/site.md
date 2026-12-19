@@ -23,6 +23,11 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   per `Changelog:` line of a commit message (the GLOSSARY's changelog line), newest first under the commit's UTC date. The prod page
   leaves out a `DEV_SCRIPTS` script's lines. the address with `#<script file stem>` opens it filtered; the homepage and each details
   page link it (changelog.html).
+- **The changelog history** (#1764): `changelog-history.json` at the root holds the changes made before the changelog line existed,
+  2026-11-02 to its `cutoff`, as `{ date, script, text }` entries (the script named as a changelog line names it), oldest first,
+  drafted from the commits and approved by Chris. The builder lists them with the git lines and reads git lines only from commits
+  not in the cutoff's history, so a change is listed once; it stops at an entry naming no published script, and at a cutoff that is
+  not a commit of the checkout. A history entry naming a `DEV_SCRIPTS` script is on `/dev/` only, as a git line is.
 - **Install help** (#1537): `site/troubleshooting.html` holds the Chrome switch, the can-break warning, the install-page fix, where
   settings are and phones. The homepage intro, every card and every details page link it and repeat none of it
   (`test/site.test.js`).
