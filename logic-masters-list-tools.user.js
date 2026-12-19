@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.3
+// @version      1.1.4
 // @description  One click opens a random unsolved puzzle from your default Logic Masters list; add and manage lists from its menu; take solved puzzles off your observation list
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -69,6 +69,11 @@ var __exports = (() => {
     });
   }
   // </lib:boot>
+
+  // lib/basics.js
+  // <lib:basics>
+  var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
+  // </lib:basics>
 
   // src/logic-masters-list-tools/site.js
   var PORTAL = "/Raetselportal/";
@@ -399,7 +404,7 @@ var __exports = (() => {
     const at = items.indexOf(event.target);
     if (!step || at < 0) return;
     event.preventDefault();
-    items[(at + step + items.length) % items.length].focus();
+    items[wrapIndex(at, step, items.length)].focus();
   }
   function openManageDialog() {
     const backdrop = element("div", { id: "lm-list-tools-dialog" });
@@ -555,7 +560,10 @@ var __exports = (() => {
     menu.addEventListener("keydown", (event) => moveFocus(event, menu));
     menu.addEventListener("lm-close", () => show(false));
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") show(false);
+      if (event.key !== "Escape") return;
+      const inMenu = menu.contains(document.activeElement);
+      show(false);
+      if (inMenu) caret.focus();
     }, true);
     document.addEventListener("click", (event) => {
       const target = (

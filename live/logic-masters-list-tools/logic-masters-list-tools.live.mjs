@@ -368,7 +368,6 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
       await page.keyboard.press(key)
       walk.push(await focused(page))
     }
-    // ArrowDown wraps past the last item and ArrowUp past the first.
     assert.deepEqual(walk, ['+ Add this search', 'Manage lists...', 'Observation list', 'Manage lists...', '+ Add this search', 'Observation list', '+ Add this search'])
     assert.deepEqual(errors, [])
   })
@@ -382,6 +381,26 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     await page.keyboard.press('ArrowDown') // over the disabled "+ Add this search"
     assert.equal(await focused(page), 'Manage lists...')
     assert.equal(await page.getAttribute('body', 'data-kept'), 'true')
+  })
+
+  it('the arrows stay the name field\'s own while a search is being added', async () => {
+    const { page } = await session(join(dir, 'keyboard-name'))
+    await visit(page, SEARCH)
+    await openMenu(page)
+    await addItem(page).locator('button', { hasText: '+ Add this search' }).click()
+    for (const key of ['ArrowUp', 'ArrowDown']) {
+      await page.keyboard.press(key)
+      assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Name for this search', key)
+    }
+  })
+
+  it('Escape on a menu holding the focus closes it and gives the focus back to the Lists button', async () => {
+    const { page } = await session(join(dir, 'keyboard-escape'))
+    await page.focus('#lm-list-tools-menu-button')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'lm-list-tools-menu-button')
   })
 
   it('a menu opened by the pointer takes no focus', async () => {

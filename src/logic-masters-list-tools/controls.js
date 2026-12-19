@@ -1,4 +1,5 @@
 /* eslint-env browser */
+import { wrapIndex } from '../../lib/basics.js'
 import { OBSERVATION_LIST, ORIGIN, PORTAL, PUZZLE_PAGE, ignoreUrl, isObservationPage } from './site.js'
 import { OPENED_KEY, goToRandom, request, unobserveSolved } from './requests.js'
 import { addList, allLists, defaultList, moveList, removeList, renameList, savedAs, setDefault } from './lists.js'
@@ -163,17 +164,16 @@ function fillMenu (menu) {
   menu.append(element('div', { className: 'lm-lt-separator' }), addSlot(menu), manage)
 }
 
-// The menu's buttons the keyboard can reach, in order.
 const menuItems = (menu) => /** @type {HTMLButtonElement[]} */ ([...menu.querySelectorAll('button:not(:disabled)')])
 
-// The arrows move between the menu's buttons, wrapping at either end; in the name field they stay the field's.
+// Up and Down only, as the menu is one column; in the name field they stay the field's.
 function moveFocus (event, menu) {
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
   const items = menuItems(menu)
   const at = items.indexOf(event.target)
   if (!step || at < 0) return
   event.preventDefault() // the page would scroll
-  items[(at + step + items.length) % items.length].focus()
+  items[wrapIndex(at, step, items.length)].focus()
 }
 
 function openManageDialog () {
@@ -324,7 +324,12 @@ export function addCornerMenu () {
   menu.addEventListener('keydown', (event) => moveFocus(event, menu))
   menu.addEventListener('lm-close', () => show(false))
   // Both on the way down, so a page handler that stops the event does not keep the menu open.
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) }, true)
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    const inMenu = menu.contains(document.activeElement)
+    show(false)
+    if (inMenu) caret.focus() // hiding the focused item drops the focus to the page
+  }, true)
   document.addEventListener('click', (event) => {
     const target = /** @type {Node} */ (event.target)
     if (target !== caret && !menu.contains(target)) show(false)
