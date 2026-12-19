@@ -270,6 +270,12 @@ describe('fuzz.yml: the nightly fuzz', () => {
   it('never cancels a run in progress, so no two runs overlap and none is dropped', () => {
     assert.equal(cancelInProgress(read('fuzz.yml')), 'false')
   })
+
+  it('may read its earlier runs and has the history, which is how it skips a night with nothing changed (#1750)', () => {
+    const yml = read('fuzz.yml')
+    assert.match(section(yml, 'permissions'), /^ {2}actions: read$/m)
+    assert.match(stepWith(yml, 'actions/checkout@'), /fetch-depth: 0$/m)
+  })
 })
 
 describe('pages.yml (#1531)', () => {

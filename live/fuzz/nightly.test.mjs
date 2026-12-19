@@ -1,8 +1,10 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileIssue, issueTrailer, run } from '../issues.mjs'
-import { FUZZ_MINUTES, FUZZ_TIMEOUT_MS, MINUTE_MS, NIGHTLY_CONFIG, NIGHTLY_HUNTS, didNotRunIssue, failureTitle, fuzzProcess, huntCount, mergeNeverRun, nightly } from './nightly.mjs'
+import { FUZZ_MINUTES, FUZZ_TIMEOUT_MS, MINUTE_MS, NIGHTLY_CONFIG, NIGHTLY_HUNTS, didNotRunIssue, exitCodeFor, failureTitle, fuzzProcess, huntCount, mergeNeverRun, nightly, stepSummary, unchangedSince } from './nightly.mjs'
 import { CONFIGS } from './configs.mjs'
 import { formatFuzzReport, parseFuzzOutput } from './fuzz-report.mjs'
 
@@ -393,4 +395,82 @@ it('the nightly runs a whole number of hunts, at least one', () => {
 
 it('the nightly hunts with a configuration the fuzz knows, so a renamed one fails here and not at 07:47', () => {
   assert.ok(Object.keys(CONFIGS).includes(NIGHTLY_CONFIG), `no configuration "${NIGHTLY_CONFIG}"`)
+})
+
+const GREEN_SHA = '3bb342579ce9fe33e920f53d961beb9e7bc3e6be'
+const SCHEDULE = { GITHUB_EVENT_NAME: 'schedule' }
+// A faked `gh` and `git`: the last green run's commit, and the paths that changed since it.
+const since = (changed, { sha = GREEN_SHA, gh = true, git = true } = {}) => {
+  const calls = []
+  const runner = async (command, args) => {
+    calls.push([command, ...args])
+    if (command === 'gh') return { ok: gh, output: sha ? `${sha}\n` : '' }
+    return { ok: git, output: changed.map((p) => `${p}\n`).join('') }
+  }
+  return { runner, calls }
+}
+const ask = (changed, options, env = SCHEDULE) => unchangedSince(env, since(changed, options).runner)
+
+describe('skipping a night with nothing changed (#1750)', () => {
+  it('skips when nothing changed, and when only what the fuzz does not test changed', async () => {
+    assert.equal(await ask([]), GREEN_SHA)
+    assert.equal(await ask(['README.md', 'site/index.html', 'test/site.test.js', 'logic-masters-list-tools.user.js', 'src/logic-masters-list-tools/header.txt', 'color-by-digit.user.js', 'live/watch.mjs']), GREEN_SHA)
+  })
+
+  it('hunts when a SudokuPad script, its source or lib/ changed', async () => {
+    for (const path of ['dark-page.user.js', 'src/dark-page/dark-page.js', 'lib/basics.js']) assert.equal(await ask(['README.md', path]), null, path)
+  })
+
+  it('hunts when a fuzz file or a module the fuzz imports changed', async () => {
+    for (const path of ['live/fuzz/rules.mjs', 'live/fuzz/gone.mjs', 'live/session.mjs', 'live/puzzle-url.txt', 'script-registry.js']) assert.equal(await ask([path]), null, path)
+  })
+
+  it('compares the newest green run of fuzz.yml on dev with the head, naming both sides of a rename', async () => {
+    const { runner, calls } = since([])
+    await unchangedSince(SCHEDULE, runner)
+    assert.deepEqual(calls, [
+      ['gh', 'run', 'list', '--repo', 'chinstrap45/sudokupad-scripts', '--workflow', 'fuzz.yml', '--branch', 'dev', '--status', 'success', '--limit', '1', '--json', 'headSha', '--jq', '.[0].headSha // empty'],
+      ['git', 'diff', '--name-only', '--no-renames', GREEN_SHA, 'HEAD']
+    ])
+  })
+
+  it('hunts when the lookup fails: gh fails or throws, no green run is found, or git cannot compare', async () => {
+    assert.equal(await ask([], { gh: false }), null)
+    assert.equal(await ask([], { sha: '' }), null)
+    assert.equal(await ask([], { git: false }), null)
+    assert.equal(await unchangedSince(SCHEDULE, async () => { throw new Error('no gh') }), null)
+  })
+
+  it('hunts on a workflow_dispatch run and on a run by hand, asking nothing', async () => {
+    for (const env of [{ GITHUB_EVENT_NAME: 'workflow_dispatch' }, {}]) {
+      const { runner, calls } = since([])
+      assert.equal(await unchangedSince(env, runner), null)
+      assert.deepEqual(calls, [])
+    }
+  })
+
+  it('on a skipped night starts no fuzz, files no issue, says so in the job summary and passes', async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'nightly-summary-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const file = join(dir, 'summary.md')
+    const gh = fakeGh()
+    let started = 0
+    const outcome = await nightly({
+      skipSince: async () => GREEN_SHA,
+      summarize: (line) => stepSummary(line, { GITHUB_STEP_SUMMARY: file }),
+      runFuzz: async () => { started++; return { ok: true, output: '' } },
+      fileIssue: gh.file,
+      newSeed: () => 1
+    })
+    assert.equal(outcome, 'skipped')
+    assert.equal(started, 0)
+    assert.deepEqual(gh.calls, [])
+    assert.equal(readFileSync(file, 'utf8'), `skipped: nothing changed since ${GREEN_SHA}\n`)
+    assert.equal(exitCodeFor(outcome), 0)
+  })
+
+  it('exits 0 for a green or skipped night only', () => {
+    assert.equal(exitCodeFor('green'), 0)
+    for (const outcome of ['red', 'did-not-run']) assert.equal(exitCodeFor(outcome), 1, outcome)
+  })
 })

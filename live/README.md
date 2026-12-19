@@ -398,6 +398,10 @@ what it finds, on GitHub Actions in its own workflow (`.github/workflows/fuzz.ym
 `workflow_dispatch` runs it by hand). It is a workflow of its own, not a job of `watch.yml`, so 30 minutes of fuzzing never holds
 up the watch and the two keep separate concurrency groups.
 
+- **A night with nothing changed is skipped** (#1750). A scheduled run first reads the commit of the last run of `fuzz.yml` that ended green on `dev` (`unchangedSince`). If no SudokuPad
+  script, its `src/` folder, `lib/`, `live/fuzz/` or a file the fuzz imports changed between that commit and the head, it writes `skipped: nothing changed since <sha>` to the job
+  summary, hunts not at all and exits green; a skipped night is a green run, so the next night compares with it. A lookup that fails (no green run found, a `gh` or `git` error) hunts, and
+  a `workflow_dispatch` run or a run by hand always hunts. A change to SudokuPad alone does not wake it: the daily watch (§ The daily watch) runs every night.
 - **One issue per distinct failure.** A failure files one `bug` and `needs-info` issue (a finding can be the fuzz's own rule bug, and is diagnosed before an agent builds it, #805) titled by what failed: `Fuzz: rule broken: <rule names>` for a broken rule, or
   `Fuzz: crash: <first signal>` (numbers folded to `N`) for a crash signal. The body has the seed, the puzzle, the shrunk steps, the replay command, the shared
   error log and the run's link, then a `## Blocked by` section reading `None`, as the watch's issues do. When an open issue already has that title, the run comments on it with the same details and files nothing. Closing the issue

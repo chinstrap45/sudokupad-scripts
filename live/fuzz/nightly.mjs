@@ -4,9 +4,13 @@
 // with the time left, so one failure cannot use the whole night; a failure's title is filed or commented on at most once a night. A run that could not start or print a verdict
 // files one "did not run" issue (one, whatever the number of hunts) and ends the night: runs already going finish, and no hunt starts another. Filing is `fileIssue` of live/issues.mjs.
 // At the end it prints one never-run list merged over the hunts.
+// A scheduled night on which nothing the fuzz tests changed since the last green run hunts not at all (`unchangedSince`, #1750).
+import { appendFileSync, readdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
-import { fileIssue, issueTrailer, run } from '../issues.mjs'
+import { SOURCE_FOLDERS, scriptFiles } from '../../script-registry.js'
+import { reachOf } from '../changed.mjs'
+import { REPO, fileIssue, issueTrailer, run } from '../issues.mjs'
 import { neverRunReport, parseNeverRun } from './coverage.mjs'
 import { parseFuzzOutput } from './fuzz-report.mjs'
 
@@ -104,11 +108,60 @@ export function huntCount (env = process.env) {
   return Number(raw)
 }
 
+// Every file the harness's own modules load, and what those load in turn.
+function fuzzImports () {
+  const roots = readdirSync(new URL('.', import.meta.url)).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => `live/fuzz/${f}`)
+  return new Set([...reachOf(roots).values()].flatMap((reached) => [...reached]))
+}
+
+// Whether a change to any of `paths` is a change to what the fuzz tests: a SudokuPad script or its source, lib/, the harness, or a file it imports.
+/** @param {string[]} paths */
+function anyFuzzed (paths) {
+  const scripts = scriptFiles()
+  const imports = fuzzImports()
+  const folders = ['lib', 'live/fuzz', ...scripts.map((file) => SOURCE_FOLDERS[file]).filter(Boolean)]
+  return paths.some((path) => scripts.includes(path) || imports.has(path) || folders.some((folder) => path.startsWith(`${folder}/`)))
+}
+
+// The commit of the last nightly fuzz that ended green on dev, when this scheduled night can skip its hunt: nothing the fuzz tests changed between that commit
+// and the head (a skipped night ends green too, so it becomes the next night's commit). Else null, and the night hunts: a `workflow_dispatch` run or a run by
+// hand, and any failed lookup (no green run, gh or git failing), which says why in the log.
+/** @param {Record<string, string | undefined>} env @param {typeof run} [runner] */
+export async function unchangedSince (env, runner = run) {
+  if (env.GITHUB_EVENT_NAME !== 'schedule') return null
+  try {
+    const last = await runner('gh', ['run', 'list', '--repo', REPO, '--workflow', 'fuzz.yml', '--branch', 'dev', '--status', 'success', '--limit', '1', '--json', 'headSha', '--jq', '.[0].headSha // empty'])
+    const sha = last.output.trim()
+    if (!last.ok || !sha) throw new Error(last.ok ? 'no green run found' : 'gh run list failed')
+    const diff = await runner('git', ['diff', '--name-only', '--no-renames', sha, 'HEAD'])
+    if (!diff.ok) throw new Error(`git diff ${sha} HEAD failed`)
+    return anyFuzzed(diff.output.split('\n').filter(Boolean)) ? null : sha
+  } catch (e) {
+    console.error(`fuzz:nightly: hunting, since the last green run could not be compared: ${e.message}`)
+    return null
+  }
+}
+
+// A line for the run's summary page on GitHub Actions, and for the log.
+/** @param {string} line @param {Record<string, string | undefined>} [env] */
+export function stepSummary (line, env = process.env) {
+  console.error(`fuzz:nightly: ${line}`)
+  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${line}\n`)
+}
+
+/** @param {string} outcome */
+export const exitCodeFor = (outcome) => outcome === 'green' || outcome === 'skipped' ? 0 : 1
+
 // `hunts` loops run at once, each with its own seeds and its own "hunt again after a failure" loop; they share the night's clock, the set of titles reported, and the did-not-run stop.
 /**
- * @param {{ runFuzz: (seed: number, limits: { minutes: number, timeoutMs: number }) => Promise<{ ok: boolean, output: string }>, fileIssue: (issue: { title: string, body: string, once?: boolean, comment?: string }) => unknown, newSeed: () => number, now?: () => number, runUrl?: string, hunts?: number, print?: (line: string) => unknown }} options
+ * @param {{ runFuzz: (seed: number, limits: { minutes: number, timeoutMs: number }) => Promise<{ ok: boolean, output: string }>, fileIssue: (issue: { title: string, body: string, once?: boolean, comment?: string }) => unknown, newSeed: () => number, now?: () => number, runUrl?: string, hunts?: number, print?: (line: string) => unknown, skipSince?: () => Promise<string | null>, summarize?: (line: string) => unknown }} options
  */
-export async function nightly ({ runFuzz, fileIssue: file, newSeed, now = Date.now, runUrl, hunts = 1, print = console.log }) {
+export async function nightly ({ runFuzz, fileIssue: file, newSeed, now = Date.now, runUrl, hunts = 1, print = console.log, skipSince = async () => null, summarize = stepSummary }) {
+  const unchanged = await skipSince()
+  if (unchanged) {
+    summarize(`skipped: nothing changed since ${unchanged}`)
+    return 'skipped'
+  }
   const start = now()
   const reported = new Set()
   const outputs = []
@@ -173,8 +226,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     runFuzz: fuzzProcess,
     fileIssue,
     newSeed: () => Math.floor(Math.random() * 2 ** 31),
+    skipSince: () => unchangedSince(process.env),
     runUrl
   })
   console.error(`fuzz:nightly: ${outcome}`)
-  process.exitCode = outcome === 'green' ? 0 : 1
+  process.exitCode = exitCodeFor(outcome)
 }

@@ -12,9 +12,11 @@ on:
       - live/auto-rules-resizer/auto-rules-resizer-fixtures.mjs
       - live/board.mjs
       - live/cache.mjs
+      - live/changed.mjs
       - live/auto-color-cells/auto-color-cells-fixtures.mjs
       - live/input.mjs
       - live/issues.mjs
+      - live/load-wait.mjs
       - live/page.mjs
       - live/pen-tool-extras/pen-tool-extras-fixtures.mjs
       - live/pen.mjs
@@ -25,6 +27,7 @@ on:
       - live/settings.mjs
       - live/settle.mjs
       - live/text-anywhere/text-anywhere-fixtures.mjs
+      - landing-ref.js
       - script-registry.js
       - userscript-header.js
       - package-lock.json
