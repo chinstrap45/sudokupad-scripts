@@ -4011,6 +4011,9 @@ ${stack}`;
     return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks };
   }
 
+  // lib/browser.js
+  var isFirefox = () => globalThis.CSS?.supports("-moz-appearance", "none") === true;
+
   // src/text-anywhere/text-box.js
   function createTextBox({ textTool, state, parts }) {
     let endedByEnter = false;
@@ -4097,7 +4100,6 @@ ${stack}`;
       state.textBox.swapCaret = replaceTypedSymbol();
       splitTypingUndo();
     }
-    const isFirefox = () => window.CSS.supports("-moz-appearance", "none");
     function replaceTypedSymbol() {
       const selection = window.getSelection();
       const { anchorNode, anchorOffset } = selection;
