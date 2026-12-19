@@ -289,38 +289,50 @@ const extensionPage = (id, page) => `moz-extension://${id}/${page}`
 /** @param {Rdp} rdp @param {string} tab @param {string} expression */
 const inTab = async (rdp, tab, expression) => rdp.evaluate(await rdp.consoleActor(tab), expression)
 
-// `installScript` in Firefox. Tampermonkey's install page is a tab only the debugging protocol lists.
+// Tampermonkey's install pages in Firefox, which are tabs only the debugging protocol lists.
+const askTabs = async (rdp, id) => (await rdp.listTabs()).filter((tab) => tab.url?.startsWith(extensionPage(id, 'ask.html')))
+
+// Waits up to `ms` for an install page that is not among `before`; resolves to its tab's actor, or null.
+/** @param {Rdp} rdp @param {string} id @param {Set<string>} before @param {number} ms */
+const newAsk = (rdp, id, before, ms) => look(ms, async () => (await askTabs(rdp, id)).find((tab) => !before.has(tab.actor))?.actor)
+
+// `clickAction` in Firefox, on the install page in the tab `ask`.
+/** @param {Rdp} rdp @param {string} id @param {string} ask */
+async function clickActionInFirefox (rdp, id, ask) {
+  const button = "document.querySelector('input[type=button].install')"
+  const label = await look(PAGE_MS, () => inTab(rdp, ask, `(${button}?.checkVisibility() && !${button}.disabled) ? ${button}.value : null`))
+  if (!label) throw new Error('Tampermonkey\'s install page showed no button')
+  // The page closes as the click lands, so the click waits for the evaluation to have answered, and the tab going
+  // is the success signal.
+  await inTab(rdp, ask, `(setTimeout(() => ${button}.click(), 100), true)`)
+  if (!await look(PAGE_MS, async () => !(await askTabs(rdp, id)).some((tab) => tab.actor === ask))) {
+    throw new Error(`Tampermonkey's install page did not close after ${label}`)
+  }
+  return label
+}
+
+// `installScript` in Firefox.
 /** @param {{ context: Opener, id: string, rdp: Rdp }} tampermonkey @param {string} url */
 async function installInFirefox ({ context, id, rdp }, url) {
-  const asks = async () => (await rdp.listTabs()).filter((tab) => tab.url?.startsWith(extensionPage(id, 'ask.html')))
-  const before = new Set((await asks()).map((tab) => tab.actor))
+  const before = new Set((await askTabs(rdp, id)).map((tab) => tab.actor))
   let ask = null
   for (let i = 0; i < ASK_TRIES && !ask; i++) {
     const opener = await context.newPage()
     // As in Chromium: the goto fails when Tampermonkey takes the URL.
     await opener.goto(url).catch(() => {})
-    ask = await look(ASK_MS, async () => (await asks()).find((tab) => !before.has(tab.actor))?.actor)
+    ask = await newAsk(rdp, id, before, ASK_MS)
     if (!opener.isClosed()) await opener.close()
   }
   if (!ask) throw new Error(`Tampermonkey showed no install page for ${url} in ${ASK_TRIES} tries`)
-  const button = "document.querySelector('input[type=button].install')"
-  const label = await look(PAGE_MS, () => inTab(rdp, ask, `(${button}?.checkVisibility() && !${button}.disabled) ? ${button}.value : null`))
-  if (!label) throw new Error(`Tampermonkey's install page for ${url} showed no button`)
-  // The page closes as the click lands, so the click waits for the evaluation to have answered, and the tab going
-  // is the success signal.
-  await inTab(rdp, ask, `(setTimeout(() => ${button}.click(), 100), true)`)
-  if (!await look(PAGE_MS, async () => !(await asks()).some((tab) => tab.actor === ask))) {
-    throw new Error(`Tampermonkey's install page for ${url} did not close after ${label}`)
-  }
-  return label
+  return clickActionInFirefox(rdp, id, ask)
 }
 
 let dashboards = 0
 
-// The dashboard's installed scripts in Firefox: an ordinary tab, found in the protocol's list by a URL of its own, is
-// moved to the dashboard over the protocol.
-/** @param {{ context: import('playwright').BrowserContext, id: string, rdp: Rdp }} tampermonkey */
-async function installedInFirefox ({ context, id, rdp }) {
+// Runs `use` on the dashboard in Firefox: an ordinary tab, found in the protocol's list by a URL of its own, is moved to
+// the dashboard over the protocol.
+/** @template T @param {{ context: Opener, id: string, rdp: Rdp }} tampermonkey @param {(tab: string) => Promise<T>} use @returns {Promise<T>} */
+async function withDashboard ({ context, id, rdp }, use) {
   const page = await context.newPage()
   try {
     const blank = `about:blank#dashboard-${++dashboards}`
@@ -328,16 +340,34 @@ async function installedInFirefox ({ context, id, rdp }) {
     const tab = await look(PAGE_MS, async () => (await rdp.listTabs()).find((t) => t.url === blank)?.actor)
     if (!tab) throw new Error(`Firefox debugging listed no tab at ${blank}`)
     await rdp.navigate(tab, extensionPage(id, 'options.html#nav=dashboard'))
-    const rows = await look(PAGE_MS, async () => {
-      const found = await inTab(rdp, tab, `[...document.querySelectorAll('${INSTALLED_VERSION}')].filter((td) => td.textContent.trim()).map((td) => ({ name: td.parentElement.querySelector('td.script_name').textContent.trim(), version: td.textContent.trim() }))`)
-      return found?.length && found
-    })
-    if (!rows) throw new Error('Tampermonkey\'s dashboard listed no installed script')
-    return /** @type {{ name: string, version: string }[]} */ (rows)
+    return await use(tab)
   } finally {
     await page.close()
   }
 }
+
+// The dashboard's installed scripts in Firefox.
+/** @param {{ context: Opener, id: string, rdp: Rdp }} tampermonkey */
+const installedInFirefox = (tampermonkey) => withDashboard(tampermonkey, async (tab) => {
+  const rows = await look(PAGE_MS, async () => {
+    const found = await inTab(tampermonkey.rdp, tab, `[...document.querySelectorAll('${INSTALLED_VERSION}')].filter((td) => td.textContent.trim()).map((td) => ({ name: td.parentElement.querySelector('td.script_name').textContent.trim(), version: td.textContent.trim() }))`)
+    return found?.length && found
+  })
+  if (!rows) throw new Error('Tampermonkey\'s dashboard listed no installed script')
+  return /** @type {{ name: string, version: string }[]} */ (rows)
+})
+
+// `checkForUpdate` in Firefox.
+/** @param {{ context: Opener, id: string, rdp: Rdp }} tampermonkey */
+const updateInFirefox = (tampermonkey) => withDashboard(tampermonkey, async (tab) => {
+  const { rdp, id } = tampermonkey
+  const before = new Set((await askTabs(rdp, id)).map((ask) => ask.actor))
+  const check = `document.querySelector('${CHECK_FOR_UPDATE}')`
+  const clicked = await look(PAGE_MS, () => inTab(rdp, tab, `${check}?.checkVisibility() ? (${check}.click(), true) : null`))
+  if (!clicked) throw new Error('Tampermonkey\'s dashboard showed no "Check for updates"')
+  const ask = await newAsk(rdp, id, before, ASK_MS)
+  if (ask) await clickActionInFirefox(rdp, id, ask)
+})
 
 // The dashboard's row for an installed script. Its table also holds a header row and a "<New userscript>" row,
 // which have no version.
@@ -349,8 +379,9 @@ const CHECK_FOR_UPDATE = 'tr.scripttr span.script_update .clickable[title="Check
 // Clicks "Check for updates" on the dashboard's one installed script, as a user does, and clicks the action of the
 // install page Tampermonkey opens for an update whose @updateURL changed. An update that keeps its address installs
 // with no page, and so does none at all, so the caller reads the dashboard for the version it expects.
-/** @param {Pick<Tampermonkey, 'context' | 'id'>} tampermonkey */
-export async function checkForUpdate ({ context, id }) {
+/** @param {Pick<Tampermonkey, 'context' | 'id' | 'rdp'>} tampermonkey */
+export async function checkForUpdate ({ context, id, rdp }) {
+  if (rdp) return updateInFirefox({ context, id, rdp })
   const page = await context.newPage()
   try {
     await page.goto(DASHBOARD(id))

@@ -9,7 +9,7 @@ import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
 import { SCRIPTS } from '../scripts.mjs'
 import { PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { BROWSER, checkForUpdate, installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
+import { checkForUpdate, installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
 const readFile = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
 // Auto Color Cells' old address, kept as a frozen handover (script-registry.js's HANDOVERS), and its new one.
@@ -41,8 +41,6 @@ const onMain = (file) => {
 const updated = []
 // The labels of the install pages the checkout's copies got over main's.
 const offers = new Map()
-// Why the update offer and the handover case do not run in Firefox yet.
-const NEXT_SLICE = BROWSER === 'firefox' && 'Firefox: the update offer and the handover case are #1794'
 
 it('every SudokuPad script has a check that it ran', () => {
   assert.deepEqual(SCRIPTS.map((s) => s.file).sort(), SCRIPT_FILES)
@@ -76,7 +74,7 @@ describe('Tampermonkey', { concurrency: false }, () => {
     })
   }
 
-  it('the checkout\'s copy was offered as an update of main\'s, not as a new script', { skip: NEXT_SLICE }, () => {
+  it('the checkout\'s copy was offered as an update of main\'s, not as a new script', () => {
     assert.deepEqual([...offers].filter(([, label]) => label === 'Install').map(([file]) => file), [])
   })
 
@@ -113,7 +111,7 @@ describe('Tampermonkey', { concurrency: false }, () => {
 // frozen handover there, whose header names auto-color-cells.user.js, and then to the checkout's auto-color-cells.user.js, in the same
 // dashboard row, which takes the new @name. Every copy is served from 127.0.0.1 with its header's raw GitHub addresses pointed there,
 // so each update fetches the checkout's file of that name; test/auto-color-cells-handover.test.js holds the handover's own addresses.
-describe(`${OLD_FILE} hands over to ${NEW_FILE}`, { concurrency: false, skip: NEXT_SLICE }, () => {
+describe(`${OLD_FILE} hands over to ${NEW_FILE}`, { concurrency: false }, () => {
   let tm, served
 
   after(async () => {
