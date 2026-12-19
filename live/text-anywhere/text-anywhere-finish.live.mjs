@@ -32,7 +32,8 @@ describe('Text Anywhere\'s endings, clicks and cancelled drags', { concurrency: 
   const near = (a, b) => Math.abs(a - b) <= NEAR_CELLS
   const handleMiddle = async () => {
     const { x, y, width, height } = await p.locator(HANDLES).nth(BOTTOM_RIGHT).boundingBox()
-    return [x + width / 2, y + height / 2]
+    // Rounded outward: the middle is the open box's corner, and Firefox hit-tests a whole pixel, which rounded down is in the box.
+    return [Math.ceil(x + width / 2), Math.ceil(y + height / 2)]
   }
 
   const resizeUndoneBy = async (key) => {
