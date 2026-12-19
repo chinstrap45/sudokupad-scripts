@@ -703,8 +703,10 @@ test(`${HOME}'s footer never names Claude: the header holds the AI credit (#1746
 })
 
 const DISCORD = 'https://discord.com/users/184770560356646923'
-test('the footer of the homepage, every details page and the troubleshooting page links Discord, and the README says how to reach Chris', () => {
-  for (const name of [HOME, ...DETAIL_CONTENT, TROUBLE]) {
+test('the homepage, every details page\'s footer and the troubleshooting page\'s footer link Discord, and the README says how to reach Chris', () => {
+  // The homepage's contact line is a sticker above its footer.
+  assert.ok(targets(read(HOME)).includes(DISCORD), `site/${HOME} does not link Discord`)
+  for (const name of [...DETAIL_CONTENT, TROUBLE]) {
     const footer = read(name).match(/<footer>([\s\S]*?)<\/footer>/)[1]
     assert.ok(footer.includes(`href="${DISCORD}"`), `site/${name}'s footer does not link Discord`)
   }
