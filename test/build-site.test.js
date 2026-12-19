@@ -74,7 +74,7 @@ module.exports = {
 }
 `
 
-const DEV_WARNING = '<p class="warning">These scripts are in development: they can break at any time, change without notice, and are made for testing, so install one only to try it. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
+const DEV_WARNING = '<p class="warning">⚠️ These scripts are in development: they can break at any time and change without notice. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
 const BANNER = '  <header class="banner">\n    <h1>Scripts</h1>\n  </header>\n'
 
 // The pictures a checkout's pages name, each holding its own bytes, so a built name says which checkout it came from.
