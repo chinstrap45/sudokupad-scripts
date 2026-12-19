@@ -81,6 +81,16 @@ const topOffset = (p, { middle = false } = {}) => p.evaluate((middle) => {
   return { offset: at.offset, onPane: at.offsetNode === rules, inPane: rules.contains(at.offsetNode) }
 }, middle)
 
+// A computed font size as this suite expects it: Firefox holds one in steps of 1/64 px, so 17.6 reads 17.59375 there. A size within
+// that step of a whole number of px from one of SudokuPad's three is that size.
+const asExpected = (/** @type {number} */ px) => {
+  for (const base of [SUDOKUPAD_FONT_PX, MIN_FONT_PX, MAX_FONT_PX]) {
+    const steps = Math.round(px - base)
+    if (Math.abs(px - base - steps) < 1 / 64) return Math.round((base + steps) * 100) / 100
+  }
+  return px
+}
+
 const pane = (p) => p.evaluate(() => {
   const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
   const r = rules.getBoundingClientRect()
@@ -97,7 +107,7 @@ const pane = (p) => p.evaluate(() => {
     cssHeight: rules.offsetHeight,
     scrolls: rules.scrollHeight > rules.clientHeight
   }
-})
+}).then((at) => ({ ...at, font: asExpected(at.font) }))
 const fontPx = async (p) => (await pane(p)).font
 const controlsMoved = (p) => p.evaluate(() => document.getElementById('controls').style.translate)
 const column = (p) => p.evaluate(() => {

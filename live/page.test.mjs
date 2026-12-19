@@ -36,6 +36,19 @@ describe('collectPageErrors', () => {
     page.raise(e)
     assert.deepEqual(errors, ['Error: plain string'])
   })
+
+  it('leaves out what Firefox reports of SudokuPad\'s own loading cut off by a navigation, and nothing of a script\'s', () => {
+    const page = fakePage()
+    const errors = []
+    collectPageErrors(page, errors)
+    const raise = (stack) => page.raise(Object.assign(new Error(), { stack }))
+    raise('TypeError: NetworkError when attempting to fetch resource.\n    at F.getSudokuPadConfig (https://sudokupad.app/framework.js?v=1:643:54)')
+    raise('AbortError: The operation was aborted. \n    at F.getSudokuPadConfig (https://sudokupad.app/framework.js?v=1:643:94)')
+    raise('uncaught exception: Event { isTrusted }\n    at P.attachElem (https://sudokupad.app/feature-emoji.js?v=1:203:10)')
+    const kept = ['TypeError: NetworkError when attempting to fetch resource.\n    at save (https://sudokupad.app/sclN4:1:1)', 'TypeError: x is null\n    at F.getSudokuPadConfig (https://sudokupad.app/framework.js?v=1:643:54)']
+    kept.forEach(raise)
+    assert.deepEqual(errors, kept)
+  })
 })
 
 describe('captureConsoleErrors', () => {

@@ -54,8 +54,18 @@ export const collectWarnings = (page, warned, pattern = /(?:)/) => {
 // asserts `errors` is empty prints where the error came from when it fails.
 /** @type {(page: Page, errors: string[]) => void} */
 export const collectPageErrors = (page, errors) => {
-  page.on('pageerror', (e) => errors.push(e?.stack || String(e)))
+  page.on('pageerror', (e) => {
+    const text = e?.stack || String(e)
+    if (!CUT_BY_NAVIGATION.some((pattern) => pattern.test(text))) errors.push(text)
+  })
 }
+
+// Firefox alone reports what SudokuPad's own code is still loading when its page goes away (a reload, another puzzle) as uncaught
+// errors, with no script installed; Chromium drops them. The message and SudokuPad's own frame both have to match.
+const CUT_BY_NAVIGATION = [
+  /^(TypeError: NetworkError when attempting to fetch resource\.|AbortError: The operation was aborted\.)\s+at F\.getSudokuPadConfig \(https:\/\/sudokupad\.app\/framework\.js/,
+  /^uncaught exception: Event \{ isTrusted \}\s+at P\.attachElem \(https:\/\/sudokupad\.app\/feature-emoji\.js/
+]
 
 // Plants PICTURE_SETTINGS (peeking Sven off) on every later page of `target` (a page or a context): it merges them into the settings blob
 // SudokuPad itself saves (`Framework.setData('settings')`, the `svencodes_settings` key), before the page's scripts run, so they are
