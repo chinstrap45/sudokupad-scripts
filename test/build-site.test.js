@@ -273,9 +273,9 @@ test('a history with no changelog line still builds a page that says so', (t) =>
 
 // A checkout with HISTORY and changelog-history.json beside it, its cutoff the commit `cutoffBack` commits before HEAD (#1764).
 const sha = (dir, rev) => spawnSync('git', ['-C', dir, 'rev-parse', rev], { encoding: 'utf8' }).stdout.trim()
-const withHistoryFile = (t, label, entries, { cutoffBack = 2, cutoff } = {}) => {
+const withHistoryFile = (t, label, entries, { cutoffBack = 2, cutoff = '' } = {}) => {
   const dir = checkout(t, label, {}, HISTORY)
-  write(dir, { 'changelog-history.json': JSON.stringify({ cutoff: cutoff ?? sha(dir, `HEAD~${cutoffBack}`), entries }, null, 2) })
+  write(dir, { 'changelog-history.json': JSON.stringify({ cutoff: cutoff || sha(dir, `HEAD~${cutoffBack}`), entries }, null, 2) })
   return dir
 }
 const FILED = [
