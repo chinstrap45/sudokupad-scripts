@@ -18,7 +18,9 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   it is Auto Color Cells' handover, frozen at 0.28.1 (`GLOSSARY.md`), and a change to Auto Color Cells never touches it; `test/auto-color-cells-handover.test.js` fails when its bytes change (#1620).
 - **Module formats**: CommonJS at the root and in `test/` (`require`, `.js`); ES modules in `src/` (`import` and `export`, `.js`, with `src/package.json` saying `"type": "module"`) and in `lib/` (`import` and `export`, `.js`, with `lib/package.json` saying `"type": "module"`; its `*.test.js` are ES modules too) and in `live/` (`.mjs`), and a `test/` file that reads `live/` as one (`.mjs`). A `test/` file reads a `lib/` module with `require('../lib/<name>.js')`, setting the page globals it reads (`Framework`, `document`) on `globalThis` first (#1700, ADR 0013).
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
-- **The PR fuzz** (`.github/workflows/fuzz-pr.yml`) is advisory, not a required check (the `Advisory checks` line of § End-to-end seam): read a red one, do not wait on it to merge; it comments the seed on the PR (`live/README.md` § The pull-request fuzz).
+- **The PR fuzz smoke** (`.github/workflows/fuzz-pr.yml`) runs `npm run test:fuzz:smoke` on a pull request that changes the fuzz harness or
+  what it runs on; it hunts for no bug (the nightly does). It is advisory, not a required check (the `Advisory checks` line of
+  § End-to-end seam): read a red one, do not wait on it to merge (`live/README.md` § The pull-request fuzz smoke, which lists the paths).
 - **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push to `dev` runs `npm test` and `npm run lint` first and is refused on a red one; `sh hooks/install.sh` installs it, and the script's header has the rest.
 - **The daily watch**: `.github/workflows/watch.yml` runs `npm run watch:live`, the full live suite, on `dev` every night at 06:17
   UTC on GitHub Actions (and by hand through `workflow_dispatch`); `live/README.md` § The daily watch has the rule.
@@ -107,8 +109,8 @@ Before you write or review code: read `CODING_STANDARDS.md`.
   The controller names each run it skipped in a PR comment. GitHub's `test` check (`npm test` and lint) is the second witness on every PR.
 - Extra run: a change to a `// ==UserScript==` header line other than `@version`, or a new script, also runs `npm run test:tampermonkey`. A raised
   `@version` alone does not: every script change raises it, and the nightly watch covers a new Tampermonkey.
-- **The fuzz smoke is no gate**: GitHub's pull-request fuzz has `npm run test:fuzz:smoke` for a change under `live/fuzz/`, advisory like the rest of that workflow.
-  Read its result on the PR when it is there; nobody waits on it or starts it on the shared box for a merge.
+- **The fuzz smoke is no gate**: GitHub's run of it (the **The PR fuzz smoke** bullet) is advisory. Read its result on the PR when it is
+  there; nobody waits on it or starts it on the shared box for a merge.
 - **A slice of a spec** (a PR into `spec-<n>`, which nobody installs from) runs the `Slice` line, with `--changed` at its spec branch, and no extra run: every
   live file of each script it changes (`live/README.md` § The live gate). The spec's integration PR into `dev` is an ordinary change: the lines above apply to it
   once, against `origin/dev`.

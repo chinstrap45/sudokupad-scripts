@@ -67,7 +67,8 @@ After 15 minutes it runs anyway and prints `load wait: ran anyway after 15.0 min
 The wait is `test:live:changed`'s alone, the worker's run before "PR up" included: `test:live:files` and `test:live` do not wait, so the nightly watch never does. `--list` waits for nothing.
 A tool call that kills a foreground command at 10 minutes (the Bash tool's ceiling) ends the wait with no test run: start `test:live:changed` as a background job (`job-run`).
 `--test-concurrency` stays at #1090's cap: the load is waited out, not scaled around.
-None of the files above loads the fuzz. The pull-request fuzz has `npm run test:fuzz:smoke` (§ The fuzz run) on GitHub for a change under `live/fuzz/`; it is no merge gate (`AGENTS.md` § End-to-end seam).
+None of the files above loads the fuzz. GitHub runs `npm run test:fuzz:smoke` (§ The fuzz run) on a pull request that changes the
+harness or what it runs on (§ The pull-request fuzz smoke); it is no merge gate (`AGENTS.md` § End-to-end seam).
 
 ## Opening SudokuPad
 
@@ -398,6 +399,12 @@ what it finds, on GitHub Actions in its own workflow (`.github/workflows/fuzz.ym
 `workflow_dispatch` runs it by hand). It is a workflow of its own, not a job of `watch.yml`, so 30 minutes of fuzzing never holds
 up the watch and the two keep separate concurrency groups.
 
+- **A night with nothing changed is skipped** (#1750). A scheduled run first reads the commit of the last run of `fuzz.yml` that ended
+  green on `dev` (`unchangedSince`). If no SudokuPad script, its `src/` folder, `lib/`, `live/fuzz/` or a file the fuzz imports changed
+  between that commit and the head, it writes `skipped: nothing changed since <sha>` to the job summary, hunts not at all and exits
+  green; a skipped night is a green run, so the next night compares with it. A lookup that fails (no green run found, a `gh` or `git`
+  error) hunts, and a `workflow_dispatch` run or a run by hand always hunts. A change to SudokuPad alone does not wake it: the daily
+  watch (§ The daily watch) runs every night.
 - **One issue per distinct failure.** A failure files one `bug` and `needs-info` issue (a finding can be the fuzz's own rule bug, and is diagnosed before an agent builds it, #805) titled by what failed: `Fuzz: rule broken: <rule names>` for a broken rule, or
   `Fuzz: crash: <first signal>` (numbers folded to `N`) for a crash signal. The body has the seed, the puzzle, the shrunk steps, the replay command, the shared
   error log and the run's link, then a `## Blocked by` section reading `None`, as the watch's issues do. When an open issue already has that title, the run comments on it with the same details and files nothing. Closing the issue
@@ -442,20 +449,26 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
 or plants it newly catches, each replayed with `--plant <id>` missed before the change and caught after it. A change that catches none is a fix to the
 harness or to a wrong rule, and says so. The measure behind the ruling is `docs/research/tooling/test-cost-1740.md`.
 
-## The pull-request fuzz
+## The pull-request fuzz smoke
 
-`.github/workflows/fuzz-pr.yml` (#724) fuzzes a pull request for 5 minutes (`npm run test:fuzz -- --minutes 5 --shrink-minutes 3`), so a bug a change adds shows on the pull request and not in the nightly the morning after.
-It runs on a `pull_request` whose paths are a SudokuPad script's `*.user.js`, `lib/`, `live/fuzz/`, a shared live module the fuzz imports (`live/session.mjs`, `live/page.mjs` and the rest; `test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `script-registry.js`, `userscript-header.js` or `package-lock.json` (a new Playwright is a new Chromium).
-A change under `live/fuzz/` also runs `npm run test:fuzz:smoke` after the fuzz (the `harness` step reads the diff against the base), since the harness's own unit tests run on a fake page and the smoke is its test on the real one. A change under `live/fuzz/` alone fuzzes with no `--focus`, as a change to `lib/` does.
+`.github/workflows/fuzz-pr.yml` (#724, #1747) runs `npm run test:fuzz:smoke` on a `pull_request` whose paths are `live/fuzz/`, a live
+module or `script-registry.js` that the fuzz imports from outside it (`live/session.mjs`, `live/page.mjs` and the rest;
+`test/workflows.test.js` follows the fuzz's imports and fails on one the paths miss), `userscript-header.js`, `package-lock.json` (a new
+Playwright is a new Chromium), the setup action or the workflow itself. The harness's own unit tests run on a fake page, and the smoke
+is its test on the real one.
+No pull request runs the fuzz hunt: in 200 runs it caught no bug a pull request brought, and its real failures were bugs already on
+`dev` that the nightly also found (`docs/research/tooling/test-cost-1740.md`). A change to a script or `lib/` alone starts nothing
+here: they are the code under test, not the harness.
 
-- **It is advisory** (#1030). `dev` has no branch protection, so it is no required check: a red run is read, not waited on, and a merge does not wait for the 5 minutes. Three of the pull requests merged before this ruling were merged red.
-- **`--focus` is set from the diff**: each script the pull request changes against its base is a `--focus`, read from the diff, so a new script needs no edit there beyond `paths:`. A change to `lib/` alone has none, so the actions are as
-  they are in the nightly.
-- **A red run leaves one comment on the pull request** with the seed, the failure, the shrunk steps and the replay command (`pr-verdict.mjs`, tested in `npm test`). A later push edits that comment, found by its first line, `<!-- fuzz-pr -->`, so there is never a second, and a later green run edits a red one to say it passed. A pull request from a fork gets no comment (its token cannot). The job summary has the full output too. It files no issue.
-- **A run with no verdict is red** (#1030): a fuzz that crashed before fuzzing, or ran zero action lists (which exits 0 on its own), fails the `verdict` step and leaves the same comment, saying it reached no verdict, with the end of its output.
-- **It runs neither the Tampermonkey test nor the live suite.** A push to the pull request cancels the run on the old head.
-- **SudokuPad is recorded fresh on every run, here and in the nightly fuzz** (#1114). A runner starts with no recording (`live/cache.mjs` records one when none exists, § The recording), and neither fuzz workflow keeps it between runs (no Actions cache, no artifact). The watch sets `LIVE_REFRESH=1` and so records fresh too, so all three read whatever sudokupad.app serves that minute. Restoring one recording across runs would mean a cache keyed on SudokuPad's version, which the watch deliberately avoids (`?v=` may not move when its assets do). So **a SudokuPad change can fail a pull request's fuzz** with no change of the pull request's own; a run that fails on an untouched script, or fails the same way on another pull request in the same hours, points at SudokuPad.
-- **A failure may not be the pull request's.** The fuzz is random, and a bug already on `dev` can fail the check; check whether the nightly has filed the same failure, or replay it on `dev` (the replay command with `git checkout dev` first).
+- **It is advisory** (#1030). `dev` has no branch protection, so it is no required check: a red run is read, not waited on. It comments
+  nothing and files no issue.
+- **A push to the pull request cancels the run on the old head.**
+- **SudokuPad is recorded fresh on every run, here and in the nightly fuzz** (#1114). A runner starts with no recording
+  (`live/cache.mjs` records one when none exists, § The recording), and neither fuzz workflow keeps it between runs (no Actions
+  cache, no artifact). The watch sets `LIVE_REFRESH=1` and so records fresh too, so all three read whatever sudokupad.app serves
+  that minute. Restoring one recording across runs would mean a cache keyed on SudokuPad's version, which the watch deliberately
+  avoids (`?v=` may not move when its assets do). So **a SudokuPad change can fail a pull request's smoke** with no change of the
+  pull request's own.
 
 ## The daily watch
 
