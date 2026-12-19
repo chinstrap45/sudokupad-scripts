@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { errors } from 'playwright'
 import { MAX_AGE_MS } from '../cache.mjs'
-import { crxZip, ensureXpi, extensionUuid, installScript } from './tampermonkey.mjs'
+import { checkForUpdate, crxZip, ensureXpi, extensionUuid, installScript } from './tampermonkey.mjs'
 
 const crx = ({ magic = 'Cr24', version = 3, header = Buffer.from('signed-header'), zip = Buffer.from('PK\x03\x04zip-bytes') } = {}) => {
   const fixed = Buffer.alloc(12)
@@ -114,4 +114,41 @@ test('ensureXpi uses a copy under a day old with no request', async (t) => {
 
 test('ensureXpi fetches again once the copy is a day old', async (t) => {
   await assert.rejects(ensureXpi(cacheWithXpi(t, MAX_AGE_MS + 60000)), /fetched/)
+})
+
+// A fake Firefox Tampermonkey: the dashboard is the tab opened at about:blank and moved, and clicking its "Check for updates"
+// opens an install page when `offers`, which closes on its button. `clicked` is what was clicked.
+const fakeFirefox = (/** @type {{ offers: boolean }} */ { offers }) => {
+  const clicked = []
+  let tabs = []
+  const page = { goto: async (url) => { tabs.push({ actor: 'dash', url }) }, close: async () => {}, isClosed: () => false }
+  const rdp = {
+    listTabs: async () => tabs,
+    navigate: async (actor, url) => { tabs = tabs.map((t) => t.actor === actor ? { actor, url } : t) },
+    consoleActor: async (actor) => actor,
+    evaluate: async (actor, expression) => {
+      if (actor === 'dash') {
+        clicked.push('check')
+        if (offers) tabs.push({ actor: 'ask', url: 'moz-extension://x/ask.html?aid=1' })
+        return true
+      }
+      if (!expression.includes('.click()')) return 'Update'
+      clicked.push('button')
+      tabs = tabs.filter((t) => t.actor !== 'ask')
+      return true
+    }
+  }
+  return { tampermonkey: /** @type {any} */ ({ context: { newPage: async () => page }, id: 'x', rdp }), clicked }
+}
+
+test('checkForUpdate in Firefox checks over the debugging protocol and accepts the install page an update opens', async () => {
+  const { tampermonkey, clicked } = fakeFirefox({ offers: true })
+  await checkForUpdate(tampermonkey)
+  assert.deepEqual(clicked, ['check', 'button'])
+})
+
+test('checkForUpdate in Firefox returns when the update opens no install page', async () => {
+  const { tampermonkey, clicked } = fakeFirefox({ offers: false })
+  await checkForUpdate(tampermonkey)
+  assert.deepEqual(clicked, ['check'])
 })
