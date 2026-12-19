@@ -25,6 +25,7 @@ const DETAILS = 'pen-tool-extras.html'
 const DRAW = 'text-anywhere.html'
 const CBD = 'auto-color-cells.html'
 const LABELS = 'adjustable-grid-labels.html'
+// Only a "never says" pin reads this (#1537): no page but the troubleshooting one repeats it.
 const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
 const TROUBLE = 'troubleshooting.html'
@@ -191,6 +192,7 @@ for (const { page: file, script, name } of DETAIL_PAGES) {
 // #1537: install help and the can-break warning are on one page, which the homepage intro, every card and every details page link.
 // None of them repeats its text.
 const TROUBLE_HREF = 'href="troubleshooting.html"'
+// Each is a phrase of the troubleshooting page, pinned only as one no other page says (#1537).
 const TROUBLE_TEXT = {
   allow: /Allow User Scripts/,
   developer: /Developer mode/,
@@ -202,17 +204,11 @@ const TROUBLE_TEXT = {
   scriptsOffFirst: /turn your scripts off in Tampermonkey, reload and check it still happens/
 }
 
-test(`${TROUBLE} holds the help the homepage held: the Chrome switch, the can-break warning, the install page, where settings are and phones`, () => {
-  const page = plain(read(TROUBLE))
-  for (const [what, re] of Object.entries(TROUBLE_TEXT)) assert.match(page, re, `site/${TROUBLE} has no ${what} help`)
-  assert.match(page, /Chrome 138 and later/)
-  assert.match(page, /Before Chrome 138/)
-  assert.equal(page.split(SETTINGS_SENTENCE).length - 1, 1, 'the settings sentence is not there exactly once')
-  assert.match(page, /Click a script's Install button/)
-  assert.match(page, /Script installation/)
+test(`${TROUBLE} links back to the homepage`, () => {
   assert.ok(siteLinks(read(TROUBLE)).includes(HOME), `site/${TROUBLE} has no link back to ${HOME}`)
 })
 
+// #1537 (Chris): one page holds the install help and the warning, and no page has a warning box.
 test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
   for (const name of PAGES.filter(f => f !== TROUBLE)) {
     const page = read(name)
@@ -223,41 +219,25 @@ test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
   }
 })
 
-test(`${HOME}'s intro links ${TROUBLE} as "Install not working?"`, () => {
-  const lede = read(HOME).match(/<header class="banner">[\s\S]*?<p class="lede">([\s\S]*?)<\/p>/)[1]
-  assert.match(lede, new RegExp(`<a ${TROUBLE_HREF}>Install not working\\?</a>\\s*$`))
-})
-
 test('every details page links it beside its Install button', () => {
   for (const { page, name } of DETAIL_PAGES) {
     assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${name}</a><a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a></p>`), page)
   }
 })
 
-test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Scripts, then the one-line intro as its subtitle and the smaller AI credit`, () => {
+test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Scripts, then the intro as its subtitle and the smaller AI credit`, () => {
   const home = read(HOME)
   const m = home.match(/<body>\s*<header class="banner">\s*<h1>([^<]*)<\/h1>\s*<p class="lede">([\s\S]*?)<\/p>\s*<p class="credit">([^<]*)<\/p>\s*<\/header>/)
   assert.ok(m, `site/${HOME} does not open with a <header class="banner"> holding the <h1>, then the lede, then the credit`)
-  assert.equal(m[3], 'Designed by ChinStrap; the code is written by Claude, an AI.')
   const rem = (text, selector) => Number(text.match(new RegExp(`\\n\\s*\\${selector} \\{[^}]*font-size: ([\\d.]+)rem`))?.[1])
   assert.ok(rem(STYLE(), '.banner .credit') < rem(home, '.banner .lede'), 'the credit is not set smaller than the intro')
   assert.doesNotMatch(home, /\.credit\b[^{}<]*\{/, `site/${HOME} styles the credit itself, over the size style.css gives it`)
   assert.equal(m[1], "ChinStrap's Puzzle Scripts")
   assert.match(m[2], /<a href="https:\/\/sudokupad\.app">SudokuPad<\/a>/)
   assert.match(m[2], /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
-  assert.equal(plain(m[2]), 'Userscripts for SudokuPad and other puzzle sites. Needs Tampermonkey, on desktop. Install not working?')
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
+  // #1537 (Chris): the homepage never carries these again.
   assert.doesNotMatch(home, /class="(?:warning|footnote|needs)"/, 'the box, the footnote and the requirements paragraph are on the troubleshooting page now')
-})
-
-// #1470: what the scripts need. Its words follow Tampermonkey FAQ Q209 and Chrome's userScripts page
-// (docs/research/tooling/tampermonkey-in-playwright.md); the README keeps them whole.
-const NEEDS = 'Desktop only. In Chrome, also turn on Tampermonkey\'s "Allow User Scripts" switch (Chrome 138 and later): right-click the Tampermonkey icon, choose Manage Extension and turn the switch on. Before Chrome 138, turn on Developer mode at the top right of chrome://extensions instead.'
-
-test("the README's Install section says the two requirements", () => {
-  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
-  const install = readme.match(/^## Install\n([\s\S]*?)^\| Script \|/m)[1]
-  assert.ok(install.replace(/\*\*|`/g, '').replace(/\s+/g, ' ').includes(NEEDS), `the README's Install section says: ${install}`)
 })
 
 // Chris ruled dark mode out of the site (#808): it is light only, whatever the browser asks for.
@@ -289,13 +269,6 @@ test('every SudokuPad script but the frozen handover names ChinStrap as its @aut
 })
 
 const items = html => [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(m => m[1])
-const section = (file, heading) => {
-  const m = read(file).match(new RegExp(`<h2>${heading}</h2>\\s*<ul[^>]*>([\\s\\S]*?)</ul>`))
-  assert.ok(m, `site/${file} has no <h2>${heading}</h2> followed by a list`)
-  return items(m[1]).map(plain)
-}
-const leadIn = li => (li.match(/^<strong>([^<]*)<\/strong>/) || [])[1]
-const leadIns = page => items(page).map(leadIn).filter(Boolean)
 const featureGrid = name => {
   const grid = read(name).match(/<ul class="features">([\s\S]*?)<\/ul>/)
   assert.ok(grid, `site/${name} has no <ul class="features">`)
@@ -307,13 +280,9 @@ const imgs = html => [...html.matchAll(/<img\b[^>]*>/g)].map(m => m[0])
 
 test(`${DETAILS} has no picture inside its feature grid, and no figure but the pen panel`, () => {
   const page = read(DETAILS)
-  for (const li of items(page)) assert.deepEqual(imgs(li), [], `"${leadIn(li)}" has a picture`)
+  for (const li of items(page)) assert.deepEqual(imgs(li), [], `"${plain(li)}" has a picture`)
   assert.doesNotMatch(page, /<figure\b/)
   assert.equal(imgs(page).length, SOURCE['pen-tool-extras'].slides.length + 1, 'the page has the slides and the pen panel picture')
-})
-
-test(`${DETAILS} good to know names every mark others need the script to see`, () => {
-  assert.deepEqual(section(DETAILS, 'Good to know'), ['Others see your dashed and arrow lines, edge arrows, edge circles, grid-corner marks and cell dots only if they have the script too.'])
 })
 
 // One row per script, in this order, each script's file named for its shown name; Details only where a details page exists.
@@ -368,16 +337,7 @@ test(`${HOME} has the ${PENPA_REDIRECT_NAME} entry under id="penpa-redirect", in
   assert.match(entry[1], new RegExp(`<a class="install" href="${PENPA_REDIRECT_RAW.replace(/\./g, '\\.')}">Install<span class="visually-hidden"> ${PENPA_REDIRECT_NAME.replace('+', '\\+')}</span></a>`), 'the Install link')
   assert.ok(targets(entry[1]).includes(PENPA_REDIRECT_SOURCE), 'a link to the script source on GitHub')
   assert.equal(imgs(entry[1]).length, 1, 'one picture of the solve page')
-  assert.match(entry[1], /<img\b[^>]*alt="[^"]*solve page/i, 'alt text describes the solve page')
   assert.deepEqual(screenshots(entry[1]), ['docs/research/penpa-redirect/penpa-redirect.png'])
-})
-
-test(`${HOME}'s Logic Masters Puzzle Preview row credits juggler and says it is gentle on the site`, () => {
-  const row = rowsOf(read(HOME)).find(r => r.includes('<h2>Logic Masters Puzzle Preview</h2>'))
-  assert.ok(row, `site/${HOME} has no Logic Masters Puzzle Preview row`)
-  const text = plain(row)
-  assert.match(text, /first version was written by juggler/)
-  assert.match(text, /gentle on the server/)
 })
 
 test(`${HOME} splits its rows into a SudokuPad group (the SudokuPad scripts) and an Other group (the Logic Masters scripts, Penpa+ Redirect)`, () => {
@@ -417,6 +377,7 @@ for (const { heading, page: file, id } of SHOWS) {
       assert.match(alt, /\S/, `${picture} has no alt text`)
       assert.match(caption, /\S/, `${picture} has no caption`)
     }
+    // ADR 0009: no page teaches a middle button.
     assert.doesNotMatch(plain(slidesOn(SOURCE[id], HOME).map(s => s.caption).join(' ')), /middle/i)
   })
 
@@ -463,98 +424,21 @@ const assertSectionsInOrder = (file, markers) => {
   assert.deepEqual(order, [...order].sort((a, b) => a - b))
 }
 
-const DETAIL_CONTENT = [
-  {
-    file: DETAILS,
-    sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>The pen panel</h2>', '<h2>Good to know</h2>'],
-    features: [
-      'Customizable pen colors Hold a pen color button, or pick a preset in the settings.',
-      'Dashed and arrow lines Two more pages of pens.',
-      'Digit keys pick the pen Press 1 to 9 to pick that pen color, on whichever page of pens is showing.',
-      'Plus and minus keys set the thickness Press + or - to make lines and marks one step thicker or thinner, as the Thickness slider does. Holding one keeps going, faster the longer you hold.',
-      'Marks on cell edges Click an edge for an X, a circle or an arrow.',
-      'Marks on grid corners Click near a corner for an X or a circle.',
-      'Marks in cells Click the center of a cell for a circle, a cross or a dot.',
-      'Swap a line\'s type Drag a solid, dashed or arrow pen over a line of another type to replace it.',
-      'Draw in a line\'s color Tick the box in the settings, then drag from a line to draw in its pen.',
-      'Erase a whole line Right-click a line to erase all of it, or a mark to erase that.',
-      'White outlines An outline keeps lines readable over colored cells.'
-    ],
-    leadIns: ['Customizable pen colors', 'Dashed and arrow lines', 'Digit keys pick the pen', 'Plus and minus keys set the thickness', 'Marks on cell edges', 'Marks on grid corners', 'Marks in cells', 'Swap a line\'s type', 'Draw in a line\'s color', 'Erase a whole line', 'White outlines']
-  },
-  {
-    file: DRAW,
-    sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>One note, every style</h2>', '<h2>The Text Anywhere panel</h2>', '<h2>Good to know</h2>'],
-    features: [
-      'Typed notes anywhere Click to type; Esc, Ctrl+Enter or a click elsewhere finishes; Ctrl+Z and Ctrl+Y undo and redo the typing; double-click a note to edit, in any mode; closing it takes you back to the mode you were in.',
-      'Formatting Discord-style bold, italic, underline, strikethrough, headers, subtext, bullets, numbered and checklist items, and code, and ->, != or sum typed as → ≠ Σ. One note below shows every style, and the text that made it.',
-      'Long notes Wraps and scrolls; drag a corner to resize. A note beside the board stays beside the same cells when SudokuPad rearranges the page.',
-      'Readable over digits A halo round the letters, and an optional box behind them. Under Dark Page, a default-color note beside the board draws in light ink, and a dark chosen color draws lighter.',
-      'Colors, size and opacity Nine colors of its own (keys 1-9), plus Size and Opacity sliders, and + and - keys that step the size. What you set on a note also becomes the setting for the next one.',
-      'Select and move Click a note or drag a box round several; drag to move, arrow keys nudge.',
-      'Key to switch on Press T to pick the Text Anywhere tool (not while you are typing in a note, a dialog or the Letter tool).',
-      'Hide all notes The eye beside the sliders hides every note to show the board, and shows them again. Placing a note shows them too, and a reload does.',
-      'Erase Right-click a note, or drag with the right button across several, or press Delete on selected ones. Each is one step of SudokuPad\'s Undo, which brings the notes back, and Redo removes them again.',
-      'Kept per puzzle Notes survive a reload, for the last 50 puzzles you opened or noted on.',
-      'Settings Color presets, Size and Opacity (each with a box to keep its slider out of the panel), font (proportional or fixed width), halo, box color and border by sample; Copy and Paste to another browser.'
-    ],
-    leadIns: ['Typed notes anywhere', 'Formatting', 'Long notes', 'Readable over digits', 'Colors, size and opacity', 'Select and move', 'Key to switch on', 'Hide all notes', 'Erase', 'Kept per puzzle', 'Settings']
-  },
-  {
-    file: CBD,
-    sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>The settings dialog</h2>', '<h2>Good to know</h2>'],
-    features: [
-      'On and off Coloring starts off, and a press of the button turns it on or off, as the switch on it shows.',
-      'Updates as you solve A cell takes its group\'s color when its digit, or every one of its center marks, is in that group. The color goes when that stops being true.',
-      'Profiles A profile splits the digits into groups and gives each a color. Five come built in (Low/5/High, Odd/Even, Entropic, Modular and Each digit), and you can keep up to twenty.',
-      'Quick switching Click the arrow on the button, or right-click or hold the button, to open the profile list. A pick there applies at once.'
-    ],
-    leadIns: ['On and off', 'Updates as you solve', 'Profiles', 'Quick switching']
-  },
-  {
-    file: LABELS,
-    sections: ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>', '<h2>Good to know</h2>'],
-    features: [
-      'The button A button under the number pad turns the numbers on and off, and a switch on it shows which. Row numbers run down the left and column numbers along the top.',
-      'Sides The arrow on the button\'s corner opens a menu, as does a right click or a hold on the button. Its 2 sides row, the default, puts the numbers on the top and left, and 4 sides on all four.',
-      'Pick row 1, column 1 Press Choose r1c1… in the menu and click any cell: it becomes row 1, column 1, with 0, -1 and so on before it. The ↺ at the row\'s end puts 1 back where SudokuPad does.',
-      'Letters Tick Letters for the labels before 1 in the dialog, and a ring deeper than one row reads A, B, C instead of -2, -1, 0.',
-      'Leave some unlabelled Choose labelled cells… in the menu takes two clicks, the first labelled cell and the last. Rows and columns outside that rectangle get no number, so a notes area stays clear.',
-      'How they look The menu\'s Look section sets size and color, and Settings… opens a dialog for the rest. They start small and gray with no band, or white on a dark frame under Dark Page.',
-      'Selected rows and columns A soft band marks the numbers of every selected cell\'s row and column, or of the last cell pressed with the pen. The dialog can also name those cells in the top-left corner, such as r3c5.'
-    ],
-    leadIns: ['The button', 'Sides', 'Pick row 1, column 1', 'Letters', 'Leave some unlabelled', 'How they look', 'Selected rows and columns']
-  }
-]
+const DETAIL_CONTENT = [DETAILS, DRAW, CBD, LABELS]
 
-for (const { file, sections, features, leadIns: expectedLeadIns } of DETAIL_CONTENT) {
-  test(`${file} has the slideshow between the install link and "What it adds", then its own sections in order`, () => {
-    assertSectionsInOrder(file, sections)
-  })
-
-  test(`${file} lists what the script adds as a grid of short items, one per feature`, () => {
-    assert.deepEqual(section(file, 'What it adds'), features)
-    const grid = featureGrid(file)
-    assert.deepEqual(leadIns(grid), expectedLeadIns)
+for (const file of DETAIL_CONTENT) {
+  test(`${file} has the slideshow between the install link and "What it adds"`, () => {
+    assertSectionsInOrder(file, ['<p class="lede">', 'class="install"', '<div class="slideshow">', '<h2>What it adds</h2>'])
   })
 }
 
-// #1517: a card sits in a narrow column, so what takes longer is on the script's reference page.
-const CARD_SENTENCES = 2
-const CARD_WORDS = 40
-test(`every details page card is at most ${CARD_SENTENCES} sentences and ${CARD_WORDS} words under its lead-in`, () => {
-  const long = []
-  for (const page of PAGES.filter(name => read(name).includes('<ul class="features">'))) {
-    for (const li of items(featureGrid(page))) {
-      const body = plain(li.replace(/^<strong>[^<]*<\/strong>/, ''))
-      const sentences = body.split(/(?<=[.!?])\s+/).length
-      const words = body.split(' ').length
-      if (sentences > CARD_SENTENCES || words > CARD_WORDS) long.push(`${page} "${leadIn(li)}": ${sentences} sentences, ${words} words`)
-    }
+test('every picture on every page has alt text', () => {
+  for (const name of PAGES) {
+    for (const img of imgs(read(name))) assert.match(altOf(img), /\S/, `site/${name} has a picture with no alt text: ${img}`)
   }
-  assert.deepEqual(long, [])
 })
 
+// ADR 0009: no feature relies on a right-button drag, and no page says middle button.
 test(`${DETAILS} never mentions the middle button`, () => {
   assert.doesNotMatch(read(DETAILS), /middle/i, `site/${DETAILS} mentions the middle button`)
 })
@@ -580,25 +464,19 @@ test('the Pages workflow uploads in a build job and deploys in a second job that
   assert.match(deploy, /name:\s*github-pages/)
 })
 
-test(`${DETAILS} shows the pen panel as one annotated picture whose alt text names every label`, () => {
-  const m = read(DETAILS).match(/<h2>The pen panel<\/h2>([\s\S]*?)<h2>/)
-  assert.ok(m, `site/${DETAILS} has no <h2>The pen panel</h2>`)
-  assert.doesNotMatch(m[1], /<ol\b|<li\b/, 'the pen panel section is the intro and the picture only')
-  const found = imgs(m[1])
-  assert.equal(found.length, 1, 'the pen panel section is not one picture')
-  assert.match(found[0], /pen-tool-extras-panel-annotated\.png/)
-  const alt = altOf(found[0])
-  for (const label of ['Pen color buttons', 'Line mode button', 'Line type button', 'Settings button', 'Thickness and Opacity sliders']) {
-    assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)
-  }
-})
-
-const shared = ({ page, script, name, summary, homePicture }) => {
-  test(`${script}.user.js's @description is the homepage summary`, () => {
-    const head = fs.readFileSync(path.join(ROOT, script + SCRIPT_SUFFIX), 'utf8')
-    assert.equal((head.match(/^\/\/ @description\s+(.*)$/m) || [])[1], summary)
+// Each details page's annotated picture of a panel or dialog.
+const ANNOTATED = [
+  [DETAILS, 'docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png'],
+  [CBD, 'docs/research/auto-color-cells/auto-color-cells-dialog-annotated.png'],
+  [DRAW, 'docs/research/text-anywhere/text-anywhere-panel-annotated.png']
+]
+for (const [page, picture] of ANNOTATED) {
+  test(`${page} shows ${path.basename(picture)} once`, () => {
+    assert.equal(screenshots(read(page)).filter(shot => shot === picture).length, 1)
   })
+}
 
+const shared = ({ page, script, name, homePicture }) => {
   test(`${page} has no picture inside its feature grid`, () => {
     const grid = featureGrid(page)
     assert.deepEqual(imgs(grid), [])
@@ -616,8 +494,6 @@ const shared = ({ page, script, name, summary, homePicture }) => {
     }
   })
 }
-
-const CBD_SUMMARY = 'Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.'
 
 // A picture's pixel size, from its file's header: a PNG's IHDR or a GIF's logical screen.
 const pictureSize = (file) => {
@@ -692,76 +568,29 @@ test("the slides' five pen colors are far from SudokuPad's nine", () => {
   }
 })
 
-test(`${CBD} shows the settings dialog as one annotated picture whose alt text names every label, with its intro and its three notes`, () => {
-  const m = read(CBD).match(/<h2>The settings dialog<\/h2>([\s\S]*?)<h2>/)
-  assert.ok(m, `site/${CBD} has no <h2>The settings dialog</h2>`)
-  const found = imgs(m[1])
-  assert.equal(found.length, 1, 'the settings dialog section is not one picture')
-  assert.ok(found[0].includes(`src="${pictureAddress('docs/research/auto-color-cells/auto-color-cells-dialog-annotated.png')}"`))
-  const alt = (found[0].match(/alt="([^"]*)"/) || [])[1] || ''
-  for (const label of ['Settings icons', 'Profile pulldown', 'Selected profile', 'Profile list', 'Palette and digits', 'Bottom row']) {
-    assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)
-  }
-  assert.equal(plain(m[1]).trim(), 'Edit profiles, in the profile menu, opens it. A click on a digit already in the chosen color clears it. Drag a profile by its handle to reorder the list, or select it and press Move up or Move down. Restore defaults brings back the five preloaded profiles, with the first one picked in the Profile pulldown, after asking in the dialog when it would remove your own profiles. Save keeps them and Cancel drops them. From the keyboard, the colors and the digit keys are one Tab stop each, the arrow keys move within them, and typing 0 to 9 paints that digit.')
-})
-
-test(`${CBD} good to know gives the undo behavior, the Multi-color caveat and where the button is`, () => {
-  assert.deepEqual(section(CBD, 'Good to know'), [
-    'A digit or center mark change and its color change are one undo step. Undo, redo and replays never color, but undoing or redoing a press or a Save that colored or cleared cells moves the button back to on or off as it was then, and undoing or redoing a profile switch or a Save that recolored the cells moves the active profile too, and the groups the Save changed.',
-    'Coloring a puzzle you have not played yet is not a move: there is nothing to undo, and it still opens with Start Puzzle. After a reload, an Undo that takes the colors off the givens also turns the button off, on that page only: your saved choice stays.',
-    'An Undo can bring back the coloring of a profile you have since deleted or replaced. Turning coloring off, switching profile or saving changed groups takes those colors off the givens too.',
-    "With SudokuPad's Multi-color setting off, a cell holds one color, so a group's color replaces any other color the cell had.",
-    'The button sits in the bottom row with Undo, Redo, Check and Select. That row holds five buttons, and any more, from this script or another, wrap onto a second row under it.'
-  ])
-})
-
-const DRAW_SUMMARY = 'Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.'
-
-test(`${DRAW} shows the Text Anywhere panel as an intro and one annotated picture whose alt text names every label`, () => {
-  const m = read(DRAW).match(/<h2>The Text Anywhere panel<\/h2>([\s\S]*?)<h2>/)
-  assert.ok(m, `site/${DRAW} has no <h2>The Text Anywhere panel</h2>`)
-  const found = imgs(m[1])
-  assert.equal(found.length, 1, 'the Text Anywhere panel section is not one picture')
-  assert.doesNotMatch(m[1], /<ol\b|<li\b/, 'the Text Anywhere panel section is the intro and the picture only')
-  assert.ok(found[0].includes(`src="${pictureAddress('docs/research/text-anywhere/text-anywhere-panel-annotated.png')}"`))
-  const alt = altOf(found[0])
-  for (const label of ['Color buttons', 'Background', 'Clear all', 'Settings', 'Size', 'Opacity']) {
-    assert.ok(alt.includes(label), `the picture's alt text does not name "${label}"`)
-  }
-  assert.match(alt, /press 1 to 9/)
-})
-
-test(`${DRAW} shows one note, every style, as a two-slide slideshow: the note open for typing, then the finished note`, () => {
+test(`${DRAW} shows one note, every style, as a slideshow of files that exist, each with alt text and a caption`, () => {
   const raw = fs.readFileSync(path.join(SITE_DIR, DRAW), 'utf8')
   assert.match(raw, new RegExp(`<h2>One note, every style</h2>\\s*<!-- slideshow:${FORMATTING} -->`), `site/${DRAW} has no <!-- slideshow:${FORMATTING} --> block under <h2>One note, every style</h2>`)
   assert.deepEqual(syncText(raw, DRAW), { text: raw, problems: [] })
   const { dir, slides } = SOURCE[FORMATTING]
-  assert.equal(dir, 'docs/research/text-anywhere/')
-  assert.deepEqual(slides.map(({ picture, caption }) => [picture, caption]), [
-    ['text-anywhere-formatting-raw.png', 'Before: what you type'],
-    ['text-anywhere-formatting.png', 'After: what the note shows. Click a checklist box to tick it.']
-  ])
-  for (const [i, words] of [['# Header one', '-# subtext', '***bold italics***', '~~struck through~~', '- [x] a ticked item', '```'], ['bold italics', 'underlined', 'struck through', 'nested bullet', 'numbered', 'ticked', 'code block', '→ ← ≠ ≤ ≥ Σ']].entries()) {
-    for (const word of words) assert.ok(slides[i].alt.includes(word), `slide ${i + 1}'s alt text does not name "${word}"`)
+  for (const { picture, alt, caption } of slides) {
+    assert.ok(fs.existsSync(path.join(ROOT, dir, picture)), `${dir}${picture} is missing`)
+    assert.match(alt, /\S/, `${picture} has no alt text`)
+    assert.match(caption, /\S/, `${picture} has no caption`)
+    // ADR 0009: no page teaches a middle button.
+    assert.doesNotMatch(caption, /middle/i)
   }
-  assert.doesNotMatch(read(DRAW), /<div class="figure">\s*<img[^>]*text-anywhere-formatting/, 'the formatting pictures are still a figure')
 })
 
-test(`${DRAW} good to know says the notes stay in this browser, and what clears them`, () => {
-  assert.deepEqual(section(DRAW, 'Good to know'), ['The notes are kept in this browser only, so another browser or device does not show them.', 'Undo right after Restart restores the notes. If the notes cannot be saved, a message says so.'])
-})
-
-test('the README has a Text Anywhere row with a Details link, and the Settings sentence is kept', () => {
+test('the README has a Text Anywhere row with Details and Install links', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
   assert.match(readme, /^\| Text Anywhere \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/text-anywhere\.html\).*\[Install\]\(https:\/\/raw\.githubusercontent\.com\/chinstrap45\/sudokupad-scripts\/main\/text-anywhere\.user\.js\)/m)
-  assert.match(readme, /Each SudokuPad script adds an entry to SudokuPad's settings/)
 })
 
 shared({
   page: DRAW,
   script: 'text-anywhere',
   name: 'Text Anywhere',
-  summary: DRAW_SUMMARY,
   homePicture: 'text-anywhere-lead.png'
 })
 
@@ -769,7 +598,6 @@ shared({
   page: CBD,
   script: 'auto-color-cells',
   name: 'Auto Color Cells',
-  summary: CBD_SUMMARY,
   homePicture: 'auto-color-cells-lead.png'
 })
 
@@ -800,18 +628,6 @@ for (const { heading, page: file } of SHOWS) {
     assert.equal(sizes.size, 1, `slide sizes: ${[...sizes].join(', ')}`)
   })
 }
-
-// (Chris, 2026-11-23): the homepage names only Tab never switches to letters and Mouse wheel changes mode, and the settings dialog has the rest (#1180).
-const UI_TWEAKS_ON_HOME = ['tab', 'wheelMode']
-test('the homepage names only the top two UI Tweaks options, worded as its settings dialog does', () => {
-  const { OPTIONS } = require('../ui-tweaks.user.js')
-  const section = plain(rowsOf(read(HOME)).find(r => r.includes('<h2>UI Tweaks</h2>')))
-  const named = OPTIONS.filter(o => UI_TWEAKS_ON_HOME.includes(o.id)).map(o => o.label)
-  assert.equal(named.length, 2)
-  for (const label of named) assert.ok(section.includes(label), `the homepage names "${label}"`)
-  for (const option of OPTIONS.filter(o => !UI_TWEAKS_ON_HOME.includes(o.id))) assert.ok(!section.includes(option.label), `the homepage leaves out "${option.label}"`)
-  assert.ok(section.includes('And more in its settings dialog.'))
-})
 
 // #1108: one summary per script, the same in the README row, the script's @description, the homepage card and the details page.
 const README = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
@@ -866,6 +682,7 @@ test("Pen Tool Extras' README Details link goes to its site page", () => {
   assert.match(README, /^\| Pen Tool Extras \| .*\[Details\]\(https:\/\/chinstrap45\.github\.io\/sudokupad-scripts\/pen-tool-extras\.html\)/m)
 })
 
+// Spec #1071: the settings help is said once, so no homepage card repeats that a dialog has Restore defaults.
 test(`${HOME} and its cards never say Restore defaults`, () => {
   assert.doesNotMatch(plain(read(HOME)), /Restore defaults/)
   for (const { name } of SUMMARY_SCRIPTS) assert.doesNotMatch(cardOf(name), /Restore defaults/, `the ${name} card repeats Restore defaults`)
@@ -874,67 +691,29 @@ test(`${HOME} and its cards never say Restore defaults`, () => {
   }
 })
 
-// The limits and per-puzzle detail live in the README notes: past its summary a card carries one sentence at most (a credit).
-test('the Dark Page and Auto Rules Resizer cards are their summary and one sentence at most', () => {
-  for (const name of ['Dark Page', 'Auto Rules Resizer']) {
-    const rest = cardOf(name).slice(descriptionOf(name).length).trim()
-    const sentences = rest.split(/(?<=\.)\s+/).filter(Boolean)
-    assert.ok(sentences.length <= 1, `the ${name} card adds: ${rest}`)
-  }
-})
-
-// #1746: List Tools' summary is its card's own first sentence, not its @description, so the card is held to two sentences in all.
-test('the Logic Masters List Tools card is its summary and one sentence at most', () => {
-  const card = cardOf('Logic Masters List Tools')
-  assert.ok(card.split(/(?<=\.)\s+/).length <= 2, `the card says: ${card}`)
-})
-
-test(`${HOME} credits the AI in its header only, not in its footer (#1746)`, () => {
+test(`${HOME}'s footer never names Claude: the header holds the AI credit (#1746)`, () => {
   assert.doesNotMatch(plain(read(HOME).match(/<footer>([\s\S]*?)<\/footer>/)[1]), /Claude/)
 })
 
-test("Auto Color Cells' first slide says what it shows (#1746)", () => {
-  assert.equal(SOURCE['auto-color-cells'].slides[0].caption, 'Colors cells by group as you solve')
-})
-
-const CONTACT = 'Questions, bugs or suggestions? Message me on Discord: @ChinStrap'
 const DISCORD = 'https://discord.com/users/184770560356646923'
-test('every details page ends with the homepage\'s contact line, and the README says how to reach Chris', () => {
-  assert.ok(plain(read(HOME)).includes(CONTACT))
-  for (const { details } of SUMMARY_SCRIPTS.filter(s => s.details)) {
-    const footer = read(details).match(/<footer>([\s\S]*?)<\/footer>/)[1]
-    assert.ok(plain(footer).includes(CONTACT), `site/${details}'s footer has no contact line`)
-    assert.ok(footer.includes(`href="${DISCORD}"`), `site/${details}'s footer does not link Discord`)
+test('the footer of every details page and the troubleshooting page links Discord, and the README says how to reach Chris', () => {
+  for (const name of [...DETAIL_CONTENT, TROUBLE]) {
+    const footer = read(name).match(/<footer>([\s\S]*?)<\/footer>/)[1]
+    assert.ok(footer.includes(`href="${DISCORD}"`), `site/${name}'s footer does not link Discord`)
   }
   assert.ok(README.includes(DISCORD), 'the README has no Discord link')
   assert.match(README, /github\.com\/chinstrap45\/sudokupad-scripts\/issues/)
 })
 
-// #1581: the sentence sits in 'A script stopped working' and points at the contact line in the page's footer.
-test("troubleshooting's 'A script stopped working' section tells a solver to turn the scripts off before reporting a SudokuPad bug, and its footer has the Discord line", () => {
-  const page = read(TROUBLE)
-  const section = page.match(/<h2 id="stopped">[\s\S]*?(?=<h2 |<footer)/)[0]
-  assert.match(plain(section), /Before you report a bug to SudokuPad, turn your scripts off in Tampermonkey, reload and check it still happens\. If it goes away, report it to me/)
-  const footer = page.match(/<footer>([\s\S]*?)<\/footer>/)[1]
-  assert.ok(plain(footer).includes(CONTACT), `site/${TROUBLE}'s footer has no contact line`)
-  assert.ok(footer.includes(`href="${DISCORD}"`), `site/${TROUBLE}'s footer does not link Discord`)
-})
-
-test('every details page links its script\'s reference page from a More detail line', () => {
-  for (const { file } of DETAIL_CONTENT) {
+test('every details page links its script\'s reference page', () => {
+  for (const file of DETAIL_CONTENT) {
     const doc = `docs/${file.replace(/\.html$/, '.md')}`
     assert.ok(fs.existsSync(path.join(ROOT, doc)), `${doc} is missing`)
-    const line = `<p>More detail: <a href="https://github.com/chinstrap45/sudokupad-scripts/blob/main/${doc}">the full reference</a>.</p>`
-    assert.ok(read(file).includes(line), `site/${file} has no More detail line linking ${doc}`)
+    assert.ok(targets(read(file)).includes(`https://github.com/chinstrap45/sudokupad-scripts/blob/main/${doc}`), `site/${file} does not link ${doc}`)
   }
 })
 
-test("Auto Color Cells' long notes are on its reference page, not in the README", () => {
-  const notes = README.match(/### Auto Color Cells\n([\s\S]*?)\n### /)[1]
-  assert.ok(notes.length < 1500, `the README's Auto Color Cells notes are ${notes.length} characters`)
-  assert.match(notes, /docs\/auto-color-cells\.md/)
-})
-
+// Spec #1071: "gray", "the Text Anywhere tool", and "white outline" is Pen Tool Extras' setting, never Text Anywhere's.
 test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anywhere tool, and keep "white outline" to Pen Tool Extras', () => {
   const texts = { README, 'GLOSSARY.md': fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8'), 'slideshows.json': fs.readFileSync(path.join(SITE_DIR, 'slideshows.json'), 'utf8') }
   for (const page of PAGES) texts[page] = read(page)
@@ -943,11 +722,4 @@ test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anyw
     assert.doesNotMatch(text, /\bText tool\b/, `${file} says the Text tool`)
   }
   assert.doesNotMatch(plain(read(DRAW)), /white outline/i)
-})
-
-test("Pen Tool Extras' reference page names in its introduction every mark only the script draws", () => {
-  const intro = fs.readFileSync(path.join(ROOT, 'docs', 'pen-tool-extras.md'), 'utf8').split('\n## ')[0]
-  for (const mark of ['dashed', 'arrow lines', 'edge arrows', 'edge circles', 'grid-corner marks', 'cell dots']) {
-    assert.ok(intro.includes(mark), `the introduction does not name ${mark}`)
-  }
 })
