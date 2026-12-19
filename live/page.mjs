@@ -63,7 +63,7 @@ export const collectPageErrors = (page, errors) => {
 // Firefox alone reports what SudokuPad's own code is still loading when its page goes away (a reload, another puzzle) as uncaught
 // errors, with no script installed; Chromium drops them. The message and SudokuPad's own frame both have to match.
 const CUT_BY_NAVIGATION = [
-  /^(TypeError: NetworkError when attempting to fetch resource\.|AbortError: The operation was aborted\.)\s+at F\.getSudokuPadConfig \(https:\/\/sudokupad\.app\/framework\.js/,
+  /^(TypeError: NetworkError when attempting to fetch resource\.|AbortError: The operation was aborted\.)\s+at F\.(getSudokuPadConfig|showAd) \(https:\/\/sudokupad\.app\/framework\.js/,
   /^uncaught exception: Event \{ isTrusted \}\s+at P\.attachElem \(https:\/\/sudokupad\.app\/feature-emoji\.js/
 ]
 
@@ -136,8 +136,34 @@ export async function newPage (context, { expectedSkips, url, firstRun } = {}) {
   if (!firstRun) await plantAnsweredBars(p)
   collectPageErrors(p, errors)
   collectSkipLines(p, errors, expectedSkips)
+  if (context.browser?.()?.browserType().name() === 'firefox') {
+    await p.addInitScript(readableConsoleErrors)
+    await p.addInitScript(dropOutsideWindowMoves)
+  }
   await (url === undefined ? routeSudokuPad(p) : routeStubs(p))
   return { p, errors }
+}
+
+// Run in a Firefox page: its console text for an Error argument is `JSHandle@object`, where Chromium's is the error's own name,
+// message and stack, so a skip line's error is turned to that text before it is logged.
+export const readableConsoleErrors = () => {
+  const readable = (arg) => {
+    if (arg instanceof window.DOMException) return `${arg.name}: ${arg.message}`
+    return arg instanceof Error ? `${arg.name}: ${arg.message}\n${arg.stack}` : arg
+  }
+  for (const level of ['log', 'info', 'warn', 'error']) {
+    const stock = window.console[level]
+    window.console[level] = (...args) => stock.apply(window.console, args.map(readable))
+  }
+}
+
+// Run in a Firefox page: Playwright's Firefox delivers every mouse move to a point outside the window as a move on the document at
+// (0, -86) with no button held, which no pointer of a real one does. It is stopped before the page or a script hears it, so a check
+// that needs the point outside the window is Chromium only (live/README.md § Running in Firefox).
+export const dropOutsideWindowMoves = () => {
+  for (const type of ['pointermove', 'mousemove']) {
+    window.addEventListener(type, (event) => { if (event.isTrusted && event.target === window.document) event.stopImmediatePropagation() }, true)
+  }
 }
 
 // Collects into `errors` the page's `console.error` lines, leaving out a resource that failed to load, which a
@@ -208,7 +234,11 @@ export async function gotoLivePuzzle (p, url, { frameworkMs = FRAMEWORK_MS } = {
     resolve(undefined)
   }))
   // An error status says more than the navigation's own failure does (Chromium fails some of them outright).
-  const failed = await gotoPuzzle(p, url).then(() => undefined, (error) => `the page did not load (${String(error.message).split('\n')[0]})`)
+  // Firefox never fires `load` for an empty error page, so an error status ends the wait itself.
+  const refused = new Promise((resolve) => p.on('response', (response) => {
+    if (response.request().isNavigationRequest() && response.frame() === p.mainFrame() && response.status() >= 400) resolve(undefined)
+  }))
+  const failed = await Promise.race([refused, gotoPuzzle(p, url).then(() => undefined, (error) => `the page did not load (${String(error.message).split('\n')[0]})`)])
   if (status !== undefined && status !== 200) throw noPuzzle(`the page answered HTTP ${status}`)
   if (failed) throw noPuzzle(failed)
   const hasCells = (timeout) => waitForFramework(p, timeout).then(() => true, (error) => {

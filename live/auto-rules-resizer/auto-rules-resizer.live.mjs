@@ -2,7 +2,7 @@
 // so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { addScripts, openWith, scriptSource, useBrowser } from '../session.mjs'
+import { addScripts, openWith, scriptSource, chromiumOnly, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
@@ -147,7 +147,11 @@ async function dragCorner (p, corner, dx, dy, midDrag) {
   const y = box.y + box.height / 2
   await p.mouse.move(x, y)
   await p.mouse.down()
-  await p.mouse.move(x + dx, y + dy, { steps: 8 })
+  // Playwright's Firefox gives no point outside the window (page.mjs `dropOutsideWindowMoves`), so a drag there ends at its edge.
+  const inside = browser().browserType().name() === 'firefox'
+  const { width, height } = p.viewportSize()
+  const end = (at, size) => inside ? Math.min(Math.max(at, 0), size - 1) : at
+  await p.mouse.move(end(x + dx, width), end(y + dy, height), { steps: 8 })
   await midDrag?.()
   await p.mouse.up()
 }
@@ -964,7 +968,7 @@ describe('the text of the fitted pane', { concurrency: false }, () => {
     assert.equal((await pane(p)).scrolls, false)
   })
 
-  it('sets the text with pretty wrapping', async () => {
+  it('sets the text with pretty wrapping', chromiumOnly('Firefox does not support text-wrap: pretty'), async () => {
     const style = await p.evaluate(() => {
       const s = window.getComputedStyle(document.querySelector('.puzzle-rules'))
       return { wrap: s.textWrapStyle }
@@ -1025,7 +1029,7 @@ describe('the scrollbar track (a classic scrollbar, as Windows Chrome draws)', {
     return opened
   }
 
-  it('is gone when the rules fit, and SudokuPad\'s scroll stays when they still scroll', async () => {
+  it('is gone when the rules fit, and SudokuPad\'s scroll stays when they still scroll', chromiumOnly('a scrollbar takes width here only through Chromium\'s --hide-scrollbars switch; headless Firefox draws none'), async () => {
     const short = await classicPage(RULES)
     const longer = await classicPage(VERY_LONG_RULES)
     try {
@@ -1269,7 +1273,10 @@ for (const kase of MISSING) {
     })
 
     it('the other features still work: the rules are fitted, and the settings entry is there only when its feature is on', async () => {
-      assert.equal(await settle(async () => (await fontPx(p)) > SUDOKUPAD_FONT_PX, true), true, 'fitted')
+      // With the refit off the column has next to no spare height: Chromium's text leaves room for a slightly larger font, Firefox's
+      // wider text none, so there the fit's own inline size is what shows it ran.
+      const fitted = async () => browser().browserType().name() === 'firefox' ? (await pane(p)).inlineFont !== '' : (await fontPx(p)) > SUDOKUPAD_FONT_PX
+      assert.equal(await settle(fitted, true), true, 'fitted')
       await hoverPane(p)
       assert.equal(await settle(() => p.locator(FONT_BAR).isVisible(), true), true, 'font buttons')
       const dialog = await openSettingsDialog(p)
