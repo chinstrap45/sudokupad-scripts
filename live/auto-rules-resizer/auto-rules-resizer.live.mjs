@@ -147,11 +147,7 @@ async function dragCorner (p, corner, dx, dy, midDrag) {
   const y = box.y + box.height / 2
   await p.mouse.move(x, y)
   await p.mouse.down()
-  // Playwright's Firefox gives no point outside the window (page.mjs `dropOutsideWindowMoves`), so a drag there ends at its edge.
-  const inside = browser().browserType().name() === 'firefox'
-  const { width, height } = p.viewportSize()
-  const end = (at, size) => inside ? Math.min(Math.max(at, 0), size - 1) : at
-  await p.mouse.move(end(x + dx, width), end(y + dy, height), { steps: 8 })
+  await p.mouse.move(x + dx, y + dy, { steps: 8 })
   await midDrag?.()
   await p.mouse.up()
 }

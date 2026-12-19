@@ -139,6 +139,7 @@ export async function newPage (context, { expectedSkips, url, firstRun } = {}) {
   if (context.browser?.()?.browserType().name() === 'firefox') {
     await p.addInitScript(readableConsoleErrors)
     await p.addInitScript(dropOutsideWindowMoves)
+    keepMouseInWindow(p)
   }
   await (url === undefined ? routeSudokuPad(p) : routeStubs(p))
   return { p, errors }
@@ -158,11 +159,23 @@ export const readableConsoleErrors = () => {
 }
 
 // Run in a Firefox page: Playwright's Firefox delivers every mouse move to a point outside the window as a move on the document at
-// (0, -86) with no button held, which no pointer of a real one does. It is stopped before the page or a script hears it, so a check
-// that needs the point outside the window is Chromium only (live/README.md § Running in Firefox).
+// (0, -86) with no button held, which no pointer of a real one does. It is stopped before the page or a script hears it.
 export const dropOutsideWindowMoves = () => {
   for (const type of ['pointermove', 'mousemove']) {
     window.addEventListener(type, (event) => { if (event.isTrusted && event.target === window.document) event.stopImmediatePropagation() }, true)
+  }
+}
+
+// `p.mouse.move` of a Firefox page, which ends a move to a point outside the window at the window's edge instead (see
+// `dropOutsideWindowMoves`): a drag dragged far past a limit still gets there, and a check that needs the pointer outside the window
+// is Chromium only (live/README.md § Running in Firefox).
+/** @param {Page} p */
+export const keepMouseInWindow = (p) => {
+  const stock = p.mouse.move.bind(p.mouse)
+  p.mouse.move = (x, y, options) => {
+    const { width, height } = p.viewportSize()
+    const inside = (at, size) => Math.min(Math.max(at, 0), size - 1)
+    return stock(inside(x, width), inside(y, height), options)
   }
 }
 

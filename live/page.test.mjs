@@ -1,7 +1,7 @@
 import { reachOf } from './changed.mjs'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { contextOptionsFor, captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, gotoLivePuzzle, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
+import { contextOptionsFor, keepMouseInWindow, captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, gotoLivePuzzle, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
 import { openWith } from './session.mjs'
 import { guardIds } from '../script-registry.js'
 
@@ -243,5 +243,16 @@ describe('contextOptionsFor', () => {
 
   it('leaves Chromium what it was asked for', () => {
     assert.deepEqual(contextOptionsFor('chromium', asked), asked)
+  })
+})
+
+describe('keepMouseInWindow', () => {
+  it('moves to a point outside the window at the window\'s edge, and one inside as asked', async () => {
+    const moves = []
+    const p = /** @type {any} */ ({ viewportSize: () => ({ width: 100, height: 50 }), mouse: { move: async (x, y) => moves.push([x, y]) } })
+    keepMouseInWindow(p)
+    await p.mouse.move(-20, 500)
+    await p.mouse.move(10, 20)
+    assert.deepEqual(moves, [[0, 49], [10, 20]])
   })
 })
