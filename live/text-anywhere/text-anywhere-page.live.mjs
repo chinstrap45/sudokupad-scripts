@@ -76,7 +76,6 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
   // Anywhere, and only the script's own check of the controls keeps it from starting a note there.
   it('a click beside the undo button, on the top bar or in an open dialog starts no note', async () => {
     const before = await saved()
-    const controls = await p.locator('#controls').boundingBox()
     const undo = await p.locator('#control-undo').boundingBox()
     const topbar = await p.locator('.topbar').boundingBox()
     // The undo button's left edge, a whole pixel inside it (Firefox hit-tests whole pixels), and the middle of the top bar.
