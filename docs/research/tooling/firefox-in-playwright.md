@@ -50,8 +50,15 @@ Tampermonkey 5.5.1, the signed xpi from addons.mozilla.org (`firefox@tampermonke
 - **So no userscript gets installed.** Opening a `.user.js` URL is taken by Tampermonkey (`NS_ERROR_ABORT` on the `goto`), and the
   install tab it opens never shows in `context.pages()`, so there is no Install button to click; a page the script `@match`es
   then shows it never ran.
-- **Untried:** reaching the install tab through Firefox's own remote debugging protocol (`-start-debugger-server`, which lists
-  extension tabs and evaluates in them), and filling Tampermonkey's storage in the profile directly.
+- **Firefox's remote debugging protocol reaches it.** Launched with `args: ['-start-debugger-server', '<port>']` and the prefs
+  `devtools.debugger.remote-enabled`, `devtools.chrome.enabled` (true) and `devtools.debugger.prompt-connection` (false), Firefox
+  answers on that TCP port beside Juggler. After the `.user.js` `goto`, the root actor's `listTabs` lists Tampermonkey's install tab
+  (`moz-extension://<uuid>/ask.html?aid=...`); its descriptor's `getTarget` gives a `consoleActor`, and `evaluateJSAsync` there reads
+  the tab ("Install FF Probe v1.0 ... SOURCE http://127.0.0.1:.../probe.user.js", buttons Install and Cancel) and clicks Install.
+  The script then ran on a page it `@match`es, and again after a relaunch of the profile with no install step. Opening the same URL
+  again offers "Reinstall" (the update offer, as the Chromium test reads it). The click's own reply never comes back, since
+  the tab closes on install: click in a `setTimeout` and return first.
+- **Untried:** the dashboard's script list (`options.html`) read the same way, and filling Tampermonkey's storage directly.
 
 ## Tampermonkey on Firefox
 
@@ -64,5 +71,5 @@ Read from Tampermonkey's documentation (`@sandbox`, `@grant`, FAQ Q404) and MDN'
 ## Verdict
 
 The live suite's Playwright calls work in Playwright's Firefox; whether the harness and SudokuPad do is unrun. Tampermonkey in
-Firefox installs and stays in a persistent profile, either route, but Playwright cannot reach its pages, so it cannot install a
-userscript the way the Chromium test does.
+Firefox installs and stays in a persistent profile, either route. Playwright cannot reach its pages, but Firefox's remote
+debugging protocol can: a userscript installs the way a user installs it, by its URL and the Install button.

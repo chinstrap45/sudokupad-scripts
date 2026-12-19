@@ -291,8 +291,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   14,193 copied lines, about 1%. Counted for #1681 and #1056.
 - `docs/research/tooling/firefox-in-playwright.md` — Can the live tests and the Tampermonkey test run in Firefox? (2026-12-19).
   Playwright's Firefox 157 runs every Playwright call the live tests use (probed); it loads no extension, so Tampermonkey needs an
-  unsupported route. Run: it installs (pre-placed xpi or policy file) and stays, but Playwright cannot drive its pages, so no
-  userscript installs.
+  unsupported route. Run: it installs (pre-placed xpi or policy file) and stays; Playwright cannot drive its pages, but Firefox's
+  remote debugging protocol clicks Install, and the userscript runs.
 - `docs/research/tooling/tampermonkey-shared-code.md` — Can the userscripts share code? (2026-11-05). What Tampermonkey offers for
   shared code. Led to the `lib/` copies; see `docs/research/tooling/shared-code-inventory.md`.
 - `docs/research/tooling/press-claim-1249.md` — A press that only closes a layer (2026-11-28). Why Pen Tool Extras' erase and mark fallback stand down on a shared `<html>` marker, and why the closers did not move to `window` capture.
