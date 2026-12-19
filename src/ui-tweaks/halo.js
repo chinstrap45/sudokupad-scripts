@@ -1,19 +1,46 @@
 import { SVG_NS } from './names.js'
 import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDER_GROUPS, HALO_GROUPS, MIXED_SHAPE_SELECTOR } from './board-css.js'
 
-// What a copy needs to draw as its text does: it carries no class or id, so no rule of SudokuPad's or a script's reaches it.
-const COPIED_STYLES = ['display', 'visibility', 'opacity', 'font-family', 'font-size', 'font-style', 'font-weight', 'font-variant', 'letter-spacing', 'text-transform',
-  'text-anchor', 'dominant-baseline', 'transform', 'transform-origin', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'paint-order']
-/** @param {Element} text */
-function copyText (text) {
-  const copy = /** @type {Element} */ (text.cloneNode(true))
+// A copy keeps its text's class and attributes, so SudokuPad's rules place and size it wherever the board is drawn: SudokuPad's Screenshot copies only some
+// of the page's rules (docs/research/sudokupad-screenshot-tool.md). Its paint is frozen inline. Where it takes its shape is written inline only when a rule
+// that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
+const PAINT_STYLES = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'paint-order']
+const SHAPE_STYLES = ['font-family', 'font-size', 'font-style', 'font-weight', 'font-variant', 'letter-spacing', 'text-transform', 'text-anchor', 'dominant-baseline', 'transform', 'transform-origin']
+/** @typedef {{ under: Element, over?: Element, shape: string[][] }} HaloRead the copy, and the text's shape styles part by part */
+/**
+ * @param {Element} text
+ * @param {boolean} copiedOver
+ * @returns {HaloRead}
+ */
+function copyText (text, copiedOver) {
+  const under = /** @type {Element} */ (text.cloneNode(true))
   const from = [text, ...text.querySelectorAll('*')]
-  for (const [i, part] of [copy, ...copy.querySelectorAll('*')].entries()) {
+  const shape = []
+  for (const [i, part] of [under, ...under.querySelectorAll('*')].entries()) {
     const computed = window.getComputedStyle(from[i])
-    for (const name of ['id', 'class', 'style']) part.removeAttribute(name)
-    for (const name of COPIED_STYLES) /** @type {SVGElement} */ (part).style.setProperty(name, computed.getPropertyValue(name))
+    part.removeAttribute('id')
+    for (const name of PAINT_STYLES) /** @type {SVGElement} */ (part).style.setProperty(name, computed.getPropertyValue(name))
+    shape.push(SHAPE_STYLES.map((name) => computed.getPropertyValue(name)))
   }
-  return copy
+  return { under, over: copiedOver ? /** @type {Element} */ (under.cloneNode(true)) : undefined, shape }
+}
+
+// Writes on the copies in the page each shape style their classes did not give them. All reads come before the writes.
+/** @param {HaloRead[]} made */
+function fitCopies (made) {
+  const misses = []
+  for (const { under, over, shape } of made) {
+    const overParts = over ? [over, ...over.querySelectorAll('*')] : []
+    for (const [i, part] of [under, ...under.querySelectorAll('*')].entries()) {
+      const computed = window.getComputedStyle(part)
+      for (const [at, name] of SHAPE_STYLES.entries()) {
+        if (computed.getPropertyValue(name) !== shape[i][at]) misses.push({ parts: [part, overParts[i]], name, value: shape[i][at] })
+      }
+    }
+  }
+  for (const { parts, name, value } of misses) {
+    for (const part of parts) if (part) /** @type {SVGElement} */ (part).style.setProperty(name, value, 'important')
+  }
 }
 
 /**
@@ -76,10 +103,11 @@ const wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]))
  * Reads a text's copy: null when the text is not shown or a shape covers it. The copy stays detached, so reading a text's rects, box and styles writes nothing to the page.
  * @param {Element} text
  * @param {SVGGeometryElement[] | undefined} shapes the opaque shapes of a mixed group
+ * @param {boolean} copiedOver
  */
-function readCopy (text, shapes) {
+function readCopy (text, shapes, copiedOver) {
   const shown = text.getClientRects().length > 0 && !(shapes && isCovered(/** @type {SVGGraphicsElement} */ (text), shapes))
-  return shown ? copyText(text) : null
+  return shown ? copyText(text, copiedOver) : null
 }
 
 // Takes a text's copies out of the layer and the map.
@@ -114,7 +142,8 @@ function drawHaloCopies (plan) {
     const mixed = HALO_MIXED_GROUPS.includes(id)
     const all = [...source.querySelectorAll('text')]
     const texts = only ? all.filter((text) => only.has(text)) : all
-    reads.push({ id, source, copiedOver: HALO_UNDER_GROUPS.includes(id), all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined)]) })
+    const copiedOver = HALO_UNDER_GROUPS.includes(id)
+    reads.push({ id, source, copiedOver, all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : undefined, copiedOver)]) })
   }
   if (rebuilt) {
     layer?.remove()
@@ -126,13 +155,15 @@ function drawHaloCopies (plan) {
   }
   const halo = childGroup(/** @type {Element} */ (layer), HALO_CLASS)
   const top = childGroup(/** @type {Element} */ (layer), HALO_TOP_CLASS)
+  /** @type {HaloRead[]} */
+  const made = []
   for (const { id, source, copiedOver, all, whole, opacity, copies } of reads) {
+    made.push(...copies.flatMap(([, copy]) => copy ? [copy] : []))
     const under = childGroup(halo, id)
     const over = copiedOver ? childGroup(top, id) : undefined
     if (whole) {
       const entries = new Map()
-      const shown = copies.filter(([, copy]) => copy)
-      for (const [text, copy] of shown) entries.set(text, { under: /** @type {Element} */ (copy), over: copiedOver ? /** @type {Element} */ (copy).cloneNode(true) : undefined })
+      for (const [text, copy] of copies) if (copy) entries.set(text, { under: copy.under, over: copy.over })
       under.replaceChildren(...[...entries.values()].map((entry) => entry.under))
       over?.replaceChildren(...[...entries.values()].map((entry) => /** @type {Element} */ (entry.over)))
       haloCopies.set(id, entries)
@@ -147,7 +178,7 @@ function drawHaloCopies (plan) {
           dropCopies(entries, text)
           continue
         }
-        const entry = { under: copy, over: copiedOver ? /** @type {Element} */ (copy.cloneNode(true)) : undefined }
+        const entry = { under: copy.under, over: copy.over }
         if (old) {
           old.under.replaceWith(entry.under)
           if (old.over && entry.over) old.over.replaceWith(entry.over)
@@ -164,6 +195,7 @@ function drawHaloCopies (plan) {
     hideAs(under, source, opacity)
     if (over) hideAs(over, source, opacity)
   }
+  fitCopies(made)
 }
 
 const HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(', ')
