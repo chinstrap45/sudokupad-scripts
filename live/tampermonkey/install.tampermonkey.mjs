@@ -7,9 +7,9 @@ import { headerField, headerVersion } from '../../userscript-header.js'
 import { RAW } from '../../site-pages.js'
 import { newPage, gotoPuzzle, startPuzzle } from '../page.mjs'
 import { SCRIPTS } from '../scripts.mjs'
-import { BROWSER, PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from '../session.mjs'
+import { PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { checkForUpdate, installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
+import { BROWSER, checkForUpdate, installedScripts, installScript, launchTampermonkey, serveFiles } from './tampermonkey.mjs'
 
 const readFile = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
 // Auto Color Cells' old address, kept as a frozen handover (script-registry.js's HANDOVERS), and its new one.

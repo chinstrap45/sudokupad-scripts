@@ -19,13 +19,15 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { harPath, MAX_AGE_MS } from '../cache.mjs'
-import { BROWSER, launchPersistent } from '../session.mjs'
+import { browserFrom, launchPersistent } from '../session.mjs'
 import { connectRdp } from './rdp.mjs'
 
 // Tampermonkey's Chrome Web Store id (its FAQ Q406). An unpacked copy gets another id, derived from its path.
 const STORE_ID = 'dhdgffkkebhmkfjojejmpbldmpobfkfo'
 // `prodversion` must be at least the extension's `minimum_chrome_version` (120 for 5.5.1).
 const CRX_URL = `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0.0.0&acceptformat=crx3&x=id%3D${STORE_ID}%26uc`
+// The browser `LIVE_BROWSER` names, checked by session.mjs's own reader of it.
+export const BROWSER = browserFrom(process.env)
 const FETCH_MS = 60000
 // Tampermonkey's add-on id in Firefox, and addons.mozilla.org's record of it, which names the current signed xpi.
 const ADDON_ID = 'firefox@tampermonkey.net'
