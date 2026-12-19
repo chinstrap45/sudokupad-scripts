@@ -1,5 +1,13 @@
 // The planted-bug sweep (#727): every plant on every seed under every configuration, each hunt for a fixed budget, each catch replayed from its own path. Not a check itself.
 
+// `1/4` is the first of four parts: every fourth plant, so the parts together hold each plant once.
+/** @template T @param {T[]} plants @param {string} shard @returns {T[]} */
+export function shardPlants (plants, shard) {
+  const [index, count] = /^(\d+)\/(\d+)$/.exec(shard)?.slice(1).map(Number) ?? []
+  if (!(index >= 1 && index <= count)) throw new Error(`--shard must be <part>/<parts>, such as 1/4, not "${shard}"`)
+  return plants.filter((_, i) => i % count === index - 1)
+}
+
 /** @type {(range: { base: number, count: number }) => number[]} */
 export const seedList = ({ base, count }) => Array.from({ length: count }, (_, i) => base + i)
 

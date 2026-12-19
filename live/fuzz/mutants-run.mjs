@@ -2,7 +2,7 @@
 // mutant in place of its script on K seeds with a short budget, like `fuzz:plants`. A mutant that crashes the page when it loads, or whose changed code no hunt ran, is reported as that and not
 // counted as a miss. Prints a table per script (`mutants-stats.mjs`). The shipped `*.user.js` are only read. Not in `npm test`: it runs for (scripts x mutants x seeds x budget).
 //   npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--sample-seed <n>] [--coverage-runs <k>] [--shrink-minutes <m>] [--file <script> ...] [--config <name>] [--json <path>]
-// `--json` also writes the outcomes to a file, a part of the monthly score (`score.mjs`, #1749).
+// `--json` also writes the outcomes to a file.
 import { writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'

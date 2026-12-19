@@ -3,7 +3,7 @@
 // (`configs.mjs`) run on the same seeds and print side by side. Each catch is replayed from its own path and the ones that fail to repeat are counted. The shipped
 // `*.user.js` are only read. Not in `npm test`: it runs for (plants x seeds x configurations x budget).
 //   npm run fuzz:plants -- [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--shrink-minutes <m>] [--plant <id> ...] [--config <name> ...] [--no-replay-check] [--coverage] [--shard <part>/<parts>] [--json <path>]
-// `--shard 1/4` runs every fourth plant; `--json` also writes the runs to a file, a part of the monthly score (`score.mjs`, #1749), which takes one configuration.
+// `--shard 1/4` runs every fourth plant; `--json` also writes the runs to a file, and takes one configuration.
 // `--coverage` runs every hunt with the scripts tagged and V8 coverage on (`coverage.mjs`, #729), to compare a run with and without it on the same seeds.
 // `--config` twice or more compares them (the first is the baseline); with none the run is the default configuration. The seeds are `--seed` and the K-1 after it, the same for every plant and configuration.
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -17,8 +17,7 @@ import { SCRIPT_FILES } from '../session.mjs'
 import { numberOption } from './cli-number.mjs'
 import { applyPlant, PLANTS, plantById } from './plants.mjs'
 import { compareTable } from './plants-stats.mjs'
-import { seedList, sweep } from './plants-sweep.mjs'
-import { shardPlants } from './score.mjs'
+import { seedList, shardPlants, sweep } from './plants-sweep.mjs'
 
 const DEFAULT_SEEDS = 5
 const DEFAULT_BUDGET_SECONDS = 60
