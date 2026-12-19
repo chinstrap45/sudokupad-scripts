@@ -202,7 +202,7 @@ describe('ci.yml (#1027)', () => {
   })
 })
 
-describe('fuzz-pr.yml (#724)', () => {
+describe('fuzz-pr.yml: the fuzz smoke (#724, #1747)', () => {
   const yml = read('fuzz-pr.yml')
   const paths = () => section(yml, 'on').split('paths:\n')[1].split('\n').map((l) => /^ {6}- (.+)$/.exec(l)?.[1]).filter(Boolean)
   const covered = (file) => paths().some((p) => p === file || (p.endsWith('/**') && file.startsWith(p.slice(0, -2))))
@@ -212,29 +212,15 @@ describe('fuzz-pr.yml (#724)', () => {
     assert.doesNotMatch(section(yml, 'on'), /^ {2}(push|schedule|workflow_dispatch):/m)
   })
 
-  it('runs on a change to a script, lib/, the fuzz harness or the lockfile (a new Playwright is a new Chromium)', () => {
-    for (const file of [...scriptFiles(), 'lib/sudokupad.js', 'live/fuzz/fuzz.mjs', 'package-lock.json']) assert.ok(covered(file), file)
-    assert.ok(!covered('color-by-digit.user.js'), 'the frozen handover is not fuzzed')
+  it('runs on a change to the fuzz harness or the lockfile (a new Playwright is a new Chromium)', () => {
+    for (const file of ['live/fuzz/fuzz.mjs', 'live/fuzz/fuzz.smoke.mjs', 'package-lock.json']) assert.ok(covered(file), file)
   })
 
-  it('runs on a change to the script registry', () => {
-    for (const file of ['script-registry.js']) assert.ok(covered(file), file)
+  it('does not run on a change to a script or lib/ alone', () => {
+    for (const file of [...scriptFiles(), 'lib/sudokupad.js']) assert.ok(!covered(file), file)
   })
 
-  it('puts in focus each changed script the registry lists for SudokuPad, and no other changed *.user.js', () => {
-    const script = /run: \|\n((?: {10}.*\n)+)/.exec(stepWith(yml, 'npm run test:fuzz -- --minutes') + '\n')[1].replace(/^ {10}/gm, '')
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fuzz-pr-focus-'))
-    try {
-      fs.writeFileSync(path.join(dir, 'git'), '#!/bin/sh\nprintf "%s\\n" $CHANGED\n', { mode: 0o755 })
-      fs.writeFileSync(path.join(dir, 'npm'), '#!/bin/sh\necho "npm $*"\n', { mode: 0o755 })
-      const changed = ['dark-page.user.js', 'color-by-digit.user.js', 'logic-masters-puzzle-preview.user.js', 'logic-masters-list-tools.user.js', 'deleted.user.js', 'ui-tweaks.user.js']
-      const r = spawnSync('bash', ['-e', '-c', script], { cwd: ROOT, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHANGED: changed.join(' '), BASE_REF: 'main', RUNNER_TEMP: dir }, encoding: 'utf8' })
-      assert.equal(r.status, 0, r.stderr)
-      assert.match(r.stdout, /^npm run test:fuzz -- --minutes 5 --shrink-minutes 3 --focus dark-page --focus ui-tweaks$/m)
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
-  })
-
-  it('runs on a change to any module the fuzz imports from outside live/fuzz/, found by following its imports', () => {
+  it('runs on a change to any harness module the fuzz imports from outside live/fuzz/, found by following its imports', () => {
     const seen = new Set()
     const queue = fs.readdirSync(path.join(ROOT, 'live', 'fuzz')).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => `live/fuzz/${f}`)
     while (queue.length) {
@@ -248,70 +234,35 @@ describe('fuzz-pr.yml (#724)', () => {
         if (fs.existsSync(path.join(ROOT, target)) && fs.statSync(path.join(ROOT, target)).isFile()) queue.push(target)
       }
     }
-    const outside = [...seen].filter((f) => !f.startsWith('live/fuzz/'))
+    // lib/ and the scripts are the code under test, which starts no smoke (#1747).
+    const outside = [...seen].filter((f) => !f.startsWith('live/fuzz/') && !f.startsWith('lib/') && !f.endsWith('.user.js'))
     for (const file of ['live/session.mjs', 'script-registry.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
     for (const file of outside) assert.ok(covered(file), `${file} is imported by the fuzz and no path of fuzz-pr.yml covers it`)
   })
 
-  it('fuzzes for 5 minutes with the changed scripts in focus, and files no issue and runs no other live test', () => {
-    const fuzz = stepWith(yml, 'npm run test:fuzz -- --minutes')
-    assert.match(fuzz, /npm run test:fuzz -- --minutes 5 /)
-    assert.match(fuzz, /git diff --name-only "origin\/\$BASE_REF\.\.\.HEAD" -- '\*\.user\.js'/)
-    assert.match(fuzz, /--focus/)
-    assert.match(fuzz, /set -o pipefail/, 'without it tee hides the fuzz exit code from the default shell')
-    assert.doesNotMatch(yml, /file-issue-once|gh issue/)
+  it('runs the smoke test on every run it starts, and no other test', () => {
+    const smoke = stepWith(yml, 'run: npm run test:fuzz:smoke')
+    assert.doesNotMatch(smoke, /^ {8}if:/m)
     assert.doesNotMatch(yml, /test:tampermonkey|test:live/)
   })
 
-  it('runs the smoke test when the fuzz harness changed against the base, and not otherwise', () => {
-    const smoke = stepWith(yml, 'run: npm run test:fuzz:smoke')
-    const gate = /^ {8}if: \$\{\{ !cancelled\(\) && steps\.(\w+)\.outputs\.(\w+) == 'true' \}\}$/m.exec(smoke)
-    assert.ok(gate, `the smoke step runs only when the harness changed: ${/if: .*/.exec(smoke)?.[0]}`)
-    const detect = stepWith(yml, '-- live/fuzz')
-    assert.ok(detect.includes(`id: ${gate[1]}`), 'the smoke step reads the detecting step')
-    assert.match(detect, /git diff --name-only "origin\/\$BASE_REF\.\.\.HEAD" -- live\/fuzz/)
-    // Run the detecting step's script with a git that answers a changed file, then none: it must write true, then false.
-    const script = /run: \|\n((?: {10}.*\n)+)/.exec(detect + '\n')[1].replace(/^ {10}/gm, '')
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fuzz-pr-harness-'))
-    try {
-      fs.writeFileSync(path.join(dir, 'git'), '#!/bin/sh\nprintf "%s" "$CHANGED"\n', { mode: 0o755 })
-      for (const [changed, expected] of [['live/fuzz/fuzz.mjs\n', 'true'], ['', 'false']]) {
-        const output = path.join(dir, `out-${expected}`)
-        const r = spawnSync('bash', ['-e', '-c', script], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CHANGED: changed, GITHUB_OUTPUT: output, BASE_REF: 'main' }, encoding: 'utf8' })
-        assert.equal(r.status, 0, r.stderr)
-        assert.equal(fs.readFileSync(output, 'utf8').trim(), `${gate[2]}=${expected}`)
-      }
-    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
-  })
-
-  it('is advisory: it files no issue and its token can only comment on the pull request (#1030)', () => {
-    assert.match(yml, /^permissions:\n {2}contents: read\n {2}pull-requests: write\n/m)
-    assert.doesNotMatch(yml, /issues: write/)
+  it('is advisory: it files no issue and comments nothing, so its token only reads (#1030)', () => {
+    assert.match(yml, /^permissions:\n {2}contents: read\n\n/m)
+    assert.doesNotMatch(yml, /file-issue-once|gh issue|gh pr|gh api|: write/)
   })
 
   it('cancels a superseded run, since the run on the old head is worthless', () => {
     assert.equal(cancelInProgress(yml), 'true')
   })
+})
 
-  it('fails a run with no verdict, through pr-verdict.mjs, and leaves one comment that a later push edits (#1030)', () => {
-    const verdict = stepWith(yml, 'run: node live/fuzz/pr-verdict.mjs')
-    assert.match(verdict, /if: \$\{\{ !cancelled\(\) \}\}/)
-    assert.match(verdict, /FUZZ_OUTCOME: \$\{\{ steps\.fuzz\.outcome \}\}/)
-    assert.match(verdict, /SMOKE_OUTCOME: \$\{\{ steps\.smoke\.outcome \}\}/, 'a red smoke test is red in the comment too')
-    assert.match(verdict, /"\$SMOKE_OUTCOME"/)
-    assert.match(stepWith(yml, 'run: npm run test:fuzz:smoke'), /id: smoke/)
-    const comment = stepWith(yml, 'Comment the result on the pull request')
-    assert.match(comment, /if: .*!cancelled\(\).*steps\.verdict\.outcome == 'success'.*steps\.verdict\.outcome == 'failure'.*head\.repo\.full_name == github\.repository/, "a fork's token cannot comment, and a green run edits an earlier red comment")
-    assert.match(comment, /elif \[ "\$VERDICT" = failure \]/, 'a green run creates no comment')
-    const marker = /export const COMMENT_MARKER = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'live', 'fuzz', 'pr-verdict.mjs'), 'utf8'))[1]
-    assert.ok(comment.includes(`startswith("${marker}")`), 'the step looks for the comment by the marker the script writes')
-    assert.match(comment, /gh api --method PATCH /)
-    assert.match(comment, /gh pr comment /)
-  })
-
-  it('puts a failure into the job summary', () => {
-    const summary = stepWith(yml, 'GITHUB_STEP_SUMMARY')
-    assert.match(summary, /if: \$\{\{ failure\(\) && steps\.fuzz\.outcome == 'failure' \}\}/)
+describe('the pull-request workflows', () => {
+  it('none runs the fuzz hunt (#1747)', () => {
+    const onPullRequest = workflowFiles.filter((f) => /^ {2}pull_request:/m.test(section(read(f), 'on')))
+    assert.ok(onPullRequest.includes('fuzz-pr.yml'))
+    for (const name of onPullRequest) {
+      assert.doesNotMatch(read(name), /npm run test:fuzz(?!:smoke)|npm run fuzz:|live\/fuzz\/(run|nightly)\.mjs/, name)
+    }
   })
 })
 

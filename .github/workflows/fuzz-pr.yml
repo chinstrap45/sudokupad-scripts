@@ -1,21 +1,12 @@
-name: Fuzz pull request
+name: Fuzz smoke on a pull request
 
-# Advisory (#1030): dev has no branch protection, so this is not a required check; a red run is read, not waited on, and it files no issue. A red run leaves one
-# comment on the pull request (edited on a later push) with the seed and the failure. A change to the fuzz harness (live/fuzz/**), to a shared live
-# module the fuzz imports (test/workflows.test.js walks the imports, so a new one fails there until it is listed) or to the lockfile starts it too, and a
-# harness change also runs the smoke test (`npm run test:fuzz:smoke`), the live test of the harness itself (live/README.md § The pull-request fuzz).
+# Advisory (#1030): dev has no branch protection, so this is not a required check; a red run is read, not waited on, and it files no issue. It runs the fuzz
+# smoke (`npm run test:fuzz:smoke`), the live test of the fuzz harness itself, when the pull request changes the harness (live/fuzz/**), a live module or the
+# script registry the fuzz imports (test/workflows.test.js walks the imports, so a new one fails there until it is listed) or the lockfile. A script or
+# lib/ is the code under test, not the harness, and starts nothing. It hunts for no bug: the nightly does (#1747, live/README.md § The pull-request fuzz smoke).
 on:
   pull_request:
     paths:
-      - adjustable-grid-labels.user.js
-      - auto-color-cells.user.js
-      - auto-rules-resizer.user.js
-      - dark-page.user.js
-      - pen-tool-extras.user.js
-      - progress-backup.user.js
-      - text-anywhere.user.js
-      - ui-tweaks.user.js
-      - lib/**
       - live/fuzz/**
       - live/all-scripts.mjs
       - live/auto-rules-resizer/auto-rules-resizer-fixtures.mjs
@@ -42,7 +33,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 # A new push to the pull request makes the run on the old one worthless.
 concurrency:
@@ -55,72 +45,8 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
-        with:
-          # The changed scripts are read from the diff against the base.
-          fetch-depth: 0
       - uses: ./.github/actions/setup-repo
         with:
           playwright: true
-      # The smoke test is the live test of the harness, so it runs only when the harness changed against the base.
-      - id: harness
-        run: |
-          changed=$(git diff --name-only "origin/$BASE_REF...HEAD" -- live/fuzz)
-          if [ -n "$changed" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
-        env:
-          BASE_REF: ${{ github.base_ref }}
-      - id: fuzz
-        run: |
-          set -o pipefail
-          # An assignment, so a git error fails the step (`bash -e`) instead of reading as "nothing changed".
-          changed=$(git diff --name-only "origin/$BASE_REF...HEAD" -- '*.user.js')
-          # Only a script the registry lists for SudokuPad is on a fuzz page: no handover, no script of another site, no deleted one.
-          fuzzed=$(node -p "require('./script-registry.js').scriptFiles().join('\\n')")
-          focus=()
-          for file in $changed; do
-            if grep -qxF "$file" <<< "$fuzzed"; then focus+=(--focus "${file%.user.js}"); fi
-          done
-          echo "focus: ${focus[*]:-none (a change to lib/ or the fuzz only)}"
-          npm run test:fuzz -- --minutes 5 --shrink-minutes 3 "${focus[@]}" 2>&1 | tee "$RUNNER_TEMP/fuzz.out"
-        env:
-          BASE_REF: ${{ github.base_ref }}
-      - id: smoke
-        name: Smoke-test the fuzz harness
-        if: ${{ !cancelled() && steps.harness.outputs.changed == 'true' }}
+      - name: Smoke-test the fuzz harness
         run: npm run test:fuzz:smoke
-      # The fuzz step exits 0 on a run that fuzzed zero action lists, and has no output at all when something before it failed: this step
-      # fails both, so neither reads as a pass, and writes the comment (live/fuzz/pr-verdict.mjs).
-      - id: verdict
-        if: ${{ !cancelled() }}
-        run: node live/fuzz/pr-verdict.mjs "$RUNNER_TEMP/fuzz.out" "$RUNNER_TEMP/fuzz-comment.md" "$FUZZ_OUTCOME" "$HEAD_SHA" "$RUN_URL" "$SMOKE_OUTCOME"
-        env:
-          FUZZ_OUTCOME: ${{ steps.fuzz.outcome }}
-          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      - name: Show the failure in the job summary
-        if: ${{ failure() && steps.fuzz.outcome == 'failure' }}
-        run: |
-          {
-            echo '## Fuzz failed'
-            echo
-            echo 'The seed, the shrunk steps and the replay command are in the output below; the replay command runs the failure again on your machine.'
-            echo
-            echo '```'
-            cat "$RUNNER_TEMP/fuzz.out"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-      # One comment per pull request, found by its first line: a red run creates it or edits it, and a later green run edits an earlier red one to say it passed, so the pull
-      # request never keeps a stale failure. A fork's token cannot comment, so a fork's pull request has none.
-      - name: Comment the result on the pull request
-        if: ${{ !cancelled() && (steps.verdict.outcome == 'success' || steps.verdict.outcome == 'failure') && github.event.pull_request.head.repo.full_name == github.repository }}
-        run: |
-          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- fuzz-pr -->")) | .id' | head -n 1)
-          if [ -n "$id" ]; then
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/fuzz-comment.md" > /dev/null
-          elif [ "$VERDICT" = failure ]; then
-            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/fuzz-comment.md"
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          VERDICT: ${{ steps.verdict.outcome }}

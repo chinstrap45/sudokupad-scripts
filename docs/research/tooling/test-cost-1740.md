@@ -7,7 +7,7 @@ figure is an estimate it says so.
 ## Size
 
 - `live/fuzz/`: 50 files, 9,478 lines. About 1,000 of them are measurement tools (`plants*`, `mutants*`), 164 the
-  per-PR verdict (`pr-verdict*`), plus `.github/workflows/fuzz-pr.yml` (127). The rest is the hunt (actions, rules, engine,
+  per-PR verdict script, plus `.github/workflows/fuzz-pr.yml` (127). The rest is the hunt (actions, rules, engine,
   reach) and its tests.
 - `test/site.test.js`: 942 lines against ~860 lines of `site/` html, css and js.
 - `.audit-ignore.md`: 531 lines, 79 sections; 39 commits since 2026-11-04.
