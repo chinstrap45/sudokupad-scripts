@@ -79,8 +79,8 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     const controls = await p.locator('#controls').boundingBox()
     const undo = await p.locator('#control-undo').boundingBox()
     const topbar = await p.locator('.topbar').boundingBox()
-    // The space between the undo button and the left of the panel, and the middle of the top bar.
-    const spots = [[controls.x + 2, undo.y + undo.height / 2], [topbar.x + topbar.width / 2, topbar.y + topbar.height / 2]]
+    // The undo button's left edge, a whole pixel inside it (Firefox hit-tests whole pixels), and the middle of the top bar.
+    const spots = [[Math.ceil(undo.x), undo.y + undo.height / 2], [topbar.x + topbar.width / 2, topbar.y + topbar.height / 2]]
     for (const spot of spots) {
       await p.mouse.click(...spot)
       assert.equal(await boxOpen(p), false, `a click at ${spot} opened no note`)
