@@ -373,14 +373,15 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.deepEqual(errors, [])
   })
 
-  it('the arrows pass over a disabled item and leave the page unscrolled', async () => {
+  it('the arrows pass over a disabled item and are kept from scrolling the page', async () => {
     const { page } = await session(join(dir, 'keyboard-disabled'))
-    await page.evaluate(() => { document.body.style.height = '3000px' })
+    // Asked after the menu's own handler has run, on the way up.
+    await page.evaluate(() => window.addEventListener('keydown', (event) => { if (event.key === 'ArrowDown') document.body.dataset.kept = String(event.defaultPrevented) }))
     await page.focus('#lm-list-tools-menu-button')
     await page.keyboard.press('Enter')
     await page.keyboard.press('ArrowDown') // over the disabled "+ Add this search"
     assert.equal(await focused(page), 'Manage lists...')
-    assert.equal(await page.evaluate(() => window.scrollY), 0)
+    assert.equal(await page.getAttribute('body', 'data-kept'), 'true')
   })
 
   it('a menu opened by the pointer takes no focus', async () => {
