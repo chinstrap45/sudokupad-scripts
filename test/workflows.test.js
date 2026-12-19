@@ -349,7 +349,11 @@ describe('pages.yml (#1531)', () => {
       fs.writeFileSync(path.join(dir, name, 'site', 'index.html'), home(name))
     }
     fs.writeFileSync(path.join(dir, 'prod', 'script-registry.js'), 'module.exports = { DEV_SCRIPTS: [] }\n')
-    for (const file of ['build-site.js', 'tag-pictures.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
+    for (const file of ['build-site.js', 'tag-pictures.js', 'site-pages.js', 'script-registry.js', 'userscript-header.js', 'changelog-check.js']) fs.copyFileSync(path.join(ROOT, file), path.join(dir, 'dev', file))
+    // The builder reads each checkout's git history for the changelog page (#1763).
+    for (const name of ['prod', 'dev']) {
+      for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@example.test', 'commit', '-q', '-m', 'files']]) assert.equal(spawnSync('git', ['-C', path.join(dir, name), ...args], { encoding: 'utf8' }).status, 0)
+    }
     const r = spawnSync('bash', ['-e', '-c', command], { cwd: dir, encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
     const out = /path: (\S+)/.exec(stepWith(yml, 'actions/upload-pages-artifact@'))[1]
