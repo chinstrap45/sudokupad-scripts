@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.182
+// @version      0.46.183
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -4004,6 +4004,9 @@ ${stack}`;
     return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks };
   }
 
+  // lib/browser.js
+  var isFirefox = () => globalThis.CSS?.supports("-moz-appearance", "none") === true;
+
   // src/text-anywhere/text-box.js
   function createTextBox({ textTool, state, parts }) {
     let endedByEnter = false;
@@ -4090,7 +4093,6 @@ ${stack}`;
       state.textBox.swapCaret = replaceTypedSymbol();
       splitTypingUndo();
     }
-    const isFirefox = () => window.CSS.supports("-moz-appearance", "none");
     function replaceTypedSymbol() {
       const selection = window.getSelection();
       const { anchorNode, anchorOffset } = selection;
@@ -4929,7 +4931,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.182";
+  var VERSION = "0.46.183";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {

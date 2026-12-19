@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.135
+// @version      0.1.136
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -46,6 +46,8 @@ var __exports = (() => {
     DEFAULT_OPTIONS: () => DEFAULT_OPTIONS,
     DIGIT_SIZES: () => DIGIT_SIZES,
     FEATURES: () => FEATURES,
+    FIREFOX_CENTER_MARK_WIDTHS: () => FIREFOX_CENTER_MARK_WIDTHS,
+    FIREFOX_LARGE_CENTER_MARK_WIDTHS: () => FIREFOX_LARGE_CENTER_MARK_WIDTHS,
     HALO_STRENGTHS: () => HALO_STRENGTHS,
     LARGE_CENTER_MARK_WIDTHS: () => LARGE_CENTER_MARK_WIDTHS,
     MARK_HALO_SIZES: () => MARK_HALO_SIZES,
@@ -1350,6 +1352,9 @@ ${stack}`;
   }
   var samePalette = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages) && Object.keys(a.colors).length === Object.keys(b.colors).length && Object.entries(a.colors).every(([key, color]) => b.colors[key] === color);
 
+  // lib/browser.js
+  var isFirefox = () => globalThis.CSS?.supports("-moz-appearance", "none") === true;
+
   // src/ui-tweaks/board-css.js
   var HIDE_SELECT_CSS = `${BOTTOM_ROW} [data-control="select"] { display: none !important; }`;
   var HALO_LAYER_ID = `${CLASS_PREFIX}halo-layer`;
@@ -1373,10 +1378,12 @@ ${group} { opacity: ${strength / 100}; }`;
   var CELL_WIDTH = 70.59;
   var CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 61.77, 8: 61.77, 9: 59.56, 10: 66.18 };
   var LARGE_CENTER_MARK_WIDTHS = { ...CENTER_MARK_WIDTHS, 1: 13.24, 2: 26.47, 3: 39.71, 4: 52.94, 5: 66.18 };
+  var FIREFOX_CENTER_MARK_WIDTHS = { 1: 11.92, 2: 23.83, 3: 35.75, 4: 47.67, 5: 59.56, 6: 57.83, 7: 62.63, 8: 63.58, 9: 62.63, 10: 64.62 };
+  var FIREFOX_LARGE_CENTER_MARK_WIDTHS = { ...FIREFOX_CENTER_MARK_WIDTHS, 1: 12.92, 2: 25.83, 3: 38.75, 4: 51.67, 5: 64.59, 9: 58.16 };
   var CENTER_COUNT_PERCENTS = { 6: 97, 7: 90, 8: 80, 9: 70, 10: 65 };
   var LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 };
-  function centerMarkScale(percent, count, large = false) {
-    const widths = large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS;
+  function centerMarkScale(percent, count, large = false, firefox = isFirefox()) {
+    const widths = firefox ? large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS : large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS;
     const width = widths[
       /** @type {keyof typeof CENTER_MARK_WIDTHS} */
       count
@@ -2053,7 +2060,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.135";
+  var VERSION = "0.1.136";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },
