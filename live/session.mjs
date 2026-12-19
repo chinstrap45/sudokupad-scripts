@@ -60,7 +60,7 @@ export function browserFrom (env) {
 }
 
 // A bad value stops the run here, at load, with exit 2: node-test.js loads this module for that before it runs any file.
-const BROWSER = (() => {
+export const BROWSER = (() => {
   try { return browserFrom(process.env) } catch (e) {
     console.error(`live/session.mjs: ${e.message}`)
     return process.exit(2)
