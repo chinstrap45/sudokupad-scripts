@@ -1,7 +1,9 @@
 // How well the fuzz catches bugs nobody chose (#723): `npm run fuzz:mutants` fuzzes the scripts once for coverage, samples mutants (`mutants.mjs`) of the code that run reached, and fuzzes each
 // mutant in place of its script on K seeds with a short budget, like `fuzz:plants`. A mutant that crashes the page when it loads, or whose changed code no hunt ran, is reported as that and not
 // counted as a miss. Prints a table per script (`mutants-stats.mjs`). The shipped `*.user.js` are only read. Not in `npm test`: it runs for (scripts x mutants x seeds x budget).
-//   npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--sample-seed <n>] [--coverage-runs <k>] [--shrink-minutes <m>] [--file <script> ...] [--config <name>]
+//   npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--sample-seed <n>] [--coverage-runs <k>] [--shrink-minutes <m>] [--file <script> ...] [--config <name>] [--json <path>]
+// `--json` also writes the outcomes to a file, a part of the monthly score (`score.mjs`, #1749).
+import { writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 import { SCRIPT_FILES, scriptSource } from '../session.mjs'
@@ -23,7 +25,7 @@ const DEFAULT_COVERAGE_RUNS = 40
 const DEFAULT_SAMPLE_SEED = 723
 const DEFAULT_SHRINK_MINUTES = 0.1
 
-const { values } = parseArgs({ options: { 'per-script': { type: 'string' }, seeds: { type: 'string' }, budget: { type: 'string' }, seed: { type: 'string' }, 'sample-seed': { type: 'string' }, 'coverage-runs': { type: 'string' }, 'shrink-minutes': { type: 'string' }, file: { type: 'string', multiple: true }, config: { type: 'string' } } })
+const { values } = parseArgs({ options: { 'per-script': { type: 'string' }, seeds: { type: 'string' }, budget: { type: 'string' }, seed: { type: 'string' }, 'sample-seed': { type: 'string' }, 'coverage-runs': { type: 'string' }, 'shrink-minutes': { type: 'string' }, file: { type: 'string', multiple: true }, config: { type: 'string' }, json: { type: 'string' } } })
 const number = (name, fallback, options) => numberOption(values, name, fallback, options)
 const perScript = number('per-script', DEFAULT_PER_SCRIPT, { positive: true, integer: true })
 const seeds = seedList({ base: number('seed', Math.floor(Math.random() * 2 ** 30), { integer: true }), count: number('seeds', DEFAULT_SEEDS, { positive: true, integer: true }) })
@@ -86,6 +88,7 @@ try {
   console.log(`\n${mutantTables(outcomes, { files, families: FAMILIES, budget }).join('\n')}`)
   const caughtRuns = outcomes.flatMap((o) => o.runs).filter((r) => r.caught)
   console.log(`${caughtRuns.filter((r) => r.replayed === false).length} of ${caughtRuns.length} catches did not replay from their path`)
+  if (values.json) writeFileSync(values.json, JSON.stringify({ kind: 'mutants', files, budget, config, sampleSeed, seeds, outcomes: outcomes.map(({ mutant: { file, family, id }, verdict, runs }) => ({ mutant: { file, family, id }, verdict, runs: runs.map(({ caught, seconds }) => ({ caught, seconds })) })) }))
 } finally {
   await browser.close()
 }
