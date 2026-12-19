@@ -48,9 +48,9 @@ test('every shared module has a test, and it imports the module', () => {
 })
 
 test('every script that imports lib/settings-dialog.js has a record in the live settings table, and the three dialog suites loop over the table', () => {
-  const copying = scriptFiles().filter((file) => libsOf(file).includes('settings-dialog') && savesSettings(file))
-  assert.ok(copying.includes('ui-tweaks.user.js'), 'UI Tweaks has a settings dialog')
-  assert.deepEqual(copying.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
+  const importing = scriptFiles().filter((file) => libsOf(file).includes('settings-dialog') && savesSettings(file))
+  assert.ok(importing.includes('ui-tweaks.user.js'), 'UI Tweaks has a settings dialog')
+  assert.deepEqual(importing.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
   for (const suite of ['settings-shell', 'settings-copy-paste', 'attacks-storage']) {
     const text = read(`live/${suite}.live.mjs`)
     assert.match(text, /SETTINGS_SCRIPTS/, `${suite} loops over the records`)

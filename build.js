@@ -7,24 +7,22 @@ const fs = require('node:fs')
 const path = require('node:path')
 const esbuild = require('esbuild')
 const { VERSION_LINE } = require('./userscript-header.js')
-const { SOURCE_FOLDERS } = require('./script-registry.js')
+const { SOURCE_FOLDERS, entryIn } = require('./script-registry.js')
 
 const CONST_VERSION = /^(const VERSION = ')(\d+)\.(\d+)\.(\d+)(')$/m
-// The bundle's exports, held in a variable of the function around it so nothing reaches the page, and handed to `module.exports` when there is one (test/ requires the root file).
+// The bundle's exports, held in a variable of the function around it so nothing reaches the page, and handed to `module.exports` when there is one (test/build.test.js compares them with the entry file's).
 const EXPORTS = '__exports'
 const RUN = 'npm run build'
 
-const entryOf = (folder) => path.join(folder, `${path.basename(folder)}.js`)
+// How a script's modules are joined into one file; test/script-from-src.js builds its bundles the same way.
+const BUNDLE = Object.freeze({ bundle: true, format: 'iife', platform: 'browser', target: 'es2023' })
 
 /** @returns {Promise<string>} the script as the sources in `root` build it, with the versions they hold */
 async function render (folder, root = __dirname) {
   const header = fs.readFileSync(path.join(root, folder, 'header.txt'), 'utf8')
   const { outputFiles } = await esbuild.build({
-    entryPoints: [path.join(root, entryOf(folder))],
-    bundle: true,
-    format: 'iife',
-    platform: 'browser',
-    target: 'es2023',
+    entryPoints: [path.join(root, entryIn(folder))],
+    ...BUNDLE,
     write: false,
     absWorkingDir: root,
     outfile: 'out.js',
@@ -67,7 +65,7 @@ async function build (file, root = __dirname) {
     const raised = isAfter(held, next) ? held.join('.') : next.join('.')
     // The raised version is written to the sources, so a rebuild finds nothing more to raise.
     /** @type {[string, RegExp][]} */
-    const versioned = [[path.join(root, folder, 'header.txt'), VERSION_LINE], [path.join(root, entryOf(folder)), CONST_VERSION]]
+    const versioned = [[path.join(root, folder, 'header.txt'), VERSION_LINE], [path.join(root, entryIn(folder)), CONST_VERSION]]
     for (const [source, pattern] of versioned) {
       fs.writeFileSync(source, fs.readFileSync(source, 'utf8').replace(pattern, (_, head, _a, _b, _c, tail) => `${head}${raised}${tail}`))
     }
@@ -86,4 +84,4 @@ if (require.main === module) {
   })()
 }
 
-module.exports = { render, build, problemWith, withoutVersions, RUN }
+module.exports = { BUNDLE, render, build, problemWith, withoutVersions, RUN }

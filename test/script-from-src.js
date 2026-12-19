@@ -7,6 +7,7 @@ const path = require('node:path')
 const { SourceMap } = require('node:module')
 const esbuild = require('esbuild')
 const { entryOf } = require('../script-registry.js')
+const { BUNDLE } = require('../build.js')
 
 const maps = new Map()
 let dir
@@ -20,7 +21,7 @@ function scriptFromSrc (file) {
   }
   const target = path.join(dir, file)
   if (!maps.has(target)) {
-    const { outputFiles } = esbuild.buildSync({ entryPoints: [entryOf(file)], bundle: true, format: 'iife', platform: 'browser', target: 'es2023', banner: { js: "'use strict';" }, sourcemap: 'external', write: false, outfile: target, logLevel: 'silent' })
+    const { outputFiles } = esbuild.buildSync({ entryPoints: [entryOf(file)], ...BUNDLE, banner: { js: "'use strict';" }, sourcemap: 'external', write: false, outfile: target, logLevel: 'silent' })
     const output = (/** @type {string} */ suffix) => outputFiles.find((out) => out.path.endsWith(suffix)).text
     fs.writeFileSync(target, output('.js'))
     maps.set(target, new SourceMap(JSON.parse(output('.map'))))

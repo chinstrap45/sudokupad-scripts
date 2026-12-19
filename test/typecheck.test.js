@@ -51,9 +51,9 @@ describe('the type check in npm run lint (#1368)', () => {
     assert.equal(status, 0, output)
   })
 
-  // A temporary folder cannot be made under a TMPDIR that does not exist, so a check that copies the tree fails here.
-  it('checks the tree in place, making no temporary folder', () => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, ['typecheck.js'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, TMPDIR: path.join(ROOT, 'no-such-tmpdir') } })
+  // Node's permission model with no write allowed: a check that copies the tree, to any folder, fails here.
+  it('checks the tree in place, writing no file or folder', () => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, ['--permission', '--allow-fs-read=*', '--allow-child-process', 'typecheck.js'], { cwd: ROOT, encoding: 'utf8' })
     assert.equal(status, 0, stdout + stderr)
   })
 

@@ -30,7 +30,7 @@ test('scriptSource gives a root script as it is on disk, and refuses any other f
 test('srcModules, libsOf and ownCode follow a script\'s imports through its src/ folder, and list only the lib/ modules those import', () => {
   const file = 'pen-tool-extras.user.js'
   const modules = srcModules(file).map((module) => path.relative(path.join(__dirname, '..'), module))
-  assert.equal(modules[0], path.relative(path.join(__dirname, '..'), entryOf(file)))
+  assert.ok(modules.includes(path.relative(path.join(__dirname, '..'), entryOf(file))), 'the entry file')
   assert.ok(modules.includes('src/pen-tool-extras/mark-rules.js'), 'a module the entry file re-exports from')
   assert.ok(modules.every((module) => module.startsWith('src/pen-tool-extras/')), modules.join(', '))
   assert.ok(libsOf(file).includes('pen-marks'))

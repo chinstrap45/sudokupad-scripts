@@ -5,12 +5,11 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { parse } = require('acorn')
-const { SOURCE_FOLDERS } = require('../script-registry.js')
+const { SOURCE_FOLDERS, entryIn } = require('../script-registry.js')
 
 const ROOT = path.join(__dirname, '..')
 const modulesOf = (folder) => fs.readdirSync(path.join(ROOT, folder)).filter((f) => f.endsWith('.js')).map((f) => `${folder}/${f}`)
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8')
-const entryOf = (folder) => `${folder}/${path.basename(folder)}.js`
 const folders = Object.values(SOURCE_FOLDERS)
 const BOOT_WAITS = new Set(['onSudokuPad', 'onDocumentReady', 'inBrowser'])
 
@@ -91,7 +90,7 @@ function libBoundExports (file, cache = new Map(), visiting = new Set()) {
 
 test('every entry file starts its script through a wait imported from lib/boot.js, and writes no boot of its own', () => {
   for (const folder of folders) {
-    const file = entryOf(folder)
+    const file = entryIn(folder)
     const source = read(file)
     const ast = astOf(file)
     const importedWaits = new Set()
@@ -141,7 +140,7 @@ test('no modules of one script import each other in a ring', () => {
 
 test('no entry file exports a lib/ name, directly or through another src/ module: a test reads lib/ itself', () => {
   for (const folder of folders) {
-    const file = entryOf(folder)
+    const file = entryIn(folder)
     assert.deepEqual([...libBoundExports(file)].sort(), [], file)
   }
 })

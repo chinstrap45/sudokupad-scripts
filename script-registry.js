@@ -25,24 +25,33 @@ const SOURCE_FOLDERS = { 'adjustable-grid-labels.user.js': 'src/adjustable-grid-
 const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))
 
+// A source folder's entry file, from the repo root.
+const entryIn = (folder) => `${folder}/${path.basename(folder)}.js`
 // The path of the entry file a published script is built from.
-const entryOf = (file) => path.join(__dirname, SOURCE_FOLDERS[file], `${path.basename(SOURCE_FOLDERS[file])}.js`)
+const entryOf = (file) => path.join(__dirname, entryIn(SOURCE_FOLDERS[file]))
 
-// An `import` or re-`export` statement's path, however many lines its names take.
-const IMPORT = /^(?:import|export)\s+(?:(?:[\w$]+\s*,\s*)?(?:\{[^}]*\}|\*(?:\s+as\s+[\w$]+)?)|[\w$]+)\s+from\s+'([^']+)'|^import\s+'([^']+)'/gm
-const importsOf = (module) => [...fs.readFileSync(module, 'utf8').matchAll(IMPORT)].map((match) => path.resolve(path.dirname(module), match[1] ?? match[2]))
+// Every file esbuild reads to build a script, from the repo root, each with what it imports. esbuild is loaded here so that only a caller of this needs it.
+const inputs = new Map()
+function inputsOf (file) {
+  if (!inputs.has(file)) {
+    const { metafile } = require('esbuild').buildSync({ entryPoints: [entryOf(file)], bundle: true, format: 'esm', write: false, metafile: true, absWorkingDir: __dirname, logLevel: 'silent' })
+    inputs.set(file, metafile.inputs)
+  }
+  return inputs.get(file)
+}
 
 // The script's own modules: its entry file and every module of its src/ folder reached from there.
 function srcModules (file) {
-  const found = new Set([entryOf(file)])
-  for (const module of found) {
-    for (const imported of importsOf(module)) if (imported.startsWith(path.dirname(entryOf(file)) + path.sep)) found.add(imported)
-  }
-  return [...found]
+  const folder = `${SOURCE_FOLDERS[file]}/`
+  return Object.keys(inputsOf(file)).filter((input) => input.startsWith(folder)).map((input) => path.join(__dirname, input))
 }
 
 // The shared modules the script's own modules import, by name. What lib/ imports in turn is not listed.
-const libsOf = (file) => [...new Set(srcModules(file).flatMap(importsOf).filter((imported) => path.dirname(imported) === path.join(__dirname, 'lib')).map((imported) => path.basename(imported, '.js')))].sort()
+function libsOf (file) {
+  const folder = `${SOURCE_FOLDERS[file]}/`
+  const imported = Object.entries(inputsOf(file)).filter(([input]) => input.startsWith(folder)).flatMap(([, { imports }]) => imports.map((i) => i.path))
+  return [...new Set(imported.filter((input) => input.startsWith('lib/')).map((input) => path.basename(input, '.js')))].sort()
+}
 const ownCode = (file) => srcModules(file).map((module) => fs.readFileSync(module, 'utf8')).join('\n')
 
 // The text of a SudokuPad script as installed, by its file name.
@@ -62,4 +71,4 @@ const guardIds = () => scriptFiles().map((file) => guardId(ownCode(file)))
 // The scripts that import the welcome bar (lib/welcome-bar.js).
 const welcomeBarScripts = () => scriptFiles().filter((file) => libsOf(file).includes('welcome-bar'))
 
-module.exports = { SOURCE_FOLDERS, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
+module.exports = { SOURCE_FOLDERS, entryIn, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

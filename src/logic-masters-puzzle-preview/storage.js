@@ -15,7 +15,7 @@ const openDb = () => new Promise((resolve) => {
   open.onerror = () => resolve(null) // private window or storage blocked: work without a cache
 })
 
-// Opened on first use, so a test that requires the built file in Node never reaches for IndexedDB.
+// Opened on first use, so a test that imports the script in Node never reaches for IndexedDB.
 let opened = null
 const database = () => (opened ??= openDb())
 

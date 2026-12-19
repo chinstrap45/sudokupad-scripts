@@ -50,7 +50,7 @@ const FEATURES = {
 }
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
-// The tests in test/ import these names, and build.js hands them to the built file's module.exports.
+// The script's exports: the built file's module.exports holds the same names.
 export {
   READERS,
   VERSION,

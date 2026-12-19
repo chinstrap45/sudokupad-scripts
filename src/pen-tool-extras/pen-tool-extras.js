@@ -108,7 +108,7 @@ const FEATURES = {
   }
 }
 
-// The tests in test/ import these names, and build.js hands them to the built file's module.exports.
+// The script's exports: the built file's module.exports holds the same names.
 export { VERSION, FEATURES }
 export { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, MARK_VALUES, MARKS_LAYER_ID, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, stepType, addedMark, isEdgeActs, penValuesOf, planActs, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES } from './mark-rules.js'
 export { READERS, copiedSettings, readPenColors, startupPenColors, PRESET_LABELS } from './colors.js'

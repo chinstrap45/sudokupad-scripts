@@ -15,8 +15,8 @@ const installable = () => readdirSync(ROOT).filter((file) => file.endsWith('.use
 
 describe('the live settings-dialog records', () => {
   it('every script that imports lib/settings-dialog.js has a record', () => {
-    const copying = installable().filter((file) => importsSettingsDialog(file) && savesSettings(file))
-    assert.deepEqual(copying.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
+    const importing = installable().filter((file) => importsSettingsDialog(file) && savesSettings(file))
+    assert.deepEqual(importing.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
   })
 
   it('every record names a script that exists and imports the module', () => {

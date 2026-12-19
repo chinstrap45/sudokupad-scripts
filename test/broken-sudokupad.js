@@ -30,7 +30,7 @@ function pageStandIn (record, depthLimit) {
         if (key === Symbol.toPrimitive) return () => ''
         if (key === Symbol.iterator) return function * () {}
         if (key === 'length') return 0
-        if (key === 'addEventListener') return (type, fn) => { if (typeof fn === 'function') record.add({ where: `${on} ${type} listener`, on, fn, listener: true, line: record.lineOf() }) }
+        if (key === 'addEventListener') return (type, fn) => { if (typeof fn === 'function') record.add({ where: `${on} ${type} listener`, on, fn, listener: true, at: record.placeOf() }) }
         if (depth >= depthLimit) return undefined
         const child = make('element', depth + 1)
         stored.set(key, child)
@@ -113,15 +113,15 @@ function sudokupadStandIn (features, record, broken) {
 }
 
 // Starts `file` (a `scriptFromSrc` bundle) on the working stand-in page. Returns `escaped`, each throw that left the script so far, as
-// `{ where, on, error }`; `added`, every way back into the script not yet taken, as `{ where, on, fn, listener, line }`, `line` being the
-// script's line that added a listener; `take`, which takes one of them with the event given and counts its throw; `warnings`, what the script warned in the console from then on; `startupWarnings`, what
+// `{ where, on, error }`; `added`, every way back into the script not yet taken, as `{ where, on, fn, listener, at }`, `at` being the
+// `{ line, column }` of the script that added a listener; `take`, which takes one of them with the event given and counts its throw; `warnings`, what the script warned in the console from then on; `startupWarnings`, what
 // it warned before then, where the guard's startup catch reports a throw that would otherwise have left the script; `broken`, whose
 // `now` changes SudokuPad; and `roots`, SudokuPad's roots the script declares (`Framework`, `ToolPen`), and `document`, on each of which a test may set a member.
 function startOnStandInPage (file, features, depthLimit = DEPTH) {
   const broken = { now: false }
   const added = []
   // Where in the script a call came from, read off the stack, so a listener added by a shared module is told from the script's own.
-  const lineOf = () => {
+  const placeOf = () => {
     const limit = Error.stackTraceLimit
     Error.stackTraceLimit = 40
     const { stack } = new Error()
@@ -131,7 +131,7 @@ function startOnStandInPage (file, features, depthLimit = DEPTH) {
     const [line, column] = hit.split(':').map((part) => parseInt(part, 10))
     return { line, column }
   }
-  const record = { add: (entry) => added.push(entry), lineOf }
+  const record = { add: (entry) => added.push(entry), placeOf }
   const page = pageStandIn(record, depthLimit)
   const warnings = []
   const escaped = []
@@ -227,7 +227,7 @@ function openSettingsDialog (file, features, /** @type {SetUp} */ setUp = () => 
   page.roots.Framework.showDialog = ({ parts }) => { buttons = parts.find(({ tag }) => tag === 'options').options }
   page.roots.Framework.closeDialog = () => { closes++ }
   setUp(page.roots, page.document)
-  const shared = ({ line }) => line !== null && /[\\/]lib[\\/]/.test(sourceOf(file, line.line, line.column))
+  const shared = ({ at }) => at !== null && /[\\/]lib[\\/]/.test(sourceOf(file, at.line, at.column))
   const before = page.added.length
   const entry = page.added.find(({ where }) => where === 'Framework.addSetting().handler')
   page.escaped.splice(0)
