@@ -307,6 +307,16 @@ describe('Adjustable Grid Labels\' bands on a normal page', { concurrency: false
   }
   const BAND_LIGHT_RGB = [0xe4, 0xe1, 0xd8]
 
+  it('the board\'s box is fitted to the grid and its bands, at the size Chromium draws it, not to the runs past them', async () => {
+    // The default look, 2 sides, which has the runs. #1810: Firefox counted a run's wide stroke, and drew the puzzle at half size.
+    const opened = await openWith(browser(), [FILES[0]], { mode: 'after-start' })
+    context = opened.context
+    await opened.p.locator(LABELS).first().waitFor({ state: 'attached' })
+    const view = () => opened.p.evaluate(() => Framework.app.svgRenderer.getElem().getAttribute('viewBox'))
+    assert.equal(await settle(view, '-48 -48 640 640'), '-48 -48 640 640')
+    assert.deepEqual(opened.errors, [])
+  })
+
   it('with 2 sides the top band runs to the box\'s right edge and the left band to its bottom edge, and the box stays where SudokuPad fitted it', async () => {
     const opened = await openWith(browser(), [FILES[0]], { seed: plantEarlierInstall, mode: 'after-start' })
     context = opened.context

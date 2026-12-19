@@ -55,7 +55,8 @@ describe('Adjustable Grid Labels outside what the puzzle draws', { concurrency: 
     assert.deepEqual(move(2), Array(9).fill([-18.5, 0]), 'the left labels moved out by the right side\'s reach, the larger of the pair')
     assert.deepEqual(move(3), Array(9).fill([18.5, 0]), 'the right labels moved out by the art\'s reach')
     const bandsAfter = await bands(p)
-    assert.deepEqual(bandsAfter.map(([x, y], i) => [x - bandsBefore[i][0], y - bandsBefore[i][1]]), [[-18.5, -30.5], [-18.5, 30.5], [-18.5, -30.5], [18.5, -30.5]], 'each band moved with its side\'s labels, and the top and bottom start, and the left and right start, where the neighbouring band does')
+    // Rounded as the labels' moves are: Firefox measures the art's reach a few parts in 10^14 off.
+    assert.deepEqual(bandsAfter.map(([x, y], i) => [Math.round((x - bandsBefore[i][0]) * 1e6) / 1e6, Math.round((y - bandsBefore[i][1]) * 1e6) / 1e6]), [[-18.5, -30.5], [-18.5, 30.5], [-18.5, -30.5], [18.5, -30.5]], 'each band moved with its side\'s labels, and the top and bottom start, and the left and right start, where the neighbouring band does')
   })
 
   it('with nothing drawn past the grid the labels sit in their band against the grid: the top row\'s baselines are within the band, about 51 units', async () => {
