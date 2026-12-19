@@ -3432,7 +3432,9 @@ ${stack}`;
         parts.saving.releaseHeld();
         parts.textBox.returnFocusToNote();
       }));
-      sliders.addEventListener("input", textTool.bind((event) => parts.looks.slideLook(event.target)));
+      sliders.addEventListener("input", textTool.bind((event) => {
+        if (event.target.isConnected) parts.looks.slideLook(event.target);
+      }));
       panelParts = [tray, clear, backgroundButton, ...settingsUi.off ? [] : [settings], sliders];
       keypad().append(...panelParts);
       showHideAllLook();
