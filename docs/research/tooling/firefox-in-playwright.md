@@ -35,6 +35,24 @@ Playwright"; `--load-extension` is Chromium's. Workarounds, none run here:
   check in the Chromium Tampermonkey test relies on.
 - A profile holding the extension, or `firefoxUserPrefs`: reported to raise an "Add extension?" prompt or fail (#15299, #16544).
 
+## Tampermonkey in Playwright's Firefox: run (2026-12-19)
+
+Tampermonkey 5.5.1, the signed xpi from addons.mozilla.org (`firefox@tampermonkey.net`), Playwright 1.64.1's Firefox 157, headless,
+`launchPersistentContext`. The probe scripts were scratch and are not kept.
+
+- **Installs, both ways.** (1) The xpi copied to `<profile>/extensions/firefox@tampermonkey.net.xpi`, launched with
+  `firefoxUserPrefs` `extensions.autoDisableScopes: 0` and `extensions.enabledScopes: 15`. (2) `PLAYWRIGHT_FIREFOX_POLICIES_JSON` naming a
+  `policies.json` whose `ExtensionSettings` force-installs the xpi from a `file://` URL. Either way Tampermonkey starts with no
+  prompt, opens its welcome tab on tampermonkey.net (a Playwright `page` event), and gets a `moz-extension` UUID in `prefs.js`
+  (`extensions.webextensions.uuids`). A second launch on the same profile still has it, so the install is kept.
+- **Its pages cannot be driven.** `page.goto('moz-extension://<uuid>/options.html')` times out, even with `waitUntil: 'commit'`, and
+  so do `evaluate` and `screenshot` on that page; `window.open` of it from a web page is denied ("Access ... from script denied").
+- **So no userscript gets installed.** Opening a `.user.js` URL is taken by Tampermonkey (`NS_ERROR_ABORT` on the `goto`), and the
+  install tab it opens never shows in `context.pages()`, so there is no Install button to click; a page the script `@match`es
+  then shows it never ran.
+- **Untried:** reaching the install tab through Firefox's own remote debugging protocol (`-start-debugger-server`, which lists
+  extension tabs and evaluates in them), and filling Tampermonkey's storage in the profile directly.
+
 ## Tampermonkey on Firefox
 
 Read from Tampermonkey's documentation (`@sandbox`, `@grant`, FAQ Q404) and MDN's "Share objects with page scripts":
@@ -46,4 +64,5 @@ Read from Tampermonkey's documentation (`@sandbox`, `@grant`, FAQ Q404) and MDN'
 ## Verdict
 
 The live suite's Playwright calls work in Playwright's Firefox; whether the harness and SudokuPad do is unrun. Tampermonkey in
-Firefox has only unsupported routes, the policy file first.
+Firefox installs and stays in a persistent profile, either route, but Playwright cannot reach its pages, so it cannot install a
+userscript the way the Chromium test does.
