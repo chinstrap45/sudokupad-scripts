@@ -355,7 +355,8 @@ describe('the switch on the button at 1024x450 (#1544)', () => {
         for (const [label, want] of /** @type {[string, boolean[]][]} */ ([['Off', SWITCH_OFF], ['On', SWITCH_ON]])) {
           await modeTo(p, label)
           assert.deepEqual(await switchOn(p, BUTTON), want)
-          await assertSwitchPlaced(p, BUTTON, ['svg[data-role="chips"]', '[data-role="menu"]'])
+          // The chips themselves: Firefox measures their nested `svg` with what overflows it.
+          await assertSwitchPlaced(p, BUTTON, ['svg[data-role="chips"] [data-role="chip"]', '[data-role="menu"]'])
         }
       } finally { await context.close() }
     })

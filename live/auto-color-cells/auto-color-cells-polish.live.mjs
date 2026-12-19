@@ -30,8 +30,10 @@ const styleOf = (locator, properties, pseudo = null) => locator.evaluate((el, [n
 }, [properties, pseudo])
 // Focus from the keyboard: a key press first, so the page's last input is the keyboard and `:focus-visible` matches.
 const keyboardFocus = async (p, locator) => {
+  // Firefox takes no Shift press as keyboard input, so the focus is also asked to show, and taken away first for it to be given anew.
+  await locator.blur()
   await p.keyboard.press('Shift')
-  await locator.focus()
+  await locator.evaluate((el) => el.focus({ focusVisible: true }))
 }
 const activeSlot = (p, containerSelector) => p.evaluate((selector) => [...document.querySelectorAll(selector)].indexOf(document.activeElement), containerSelector)
 

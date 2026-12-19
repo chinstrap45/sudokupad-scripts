@@ -61,10 +61,10 @@ const BOARD = puzzleData({
 })
 
 // A page on BOARD with UI Tweaks injected and SudokuPad's Outlines on digits on. A second puzzle in the tab makes SudokuPad load Tag Manager again (`answerTagManager`).
-// `window.__shapeBox(el)`: the box of an SVG text's own shape, read with every stroke off. Firefox's `getBoundingClientRect` takes
+// `/** @type {any} */ (window).__shapeBox(el)`: the box of an SVG text's own shape, read with every stroke off. Firefox's `getBoundingClientRect` takes
 // the stroke in, so a haloed copy would never measure as its text does.
 const installShapeBox = () => {
-  window.__shapeBox = (el) => {
+  ;/** @type {any} */ (window).__shapeBox = (el) => {
     const parts = [el, ...el.querySelectorAll('*')]
     const styles = parts.map((part) => part.getAttribute('style'))
     for (const part of parts) part.style.setProperty('stroke', 'none', 'important')
@@ -271,30 +271,30 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
 
   it('a corner mark beside a center mark keeps its own color where the center mark\'s halo reaches it',
     chromiumOnly('Firefox draws a stroked and an unstroked digit on different pixels, so the halo Off and on cannot be compared pixel by pixel'), async () => {
-    await p.evaluate(() => {
-      const a = Framework.app
-      a.deselect()
-      a.select(a.grid.getCell(5, 2))
-      for (const arg of '123456789') a.act({ type: 'pencilmarks', arg })
-      for (const arg of '12345') a.act({ type: 'candidates', arg })
-      a.deselect()
+      await p.evaluate(() => {
+        const a = Framework.app
+        a.deselect()
+        a.select(a.grid.getCell(5, 2))
+        for (const arg of '123456789') a.act({ type: 'pencilmarks', arg })
+        for (const arg of '12345') a.act({ type: 'candidates', arg })
+        a.deselect()
+      })
+      const clip = await p.evaluate(() => {
+        const { x, y, width, height } = Framework.app.grid.getCell(5, 2).elem.getBoundingClientRect()
+        return { x, y, width, height }
+      })
+      const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
+      await choose(p, 'Off')
+      const off = await shot()
+      const ink = await p.evaluate(() => window.getComputedStyle(document.querySelector('#cell-pencilmarks text')).fill.match(/\d+/g).slice(0, 3).map(Number))
+      const solid = []
+      for (let i = 0; i < off.data.length; i += 4) if (ink.every((channel, c) => Math.abs(off.data[i + c] - channel) <= 8)) solid.push(i)
+      assert.ok(solid.length > 20, `solid pixels of the corner marks: ${solid.length}`)
+      await choose(p, '10 px', '100%')
+      const on = await shot()
+      const covered = solid.filter((i) => ink.some((channel, c) => Math.abs(on.data[i + c] - channel) > 40))
+      assert.equal(covered.length, 0, `${covered.length} of ${solid.length} corner mark pixels lost their color`)
     })
-    const clip = await p.evaluate(() => {
-      const { x, y, width, height } = Framework.app.grid.getCell(5, 2).elem.getBoundingClientRect()
-      return { x, y, width, height }
-    })
-    const shot = async () => decode(p, await p.screenshot({ clip, animations: 'disabled' }))
-    await choose(p, 'Off')
-    const off = await shot()
-    const ink = await p.evaluate(() => window.getComputedStyle(document.querySelector('#cell-pencilmarks text')).fill.match(/\d+/g).slice(0, 3).map(Number))
-    const solid = []
-    for (let i = 0; i < off.data.length; i += 4) if (ink.every((channel, c) => Math.abs(off.data[i + c] - channel) <= 8)) solid.push(i)
-    assert.ok(solid.length > 20, `solid pixels of the corner marks: ${solid.length}`)
-    await choose(p, '10 px', '100%')
-    const on = await shot()
-    const covered = solid.filter((i) => ink.some((channel, c) => Math.abs(on.data[i + c] - channel) > 40))
-    assert.equal(covered.length, 0, `${covered.length} of ${solid.length} corner mark pixels lost their color`)
-  })
 
   it('the halo\'s copies follow a new entry, an erased one and SudokuPad\'s Large digits', async () => {
     await choose(p, '8 px')
@@ -640,7 +640,7 @@ const looks = (p) => p.evaluate(([kinds, sampleSel]) => {
   // A text is haloed when a copy of it, at the same place and size, is in a halo group that strokes it, every tspan of the copy included.
   const read = (text, copies) => {
     const style = window.getComputedStyle(text)
-    const place = (el) => JSON.stringify([el.textContent, window.getComputedStyle(el).fontSize, ...['x', 'y', 'width', 'height'].map((side) => Math.round(window.__shapeBox(el)[side]))])
+    const place = (el) => JSON.stringify([el.textContent, window.getComputedStyle(el).fontSize, ...['x', 'y', 'width', 'height'].map((side) => Math.round(/** @type {any} */ (window).__shapeBox(el)[side]))])
     const haloed = [...document.querySelectorAll(copies)].some((copy) => place(copy) === place(text) && window.getComputedStyle(copy).strokeWidth !== '0px' && [...copy.querySelectorAll('tspan')].every((part) => window.getComputedStyle(part).strokeWidth !== '0px'))
     return { fontSize: style.fontSize, fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth, haloed }
   }
@@ -665,7 +665,7 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   const svg = document.querySelector(sampleSel)
   const boxIn = (el, cell, name) => {
     if (!el) throw new Error(`no element for ${name}`)
-    const [box, frame] = [window.__shapeBox(el), cell.getBoundingClientRect()]
+    const [box, frame] = [/** @type {any} */ (window).__shapeBox(el), cell.getBoundingClientRect()]
     const unit = 64 / frame.width
     return { text: el.textContent, left: (box.left - frame.left) * unit, top: (box.top - frame.top) * unit, width: box.width * unit, height: box.height * unit }
   }
@@ -886,7 +886,7 @@ describe('Each halo copy lies on its text, on the board and in SudokuPad\'s scre
   // Each text's box and its copy's, on the page and in the screenshot, read in an iframe of its own so the page's rules do not reach it.
   const boxes = (p) => p.evaluate(async (groups) => {
     const read = (doc) => groups.flatMap(([id, layers]) => layers.map((layer) => {
-      const box = (el) => { const { x, y, width, height } = window.__shapeBox(el); return [x, y, width, height] }
+      const box = (el) => { const { x, y, width, height } = /** @type {any} */ (window).__shapeBox(el); return [x, y, width, height] }
       return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
     }))
     const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
