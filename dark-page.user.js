@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.110
+// @version      0.7.111
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -887,6 +887,13 @@ ${stack}`;
       start.focus();
     };
     doc.addEventListener("keydown", onKey);
+    dialog.addEventListener("keyup", (event) => {
+      const target = (
+        /** @type {HTMLElement} */
+        event.target
+      );
+      if (event.key === "Tab" && target !== dialog && !target.closest(".dialog-options")) target.scrollIntoView({ block: "nearest" });
+    });
   }
   function actOnKeyClick(button, handler) {
     let pressed = false;
@@ -1295,7 +1302,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.110";
+  var VERSION = "0.7.111";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {
