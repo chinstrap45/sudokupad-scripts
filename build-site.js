@@ -12,9 +12,9 @@ const DEV_RAW = RAW.replace(/main\/$/, 'dev/')
 const SUFFIX = ' (dev)'
 const NOINDEX = '<meta name="robots" content="noindex">'
 const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
-// The dev homepage's warning sticker, a box of its own under the title's card (Chris, 2026-12-19, bringing back the old dev page's
-// sticker in place of designer audit 3.4's one sentence).
-const DEV_WARNING = '<p class="warning">These scripts are in development: they can break at any time, change without notice, and are made for testing, so install one only to try it. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
+// The dev homepage's warning sticker, a box of its own under the title's card with a caution-tape edge (Chris, 2026-12-19, bringing
+// back the old dev page's sticker in place of designer audit 3.4's one sentence; no "made for testing", which is not so).
+const DEV_WARNING = '<p class="warning">⚠️ These scripts are in development: they can break at any time and change without notice. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
 const ROW = /[ \t]*<section class="row[\s\S]*?<\/section>\n?/g
 
 const registryOf = (checkout) => require(path.resolve(checkout, 'script-registry.js'))
