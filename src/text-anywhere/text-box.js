@@ -72,14 +72,16 @@ export function createTextBox ({ textTool, state, parts }) {
       if (isPanelControl(event.relatedTarget)) state.textBox.caret = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).cloneRange() : null
       else finishText()
     }))
+    element.addEventListener('beforeinput', textTool.bind(typeByCommand))
+    // The kind of the last edit, and whether `typeByCommand`'s command is running.
+    let lastInput = ''
+    let byCommand = false
     // Typing grows the box, which carries the handles and may start the text scrolling.
     element.addEventListener('input', textTool.bind((event) => {
       if (!state.textBox || state.textBox.element !== element) return
+      lastInput = event.inputType
       // Only a typed character completes a symbol: deleting, pasting and Undo leave the text as it is.
-      if (event.inputType === 'insertText') {
-        state.textBox.swapCaret = replaceTypedSymbol()
-        splitTypingUndo()
-      }
+      if (event.inputType === 'insertText' && !byCommand) afterTypedCharacter()
       showTextBox(boardMap())
       clearTimeout(openNoteSaveTimer)
       openNoteSaveTimer = setTimeout(textTool.bind(saveOpenNote), OPEN_NOTE_SAVE_MS)
@@ -92,7 +94,24 @@ export function createTextBox ({ textTool, state, parts }) {
     window.getSelection().selectAllChildren(element)
     window.getSelection().collapseToEnd()
     if (shownIndex !== null && element.firstChild) window.getSelection().collapse(element.firstChild, rawOffset(note.text, shownText, shownIndex))
+
+    // Firefox undoes a run of typed characters as one step wherever the caret is put, so `splitTypingUndo` cannot end it; a character an editing command
+    // inserts is a step of its own. The one typed right after a line break is left to Firefox, so it and the break are one step, as in Chromium.
+    function typeByCommand (event) {
+      if (!isFirefox() || event.inputType !== 'insertText' || event.isComposing || lastInput === 'insertLineBreak' || lastInput === 'insertParagraph') return
+      event.preventDefault()
+      byCommand = true
+      document.execCommand('insertText', false, event.data)
+      byCommand = false
+      // Not in the command's `input` event: Firefox refuses a command run inside another, and a symbol swap is one.
+      afterTypedCharacter()
+    }
   }
+  function afterTypedCharacter () {
+    state.textBox.swapCaret = replaceTypedSymbol()
+    splitTypingUndo()
+  }
+  const isFirefox = () => window.CSS.supports('-moz-appearance', 'none')
   // A symbol the last typed character completed is typed over with its sign, as an insertion, so the caret stays after it and the browser's Undo can give the typed characters back.
   function replaceTypedSymbol () {
     const selection = window.getSelection()
@@ -119,7 +138,7 @@ export function createTextBox ({ textTool, state, parts }) {
     const { isCollapsed, anchorNode, anchorOffset } = window.getSelection()
     return Boolean(spot) && isCollapsed && anchorNode === spot.node && anchorOffset === spot.offset
   }
-  // Chromium undoes a run of typed characters as one step; putting the caret back where it is ends the run, so Ctrl+Z takes one character at a time.
+  // Chromium undoes a run of typed characters as one step; putting the caret back where it is ends the run, so Ctrl+Z takes one character at a time (Firefox: `typeByCommand`).
   function splitTypingUndo () {
     const selection = window.getSelection()
     if (!selection.rangeCount) return
