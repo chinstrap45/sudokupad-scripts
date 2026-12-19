@@ -220,27 +220,15 @@ describe('fuzz-pr.yml: the fuzz smoke (#724, #1747)', () => {
     for (const file of [...scriptFiles(), 'lib/sudokupad.js']) assert.ok(!covered(file), file)
   })
 
-  it('runs on a change to any harness module the fuzz imports from outside live/fuzz/, found by following its imports', () => {
-    const seen = new Set()
-    const queue = fs.readdirSync(path.join(ROOT, 'live', 'fuzz')).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => `live/fuzz/${f}`)
-    while (queue.length) {
-      const file = queue.pop()
-      if (seen.has(file)) continue
-      seen.add(file)
-      const source = fs.readFileSync(path.join(ROOT, file), 'utf8')
-      // Every way a fuzz module loads a file: import, require, `createRequire(import.meta.url)('…')` and a data file read through `new URL('…', import.meta.url)`.
-      for (const m of source.matchAll(/(?:from|import\(|require\(|\)\(|new URL\()\s*'(\.[^']+)'/g)) {
-        const target = path.relative(ROOT, path.join(ROOT, path.dirname(file), m[1])).split(path.sep).join('/')
-        if (fs.existsSync(path.join(ROOT, target)) && fs.statSync(path.join(ROOT, target)).isFile()) queue.push(target)
-      }
-    }
+  it('runs on a change to any harness module the fuzz imports from outside live/fuzz/, found by following its imports', async () => {
+    const { fuzzImports } = await import('../live/fuzz/imports.mjs')
     // lib/ and the scripts are the code under test, which starts no smoke (#1747).
-    const outside = [...seen].filter((f) => !f.startsWith('live/fuzz/') && !f.startsWith('lib/') && !f.endsWith('.user.js'))
+    const outside = [...fuzzImports()].filter((f) => !f.startsWith('live/fuzz/') && !f.startsWith('lib/') && !scriptFiles().includes(f))
     for (const file of ['live/session.mjs', 'script-registry.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
     for (const file of outside) assert.ok(covered(file), `${file} is imported by the fuzz and no path of fuzz-pr.yml covers it`)
   })
 
-  it('runs the smoke test on every run it starts, and no other test', () => {
+  it('runs the smoke test on every run it starts, and no Tampermonkey or live test', () => {
     const smoke = stepWith(yml, 'run: npm run test:fuzz:smoke')
     assert.doesNotMatch(smoke, /^ {8}if:/m)
     assert.doesNotMatch(yml, /test:tampermonkey|test:live/)

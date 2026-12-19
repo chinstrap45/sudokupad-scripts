@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileIssue, issueTrailer, run } from '../issues.mjs'
-import { FUZZ_MINUTES, FUZZ_TIMEOUT_MS, MINUTE_MS, NIGHTLY_CONFIG, NIGHTLY_HUNTS, didNotRunIssue, exitCodeFor, failureTitle, fuzzProcess, huntCount, mergeNeverRun, nightly, stepSummary, unchangedSince } from './nightly.mjs'
+import { FUZZ_MINUTES, FUZZ_TIMEOUT_MS, MINUTE_MS, NIGHTLY_CONFIG, NIGHTLY_HUNTS, didNotRunIssue, exitCodeFor, failureTitle, fuzzProcess, huntCount, mergeNeverRun, nightly, unchangedSince } from './nightly.mjs'
 import { CONFIGS } from './configs.mjs'
 import { formatFuzzReport, parseFuzzOutput } from './fuzz-report.mjs'
 
@@ -36,6 +36,7 @@ const night = (gh, outputs, ok = false) => {
   let seed = 0
   const share = Math.ceil(FUZZ_MINUTES * MINUTE_MS / list.length)
   const outcome = nightly({
+    env: {},
     runFuzz: async (s, limits) => {
       runs.push({ seed: s, ...limits })
       clock += share
@@ -172,6 +173,7 @@ const concurrent = (gh, hunts, outputs, /** @type {{ ok?: boolean, print?: (line
   let seed = 0
   const outcome = nightly({
     hunts,
+    env: {},
     runFuzz: async (s, limits) => {
       const k = runs.length
       runs.push({ seed: s, ...limits })
@@ -414,7 +416,7 @@ const ask = (changed, options, env = SCHEDULE) => unchangedSince(env, since(chan
 describe('skipping a night with nothing changed (#1750)', () => {
   it('skips when nothing changed, and when only what the fuzz does not test changed', async () => {
     assert.equal(await ask([]), GREEN_SHA)
-    assert.equal(await ask(['README.md', 'site/index.html', 'test/site.test.js', 'logic-masters-list-tools.user.js', 'src/logic-masters-list-tools/header.txt', 'color-by-digit.user.js', 'live/watch.mjs']), GREEN_SHA)
+    assert.equal(await ask(['README.md', 'site/index.html', 'test/site.test.js', 'logic-masters-list-tools.user.js', 'src/logic-masters-list-tools/header.txt', 'color-by-digit.user.js', 'live/watch.mjs', 'live/changed.mjs']), GREEN_SHA)
   })
 
   it('hunts when a SudokuPad script, its source or lib/ changed', async () => {
@@ -456,8 +458,8 @@ describe('skipping a night with nothing changed (#1750)', () => {
     const gh = fakeGh()
     let started = 0
     const outcome = await nightly({
-      skipSince: async () => GREEN_SHA,
-      summarize: (line) => stepSummary(line, { GITHUB_STEP_SUMMARY: file }),
+      env: { ...SCHEDULE, GITHUB_STEP_SUMMARY: file },
+      runner: since(['README.md']).runner,
       runFuzz: async () => { started++; return { ok: true, output: '' } },
       fileIssue: gh.file,
       newSeed: () => 1
