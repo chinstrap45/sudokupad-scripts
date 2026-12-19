@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.134
+// @version      0.1.135
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1410,14 +1410,15 @@ ${group} { opacity: ${strength / 100}; }`;
   // src/ui-tweaks/halo.js
   var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
   var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
+  var partsOf = (element) => [element, ...element.querySelectorAll("*")];
   function copyText(text, copiedOver) {
     const under = (
       /** @type {Element} */
       text.cloneNode(true)
     );
-    const from = [text, ...text.querySelectorAll("*")];
+    const from = partsOf(text);
     const shape = [];
-    for (const [i, part] of [under, ...under.querySelectorAll("*")].entries()) {
+    for (const [i, part] of partsOf(under).entries()) {
       const computed = window.getComputedStyle(from[i]);
       part.removeAttribute("id");
       for (const name of PAINT_STYLES) part.style.setProperty(name, computed.getPropertyValue(name));
@@ -1431,8 +1432,8 @@ ${group} { opacity: ${strength / 100}; }`;
   function fitCopies(made) {
     const misses = [];
     for (const { under, over, shape } of made) {
-      const overParts = over ? [over, ...over.querySelectorAll("*")] : [];
-      for (const [i, part] of [under, ...under.querySelectorAll("*")].entries()) {
+      const overParts = over ? partsOf(over) : [];
+      for (const [i, part] of partsOf(under).entries()) {
         const computed = window.getComputedStyle(part);
         for (const [at, name] of SHAPE_STYLES.entries()) {
           if (computed.getPropertyValue(name) !== shape[i][at]) misses.push({ parts: [part, overParts[i]], name, value: shape[i][at] });
@@ -2052,7 +2053,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.134";
+  var VERSION = "0.1.135";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

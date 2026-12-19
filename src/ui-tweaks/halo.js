@@ -6,17 +6,20 @@ import { HALO_LAYER_ID, HALO_CLASS, HALO_TOP_CLASS, HALO_MIXED_GROUPS, HALO_UNDE
 // that does not reach a copy (one scoped to the text's group) shapes the text (fitCopies).
 const PAINT_STYLES = ['display', 'visibility', 'opacity', 'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'paint-order']
 const SHAPE_STYLES = ['font-family', 'font-size', 'font-style', 'font-weight', 'font-variant', 'letter-spacing', 'text-transform', 'text-anchor', 'dominant-baseline', 'transform', 'transform-origin']
-/** @typedef {{ under: Element, over?: Element, shape: string[][] }} HaloRead the copy, and the text's shape styles part by part */
+/** @typedef {{ under: Element, over?: Element, shape: string[][] }} ShapedCopy a text's copies, and its shape styles part by part */
+// An element and everything in it, in document order, so a text's parts and its copies' line up by index.
+/** @param {Element} element */
+const partsOf = (element) => [element, ...element.querySelectorAll('*')]
 /**
  * @param {Element} text
  * @param {boolean} copiedOver
- * @returns {HaloRead}
+ * @returns {ShapedCopy}
  */
 function copyText (text, copiedOver) {
   const under = /** @type {Element} */ (text.cloneNode(true))
-  const from = [text, ...text.querySelectorAll('*')]
+  const from = partsOf(text)
   const shape = []
-  for (const [i, part] of [under, ...under.querySelectorAll('*')].entries()) {
+  for (const [i, part] of partsOf(under).entries()) {
     const computed = window.getComputedStyle(from[i])
     part.removeAttribute('id')
     for (const name of PAINT_STYLES) /** @type {SVGElement} */ (part).style.setProperty(name, computed.getPropertyValue(name))
@@ -25,13 +28,13 @@ function copyText (text, copiedOver) {
   return { under, over: copiedOver ? /** @type {Element} */ (under.cloneNode(true)) : undefined, shape }
 }
 
-// Writes on the copies in the page each shape style their classes did not give them. All reads come before the writes.
-/** @param {HaloRead[]} made */
+// Writes on the copies in the page each shape style their classes did not give them. All reads come before the writes, so the page restyles once and not per copy.
+/** @param {ShapedCopy[]} made */
 function fitCopies (made) {
   const misses = []
   for (const { under, over, shape } of made) {
-    const overParts = over ? [over, ...over.querySelectorAll('*')] : []
-    for (const [i, part] of [under, ...under.querySelectorAll('*')].entries()) {
+    const overParts = over ? partsOf(over) : []
+    for (const [i, part] of partsOf(under).entries()) {
       const computed = window.getComputedStyle(part)
       for (const [at, name] of SHAPE_STYLES.entries()) {
         if (computed.getPropertyValue(name) !== shape[i][at]) misses.push({ parts: [part, overParts[i]], name, value: shape[i][at] })
@@ -155,7 +158,7 @@ function drawHaloCopies (plan) {
   }
   const halo = childGroup(/** @type {Element} */ (layer), HALO_CLASS)
   const top = childGroup(/** @type {Element} */ (layer), HALO_TOP_CLASS)
-  /** @type {HaloRead[]} */
+  /** @type {ShapedCopy[]} */
   const made = []
   for (const { id, source, copiedOver, all, whole, opacity, copies } of reads) {
     made.push(...copies.flatMap(([, copy]) => copy ? [copy] : []))
