@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { addPage, addScripts, installAtIdle, openWith, reloadWith, PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from './session.mjs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { addPage, addScripts, browserFrom, chromiumOnly, installAtIdle, openWith, reloadWith, PUBLISHED_FILES, publishedSource, SCRIPT_FILES, scriptSource } from './session.mjs'
 
 // A browser, context or page that fails the test if anything is asked of it: a guard must refuse before it opens or loads anything.
 const untouched = /** @type {any} */ (new Proxy({}, { get: (_, name) => () => assert.fail(`${String(name)} was called`) }))
@@ -43,4 +45,32 @@ describe('the injection mode', () => {
       await assert.rejects(call(), /no injection mode at-noon/)
     })
   }
+})
+
+describe('LIVE_BROWSER', () => {
+  const ROOT = fileURLToPath(new URL('../', import.meta.url))
+  const run = (/** @type {string[]} */ args, /** @type {string} */ value) => spawnSync(process.execPath, args, { cwd: ROOT, env: { ...process.env, LIVE_BROWSER: value }, encoding: 'utf8' })
+
+  it('is chromium unless it says firefox', () => {
+    assert.equal(browserFrom({}), 'chromium')
+    assert.equal(browserFrom({ LIVE_BROWSER: '' }), 'chromium')
+    assert.equal(browserFrom({ LIVE_BROWSER: 'chromium' }), 'chromium')
+    assert.equal(browserFrom({ LIVE_BROWSER: 'firefox' }), 'firefox')
+  })
+
+  for (const [name, args] of /** @type {[string, string[]][]} */ ([
+    ['a live file', ['live/session.mjs']],
+    ['node-test.js, before it runs any file', ['node-test.js', 'no-such.test.js']]
+  ])) {
+    it(`stops ${name} with exit 2 on any other value, naming the two it takes`, () => {
+      const r = run(args, 'firefx')
+      assert.equal(r.status, 2, r.stderr)
+      assert.match(r.stderr, /LIVE_BROWSER is chromium or firefox, got "firefx"/)
+    })
+  }
+
+  it('gives a Chromium-only test its skip line in Firefox, and no skip in Chromium', () => {
+    assert.deepEqual(chromiumOnly('zoom keys', 'firefox'), { skip: 'Chromium only: zoom keys' })
+    assert.deepEqual(chromiumOnly('zoom keys', 'chromium'), { skip: false })
+  })
 })

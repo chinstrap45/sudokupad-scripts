@@ -391,9 +391,16 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
   const setThickness = (value) => setSlider(p, '#pen-tool-extras-thickness', value)
 
   it('edge, corner and cell dot marks are about 1.27x at 10 and 1.6x at 16 of their size at 5, and stay centred', async () => {
+    // The box of the path's own shape, read with its stroke off: Firefox's `getBoundingClientRect` of an SVG path takes in the stroke.
     const boxOf = (selector) => read((sel) => {
-      const r = document.querySelector(sel)?.getBoundingClientRect()
-      return r ? { w: r.width, h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
+      const e = /** @type {SVGElement | null} */ (document.querySelector(sel))
+      if (!e) return null
+      const style = e.getAttribute('style')
+      e.style.setProperty('stroke', 'none', 'important')
+      const r = e.getBoundingClientRect()
+      if (style === null) e.removeAttribute('style')
+      else e.setAttribute('style', style)
+      return { w: r.width, h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 }
     }, selector)
     // [kind of click, clicks to reach it, the mark it draws]
     const marks = /** @type {[kind: 'edge' | 'corner' | 'cell', clicks: number, selector: string][]} */ ([
@@ -531,9 +538,15 @@ describe('Pen Tool Extras marks: injected after Start Puzzle', { concurrency: fa
       const e = document.querySelector('#cell-pen .cell-pen.pen-z')
       if (!e) return null
       const s = window.getComputedStyle(e)
+      // Read with the stroke off, which is then added back: Firefox's `getBoundingClientRect` of an SVG path takes it in.
+      const [strokeWidth, stroke, style, box] = [parseFloat(s.strokeWidth), s.stroke, e.getAttribute('style'), /** @type {SVGGraphicsElement} */ (e).getBBox().width]
+      const fill = s.fill
+      ;/** @type {SVGElement} */ (e).style.setProperty('stroke', 'none', 'important')
       const r = e.getBoundingClientRect()
+      if (style === null) e.removeAttribute('style')
+      else e.setAttribute('style', style)
       const cell = Framework.app.puzzle.cells[0].elem.getBoundingClientRect()
-      return { cls: e.getAttribute('class'), fill: s.fill, stroke: s.stroke, across: (r.width + parseFloat(s.strokeWidth) * r.width / /** @type {SVGGraphicsElement} */ (e).getBBox().width) / cell.width, centre: [r.x + r.width / 2, r.y + r.height / 2] }
+      return { cls: e.getAttribute('class'), fill, stroke, across: (r.width + strokeWidth * r.width / box) / cell.width, centre: [r.x + r.width / 2, r.y + r.height / 2] }
     })
     const look = await settle(async () => (await dot())?.fill === PEN_4, true).then(dot)
     assert.equal(look.cls, 'cell-pen pen-z pencolor-4')

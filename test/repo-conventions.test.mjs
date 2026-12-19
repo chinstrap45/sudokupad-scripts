@@ -22,9 +22,9 @@ test('no live suite sets a phone-size viewport or SudokuPad\'s own dark mode', (
   assert.deepEqual(hits(liveSuites, /setting-darkmode/), [])
 })
 
-test('no live suite launches Chromium itself: live/session.mjs does', () => {
-  assert.deepEqual(hits(liveSuites, /\bchromium\s*\.\s*launch/), [])
-  assert.ok(hits(['live/session.mjs'], /\bchromium\s*\.\s*launch/).length > 0, 'session.mjs launches it')
+test('no live suite launches a browser itself: live/session.mjs does', () => {
+  assert.deepEqual(hits(liveSuites, /\b(chromium|firefox)\s*\.\s*launch/), [])
+  assert.ok(hits(['live/session.mjs'], /\bBROWSER_TYPES\[BROWSER\]\.launch/).length > 0, 'session.mjs launches it')
 })
 
 test('no unit test builds a store that reads undefined for a missing key, and the shared fake store reads null', () => {

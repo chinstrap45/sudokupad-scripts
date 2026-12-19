@@ -287,7 +287,9 @@ describe('the dialog\'s two columns', { concurrency: false }, () => {
     await p.setViewportSize({ width: 1366, height: 650 })
     await openDialog(p)
     const { scroll, client } = await size()
-    assert.ok(scroll - client <= 105, `${scroll - client} px below the fold`)
+    // Firefox lays the dialog's controls out about 20 px taller in all.
+    const most = browser().browserType().name() === 'firefox' ? 125 : 105
+    assert.ok(scroll - client <= most, `${scroll - client} px below the fold`)
     assert.equal(await inView(SAVE), true)
     await closeDialogWith(p, 'Cancel', DIALOG)
   })

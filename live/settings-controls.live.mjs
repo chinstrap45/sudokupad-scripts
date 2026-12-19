@@ -78,7 +78,9 @@ for (const { file, entry, editor, open } of SETTINGS_SCRIPTS) {
         const style = window.getComputedStyle(el)
         return { ...Object.fromEntries(names.map((name) => [name, style[name]])), arrow: style.backgroundImage.startsWith('url("data:image/svg+xml') }
       }), Object.keys(DROPDOWN))
-      assert.deepEqual(looks, looks.map(() => ({ ...DROPDOWN, arrow: true })))
+      // Firefox lays a select out 2 px taller than Chromium at the same font and padding, which no script sets.
+      const height = browser().browserType().name() === 'firefox' ? '31px' : DROPDOWN.height
+      assert.deepEqual(looks, looks.map(() => ({ ...DROPDOWN, height, arrow: true })))
     })
 
     it(`every control takes a click over ${MIN_TARGET} px each way or more`, async () => {

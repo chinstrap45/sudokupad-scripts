@@ -77,7 +77,8 @@ describe('the settings dialog layout', { concurrency: false }, () => {
     await openSettledEditor(p)
     const [colors, lines, marks, other] = await cells()
     assert.deepEqual([colors.text, lines.text, marks.text, other.text], ['Pen colors', 'Line settings', 'Marks to cycle', 'Other'])
-    assert.equal(colors.right <= lines.left && marks.right <= other.left, true, 'two columns')
+    // Half a pixel of slack: Firefox's edges of two cells that meet differ in the last places.
+    assert.equal(colors.right <= lines.left + 0.5 && marks.right <= other.left + 0.5, true, 'two columns')
     assert.equal(colors.top, lines.top)
     assert.equal(marks.top, other.top)
     assert.equal(lines.bottom <= marks.top, true, 'two rows')
