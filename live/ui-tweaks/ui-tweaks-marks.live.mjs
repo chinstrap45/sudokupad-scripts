@@ -665,7 +665,8 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   const svg = document.querySelector(sampleSel)
   const boxIn = (el, cell, name) => {
     if (!el) throw new Error(`no element for ${name}`)
-    const [box, frame] = [(window).__shapeBox(el), cell.getBoundingClientRect()]
+    const own = /** @type {any} */ (window).__shapeBox(el)
+    const [box, frame] = [own, cell.getBoundingClientRect()]
     const unit = 64 / frame.width
     return { text: el.textContent, left: (box.left - frame.left) * unit, top: (box.top - frame.top) * unit, width: box.width * unit, height: box.height * unit }
   }
