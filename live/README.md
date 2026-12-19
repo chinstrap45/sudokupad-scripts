@@ -373,7 +373,7 @@ fuzzes it on K seeds with a short budget each, and prints per plant the fraction
 miss prints `> <budget> s`), with a total. It is not in `npm test`; the baseline is in `docs/research/tooling/fuzz-planted-bugs.md`.
 
 ```
-npm run fuzz:plants -- [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--shrink-minutes <m>] [--plant <id> ...] [--config <name> ...] [--no-replay-check] [--coverage]
+npm run fuzz:plants -- [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--shrink-minutes <m>] [--plant <id> ...] [--config <name> ...] [--no-replay-check] [--coverage] [--shard <part>/<parts>] [--json <path>]
 ```
 
 - **Compare**: `--config` twice or more runs each plant on the same seeds under each configuration (`live/fuzz/configs.mjs`: `current`, `varied-wait`, `busy-start`, `varied-wait+busy-start`, `long-40`, `long-50`, `busy-start+long-40`, `reload-after-settings`, `busy-start+reload-after-settings`) and prints them side by side.
@@ -382,6 +382,8 @@ npm run fuzz:plants -- [--seeds <k>] [--budget <seconds per hunt>] [--seed <firs
 - **Replay check**: each catch is run again from its own path, and the table says how many did not fail again. A failure that depends on timing may not repeat.
 - **One line per run** prints as it finishes, so a killed run keeps what it found; run it under `job-run`. A failed hunt's line ends with its `replay:` command, and a
   failure that is not the plant's (a bug the shipped scripts already have) prints its error too: the table counts it only as a miss.
+- **`--shard <part>/<parts>`** runs every `<parts>`th plant, starting at `<part>`, so the parts together run each once. **`--json <path>`** also writes the runs to a file and takes one
+  `--config`. The monthly score (§ Measuring the fuzz: mutants) uses both.
 - **The plants** (`plants.mjs`) are 13 one-line bugs, each `{ id, file, kind, bug, find, replace, expect }` (`bug` says it in words): `find` and `replace` are applied to the text of the script read
   from disk and injected by `installAll`, so the root `*.user.js` never hold a bug. A `find` that matches anywhere but once fails the run before any page opens
   (`plants.test.mjs` checks every plant against the shipped scripts in `npm test`). `kind` is `rule` or `crash`; `expect` matches the failure message that counts as a catch (a crash plant names its own error text), so a
@@ -430,7 +432,7 @@ up the watch and the two keep separate concurrency groups.
 the first full result is in `docs/research/tooling/fuzz-planted-bugs.md`.
 
 ```
-npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--sample-seed <n>] [--coverage-runs <k>] [--shrink-minutes <m>] [--file <script> ...] [--config <name>]
+npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--sample-seed <n>] [--coverage-runs <k>] [--shrink-minutes <m>] [--file <script> ...] [--config <name>] [--json <path>]
 ```
 
 - **The generator** (`mutants.mjs`, on `acorn`, a direct `devDependency`; Stryker was ruled out in
@@ -449,6 +451,12 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
 **The fuzz grows by its score** (Chris, 2026-12-15, #1740): a pull request that adds or changes an action or a rule names, in its description, the mutants
 or plants it newly catches, each replayed with `--plant <id>` missed before the change and caught after it. A change that catches none is a fix to the
 harness or to a wrong rule, and says so. The measure behind the ruling is `docs/research/tooling/test-cost-1740.md`.
+
+**The monthly score** (#1749, `.github/workflows/fuzz-score.yml`, the first of the month and by hand) runs the whole sweep, one job per script, and the planted bugs, in
+four parts (`--shard`), all under `busy-start` with fixed seeds (723 for the mutants, 727 for the plants). `live/fuzz/score.mjs` puts the `--json` parts together, prints the
+tables in the run's summary and compares with the last score: a lower caught share of the fuzzed mutants (caught and missed), or planted-bug catches under half of the hunts (the "below 30 of 60" of #1749),
+files one `bug` and `needs-info` issue, "Fuzz score dropped", or comments on it while it is open. The history is the comments of the closed issue "Fuzz score history";
+only the workflow's own are read. A part that did not finish records nothing and files "Fuzz score did not run". Dispatch it on `dev`: it records whatever ref it runs on.
 
 ## The pull-request fuzz smoke
 

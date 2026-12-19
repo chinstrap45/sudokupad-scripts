@@ -12,7 +12,8 @@ const SCRIPT = path.join(ROOT, '.github', 'actions', 'file-issue-once', 'file-is
 // Each workflow's filing steps, by title: a step swapped for something else must fail here.
 const WORKFLOWS = {
   'watch.yml': ['Watch did not run: the live suite could not be checked', 'Tampermonkey test fails: a script does not install or run in real Tampermonkey'],
-  'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked']
+  'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked'],
+  'fuzz-score.yml': ['Fuzz score did not run: no score was recorded']
 }
 
 // A fake `gh` that logs its arguments and answers `issue list` with the given titles, or fails it when FAIL_LIST is set.
@@ -263,6 +264,30 @@ describe('fuzz.yml: the nightly fuzz', () => {
     const yml = read('fuzz.yml')
     assert.match(section(yml, 'permissions'), /^ {2}actions: read$/m)
     assert.match(stepWith(yml, 'actions/checkout@'), /fetch-depth: 0$/m)
+  })
+})
+
+describe('fuzz-score.yml: the monthly fuzz score (#1749)', () => {
+  const yml = read('fuzz-score.yml')
+  const job = (name) => jobs(yml).find((j) => j.name === name).block
+  const matrix = (name, key) => new RegExp(`^ {8}${key}: \\[(.+)\\]$`, 'm').exec(job(name))[1].split(', ')
+
+  it('runs monthly and by hand, and no two runs overlap or cancel', () => {
+    assert.match(section(yml, 'on'), /schedule:\n {4}- cron: '\d+ \d+ 1 \* \*'\n {2}workflow_dispatch:/)
+    assert.equal(cancelInProgress(yml), 'false')
+  })
+
+  it('sweeps every script, one job each, and runs every part of the planted bugs', () => {
+    assert.deepEqual(matrix('mutants', 'script').map((s) => `${s}.user.js`).sort(), [...scriptFiles()].sort())
+    const shards = matrix('plants', 'shard')
+    assert.deepEqual(shards, shards.map((_, i) => String(i + 1)))
+    assert.match(job('plants'), new RegExp(`--shard \\$\\{\\{ matrix\\.shard \\}\\}/${shards.length} `))
+  })
+
+  it('scores after the parts even when one failed, and only that job may write issues', () => {
+    assert.match(job('score'), /needs: \[mutants, plants\]\n(?: {4}#.*\n)? {4}if: \$\{\{ !cancelled\(\) \}\}/)
+    assert.equal(yml.split('issues: write').length, 2)
+    assert.match(job('score'), /issues: write/)
   })
 })
 
