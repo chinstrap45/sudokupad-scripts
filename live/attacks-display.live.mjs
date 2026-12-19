@@ -9,7 +9,7 @@ import { penDrawnCount, penEntries as allPenEntries } from './pen.mjs'
 import { evidenceDir, finishEvidence, startEvidence } from './evidence.mjs'
 import { settle } from './settle.mjs'
 import * as textAnywhere from './text-anywhere/text-anywhere-fixtures.mjs'
-import { useBrowser } from './session.mjs'
+import { chromiumOnly, useBrowser } from './session.mjs'
 
 const TIMED = process.env.LIVE_TIMING === '1'
 const FULLSCREEN_BUTTON = 'button[data-control="fullscreen"]'
@@ -53,7 +53,7 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
   }, textAnywhere.TEXTS)
   const emulate = (cdp, deviceScaleFactor, size = WINDOW) => cdp.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor, mobile: false })
 
-  it('attack 76: the page\'s devicePixelRatio changing leaves notes and pen lines where they were, and a note moved afterward lands on whole device pixels', async () => {
+  it('attack 76: the page\'s devicePixelRatio changing leaves notes and pen lines where they were, and a note moved afterward lands on whole device pixels', chromiumOnly('the display is emulated through a CDP session, which only Chromium has'), async () => {
     const cdp = await context.newCDPSession(p)
     await pickTool(p, 'textanywhere')
     await typeText(p, [4.5, 4.5], '15')
@@ -84,7 +84,7 @@ describe('attacks on the display and scale', { concurrency: false }, () => {
     await assertNoCrash(p, errors)
   })
 
-  it('attack 77: SudokuPad\'s fullscreen on and off leaves the notes, the pen lines and the tools where they were and working', async () => {
+  it('attack 77: SudokuPad\'s fullscreen on and off leaves the notes, the pen lines and the tools where they were and working', chromiumOnly('the display is emulated through a CDP session, which only Chromium has'), async () => {
     await pickTool(p, 'textanywhere')
     await typeText(p, [4.5, 4.5], '15')
     await pickTool(p, 'pen')

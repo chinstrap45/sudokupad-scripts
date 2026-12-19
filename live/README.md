@@ -2,7 +2,7 @@
 
 `npm run test:live` runs every `live/**/*.live.mjs` in headless Chromium on a recording of sudokupad.app (§ The recording),
 with the script under test injected. `AGENTS.md` § End-to-end seam says when to run it; this file is what you need to write or
-debug one. It needs a Playwright Chromium: `npx playwright install chromium` once per Playwright version.
+debug one. It needs a Playwright Chromium: `npx playwright install chromium` once per Playwright version (§ Running in Firefox for Firefox).
 `npm run test:live` and `npm run test:live:files -- <files>` (a run of some files) give every test a time limit (`--test-timeout` in `package.json`):
 a test that hangs on a promise that never settles fails there, and the watch reports it as a failed check. The limit is per test, so a hang that holds the
 process open (a timer, a hook that never returns) still needs a kill. Run live files through these scripts, never `node --test` directly.
@@ -202,6 +202,25 @@ error, the notice bar) and what a player expects to see. The ones for one script
 - Headless Chromium has no zoom keys, so attack 54 sets the page's CSS size and pixel ratio, which is what zoom changes.
 - Attack 56 makes every key the scripts save under throw and leaves SudokuPad's own keys alone: SudokuPad's own saves throw
   uncaught errors on a page whose whole localStorage is blocked, with no script loaded.
+
+## Running in Firefox
+
+`LIVE_BROWSER=firefox` runs the live tests in Playwright's Firefox; `chromium`, the default, in Chromium (#1792). `useBrowser` and
+`launchPersistent` (`live/session.mjs`) launch the browser it names, so every live file follows it. Any other value stops the run
+with exit 2. It needs the Firefox build of the locked Playwright, `npx playwright install firefox`, beside Chromium's:
+
+```
+LIVE_BROWSER=firefox npm run test:live
+LIVE_BROWSER=firefox npm run test:live:files -- <files>
+```
+
+- **The recording stays Chromium's.** `live/cache.mjs` records with Chromium whatever the variable says, and Firefox replays the
+  same file, so a Firefox run with no recording needs the Chromium install too.
+- **Chromium only, whatever the variable says:** the fuzz, the timing script (`live/time.mjs`) and `npm run look`. The live gate
+  (§ The live gate) is run in Chromium: leave the variable unset for it.
+- **A test that relies on Chromium's own behavior skips in Firefox** through `chromiumOnly(reason)` of `live/session.mjs`, given as
+  the options of its `it` or `describe`; the reason names that behavior and is the test's skip line. It is for a behavior of the
+  browser or of Playwright's driver for it, never for a script that fails in Firefox: that is a bug, filed as a `bug` ticket.
 
 ## The recording
 

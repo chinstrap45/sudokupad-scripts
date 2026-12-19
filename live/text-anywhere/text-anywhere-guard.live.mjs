@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { closeDialogWith, openScriptDialog, closeLeftoverDialog } from '../settings.mjs'
 import { settle } from '../settle.mjs'
-import { missingBefore, openWith, useBrowser } from '../session.mjs'
+import { chromiumOnly, missingBefore, openWith, useBrowser } from '../session.mjs'
 import { collectWarnings } from '../page.mjs'
 import { buttonLook, pressMiddle } from '../off-button.mjs'
 
@@ -87,7 +87,7 @@ for (const kase of CASES) {
       assert.equal(await bar.count(), 0)
     })
 
-    it('the script\'s other features still work', async () => {
+    it('the script\'s other features still work', chromiumOnly('the touch events are built with TouchEvent, which desktop Firefox does not have'), async () => {
       await kase.works(p)
     })
 

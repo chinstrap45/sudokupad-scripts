@@ -7,7 +7,7 @@ import { ARROW, BUTTON, DEFAULT_FILL, EDITOR, MAX_PROFILES, paletteColorOn, MENU
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton, savedState, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { readUntil, settle } from '../settle.mjs'
-import { scriptSource, useBrowser } from '../session.mjs'
+import { chromiumOnly, scriptSource, useBrowser } from '../session.mjs'
 import { middleOf } from '../input.mjs'
 
 const script = scriptSource('auto-color-cells.user.js')
@@ -39,12 +39,12 @@ describe('Auto Color Cells: the dialog', { concurrency: false }, () => {
   let context, p, cdp
   before(async () => {
     ({ context, p } = await openSession(browser(), script))
-    cdp = await context.newCDPSession(p)
     await openEditorOn(p)
   })
   after(async () => { await context?.close() })
 
   const forcedStyle = async (selector, state, properties) => {
+    cdp ??= await context.newCDPSession(p)
     await cdp.send('DOM.enable')
     await cdp.send('CSS.enable')
     const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
@@ -93,7 +93,7 @@ describe('Auto Color Cells: the dialog', { concurrency: false }, () => {
     assert.match((await styleOf(swatch, ['boxShadow'])).boxShadow, new RegExp(`${RING.replace(/[()]/g, '\\$&')} 0px 0px 0px 2px`))
   })
 
-  it('C2: a press darkens Clear all, a digit key, a swatch, Save and Cancel by 10%', async () => {
+  it('C2: a press darkens Clear all, a digit key, a swatch, Save and Cancel by 10%', chromiumOnly(':active is forced through a CDP session, which only Chromium has'), async () => {
     const layer = /rgba\(0, 0, 0, 0\.1\) 0px 0px 0px \d+(\.\d+)?px inset/
     for (const target of [p.getByRole('button', { name: 'Clear all' }), p.locator(SWATCH).nth(2)]) {
       await target.hover()

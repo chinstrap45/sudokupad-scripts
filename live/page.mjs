@@ -143,6 +143,17 @@ export const captureConsoleErrors = (page, errors) => {
 /** @type {(p: Page, url?: string) => Promise<unknown>} */
 export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'load', timeout: LOAD_MS })
 
+// Playwright's Firefox rejects the clipboard permission names a Chromium context takes, so a Firefox context is asked for none: the
+// prefs `useBrowser` launches it with give a page the same access (live/README.md § Running in Firefox).
+/**
+ * @param {string | undefined} browserName
+ * @param {import('playwright').BrowserContextOptions} options
+ */
+export const contextOptionsFor = (browserName, { permissions, ...options }) => {
+  const kept = browserName === 'firefox' ? permissions?.filter((name) => !name.startsWith('clipboard-')) : permissions
+  return kept === undefined ? options : { ...options, permissions: kept }
+}
+
 // Opens a context (the picture options, 1200x900 unless `contextOptions` say otherwise) with one page on the puzzle, served from the
 // recording, and no script. `seed(p, errors)` runs before the page loads, for init scripts and listeners that must see the load.
 // `expectedSkips` (patterns) declares the skip lines a suite plants on purpose; any other skip line lands in `errors`.
@@ -151,7 +162,7 @@ export const gotoPuzzle = (p, url = PUZZLE_URL) => p.goto(url, { waitUntil: 'loa
  * @param {{ contextOptions?: import('playwright').BrowserContextOptions, seed?: (p: Page, errors: string[]) => unknown, expectedSkips?: RegExp[], firstRun?: boolean }} [options]
  */
 export async function openPage (browser, { contextOptions = {}, seed, expectedSkips, firstRun } = {}) {
-  const context = await browser.newContext({ ...PICTURE_CONTEXT, ...contextOptions })
+  const context = await browser.newContext(contextOptionsFor(contextOptions.permissions && browser.browserType?.().name(), { ...PICTURE_CONTEXT, ...contextOptions }))
   try {
     const { p, errors } = await newPage(context, { expectedSkips, firstRun })
     if (seed) await seed(p, errors)
