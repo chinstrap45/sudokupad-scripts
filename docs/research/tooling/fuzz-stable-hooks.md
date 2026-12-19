@@ -1,6 +1,7 @@
 # Would stable `data-role` hooks have spared feature PRs their fuzz edits? (2026-12-19, #1751)
 
-Asked by #1740 Q1, option D (`docs/research/tooling/test-cost-1740.md` § The fuzz). Research only: nothing was changed.
+Asked by #1740 (Q1, option D); the ruling to measure first is in `docs/research/tooling/test-cost-1740.md` § Rulings. Research
+only: no code was changed.
 
 **Answer: no.** None of the 41 commits read would have gone without its `live/fuzz/` edit. 3 of them held a few lines a hook
 would have saved, inside a diff that a behaviour change forced anyway.
@@ -16,7 +17,9 @@ changed lines that name a selector, a label or an import, so their class (c) is 
   commit that touched `live/fuzz/` while doing other work (a script change, a sweep, CI or docs): 25 commits. Left out, as in
   the first sample: commits whose own job was the fuzz, `133bc7f6` (a fuzz smoke repair after UI Tweaks stopped saving default
   keys, which is behaviour) among them.
-- Commits after `test-cost-1740.md` was written (2026-12-15) are in neither sample.
+- The first sample is that note's list, not every commit since 12-01. It misses one that did other work, `5f24d5c2` (the
+  `dev`/`main` split: one comment string in `pr-verdict.mjs`, class (c)); it is not in the counts.
+- Commits after the history that note read (`6bb2c0e0`) are in neither sample.
 
 **Classes.** (a) a selector or label followed a rename, which a kept `data-role` hook would have avoided. (b) behaviour
 changed, so the fuzz had to change anyway (a comment or a new test that follows the behaviour counts here). (c) a type, sweep
@@ -91,6 +94,9 @@ fuzz's own words and which no hook touches.
 `page-state.mjs` and, for most, constants imported from the live fixtures (`live/*/*-fixtures.mjs`, `scripts.mjs`,
 `board.mjs`, `settings.mjs`, `pen.mjs`), which the other live tests share. So a renamed id or class is already often a fixture
 edit and no `live/fuzz/` edit at all. Moving only `actions.mjs` and `page-state.mjs` would change little.
+
+Of the two files the question names, that leaves `page-state.mjs`: 7 selectors in two scripts (6 of Text Anywhere's, and
+`#control-colorbydigit`), all imported constants.
 
 The full move, counted by hand on `d4dbd2d7` over what `fuzz.mjs`, `page-state.mjs` and `reach.mjs` reach. These are script-made
 elements named by id or class; SudokuPad's own elements cannot take a hook from us, and selectors already on a `data-*`
