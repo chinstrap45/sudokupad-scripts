@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
-const textAnywhere = require('../text-anywhere.user.js')
+const textAnywhere = require('../src/text-anywhere/text-anywhere.js')
 const { INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
 const { readIndex } = require('../lib/puzzle-index.js')
 const { puzzleKey } = require('../lib/store.js')

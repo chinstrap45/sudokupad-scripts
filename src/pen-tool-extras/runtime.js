@@ -1,7 +1,7 @@
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
 // What the script is called, and the names its stylesheet and layers share.
-// A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
+// A plain string constant on its own line, which guardId matches.
 export const SCRIPT_ID = 'pen-tool-extras'
 export const SCRIPT_NAME = 'Pen Tool Extras'
 export const CLASS_PREFIX = 'pen-tool-extras-'

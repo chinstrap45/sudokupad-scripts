@@ -11,7 +11,7 @@ import { slideTo } from '../slider.mjs'
 import { flushSave } from '../all-scripts.mjs'
 
 const { CLEAR_BUTTON, DIALOG, DIGIT_BUTTON, OPACITY_SLIDER, SIZE_SLIDER, TEXT_BOX, TEXTS } = textAnywhere
-const { HIT_MARGIN_PX } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { HIT_MARGIN_PX } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 const HOME = { width: 1200, height: 900 }
 const SPOT = [2.5, 2.5]
 const OTHER = [6.5, 5.5]

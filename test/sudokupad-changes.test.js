@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { scriptFiles, scriptSource, withoutLibBlocks } = require('../script-registry.js')
+const { scriptFiles, ownCode } = require('../script-registry.js')
 
 const LIST = path.join(__dirname, '..', 'docs', 'sudokupad-changes.md')
 const KINDS = ['replaces', 'writes']
@@ -12,17 +12,17 @@ const KINDS = ['replaces', 'writes']
 const WRITE_RECEIVER = String.raw`(?:Framework\.)?app(?:\.puzzle)?|puzzle|tool|ToolLetter\.tool|ToolPen\.tool|feature`
 const WRITE = new RegExp(String.raw`\b(?:${WRITE_RECEIVER})\.(\w+)(?:\.length)? (?:\|\||&&|\?\?|[-+*/])?= `, 'g')
 // A call that puts a function or value in place of a SudokuPad member: the shared `.wrap(owner, 'method', ...)` and Pen Tool Extras'
-// `withOwnProperty(owner, 'name', ...)`, each as the call and as the call with its member named, in either quote (a built script has double ones; its `function withOwnProperty(` is no call).
+// `withOwnProperty(owner, 'name', ...)`, each as the call and as the call with its member named, in either quote (a `function withOwnProperty(` declaration is no call).
 const REPLACE_CALLS = [
   { call: /\.wrap\(/g, named: /\.wrap\(\s*[^,]+?,\s*['"](\w+)['"]/g },
   { call: /(?<!function )\bwithOwnProperty\(/g, named: /\bwithOwnProperty\(\s*[^,]+?,\s*['"](\w+)['"]/g }
 ]
 
 // Each SudokuPad member a script's code changes, as `<kind>:<member>`: `replaces` for a call above, `writes` for a member assigned
-// directly (`app.puzzle.inGroup = true`, or `puzzle.undoStack.length = 0` for a stack emptied in place). The shared blocks copied from `lib/` are left out. A call whose member is not a
+// directly (`app.puzzle.inGroup = true`, or `puzzle.undoStack.length = 0` for a stack emptied in place). It is given a script's own code, so `lib/` is left out. A call whose member is not a
 // quoted name throws, so a change the scan cannot read never passes as none.
 function changesIn (source) {
-  const body = withoutLibBlocks(source).split('\n').filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line)).join('\n')
+  const body = source.split('\n').filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line)).join('\n')
   const found = new Set()
   for (const { call, named } of REPLACE_CALLS) {
     const members = [...body.matchAll(named)]
@@ -86,7 +86,7 @@ test('listedChanges reads the table rows and refuses a row with no reason', () =
 
 test('docs/sudokupad-changes.md lists every SudokuPad member a script replaces or writes, and none a script does not', () => {
   const listed = new Set(listedChanges(fs.readFileSync(LIST, 'utf8')))
-  const made = new Set(scriptFiles().flatMap((file) => changesIn(scriptSource(file)).map((change) => `${file}|${change}`)))
+  const made = new Set(scriptFiles().flatMap((file) => changesIn(ownCode(file)).map((change) => `${file}|${change}`)))
   assert.deepEqual([...made].filter((change) => !listed.has(change)).sort(), [], 'a script changes SudokuPad where the list does not say so')
   assert.deepEqual([...listed].filter((change) => !made.has(change)).sort(), [], 'the list names a change no script makes')
 })

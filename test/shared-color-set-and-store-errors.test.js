@@ -4,13 +4,12 @@
 // sudokupad.app: attack 79 in live/attacks-storage.live.mjs, and the settings and profiles suites of each script.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
+const { entryOf } = require('../script-registry.js')
 const { fakeClaimDocument } = require('./fake-press.js')
 const { fakeStore } = require('./fake-store.js')
 const { memoryStorage } = require('./fake-page-storage.js')
 
-const ROOT = join(__dirname, '..')
-const script = (file) => require(join(ROOT, file))
+const script = (file) => require(entryOf(file))
 const penToolExtras = script('pen-tool-extras.user.js')
 const textAnywhere = script('text-anywhere.user.js')
 const COPYING_SCRIPTS = ['adjustable-grid-labels.user.js', 'auto-rules-resizer.user.js', 'auto-color-cells.user.js', 'dark-page.user.js', 'pen-tool-extras.user.js', 'text-anywhere.user.js', 'ui-tweaks.user.js']

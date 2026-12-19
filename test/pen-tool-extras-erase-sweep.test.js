@@ -2,9 +2,9 @@
 // Blind to real SudokuPad: the eraser's pointer events. `npm run test:live` covers them on sudokupad.app: live/pen-tool-extras/pen-tool-extras-erase.live.mjs.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
 
-const penToolExtras = require(join(__dirname, '..', 'pen-tool-extras.user.js'))
+const { entryOf } = require('../script-registry.js')
+const penToolExtras = require(entryOf('pen-tool-extras.user.js'))
 
 test('Pen Tool Extras\' erase sweep: a line beats a mark at one point, and a long jump across a line takes it', () => {
   const { crossPoint, crossTo } = penToolExtras

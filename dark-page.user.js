@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Dark Page
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.109
+// @version      0.7.110
 // @author       ChinStrap
 // @description  Makes the page black around the puzzle, or another color chosen in a settings dialog. The control buttons, the two tool panels and the dialog's dimmed background go dark too, and puzzle colors stay as intended, unlike SudokuPad's dark mode.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -64,7 +64,6 @@ var __exports = (() => {
   });
 
   // lib/boot.js
-  // <lib:boot>
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
@@ -82,10 +81,8 @@ var __exports = (() => {
       document.addEventListener("DOMContentLoaded", () => start(), { once: true });
     });
   }
-  // </lib:boot>
 
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -438,10 +435,8 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
   // lib/basics.js
-  // <lib:basics>
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
@@ -454,10 +449,8 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:basics>
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -475,10 +468,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   function claimPress() {
@@ -492,10 +483,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -996,10 +985,8 @@ ${stack}`;
     wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
-  // </lib:settings-dialog>
 
   // lib/color-math.js
-  // <lib:color-math>
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
   var LIGHT_TEXT = "#dddddd";
   var DARK_TEXT = "#222222";
@@ -1054,10 +1041,8 @@ ${stack}`;
     if (!rgb) throw new RangeError(`color-math: ${background} is not a color`);
     return contrastRatio(rgb, parseColor(light)) >= contrastRatio(rgb, parseColor(dark)) ? light : dark;
   }
-  // </lib:color-math>
 
   // lib/settings-table.js
-  // <lib:settings-table>
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
@@ -1073,7 +1058,6 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
 
   // src/dark-page/page-color.js
   var DATA_KEY = "DarkPage_color";
@@ -1311,7 +1295,7 @@ ${stack}`;
   }
 
   // src/dark-page/dark-page.js
-  var VERSION = "0.7.109";
+  var VERSION = "0.7.110";
   var SCRIPT_ID = "dark-page";
   var SCRIPT_NAME = "Dark Page";
   var FEATURES = {

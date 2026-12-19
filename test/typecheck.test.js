@@ -51,6 +51,12 @@ describe('the type check in npm run lint (#1368)', () => {
     assert.equal(status, 0, output)
   })
 
+  // A temporary folder cannot be made under a TMPDIR that does not exist, so a check that copies the tree fails here.
+  it('checks the tree in place, making no temporary folder', () => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, ['typecheck.js'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, TMPDIR: path.join(ROOT, 'no-such-tmpdir') } })
+    assert.equal(status, 0, stdout + stderr)
+  })
+
   it('fails on a wrong argument to a lib export, which the linter alone accepts', () => {
     assertWrongArgument(lintCopy({ 'lib/basics.js': append(WRONG_LIB_ARGUMENT) }), 'lib/basics.js')
   })

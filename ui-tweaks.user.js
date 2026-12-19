@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.132
+// @version      0.1.133
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -84,7 +84,6 @@ var __exports = (() => {
   });
 
   // lib/boot.js
-  // <lib:boot>
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
@@ -96,10 +95,8 @@ var __exports = (() => {
       }, { once: true });
     });
   }
-  // </lib:boot>
 
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var BOARD_SELECTOR = "#board";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
@@ -453,10 +450,8 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
   // lib/basics.js
-  // <lib:basics>
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var rem = (value) => Math.round(value * 100) / 100;
   var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
@@ -473,10 +468,8 @@ ${stack}`;
     style.textContent = css;
   }
   var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:basics>
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -494,10 +487,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   function claimPress() {
@@ -511,10 +502,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -1015,10 +1004,8 @@ ${stack}`;
     wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
-  // </lib:settings-dialog>
 
   // lib/welcome-bar.js
-  // <lib:welcome-bar>
   var WELCOME_BAR_CLASS = "sudokupad-scripts-welcome-bar";
   var WELCOME_BAR_STYLE_ID = "sudokupad-scripts-welcome-bar-style";
   var actionBarCss = (bar, act) => [
@@ -1126,17 +1113,13 @@ ${stack}`;
     window.addEventListener("keydown", listener, true);
     return () => window.removeEventListener("keydown", listener, true);
   }
-  // </lib:welcome-bar>
 
   // lib/bottom-row.js
-  // <lib:bottom-row>
   var BOTTOM_ROW = ".controls-aux";
   var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
   var rowIsCapped = (doc, ownStyleId) => [...doc.querySelectorAll("style")].some((style) => style.id !== ownStyleId && /\.controls-aux\s*\{\s*max-width:/.test(style.textContent));
-  // </lib:bottom-row>
 
   // lib/settings-table.js
-  // <lib:settings-table>
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
@@ -1156,7 +1139,6 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
 
   // src/ui-tweaks/names.js
   var SCRIPT_ID = "ui-tweaks";
@@ -1733,7 +1715,6 @@ ${haloStrokeCss(`${scope} .${HALO_CLASS}`, halo, options[HALO_STRENGTH])}`
   }
 
   // lib/two-column.js
-  // <lib:two-column>
   var GRID_LINE_COLOR = "#ddd";
   var COLUMN_GAP_PX = 24;
   var ONE_COLUMN_BELOW_PX = 600;
@@ -1765,7 +1746,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
       divider: `<div class="${prefix}divider"></div>`
     };
   };
-  // </lib:two-column>
 
   // src/ui-tweaks/dialog-rows.js
   var DIALOG_ID = `${CLASS_PREFIX}dialog`;
@@ -2080,7 +2060,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.132";
+  var VERSION = "0.1.133";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

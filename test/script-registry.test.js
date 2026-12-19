@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { scriptFiles, publishedScriptFiles, scriptSource, guardId, libBlockNames, withoutLibBlocks, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, scriptSource, guardId, entryOf, srcModules, libsOf, ownCode, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
 
 test('scriptFiles lists every *.user.js at the root but a handover and a script of another site, and each handover names a script', () => {
   const root = fs.readdirSync(path.join(__dirname, '..')).filter((f) => f.endsWith('.user.js')).sort()
@@ -27,8 +27,15 @@ test('scriptSource gives a root script as it is on disk, and refuses any other f
   for (const other of ['package.json', 'color-by-digit.user.js', OTHER_SITE_SCRIPTS[0]]) assert.throws(() => scriptSource(other), { message: `no script ${other}` })
 })
 
-test('libBlockNames and withoutLibBlocks read a block whose name has a digit', () => {
-  const source = '// own\n  // <lib:color-2>\n  body\n  // </lib:color-2>\n// <lib:plain>\nx\n// </lib:plain>\n// tail\n'
-  assert.deepEqual(libBlockNames(source), ['color-2', 'plain'])
-  assert.equal(withoutLibBlocks(source), '// own\n  \n\n// tail\n')
+test('srcModules, libsOf and ownCode follow a script\'s imports through its src/ folder, and list only the lib/ modules those import', () => {
+  const file = 'pen-tool-extras.user.js'
+  const modules = srcModules(file).map((module) => path.relative(path.join(__dirname, '..'), module))
+  assert.equal(modules[0], path.relative(path.join(__dirname, '..'), entryOf(file)))
+  assert.ok(modules.includes('src/pen-tool-extras/mark-rules.js'), 'a module the entry file re-exports from')
+  assert.ok(modules.every((module) => module.startsWith('src/pen-tool-extras/')), modules.join(', '))
+  assert.ok(libsOf(file).includes('pen-marks'))
+  // lib/oklab.js is imported by lib/pen-presets.js and by no module of src/pen-tool-extras/.
+  assert.ok(!libsOf(file).includes('oklab'))
+  assert.ok(ownCode(file).includes("export const SCRIPT_ID = 'pen-tool-extras'"))
+  assert.ok(!ownCode(file).includes('function createGuard'), 'lib/ code is not the script\'s own')
 })

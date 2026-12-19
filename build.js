@@ -14,19 +14,6 @@ const CONST_VERSION = /^(const VERSION = ')(\d+)\.(\d+)\.(\d+)(')$/m
 const EXPORTS = '__exports'
 const RUN = 'npm run build'
 
-// A shared module is wrapped in the marker comments a script has always held its copied code in (`// <lib:name>` to `// </lib:name>`), which test/ and
-// live/ read. They go in as legal comments, the one kind esbuild keeps, and the `!` is dropped from the built text.
-const libMarkers = {
-  name: 'lib-markers',
-  setup (build) {
-    build.onLoad({ filter: /[\\/]lib[\\/][a-z0-9-]+\.js$/ }, (args) => {
-      const name = path.basename(args.path, '.js')
-      return { contents: `//! <lib:${name}>\n${fs.readFileSync(args.path, 'utf8')}\n//! </lib:${name}>\n`, loader: 'js' }
-    })
-  }
-}
-const MARKER = /^(\s*)\/\/! (<\/?lib:)/gm
-
 const entryOf = (folder) => path.join(folder, `${path.basename(folder)}.js`)
 
 /** @returns {Promise<string>} the script as the sources in `root` build it, with the versions they hold */
@@ -42,11 +29,10 @@ async function render (folder, root = __dirname) {
     absWorkingDir: root,
     outfile: 'out.js',
     globalName: EXPORTS,
-    plugins: [libMarkers],
     legalComments: 'inline',
     logLevel: 'silent'
   })
-  return `${header}\n(function () {\n'use strict'\n${outputFiles[0].text.replace(MARKER, '$1// $2')}\nif (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, ${EXPORTS})\n})()\n`
+  return `${header}\n(function () {\n'use strict'\n${outputFiles[0].text}\nif (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, ${EXPORTS})\n})()\n`
 }
 
 // The text with both version lines blanked, so two builds that differ only in version compare equal.

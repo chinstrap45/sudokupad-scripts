@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
-const extras = require('../pen-tool-extras.user.js')
+const extras = require('../src/pen-tool-extras/pen-tool-extras.js')
 const { saveRow } = require('../lib/settings-table.js')
 
 // Blind to real SudokuPad (`npm run test:live` covers the `Framework` calls, rendering and undo there), and to saved settings from an older version.

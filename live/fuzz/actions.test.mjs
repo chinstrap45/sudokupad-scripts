@@ -8,8 +8,7 @@ import { makeProfileEdits, PROFILE_EDITS } from './fuzz.mjs'
 import { fakeTargets } from './fake-target.mjs'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 import { FUZZ_PUZZLES, puzzleByName } from './puzzle-set.mjs'
-import { scriptFiles, libBlockNames, savesSettings } from '../../script-registry.js'
-import { readFileSync } from 'node:fs'
+import { scriptFiles, libsOf, entryOf, savesSettings } from '../../script-registry.js'
 
 const KIND_SCRIPTS = Object.fromEntries(KINDS.map((k) => [k.kind, k.scripts]))
 const START_KINDS = KINDS.filter((k) => k.start).map((k) => k.kind)
@@ -33,11 +32,11 @@ const taken = (script, text) => {
   }
 }
 
-const { THICKNESS, DASH, ARROW_SPACING } = createRequire(import.meta.url)('../../pen-tool-extras.user.js')
-const UI_TWEAKS = createRequire(import.meta.url)('../../ui-tweaks.user.js')
-const DARK_PAGE = createRequire(import.meta.url)('../../dark-page.user.js')
-const AUTO_RULES_RESIZER = createRequire(import.meta.url)('../../auto-rules-resizer.user.js')
-const { BOX_LINES, SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { THICKNESS, DASH, ARROW_SPACING } = createRequire(import.meta.url)('../../src/pen-tool-extras/pen-tool-extras.js')
+const UI_TWEAKS = createRequire(import.meta.url)('../../src/ui-tweaks/ui-tweaks.js')
+const DARK_PAGE = createRequire(import.meta.url)('../../src/dark-page/dark-page.js')
+const AUTO_RULES_RESIZER = createRequire(import.meta.url)('../../src/auto-rules-resizer/auto-rules-resizer.js')
+const { BOX_LINES, SPEED_WINDOW_MS } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 const { HELD_REPEAT_MS } = createRequire(import.meta.url)('../../lib/panel.js')
 const { pastedSettings } = createRequire(import.meta.url)('../../lib/settings-dialog.js')
 
@@ -1056,7 +1055,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
   const calls = (log, name) => log.filter(([n]) => n === name)
   const kindOf = kindsDrawn(43, 1500)
   const stepOf = (kind, arg) => String(scriptedList(puzzleByName('4x4'), [[kind, arg]])[0])
-  const requireScript = (file) => createRequire(import.meta.url)(`../../${file}`)
+  const requireScript = (file) => createRequire(import.meta.url)(entryOf(file))
   // The kinds that only open a dialog and close it, as 'pen settings' does, so a busy start leaves them out.
   const OPEN_ONLY = ['note dialog from menu', 'pen dialog from settings button']
   const NEW_KINDS = {
@@ -1170,7 +1169,7 @@ describe('the settings dialogs\' Copy, Paste, Restore defaults and error log (#9
     const dialogs = SETTINGS_SCRIPTS.map(({ entry }) => entry.toLowerCase())
     assert.deepEqual([...words].filter((w) => !dialogs.includes(w)), [], 'a word that is no dialog\'s entry')
     assert.deepEqual([...words].sort(), [...dialogs].sort(), 'every dialog is named by some action')
-    assert.deepEqual(SETTINGS_SCRIPTS.map(({ file }) => file).sort(), scriptFiles().filter((file) => savesSettings(file) && libBlockNames(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')).includes('settings-dialog')).sort())
+    assert.deepEqual(SETTINGS_SCRIPTS.map(({ file }) => file).sort(), scriptFiles().filter((file) => savesSettings(file) && libsOf(file).includes('settings-dialog')).sort())
   })
 
   it('a note color preset action picks a preset of the Text color pulldown, then Save or Cancel', async () => {

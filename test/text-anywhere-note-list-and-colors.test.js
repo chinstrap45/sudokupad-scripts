@@ -3,9 +3,9 @@
 // is held, then Undo brings the notes back) and text-anywhere-settings (Paste and Restore defaults in the dialog).
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
 
-const textAnywhere = require(join(__dirname, '..', 'text-anywhere.user.js'))
+const { entryOf } = require('../script-registry.js')
+const textAnywhere = require(entryOf('text-anywhere.user.js'))
 const { storedColorSet, editedColorSet } = require('../lib/color-set.js')
 
 test('a delete cancels any live press: one that moves notes, a Shift press and one on empty space; not one already cancelled', () => {

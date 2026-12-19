@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } = require('../progress-backup.user.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } = require('../src/progress-backup/progress-backup.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
 const NOTES = 'svencodes_TextAnywhere_notes_abc'

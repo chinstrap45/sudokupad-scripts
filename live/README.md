@@ -34,8 +34,9 @@ npm run test:live:changed -- [--changed <ref>] [--list]
 - a file under `src/<script name>/`: the same live files as that script's root `*.user.js`, and a `lib/<name>.js` a script built from `src/` imports (directly or through another module): the same for each such script;
 - `site/`: `live/site-slideshow.live.mjs`;
 - `package.json` or `node-test.js`, which every live run goes through: `live/startup.live.mjs`, so one live file runs through the changed runner;
-- a file a live file names by a relative path in a string (`./x.mjs`, `../script-registry.js`, `createRequire(...)('../../x.user.js')`,
-  `new URL('./y.txt', import.meta.url)`): every live file that reaches it, through the files it loads in turn. A change to
+- a file a live file names by a relative path in a string (`./x.mjs`, `../script-registry.js`, `createRequire(...)('../../src/<name>/<name>.js')`,
+  `new URL('./y.txt', import.meta.url)`): every live file that reaches it, through the files it loads in turn; a module under `src/<name>/`
+  stands for `<name>.user.js` too. A change to
   `live/session.mjs`, `script-registry.js` or `lib/sudokupad.js` therefore selects nearly everything, and one to `live/board.mjs` most of it.
   A bare script name (`'dark-page.user.js'`: Pen Tool Extras' panel suite loads Dark Page) counts as reach only where the test itself
   names it: in the live file, or in a helper inside its own `live/<script>/` folder (#1356). Shared code (`script-registry.js`, `lib/`,
@@ -88,7 +89,7 @@ Every other opener plants each welcome bar (`lib/welcome-bar.js`) as answered, s
 (`live/site-page.mjs`) opens a page of `site/` from disk, light, at device scale 1, with its pictures read from the repo paths it names.
 The settings dialogs' buttons are `live/settings.mjs`'s (`STATUS`, `actButton`). Each script with a dialog has one record in `live/scripts.mjs`
 (`SETTINGS_SCRIPTS`: entry, editor, owned-key pattern, typed-out keys, `open`), which the settings-shell, copy-paste and storage suites loop over;
-`live/scripts.test.mjs` fails when a script that copies in `lib:settings-dialog` has none.
+`live/scripts.test.mjs` fails when a script that imports `lib/settings-dialog.js` has none.
 
 `live/logic-masters-puzzle-preview/` and `live/logic-masters-list-tools/` check Logic Masters Puzzle Preview and Logic Masters List Tools, which run on another site than SudokuPad. Each answers every request itself, from its own
 routes with synthetic pages, and aborts the rest, so nothing reaches logic-masters.de. It opens its pages through `launchPersistent` (`live/session.mjs`), a context that

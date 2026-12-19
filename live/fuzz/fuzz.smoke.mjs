@@ -21,7 +21,7 @@ import { plantById } from './plants.mjs'
 import { FUZZ_PUZZLES, puzzleByName, targetAt } from './puzzle-set.mjs'
 import { PICKER_BOX, SELECTED, TEXTS } from '../text-anywhere/text-anywhere-fixtures.mjs'
 
-const { SNAP_PX } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { SNAP_PX } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 
 const run = promisify(execFile)
 const PASSING_SEEDS = [2, 3]

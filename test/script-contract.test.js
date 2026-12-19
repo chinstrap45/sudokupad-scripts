@@ -4,15 +4,16 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 require('./fake-page-storage.js')
-const { scriptFiles, publishedScriptFiles, guardId } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, guardId, entryOf, ownCode } = require('../script-registry.js')
 const { pageStandIn } = require('./page-stand-in.js')
 const { startScript, withScript } = require('./unit-start.js')
 const { headerVersion, headerField } = require('../userscript-header.js')
+const { scriptFromSrc } = require('./script-from-src.js')
 
 // The startup promises every script makes, checked once for each file `scriptFiles()` lists, and the header promises, for every
 // published script. Each script's own test file keeps its table of which internal holds back which feature; this file holds what is
 // the same for all of them.
-const startOnPage = (file, framework) => startScript(path.join(__dirname, '..', file), { ...pageStandIn(), Framework: framework }).warnings
+const startOnPage = (file, framework) => startScript(scriptFromSrc(file), { ...pageStandIn(), Framework: framework }).warnings
 
 // A literal, not site-pages.js's RAW, so the headers and RAW are each checked against it rather than against each other.
 const LIVE_RAW = 'https://raw.githubusercontent.com/chinstrap45/sudokupad-scripts/main/'
@@ -51,8 +52,8 @@ for (const file of scriptFiles()) {
 
 for (const file of scriptFiles()) {
   const id = file.replace(/\.user\.js$/, '')
-  const guard = guardId(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))
-  const { VERSION, FEATURES } = require(`../${file}`)
+  const guard = guardId(ownCode(file))
+  const { VERSION, FEATURES } = require(entryOf(file))
 
   test(`${id}: VERSION is the @version in the script header`, () => {
     assert.equal(VERSION, headerVersion(fs.readFileSync(path.join(__dirname, '..', file), 'utf8')))
@@ -76,7 +77,7 @@ for (const file of scriptFiles()) {
     const page = pageStandIn()
     const atLoad = []
     Object.assign(page.document, { addEventListener: (/** @type {string} */ type, /** @type {() => void} */ listener) => { if (type === 'DOMContentLoaded') atLoad.push(listener) } })
-    await withScript(path.join(__dirname, '..', file), { ...page, Framework: undefined }, () => {
+    await withScript(scriptFromSrc(file), { ...page, Framework: undefined }, () => {
       Object.assign(global, { Framework: { addSetting: (/** @type {{ name: string }} */ setting) => added.push(setting.name), showDialog () {}, closeDialog () {}, getData: () => null, setData () {}, removeData () {}, app: { tools: { colour: {} } } } })
       for (const listener of atLoad) listener()
     })
@@ -114,7 +115,7 @@ for (const file of scriptFiles()) {
       get getData () { throw new Error('planted') },
       get addSetting () { throw new Error('planted') }
     }
-    await withScript(path.join(__dirname, '..', file), { ...pageStandIn(), Framework: framework }, async ({ warnings }) => {
+    await withScript(scriptFromSrc(file), { ...pageStandIn(), Framework: framework }, async ({ warnings }) => {
       await new Promise((resolve) => setImmediate(resolve))
       assert.deepEqual(warnings.filter((warning) => warning.includes('startup')), [`${guard}: startup skipped because SudokuPad changed: Error: planted`])
     })

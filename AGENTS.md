@@ -2,8 +2,8 @@
 
 Standalone Tampermonkey userscripts for SudokuPad, written to be shared, and two for the Logic Masters puzzle portal. Each
 script is one `*.user.js` file with no build step for users. Each script is written as ES modules in `src/<script name>/` and built into that
-one file (the **A script built from `src/`** bullet), and shared code lives in `lib/<name>.js`, which the build bundles in between
-`// <lib:name>` and `// </lib:name>` markers (spec #1681, ADR 0013). The handover `color-by-digit.user.js` is the one file not built.
+one file (the **A script built from `src/`** bullet), and shared code lives in `lib/<name>.js`, which the build bundles in
+(spec #1681, ADR 0013). The handover `color-by-digit.user.js` is the one file not built.
 
 - **Prod and dev** (#1529): work lands on `dev`, the default branch: every PR, spec branch and auto-shipped doc. `main` is prod,
   which every installed copy and the homepage read, and moves only on a promotion, on Chris's word: read
@@ -35,14 +35,15 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   retakes its pictures, in the same PR (Chris, 2026-11-06). The picture and slideshow commands are in `docs/agents/site.md`.
 - **A script built from `src/`** (#1701): edit `src/<script name>/` (its entry file `<script name>.js`, its modules, and `header.txt`, the
   `// ==UserScript==` block) and run `npm run build`, which bundles it with esbuild into the root `*.user.js` (an IIFE, not minified, the
-  header as its banner, each `lib/` module it imports between `// <lib:name>` markers, the test exports handed to `module.exports`). The
+  header as its banner, the test exports handed to `module.exports`). The
   build raises the patch `@version` and `const VERSION` (in `header.txt` and the entry file) when the output differs from the committed
   file other than in those lines. Never edit the root file: `test/build.test.js` fails, naming `npm run build`, when it is not what
   `src/` builds. The split rule is `CODING_STANDARDS.md` § Structure. `npm run lint` checks `src/` and ignores the root file; the type check
-  reads `src/` and gives the tests a stand-in for the root file. `live/changed.mjs` maps `src/<script name>/` and the `lib/` modules it
+  reads `src/`, never the root file. The tests read `src/` too (`entryOf`, `ownCode` and `libsOf` of `script-registry.js`; `test/script-from-src.js` to run
+  a script), and only `test/build.test.js` checks that the root file exports what its entry file does. `live/changed.mjs` maps `src/<script name>/` and the `lib/` modules it
   imports to that script's live files.
 - **Shared code**: `lib/*.test.js` tests each module. After editing `lib/<name>.js`, run `npm run build`, which rebuilds each script that imports it and
-  raises its version; `test/build.test.js` fails until you do. The marked blocks in a built script are the build's output, never edited. The parameters of a `lib/` function and of a function a script exports carry JSDoc
+  raises its version; `test/build.test.js` fails until you do. The parameters of a `lib/` function and of a function a script exports carry JSDoc
   types; the types modules share are in `types/lib.d.ts`, and SudokuPad's globals in `types/sudokupad.d.ts`, which lists each
   member of `Framework` and of its app that is read (#1409).
 - **What the scripts change in SudokuPad** is one list, `docs/sudokupad-changes.md`: a new `.wrap(` call, `withOwnProperty` swap or

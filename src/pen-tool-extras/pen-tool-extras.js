@@ -19,7 +19,7 @@ import { SCRIPT_ID, SCRIPT_NAME, createRuntime } from './runtime.js'
 import { SETTING_NAMES, inForce, readSettings } from './settings.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '1.34.13'
+const VERSION = '1.34.14'
 
 /** @type {FeatureDeclaration['needs']} */
 const PEN_ACTIONS = {
@@ -108,7 +108,7 @@ const FEATURES = {
   }
 }
 
-// The tests in test/ require the built file for these names (build.js hands them to module.exports).
+// The tests in test/ import these names, and build.js hands them to the built file's module.exports.
 export { VERSION, FEATURES }
 export { clickedMarks, cornerMarks, marksAtPoint, holdsMark, DOT_FILL_CSS, MARK_VALUES, MARKS_LAYER_ID, hitRadiusAt, HIT_FLOOR_PX, CORNER_RADIUS_MAX, LINE_HIT_RADIUS_MAX, stepType, addedMark, isEdgeActs, penValuesOf, planActs, cornerAt, cornerStorage, shapePath, EDGE_CYCLE, CORNER_RADIUS, CORNER_VALUES } from './mark-rules.js'
 export { READERS, copiedSettings, readPenColors, startupPenColors, PRESET_LABELS } from './colors.js'

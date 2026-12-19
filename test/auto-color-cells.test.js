@@ -2,18 +2,18 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const { saveEnveloped, loadEnveloped } = require('../lib/store.js')
 const { failEachListener, assertDialogListenersGuarded, openSettingsDialog, throwingEvent } = require('./broken-sudokupad.js')
 const { fakeStore, quietly } = require('./fake-store.js')
 const { withScript, withoutPath } = require('./unit-start.js')
 // SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
-const { restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../auto-color-cells.user.js')
+const { restoredColoring, strippedGivens, isSelectionEntry, createModeHistory, withCellProfile, openingDraft, reduceDraft, FEATURES, copiedSettings, READERS, installButton, buttonLabel, colorSteps, planCellColors, groupKeys, isEntryAction, entrySignature, changedIndices, pressedMode, modeWord, startingMode, storedMode, planClear, readCentreMarks, toPlanCell, enteredIndices, setDigitGroup, strokeKey, paintDigit, canonicalGroups, startingBrush, rowAfterKey, gridTarget, normalizeGroups, stateFromStored, withAddedPreloads, copyProfile, renameProfile, deleteProfile, moveProfile, indexAfterDelete, indexAfterMove, setActive, setProfileGroups, activeGroups, cellChips, renderPulldowns, dropIndex, asideOf, planSwitch, iconHtml, renderChips, renderProfiles, renderMenu, isVisibleColor, layoutPages, layoutColors, readPalette, PAGE_COLUMNS, initialPage, renderEditor, unreadableSlots, swatchWithKey, STYLE_CSS, PRELOADS, MAX_PROFILES, MAX_NAME_LENGTH } = require('../src/auto-color-cells/auto-color-cells.js')
 const { parseColor } = require('../lib/color-math.js')
 const { palettePages } = require('../lib/palette.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
+const { scriptFromSrc } = require('./script-from-src.js')
 
 const readPaste = (text) => pastedSettings(text, READERS)
 
@@ -903,7 +903,7 @@ test('entry point: wires the settings entry, the button, refreshControls, saves 
     closeDialog: () => {},
     app: { tools: { colour: {} } }
   }
-  await withScript('../auto-color-cells.user.js', { document: pageDocument(), window: pageWindow(), Framework }, async () => {
+  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(), window: pageWindow(), Framework }, async () => {
     await new Promise((resolve) => setImmediate(resolve))
     const order = calls.map((c) => c[0])
     assert.ok(order.includes('setting'), `no setting in ${order}`)
@@ -931,7 +931,7 @@ async function startedOn (stored, fn, app = mockApp([{ given: '1' }])) {
     closeDialog: () => {},
     app: { tools: { colour: {} } }
   }
-  await withScript('../auto-color-cells.user.js', { document: pageDocument(), window: pageWindow(), Framework }, async () => {
+  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(), window: pageWindow(), Framework }, async () => {
     await new Promise((resolve) => setImmediate(resolve))
     await fn(app, stored)
   })
@@ -981,7 +981,7 @@ test('fresh install: a saved mode that is no mode is saved over by the first pro
 test('entry point: a Framework without getApp turns off the features that need an app, each named once, and starts the rest', async () => {
   const calls = []
   const Framework = { getData: () => null, setData () {}, removeData () {}, addSetting: () => calls.push('setting'), showDialog () {}, closeDialog () {}, app: { tools: { colour: {} } } }
-  await withScript('../auto-color-cells.user.js', { document: pageDocument(), window: pageWindow(), Framework }, async ({ warnings }) => {
+  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(), window: pageWindow(), Framework }, async ({ warnings }) => {
     await new Promise((resolve) => setImmediate(resolve))
     assert.deepEqual(warnings, ['color-by-digit: cell coloring, opening coloring outside undo, mode button, colors after loading skipped because SudokuPad has no Framework.getApp'])
     assert.deepEqual(calls, ['setting'])
@@ -1747,7 +1747,7 @@ test('without one internal, only the features that need it are lacking', () => {
   }
 })
 
-const SCRIPT = path.join(__dirname, '..', 'auto-color-cells.user.js')
+const SCRIPT = scriptFromSrc('auto-color-cells.user.js')
 
 test('a document listener of the mode button whose own code throws turns the button off, and the throw stays in the script', () => {
   const runs = failEachListener(SCRIPT, FEATURES, 'document')
@@ -1780,7 +1780,7 @@ test('with cell coloring off, the icon is drawn once the puzzle has loaded, and 
     closeDialog () {},
     app: { tools: { colour: {} } }
   }
-  await withScript('../auto-color-cells.user.js', { document, window: pageWindow(), Framework }, async () => {
+  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document, window: pageWindow(), Framework }, async () => {
     await new Promise((resolve) => setImmediate(resolve))
     const loaded = listeners.filter(({ type }) => type === 'progressloaded')
     assert.equal(loaded.length, 1, 'one listener waits for the load')
@@ -1827,7 +1827,7 @@ test('a Restart before the first load ends the startup coloring wait, so the boa
     closeDialog () {},
     app: { tools: { colour: {} } }
   }
-  await withScript('../auto-color-cells.user.js', { document: pageDocument(), window: pageWindow(), Framework }, async () => {
+  await withScript(scriptFromSrc('auto-color-cells.user.js'), { document: pageDocument(), window: pageWindow(), Framework }, async () => {
     await new Promise((resolve) => setImmediate(resolve))
     const waiting = () => listeners.filter(({ type }) => type === 'progressloaded').length
     assert.equal(waiting(), 2, 'the redraw and the startup coloring wait for the first load')

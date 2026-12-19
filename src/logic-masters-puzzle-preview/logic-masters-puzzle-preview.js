@@ -5,7 +5,7 @@ import { currentAddress, imagesToDrop } from './freshness.js'
 import { imageAddressFor, pictureFor, queue } from './network.js'
 import { pruneImages } from './storage.js'
 
-// The tests in test/ require the built file for these names (build.js hands them to module.exports).
+// The tests in test/ import these names, and build.js hands them to the built file's module.exports.
 export { runQueue, currentAddress, imagesToDrop }
 
 const NEAR_SCREEN_PX = 400

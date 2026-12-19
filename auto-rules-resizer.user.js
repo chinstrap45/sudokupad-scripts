@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Rules Resizer
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.7.113
+// @version      0.7.114
 // @author       ChinStrap
 // @description  Fits SudokuPad's rules to the screen in landscape: the rules pane uses the room the page has to spare before it shrinks the text, and you can resize it by hand.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -83,7 +83,6 @@ var __exports = (() => {
   });
 
   // lib/boot.js
-  // <lib:boot>
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
@@ -95,10 +94,8 @@ var __exports = (() => {
       }, { once: true });
     });
   }
-  // </lib:boot>
 
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var BOARD_SELECTOR = "#board";
   var CONTROLS_SELECTOR = "#controls";
@@ -453,10 +450,8 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
   // lib/basics.js
-  // <lib:basics>
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
@@ -469,10 +464,8 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:basics>
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -490,10 +483,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   function claimPress() {
@@ -507,10 +498,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -1013,10 +1002,8 @@ ${stack}`;
     wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
-  // </lib:settings-dialog>
 
   // lib/welcome-bar.js
-  // <lib:welcome-bar>
   var WELCOME_BAR_CLASS = "sudokupad-scripts-welcome-bar";
   var WELCOME_BAR_STYLE_ID = "sudokupad-scripts-welcome-bar-style";
   var actionBarCss = (bar, act) => [
@@ -1124,7 +1111,6 @@ ${stack}`;
     window.addEventListener("keydown", listener, true);
     return () => window.removeEventListener("keydown", listener, true);
   }
-  // </lib:welcome-bar>
 
   // src/auto-rules-resizer/ids.js
   var CLASS_PREFIX = "rules-resizer-";
@@ -1132,7 +1118,6 @@ ${stack}`;
   var FONT_BAR_ID = `${ID}-font`;
 
   // lib/store.js
-  // <lib:store>
   var STORE_VERSION = 0;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
@@ -1175,10 +1160,8 @@ ${stack}`;
     if (JSON.stringify(store.getData(key)) === JSON.stringify(envelope)) return;
     store.setData(key, envelope);
   }
-  // </lib:store>
 
   // lib/settings-table.js
-  // <lib:settings-table>
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
   }
@@ -1197,7 +1180,6 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
 
   // src/auto-rules-resizer/fit-math.js
   var EDGE_PX = 8;
@@ -1432,7 +1414,6 @@ ${stack}`;
   }
 
   // lib/puzzle-index.js
-  // <lib:puzzle-index>
   var KEPT_PUZZLES = 50;
   function readIndex(saved) {
     if (saved === null || saved === void 0) return [];
@@ -1471,7 +1452,6 @@ ${stack}`;
     if (rest.length > 0) store.setData(kind.indexKey, rest);
     else store.removeData(kind.indexKey);
   }
-  // </lib:puzzle-index>
 
   // src/auto-rules-resizer/sizing.js
   var SIZING_KEY_PREFIX = "AutoRulesResizer_sizing_";
@@ -1514,7 +1494,6 @@ ${stack}`;
   }
 
   // lib/pointer-session.js
-  // <lib:pointer-session>
   var CAPTURE = { capture: true };
   function trackPointer(target, { move, end = () => {
   } }) {
@@ -1530,7 +1509,6 @@ ${stack}`;
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
-  // </lib:pointer-session>
 
   // src/auto-rules-resizer/pointer-drag.js
   function makeTrailing(fn, ms, schedule = setTimeout, cancel = clearTimeout) {
@@ -1950,7 +1928,7 @@ ${stack}`;
   }
 
   // src/auto-rules-resizer/auto-rules-resizer.js
-  var VERSION = "0.7.113";
+  var VERSION = "0.7.114";
   var SCRIPT_ID = "auto-rules-resizer";
   var SCRIPT_NAME = "Auto Rules Resizer";
   var FEATURES = {

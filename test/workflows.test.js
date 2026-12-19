@@ -217,13 +217,13 @@ describe('fuzz-pr.yml: the fuzz smoke (#724, #1747)', () => {
   })
 
   it('does not run on a change to a script or lib/ alone', () => {
-    for (const file of [...scriptFiles(), 'lib/sudokupad.js']) assert.ok(!covered(file), file)
+    for (const file of [...scriptFiles(), 'lib/sudokupad.js', 'src/dark-page/page-color.js']) assert.ok(!covered(file), file)
   })
 
   it('runs on a change to any harness module the fuzz imports from outside live/fuzz/, found by following its imports', async () => {
     const { fuzzImports } = await import('../live/fuzz/imports.mjs')
-    // lib/ and the scripts are the code under test, which starts no smoke (#1747).
-    const outside = [...fuzzImports()].filter((f) => !f.startsWith('live/fuzz/') && !f.startsWith('lib/') && !scriptFiles().includes(f))
+    // lib/, src/ and the scripts are the code under test, which starts no smoke (#1747).
+    const outside = [...fuzzImports()].filter((f) => !f.startsWith('live/fuzz/') && !f.startsWith('lib/') && !f.startsWith('src/') && !scriptFiles().includes(f))
     for (const file of ['live/session.mjs', 'script-registry.js', 'live/puzzle-url.txt']) assert.ok(outside.includes(file), `the walk reached ${file}`)
     for (const file of outside) assert.ok(covered(file), `${file} is imported by the fuzz and no path of fuzz-pr.yml covers it`)
   })

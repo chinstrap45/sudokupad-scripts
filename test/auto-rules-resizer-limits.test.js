@@ -1,10 +1,10 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
 const { fakeStore, quietly } = require('./fake-store.js')
 
-const rulesResizer = require(join(__dirname, '..', 'auto-rules-resizer.user.js'))
+const { entryOf } = require('../script-registry.js')
+const rulesResizer = require(entryOf('auto-rules-resizer.user.js'))
 
 test('Auto Rules Resizer refuses a limit under its floor or not whole pixels, and reads a saved one under the floor as the floor', () => {
   const { limitFromBox, readLimits, LIMITS } = rulesResizer

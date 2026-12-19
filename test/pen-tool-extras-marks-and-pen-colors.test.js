@@ -2,8 +2,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
-const extras = require('../pen-tool-extras.user.js')
-const byDigit = require('../auto-color-cells.user.js')
+const extras = require('../src/pen-tool-extras/pen-tool-extras.js')
+const byDigit = require('../src/auto-color-cells/auto-color-cells.js')
 const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
 const { saveRow } = require('../lib/settings-table.js')
 

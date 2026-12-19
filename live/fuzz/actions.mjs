@@ -60,8 +60,8 @@ import fc from 'fast-check'
 import { SETTINGS_SCRIPTS } from '../scripts.mjs'
 
 const require = createRequire(import.meta.url)
-const { THICKNESS, DASH, ARROW_SPACING } = require('../../pen-tool-extras.user.js')
-const { BOX_LINES, BOX_PRESETS, CORNERS, SPEED_WINDOW_MS } = require('../../text-anywhere.user.js')
+const { THICKNESS, DASH, ARROW_SPACING } = require('../../src/pen-tool-extras/pen-tool-extras.js')
+const { BOX_LINES, BOX_PRESETS, CORNERS, SPEED_WINDOW_MS } = require('../../src/text-anywhere/text-anywhere.js')
 const { scriptFiles } = require('../../script-registry.js')
 const { HELD_REPEAT_MS } = require('../../lib/panel.js')
 
