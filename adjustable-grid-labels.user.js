@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.70
+// @version      0.8.71
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -922,20 +922,28 @@ ${stack}`;
         /** @type {NodeListOf<HTMLButtonElement>} */
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
       const focused = doc.activeElement;
-      if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
+      const at = stops.indexOf(
+        /** @type {HTMLButtonElement} */
+        focused
+      );
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      start.focus();
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
     };
     doc.addEventListener("keydown", onKey);
-    dialog.addEventListener("keyup", (event) => {
-      const target = (
-        /** @type {HTMLElement} */
-        event.target
-      );
-      if (event.key === "Tab" && target !== dialog && !target.closest(".dialog-options")) target.scrollIntoView({ block: "nearest" });
-    });
+  }
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
+    for (let i = 1; i <= stops.length; i++) {
+      const next = stops[(from + step * i + stops.length) % stops.length];
+      next.focus({ preventScroll: true, focusVisible: true });
+      if (doc.activeElement !== next) continue;
+      if (next.tagName === "INPUT") /** @type {unknown} */
+      next.select();
+      if (!next.closest(".dialog-options")) next.scrollIntoView({ block: "nearest" });
+      return;
+    }
   }
   function actOnKeyClick(button, handler) {
     let pressed = false;
@@ -2648,7 +2656,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.70";
+  var VERSION = "0.8.71";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.183
+// @version      0.46.184
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -1020,20 +1020,28 @@ ${stack}`;
         /** @type {NodeListOf<HTMLButtonElement>} */
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
       const focused = doc.activeElement;
-      if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
+      const at = stops.indexOf(
+        /** @type {HTMLButtonElement} */
+        focused
+      );
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      start.focus();
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
     };
     doc.addEventListener("keydown", onKey);
-    dialog.addEventListener("keyup", (event) => {
-      const target = (
-        /** @type {HTMLElement} */
-        event.target
-      );
-      if (event.key === "Tab" && target !== dialog && !target.closest(".dialog-options")) target.scrollIntoView({ block: "nearest" });
-    });
+  }
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
+    for (let i = 1; i <= stops.length; i++) {
+      const next = stops[(from + step * i + stops.length) % stops.length];
+      next.focus({ preventScroll: true, focusVisible: true });
+      if (doc.activeElement !== next) continue;
+      if (next.tagName === "INPUT") /** @type {unknown} */
+      next.select();
+      if (!next.closest(".dialog-options")) next.scrollIntoView({ block: "nearest" });
+      return;
+    }
   }
   function actOnKeyClick(button, handler) {
     let pressed = false;
@@ -4938,7 +4946,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.183";
+  var VERSION = "0.46.184";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {
