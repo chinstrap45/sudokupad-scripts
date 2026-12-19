@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
-import { useBrowser } from '../session.mjs'
+import { chromiumOnly, useBrowser } from '../session.mjs'
 import { finishNote, gridPoint } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
@@ -142,7 +142,8 @@ describe('Text Anywhere\'s note box', { concurrency: false }, () => {
     assert.deepEqual(await wheelsSeen(), [false], 'at the bottom, the wheel down reaches SudokuPad untouched')
   })
 
-  it('Ctrl+wheel over the tall note stays the browser\'s zoom: the note does not scroll and SudokuPad sees the wheel', async () => {
+  it('Ctrl+wheel over the tall note stays the browser\'s zoom: the note does not scroll and SudokuPad sees the wheel',
+    chromiumOnly('Firefox zooms the page on Ctrl+wheel and keeps the zoom, which moves every point the checks after it use'), async () => {
     await moveTo(TALL_AT)
     const before = (await note('line 1')).scrollTop
     await wheelsSeen()
