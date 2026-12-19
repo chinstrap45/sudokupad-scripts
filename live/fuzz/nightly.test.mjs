@@ -418,7 +418,7 @@ describe('skipping a night with nothing changed (#1750)', () => {
   })
 
   it('hunts when a SudokuPad script, its source or lib/ changed', async () => {
-    for (const path of ['dark-page.user.js', 'src/dark-page/dark-page.js', 'lib/basics.js']) assert.equal(await ask(['README.md', path]), null, path)
+    for (const path of ['dark-page.user.js', 'src/dark-page/dark-page.js', 'lib/basics.js', 'lib/gone.js']) assert.equal(await ask(['README.md', path]), null, path)
   })
 
   it('hunts when a fuzz file or a module the fuzz imports changed', async () => {
