@@ -3,7 +3,7 @@
 // prod's site/ at the root without any DEV_SCRIPTS entry, and under dev/ dev's site/ with a dev copy of every published script (#1529).
 const fs = require('node:fs')
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
+const { execFileSync, spawnSync } = require('node:child_process')
 const { RAW } = require('./tag-pictures.js')
 const { rewritePages } = require('./site-pages.js')
 const { parseChangelogLines } = require('./changelog-check.js')
@@ -67,18 +67,42 @@ function copySite (checkout, to, rewrite) {
 
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-// The changelog entries of a checkout's git history, newest first: { date (UTC, YYYY-MM-DD), file, name, text }, one per changelog line (#1763).
-// Merge commits are left out, so a promotion that merges does not list its commits twice; a line naming no published script is left out.
+const HISTORY_FILE = 'changelog-history.json'
+
+// The changes made before the changelog line existed (#1764): changelog-history.json in a checkout, { cutoff, entries: [{ date, script, text }] },
+// written by hand and checked by Chris. `cutoff` is the boundary: git lines are read only from commits not in its history, so a change is
+// listed once. A checkout without the file reads all of its history.
+function historyFile (checkout) {
+  const file = path.join(checkout, HISTORY_FILE)
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { cutoff: undefined, entries: [] }
+}
+
+// The changelog entries of a checkout, newest first: { date (UTC, YYYY-MM-DD), file, name, text }, one per changelog line (#1763) and one
+// per history file entry. Merge commits are left out, so a promotion that merges does not list its commits twice; a git line naming no
+// published script is left out, and a history entry naming none stops the build.
 function changelogEntries (checkout, scriptFileByName, leaveOut) {
-  const log = execFileSync('git', ['-C', checkout, 'log', '--no-merges', '--format=%ct%x01%B%x00'], { encoding: 'utf8', maxBuffer: 1 << 28 })
-  return log.split('\0').filter((commit) => commit.trim() !== '').flatMap((commit) => {
+  const { cutoff, entries: filed } = historyFile(checkout)
+  if (cutoff !== undefined && spawnSync('git', ['-C', checkout, 'cat-file', '-e', `${cutoff}^{commit}`]).status !== 0) {
+    throw new Error(`${HISTORY_FILE}: cutoff ${cutoff} is not a commit in ${checkout}`)
+  }
+  const range = cutoff === undefined ? ['HEAD'] : ['HEAD', `^${cutoff}`]
+  const log = execFileSync('git', ['-C', checkout, 'log', '--no-merges', '--format=%ct%x01%B%x00', ...range], { encoding: 'utf8', maxBuffer: 1 << 28 })
+  const fromGit = log.split('\0').filter((commit) => commit.trim() !== '').flatMap((commit) => {
     const [seconds, message] = commit.trim().split('\x01')
     const date = new Date(Number(seconds) * 1000).toISOString().slice(0, 10)
     return parseChangelogLines(message).flatMap((line) => {
       const file = line.none || line.text === '' ? undefined : scriptFileByName(line.name)
-      return file === undefined || leaveOut.includes(file) ? [] : [{ date, file, name: line.name, text: line.text }]
+      return file === undefined ? [] : [{ date, file, name: line.name, text: line.text }]
     })
-  }).map((entry, index) => ({ entry, index })).sort((a, b) => b.entry.date.localeCompare(a.entry.date) || a.index - b.index).map(({ entry }) => entry)
+  })
+  // The file is kept oldest first; reversed, a day's later entry comes first, as git's do.
+  const fromFile = filed.map(({ date, script, text }) => {
+    const file = scriptFileByName(script)
+    if (file === undefined) throw new Error(`${HISTORY_FILE}: "${script}" (${date}) names no published script`)
+    return { date, file, name: script, text }
+  }).reverse()
+  return [...fromGit, ...fromFile].filter((entry) => !leaveOut.includes(entry.file))
+    .map((entry, index) => ({ entry, index })).sort((a, b) => b.entry.date.localeCompare(a.entry.date) || a.index - b.index).map(({ entry }) => entry)
 }
 
 const stemOf = (file) => file.replace(/\.user\.js$/, '')

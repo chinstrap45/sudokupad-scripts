@@ -270,3 +270,47 @@ test('a history with no changelog line still builds a page that says so', (t) =>
   assert.match(read('changelog.html'), /Nothing is listed here yet\./)
   assert.match(read('dev/changelog.html'), /Nothing is listed here yet\./)
 })
+
+// A checkout with HISTORY and changelog-history.json beside it, its cutoff the commit `cutoffBack` commits before HEAD (#1764).
+const sha = (dir, rev) => spawnSync('git', ['-C', dir, 'rev-parse', rev], { encoding: 'utf8' }).stdout.trim()
+const withHistoryFile = (t, label, entries, { cutoffBack = 2, cutoff = '' } = {}) => {
+  const dir = checkout(t, label, {}, HISTORY)
+  write(dir, { 'changelog-history.json': JSON.stringify({ cutoff: cutoff || sha(dir, `HEAD~${cutoffBack}`), entries }, null, 2) })
+  return dir
+}
+const FILED = [
+  { date: '2026-11-02', script: 'One', text: 'Filed first.' },
+  { date: '2026-11-20', script: 'New Thing', text: 'Filed for the dev script.' },
+  { date: '2026-12-01', script: 'One', text: 'Filed on the day of the old line.' }
+]
+
+test('changelog-history.json is merged with the git lines after its cutoff, in date order, and a line before the cutoff is not listed twice', (t) => {
+  // HEAD~2 is the 2026-12-03 commit: its lines and the 2026-12-01 one are the file's to give, and are not read from git.
+  const read = build(t, withHistoryFile(t, 'prod', FILED), withHistoryFile(t, 'dev', FILED))
+  const html = read('dev/changelog.html')
+  const order = ['Newest &lt;b&gt; change.', '<h2>2026-12-01</h2>', 'Filed on the day of the old line.', '<h2>2026-11-20</h2>', 'Filed for the dev script.', '<h2>2026-11-02</h2>', 'Filed first.'].map((text) => html.indexOf(text))
+  assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), `${order}`)
+  for (const text of ['Older change.', 'First sentence.', 'Second sentence.']) assert.ok(!html.includes(text), `${text} was read from git at or before the cutoff`)
+  assert.equal((html.match(/<li /g) ?? []).length, 4)
+})
+
+test('a history entry naming a DEV_SCRIPTS script is on dev/changelog.html only', (t) => {
+  const read = build(t, withHistoryFile(t, 'prod', FILED), withHistoryFile(t, 'dev', FILED))
+  assert.ok(!read('changelog.html').includes('Filed for the dev script.'))
+  assert.ok(read('changelog.html').includes('Filed first.'))
+  assert.ok(read('dev/changelog.html').includes('Filed for the dev script.'))
+})
+
+test('a history entry naming no published script stops the build, naming it', (t) => {
+  const dev = withHistoryFile(t, 'dev', [...FILED, { date: '2026-11-03', script: 'Gone', text: 'Lost.' }])
+  const result = run(checkout(t, 'prod'), dev, path.join(tempDir(t), 'out'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /changelog-history\.json.*Gone/)
+})
+
+test("a history file whose cutoff is not in the checkout's history stops the build, naming it", (t) => {
+  const dev = withHistoryFile(t, 'dev', FILED, { cutoff: '0123456789abcdef0123456789abcdef01234567' })
+  const result = run(checkout(t, 'prod'), dev, path.join(tempDir(t), 'out'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /changelog-history\.json.*0123456789abcdef/)
+})
