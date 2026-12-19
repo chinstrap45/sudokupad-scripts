@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, test } from 'node:test'
-import { dropReasons, HISTORY_TITLE, DROP_TITLE, lastScore, mergeParts, publishScore, scoreOf, shardPlants } from './score.mjs'
+import { scriptFiles } from '../../script-registry.js'
+import { PLANTS } from './plants.mjs'
+import { dropReasons, HISTORY_TITLE, DROP_TITLE, lastScore, mergeParts, publishScore, scoreOf, scoreRun } from './score.mjs'
 
 const outcome = (file, family, verdict, runs = []) => ({ mutant: { file, family }, verdict, runs })
 const score = ({ caught = 2, missed = 8, plantCatches = 40, hunts = 70 } = {}) => ({
@@ -25,7 +30,8 @@ describe('the drop decision', () => {
   })
 
   test('planted-bug catches under half are a drop, 29 of 60', () => {
-    assert.match(dropReasons(score({ plantCatches: 29, hunts: 60 }), null).join(), /29 of 60/)
+    assert.match(dropReasons(score({ plantCatches: 29, hunts: 60 }), null).join(), /29 of 60.*30 of 60/)
+    assert.match(dropReasons(score({ plantCatches: 34, hunts: 70 }), null).join(), /34 of 70.*35 of 70/)
   })
 
   test('a caught share of fuzzed mutants below the last score is a drop; unreachable and load errors are not fuzzed', () => {
@@ -56,12 +62,6 @@ describe('the parts of one run', () => {
     assert.throws(() => mergeParts([mutants('a.user.js'), plants(['p', 'q'])], want), /b\.user\.js/)
     assert.throws(() => mergeParts([mutants('a.user.js'), mutants('b.user.js'), plants(['p'])], want), /\bq\b/)
   })
-
-  test('the shards of the plants cover each plant once', () => {
-    const all = ['a', 'b', 'c', 'd', 'e']
-    assert.deepEqual([...shardPlants(all, '1/2'), ...shardPlants(all, '2/2')].sort(), all)
-    for (const bad of ['0/2', '3/2', '2', 'a/b']) assert.throws(() => shardPlants(all, bad), /--shard/)
-  })
 })
 
 // A fake gh: it keeps the issues and comments it is given, so a test reads what a run left behind.
@@ -72,11 +72,13 @@ function fakeGh ({ issues = [], comments = {} } = {}) {
     calls.push({ args, input })
     const [group, verb] = args
     if (group === 'api') {
-      const number = /issues\/(\d+)\/comments/.exec(args[1])[1]
-      return { ok: true, output: JSON.stringify([comments[number] ?? []]) }
+      const number = /issues\/(\d+)\/comments/.exec(args[1])?.[1]
+      if (number) return { ok: true, output: JSON.stringify([comments[number] ?? []]) }
+      // REST's `creator` matches the bot by its login alone.
+      const bots = /[?&]creator=github-actions%5Bbot%5D&/.test(args[1]) ? issues.filter((i) => i.bot) : []
+      return { ok: true, output: JSON.stringify([bots]) }
     }
     if (group === 'issue' && verb === 'list') {
-      if (args.includes('--author')) return { ok: true, output: JSON.stringify(issues.filter((i) => i.bot)) }
       return { ok: true, output: issues.filter((i) => i.open).map((i) => `${i.number}\t${i.title}`).join('\n') }
     }
     if (group === 'issue' && verb === 'create') {
@@ -90,7 +92,7 @@ function fakeGh ({ issues = [], comments = {} } = {}) {
     return { ok: true, output: '' }
   }
   const of = (verb) => calls.filter((c) => c.args[0] === 'issue' && c.args[1] === verb)
-  return { runner, issues, comments, of }
+  return { runner, issues, comments, of, calls }
 }
 
 describe('publishing a score', () => {
@@ -136,5 +138,31 @@ describe('publishing a score', () => {
 
   test('a failed gh call throws, so a run never passes with nothing recorded', async () => {
     await assert.rejects(publishScore(score(), { report: '' }, async () => ({ ok: false, output: '' })), /gh/)
+  })
+})
+
+describe('the workflow\'s score step', () => {
+  const whole = () => [
+    { kind: 'mutants', files: scriptFiles(), budget: 30, outcomes: [{ mutant: { file: scriptFiles()[0], family: 'deletion' }, verdict: 'caught', runs: [{ caught: true, seconds: 2 }] }] },
+    { kind: 'plants', budget: 60, config: 'busy-start', runs: PLANTS.map((p) => ({ plant: p.id, caught: true, seconds: 3 })) }
+  ]
+  async function scoreFolder (parts, gh) {
+    const folder = mkdtempSync(join(tmpdir(), 'score-parts-'))
+    try {
+      parts.forEach((part, i) => writeFileSync(join(folder, `${i}.json`), JSON.stringify(part)))
+      await scoreRun(folder, { env: {}, runner: gh.runner, print: () => {} })
+    } finally { rmSync(folder, { recursive: true, force: true }) }
+  }
+
+  test('a whole run of parts is recorded', async () => {
+    const gh = fakeGh()
+    await scoreFolder(whole(), gh)
+    assert.deepEqual((await lastScore(gh.runner)).plants, { caught: PLANTS.length, hunts: PLANTS.length })
+  })
+
+  test('a run short of a part calls gh not at all', async () => {
+    const gh = fakeGh()
+    await assert.rejects(scoreFolder([whole()[0]], gh), /not whole/)
+    assert.equal(gh.calls.length, 0)
   })
 })
