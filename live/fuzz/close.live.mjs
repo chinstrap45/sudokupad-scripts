@@ -58,6 +58,7 @@ describe('the fuzz closing path on SudokuPad', () => {
     let held
     // The browser as it is, but a route is in flight on each page once its puzzle has loaded.
     const holding = {
+      browserType: () => browser().browserType(),
       newContext: async (options) => {
         const context = await browser().newContext(options)
         const newPage = context.newPage.bind(context)

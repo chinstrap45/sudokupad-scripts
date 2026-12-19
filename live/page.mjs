@@ -162,7 +162,7 @@ export const contextOptionsFor = (browserName, { permissions, ...options }) => {
  * @param {{ contextOptions?: import('playwright').BrowserContextOptions, seed?: (p: Page, errors: string[]) => unknown, expectedSkips?: RegExp[], firstRun?: boolean }} [options]
  */
 export async function openPage (browser, { contextOptions = {}, seed, expectedSkips, firstRun } = {}) {
-  const context = await browser.newContext(contextOptionsFor(contextOptions.permissions && browser.browserType?.().name(), { ...PICTURE_CONTEXT, ...contextOptions }))
+  const context = await browser.newContext(contextOptionsFor(contextOptions.permissions && browser.browserType().name(), { ...PICTURE_CONTEXT, ...contextOptions }))
   try {
     const { p, errors } = await newPage(context, { expectedSkips, firstRun })
     if (seed) await seed(p, errors)
