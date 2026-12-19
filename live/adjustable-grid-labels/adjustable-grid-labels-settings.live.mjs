@@ -55,6 +55,20 @@ describe('Adjustable Grid Labels\' settings dialog', { concurrency: false }, () 
     assert.deepEqual(await savedKeys(p), [])
   })
 
+  it('changing only the Band color and saving leaves the numbers\' Color as it was, the page\'s text color included', async () => {
+    // An earlier install: Color is the empty string, which the color input cannot hold, so it shows the page's text color in its place (#1782).
+    await context.close()
+    ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall }))
+    const look = () => p.evaluate((selector) => ({ fill: window.getComputedStyle(document.querySelector(selector)).fill, saved: Framework.getData('AdjustableGridLabels_color') }), LABELS)
+    const before = await look()
+    assert.deepEqual(before.saved, { v: 0, data: '' })
+    await openDialog(p)
+    await field(p, 'band').fill('#223388')
+    await closeDialogWith(p, 'Save', DIALOG)
+    assert.equal(await p.evaluate(() => Framework.getData('AdjustableGridLabels_bandColor').data), '#223388')
+    assert.deepEqual(await look(), before)
+  })
+
   it('a new font size shows on the board after Save, every label shows at 60% and 20%, and survives a reload', async () => {
     assert.equal(await fontSize(p), DEFAULT_PX)
     assert.equal(await settle(async () => (await readLabels(p)).shown, true), true, 'every label shows at 60%')
