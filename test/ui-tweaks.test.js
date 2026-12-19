@@ -559,7 +559,7 @@ test('centerMarkScale: a mark that fits at the step takes it in full', () => {
 })
 
 test('centerMarkScale: every count from 1 to 10, in Chrome and Firefox, with and without Large digits, stays within the cell, never above the step, and 100 is never capped', () => {
-  for (const [firefox, large, widths] of [[false, false, CENTER_MARK_WIDTHS], [false, true, LARGE_CENTER_MARK_WIDTHS], [true, false, FIREFOX_CENTER_MARK_WIDTHS], [true, true, FIREFOX_LARGE_CENTER_MARK_WIDTHS]]) {
+  for (const [firefox, large, widths] of /** @type {[boolean, boolean, typeof CENTER_MARK_WIDTHS][]} */ ([[false, false, CENTER_MARK_WIDTHS], [false, true, LARGE_CENTER_MARK_WIDTHS], [true, false, FIREFOX_CENTER_MARK_WIDTHS], [true, true, FIREFOX_LARGE_CENTER_MARK_WIDTHS]])) {
     for (let count = 1; count <= 10; count++) {
       for (const size of MARK_SIZES) {
         const scale = centerMarkScale(size, count, large, firefox)
@@ -585,7 +585,7 @@ test('buildCss: in Firefox, whose digits are wider, a 9-digit center mark is cap
   const held = globalThis.CSS
   try {
     assert.match(nine(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 120 })), /calc\(70% \* 1\.18\)/)
-    globalThis.CSS = { supports: (property) => property === '-moz-appearance' }
+    globalThis.CSS = /** @type {any} */ ({ supports: (/** @type {string} */ property) => property === '-moz-appearance' })
     assert.match(nine(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 120 })), /calc\(70% \* 1\.12\)/)
   } finally {
     globalThis.CSS = held
