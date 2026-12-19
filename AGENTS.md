@@ -23,7 +23,8 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   § End-to-end seam): read a red one, do not wait on it to merge (`live/README.md` § The pull-request fuzz smoke, which lists the paths).
 - **The dev-push gate** (`hooks/pre-push-main-gate.sh`, #1328, #1531): a push to `dev` runs `npm test` and `npm run lint` first and is refused on a red one; `sh hooks/install.sh` installs it, and the script's header has the rest.
 - **The daily watch**: `.github/workflows/watch.yml` runs `npm run watch:live`, the full live suite, on `dev` every night at 06:17
-  UTC on GitHub Actions (and by hand through `workflow_dispatch`); `live/README.md` § The daily watch has the rule.
+  UTC on GitHub Actions (and by hand through `workflow_dispatch`), in Chromium and, in a second job (`watch-firefox`), in Firefox;
+  `live/README.md` § The daily watch has the rule.
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
   against the recorded SudokuPad; the nightly watch runs it on `dev`, never the PR seam. Before you change a step or its baseline:
   read `live/README.md` § The timing script.

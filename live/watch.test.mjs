@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { didNotRunIssue, exitCodeFor, failedChecks, issueFor, MISSED_NIGHT_MS, previousRunAt, suiteEnv, suiteRunEnv, testsRan, watch } from './watch.mjs'
+import { fileIssue } from './issues.mjs'
+import { didNotRunIssue, exitCodeFor, failedChecks, issueFor, MISSED_NIGHT_MS, previousRunAt, skipSummary, suiteEnv, suiteRunEnv, testsRan, watch } from './watch.mjs'
 
 describe('suiteEnv', () => {
   it('pins Playwright to its default browser folder when XDG_CACHE_HOME moves the harness cache', () => {
@@ -72,7 +73,7 @@ describe('failedChecks', () => {
 describe('issueFor', () => {
   it('names the version and every failing check', () => {
     const { title, body } = issueFor('0.612.0', { checks: ['one', 'two'], unrun: [] })
-    assert.equal(title, 'Live tests fail: the nightly full suite is red')
+    assert.equal(title, 'Live tests fail in Chrome: the nightly full suite is red')
     assert.equal(issueFor('0.613.0', { checks: ['one'], unrun: [] }).title, title, 'one issue, whatever the version')
     assert.match(body, /0\.612\.0/)
     assert.match(body, /- one\n- two/)
@@ -121,7 +122,7 @@ describe('watch', () => {
       runSuite: async () => { calls.push('run'); return { ok: false, output: REAL_FAILURE } }
     })
     assert.equal(await watch(deps), 'red')
-    assert.deepEqual(calls, ['run', 'file:Live tests fail: the nightly full suite is red'])
+    assert.deepEqual(calls, ['run', 'file:Live tests fail in Chrome: the nightly full suite is red'])
     assert.equal(issues[0].once, true)
     assert.match(issues[0].comment, /Red again on 2026-11-07/)
   })
@@ -161,6 +162,45 @@ describe('watch', () => {
     assert.deepEqual(calls, [`file:${didNotRunIssue('unknown', 'x').title}`])
   })
 
+  it('files a red Firefox night as its own issue while the Chrome issue of the same checks is open (#1795)', async () => {
+    const open = [issueFor('0.612.0', { checks: ['the check'], unrun: [] }).title]
+    const created = []
+    const gh = async (cmd, args) => {
+      if (args[1] === 'list') return { ok: true, output: open.map((t, i) => `${i + 1}\t${t}`).join('\n') }
+      created.push([args[1], args[args.indexOf('--title') + 1]])
+      return { ok: true }
+    }
+    const { deps } = harness({ browser: 'firefox', runSuite: async () => ({ ok: false, output: REAL_FAILURE }), fileIssue: (i) => fileIssue(i, gh) })
+    assert.equal(await watch(deps), 'red')
+    assert.deepEqual(created, [['create', 'Live tests fail in Firefox: the nightly full suite is red']])
+  })
+
+  it('names Firefox in the did-not-run issue of every cause', async () => {
+    for (const over of [
+      { liveVersion: async () => { throw new Error('offline') } },
+      { runSuite: async () => { throw new Error('spawn npm ENOENT') } },
+      { runSuite: async () => ({ ok: true, output: '' }) },
+      { previousRunAt: async () => 0 },
+      { previousRunAt: async () => { throw new Error('gh run list failed') } }
+    ]) {
+      const { issues, deps } = harness({ browser: 'firefox', ...over })
+      await watch(deps)
+      assert.equal(issues[0].title, 'Watch did not run in Firefox: the live suite could not be checked')
+    }
+  })
+
+  it('writes the skip summary of a green run and of a red one', async () => {
+    /** @type {[boolean, string][]} */
+    const nights = [[true, `ok 1 - a # SKIP why\n${GREEN}# skipped 1\n`], [false, `${REAL_FAILURE}ok 2 - a # SKIP why\n# tests 2\n# skipped 1\n`]]
+    for (const [ok, output] of nights) {
+      const written = []
+      const { deps } = harness({ browser: 'firefox', runSuite: async () => ({ ok, output }), writeSummary: async (t) => { written.push(t) } })
+      await watch(deps)
+      assert.deepEqual(written, [skipSummary(output, 'firefox')])
+      assert.match(written[0], /a: why/)
+    }
+  })
+
   describe('a night the workflow did not run (#1026)', () => {
     it('is reported when the run before this one is more than 36 hours old, and the suite still runs', async () => {
       const { calls, issues, deps } = harness({ previousRunAt: async () => NOW - MISSED_NIGHT_MS - 1 })
@@ -180,7 +220,7 @@ describe('watch', () => {
     it('stays red when the suite is red as well, with both issues filed', async () => {
       const { calls, deps } = harness({ previousRunAt: async () => 0, runSuite: async () => { calls.push('run'); return { ok: false, output: REAL_FAILURE } } })
       assert.equal(await watch(deps), 'red')
-      assert.deepEqual(calls, [`file:${didNotRunIssue('0.612.0', 'x').title}`, 'run', 'file:Live tests fail: the nightly full suite is red'])
+      assert.deepEqual(calls, [`file:${didNotRunIssue('0.612.0', 'x').title}`, 'run', 'file:Live tests fail in Chrome: the nightly full suite is red'])
     })
 
     it('carries a second failure of the same night as a comment on the issue the gap filed, so its cause is not lost (C3)', async () => {
@@ -235,10 +275,63 @@ describe('previousRunAt', () => {
   })
 })
 
-describe('watch.yml did-not-run title', () => {
-  it('is the same text watch.yml files under, so the open-issue check matches across the two', () => {
+describe('the issue titles and bodies name their browser (#1795)', () => {
+  const failed = { checks: ['one'], unrun: [] }
+
+  it('names Chrome and Firefox in the red-suite and did-not-run titles, so each browser has its own dedupe key', () => {
+    assert.equal(issueFor('0.612.0', failed, { browser: 'chromium' }).title, 'Live tests fail in Chrome: the nightly full suite is red')
+    assert.equal(issueFor('0.612.0', failed, { browser: 'firefox' }).title, 'Live tests fail in Firefox: the nightly full suite is red')
+    assert.equal(didNotRunIssue('0.612.0', 'x', { browser: 'chromium' }).title, 'Watch did not run in Chrome: the live suite could not be checked')
+    assert.equal(didNotRunIssue('0.612.0', 'x', { browser: 'firefox' }).title, 'Watch did not run in Firefox: the live suite could not be checked')
+  })
+
+  it('tells how to run a red Firefox check, and blames a missing Firefox rather than Chromium', () => {
+    const red = issueFor('0.612.0', failed, { browser: 'firefox' })
+    assert.match(red.body, /`LIVE_BROWSER=firefox npm run test:live` is red/)
+    assert.match(issueFor('0.612.0', failed).body, /^`npm run test:live` is red/)
+    assert.match(didNotRunIssue('0.612.0', 'x', { browser: 'firefox' }).body, /no Firefox/)
+  })
+
+  it('files the did-not-run issue of watch.yml under the same title, in the job of that browser, so the open-issue check matches across the two', () => {
     const yml = readFileSync(new URL('../.github/workflows/watch.yml', import.meta.url), 'utf8')
-    assert.ok(yml.includes(`title: '${didNotRunIssue('x', 'y').title}'`))
+    const [chrome, firefox] = yml.split('\n  watch-firefox:\n')
+    assert.ok(chrome.includes(`title: '${didNotRunIssue('x', 'y', { browser: 'chromium' }).title}'`))
+    assert.ok(firefox.includes(`title: '${didNotRunIssue('x', 'y', { browser: 'firefox' }).title}'`))
+  })
+})
+
+describe('skipSummary', () => {
+  const tap = [
+    '# Subtest: suite \\# one',
+    'ok 1 - suite \\# one # SKIP Chromium only: zoom keys',
+    '  ---',
+    "  type: 'suite'",
+    '  ...',
+    '    ok 1 - a \\# it # SKIP why \\#5',
+    '      ---',
+    "      type: 'test'",
+    '      ...',
+    '    ok 2 - bare # SKIP',
+    '    ok 3 - later # TODO \\#9',
+    '    ok 4 - ran',
+    '# tests 4',
+    '# skipped 2'
+  ].join('\n')
+
+  it('gives the count of skipped tests, the whole suites skipped beside it, and each skip line with its reason', () => {
+    const summary = skipSummary(tap, 'firefox')
+    assert.match(summary, /^### Skipped in Firefox\n\n2 tests skipped, and 1 whole suite \(its tests are not in that count\)\./)
+    assert.match(summary, /```text\nsuite # one \(whole suite\): Chromium only: zoom keys\na # it: why #5\nbare\n```/)
+    assert.doesNotMatch(summary, /later|ran/)
+  })
+
+  it('says 0 for a run that skipped nothing, with no list', () => {
+    const summary = skipSummary('ok 1 - a\n# tests 1\n# skipped 0\n', 'chromium')
+    assert.match(summary, /^### Skipped in Chrome\n\n0 tests skipped\.\n$/)
+  })
+
+  it('says the count is unknown for a run with no test summary', () => {
+    assert.match(skipSummary('Could not find x', 'chromium'), /unknown/)
   })
 })
 
