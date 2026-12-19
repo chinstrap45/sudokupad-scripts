@@ -724,7 +724,7 @@ test('every details page links its script\'s reference page', () => {
 
 // Spec #1071 rules these spellings and names.
 test("the README's Auto Color Cells notes link its reference page", () => {
-  assert.match(README.match(/### Auto Color Cells\n([\s\S]*?)\n### /)[1], /docs\/auto-color-cells\.md/)
+  assert.match(README.match(/### Auto Color Cells\n([\s\S]*?)\n### /)[1], /\]\(docs\/auto-color-cells\.md\)/)
 })
 
 test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anywhere tool, and keep "white outline" to Pen Tool Extras', () => {
