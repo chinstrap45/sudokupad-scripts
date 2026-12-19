@@ -22,7 +22,7 @@ const REQUEST_GAP_MS = 200 // the script's REQUEST_GAP_MS: from the end of one r
 const BUSY_PAUSE_MS = 1500 // stands in for the script's 30 s pause so a run takes seconds; the module-level assert on PAUSE_LINE pins the script's own value
 const CLOCK_SLACK_MS = 30 // a response takes a few ms to reach the page, which the gap is measured from on the script's side
 const HOLD_WRITE_MS = 3000
-const BUSY_TEXT = 'Busy, try later'
+const BUSY_TEXT = 'Busy – retry'
 const WAITING_TEXT = 'Waiting – the site is busy'
 const LONG_PAUSE_MS = 5000 // a pause long enough to look at the page and click in it
 const BOX_PX = 100 // stated again from the script's PREVIEW_PX, which the module-level assert on BOX_LINE pins
@@ -140,6 +140,25 @@ const idsLabelled = (page, text) => page.evaluate((text) => [...document.querySe
 const boxSizes = (page) => page.$$eval('.puzzle-preview', (boxes) => boxes.map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height] }))
 const imageSizes = (page) => page.$$eval('.puzzle-preview img', (imgs) => imgs.map((i) => { const r = i.getBoundingClientRect(); return [r.width, r.height] }))
 
+// Each status label saying `text`: its size, its border, and how far the middle of its words is from the middle of its box.
+const labelLooks = (page, text) => page.$$eval('.puzzle-preview > div', (labels, text) => labels.filter((label) => label.textContent === text).map((label) => {
+  const range = document.createRange()
+  range.selectNodeContents(label)
+  const words = range.getBoundingClientRect()
+  const box = label.parentElement.getBoundingClientRect()
+  const own = label.getBoundingClientRect()
+  const style = window.getComputedStyle(label)
+  return { size: [own.width, own.height], border: style.borderStyle, tinted: style.backgroundColor !== 'rgba(0, 0, 0, 0)', offCentre: Math.max(Math.abs((words.left + words.right - box.left - box.right) / 2), Math.abs((words.top + words.bottom - box.top - box.bottom) / 2)) }
+}), text)
+const assertPlaceholders = async (page, text) => {
+  const looks = await labelLooks(page, text)
+  assert.notEqual(looks.length, 0, `no label says ${text}`)
+  for (const { offCentre, ...look } of looks) {
+    assert.deepEqual(look, { size: [BOX_PX, BOX_PX], border: 'dashed', tinted: true }, text)
+    assert.ok(offCentre <= 2, `${text} is ${offCentre} px off centre`)
+  }
+}
+
 // Runs `use`, a page function (or its source) given the script's image store, and answers its request's result once the transaction is done.
 const imageStore = (page, mode, use) => page.evaluate(({ mode, use }) => new Promise((resolve, reject) => {
   const run = new Function(`return ${use}`)() // eslint-disable-line no-new-func
@@ -197,7 +216,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     })
   }
 
-  it('a box with no picture to show stays at its reserved size: no picture on the page, No preview and Busy, try later', async () => {
+  it('a box with no picture to show stays at its reserved size: no picture on the page, No preview and Busy – retry', async () => {
     const { page } = await session(join(dir, 'empty-profile'), { links: 3, rowHeight: 0, noImagePages: ['1'], busyPages: ['2'], hangPages: ['3'] })
     await waitForLabels(page, 'No preview', 2, 30000)
     await waitForLabels(page, BUSY_TEXT, 1, 5000)
@@ -214,6 +233,17 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     const second = await session(profile, { links: 3, rowHeight: 0, picture: WIDE })
     await waitForLabels(second.page, 'No preview', 3, 30000)
     assert.deepEqual(await boxSizes(second.page), Array(3).fill([BOX_PX, BOX_PX]))
+  })
+
+  it('a Loading, a Waiting and a Busy label each sit centred in a dashed placeholder the size of the box, and No preview is plain', async () => {
+    const { page } = await session(join(dir, 'placeholder-profile'), { links: 4, rowHeight: 0, noImagePages: ['1'], busyPages: ['2'], pause: LONG_PAUSE_MS })
+    await waitForLabels(page, BUSY_TEXT, 1, 10000)
+    await waitForLabels(page, WAITING_TEXT, 2, 2000)
+    await assertPlaceholders(page, BUSY_TEXT)
+    await assertPlaceholders(page, WAITING_TEXT)
+    await waitForLabels(page, 'Loading...', 2, 10000)
+    await assertPlaceholders(page, 'Loading...')
+    assert.deepEqual((await labelLooks(page, 'No preview')).map((look) => [look.border, look.tinted]), [['none', false]])
   })
 
   it("the portal menu's zeigen.php links get no box and are not fetched", async () => {
@@ -306,7 +336,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.deepEqual(hits.pages, [...near, ...rest])
   })
 
-  it('a 503 gives only its own link "Busy, try later", the queue waits, and the next load tries that link again', async () => {
+  it('a 503 gives only its own link "Busy – retry", the queue waits, and the next load tries that link again', async () => {
     const profile = join(dir, 'busy-profile')
     const first = await session(profile, { busyPages: ['5', '13'], busyImages: ['9'] })
     await waitForShown(first.page, LINK_COUNT - 3, 120000)
@@ -326,7 +356,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.deepEqual(second.hits.images.sort((a, b) => a - b), ['5', '9', '13'])
   })
 
-  it('three 503s in a row stop the run, and every link still waiting says "Busy, try later"', async () => {
+  it('three 503s in a row stop the run, and every link still waiting says "Busy – retry"', async () => {
     const { page, hits } = await session(join(dir, 'stop-profile'), { busyPages: ['1', '2', '3'] })
     await waitForLabels(page, BUSY_TEXT, LINK_COUNT, 60000)
     await quiet(QUIET_MS)
@@ -335,7 +365,7 @@ describe('Logic Masters Puzzle Preview', { timeout: 300000 }, () => {
     assert.equal(await page.evaluate(() => window.localStorage.length), 0)
   })
 
-  it('a link added after the run stopped asks for nothing and says "Busy, try later"', async () => {
+  it('a link added after the run stopped asks for nothing and says "Busy – retry"', async () => {
     const { page, hits } = await session(join(dir, 'late-profile'), { busyPages: ['1', '2', '3'] })
     await waitForLabels(page, BUSY_TEXT, LINK_COUNT, 60000)
     await page.evaluate(() => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters Puzzle Preview
 // @namespace    http://tampermonkey.net/
-// @version      1.5.3
+// @version      1.5.4
 // @description  Shows puzzle preview images inline on Logic Masters portal pages, cached between visits.
 // @author       juggler (first version); caching and request limits by ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -230,6 +230,8 @@ var __exports = (() => {
   var PRUNE_DELAY_MS = 5e3;
   var PREVIEW_PX = 100;
   var LINKS = 'a[href*="zeigen.php"]';
+  var LABEL_STYLE = "font-size: 10px; text-align: center; color: #666; font-style: italic;";
+  var PLACEHOLDER_STYLE = `${LABEL_STYLE} box-sizing: border-box; width: ${PREVIEW_PX}px; height: ${PREVIEW_PX}px; display: flex; align-items: center; justify-content: center; padding: 0 4px; background: #f7f7f7; border: 1px dashed #bbb; border-radius: 4px;`;
   var loading = /* @__PURE__ */ new Set();
   var loadingText = () => queue.paused ? "Waiting \u2013 the site is busy" : "Loading...";
   queue.onPause = () => {
@@ -239,6 +241,10 @@ var __exports = (() => {
     loading.delete(preview);
     preview.label.replaceChildren(...words);
   }
+  function sayNoPreview(preview) {
+    preview.label.style.cssText = LABEL_STYLE;
+    stopLoading(preview, "No preview");
+  }
   function insertPreview(link) {
     const parent = link.parentElement;
     if (!parent || parent.querySelector(".puzzle-preview")) return null;
@@ -246,7 +252,6 @@ var __exports = (() => {
     box.className = "puzzle-preview";
     box.style.cssText = `float: left; margin-right: 10px; margin-bottom: 5px; width: ${PREVIEW_PX}px; height: ${PREVIEW_PX}px;`;
     const label = document.createElement("div");
-    label.style.cssText = "font-size: 10px; text-align: center; color: #666; font-style: italic;";
     const img = document.createElement("img");
     img.decoding = "async";
     img.alt = "";
@@ -258,7 +263,7 @@ var __exports = (() => {
       label.remove();
     };
     const preview = { box, img, label };
-    img.onerror = () => stopLoading(preview, "No preview");
+    img.onerror = () => sayNoPreview(preview);
     box.append(label, img);
     parent.insertBefore(box, parent.firstChild);
     if (parent.style.overflow !== "hidden") parent.style.overflow = "auto";
@@ -267,7 +272,7 @@ var __exports = (() => {
   function sayBusy(link, preview) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Busy, try later";
+    button.textContent = "Busy \u2013 retry";
     button.title = "Try this picture again";
     button.style.cssText = "font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;";
     button.onclick = () => showPreview(link, preview, { rank: CLICKED_RANK, clicked: true });
@@ -275,17 +280,18 @@ var __exports = (() => {
   }
   async function showPreview(link, preview, turn) {
     loading.add(preview);
+    preview.label.style.cssText = PLACEHOLDER_STYLE;
     preview.label.textContent = loadingText();
     try {
       const src = await imageAddressFor(link.href, turn);
       if (!src) {
-        stopLoading(preview, "No preview");
+        sayNoPreview(preview);
         return;
       }
       preview.img.src = await pictureFor(src, turn);
     } catch (error) {
       if (error instanceof BusyError) sayBusy(link, preview);
-      else stopLoading(preview, "No preview");
+      else sayNoPreview(preview);
     }
   }
   var FAR_RANK = 1e9;
