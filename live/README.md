@@ -572,8 +572,13 @@ so they never start. The recipe and its caveats are `docs/research/tooling/tampe
 
 - Tampermonkey is closed-source freeware: its CRX is fetched at run time from Google's update endpoint into
   `tampermonkey/` beside the recording, again once it is a day old, and never committed.
-- It needs `tampermonkey.net`, `raw.githubusercontent.com` and Google's CRX endpoint (`clients2.google.com`), so it
-  stays out of `npm test` and `npm run test:live`.
+- It needs `tampermonkey.net`, `raw.githubusercontent.com` and Google's CRX endpoint (`clients2.google.com`), or
+  `addons.mozilla.org` in Firefox, so it stays out of `npm test` and `npm run test:live`.
+- `LIVE_BROWSER=firefox npm run test:tampermonkey` runs it in Playwright's Firefox (#1793). Tampermonkey is the signed xpi from
+  addons.mozilla.org, fetched into the same folder and again once it is a day old, in a fresh profile. Playwright cannot reach a
+  `moz-extension://` page, so the install page is clicked and the dashboard read over Firefox's remote debugging protocol
+  (`live/tampermonkey/rdp.mjs`, `docs/adr/0014-firefox-tampermonkey-is-driven-over-remote-debugging.md`). The update offer and the
+  Auto Color Cells move below skip in Firefox until #1794.
 - It runs when a change touches a `// ==UserScript==` header line other than `@version` or adds a script (`AGENTS.md` § End-to-end seam),
   and every night in the daily watch, after `watch:live`, so a new Tampermonkey shows up within a day. Chromium changes
   only when `package-lock.json`'s Playwright does. A red nightly run files one `bug` issue, and none while it is open.

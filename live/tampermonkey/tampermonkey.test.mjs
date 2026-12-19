@@ -1,7 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { errors } from 'playwright'
-import { crxZip, installScript } from './tampermonkey.mjs'
+import { MAX_AGE_MS } from '../cache.mjs'
+import { crxZip, ensureXpi, extensionUuid, installScript } from './tampermonkey.mjs'
 
 const crx = ({ magic = 'Cr24', version = 3, header = Buffer.from('signed-header'), zip = Buffer.from('PK\x03\x04zip-bytes') } = {}) => {
   const fixed = Buffer.alloc(12)
@@ -80,4 +84,34 @@ test('installScript throws a click failure when the install page never closed', 
 
 test('installScript throws when the click works and the install page never closes', async () => {
   await assert.rejects(install(fakeAsk({ closes: false })), errors.TimeoutError)
+})
+
+test('extensionUuid reads the add-on\'s UUID out of prefs.js, and null while it is not there', () => {
+  const value = JSON.stringify(JSON.stringify({ 'other@x': '1111', 'firefox@tampermonkey.net': '2222' }))
+  const prefs = `user_pref("a.b", 1);\nuser_pref("extensions.webextensions.uuids", ${value});\n`
+  assert.equal(extensionUuid(prefs, 'firefox@tampermonkey.net'), '2222')
+  assert.equal(extensionUuid(prefs, 'missing@x'), null)
+  assert.equal(extensionUuid('user_pref("a.b", 1);\n', 'firefox@tampermonkey.net'), null)
+})
+
+// A cache folder holding an xpi fetched `ageMs` ago; `fetch` fails, so a second fetch shows.
+const cacheWithXpi = (t, ageMs) => {
+  const dir = mkdtempSync(join(tmpdir(), 'xpi-cache-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  writeFileSync(join(dir, 'tampermonkey-1.xpi'), 'xpi')
+  writeFileSync(join(dir, 'fetched-firefox'), 'tampermonkey-1.xpi\n')
+  const then = new Date(Date.now() - ageMs)
+  utimesSync(join(dir, 'fetched-firefox'), then, then)
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('fetched') })
+  t.mock.method(console, 'error', () => {})
+  return dir
+}
+
+test('ensureXpi uses a copy under a day old with no request', async (t) => {
+  const dir = cacheWithXpi(t, MAX_AGE_MS - 60000)
+  assert.equal(await ensureXpi(dir), join(dir, 'tampermonkey-1.xpi'))
+})
+
+test('ensureXpi fetches again once the copy is a day old', async (t) => {
+  await assert.rejects(ensureXpi(cacheWithXpi(t, MAX_AGE_MS + 60000)), /fetched/)
 })
