@@ -77,6 +77,12 @@ describe('reachOf', () => {
     assert.ok(!reachOf(['live/q.live.mjs'], (path) => path === 'live/q.live.mjs' ? "import './gone.mjs'" : null).get('live/q.live.mjs').has('live/gone.mjs'))
   })
 
+  it('counts a script\'s own module a live file reaches as that script too, since a change under src/ is placed as the script', () => {
+    const tree = { 'live/one/t.live.mjs': "require('../../src/b/b.js')", 'src/b/b.js': '' }
+    const got = reachOf(['live/one/t.live.mjs'], (path) => tree[path] ?? null).get('live/one/t.live.mjs')
+    assert.deepEqual([...got].sort(), ['b.user.js', 'live/one/t.live.mjs', 'src/b/b.js'])
+  })
+
   it('lets a read error other than not-found out, rather than dropping the reference', () => {
     assert.throws(() => reachOf(['live/q.live.mjs'], () => { throw Object.assign(new Error('denied'), { code: 'EACCES' }) }), /denied/)
   })

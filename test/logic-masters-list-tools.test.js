@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, allLists, addList, renameList, moveList, removeList, defaultList, setDefault, savedAs, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST } = require('../logic-masters-list-tools.user.js')
+const { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, allLists, addList, renameList, moveList, removeList, defaultList, setDefault, savedAs, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST } = require('../src/logic-masters-list-tools/logic-masters-list-tools.js')
 
 // The page's own markup (docs/research/logic-masters-list-tools/observation-list-page.md), with synthetic ids and titles.
 const link = (kind, id) => `<a class="rp_uebersicht_${kind}" href="/Raetselportal/Raetsel/zeigen.php?id=${id}" title="Puzzle ${id}">${id}</a>`

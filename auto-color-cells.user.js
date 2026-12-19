@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Auto Color Cells
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.30.9
+// @version      0.30.10
 // @author       ChinStrap
 // @description  Colors cells by digit, with colors you give to groups of digits, and keeps the colors in step as you solve.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/auto-color-cells.html
@@ -113,7 +113,6 @@ var __exports = (() => {
   });
 
   // lib/boot.js
-  // <lib:boot>
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
@@ -125,10 +124,8 @@ var __exports = (() => {
       }, { once: true });
     });
   }
-  // </lib:boot>
 
   // lib/bottom-row.js
-  // <lib:bottom-row>
   var BOTTOM_ROW = ".controls-aux";
   var BOTTOM_ROW_CSS = `${BOTTOM_ROW} { max-width: 21.6rem !important; }`;
   function installBottomRowButton(framework, app, { name, title, content }) {
@@ -136,10 +133,8 @@ var __exports = (() => {
     } });
     app.refreshControls();
   }
-  // </lib:bottom-row>
 
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var CONTROLS_SELECTOR = "#controls";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
@@ -493,10 +488,8 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
   // lib/basics.js
-  // <lib:basics>
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var hasChord = (event) => Boolean(event.ctrlKey || event.altKey || event.metaKey);
   var escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -514,10 +507,8 @@ ${stack}`;
     style.textContent = css;
   }
   var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:basics>
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -535,10 +526,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   function claimPress() {
@@ -552,10 +541,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -1056,10 +1043,8 @@ ${stack}`;
     wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
-  // </lib:settings-dialog>
 
   // lib/pointer-session.js
-  // <lib:pointer-session>
   var CAPTURE = { capture: true };
   function trackPointer(target, { move, end = () => {
   } }) {
@@ -1075,10 +1060,8 @@ ${stack}`;
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
-  // </lib:pointer-session>
 
   // lib/arrow-menu.js
-  // <lib:arrow-menu>
   var ARROW_BOX_PX = 14;
   function arrowBoxHtml(label, title) {
     return '<span data-role="menu" role="button" tabindex="0" aria-haspopup="menu" aria-label="' + label + '" title="' + title + '" style="pointer-events:auto;position:absolute;right:-4px;bottom:-4px;box-sizing:border-box;width:' + ARROW_BOX_PX + "px;height:" + ARROW_BOX_PX + `px;border:1.5px solid ${SUDOKUPAD_PURPLE};border-radius:3px;background:#fff;color:${SUDOKUPAD_PURPLE};font:700 7px/11px sans-serif;text-align:center">&#9660;</span>`;
@@ -1300,10 +1283,8 @@ ${stack}`;
       }
     };
   }
-  // </lib:arrow-menu>
 
   // lib/button-switch.js
-  // <lib:button-switch>
   function buttonSwitchHtml(on) {
     const picture = on ? '<path fill="currentColor" fill-rule="evenodd" d="M5.5 0h9a5.5 5.5 0 0 1 0 11h-9a5.5 5.5 0 0 1 0-11ZM14.5 2a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z"/>' : '<rect x=".75" y=".75" width="18.5" height="9.5" rx="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="3" fill="currentColor"/>';
     return `<span data-role="switch" data-on="${on}" aria-hidden="true" style="pointer-events:none;position:absolute;left:-4px;top:-5px;line-height:0"><svg viewBox="0 0 20 11" style="display:block;width:20px;height:11px">${picture}</svg></span>`;
@@ -1312,10 +1293,8 @@ ${stack}`;
     const drawn = button.querySelector('[data-role="switch"]');
     if (drawn) drawn.outerHTML = buttonSwitchHtml(on);
   }
-  // </lib:button-switch>
 
   // lib/off-button.js
-  // <lib:off-button>
   var OFF_BUTTON_CLASS = "sudokupad-scripts-off";
   var OFF_BUTTON_STYLE_ID = "sudokupad-scripts-off-button";
   var OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`;
@@ -1339,7 +1318,6 @@ ${stack}`;
     if (off) arrow?.setAttribute("aria-disabled", "false");
     else arrow?.removeAttribute("aria-disabled");
   }
-  // </lib:off-button>
 
   // src/auto-color-cells/restart-undo.js
   function trackRestartUndo(app, wrap) {
@@ -1486,7 +1464,6 @@ ${stack}`;
   }
 
   // lib/store.js
-  // <lib:store>
   var STORE_VERSION = 0;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
@@ -1527,7 +1504,6 @@ ${stack}`;
     if (JSON.stringify(store.getData(key)) === JSON.stringify(envelope)) return;
     store.setData(key, envelope);
   }
-  // </lib:store>
 
   // src/auto-color-cells/profiles.js
   var LEGACY_GROUPS_KEY = "ColorByDigit_groups";
@@ -1966,7 +1942,6 @@ ${stack}`;
   }
 
   // lib/color-math.js
-  // <lib:color-math>
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
   var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
   var HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
@@ -2012,14 +1987,12 @@ ${stack}`;
     const b = wcagLuminance(other) + 0.05;
     return Math.max(a, b) / Math.min(a, b);
   }
-  // </lib:color-math>
 
   // src/auto-color-cells/identity.js
   var SCRIPT_ID = "color-by-digit";
   var SCRIPT_NAME = "Auto Color Cells";
 
   // lib/settings-table.js
-  // <lib:settings-table>
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
@@ -2035,7 +2008,6 @@ ${stack}`;
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
 
   // src/auto-color-cells/saved-settings.js
   var MODE_KEY = "ColorByDigit_ticks";
@@ -2150,7 +2122,6 @@ ${stack}`;
   }
 
   // lib/color-block.js
-  // <lib:color-block>
   var SWATCH_PX = 34;
   var SWATCH_GAP_PX = 4;
   var PICKER_COLUMNS = 3;
@@ -2187,10 +2158,8 @@ ${stack}`;
       `${at("swatch")}::-moz-color-swatch { border: none; border-radius: 5px; }`
     ].join("\n");
   }
-  // </lib:color-block>
 
   // lib/palette.js
-  // <lib:palette>
   var colorTool = () => Framework.app?.tools?.colour;
   var BAD_PALETTE = "SudokuPad's color palette has no pages of color keys";
   function palettePages() {
@@ -2221,7 +2190,6 @@ ${stack}`;
     }
   }
   var readCellColor = (key) => readRootColor(`--cell-color-${key}`);
-  // </lib:palette>
 
   // src/auto-color-cells/palette-layout.js
   function isVisibleColor(value) {
@@ -2980,7 +2948,7 @@ ${stack}`;
   }
 
   // src/auto-color-cells/auto-color-cells.js
-  var VERSION = "0.30.9";
+  var VERSION = "0.30.10";
   var FEATURES = {
     // Without these the script starts from its preloads and keeps nothing: the mode steps in memory until the page reloads, and the editor is off too.
     saved: { label: "saved settings", needs: { "Framework.getData": "function", "Framework.setData": "function", "Framework.removeData": "function" } },

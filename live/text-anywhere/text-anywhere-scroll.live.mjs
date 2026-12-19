@@ -7,7 +7,7 @@ import { finishNote, gridPoint } from '../board.mjs'
 import { middleOf } from '../input.mjs'
 
 const { DIALOG, TEXT_BOX, TEXTS } = textAnywhere
-const { BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { BOX_WIDTH_EM, BOX_LINES, LINE_HEIGHT } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 // In cells from the grid's top left: a long one-line note, a tall note, a short note, and a cell clear of them all.
 const LONG_AT = [1.5, 4.5]
 const TALL_AT = [4.5, 4.5]

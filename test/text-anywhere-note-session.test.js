@@ -6,12 +6,11 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
 const { quietly, quotaError } = require('./fake-store.js')
 const { sessionOn } = require('./note-session.js')
 
-const ROOT = join(__dirname, '..')
-const textAnywhere = require(join(ROOT, 'text-anywhere.user.js'))
+const { entryOf } = require('../script-registry.js')
+const textAnywhere = require(entryOf('text-anywhere.user.js'))
 const { textNote, readNotes, notesTouched, noteBox, noteScreenBox, noteStyle, flagStyle, pieceKinds, parseMarkdown, RESTARTED_PREFIX } = textAnywhere
 const { INDEX_KEY, NOTES_PREFIX } = require('../lib/note-keys.js')
 

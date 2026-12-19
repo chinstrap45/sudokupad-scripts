@@ -3,11 +3,10 @@
 // Blind to real SudokuPad: rendering (the dialog fitting at 1280x720) and the Framework calls. `npm run test:live` covers them on sudokupad.app.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
 const { fakeClaimDocument, fakePress } = require('./fake-press.js')
 
-const ROOT = join(__dirname, '..')
-const colorByDigit = require(join(ROOT, 'auto-color-cells.user.js'))
+const { entryOf } = require('../script-registry.js')
+const colorByDigit = require(entryOf('auto-color-cells.user.js'))
 Object.assign(globalThis, { Framework: {}, document: fakeClaimDocument() })
 const { showSettingsDialog } = /** @type {Record<string, any>} */ (require('../lib/settings-dialog.js'))
 

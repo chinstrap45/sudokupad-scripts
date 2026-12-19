@@ -12,7 +12,7 @@ const NOTE_AT = [3.5, 4.5]
 const EMPTY_AT = [8.5, 0.5]
 const SHORT_AT = [1.5, 7.5]
 const NOTE_TEXT = 'word '.repeat(12).trim()
-const { MIN_BOX_EM: MIN_EM } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { MIN_BOX_EM: MIN_EM } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 // The handles in the order of the layer, typed out here and not read from the script: the sign on x and y of the side of the box each sits on (top left, top right, bottom left, bottom right).
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
 const BOTTOM_RIGHT = 3

@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const extras = require('../pen-tool-extras.user.js')
+const extras = require('../src/pen-tool-extras/pen-tool-extras.js')
 const { SUDOKUPAD_PEN_COLORS } = require('../lib/pen-presets.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 

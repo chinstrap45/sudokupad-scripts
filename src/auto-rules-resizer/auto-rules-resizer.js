@@ -12,8 +12,8 @@ import { rulesPane, controlsColumn, showControls, takeOffFit } from './controls.
 import { runPage } from './session.js'
 
 // GM_info is absent without Tampermonkey, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.7.113'
-// A plain string constant, so the built file holds it as a `SCRIPT_ID = "<id>"` line that guardId matches.
+const VERSION = '0.7.114'
+// A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'auto-rules-resizer'
 const SCRIPT_NAME = 'Auto Rules Resizer'
 
@@ -50,7 +50,7 @@ const FEATURES = {
 }
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
-// The tests in test/ require the built file for these names (build.js hands them to module.exports).
+// The script's exports: the built file's module.exports holds the same names.
 export {
   READERS,
   VERSION,

@@ -3,11 +3,10 @@
 // the dialog shell once per migrated script) and each script's own dialog suite.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
+const { entryOf } = require('../script-registry.js')
 
-const ROOT = join(__dirname, '..')
 const SCRIPTS = ['adjustable-grid-labels', 'auto-color-cells', 'auto-rules-resizer', 'dark-page', 'pen-tool-extras', 'text-anywhere', 'ui-tweaks']
-const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(join(ROOT, `${name}.user.js`))]))
+const scripts = Object.fromEntries(SCRIPTS.map((name) => [name, require(entryOf(`${name}.user.js`))]))
 
 const { lackingInternals } = require('../lib/sudokupad.js')
 

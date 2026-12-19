@@ -9,7 +9,7 @@ const { fakeStore } = require('./fake-store.js')
 const {
   LOOKS, READERS, readLooks, copiedSettings, COLORS_KEY, WIDTH_KEY, OPACITY_KEY, OUTLINE_KEY, BOX_KEY,
   FRAME_KEY, FONT_KEY, SIZE_SHOWN_KEY, OPACITY_SHOWN_KEY, FEATURES
-} = require('../text-anywhere.user.js')
+} = require('../src/text-anywhere/text-anywhere.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { changedRows, pasteReaders, tableKeys } = require('../lib/settings-table.js')
 

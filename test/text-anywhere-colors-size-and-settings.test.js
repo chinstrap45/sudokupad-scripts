@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { fakeStore } = require('./fake-store.js')
-const textAnywhere = require('../text-anywhere.user.js')
+const textAnywhere = require('../src/text-anywhere/text-anywhere.js')
 const { HELD_RAMP_MS, HELD_REPEAT_MS, HELD_SLIDER_MAX_STEPS, heldSliderSteps } = require('../lib/panel.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 

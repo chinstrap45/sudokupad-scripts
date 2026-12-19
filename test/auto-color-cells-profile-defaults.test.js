@@ -1,10 +1,10 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
 const { fakeStore, quietly } = require('./fake-store.js')
 
-const colorByDigit = require(join(__dirname, '..', 'auto-color-cells.user.js'))
+const { entryOf } = require('../script-registry.js')
+const colorByDigit = require(entryOf('auto-color-cells.user.js'))
 
 const PROFILES_KEY = 'ColorByDigit_profiles'
 const LEGACY_KEY = 'ColorByDigit_groups'

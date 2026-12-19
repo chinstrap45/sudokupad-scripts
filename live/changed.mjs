@@ -66,6 +66,9 @@ export function reachOf (liveFiles, read = readOrNull) {
         if (seen.has(target) || target.startsWith('..') || read(target) === null) continue
         seen.add(target)
         queue.push(target)
+        // A script's own module stands for the script, as a changed path under src/ does (`selectLiveFiles`).
+        const script = /^src\/([^/]+)\//.exec(target)
+        if (script) seen.add(`${script[1]}.user.js`)
       }
     }
     reach.set(root, seen)

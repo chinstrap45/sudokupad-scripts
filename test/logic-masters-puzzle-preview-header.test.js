@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'logic-masters-puzzle-preview.user.js'), 'utf8')
+const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'src', 'logic-masters-puzzle-preview', 'header.txt'), 'utf8')
 const header = SOURCE.slice(0, SOURCE.indexOf('// ==/UserScript=='))
 const patterns = (field) => [...header.matchAll(new RegExp(`^// @${field}\\s+(\\S+)\\s*$`, 'gm'))].map((m) => m[1])
 // Tampermonkey's glob: `*` is any text, every other character is itself.

@@ -4,7 +4,7 @@ import { addCornerMenu, addPuzzleButtons, openedPuzzle, addSearchRandom } from '
 import { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, ignoreUrl, stopObservingUrl, puzzleUrl, OBSERVATION_LIST } from './site.js'
 import { RANDOMS_KEY, savedRandoms, allLists, savedAs, addList, renameList, moveList, removeList, defaultList, setDefault } from './lists.js'
 
-// The tests in test/ require the built file for these names (build.js hands them to module.exports).
+// The script's exports: the built file's module.exports holds the same names.
 export { overviewUrl, parseOverview, idsOfKinds, pickPuzzle, savedRandoms, allLists, savedAs, addList, renameList, moveList, removeList, defaultList, setDefault, ignoreUrl, stopObservingUrl, puzzleUrl, RANDOMS_KEY, OBSERVATION_LIST }
 
 function init () {

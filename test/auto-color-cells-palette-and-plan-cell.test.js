@@ -3,12 +3,12 @@
 // covers them on sudokupad.app: live/auto-color-cells/.
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { join } = require('node:path')
 const { fakeStore } = require('./fake-store.js')
 // SudokuPad's `Framework` is the one global these tests stand in for.
 const pageGlobals = /** @type {{ Framework?: unknown }} */ (global)
 
-const colorByDigit = require(join(__dirname, '..', 'auto-color-cells.user.js'))
+const { entryOf } = require('../script-registry.js')
+const colorByDigit = require(entryOf('auto-color-cells.user.js'))
 
 const withFramework = (Framework, run) => {
   const was = pageGlobals.Framework
@@ -40,7 +40,7 @@ test('Auto Color Cells reports a bad palette page and shows no colors, and reads
 })
 
 test('Auto Color Cells and Text Anywhere report a bad palette the same way: one warning, under each script\'s id, with the same text, and no pages', () => {
-  const textAnywhere = require('../text-anywhere.user.js')
+  const textAnywhere = require('../src/text-anywhere/text-anywhere.js')
   const bad = { app: { tools: { colour: { palette: { pages: [['a'], 'oops'] }, currentPage: 0 } } } }
   const byScript = {}
   withFramework(bad, (warnings) => {

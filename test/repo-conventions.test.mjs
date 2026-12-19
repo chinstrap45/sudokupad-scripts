@@ -11,7 +11,7 @@ import { filesUnder, read, ROOT } from './repo-files.mjs'
 // tree as text. Blind to real SudokuPad: that the suites and scripts still work there is `npm run test:live`'s to show.
 const require = createRequire(import.meta.url)
 const { fakeStore } = require('./fake-store.js')
-const { scriptFiles, withoutLibBlocks, savesSettings } = require('../script-registry.js')
+const { scriptFiles, libsOf, ownCode, savesSettings } = require('../script-registry.js')
 const hits = (files, pattern) => files.flatMap((file) => read(file).split('\n').flatMap((text, index) => (pattern.test(text) ? [`${file}:${index + 1}`] : [])))
 const liveFiles = filesUnder('live', /\.m?js$/)
 const liveSuites = liveFiles.filter((file) => file.endsWith('.live.mjs'))
@@ -47,10 +47,10 @@ test('every shared module has a test, and it imports the module', () => {
   }
 })
 
-test('every script that copies in lib:settings-dialog has a record in the live settings table, and the three dialog suites loop over the table', () => {
-  const copying = scriptFiles().filter((file) => read(file).includes('// <lib:settings-dialog>') && savesSettings(file))
-  assert.ok(copying.includes('ui-tweaks.user.js'), 'UI Tweaks has a settings dialog')
-  assert.deepEqual(copying.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
+test('every script that imports lib/settings-dialog.js has a record in the live settings table, and the three dialog suites loop over the table', () => {
+  const importing = scriptFiles().filter((file) => libsOf(file).includes('settings-dialog') && savesSettings(file))
+  assert.ok(importing.includes('ui-tweaks.user.js'), 'UI Tweaks has a settings dialog')
+  assert.deepEqual(importing.filter((file) => !SETTINGS_SCRIPTS.some((record) => record.file === file)), [])
   for (const suite of ['settings-shell', 'settings-copy-paste', 'attacks-storage']) {
     const text = read(`live/${suite}.live.mjs`)
     assert.match(text, /SETTINGS_SCRIPTS/, `${suite} loops over the records`)
@@ -69,18 +69,16 @@ test('every script declares its features through the shared guard', () => {
   const scripts = scriptFiles()
   assert.ok(scripts.length >= 7, scripts.join(', '))
   for (const file of scripts) {
-    const source = read(file)
-    assert.match(source, /\/\/ <lib:sudokupad>/, file)
-    assert.match(withoutLibBlocks(source), /createGuard\(\{ script: SCRIPT_ID, [^\n]*features: FEATURES \}\)/, file)
+    assert.ok(libsOf(file).includes('sudokupad'), file)
+    assert.match(ownCode(file), /createGuard\(\{ script: SCRIPT_ID, [^\n]*features: FEATURES \}\)/, file)
   }
 })
 
 test('the tests read the script list from the registry, and the contract test loops over it', () => {
   const tests = filesUnder('test', /\.test\.m?js$/).filter((file) => !['test/script-registry.test.js', 'test/repo-conventions.test.mjs'].includes(file))
   assert.ok(tests.length > 30, `${tests.length} test files are read`)
-  // A listing of the root by extension, or a regex over the lib block markers, is the registry's or the sync tool's grammar written again. A pattern for `@version` is
-  // test/userscript-header.test.js's to catch.
-  assert.deepEqual(hits(tests, /endsWith\('\.user\.js'\)|<lib:\(/), [])
+  // A listing of the root by extension is the registry's written again. A pattern for `@version` is test/userscript-header.test.js's to catch.
+  assert.deepEqual(hits(tests, /endsWith\('\.user\.js'\)/), [])
   assert.match(read('test/script-contract.test.js'), /for \(const \w+ of scriptFiles\(\)\)|scriptFiles\(\)\.(map|forEach|filter)/)
 })
 

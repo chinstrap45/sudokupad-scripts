@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.9
+// @version      0.1.10
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -53,7 +53,6 @@ var __exports = (() => {
   });
 
   // lib/boot.js
-  // <lib:boot>
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
@@ -65,10 +64,8 @@ var __exports = (() => {
       }, { once: true });
     });
   }
-  // </lib:boot>
 
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -421,10 +418,8 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
   // lib/basics.js
-  // <lib:basics>
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var DIALOG_PURPLE = "#6b3fa0";
   var MIN_TARGET_PX = 24;
@@ -437,10 +432,8 @@ ${stack}`;
     }
     style.textContent = css;
   }
-  // </lib:basics>
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -458,10 +451,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   function claimPress() {
@@ -475,10 +466,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -864,10 +853,8 @@ ${stack}`;
     }
     keepFocusInDialog(dialog, name, doc);
   }
-  // </lib:settings-dialog>
 
   // lib/store.js
-  // <lib:store>
   var STORE_VERSION = 0;
   var UNREADABLE_SUFFIX = "_unreadable";
   var isEnvelope = (raw) => isPlainObject(raw) && Number.isInteger(raw.v) && Object.hasOwn(raw, "data") && Object.keys(raw).length === 2;
@@ -909,15 +896,12 @@ ${stack}`;
     if (JSON.stringify(store.getData(key)) === JSON.stringify(envelope)) return;
     store.setData(key, envelope);
   }
-  // </lib:store>
 
   // lib/note-keys.js
-  // <lib:note-keys>
   var KEY_PREFIX = "TextAnywhere_";
   var NOTES_PREFIX = KEY_PREFIX + "notes_";
   var INDEX_KEY = KEY_PREFIX + "index";
   var CHANGES_PREFIX = KEY_PREFIX + "changes_";
-  // </lib:note-keys>
 
   // src/progress-backup/copies.js
   var PROGRESS_PREFIX = "progress_";
@@ -1090,7 +1074,6 @@ ${stack}`;
   }
 
   // lib/welcome-bar.js
-  // <lib:welcome-bar>
   var actionBarCss = (bar, act) => [
     // The host is as wide as half the window, which would wrap the text.
     `.${bar} { ${NOTICE_BAR_CSS} width: max-content; max-width: 96vw; box-sizing: border-box; }`,
@@ -1140,7 +1123,6 @@ ${stack}`;
     button.addEventListener("click", feature.bind(() => close(onAction)));
     dismiss.addEventListener("click", feature.bind(() => close(onDismiss)));
   }
-  // </lib:welcome-bar>
 
   // src/progress-backup/restore-bar.js
   var RESTORE_BAR_CLASS = "progress-backup-restore-bar";
@@ -1186,7 +1168,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.9";
+  var VERSION = "0.1.10";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;

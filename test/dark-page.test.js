@@ -7,10 +7,11 @@ const path = require('node:path')
 const { startScript } = require('./unit-start.js')
 const { fakeStore, asStore } = require('./fake-store.js')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
-const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_COLOR_VAR, PAGE_SWATCHES, swatchIndexOf } = require('../dark-page.user.js')
+const { buildCss, PAGE, BOARD_ID, DEFAULT_COLOR, readPageColor, earlyColor, LOCAL_DATA_KEY, DATA_KEY, FEATURES, copiedSettings, READERS, PAGE_COLOR_VAR, PAGE_SWATCHES, swatchIndexOf } = require('../src/dark-page/dark-page.js')
 const { contrastRatio, hexChannels } = require('./contrast.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
+const { scriptFromSrc } = require('./script-from-src.js')
 const readPaste = (text) => pastedSettings(text, READERS)
 
 function rules () {
@@ -50,7 +51,7 @@ test('earlyColor reads the saved color straight from localStorage, where Framewo
 })
 
 test('the script runs at document-start, so the page color is there before the first paint', () => {
-  const header = fs.readFileSync(path.join(__dirname, '..', 'dark-page.user.js'), 'utf8').split('==/UserScript==')[0]
+  const header = fs.readFileSync(path.join(__dirname, '..', 'src', 'dark-page', 'header.txt'), 'utf8').split('==/UserScript==')[0]
   assert.match(header, /^\/\/ @run-at\s+document-start$/m)
 })
 
@@ -205,7 +206,7 @@ function startOnBoard (framework) {
     getElementById: () => null,
     addEventListener () {}
   }
-  const { warnings } = startScript('../dark-page.user.js', { document, window: {}, Framework: framework })
+  const { warnings } = startScript(scriptFromSrc('dark-page.user.js'), { document, window: {}, Framework: framework })
   const [bar] = inBody.flatMap((host) => host.children).filter((el) => el.attributes['data-script'] === 'dark-page' && !el.removed)
   return { warnings, style: appended.find((el) => el.id === 'dark-page-style'), appended, bar: bar ? textOf(bar) : null }
 }
@@ -267,7 +268,7 @@ test('without one internal, only the feature that needs it is lacking', () => {
 
 test('a settings dialog listener whose own code throws turns only the settings off, logs it, closes the dialog, and the throw stays in the script', () => {
   // The color input listener throws on the stand-in input's empty value, and the one click listener on the dialog body throws on reading its event.
-  assertDialogListenersGuarded(path.join(__dirname, '..', 'dark-page.user.js'), FEATURES, { count: 2, warning: /^dark-page: settings skipped because SudokuPad changed: / })
+  assertDialogListenersGuarded(scriptFromSrc('dark-page.user.js'), FEATURES, { count: 2, warning: /^dark-page: settings skipped because SudokuPad changed: / })
 })
 
 test('the page color swatches are black first and five more, all dark enough for Dark Page and clearly apart', () => {

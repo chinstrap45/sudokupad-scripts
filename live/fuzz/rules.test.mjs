@@ -112,8 +112,8 @@ describe('the rules', () => {
       assert.equal(check('notes-saved-match-drawn', { notesSaved: notes('```a b\nsum'), notesDrawn: ['sum'] }).length, 2)
     })
     it('reads a fence line with the patterns Text Anywhere reads it with (#1642)', () => {
-      const script = readFileSync(new URL('../../text-anywhere.user.js', import.meta.url), 'utf8')
-      for (const [name, pattern] of Object.entries({ FENCE_OPEN, FENCE_CLOSE })) assert.ok(script.includes(`var ${name} = ${pattern};\n`), name)
+      const source = readFileSync(new URL('../../src/text-anywhere/markdown.js', import.meta.url), 'utf8')
+      for (const [name, pattern] of Object.entries({ FENCE_OPEN, FENCE_CLOSE })) assert.ok(source.includes(`const ${name} = ${pattern}\n`), name)
     })
     it('holds for a header, a subtext line, an italic and inline code, whose drawn text has the markup left out (#930)', () => {
       const saved = notes('# Title\n-# small print\n_slow_ and snake_case and `x = 1`')

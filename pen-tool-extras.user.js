@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Pen Tool Extras
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      1.34.13
+// @version      1.34.14
 // @author       ChinStrap
 // @description  Adds to SudokuPad's pen tool: customizable pen colors, dashed and arrow lines, and marks at cell centers, on cell edges and at grid corners. It turns SudokuPad's pen tool on.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/pen-tool-extras.html
@@ -143,7 +143,6 @@ var __exports = (() => {
   });
 
   // lib/boot.js
-  // <lib:boot>
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
@@ -155,10 +154,8 @@ var __exports = (() => {
       }, { once: true });
     });
   }
-  // </lib:boot>
 
   // lib/color-math.js
-  // <lib:color-math>
   var clamp255 = (x) => Math.max(0, Math.min(255, x));
   var COLOR_FUNCTION = /^(rgb|hsl)a?\(([^)]*)\)$/;
   var HEX_DIGITS = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
@@ -195,10 +192,8 @@ var __exports = (() => {
     return channels.some(Number.isNaN) ? null : channels.map((x) => Math.round(clamp255(x)));
   }
   var toHex = (rgb) => "#" + rgb.map((x) => Math.round(clamp255(x)).toString(16).padStart(2, "0")).join("");
-  // </lib:color-math>
 
   // lib/basics.js
-  // <lib:basics>
   var isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   var rem = (value) => Math.round(value * 100) / 100;
   var typedIntoField = (event) => Boolean(event.target && event.target.closest && event.target.closest("input, textarea, select, [contenteditable]"));
@@ -219,10 +214,8 @@ var __exports = (() => {
     style.textContent = css;
   }
   var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:basics>
 
   // lib/oklab.js
-  // <lib:oklab>
   var LIGHTNESS_FACTOR = 0.75;
   var GAMUT_EDGE = 1e-6;
   var toLinear = (c) => {
@@ -270,10 +263,8 @@ var __exports = (() => {
     const lab = toOklab(rgb.map(clamp255));
     return atLightness(lab, lab[0] * LIGHTNESS_FACTOR);
   }
-  // </lib:oklab>
 
   // lib/pen-presets.js
-  // <lib:pen-presets>
   var SUDOKUPAD_PEN_COLORS = Object.freeze({
     1: "#1f8020",
     2: "#e87cf1",
@@ -337,10 +328,8 @@ var __exports = (() => {
     return { ...darkerPageColors(pages[page], readCell), preset };
   }
   var PRESETS_LEFT_OUT = "the Darker page presets are left out";
-  // </lib:pen-presets>
 
   // lib/settings-table.js
-  // <lib:settings-table>
   var savedBoolean = (data) => typeof data === "boolean" ? data : void 0;
   function sameValue(a, b) {
     return a === b || isPlainObject(a) && isPlainObject(b) && Object.keys(a).every((name) => a[name] === b[name]);
@@ -360,10 +349,8 @@ var __exports = (() => {
     else store.setData(row.key, value);
   }
   var saveTable = (store, rows, values) => rows.forEach((row) => saveRow(store, row, values[row.name]));
-  // </lib:settings-table>
 
   // lib/color-set.js
-  // <lib:color-set>
   var CUSTOM = "custom";
   var hexColor = (text) => {
     const rgb = parseColor(text);
@@ -400,10 +387,8 @@ var __exports = (() => {
     return JSON.stringify(copied);
   }
   var colorSetCss = (colors, varOf) => [":root:root {", ...PEN_COLOR_NUMBERS.map((n) => `  ${varOf(n)}: ${colors[n]};`), "}"].join("\n");
-  // </lib:color-set>
 
   // lib/palette.js
-  // <lib:palette>
   var colorTool = () => Framework.app?.tools?.colour;
   var BAD_PALETTE = "SudokuPad's color palette has no pages of color keys";
   function palettePages() {
@@ -435,10 +420,8 @@ var __exports = (() => {
     }
   }
   var readCellColor = (key) => readRootColor(`--cell-color-${key}`);
-  // </lib:palette>
 
   // lib/sudokupad.js
-  // <lib:sudokupad>
   var NOTICE_HOST_ID = "sudokupad-scripts-notices";
   var SUDOKUPAD_PURPLE = "#6a1b9a";
   var REPORT_URL = "https://github.com/chinstrap45/sudokupad-scripts/issues/new";
@@ -791,10 +774,8 @@ ${stack}`;
       return reasons.map((reason) => reason.label);
     }, offNote, onOff, probe, start, catchStartup, storeFor, dialogsFor };
   }
-  // </lib:sudokupad>
 
   // lib/press-end.js
-  // <lib:press-end>
   var RELEASE_EVENTS = ["pointerup", "pointercancel", "mouseup", "touchend"];
   var PRESS_END_EVENTS = ["pointerup", "pointercancel"];
   function dropUntilPressEnds(types, target = window) {
@@ -812,10 +793,8 @@ ${stack}`;
     target.addEventListener("pointerdown", stop, true);
     types.forEach((type) => target.addEventListener(type, drop, true));
   }
-  // </lib:press-end>
 
   // lib/press-claim.js
-  // <lib:press-claim>
   var PRESS_CLAIM_ATTRIBUTE = "data-sudokupad-scripts-press-claimed";
   var pressClaimCount = () => Number(document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE)) || 0;
   var pressIsClaimed = () => document.documentElement.getAttribute(PRESS_CLAIM_ATTRIBUTE) !== null;
@@ -830,10 +809,8 @@ ${stack}`;
       else document.documentElement.removeAttribute(PRESS_CLAIM_ATTRIBUTE);
     };
   }
-  // </lib:press-claim>
 
   // lib/settings-dialog.js
-  // <lib:settings-dialog>
   var SETTINGS_SECTION = { name: "chinstrapsscripts", label: "ChinStrap's Script Settings" };
   var FALLBACK_GROUP = "experimental";
   var TITLE_MUTED = "#777";
@@ -1343,10 +1320,8 @@ ${stack}`;
     wireDialog(dialog, { buttons, off, name, acts: { ...copyPaste, snapshot, feature } }, { doc, win });
     return body;
   }
-  // </lib:settings-dialog>
 
   // lib/color-block.js
-  // <lib:color-block>
   var SWATCH_PX = 34;
   var SWATCH_GAP_PX = 4;
   var PICKER_COLUMNS = 3;
@@ -1387,10 +1362,8 @@ ${stack}`;
       `${at("swatch")}::-moz-color-swatch { border: none; border-radius: 5px; }`
     ].join("\n");
   }
-  // </lib:color-block>
 
   // lib/hold-to-edit.js
-  // <lib:hold-to-edit>
   var HOLD_TO_EDIT_MS = 1e3;
   var HOLD_TO_EDIT_SLOP_PX = 10;
   var PICKER_INPUT_REM = 2.4;
@@ -1514,10 +1487,8 @@ ${stack}`;
     });
     return { endEditMode };
   }
-  // </lib:hold-to-edit>
 
   // lib/pen-claims.js
-  // <lib:pen-claims>
   var PEN_CLAIMS = {
     // SudokuPad's own lines, edge X marks and cell circle and cross.
     sudokuPad: { values: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f", "g"] },
@@ -1533,10 +1504,8 @@ ${stack}`;
     // Text Anywhere's undo mark (src/text-anywhere/undo-marks.js), always on r1c1. SudokuPad stores it and draws nothing.
     textAnywhereUndoMark: { values: ["\xDF"], row: 0, col: 0 }
   };
-  // </lib:pen-claims>
 
   // lib/pen-marks.js
-  // <lib:pen-marks>
   var PEN_EDGE_MARKS = {
     3: { midpoint: [0.5, 1], added: PEN_CLAIMS.edgeRight.values },
     4: { midpoint: [1, 0.5], added: PEN_CLAIMS.edgeBottom.values },
@@ -1563,10 +1532,8 @@ ${stack}`;
     }
     return null;
   }
-  // </lib:pen-marks>
 
   // lib/slider-row.js
-  // <lib:slider-row>
   var SLIDER_TRACK_REM = 0.8;
   var SLIDER_THUMB_REM = 1.1;
   var SLIDER_THUMB_RING_REM = 0.2;
@@ -1607,10 +1574,8 @@ ${stack}`;
       if (focused && focused.matches(`${sliders} input`)) focused.blur();
     }, true);
   }
-  // </lib:slider-row>
 
   // lib/panel.js
-  // <lib:panel>
   var TRAY_COLOR = "#efeaf4";
   var PANEL_BUTTON_REM = 4;
   var COLOR_BUTTON_REM = 2.5;
@@ -1691,7 +1656,6 @@ ${stack}`;
       }
     };
   }
-  // </lib:panel>
 
   // src/pen-tool-extras/settings.js
   var THICKNESS = { min: 1, max: 16, step: 0.5, fallback: 5 };
@@ -2451,7 +2415,6 @@ ${stack}`;
   }
 
   // lib/off-button.js
-  // <lib:off-button>
   var OFF_BUTTON_CLASS = "sudokupad-scripts-off";
   var OFF_BUTTON_STYLE_ID = "sudokupad-scripts-off-button";
   var OFF_BUTTON = `.${OFF_BUTTON_CLASS}[aria-disabled]:not(#sudokupad-scripts-none)`;
@@ -2475,7 +2438,6 @@ ${stack}`;
     if (off) arrow?.setAttribute("aria-disabled", "false");
     else arrow?.removeAttribute("aria-disabled");
   }
-  // </lib:off-button>
 
   // src/pen-tool-extras/pen-pages.js
   function adoptLineStyles(runtime) {
@@ -2929,7 +2891,6 @@ ${stack}`;
   }
 
   // lib/pointer-session.js
-  // <lib:pointer-session>
   var CAPTURE = { capture: true };
   function trackPointer(target, { move, end = () => {
   } }) {
@@ -2945,7 +2906,6 @@ ${stack}`;
     PRESS_END_EVENTS.forEach((type) => target.addEventListener(type, finish, CAPTURE));
     return stop;
   }
-  // </lib:pointer-session>
 
   // src/pen-tool-extras/marks.js
   function keepMarksAbove(part, isMark) {
@@ -3036,7 +2996,6 @@ ${stack}`;
   }
 
   // lib/two-column.js
-  // <lib:two-column>
   var GRID_LINE_COLOR = "#ddd";
   var COLUMN_GAP_PX = 24;
   var ONE_COLUMN_BELOW_PX = 600;
@@ -3068,7 +3027,6 @@ ${editor} .${prefix}divider { margin-left: 0; }
       divider: `<div class="${prefix}divider"></div>`
     };
   };
-  // </lib:two-column>
 
   // src/pen-tool-extras/dialog-view.js
   var DIALOG_ID = `${CLASS_PREFIX}editor`;
@@ -3363,7 +3321,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/pen-tool-extras/pen-tool-extras.js
-  var VERSION = "1.34.13";
+  var VERSION = "1.34.14";
   var PEN_ACTIONS = {
     "ToolPen.tool.actStart": "function",
     "ToolPen.tool.actAdd": "function",

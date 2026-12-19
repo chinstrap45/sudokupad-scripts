@@ -25,26 +25,50 @@ const SOURCE_FOLDERS = { 'adjustable-grid-labels.user.js': 'src/adjustable-grid-
 const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))
 
-// A built script holds each shared module it imports between `// <lib:name>` and `// </lib:name>` markers (build.js writes them), and tests read the script's own code without them.
-const LIB_BLOCK = /\/\/ <lib:([a-z][a-z0-9-]*)>[\s\S]*?\/\/ <\/lib:\1>/g
-const libBlockNames = (source) => [...source.matchAll(LIB_BLOCK)].map((match) => match[1])
-const withoutLibBlocks = (source) => source.replace(LIB_BLOCK, '')
+// A source folder's entry file, from the repo root.
+const entryIn = (folder) => `${folder}/${path.basename(folder)}.js`
+// The path of the entry file a published script is built from.
+const entryOf = (file) => path.join(__dirname, entryIn(SOURCE_FOLDERS[file]))
 
-// The text of a SudokuPad script, by its file name.
+// Every file esbuild reads to build a script, from the repo root, each with what it imports. esbuild is loaded here so that only a caller of this needs it.
+const inputs = new Map()
+function inputsOf (file) {
+  if (!inputs.has(file)) {
+    const { metafile } = require('esbuild').buildSync({ entryPoints: [entryOf(file)], bundle: true, format: 'esm', write: false, metafile: true, absWorkingDir: __dirname, logLevel: 'silent' })
+    inputs.set(file, metafile.inputs)
+  }
+  return inputs.get(file)
+}
+
+// The script's own modules: its entry file and every module of its src/ folder reached from there.
+function srcModules (file) {
+  const folder = `${SOURCE_FOLDERS[file]}/`
+  return Object.keys(inputsOf(file)).filter((input) => input.startsWith(folder)).map((input) => path.join(__dirname, input))
+}
+
+// The shared modules the script's own modules import, by name. What lib/ imports in turn is not listed.
+function libsOf (file) {
+  const folder = `${SOURCE_FOLDERS[file]}/`
+  const imported = Object.entries(inputsOf(file)).filter(([input]) => input.startsWith(folder)).flatMap(([, { imports }]) => imports.map((i) => i.path))
+  return [...new Set(imported.filter((input) => input.startsWith('lib/')).map((input) => path.basename(input, '.js')))].sort()
+}
+const ownCode = (file) => srcModules(file).map((module) => fs.readFileSync(module, 'utf8')).join('\n')
+
+// The text of a SudokuPad script as installed, by its file name.
 function scriptSource (file) {
   assert.ok(scriptFiles().includes(file), `no script ${file}`)
   return fs.readFileSync(path.join(__dirname, file), 'utf8')
 }
 
 function guardId (source) {
-  const found = /^ *(?:const|var) SCRIPT_ID = ['"]([a-z-]+)['"];?$/m.exec(source)
+  const found = /^ *(?:export )?(?:const|var) SCRIPT_ID = ['"]([a-z-]+)['"];?$/m.exec(source)
   if (found === null) throw new Error("no SCRIPT_ID = '<id>' line in the script")
   return found[1]
 }
 
 // Here and not in live/: live/changed.mjs counts a harness constant built from the whole list as installing every script.
-const guardIds = () => scriptFiles().map((file) => guardId(scriptSource(file)))
-// The scripts that bundle in the welcome bar (lib/welcome-bar.js).
-const welcomeBarScripts = () => scriptFiles().filter((file) => scriptSource(file).includes('// <lib:welcome-bar>'))
+const guardIds = () => scriptFiles().map((file) => guardId(ownCode(file)))
+// The scripts that import the welcome bar (lib/welcome-bar.js).
+const welcomeBarScripts = () => scriptFiles().filter((file) => libsOf(file).includes('welcome-bar'))
 
-module.exports = { SOURCE_FOLDERS, libBlockNames, withoutLibBlocks, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
+module.exports = { SOURCE_FOLDERS, entryIn, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

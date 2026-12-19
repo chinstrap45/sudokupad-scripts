@@ -51,6 +51,12 @@ describe('the type check in npm run lint (#1368)', () => {
     assert.equal(status, 0, output)
   })
 
+  // Node's permission model with no write allowed: a check that copies the tree, to any folder, fails here.
+  it('checks the tree in place, writing no file or folder', () => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, ['--permission', '--allow-fs-read=*', '--allow-child-process', 'typecheck.js'], { cwd: ROOT, encoding: 'utf8' })
+    assert.equal(status, 0, stdout + stderr)
+  })
+
   it('fails on a wrong argument to a lib export, which the linter alone accepts', () => {
     assertWrongArgument(lintCopy({ 'lib/basics.js': append(WRONG_LIB_ARGUMENT) }), 'lib/basics.js')
   })

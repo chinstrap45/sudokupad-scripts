@@ -9,8 +9,8 @@ import { POLL_MS } from '../settle.mjs'
 import { COLOR_BY_DIGIT_BUTTON, COLOR_BY_DIGIT_MODE_KEY } from '../scripts.mjs'
 import { rulesPaneFits } from './rules.mjs'
 
-const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../auto-color-cells.user.js')
-const { boxFill, readBoxColor, noteBackdrop, NOTE_OWN_COLOR_VAR } = createRequire(import.meta.url)('../../text-anywhere.user.js')
+const { stateFromStored, activeGroups, storedMode, modeWord, buttonLabel } = createRequire(import.meta.url)('../../src/auto-color-cells/auto-color-cells.js')
+const { boxFill, readBoxColor, noteBackdrop, NOTE_OWN_COLOR_VAR } = createRequire(import.meta.url)('../../src/text-anywhere/text-anywhere.js')
 // A note whose middle is this close to the board's edge may be read on either side of it: the page's box and the script's own differ by a fraction of a pixel.
 const EDGE_PX = 2
 

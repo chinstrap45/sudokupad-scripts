@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Logic Masters List Tools
 // @namespace    http://tampermonkey.net/
-// @version      1.1.4
+// @version      1.1.5
 // @description  One click opens a random unsolved puzzle from your default Logic Masters list; add and manage lists from its menu; take solved puzzles off your observation list
 // @author       ChinStrap
 // @match        https://logic-masters.de/Raetselportal/*
@@ -58,7 +58,6 @@ var __exports = (() => {
   });
 
   // lib/boot.js
-  // <lib:boot>
   function inBrowser(start) {
     if (typeof document !== "undefined") start();
   }
@@ -68,12 +67,9 @@ var __exports = (() => {
       document.addEventListener("DOMContentLoaded", () => start(), { once: true });
     });
   }
-  // </lib:boot>
 
   // lib/basics.js
-  // <lib:basics>
   var wrapIndex = (index, delta, count) => ((index + delta) % count + count) % count;
-  // </lib:basics>
 
   // src/logic-masters-list-tools/site.js
   var PORTAL = "/Raetselportal/";

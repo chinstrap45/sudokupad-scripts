@@ -7,46 +7,30 @@ const fs = require('node:fs')
 const path = require('node:path')
 const esbuild = require('esbuild')
 const { VERSION_LINE } = require('./userscript-header.js')
-const { SOURCE_FOLDERS } = require('./script-registry.js')
+const { SOURCE_FOLDERS, entryIn } = require('./script-registry.js')
 
 const CONST_VERSION = /^(const VERSION = ')(\d+)\.(\d+)\.(\d+)(')$/m
-// The bundle's exports, held in a variable of the function around it so nothing reaches the page, and handed to `module.exports` when there is one (test/ requires the root file).
+// The bundle's exports, held in a variable of the function around it so nothing reaches the page, and handed to `module.exports` when there is one (test/build.test.js compares them with the entry file's).
 const EXPORTS = '__exports'
 const RUN = 'npm run build'
 
-// A shared module is wrapped in the marker comments a script has always held its copied code in (`// <lib:name>` to `// </lib:name>`), which test/ and
-// live/ read. They go in as legal comments, the one kind esbuild keeps, and the `!` is dropped from the built text.
-const libMarkers = {
-  name: 'lib-markers',
-  setup (build) {
-    build.onLoad({ filter: /[\\/]lib[\\/][a-z0-9-]+\.js$/ }, (args) => {
-      const name = path.basename(args.path, '.js')
-      return { contents: `//! <lib:${name}>\n${fs.readFileSync(args.path, 'utf8')}\n//! </lib:${name}>\n`, loader: 'js' }
-    })
-  }
-}
-const MARKER = /^(\s*)\/\/! (<\/?lib:)/gm
-
-const entryOf = (folder) => path.join(folder, `${path.basename(folder)}.js`)
+// How a script's modules are joined into one file; test/script-from-src.js builds its bundles the same way.
+const BUNDLE = Object.freeze({ bundle: true, format: 'iife', platform: 'browser', target: 'es2023' })
 
 /** @returns {Promise<string>} the script as the sources in `root` build it, with the versions they hold */
 async function render (folder, root = __dirname) {
   const header = fs.readFileSync(path.join(root, folder, 'header.txt'), 'utf8')
   const { outputFiles } = await esbuild.build({
-    entryPoints: [path.join(root, entryOf(folder))],
-    bundle: true,
-    format: 'iife',
-    platform: 'browser',
-    target: 'es2023',
+    entryPoints: [path.join(root, entryIn(folder))],
+    ...BUNDLE,
     write: false,
     absWorkingDir: root,
     outfile: 'out.js',
     globalName: EXPORTS,
-    plugins: [libMarkers],
     legalComments: 'inline',
     logLevel: 'silent'
   })
-  return `${header}\n(function () {\n'use strict'\n${outputFiles[0].text.replace(MARKER, '$1// $2')}\nif (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, ${EXPORTS})\n})()\n`
+  return `${header}\n(function () {\n'use strict'\n${outputFiles[0].text}\nif (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, ${EXPORTS})\n})()\n`
 }
 
 // The text with both version lines blanked, so two builds that differ only in version compare equal.
@@ -81,7 +65,7 @@ async function build (file, root = __dirname) {
     const raised = isAfter(held, next) ? held.join('.') : next.join('.')
     // The raised version is written to the sources, so a rebuild finds nothing more to raise.
     /** @type {[string, RegExp][]} */
-    const versioned = [[path.join(root, folder, 'header.txt'), VERSION_LINE], [path.join(root, entryOf(folder)), CONST_VERSION]]
+    const versioned = [[path.join(root, folder, 'header.txt'), VERSION_LINE], [path.join(root, entryIn(folder)), CONST_VERSION]]
     for (const [source, pattern] of versioned) {
       fs.writeFileSync(source, fs.readFileSync(source, 'utf8').replace(pattern, (_, head, _a, _b, _c, tail) => `${head}${raised}${tail}`))
     }
@@ -100,4 +84,4 @@ if (require.main === module) {
   })()
 }
 
-module.exports = { render, build, problemWith, withoutVersions, RUN }
+module.exports = { BUNDLE, render, build, problemWith, withoutVersions, RUN }
