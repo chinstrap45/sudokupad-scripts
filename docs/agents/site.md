@@ -19,8 +19,8 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   copies share saved settings (Chris, 2026-12-05). The builder stops at a script lacking a line to rewrite, and refuses an out
   folder that holds files.
 - **Install help** (#1537): `site/troubleshooting.html` holds the Chrome switch, the can-break warning, the install-page fix, where
-  settings are and phones. The homepage intro, every card and every details page link it and repeat none of it
-  (`test/site.test.js`).
+  settings are and phones. The homepage intro, every card and every details page link it and repeat none of it,
+  except the intro's one sentence that the scripts can break (#1776; `test/site.test.js`).
 - **A script not in prod yet** (#1348): its entry sits on `site/index.html` like any other, and `DEV_SCRIPTS`
   (`script-registry.js`) lists it: the builder leaves that entry off the prod site and stops if another prod page names the
   script. The README's table does not list it (`test/site.test.js`). A script leaves the list by gaining its README row.

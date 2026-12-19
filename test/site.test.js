@@ -208,15 +208,24 @@ test(`${TROUBLE} links back to the homepage`, () => {
   assert.ok(siteLinks(read(TROUBLE)).includes(HOME), `site/${TROUBLE} has no link back to ${HOME}`)
 })
 
-// #1537 (Chris): one page holds the install help and the warning, and no page has a warning box.
+// #1537 (Chris): one page holds the install help and the full warning, and no page has a warning box.
+// The homepage intro also says in one sentence that the scripts can break (#1776, Chris).
 test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
   for (const name of PAGES.filter(f => f !== TROUBLE)) {
     const page = read(name)
     assert.ok(page.includes(TROUBLE_HREF), `site/${name} does not link ${TROUBLE}`)
-    for (const [what, re] of Object.entries(TROUBLE_TEXT)) assert.doesNotMatch(plain(page), re, `site/${name} repeats the ${what} help of ${TROUBLE}`)
+    for (const [what, re] of Object.entries(TROUBLE_TEXT)) {
+      if (name === HOME && what === 'canBreak') continue
+      assert.doesNotMatch(plain(page), re, `site/${name} repeats the ${what} help of ${TROUBLE}`)
+    }
     assert.ok(!plain(page).includes(SETTINGS_SENTENCE), `site/${name} repeats the settings help of ${TROUBLE}`)
     assert.doesNotMatch(page, /class="warning"/, `site/${name} has a warning box`)
   }
+})
+
+test(`${HOME}'s intro says the scripts can break, in a link to ${TROUBLE} (#1776)`, () => {
+  const lede = read(HOME).match(/<header class="banner">[\s\S]*?<p class="lede">([\s\S]*?)<\/p>/)[1]
+  assert.match(lede, new RegExp(`<a ${TROUBLE_HREF}>[^<]*\\bbreak\\b[^<]*</a>`), `site/${HOME}'s intro does not say the scripts can break`)
 })
 
 test('every details page links it beside its Install button', () => {
