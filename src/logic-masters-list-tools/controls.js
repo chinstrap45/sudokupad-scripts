@@ -1,4 +1,5 @@
 /* eslint-env browser */
+import { wrapIndex } from '../../lib/basics.js'
 import { OBSERVATION_LIST, ORIGIN, PORTAL, PUZZLE_PAGE, ignoreUrl, isObservationPage } from './site.js'
 import { OPENED_KEY, goToRandom, request, unobserveSolved } from './requests.js'
 import { addList, allLists, defaultList, moveList, removeList, renameList, savedAs, setDefault } from './lists.js'
@@ -6,6 +7,7 @@ import { addList, allLists, defaultList, moveList, removeList, renameList, saved
 // The controls the script adds to the portal's pages.
 export const UNOBSERVE_LABEL = 'Unobserve all solveds'
 export const ADD_LABEL = '+ Add this search'
+const DIALOG_TITLE = 'Manage lists'
 
 // ---- the page's own controls ----
 // The look of the site's own buttons and boxes (/css/base.css), on the script's own classes only, so nothing of the site's is restyled.
@@ -22,6 +24,11 @@ const CSS = `
   .lm-lt-separator { flex: none; border-top: 1px solid #000; margin: 3px 0; }
   .lm-lt-hint { font-size: 11px; font-style: italic; color: #555; text-align: center; }
   .lm-lt-input { box-sizing: border-box; min-width: 0; margin: 0; font: 12px sans-serif; color: #000; background: #fff; border: 1px solid #000; border-radius: 3px; padding: 4px 6px; }
+  .lm-lt-dialog { border-color: #ccc; border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); padding: 12px 14px 14px; }
+  .lm-lt-dialog .lm-lt-input { border-color: #bbc; }
+  .lm-lt-dialog .lm-lt-separator { border-top-color: #ddd; }
+  .lm-lt-button.lm-lt-primary { color: #fff; background: #3557b7; border-color: #3557b7; }
+  .lm-lt-button.lm-lt-primary:hover:not(:disabled) { background: #2a4596; }
 `
 
 function element (tag, properties = {}, ...children) {
@@ -157,6 +164,18 @@ function fillMenu (menu) {
   menu.append(element('div', { className: 'lm-lt-separator' }), addSlot(menu), manage)
 }
 
+const menuItems = (menu) => /** @type {HTMLButtonElement[]} */ ([...menu.querySelectorAll('button:not(:disabled)')])
+
+// Up and Down only, as the menu is one column; in the name field they stay the field's.
+function moveFocus (event, menu) {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+  const items = menuItems(menu)
+  const at = items.indexOf(event.target)
+  if (!step || at < 0) return
+  event.preventDefault() // the page would scroll
+  items[wrapIndex(at, step, items.length)].focus()
+}
+
 function openManageDialog () {
   const backdrop = element('div', { id: 'lm-list-tools-dialog' })
   backdrop.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4);'
@@ -208,10 +227,10 @@ function openManageDialog () {
   newName.setAttribute('aria-label', 'New list name')
   newName.style.width = '130px'
   const onPage = searchOnPage()
-  const newLink = element('input', { type: 'text', className: 'lm-lt-input', id: 'lm-list-tools-new-link', placeholder: 'Paste a search\'s permanent link', value: onPage === null ? '' : ORIGIN + onPage })
+  const newLink = element('input', { type: 'text', className: 'lm-lt-input', id: 'lm-list-tools-new-link', placeholder: 'Paste permanent link to search', value: onPage === null ? '' : ORIGIN + onPage })
   newLink.setAttribute('aria-label', 'New list link')
   newLink.style.flex = '1'
-  const add = makeButton('Add', 'lm-list-tools-new-add')
+  const add = makeButton('Add', 'lm-list-tools-new-add', 'lm-lt-primary')
   const submit = () => {
     if (!attempt(() => addList(localStorage, newName.value, newLink.value))) return
     newName.value = newLink.value = ''
@@ -220,9 +239,9 @@ function openManageDialog () {
   add.addEventListener('click', submit)
   for (const input of [newName, newLink]) input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit() })
 
-  const done = makeButton('Done', 'lm-list-tools-done')
-  const box = element('div', { className: 'lm-lt-box' },
-    element('h3', { className: 'lm-lt-title', textContent: 'Random buttons' }),
+  const done = makeButton('Done', 'lm-list-tools-done', 'lm-lt-primary')
+  const box = element('div', { className: 'lm-lt-box lm-lt-dialog' },
+    element('h3', { className: 'lm-lt-title', textContent: DIALOG_TITLE }),
     rows,
     element('div', { className: 'lm-lt-separator' }),
     element('b', { textContent: 'Add' }),
@@ -233,7 +252,7 @@ function openManageDialog () {
   box.tabIndex = -1
   box.setAttribute('role', 'dialog')
   box.setAttribute('aria-modal', 'true')
-  box.setAttribute('aria-label', 'Random buttons')
+  box.setAttribute('aria-label', DIALOG_TITLE)
   backdrop.append(box)
 
   const close = () => {
@@ -292,17 +311,25 @@ export function addCornerMenu () {
     caret.setAttribute('aria-expanded', String(open))
   }
   show(false)
-  caret.addEventListener('click', () => {
+  caret.addEventListener('click', (event) => {
     // A pick still loading keeps a filled menu as it is; a menu never filled is filled all the same.
     if (menu.hidden && (running === 0 || !menu.childElementCount)) {
       fillMenu(menu)
       relabelMain() // the lists may have changed in another tab
     }
     show(menu.hidden)
+    // A click made from the keyboard counts no presses. The menu comes before the button in the page, so Tab would not reach it.
+    if (event.detail === 0 && !menu.hidden) menuItems(menu)[0]?.focus()
   })
+  menu.addEventListener('keydown', (event) => moveFocus(event, menu))
   menu.addEventListener('lm-close', () => show(false))
   // Both on the way down, so a page handler that stops the event does not keep the menu open.
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') show(false) }, true)
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return
+    const inMenu = menu.contains(document.activeElement)
+    show(false)
+    if (inMenu) caret.focus() // hiding the focused item drops the focus to the page
+  }, true)
   document.addEventListener('click', (event) => {
     const target = /** @type {Node} */ (event.target)
     if (target !== caret && !menu.contains(target)) show(false)

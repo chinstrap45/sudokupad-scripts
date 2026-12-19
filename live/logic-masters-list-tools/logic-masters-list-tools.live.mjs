@@ -328,6 +328,87 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     assert.equal(await page.inputValue('#lm-list-tools-new-name'), '')
   })
 
+  it('the Manage dialog is titled and labelled "Manage lists", with its own link hint', async () => {
+    const { page } = await session(join(dir, 'manage-text'))
+    await openManage(page)
+    const box = page.getByRole('dialog', { name: 'Manage lists' })
+    assert.equal(await box.locator('h3').textContent(), 'Manage lists')
+    assert.equal(await page.getAttribute('#lm-list-tools-new-link', 'placeholder'), 'Paste permanent link to search')
+  })
+
+  it('the Manage dialog has a light border, a soft shadow and a larger radius, and primary Add and Done; the menu keeps its look', async () => {
+    const { page } = await session(join(dir, 'manage-look'))
+    const look = (selector) => page.$eval(selector, (el) => {
+      const { borderTopColor, borderTopLeftRadius, boxShadow, backgroundColor, color } = window.getComputedStyle(el)
+      return { borderTopColor, borderTopLeftRadius, boxShadow, backgroundColor, color }
+    })
+    await openMenu(page)
+    const menu = await look('#lm-list-tools-menu')
+    assert.deepEqual([menu.borderTopColor, menu.borderTopLeftRadius, menu.boxShadow], ['rgb(0, 0, 0)', '5px', 'rgb(0, 0, 0) 5px 5px 10px 0px'])
+    await page.click('#lm-list-tools-menu .lm-list-tools-manage')
+    const box = await look('#lm-list-tools-dialog [role="dialog"]')
+    assert.deepEqual([box.borderTopColor, box.borderTopLeftRadius, box.boxShadow], ['rgb(204, 204, 204)', '8px', 'rgba(0, 0, 0, 0.25) 0px 8px 30px 0px'])
+    for (const id of ['#lm-list-tools-new-add', '#lm-list-tools-done']) {
+      const primary = await look(id)
+      assert.deepEqual([primary.backgroundColor, primary.color], ['rgb(53, 87, 183)', 'rgb(255, 255, 255)'], id)
+      await page.hover(id)
+      assert.equal((await look(id)).backgroundColor, 'rgb(42, 69, 150)', `${id} under the pointer`)
+    }
+  })
+
+  const focused = (page) => page.evaluate(() => document.activeElement.closest('#lm-list-tools-menu') && document.activeElement.textContent)
+  it('Enter on the Lists button focuses the first item, and ArrowDown, ArrowUp and Tab move between items', async () => {
+    const { page, errors } = await session(join(dir, 'keyboard'))
+    await visit(page, SEARCH)
+    await page.focus('#lm-list-tools-menu-button')
+    await page.keyboard.press('Enter')
+    assert.equal(await focused(page), 'Observation list')
+    const walk = []
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'Tab']) {
+      await page.keyboard.press(key)
+      walk.push(await focused(page))
+    }
+    assert.deepEqual(walk, ['+ Add this search', 'Manage lists...', 'Observation list', 'Manage lists...', '+ Add this search', 'Observation list', '+ Add this search'])
+    assert.deepEqual(errors, [])
+  })
+
+  it('the arrows pass over a disabled item and are kept from scrolling the page', async () => {
+    const { page } = await session(join(dir, 'keyboard-disabled'))
+    // Asked after the menu's own handler has run, on the way up.
+    await page.evaluate(() => window.addEventListener('keydown', (event) => { if (event.key === 'ArrowDown') document.body.dataset.kept = String(event.defaultPrevented) }))
+    await page.focus('#lm-list-tools-menu-button')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown') // over the disabled "+ Add this search"
+    assert.equal(await focused(page), 'Manage lists...')
+    assert.equal(await page.getAttribute('body', 'data-kept'), 'true')
+  })
+
+  it('the arrows stay the name field\'s own while a search is being added', async () => {
+    const { page } = await session(join(dir, 'keyboard-name'))
+    await visit(page, SEARCH)
+    await openMenu(page)
+    await addItem(page).locator('button', { hasText: '+ Add this search' }).click()
+    for (const key of ['ArrowUp', 'ArrowDown']) {
+      await page.keyboard.press(key)
+      assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Name for this search', key)
+    }
+  })
+
+  it('Escape on a menu holding the focus closes it and gives the focus back to the Lists button', async () => {
+    const { page } = await session(join(dir, 'keyboard-escape'))
+    await page.focus('#lm-list-tools-menu-button')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'lm-list-tools-menu-button')
+  })
+
+  it('a menu opened by the pointer takes no focus', async () => {
+    const { page } = await session(join(dir, 'pointer-focus'))
+    await openMenu(page)
+    assert.equal(await focused(page), null)
+  })
+
   it('on a search page the Add row holds this search', async () => {
     const { page } = await session(join(dir, 'prefill'))
     await visit(page, SEARCH)

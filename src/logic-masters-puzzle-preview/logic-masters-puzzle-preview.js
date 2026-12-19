@@ -12,6 +12,9 @@ const NEAR_SCREEN_PX = 400
 const PRUNE_DELAY_MS = 5000 // the image cache is trimmed once the page has settled
 const PREVIEW_PX = 100 // a preview box's width and height, and a picture is fitted inside: real previews are mostly square (docs/research/logic-masters-puzzle-preview/preview-sizes.md)
 const LINKS = 'a[href*="zeigen.php"]' // candidates: the portal's menu has more links that match, and isPuzzleLink sorts them out
+const LABEL_STYLE = 'font-size: 10px; text-align: center; color: #666; font-style: italic;'
+// A label saying the picture is still to come holds its place in the box; "No preview" has none coming and stays plain.
+const PLACEHOLDER_STYLE = `${LABEL_STYLE} box-sizing: border-box; width: ${PREVIEW_PX}px; height: ${PREVIEW_PX}px; display: flex; align-items: center; justify-content: center; padding: 0 4px; background: #f7f7f7; border: 1px dashed #bbb; border-radius: 4px;`
 
 // ---- the preview box ----
 const loading = new Set() // the previews still waiting for their picture
@@ -21,6 +24,11 @@ queue.onPause = () => { for (const preview of loading) preview.label.textContent
 function stopLoading (preview, ...words) {
   loading.delete(preview)
   preview.label.replaceChildren(...words)
+}
+
+function sayNoPreview (preview) {
+  preview.label.style.cssText = LABEL_STYLE
+  stopLoading(preview, 'No preview')
 }
 
 function insertPreview (link) {
@@ -33,7 +41,6 @@ function insertPreview (link) {
   box.style.cssText = `float: left; margin-right: 10px; margin-bottom: 5px; width: ${PREVIEW_PX}px; height: ${PREVIEW_PX}px;`
 
   const label = document.createElement('div')
-  label.style.cssText = 'font-size: 10px; text-align: center; color: #666; font-style: italic;'
 
   const img = document.createElement('img')
   img.decoding = 'async'
@@ -46,7 +53,7 @@ function insertPreview (link) {
     label.remove()
   }
   const preview = { box, img, label }
-  img.onerror = () => stopLoading(preview, 'No preview')
+  img.onerror = () => sayNoPreview(preview)
 
   box.append(label, img)
   parent.insertBefore(box, parent.firstChild)
@@ -58,7 +65,7 @@ function insertPreview (link) {
 function sayBusy (link, preview) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.textContent = 'Busy, try later'
+  button.textContent = 'Busy – retry'
   button.title = 'Try this picture again'
   button.style.cssText = 'font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;'
   button.onclick = () => showPreview(link, preview, { rank: CLICKED_RANK, clicked: true })
@@ -67,18 +74,19 @@ function sayBusy (link, preview) {
 
 async function showPreview (link, preview, turn) {
   loading.add(preview)
+  preview.label.style.cssText = PLACEHOLDER_STYLE
   preview.label.textContent = loadingText()
   try {
     const src = await imageAddressFor(link.href, turn)
     if (!src) {
-      stopLoading(preview, 'No preview')
+      sayNoPreview(preview)
       return
     }
     preview.img.src = await pictureFor(src, turn)
   } catch (error) {
     // No direct load of the address: it would skip the queue, the gap and the pause after a 503, and ask the busy server again.
     if (error instanceof BusyError) sayBusy(link, preview)
-    else stopLoading(preview, 'No preview')
+    else sayNoPreview(preview)
   }
 }
 

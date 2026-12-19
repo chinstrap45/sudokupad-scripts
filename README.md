@@ -30,7 +30,7 @@ Browse them with pictures at <https://chinstrap45.github.io/sudokupad-scripts/>.
 
 Logic Masters Puzzle Preview's first version is by juggler, published here with their permission. Each of its pictures has its space
 from the start, so the list never grows or jumps while pictures load. When the site answers that it is busy, the rows still to load say
-they are waiting, and a click on a **Busy, try later** label tries that picture again.
+they are waiting, and a click on a **Busy – retry** label tries that picture again.
 
 ## Settings
 
@@ -147,7 +147,7 @@ The full reference, with the page attributes that name the r1c1 cell, is [docs/a
 ### Logic Masters List Tools
 
 - A corner button on every Logic Masters [portal](https://logic-masters.de/Raetselportal/) page opens a random puzzle you have not solved from your default list, and the ▾ beside it opens the menu of your lists. Picking a list there opens a puzzle from it and makes it the default; your observation list is there from the start.
-- To add a search of your own, choose **+ Add this search** in the menu on its page. **Manage lists...** renames, reorders and removes lists, and adds one from a pasted permanent link.
+- To add a search of your own, choose **+ Add this search** in the menu on its page. **Manage lists...** renames, reorders and removes lists, and adds one from a pasted permanent link. Opened from the keyboard, the menu takes the focus: ↑ and ↓ move between its items and Escape closes it.
 - Beside a search's permanent link, **Random from this search** picks from it without saving it.
 - On a puzzle it opened, **Next** picks again and **Ignore** puts the puzzle on the site's Ignore list first.
 - On your observation list, a separate **Unobserve all solveds** button takes every solved puzzle off the list, after asking, one request every two seconds.
