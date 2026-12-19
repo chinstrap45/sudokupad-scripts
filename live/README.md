@@ -221,6 +221,15 @@ LIVE_BROWSER=firefox npm run test:live:files -- <files>
 - **A test that relies on Chromium's own behavior skips in Firefox** through `chromiumOnly(reason)` of `live/session.mjs`, given as
   the options of its `it` or `describe`; the reason names that behavior and is the test's skip line. It is for a behavior of the
   browser or of Playwright's driver for it, never for a script that fails in Firefox: that is a bug, filed as a `bug` ticket.
+- **What the harness does for Firefox** (`live/page.mjs`, `live/session.mjs`): the clipboard comes from launch prefs, not from
+  permissions; the errors SudokuPad's own cut-off loads raise are dropped; a console error's `Error` argument is printed as
+  text; a navigation answered with an error status fails at once.
+- **A pointer cannot leave the window.** Playwright's Firefox delivers every move to a point outside it as a `mousemove` on the
+  document at (0, -86), so the harness drops those, and `p.mouse.move` ends such a move at the window's edge. A check that needs
+  the pointer outside the window is Chromium only.
+- **Writing a check that runs in both:** Firefox hit-tests a whole pixel, so press inside an edge or a corner, not on it; lays
+  out in 1/64 and 1/60 px, so compare sizes with a tolerance; takes an SVG shape's stroke into its `getBoundingClientRect`, so
+  read a shape with its stroke off; and writes a stack as `fn@url` lines with no message line.
 
 ## The recording
 
