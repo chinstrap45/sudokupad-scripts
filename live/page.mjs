@@ -225,19 +225,18 @@ const LOAD_ERROR_GRACE_MS = 2000
 export async function gotoLivePuzzle (p, url, { frameworkMs = FRAMEWORK_MS } = {}) {
   const noPuzzle = (seen) => new Error(`${url} (${url.length} characters) loaded no puzzle: ${seen}; a cut or mistyped scl link loads nothing, so check it is whole, or use the puzzle's short link`)
   let status, logged
-  p.on('response', (response) => {
-    if (response.request().isNavigationRequest() && response.frame() === p.mainFrame()) status = response.status()
-  })
+  // Firefox never fires `load` for an empty error page, so an error status ends the wait itself.
+  const refused = new Promise((resolve) => p.on('response', (response) => {
+    if (!response.request().isNavigationRequest() || response.frame() !== p.mainFrame()) return
+    status = response.status()
+    if (status >= 400) resolve(undefined)
+  }))
   const loadError = new Promise((resolve) => p.on('console', (m) => {
     if (m.type() !== 'error' || !LOAD_ERROR.test(m.text())) return
     logged ??= m.text().split('\n')[0]
     resolve(undefined)
   }))
   // An error status says more than the navigation's own failure does (Chromium fails some of them outright).
-  // Firefox never fires `load` for an empty error page, so an error status ends the wait itself.
-  const refused = new Promise((resolve) => p.on('response', (response) => {
-    if (response.request().isNavigationRequest() && response.frame() === p.mainFrame() && response.status() >= 400) resolve(undefined)
-  }))
   const failed = await Promise.race([refused, gotoPuzzle(p, url).then(() => undefined, (error) => `the page did not load (${String(error.message).split('\n')[0]})`)])
   if (status !== undefined && status !== 200) throw noPuzzle(`the page answered HTTP ${status}`)
   if (failed) throw noPuzzle(failed)
