@@ -80,27 +80,23 @@ export function runPage (guard, { version: scriptVersion, skips }) {
       Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value))
       return rect
     })
-    const runs = bandRuns(labelBands).map(({ side, width, paint, ...ends }) => {
+    const runs = bandRuns(labelBands).map(({ side, flood, ...ends }) => {
       const id = `${RUN_CLASS}-${side}`
-      const gradient = document.createElementNS(SVG_NS, 'linearGradient')
-      gradient.id = id
-      gradient.setAttribute('gradientUnits', 'userSpaceOnUse')
-      Object.entries(paint).forEach(([name, value]) => gradient.setAttribute(name, /** @type {any} */ (value)))
-      gradient.append(...[0, 1].map((offset) => {
-        const stop = document.createElementNS(SVG_NS, 'stop')
-        stop.setAttribute('offset', String(offset))
-        stop.setAttribute('stop-opacity', String(offset))
-        return stop
-      }))
+      const filter = document.createElementNS(SVG_NS, 'filter')
+      filter.id = id
+      filter.setAttribute('filterUnits', 'userSpaceOnUse')
+      // The band's color as written, not mixed in linear light.
+      filter.setAttribute('color-interpolation-filters', 'sRGB')
+      Object.entries(flood).forEach(([name, value]) => filter.setAttribute(name, /** @type {any} */ (value)))
+      filter.append(document.createElementNS(SVG_NS, 'feFlood'))
       const run = document.createElementNS(SVG_NS, 'line')
-      run.style.stroke = `url(#${id})`
+      run.style.filter = `url(#${id})`
       Object.entries(ends).forEach(([name, value]) => run.setAttribute(name, /** @type {any} */ (value)))
-      run.style.strokeWidth = /** @type {any} */ (width)
-      return { gradient, run }
+      return { filter, run }
     })
     // In `defs`, which no box counts; with all four sides on there are no runs and no `defs`.
     const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, 'defs')] : []
-    defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)))
+    defs.forEach((element) => element.append(...runs.map(({ filter }) => filter)))
     group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
       const label = document.createElementNS(SVG_NS, 'text')
       label.setAttribute('x', /** @type {any} */ (x))
