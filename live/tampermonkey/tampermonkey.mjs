@@ -1,30 +1,50 @@
-// Shared by `npm run test:tampermonkey`: a real Tampermonkey in Playwright's Chromium, the way a user installs a
-// script (open its URL, click Install). Not a check itself. docs/research/tooling/tampermonkey-in-playwright.md has the recipe
-// and its caveats.
+// Shared by `npm run test:tampermonkey`: a real Tampermonkey in Playwright's Chromium, or in its Firefox under
+// `LIVE_BROWSER=firefox`, the way a user installs a script (open its URL, click Install). Not a check itself.
+// docs/research/tooling/tampermonkey-in-playwright.md and firefox-in-playwright.md have the recipes and their caveats.
+// Playwright cannot reach Firefox's extension pages, so those are read and clicked over Firefox's remote debugging
+// protocol (rdp.mjs, docs/adr/0014-firefox-tampermonkey-is-driven-over-remote-debugging.md).
 //
-// Tampermonkey is closed-source freeware with no redistribution grant, so its CRX is fetched from Google's update
-// endpoint at run time into the live cache, beside the SudokuPad recording, and never committed. A copy a day old is
-// fetched again. live/README.md § The Tampermonkey test has what the test covers and needs.
+// Tampermonkey is closed-source freeware with no redistribution grant, so its CRX (from Google's update endpoint) and
+// its signed xpi (from addons.mozilla.org) are fetched at run time into the live cache, beside the SudokuPad recording,
+// and never committed. A copy a day old is fetched again. live/README.md § The Tampermonkey test has what the test
+// covers and needs.
 
 import { chromium, errors } from 'playwright'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { createServer as createTcpServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { harPath, MAX_AGE_MS } from '../cache.mjs'
+import { browserFrom, launchPersistent } from '../session.mjs'
+import { connectRdp } from './rdp.mjs'
 
 // Tampermonkey's Chrome Web Store id (its FAQ Q406). An unpacked copy gets another id, derived from its path.
 const STORE_ID = 'dhdgffkkebhmkfjojejmpbldmpobfkfo'
 // `prodversion` must be at least the extension's `minimum_chrome_version` (120 for 5.5.1).
 const CRX_URL = `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0.0.0&acceptformat=crx3&x=id%3D${STORE_ID}%26uc`
+// The browser `LIVE_BROWSER` names, checked by session.mjs's own reader of it.
+export const BROWSER = browserFrom(process.env)
 const FETCH_MS = 60000
+// Tampermonkey's add-on id in Firefox, and addons.mozilla.org's record of it, which names the current signed xpi.
+const ADDON_ID = 'firefox@tampermonkey.net'
+const AMO_URL = 'https://addons.mozilla.org/api/v5/addons/addon/tampermonkey/'
+// How often a Firefox tab is looked at again, having no event to wait for.
+const POLL_MS = 200
 // How long Tampermonkey gets to open its install page for a URL before the URL is opened again.
 const ASK_MS = 5000
 const ASK_TRIES = 6
 const PAGE_MS = 30000
 
-/** @typedef {{ context: import('playwright').BrowserContext, id: string }} Tampermonkey the browser with Tampermonkey in it, and the extension's id */
+/** @typedef {Awaited<ReturnType<typeof connectRdp>>} Rdp */
+/**
+ * The browser with Tampermonkey in it, and the extension's id: in Firefox, the UUID of this profile, with the debugging
+ * client that reaches the extension's pages.
+ * @typedef {{ context: import('playwright').BrowserContext, id: string, rdp?: Rdp }} Tampermonkey
+ */
 
 /** @typedef {{ goto: (url: string) => Promise<unknown>, isClosed: () => boolean, close: () => Promise<unknown> }} OpenerTab a tab, as far as `installScript` uses the one it opens a URL in */
 /** @typedef {{ waitForEvent: (event: 'page', options: { predicate: (page: import('playwright').Page) => boolean, timeout: number }) => Promise<import('playwright').Page>, newPage: () => Promise<OpenerTab> }} Opener a context, as far as `installScript` reads one: a test's stand-in has only this */
@@ -41,16 +61,50 @@ export function crxZip (bytes) {
   return bytes.subarray(start)
 }
 
-function freshCopy (dir) {
-  const stamp = join(dir, 'fetched')
+// The copy the stamp file `stamp` of `dir` names, while the stamp is under a day old and the copy holds `proof`; else null.
+/** @param {string} dir @param {string} stamp @param {string} proof */
+export function freshCopy (dir, stamp, proof = '') {
   try {
-    if (Date.now() - statSync(stamp).mtimeMs > MAX_AGE_MS) return null
-    const unpacked = join(dir, readFileSync(stamp, 'utf8').trim())
-    statSync(join(unpacked, 'manifest.json'))
-    return unpacked
+    if (Date.now() - statSync(join(dir, stamp)).mtimeMs > MAX_AGE_MS) return null
+    const copy = join(dir, readFileSync(join(dir, stamp), 'utf8').trim())
+    statSync(join(copy, proof))
+    return copy
   } catch (e) {
     if (e.code === 'ENOENT') return null
     throw e
+  }
+}
+
+const cacheFolder = () => join(dirname(harPath(process.env, homedir())), 'tampermonkey')
+
+/** @param {string} url */
+async function download (url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS) })
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+  return Buffer.from(await response.arrayBuffer())
+}
+
+// The signed xpi's path, fetched first when there is no fresh copy: the version addons.mozilla.org calls current,
+// checked against the hash it gives. Each version keeps its own file, for the CRX's reason below.
+export async function ensureXpi (dir = cacheFolder()) {
+  const cached = freshCopy(dir, 'fetched-firefox')
+  if (cached) return cached
+  console.error(`tampermonkey: fetching Tampermonkey for Firefox into ${dir}`)
+  const { current_version: { file } } = JSON.parse((await download(AMO_URL)).toString('utf8'))
+  const xpi = await download(file.url)
+  const hash = `sha256:${createHash('sha256').update(xpi).digest('hex')}`
+  if (hash !== file.hash) throw new Error(`${file.url} has ${hash}, and addons.mozilla.org says ${file.hash}`)
+  mkdirSync(dir, { recursive: true })
+  const work = mkdtempSync(join(dir, 'unpacking-'))
+  try {
+    const name = basename(new URL(file.url).pathname)
+    writeFileSync(join(work, name), xpi)
+    renameSync(join(work, name), join(dir, name))
+    writeFileSync(join(work, 'fetched-firefox'), `${name}\n`)
+    renameSync(join(work, 'fetched-firefox'), join(dir, 'fetched-firefox'))
+    return join(dir, name)
+  } finally {
+    rmSync(work, { recursive: true, force: true })
   }
 }
 
@@ -58,13 +112,11 @@ function freshCopy (dir) {
 // own `extension-<version>`, renamed into place whole and never deleted, because the cache is shared by every
 // worktree and another run's browser may have a copy loaded.
 async function ensureTampermonkey () {
-  const dir = join(dirname(harPath(process.env, homedir())), 'tampermonkey')
-  const cached = freshCopy(dir)
+  const dir = cacheFolder()
+  const cached = freshCopy(dir, 'fetched', 'manifest.json')
   if (cached) return cached
   console.error(`tampermonkey: fetching Tampermonkey into ${dir}`)
-  const response = await fetch(CRX_URL, { signal: AbortSignal.timeout(FETCH_MS) })
-  if (!response.ok) throw new Error(`${CRX_URL} answered ${response.status}`)
-  const zip = crxZip(Buffer.from(await response.arrayBuffer()))
+  const zip = crxZip(await download(CRX_URL))
   mkdirSync(dir, { recursive: true })
   const work = mkdtempSync(join(dir, 'unpacking-'))
   try {
@@ -100,7 +152,73 @@ export async function serveFiles (files) {
   return { url: `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`, close }
 }
 
+// `read`'s first answer that is not null or false, looked for until `ms` are up; an error on the way is another look, since
+// a Firefox tab that is loading answers with one. Resolves to null when the time runs out with no error.
+/** @template T @param {number} ms @param {() => Promise<T>} read @returns {Promise<T | null>} */
+async function look (ms, read) {
+  const end = Date.now() + ms
+  for (;;) {
+    try {
+      const answer = await read()
+      if (answer) return answer
+    } catch (e) {
+      if (Date.now() >= end) throw e
+    }
+    if (Date.now() >= end) return null
+    await sleep(POLL_MS)
+  }
+}
+
+// The UUID Firefox gave `addon` in this profile, from the text of its `prefs.js`, where the pref's value is JSON inside a
+// quoted string; null while it is not there.
+/** @param {string} prefs @param {string} addon @returns {string | null} */
+export function extensionUuid (prefs, addon) {
+  const value = prefs.match(/^user_pref\("extensions\.webextensions\.uuids", (".*")\);$/m)?.[1]
+  return value === undefined ? null : JSON.parse(JSON.parse(value))[addon] ?? null
+}
+
+const freePort = () => new Promise((resolve, reject) => {
+  const server = createTcpServer().once('error', reject)
+  server.listen(0, '127.0.0.1', () => {
+    const { port } = /** @type {import('node:net').AddressInfo} */ (server.address())
+    server.close(() => resolve(port))
+  })
+})
+
+// A Firefox with the signed xpi in a fresh profile, and its own debugging server beside Playwright.
+async function launchFirefox () {
+  const xpi = await ensureXpi()
+  const profile = mkdtempSync(join(tmpdir(), 'tampermonkey-profile-'))
+  let context, rdp
+  const close = async () => { rdp?.close(); await context?.close(); rmSync(profile, { recursive: true, force: true }) }
+  try {
+    mkdirSync(join(profile, 'extensions'))
+    copyFileSync(xpi, join(profile, 'extensions', `${ADDON_ID}.xpi`))
+    const port = await freePort()
+    context = await launchPersistent(profile, {
+      headless: true,
+      args: ['-start-debugger-server', String(port)],
+      firefoxUserPrefs: {
+        // The two that let an xpi found in the profile run with no prompt.
+        'extensions.autoDisableScopes': 0,
+        'extensions.enabledScopes': 15,
+        'devtools.debugger.remote-enabled': true,
+        'devtools.chrome.enabled': true,
+        'devtools.debugger.prompt-connection': false
+      }
+    })
+    rdp = await look(PAGE_MS, () => connectRdp(port))
+    const id = await look(PAGE_MS, async () => extensionUuid(readFileSync(join(profile, 'prefs.js'), 'utf8'), ADDON_ID))
+    if (!rdp || !id) throw new Error(`Firefox did not start Tampermonkey: ${ADDON_ID} has no UUID in prefs.js`)
+    return { context, id, rdp, close }
+  } catch (e) {
+    await close()
+    throw e
+  }
+}
+
 export async function launchTampermonkey () {
+  if (BROWSER === 'firefox') return launchFirefox()
   const extension = await ensureTampermonkey()
   const profile = mkdtempSync(join(tmpdir(), 'tampermonkey-profile-'))
   // `channel: 'chromium'` is the new headless: the old headless shell does not load extensions.
@@ -131,8 +249,9 @@ const isAsk = (id) => (p) => p.url().startsWith(`chrome-extension://${id}/ask.ht
 // button's label: "Install" for a script Tampermonkey does not have, another ("Update", "Reinstall") for one it does.
 // Tampermonkey shows no install page for a URL opened while it is still starting, and nothing marks when it is
 // ready, so the URL is opened again until the page shows.
-/** @param {{ context: Opener, id: string }} tampermonkey @param {string} url */
-export async function installScript ({ context, id }, url) {
+/** @param {{ context: Opener, id: string, rdp?: Rdp }} tampermonkey @param {string} url */
+export async function installScript ({ context, id, rdp }, url) {
+  if (rdp) return installInFirefox({ context, id, rdp }, url)
   let ask
   for (let i = 0; i < ASK_TRIES && !ask; i++) {
     // Only the wait running out means no page showed (`page: null`); any other failure is thrown, after the opener is closed.
@@ -164,6 +283,62 @@ async function clickAction (ask) {
   return label
 }
 
+const extensionPage = (id, page) => `moz-extension://${id}/${page}`
+
+// Evaluates `expression` in a Firefox tab, found afresh each time: a tab that moves to another page gets another console.
+/** @param {Rdp} rdp @param {string} tab @param {string} expression */
+const inTab = async (rdp, tab, expression) => rdp.evaluate(await rdp.consoleActor(tab), expression)
+
+// `installScript` in Firefox. Tampermonkey's install page is a tab only the debugging protocol lists.
+/** @param {{ context: Opener, id: string, rdp: Rdp }} tampermonkey @param {string} url */
+async function installInFirefox ({ context, id, rdp }, url) {
+  const asks = async () => (await rdp.listTabs()).filter((tab) => tab.url?.startsWith(extensionPage(id, 'ask.html')))
+  const before = new Set((await asks()).map((tab) => tab.actor))
+  let ask = null
+  for (let i = 0; i < ASK_TRIES && !ask; i++) {
+    const opener = await context.newPage()
+    // As in Chromium: the goto fails when Tampermonkey takes the URL.
+    await opener.goto(url).catch(() => {})
+    ask = await look(ASK_MS, async () => (await asks()).find((tab) => !before.has(tab.actor))?.actor)
+    if (!opener.isClosed()) await opener.close()
+  }
+  if (!ask) throw new Error(`Tampermonkey showed no install page for ${url} in ${ASK_TRIES} tries`)
+  const button = "document.querySelector('input[type=button].install')"
+  const label = await look(PAGE_MS, () => inTab(rdp, ask, `(${button}?.checkVisibility() && !${button}.disabled) ? ${button}.value : null`))
+  if (!label) throw new Error(`Tampermonkey's install page for ${url} showed no button`)
+  // The page closes as the click lands, so the click waits for the evaluation to have answered, and the tab going
+  // is the success signal.
+  await inTab(rdp, ask, `(setTimeout(() => ${button}.click(), 100), true)`)
+  if (!await look(PAGE_MS, async () => !(await asks()).some((tab) => tab.actor === ask))) {
+    throw new Error(`Tampermonkey's install page for ${url} did not close after ${label}`)
+  }
+  return label
+}
+
+let dashboards = 0
+
+// The dashboard's installed scripts in Firefox: an ordinary tab, found in the protocol's list by a URL of its own, is
+// moved to the dashboard over the protocol.
+/** @param {{ context: import('playwright').BrowserContext, id: string, rdp: Rdp }} tampermonkey */
+async function installedInFirefox ({ context, id, rdp }) {
+  const page = await context.newPage()
+  try {
+    const blank = `about:blank#dashboard-${++dashboards}`
+    await page.goto(blank)
+    const tab = await look(PAGE_MS, async () => (await rdp.listTabs()).find((t) => t.url === blank)?.actor)
+    if (!tab) throw new Error(`Firefox debugging listed no tab at ${blank}`)
+    await rdp.navigate(tab, extensionPage(id, 'options.html#nav=dashboard'))
+    const rows = await look(PAGE_MS, async () => {
+      const found = await inTab(rdp, tab, `[...document.querySelectorAll('${INSTALLED_VERSION}')].filter((td) => td.textContent.trim()).map((td) => ({ name: td.parentElement.querySelector('td.script_name').textContent.trim(), version: td.textContent.trim() }))`)
+      return found?.length && found
+    })
+    if (!rows) throw new Error('Tampermonkey\'s dashboard listed no installed script')
+    return /** @type {{ name: string, version: string }[]} */ (rows)
+  } finally {
+    await page.close()
+  }
+}
+
 // The dashboard's row for an installed script. Its table also holds a header row and a "<New userscript>" row,
 // which have no version.
 const INSTALLED_VERSION = 'tr.scripttr td.script_version'
@@ -192,8 +367,9 @@ export async function checkForUpdate ({ context, id }) {
   }
 }
 
-/** @param {Pick<Tampermonkey, 'context' | 'id'>} tampermonkey */
-export async function installedScripts ({ context, id }) {
+/** @param {Pick<Tampermonkey, 'context' | 'id' | 'rdp'>} tampermonkey */
+export async function installedScripts ({ context, id, rdp }) {
+  if (rdp) return installedInFirefox({ context, id, rdp })
   const page = await context.newPage()
   try {
     await page.goto(DASHBOARD(id))
