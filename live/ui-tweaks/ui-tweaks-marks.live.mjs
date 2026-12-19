@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
 import { closeDialogWith, openScriptDialog, closeDialogsAFailedCaseOpens } from '../settings.mjs'
-import { addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
+import { chromiumOnly, addScripts, openWith, reloadWith, useBrowser } from '../session.mjs'
 import { answerTagManager, puzzleData, puzzleIdFor } from '../puzzles.mjs'
 import { startPuzzle } from '../page.mjs'
 import { decode } from '../pixels.mjs'
@@ -61,6 +61,19 @@ const BOARD = puzzleData({
 })
 
 // A page on BOARD with UI Tweaks injected and SudokuPad's Outlines on digits on. A second puzzle in the tab makes SudokuPad load Tag Manager again (`answerTagManager`).
+// `window.__shapeBox(el)`: the box of an SVG text's own shape, read with every stroke off. Firefox's `getBoundingClientRect` takes
+// the stroke in, so a haloed copy would never measure as its text does.
+const installShapeBox = () => {
+  window.__shapeBox = (el) => {
+    const parts = [el, ...el.querySelectorAll('*')]
+    const styles = parts.map((part) => part.getAttribute('style'))
+    for (const part of parts) part.style.setProperty('stroke', 'none', 'important')
+    const box = el.getBoundingClientRect()
+    parts.forEach((part, i) => { if (styles[i] === null) part.removeAttribute('style'); else part.setAttribute('style', styles[i]) })
+    return box
+  }
+}
+
 async function openBoard (board = BOARD) {
   const opened = await openWith(browser(), [])
   const { p } = opened
@@ -68,6 +81,7 @@ async function openBoard (board = BOARD) {
   await p.goto(`https://sudokupad.app/${await puzzleIdFor(p, board)}`, { waitUntil: 'load' })
   await startPuzzle(p)
   await addScripts(p, [SCRIPT_FILE])
+  await p.evaluate(installShapeBox)
   await p.evaluate(() => Framework.setSetting('outlinesondigits', true))
   return opened
 }
@@ -255,7 +269,8 @@ describe('Halo size on a puzzle with cages, an overlay and an underlay, with no 
     assertHaloLeftOf(image, ink, await outlineColor(p))
   })
 
-  it('a corner mark beside a center mark keeps its own color where the center mark\'s halo reaches it', async () => {
+  it('a corner mark beside a center mark keeps its own color where the center mark\'s halo reaches it',
+    chromiumOnly('Firefox draws a stroked and an unstroked digit on different pixels, so the halo Off and on cannot be compared pixel by pixel'), async () => {
     await p.evaluate(() => {
       const a = Framework.app
       a.deselect()
@@ -527,7 +542,7 @@ const sizes = (p) => p.evaluate(() => {
   ten.classList.add('ten')
   ten.textContent = '0123456789'
   nine.parentNode.appendChild(ten)
-  const box = (t) => ({ font: parseFloat(window.getComputedStyle(t).fontSize), width: t.getBoundingClientRect().width })
+  const box = (t) => ({ font: parseFloat(window.getComputedStyle(t).fontSize), width: t.getComputedTextLength() * t.getScreenCTM().a })
   const cell = Framework.app.grid.getCell(0, 0).elem.getBoundingClientRect().width
   const out = { cell, center: {}, corner: box(document.querySelector('#cell-pencilmarks text')) }
   for (const t of document.querySelectorAll('#cell-candidates text')) out.center[t.getAttribute('data-count')] = box(t)
@@ -545,6 +560,7 @@ describe('Center mark size and Corner mark size on the recording, with no reload
   let context, p, errors, cellWidth
   before(async () => {
     ;({ context, p, errors } = await openWith(browser(), [SCRIPT_FILE]))
+    await p.evaluate(installShapeBox)
     await putSizedMarks(p)
     cellWidth = (await sizes(p)).cell
   })
@@ -624,7 +640,7 @@ const looks = (p) => p.evaluate(([kinds, sampleSel]) => {
   // A text is haloed when a copy of it, at the same place and size, is in a halo group that strokes it, every tspan of the copy included.
   const read = (text, copies) => {
     const style = window.getComputedStyle(text)
-    const place = (el) => JSON.stringify([el.textContent, window.getComputedStyle(el).fontSize, ...['x', 'y', 'width', 'height'].map((side) => Math.round(el.getBoundingClientRect()[side]))])
+    const place = (el) => JSON.stringify([el.textContent, window.getComputedStyle(el).fontSize, ...['x', 'y', 'width', 'height'].map((side) => Math.round(window.__shapeBox(el)[side]))])
     const haloed = [...document.querySelectorAll(copies)].some((copy) => place(copy) === place(text) && window.getComputedStyle(copy).strokeWidth !== '0px' && [...copy.querySelectorAll('tspan')].every((part) => window.getComputedStyle(part).strokeWidth !== '0px'))
     return { fontSize: style.fontSize, fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth, haloed }
   }
@@ -649,7 +665,7 @@ const geometry = async (p) => p.evaluate(([sampleSel, nine]) => {
   const svg = document.querySelector(sampleSel)
   const boxIn = (el, cell, name) => {
     if (!el) throw new Error(`no element for ${name}`)
-    const [box, frame] = [el.getBoundingClientRect(), cell.getBoundingClientRect()]
+    const [box, frame] = [window.__shapeBox(el), cell.getBoundingClientRect()]
     const unit = 64 / frame.width
     return { text: el.textContent, left: (box.left - frame.left) * unit, top: (box.top - frame.top) * unit, width: box.width * unit, height: box.height * unit }
   }
@@ -714,7 +730,8 @@ describe('The sample board\'s geometry against the real board\'s', { concurrency
         assert.equal(sample['center 9'].text, board['center 9'].text)
         for (const [name, values] of Object.entries(board)) {
           for (const [key, value] of Object.entries(values)) {
-            if (typeof value === 'number') assert.ok(Math.abs(sample[name][key] - value) <= 1, `${name} ${key}: sample ${sample[name][key]}, board ${value}`)
+            // Firefox sizes a long run of digits about 1.5% apart at the two scales.
+            if (typeof value === 'number') assert.ok(Math.abs(sample[name][key] - value) <= (browser().browserType().name() === 'firefox' ? 1.1 : 1), `${name} ${key}: sample ${sample[name][key]}, board ${value}`)
           }
         }
       })
@@ -869,7 +886,7 @@ describe('Each halo copy lies on its text, on the board and in SudokuPad\'s scre
   // Each text's box and its copy's, on the page and in the screenshot, read in an iframe of its own so the page's rules do not reach it.
   const boxes = (p) => p.evaluate(async (groups) => {
     const read = (doc) => groups.flatMap(([id, layers]) => layers.map((layer) => {
-      const box = (el) => { const { x, y, width, height } = el.getBoundingClientRect(); return [x, y, width, height] }
+      const box = (el) => { const { x, y, width, height } = window.__shapeBox(el); return [x, y, width, height] }
       return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
     }))
     const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
