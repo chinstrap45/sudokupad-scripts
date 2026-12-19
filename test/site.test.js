@@ -199,6 +199,7 @@ for (const { page: file, script, name } of DETAIL_PAGES) {
     assert.ok(footer, `site/${file} ends with no footer`)
     assert.ok(footer[2].includes('href="index.html"'), `site/${file}'s footer has no link back to ${HOME}`)
     assert.ok(footer[2].includes('href="https://github.com/chinstrap45/sudokupad-scripts"'), `site/${file}'s footer has no link to the source`)
+    assert.ok(footer[2].includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `site/${file}'s footer has no Changelog link beside the source link`)
   })
 }
 
@@ -239,7 +240,7 @@ test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
 
 test(`${HOME}'s intro links ${TROUBLE} as "Install not working?"`, () => {
   const lede = read(HOME).match(/<header class="banner">[\s\S]*?<p class="lede">([\s\S]*?)<\/p>/)[1]
-  assert.match(lede, new RegExp(`<a ${TROUBLE_HREF}>Install not working\\?</a> <a href="changelog.html">Changelog</a>\\s*$`))
+  assert.match(lede, new RegExp(`<a ${TROUBLE_HREF}>Install not working\\?</a>\\s*$`))
 })
 
 test('every details page links it beside its Install button', () => {
@@ -259,7 +260,7 @@ test(`${HOME} opens with the title sticker: the title, ChinStrap's Puzzle Script
   assert.equal(m[1], "ChinStrap's Puzzle Scripts")
   assert.match(m[2], /<a href="https:\/\/sudokupad\.app">SudokuPad<\/a>/)
   assert.match(m[2], /<a href="https:\/\/www\.tampermonkey\.net\/">Tampermonkey<\/a>/)
-  assert.equal(plain(m[2]), 'Userscripts for SudokuPad. Needs Tampermonkey, on desktop. Install not working? Changelog')
+  assert.equal(plain(m[2]), 'Userscripts for SudokuPad. Needs Tampermonkey, on desktop. Install not working?')
   assert.match(home, /<title>ChinStrap's Puzzle Scripts<\/title>/)
   assert.doesNotMatch(home, /class="(?:warning|footnote|needs)"/, 'the box, the footnote and the requirements paragraph are on the troubleshooting page now')
 })
@@ -946,7 +947,8 @@ test("Pen Tool Extras' reference page names in its introduction every mark only 
 
 // #1763: build-site.js writes changelog.html (it is not in site/); the homepage and each details page link it.
 test(`${HOME} links changelog.html, and each details page links changelog.html#<its script>`, () => {
-  assert.ok(read(HOME).includes('href="changelog.html"'), `${HOME} has no link to changelog.html`)
+  const footer = read(HOME).match(/<footer>([\s\S]*?)<\/footer>/)[1]
+  assert.ok(footer.includes('Source on GitHub</a> · <a href="changelog.html">Changelog</a>'), `${HOME}'s footer has no Changelog link beside the source link (Chris, 2026-12-19)`)
   for (const page of PAGES.filter(f => f !== HOME && f !== TROUBLE)) {
     const stem = page.replace(/\.html$/, '')
     assert.ok(read(page).includes(`href="changelog.html#${stem}"`), `site/${page} has no link to changelog.html#${stem}`)
