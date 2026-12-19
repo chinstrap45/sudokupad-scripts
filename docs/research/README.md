@@ -312,6 +312,8 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   was run, the cause not found, and the harness change that presses again where a moved target is.
 - `docs/research/tooling/test-cost-1740.md` — What the fuzz, the site test and `.audit-ignore.md` cost and catch (2026-12-15,
   #1740). The fuzz found 5 real script bugs in 33 reports; the site test caught 1 defect in 147 commits.
+- `docs/research/tooling/fuzz-stable-hooks.md` — Would stable `data-role` hooks have spared feature PRs their fuzz edits (2026-12-19,
+  #1751)? No: none of 41 commits read would have gone without its `live/fuzz/` edit. Follows `docs/research/tooling/test-cost-1740.md`.
 
 ## The site
 
