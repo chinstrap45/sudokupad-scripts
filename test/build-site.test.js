@@ -74,7 +74,7 @@ module.exports = {
 }
 `
 
-const DEV_NOTE = '<p class="lede dev-note">Not on the homepage yet: these can change or break without notice.</p>'
+const DEV_WARNING = '<p class="warning">These scripts are in development: they can break at any time, change without notice, and are made for testing, so install one only to try it. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
 const BANNER = '  <header class="banner">\n    <h1>Scripts</h1>\n  </header>\n'
 
 // The pictures a checkout's pages name, each holding its own bytes, so a built name says which checkout it came from.
@@ -192,18 +192,19 @@ test('a DEV_SCRIPTS entry is left off the prod homepage, its neighbours kept, an
   assert.match(read('dev/index.html'), /<h2>New Thing<\/h2>\s*<a class="install" href="new\.user\.js">/)
 })
 
-test('the dev homepage says one sentence under its own title, and prod does not (#1531)', (t) => {
+test('the dev homepage has its warning sticker under the header, and prod does not', (t) => {
   const read = sample(t)
-  assert.ok(read('dev/index.html').includes(`    <h1>Scripts</h1>\n    ${DEV_NOTE}\n  </header>\n  <section`), 'the sentence is not under the title')
+  assert.ok(read('dev/index.html').includes(`  </header>\n  ${DEV_WARNING}\n  <section`), 'the warning is not under the header')
+  assert.equal(read('dev/index.html').split('class="warning"').length, 2, 'the dev homepage has more than one warning')
   assert.match(read('dev/index.html'), /<title>dev home<\/title>/)
-  assert.ok(!read('index.html').includes(DEV_NOTE))
+  assert.ok(!read('index.html').includes('class="warning"'))
 })
 
-test('a dev homepage with no title stops the build, naming the page', (t) => {
+test('a dev homepage with no header stops the build, naming the page', (t) => {
   const dev = checkout(t, 'dev', { 'site/index.html': page('dev home', row('one.user.js', 'One')) })
   const result = run(checkout(t, 'prod'), dev, path.join(tempDir(t), 'out'))
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /index\.html.*title/)
+  assert.match(result.stderr, /index\.html.*header/)
 })
 
 test('a prod page that names a DEV_SCRIPTS script outside a homepage entry stops the build, naming the page', (t) => {
@@ -262,7 +263,7 @@ test('an output folder that already holds files is refused and left as it was', 
 test("the repo's own tree, as both checkouts, builds a dev copy of every published script", (t) => {
   const read = build(t, ROOT, ROOT)
   const kept = (source) => source.split('\n').filter((line) => /^\/\/ @(namespace|version) |^ *(?:const|var) SCRIPT_ID = /.test(line))
-  assert.ok(read('dev/index.html').includes(DEV_NOTE), 'the dev homepage has no dev sentence')
+  assert.ok(read('dev/index.html').includes(DEV_WARNING), 'the dev homepage has no warning sticker')
   for (const name of ['index.html', 'dev/index.html']) {
     const pictures = [...read(name).matchAll(/<(?:img|source)\b[^>]*?\b(?:src|srcset)="([^"]*)"/g)].map((m) => m[1])
     assert.ok(pictures.length > 0, `${name} loads no picture`)
