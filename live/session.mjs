@@ -1,10 +1,10 @@
-// Shared by the live checks: one Chromium per test file, and every script a check runs on SudokuPad put onto the page at one of the
+// Shared by the live checks: one browser per test file (Chromium, or Firefox under `LIVE_BROWSER`), and every script a check runs on SudokuPad put onto the page at one of the
 // three times a userscript can load (live/README.md § Injection time). Only this module injects a script; live/README.md § Injection
 // time names the checks that load one another way and why. Not a check itself, so `live/**/*.live.mjs` skips it.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before } from 'node:test'
-import { chromium } from 'playwright'
+import { chromium, firefox } from 'playwright'
 import { gotoLivePuzzle, gotoPuzzle, plantPictureSettings, MODES, newPage, PICTURE_CONTEXT, startPuzzle, saveSettings } from './page.mjs'
 import { publishedScriptFiles, scriptFiles, scriptSource } from '../script-registry.js'
 
@@ -48,7 +48,31 @@ export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
   Framework.getApp().then(() => { owner[${JSON.stringify(name)}] = original })
 });\n`
 
-// Launches one Chromium before the file's tests and closes it after them; call it at the top of a test file. Returns a
+const BROWSER_TYPES = { chromium, firefox }
+
+// The browser `LIVE_BROWSER` names, `chromium` when it is unset or empty; any other value throws.
+/** @param {NodeJS.ProcessEnv} env @returns {keyof typeof BROWSER_TYPES} */
+export function browserFrom (env) {
+  const raw = env.LIVE_BROWSER
+  if (raw === undefined || raw === '') return 'chromium'
+  if (raw !== 'chromium' && raw !== 'firefox') throw new Error(`LIVE_BROWSER is ${Object.keys(BROWSER_TYPES).join(' or ')}, got "${raw}"`)
+  return raw
+}
+
+// A bad value stops the run here, at load, with exit 2: node-test.js loads this module for that before it runs any file.
+const BROWSER = (() => {
+  try { return browserFrom(process.env) } catch (e) {
+    console.error(`live/session.mjs: ${e.message}`)
+    return process.exit(2)
+  }
+})()
+
+// The options of a test or suite that relies on Chromium's own behavior, which `reason` names: in Firefox it skips, and the reason is
+// its skip line (live/README.md § Running in Firefox).
+/** @type {(reason: string, browser?: string) => { skip: string | false }} */
+export const chromiumOnly = (reason, browser = BROWSER) => ({ skip: browser === 'firefox' && `Chromium only: ${reason}` })
+
+// Launches one browser before the file's tests and closes it after them; call it at the top of a test file. Returns a
 // function that gives the browser, since it exists only once the tests start. `launchOptions` go to Playwright's launch.
 /**
  * @param {import('playwright').LaunchOptions} [launchOptions]
@@ -57,19 +81,19 @@ export const missingBefore = (owner, name) => `;Framework.getApp().then(() => {
 export function useBrowser (launchOptions) {
   /** @type {Browser} */
   let browser
-  before(async () => { browser = await chromium.launch(launchOptions) })
+  before(async () => { browser = await BROWSER_TYPES[BROWSER].launch(launchOptions) })
   after(async () => { await browser?.close() })
   return () => browser
 }
 
-// Launches a Chromium context that keeps its profile in `profileDir` (the cache and storage a second launch finds again), for a check
+// Launches a browser context that keeps its profile in `profileDir` (the cache and storage a second launch finds again), for a check
 // of what a script keeps between browser sessions. Every page of it has peeking Sven off. The caller closes it.
 /**
  * @param {string} profileDir
  * @param {Parameters<import('playwright').BrowserType['launchPersistentContext']>[1]} [options]
  */
 export async function launchPersistent (profileDir, options) {
-  const context = await chromium.launchPersistentContext(profileDir, { ...PICTURE_CONTEXT, ...options })
+  const context = await BROWSER_TYPES[BROWSER].launchPersistentContext(profileDir, { ...PICTURE_CONTEXT, ...options })
   await plantPictureSettings(context)
   return context
 }
