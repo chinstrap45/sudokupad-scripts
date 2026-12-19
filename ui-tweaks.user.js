@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.133
+// @version      0.1.135
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1408,42 +1408,41 @@ ${group} { opacity: ${strength / 100}; }`;
   }
 
   // src/ui-tweaks/halo.js
-  var COPIED_STYLES = [
-    "display",
-    "visibility",
-    "opacity",
-    "font-family",
-    "font-size",
-    "font-style",
-    "font-weight",
-    "font-variant",
-    "letter-spacing",
-    "text-transform",
-    "text-anchor",
-    "dominant-baseline",
-    "transform",
-    "transform-origin",
-    "fill",
-    "fill-opacity",
-    "stroke",
-    "stroke-width",
-    "stroke-opacity",
-    "stroke-linecap",
-    "stroke-linejoin",
-    "paint-order"
-  ];
-  function copyText(text) {
-    const copy = (
+  var PAINT_STYLES = ["display", "visibility", "opacity", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "paint-order"];
+  var SHAPE_STYLES = ["font-family", "font-size", "font-style", "font-weight", "font-variant", "letter-spacing", "text-transform", "text-anchor", "dominant-baseline", "transform", "transform-origin"];
+  var partsOf = (element) => [element, ...element.querySelectorAll("*")];
+  function copyText(text, copiedOver) {
+    const under = (
       /** @type {Element} */
       text.cloneNode(true)
     );
-    const from = [text, ...text.querySelectorAll("*")];
-    for (const [i, part] of [copy, ...copy.querySelectorAll("*")].entries()) {
+    const from = partsOf(text);
+    const shape = [];
+    for (const [i, part] of partsOf(under).entries()) {
       const computed = window.getComputedStyle(from[i]);
-      for (const name of ["id", "class", "style"]) part.removeAttribute(name);
-      for (const name of COPIED_STYLES) part.style.setProperty(name, computed.getPropertyValue(name));
+      part.removeAttribute("id");
+      for (const name of PAINT_STYLES) part.style.setProperty(name, computed.getPropertyValue(name));
+      shape.push(SHAPE_STYLES.map((name) => computed.getPropertyValue(name)));
     }
-    return copy;
+    return { under, over: copiedOver ? (
+      /** @type {Element} */
+      under.cloneNode(true)
+    ) : void 0, shape };
+  }
+  function fitCopies(made) {
+    const misses = [];
+    for (const { under, over, shape } of made) {
+      const overParts = over ? partsOf(over) : [];
+      for (const [i, part] of partsOf(under).entries()) {
+        const computed = window.getComputedStyle(part);
+        for (const [at, name] of SHAPE_STYLES.entries()) {
+          if (computed.getPropertyValue(name) !== shape[i][at]) misses.push({ parts: [part, overParts[i]], name, value: shape[i][at] });
+        }
+      }
+    }
+    for (const { parts, name, value } of misses) {
+      for (const part of parts) if (part) part.style.setProperty(name, value, "important");
+    }
   }
   function childGroup(parent, cls) {
     const found = [...parent.children].find((child) => child.getAttribute("class") === cls);
@@ -1475,13 +1474,13 @@ ${group} { opacity: ${strength / 100}; }`;
   }
   var haloCopies = /* @__PURE__ */ new Map();
   var wholeBoard = () => new Map(HALO_GROUPS.map((id) => [id, null]));
-  function readCopy(text, shapes) {
+  function readCopy(text, shapes, copiedOver) {
     const shown = text.getClientRects().length > 0 && !(shapes && isCovered(
       /** @type {SVGGraphicsElement} */
       text,
       shapes
     ));
-    return shown ? copyText(text) : null;
+    return shown ? copyText(text, copiedOver) : null;
   }
   function dropCopies(entries, text) {
     entries.get(text)?.under.remove();
@@ -1506,7 +1505,8 @@ ${group} { opacity: ${strength / 100}; }`;
       const mixed = HALO_MIXED_GROUPS.includes(id);
       const all = [...source.querySelectorAll("text")];
       const texts = only ? all.filter((text) => only.has(text)) : all;
-      reads.push({ id, source, copiedOver: HALO_UNDER_GROUPS.includes(id), all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0)]) });
+      const copiedOver = HALO_UNDER_GROUPS.includes(id);
+      reads.push({ id, source, copiedOver, all, whole: !only, opacity: window.getComputedStyle(source).opacity, copies: texts.map((text) => [text, readCopy(text, mixed ? shapes : void 0, copiedOver)]) });
     }
     if (rebuilt) {
       layer?.remove();
@@ -1526,19 +1526,14 @@ ${group} { opacity: ${strength / 100}; }`;
       layer,
       HALO_TOP_CLASS
     );
+    const made = [];
     for (const { id, source, copiedOver, all, whole, opacity, copies } of reads) {
+      made.push(...copies.flatMap(([, copy]) => copy ? [copy] : []));
       const under = childGroup(halo, id);
       const over = copiedOver ? childGroup(top, id) : void 0;
       if (whole) {
         const entries = /* @__PURE__ */ new Map();
-        const shown = copies.filter(([, copy]) => copy);
-        for (const [text, copy] of shown) entries.set(text, { under: (
-          /** @type {Element} */
-          copy
-        ), over: copiedOver ? (
-          /** @type {Element} */
-          copy.cloneNode(true)
-        ) : void 0 });
+        for (const [text, copy] of copies) if (copy) entries.set(text, { under: copy.under, over: copy.over });
         under.replaceChildren(...[...entries.values()].map((entry) => entry.under));
         over?.replaceChildren(...[...entries.values()].map((entry) => (
           /** @type {Element} */
@@ -1556,10 +1551,7 @@ ${group} { opacity: ${strength / 100}; }`;
             dropCopies(entries, text);
             continue;
           }
-          const entry = { under: copy, over: copiedOver ? (
-            /** @type {Element} */
-            copy.cloneNode(true)
-          ) : void 0 };
+          const entry = { under: copy.under, over: copy.over };
           if (old) {
             old.under.replaceWith(entry.under);
             if (old.over && entry.over) old.over.replaceWith(entry.over);
@@ -1578,6 +1570,7 @@ ${group} { opacity: ${strength / 100}; }`;
       hideAs(under, source, opacity);
       if (over) hideAs(over, source, opacity);
     }
+    fitCopies(made);
   }
   var HALO_GROUP_SELECTOR = HALO_GROUPS.map((id) => `#svgrenderer #${id}`).join(", ");
   function haloPlanOf(records) {
@@ -2060,7 +2053,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.133";
+  var VERSION = "0.1.135";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

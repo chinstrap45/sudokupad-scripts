@@ -1,4 +1,4 @@
-/* global Framework */
+/* global Framework, PuzzleTools */
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { UI_TWEAKS_DIALOG } from '../scripts.mjs'
@@ -73,15 +73,16 @@ async function openBoard (board = BOARD) {
 }
 
 // A center mark, a corner mark and an entered digit, through SudokuPad's own actions as the number pad does.
-const putMarks = (p) => p.evaluate(() => {
+// `more` is further cells as [row, col, action type, the digits to enter].
+const putMarks = (p, more = []) => p.evaluate((entries) => {
   const a = Framework.app
-  for (const [row, col, type, arg] of [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6']]) {
+  for (const [row, col, type, digits] of entries) {
     a.deselect()
     a.select(a.grid.getCell(row, col))
-    a.act({ type, arg })
+    for (const arg of digits) a.act({ type, arg })
   }
   a.deselect()
-})
+}, [[0, 2, 'candidates', '4'], [1, 1, 'pencilmarks', '5'], [3, 1, 'value', '6'], ...more])
 
 // Each kind of board text as the page computes it: the filter and stroke of the text and of its group, the group's other children, and whether a text of that kind exists.
 const state = (p) => p.evaluate(([groups, setterText]) => {
@@ -478,12 +479,15 @@ describe('Halo upkeep after an entry', { concurrency: false }, () => {
       a.select(a.grid.getCell(3, 1))
       a.act({ type: 'value', arg: '6' })
       const style = document.createElement('style')
-      style.textContent = '#cell-values text { font-size: 40px !important; }'
+      style.textContent = '#cell-values text, #cell-givens text { font-size: 40px !important; }'
       document.head.append(style)
     })
     await p.waitForTimeout(200)
     const sizes = await p.evaluate(() => [...document.querySelectorAll('#ui-tweaks-halo-layer .ui-tweaks-halo > .cell-values text')].map((t) => window.getComputedStyle(t).fontSize))
     assert.deepEqual(sizes, ['40px', '40px'])
+    // A rule scoped to a group does not reach a copy by its class, under the layer or over it.
+    const givens = await p.evaluate(() => ['.ui-tweaks-halo', '.ui-tweaks-halo-top'].map((layer) => window.getComputedStyle(document.querySelector(`#ui-tweaks-halo-layer > ${layer} > .cell-givens text`)).fontSize))
+    assert.deepEqual(givens, ['40px', '40px'])
     assert.deepEqual(errors, [])
     await context.close()
   })
@@ -855,4 +859,61 @@ describe('The sample board in Board text, with no reload between checks', { conc
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })
+})
+
+// SudokuPad's Screenshot copies only some of the page's rules (docs/research/sudokupad-screenshot-tool.md), Large digits' and Digit size's not among them,
+// so a copy has to take its place and size from the same rules as its text (#1787).
+describe('Each halo copy lies on its text, on the board and in SudokuPad\'s screenshot', { concurrency: false }, () => {
+  // The groups whose texts are copied over the layer as well as under it: the givens and the mixed groups.
+  const layersOf = (id) => id === 'cell-givens' || !CELL_GROUPS.includes(id) ? ['ui-tweaks-halo', 'ui-tweaks-halo-top'] : ['ui-tweaks-halo']
+  // Each text's box and its copy's, on the page and in the screenshot, read in an iframe of its own so the page's rules do not reach it.
+  const boxes = (p) => p.evaluate(async (groups) => {
+    const read = (doc) => groups.flatMap(([id, layers]) => layers.map((layer) => {
+      const box = (el) => { const { x, y, width, height } = el.getBoundingClientRect(); return [x, y, width, height] }
+      return { what: `${layer} ${id}`, texts: [...doc.querySelectorAll(`#${id} text`)].map(box), copies: [...doc.querySelectorAll(`#ui-tweaks-halo-layer > .${layer} > .${id} text`)].map(box) }
+    }))
+    const svg = await PuzzleTools.puzzleToSvg({ width: 800, height: 800, trim: false, showselection: false })
+    const frame = document.createElement('iframe')
+    frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 800px; height: 800px;'
+    document.body.append(frame)
+    await new Promise((resolve) => { frame.onload = resolve; frame.srcdoc = `<!DOCTYPE html><html><body style="margin: 0">${svg}</body></html>` })
+    const screenshot = read(frame.contentDocument)
+    frame.remove()
+    return { page: read(document), screenshot }
+  }, [...CELL_GROUPS, 'cages', 'overlay', 'underlay'].map((id) => [id, layersOf(id)]))
+
+  function assertOnTheirTexts (read) {
+    const off = []
+    for (const [where, groups] of Object.entries(read)) {
+      for (const { what, texts, copies } of groups) {
+        assert.equal(copies.length, texts.length, `${where}, ${what}: a copy for each text`)
+        copies.forEach((copy, i) => { if (copy.some((side, at) => Math.abs(side - texts[i][at]) > 0.5)) off.push(`${where}, ${what} ${i}: copy at ${copy.map(Math.round)}, text at ${texts[i].map(Math.round)}`) })
+      }
+      for (const id of CELL_GROUPS) assert.ok(groups.find(({ what }) => what === `ui-tweaks-halo ${id}`).texts.length > 0, `${where}: ${id} has a text`)
+    }
+    assert.deepEqual(off, [])
+  }
+
+  for (const [name, settings, digit] of /** @type {[name: string, settings: Record<string, boolean>, digit: string][]} */ ([
+    ['Large digits and Compact marks', { largedigits: true, compactmarks: true }, '100%'],
+    ['Large digits and alt marks', { largedigits: true, altmarks: true }, '100%'],
+    ['Digit size 130%', {}, '130%'],
+    ['Digit size 120% with Large digits', { largedigits: true }, '120%']
+  ])) {
+    it(`with ${name}`, async () => {
+      const { context, p, errors } = await openBoard()
+      try {
+        await p.evaluate((values) => Object.entries(values).forEach(([setting, on]) => Framework.setSetting(setting, on)), settings)
+        // A center mark of five digits, which Compact marks draws as a range, and four corner marks in one cell.
+        await putMarks(p, [[5, 5, 'candidates', '12345'], [6, 2, 'pencilmarks', '1267']])
+        await openScriptDialog(p, 'UI Tweaks', DIALOG)
+        for (const [selector, label] of [[HALO, '5 px'], [STRENGTH, '100%'], [DIGIT, digit], [CENTER, '115%'], [CORNER, '105%']]) await slideTo(p, selector, label)
+        await closeDialogWith(p, 'Save', DIALOG)
+        assertOnTheirTexts(await boxes(p))
+        assert.deepEqual(errors, [])
+      } finally {
+        await context.close()
+      }
+    })
+  }
 })
