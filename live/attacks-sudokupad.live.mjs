@@ -10,7 +10,7 @@ import { draw, penEntries } from './pen.mjs'
 import { openScriptDialog } from './settings.mjs'
 import { settle, stable } from './settle.mjs'
 import { TOOL_BUTTON } from './text-anywhere/text-anywhere-fixtures.mjs'
-import { useBrowser } from './session.mjs'
+import { chromiumOnly, useBrowser } from './session.mjs'
 
 const browser = useBrowser()
 
@@ -150,7 +150,7 @@ describe('SudokuPad-level attacks', { concurrency: 4 }, () => {
     }
   }))
 
-  it('54 Page zoomed in and out, then pen lines drawn and notes placed', () => attack(browser(), async (p) => {
+  it('54 Page zoomed in and out, then pen lines drawn and notes placed', chromiumOnly('headless Chromium has no zoom keys, so zoom is emulated through a CDP session, which only Chromium has'), () => attack(browser(), async (p) => {
     // Headless Chromium has no zoom keys: Ctrl+= and Ctrl+- change the page's CSS size and its pixel ratio, which the emulation sets.
     const cdp = await p.context().newCDPSession(p)
     for (const [cssWidth, cssHeight, ratio] of [[800, 600, 1.5], [1600, 1200, 0.75]]) {

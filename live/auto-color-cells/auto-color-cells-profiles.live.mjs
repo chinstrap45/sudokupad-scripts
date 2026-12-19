@@ -4,7 +4,7 @@ import { ADDED_PRELOADS_STORAGE_KEY, deleteProfileRow, dragProfileRow, profileDr
 import { selectCell } from '../board.mjs'
 import { closeDialogWith, dialogButton, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, SETTLE_MS } from '../settle.mjs'
-import { scriptSource, useBrowser } from '../session.mjs'
+import { chromiumOnly, scriptSource, useBrowser } from '../session.mjs'
 
 const script = scriptSource('auto-color-cells.user.js')
 
@@ -517,7 +517,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
   })
 })
 
-describe('the menu on a touch screen, injected after Start Puzzle', { concurrency: false }, () => {
+describe('the menu on a touch screen, injected after Start Puzzle', { concurrency: false, ...chromiumOnly('a finger is dispatched through a CDP session, which only Chromium has') }, () => {
   let context, p, errors, t, cdp
 
   before(async () => {
@@ -566,7 +566,6 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
   before(async () => {
     ({ context, p, errors } = await openProfiles(savedProfiles({ ...FOUR_PROFILES, profiles: FOUR_PROFILES.profiles.slice(0, 3) }), { hasTouch: true }))
     t = tools(p)
-    cdp = await context.newCDPSession(p)
   })
   after(async () => { await context.close() })
   closeDialogsAFailedCaseOpens(() => p)
@@ -579,6 +578,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
   const count = () => p.locator(PROFILE_ROWS).count()
   const heading = () => p.locator(EDITOR).innerText()
   const dragWithTouch = async (from, to) => {
+    cdp ??= await context.newCDPSession(p)
     const { start: [x, y], end: [, endY] } = await profileDragPoints(p, from, to)
     await touch(cdp, 'touchStart', x, y)
     for (let step = 1; step <= 6; step++) {
@@ -719,7 +719,7 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.deepEqual(await t.names(), ['Odd/Even', 'Low/5/High', 'Four'])
   })
 
-  it('a drag with a finger reorders the draft, and Save keeps the order, the active profile and shows it in the menu', async () => {
+  it('a drag with a finger reorders the draft, and Save keeps the order, the active profile and shows it in the menu', chromiumOnly('a finger is dispatched through a CDP session, which only Chromium has'), async () => {
     await openEditorOn(p)
     // A finger has no hover, so a row's handle shows once the row is selected.
     await p.click(`${PROFILE_ROWS}:nth-child(3)`, ROW_CORNER)

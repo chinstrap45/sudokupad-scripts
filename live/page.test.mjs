@@ -1,7 +1,7 @@
 import { reachOf } from './changed.mjs'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, gotoLivePuzzle, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
+import { contextOptionsFor, captureConsoleErrors, collectPageErrors, collectSkipLines, collectWarnings, gotoLivePuzzle, openPage, PICTURE_CONTEXT, PICTURE_SETTINGS, pictureOf, VIEWPORT } from './page.mjs'
 import { openWith } from './session.mjs'
 import { guardIds } from '../script-registry.js'
 
@@ -217,5 +217,18 @@ describe('gotoLivePuzzle', () => {
 describe('page.mjs', () => {
   it('loads nothing that loads session.mjs, which imports it: no import cycle', () => {
     assert.ok(!reachOf(['live/page.mjs']).get('live/page.mjs').has('live/session.mjs'))
+  })
+})
+
+describe('contextOptionsFor', () => {
+  const asked = { viewport: null, permissions: ['clipboard-read', 'clipboard-write', 'geolocation'] }
+
+  it('asks Firefox for no clipboard permission, which it rejects by name, and keeps the rest', () => {
+    assert.deepEqual(contextOptionsFor('firefox', asked), { viewport: null, permissions: ['geolocation'] })
+    assert.deepEqual(contextOptionsFor('firefox', { viewport: null }), { viewport: null })
+  })
+
+  it('leaves Chromium what it was asked for', () => {
+    assert.deepEqual(contextOptionsFor('chromium', asked), asked)
   })
 })
