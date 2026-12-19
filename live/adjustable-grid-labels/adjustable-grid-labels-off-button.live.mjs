@@ -74,9 +74,11 @@ describe('Adjustable Grid Labels\' button when the labels turn off at a press', 
       const { getElem } = renderer
       // SudokuPad reads `getElem` on the same redraw (fog's `initFog`), so only a caller outside its files gets the error.
       renderer.getElem = function () {
-        // V8's stack: the message, this function, then its caller.
-        const caller = new Error().stack.split('\n')[2]
-        if (caller.includes(`${origin}/`)) return getElem.call(this)
+        // This function, then its caller; V8's stack starts with the message, Firefox's does not.
+        const stack = new Error().stack.split('\n')
+        const caller = stack[stack[0] === 'Error' ? 2 : 1]
+        // One of SudokuPad's `.js` files: Firefox names an injected script's frames by the page's own address.
+        if (caller.includes(`${origin}/`) && /\.js[?:]/.test(caller)) return getElem.call(this)
         throw new Error('planted')
       }
       // The redraw a loaded puzzle asks for, which changes no setting.
