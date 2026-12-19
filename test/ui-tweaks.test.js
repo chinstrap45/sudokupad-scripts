@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertDialogListenersGuarded } = require('./broken-sudokupad.js')
 const { fakeStore } = require('./fake-store.js')
-const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
+const { OPTIONS, SIZE_RANGES, MARK_HALO_SIZES, HALO_STRENGTHS, DIGIT_SIZES, MARK_SIZES, SLOW_OPTIONS, SLOW_NOTE, CELL_WIDTH, CENTER_MARK_WIDTHS, LARGE_CENTER_MARK_WIDTHS, FIREFOX_CENTER_MARK_WIDTHS, FIREFOX_LARGE_CENTER_MARK_WIDTHS, centerMarkScale, DEFAULT_OPTIONS, readOptions, saveOptions, READERS, copiedSettings, buildCss, sampleBoardSvg, pastedOptions, withInertTab, ignoreKey, isHeldTabToStop, letterKeyHandlers, setLetterModeUnder, opensOnDigits, FEATURES, limitRightDrag, WHEEL_NOTCH, wheelDelta, accumulateWheel, steppedIndex, colorPageCss, paintablePalette, addColorPage, removeColorPage, addedPageCount, withoutAddedPages, samePalette } = require('../src/ui-tweaks/ui-tweaks.js')
 const { pastedSettings } = require('../lib/settings-dialog.js')
 const { lackingInternals } = require('../lib/sudokupad.js')
 const { scriptFromSrc } = require('./script-from-src.js')
@@ -558,20 +558,31 @@ test('centerMarkScale: a mark that fits at the step takes it in full', () => {
   for (const size of MARK_SIZES) for (const count of [1, 2]) assert.equal(centerMarkScale(size, count), size / 100, `${size} ${count}`)
 })
 
-test('centerMarkScale: every count from 1 to 10, with and without Large digits, stays within the cell, never above the step, and 100 is never capped', () => {
-  for (const large of [false, true]) {
-    const widths = large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS
+test('centerMarkScale: every count from 1 to 10, in Chrome and Firefox, with and without Large digits, stays within the cell, never above the step, and 100 is never capped', () => {
+  for (const [firefox, large, widths] of [[false, false, CENTER_MARK_WIDTHS], [false, true, LARGE_CENTER_MARK_WIDTHS], [true, false, FIREFOX_CENTER_MARK_WIDTHS], [true, true, FIREFOX_LARGE_CENTER_MARK_WIDTHS]]) {
     for (let count = 1; count <= 10; count++) {
       for (const size of MARK_SIZES) {
-        const scale = centerMarkScale(size, count, large)
-        assert.ok(scale <= size / 100, `${count} digits at ${size}% (large ${large}): scale ${scale} is above the step`)
-        assert.ok(widths[count] * scale <= CELL_WIDTH, `${count} digits at ${size}% (large ${large}): ${widths[count] * scale} px is past the ${CELL_WIDTH} px cell`)
+        const scale = centerMarkScale(size, count, large, firefox)
+        assert.ok(scale <= size / 100, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): scale ${scale} is above the step`)
+        assert.ok(widths[count] * scale <= CELL_WIDTH, `${count} digits at ${size}% (large ${large}, Firefox ${firefox}): ${widths[count] * scale} px is past the ${CELL_WIDTH} px cell`)
       }
-      assert.equal(centerMarkScale(100, count, large), 1)
+      assert.equal(centerMarkScale(100, count, large, firefox), 1)
       // The cap is the largest 0.01 step that fits, unless the step itself is smaller: one step more would spill.
-      const top = centerMarkScale(150, count, large)
-      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}): ${top} is not the largest scale that fits`)
+      const top = centerMarkScale(150, count, large, firefox)
+      assert.ok(top === 1.5 || widths[count] * (top + 0.01) > CELL_WIDTH, `${count} digits (large ${large}, Firefox ${firefox}): ${top} is not the largest scale that fits`)
     }
+  }
+})
+
+test('buildCss: in Firefox, whose digits are wider, a 9-digit center mark is capped lower than in Chrome', () => {
+  const nine = (css) => css.split('\n').find((rule) => rule.startsWith('.cell-candidate[data-count="9"] '))
+  const held = globalThis.CSS
+  try {
+    assert.match(nine(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 120 })), /calc\(70% \* 1\.18\)/)
+    globalThis.CSS = { supports: (property) => property === '-moz-appearance' }
+    assert.match(nine(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 120 })), /calc\(70% \* 1\.12\)/)
+  } finally {
+    globalThis.CSS = held
   }
 })
 
