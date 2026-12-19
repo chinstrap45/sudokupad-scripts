@@ -63,6 +63,8 @@ export const collectPageErrors = (page, errors) => {
 // Firefox alone reports what SudokuPad's own code is still loading when its page goes away (a reload, another puzzle) as uncaught
 // errors, with no script installed; Chromium drops them. The message and SudokuPad's own frame both have to match.
 const CUT_BY_NAVIGATION = [
+  // The same cut-off load with no stack, as a reload in the same test leaves it.
+  /^uncaught exception: Event \{ isTrusted \}\s*$/,
   /^(TypeError: NetworkError when attempting to fetch resource\.|AbortError: The operation was aborted\.)\s+at F\.(getSudokuPadConfig|showAd) \(https:\/\/sudokupad\.app\/framework\.js/,
   /^uncaught exception: Event \{ isTrusted \}\s+at P\.attachElem \(https:\/\/sudokupad\.app\/feature-emoji\.js/
 ]

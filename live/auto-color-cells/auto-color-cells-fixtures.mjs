@@ -153,8 +153,9 @@ export async function reloadSession (p, script, mode = 'after-start') {
   await p.locator(BUTTON).waitFor({ state: 'visible' })
 }
 
-// A profile row's top-left corner in the dialog, clear of its drag handle.
-export const ROW_CORNER = { position: { x: 2, y: 2 } }
+// A spot at a profile row's left edge in the dialog, clear of its drag handle and below its rounded corner, which Firefox hit-tests at a
+// whole pixel.
+export const ROW_CORNER = { position: { x: 2, y: 8 } }
 
 /** @type {(p: Page) => Promise<{ cells: string[][], outline: string, outlineFill: string }>} */
 export const chipLookOn = (p) => p.locator(`${BUTTON} svg[data-role="chips"]`).evaluate((run) => {

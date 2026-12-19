@@ -465,7 +465,7 @@ describe('the menu from the keyboard, injected after Start Puzzle', { concurrenc
     }
   })
 
-  it('the Menu key on the focused button opens it on its first item too', async () => {
+  it('the Menu key on the focused button opens it on its first item too', chromiumOnly('Playwright\'s Firefox sends no contextmenu event for the Menu key'), async () => {
     await p.locator(BUTTON).focus()
     await keys(p, 'ContextMenu')
     await focusSettles(p, 'pick cells 0')
@@ -719,11 +719,11 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     assert.deepEqual(await t.names(), ['Odd/Even', 'Low/5/High', 'Four'])
   })
 
-  it('a drag with a finger reorders the draft, and Save keeps the order, the active profile and shows it in the menu', chromiumOnly('a finger is dispatched through a CDP session, which only Chromium has'), async () => {
+  const dragToTopKept = async (drag) => {
     await openEditorOn(p)
     // A finger has no hover, so a row's handle shows once the row is selected.
     await p.click(`${PROFILE_ROWS}:nth-child(3)`, ROW_CORNER)
-    await dragWithTouch(2, 0)
+    await drag(2, 0)
     assert.equal(await t.selectedRow(), 0)
     assert.equal(await t.cellProfile(), '1')
     assert.deepEqual(await t.rowNames(), ['Four', 'Odd/Even', 'Low/5/High'])
@@ -734,7 +734,14 @@ describe('the dialog\'s profile list, injected after Start Puzzle', { concurrenc
     await openMenuOn(p)
     assert.deepEqual(await t.menuRows(), [{ name: 'Four', active: false }, { name: 'Odd/Even', active: true }, { name: 'Low/5/High', active: false }])
     await p.keyboard.press('Escape')
-  })
+  }
+
+  it('a drag with a finger reorders the draft, and Save keeps the order, the active profile and shows it in the menu', chromiumOnly('a finger is dispatched through a CDP session, which only Chromium has'), () => dragToTopKept(dragWithTouch))
+
+  // The checks below start from the order that drag saves, so Firefox makes it with the mouse.
+  if (process.env.LIVE_BROWSER === 'firefox') {
+    it('the same drag with the mouse is saved too', () => dragToTopKept((from, to) => dragProfileRow(p, from, to)))
+  }
 
   it('+ New profile copies the selected profile as "<name> copy", selects it and focuses the name in its row; Cancel drops it', async () => {
     await openEditorOn(p)
