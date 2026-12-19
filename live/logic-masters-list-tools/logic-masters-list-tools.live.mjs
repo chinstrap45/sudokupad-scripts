@@ -1,13 +1,12 @@
 // Every request the browser makes is answered by this file's own routes, or aborted: nothing reaches logic-masters.de, whose pages are
 // other authors' work. The pages are synthetic, in the shapes docs/research/logic-masters-list-tools/observation-list-page.md records
 // (the search page's permanent link and the overview's links).
-import { after, afterEach, before, describe, it } from 'node:test'
+import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { launchPersistent } from '../session.mjs'
+import { PICTURE_CONTEXT } from '../page.mjs'
+import { useBrowser } from '../session.mjs'
 
 const SOURCE = readFileSync(new URL('../../logic-masters-list-tools.user.js', import.meta.url), 'utf8')
 const HOST = 'logic-masters.de'
@@ -27,14 +26,16 @@ const searchHtml = () => `<!doctype html><meta charset="utf-8"><body><div class=
 const puzzleHtml = (id) => `<!doctype html><meta charset="utf-8"><body><h1>Puzzle ${id}</h1></body>`
 const plainHtml = '<!doctype html><meta charset="utf-8"><body>portal</body>'
 
+// One browser for the file and a context per session: a browser of its own per test took Firefox about 2 s to start and close.
+const browser = useBrowser()
 const open = []
 
 // One browser session. `overviews` maps an overview's path and query to its links as [[kind, id], ...], to a function of the request's index that
 // returns them or null for a 404, or to LOGIN for an answer that comes from the login page; `answers` maps a listen.php request's query to its status;
 // `actionDelay` holds each listen.php answer that long; `random` is what Math.random returns, so a pick is not left to chance.
 const LOGIN = 'login'
-async function session (profile, { overviews = {}, answers = {}, random = null, actionDelay = 0, overviewDelay = 0 } = {}) {
-  const context = await launchPersistent(profile, { headless: true })
+async function session ({ overviews = {}, answers = {}, random = null, actionDelay = 0, overviewDelay = 0 } = {}) {
+  const context = await browser().newContext(PICTURE_CONTEXT)
   open.push(context)
   const hits = { overviews: [], actions: [], aborted: [], times: [] }
   await context.route('**/*', async (route) => {
@@ -109,13 +110,10 @@ const stopAtBody = (page, type) => page.evaluate((type) => document.body.addEven
 const currentId = (page) => new URL(page.url()).searchParams.get('id')
 
 describe('Logic Masters List Tools', { timeout: 120000 }, () => {
-  let dir
-  before(() => { dir = mkdtempSync(join(tmpdir(), 'lm-list-tools-')) })
   afterEach(async () => { await Promise.all(open.splice(0).map((context) => context.close())) })
-  after(() => { rmSync(dir, { recursive: true, force: true }) })
 
   it('a corner button on a portal page opens a menu with the observation list from the start', async () => {
-    const { page, errors } = await session(join(dir, 'menu'))
+    const { page, errors } = await session()
     await openMenu(page)
     assert.deepEqual(await menuLabels(page), ['Observation list'])
     assert.equal(await unobserveButton(page).count(), 0)
@@ -130,7 +128,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     `${PORTAL}Einstellungen/listen.php?start=20&list=beobachtung`
   ]) {
     it(`Unobserve all solveds is its own button beside Random, outside the menu, on ${path}`, async () => {
-      const { page, errors } = await session(join(dir, `observe-${path.replace(/\W/g, '-')}`), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] } })
+      const { page, errors } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] } })
       await visit(page, path)
       const button = unobserveButton(page)
       assert.equal(await button.textContent(), 'Unobserve all solveds')
@@ -151,7 +149,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     `${PORTAL}Raetsel/zeigen.php?id=ZZ&suchliste=beobachtung`
   ]) {
     it(`there is no Unobserve all solveds button on ${path}`, async () => {
-      const { page } = await session(join(dir, `absent-${path.replace(/\W/g, '-')}`), { overviews: { [`${PORTAL}Statistik/uebersicht.php?suchliste=ignore`]: [] } })
+      const { page } = await session({ overviews: { [`${PORTAL}Statistik/uebersicht.php?suchliste=ignore`]: [] } })
       await visit(page, path)
       await openMenu(page)
       assert.equal(await unobserveButton(page).count(), 0)
@@ -171,7 +169,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     ['a click elsewhere, on a page that stops the click,', async (page) => { await stopAtBody(page, 'click'); await page.click('body', { position: { x: 5, y: 5 } }) }]
   ])) {
     it(`${how} closes the menu`, async () => {
-      const { page } = await session(join(dir, `close-${how}`))
+      const { page } = await session()
       await openMenu(page)
       await close(page)
       assert.equal(await page.isVisible('#lm-list-tools-menu'), false)
@@ -184,7 +182,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     [0.999, [['notsolved', 'N1'], ['mine', 'M1'], ['solved', 'S1'], ['bewmiss', 'U1']]]
   ]) {
     it(`a random opens the unsolved puzzle of the search, and never a solved, unrated or own one (random ${random})`, async () => {
-      const { page, hits } = await session(join(dir, `pick-${random}`), { overviews: { [OBSERVATION_OVERVIEW]: links }, random })
+      const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: links }, random })
       await openMenu(page)
       await entry(page, 'Observation list').click()
       await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=N1`)
@@ -193,7 +191,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   }
 
   it('with nothing unsolved the entry says so and the page stays', async () => {
-    const { page } = await session(join(dir, 'none'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['mine', 'M1']] } })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['mine', 'M1']] } })
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await entry(page, 'Nothing unsolved here').waitFor()
@@ -201,7 +199,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('one click on the main button opens a random from the default list, the observation list at first', async () => {
-    const { page, hits } = await session(join(dir, 'one-click'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
+    const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
     assert.equal(await main(page).textContent(), 'Random: Observation list')
     await main(page).click()
     await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=N1`)
@@ -209,7 +207,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('"+ Add this search" takes a name in an empty field, and then the search reads as saved', async () => {
-    const { page, errors } = await session(join(dir, 'add'))
+    const { page, errors } = await session()
     await visit(page, SEARCH)
     await openMenu(page)
     await addItem(page).locator('button', { hasText: '+ Add this search' }).click()
@@ -226,14 +224,14 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('off a search page "+ Add this search" is disabled and says why', async () => {
-    const { page } = await session(join(dir, 'add-off'))
+    const { page } = await session()
     await openMenu(page)
     assert.equal(await addItem(page).locator('button').isDisabled(), true)
     assert.match(await addItem(page).textContent(), /Open a search to add it\./)
   })
 
   it('picking a list in the menu opens a random from it and makes it the default, which survives a reload', async () => {
-    const { page, hits } = await session(join(dir, 'default'), { overviews: { [SEARCH_OVERVIEW]: [['solved', 'S1'], ['notsolved', 'Q7']] } })
+    const { page, hits } = await session({ overviews: { [SEARCH_OVERVIEW]: [['solved', 'S1'], ['notsolved', 'Q7']] } })
     await visit(page, SEARCH)
     await saveSearch(page, 'Played')
     assert.equal(await main(page).textContent(), 'Random: Observation list', 'adding a list does not make it the default')
@@ -249,14 +247,14 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a menu first opened while a pick is loading has its lists', async () => {
-    const { page } = await session(join(dir, 'open-mid-pick'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] }, overviewDelay: 2000 })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] }, overviewDelay: 2000 })
     await main(page).click()
     await openMenu(page)
     assert.deepEqual(await menuLabels(page), ['Observation list'])
   })
 
   it('a list that cannot be made the default says so, opens nothing and is not marked', async () => {
-    const { page, hits } = await session(join(dir, 'default-fails'))
+    const { page, hits } = await session()
     await visit(page, SEARCH)
     await saveSearch(page, 'Played')
     await page.evaluate(() => {
@@ -274,7 +272,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('"Random from this search" beside the permanent link opens a random from the search and saves nothing', async () => {
-    const { page, hits } = await session(join(dir, 'from-search'), { overviews: { [SEARCH_OVERVIEW]: [['solved', 'S1'], ['notsolved', 'Q7']] } })
+    const { page, hits } = await session({ overviews: { [SEARCH_OVERVIEW]: [['solved', 'S1'], ['notsolved', 'Q7']] } })
     await visit(page, SEARCH)
     assert.equal(await page.locator('.rp_permalink #lm-list-tools-search').textContent(), 'Random from this search')
     await page.click('#lm-list-tools-search')
@@ -286,13 +284,13 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('there is no "Random from this search" off a search page', async () => {
-    const { page } = await session(join(dir, 'no-from-search'))
+    const { page } = await session()
     await page.waitForSelector('#lm-list-tools-button')
     assert.equal(await page.locator('#lm-list-tools-search').count(), 0)
   })
 
   it('the Manage dialog renames, reorders and removes, keeps the observation list, and follows the default', async () => {
-    const { page, errors } = await session(join(dir, 'manage'), { overviews: { [SEARCH_OVERVIEW]: [['notsolved', 'Q7']] } })
+    const { page, errors } = await session({ overviews: { [SEARCH_OVERVIEW]: [['notsolved', 'Q7']] } })
     await visit(page, SEARCH)
     await saveSearch(page, 'Played')
     await entry(page, 'Played').click()
@@ -317,7 +315,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('the Add row refuses a link that is not an extended search, and adds one that is', async () => {
-    const { page } = await session(join(dir, 'paste'))
+    const { page } = await session()
     await openManage(page)
     assert.equal(await page.inputValue('#lm-list-tools-new-link'), '')
     await addByLink(page, 'A puzzle', `https://${HOST}${PORTAL}Raetsel/zeigen.php?id=1`)
@@ -329,7 +327,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('the Manage dialog is titled and labelled "Manage lists", with its own link hint', async () => {
-    const { page } = await session(join(dir, 'manage-text'))
+    const { page } = await session()
     await openManage(page)
     const box = page.getByRole('dialog', { name: 'Manage lists' })
     assert.equal(await box.locator('h3').textContent(), 'Manage lists')
@@ -337,7 +335,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('the Manage dialog has a light border, a soft shadow and a larger radius, and primary Add and Done; the menu keeps its look', async () => {
-    const { page } = await session(join(dir, 'manage-look'))
+    const { page } = await session()
     const look = (selector) => page.$eval(selector, (el) => {
       const { borderTopColor, borderTopLeftRadius, boxShadow, backgroundColor, color } = window.getComputedStyle(el)
       return { borderTopColor, borderTopLeftRadius, boxShadow, backgroundColor, color }
@@ -358,7 +356,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
 
   const focused = (page) => page.evaluate(() => document.activeElement.closest('#lm-list-tools-menu') && document.activeElement.textContent)
   it('Enter on the Lists button focuses the first item, and ArrowDown, ArrowUp and Tab move between items', async () => {
-    const { page, errors } = await session(join(dir, 'keyboard'))
+    const { page, errors } = await session()
     await visit(page, SEARCH)
     await page.focus('#lm-list-tools-menu-button')
     await page.keyboard.press('Enter')
@@ -373,7 +371,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('the arrows pass over a disabled item and are kept from scrolling the page', async () => {
-    const { page } = await session(join(dir, 'keyboard-disabled'))
+    const { page } = await session()
     // Asked after the menu's own handler has run, on the way up.
     await page.evaluate(() => window.addEventListener('keydown', (event) => { if (event.key === 'ArrowDown') document.body.dataset.kept = String(event.defaultPrevented) }))
     await page.focus('#lm-list-tools-menu-button')
@@ -384,7 +382,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('the arrows stay the name field\'s own while a search is being added', async () => {
-    const { page } = await session(join(dir, 'keyboard-name'))
+    const { page } = await session()
     await visit(page, SEARCH)
     await openMenu(page)
     await addItem(page).locator('button', { hasText: '+ Add this search' }).click()
@@ -395,7 +393,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('Escape on a menu holding the focus closes it and gives the focus back to the Lists button', async () => {
-    const { page } = await session(join(dir, 'keyboard-escape'))
+    const { page } = await session()
     await page.focus('#lm-list-tools-menu-button')
     await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
@@ -404,13 +402,13 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a menu opened by the pointer takes no focus', async () => {
-    const { page } = await session(join(dir, 'pointer-focus'))
+    const { page } = await session()
     await openMenu(page)
     assert.equal(await focused(page), null)
   })
 
   it('on a search page the Add row holds this search', async () => {
-    const { page } = await session(join(dir, 'prefill'))
+    const { page } = await session()
     await visit(page, SEARCH)
     await openManage(page)
     assert.equal(await page.inputValue('#lm-list-tools-new-link'), `https://${HOST}${SEARCH}`)
@@ -422,7 +420,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
     ['a click on the backdrop', (page) => page.mouse.click(5, 5)]
   ])) {
     it(`${how} closes the Manage dialog, keeping a name still being typed`, async () => {
-      const { page } = await session(join(dir, `manage-close-${how}`))
+      const { page } = await session()
       await openManage(page)
       await rows(page).nth(0).locator('input').fill('Watched')
       // Stands in for a browser that sends no change when a focused box is removed, which Chromium does.
@@ -439,7 +437,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   }
 
   it('Next on a puzzle the script opened passes over what this tab was offered, until every one has been offered', async () => {
-    const { page } = await session(join(dir, 'next'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A'], ['notsolved', 'B'], ['notsolved', 'C']] } })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A'], ['notsolved', 'B'], ['notsolved', 'C']] } })
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=*`)
@@ -456,7 +454,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a puzzle the script did not open has no Next and no Ignore, even when it opened another one in this tab', async () => {
-    const { page } = await session(join(dir, 'foreign'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] } })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] } })
     await page.goto(`https://${HOST}${PORTAL}Raetsel/zeigen.php?id=ZZ`, { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('#lm-list-tools-button')
     assert.equal(await page.locator('#lm-list-tools-next, #lm-list-tools-ignore').count(), 0)
@@ -470,7 +468,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('Ignore requests the site\'s own Ignore link for the puzzle, then opens another and never the ignored one', async () => {
-    const { page, hits } = await session(join(dir, 'ignore'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A'], ['notsolved', 'B']] } })
+    const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A'], ['notsolved', 'B']] } })
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=*`)
@@ -482,7 +480,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('Ignore on the only unsolved puzzle leaves nothing to open, and the puzzle stays', async () => {
-    const { page } = await session(join(dir, 'ignore-last'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] } })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] } })
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=A`)
@@ -492,7 +490,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a failed Ignore stays on the puzzle and says why', async () => {
-    const { page } = await session(join(dir, 'ignore-fails'), {
+    const { page } = await session({
       overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'A']] },
       answers: { '?list=ignoriert&id=A&aktion=add': 503 }
     })
@@ -505,7 +503,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('Unobserve all solveds asks first, then removes each solved and solved-and-unrated puzzle and nothing else, with a gap between', async () => {
-    const { page, hits } = await session(join(dir, 'unobserve'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['notsolved', 'N1'], ['bewmiss', 'U1'], ['mine', 'M1'], ['solved', 'S2']] } })
+    const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['notsolved', 'N1'], ['bewmiss', 'U1'], ['mine', 'M1'], ['solved', 'S2']] } })
     let asked
     page.once('dialog', (dialog) => { asked = dialog.message(); return dialog.accept() })
     await visit(page, OBSERVATION_SEARCH)
@@ -517,7 +515,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('Unobserve all solveds that is declined requests nothing', async () => {
-    const { page, hits } = await session(join(dir, 'decline'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] } })
+    const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1']] } })
     const asked = new Promise((resolve) => page.once('dialog', (dialog) => { dialog.dismiss(); resolve(dialog.message()) }))
     await visit(page, OBSERVATION_SEARCH)
     await unobserveButton(page).click()
@@ -527,7 +525,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('Unobserve all solveds stops at the first answer that is not OK and says how many it removed', async () => {
-    const { page, hits } = await session(join(dir, 'stop'), {
+    const { page, hits } = await session({
       overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2'], ['solved', 'S3'], ['solved', 'S4']] },
       answers: { '?list=beobachtung&id=S3&aktion=delete': 503 }
     })
@@ -539,7 +537,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('with no solved puzzle on the list it asks nothing and removes nothing', async () => {
-    const { page, hits } = await session(join(dir, 'no-solved'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
+    const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
     await visit(page, OBSERVATION_SEARCH)
     await unobserveButton(page).click()
     await unobserveButton(page).filter({ hasText: 'No solved puzzles to remove' }).waitFor()
@@ -547,7 +545,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a search the site cannot answer shows the failure on the entry', async () => {
-    const { page } = await session(join(dir, 'down'))
+    const { page } = await session()
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await entry(page, 'Observation list: HTTP 404').waitFor()
@@ -556,7 +554,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('an overview the site redirects to its login page is a failure, not an empty search', async () => {
-    const { page } = await session(join(dir, 'login'), { overviews: { [OBSERVATION_OVERVIEW]: LOGIN } })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: LOGIN } })
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await page.locator('#lm-list-tools-menu button', { hasText: 'logged in?' }).first().waitFor()
@@ -565,7 +563,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('an Ignore that worked, followed by an overview that fails, says the pick failed and not the Ignore', async () => {
-    const { page } = await session(join(dir, 'ignore-then-fail'), { overviews: { [OBSERVATION_OVERVIEW]: (call) => (call === 0 ? [['notsolved', 'A'], ['notsolved', 'B']] : null) } })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: (call) => (call === 0 ? [['notsolved', 'A'], ['notsolved', 'B']] : null) } })
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=*`)
@@ -574,7 +572,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a menu opened during Unobserve all solveds has its entries, and the run keeps its status and starts no second one', async () => {
-    const { page, hits } = await session(join(dir, 'reopen'), {
+    const { page, hits } = await session({
       overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2'], ['solved', 'S3']] },
       actionDelay: 300
     })
@@ -589,7 +587,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a click on Unobserve all solveds closes the open menu', async () => {
-    const { page } = await session(join(dir, 'close-on-unobserve'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
     await visit(page, OBSERVATION_SEARCH)
     await openMenu(page)
     await unobserveButton(page).click()
@@ -597,7 +595,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('a search added during Unobserve all solveds is in the menu at once, and the run goes on', async () => {
-    const { page } = await session(join(dir, 'save-during-run'), { overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2']] }, actionDelay: 1500 })
+    const { page } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['solved', 'S1'], ['solved', 'S2']] }, actionDelay: 1500 })
     await visit(page, OBSERVATION_SEARCH)
     page.once('dialog', (dialog) => dialog.accept())
     await unobserveButton(page).click()
@@ -608,7 +606,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('saved lists that cannot be read are reported and not written over', async () => {
-    const { page } = await session(join(dir, 'unreadable'))
+    const { page } = await session()
     await page.evaluate(() => window.localStorage.setItem('lm-list-tools:randoms', '{not json'))
     await visit(page, SEARCH)
     await openMenu(page)
@@ -620,7 +618,7 @@ describe('Logic Masters List Tools', { timeout: 120000 }, () => {
   })
 
   it('no request leaves logic-masters.de', async () => {
-    const { page, hits } = await session(join(dir, 'host'), { overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
+    const { page, hits } = await session({ overviews: { [OBSERVATION_OVERVIEW]: [['notsolved', 'N1']] } })
     await openMenu(page)
     await entry(page, 'Observation list').click()
     await page.waitForURL(`**${PORTAL}Raetsel/zeigen.php?id=N1`)
