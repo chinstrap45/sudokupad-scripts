@@ -39,6 +39,8 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **planted bug** — see **plant**.
 - **prod** — what users get: the branch `main`, which every installed copy updates from, and the site's root, built from it.
 - **promotion** — a fast-forward of `main` to `dev`, done only on Chris's word (`docs/agents/promotion.md`).
+- **supported browser** — a desktop browser the scripts are tested in and a failure in is a bug: Chrome and Firefox.
+  _Avoid_: target browser.
 - **recording** — the copy of SudokuPad's own code that the live tests and `npm run look` serve in place of sudokupad.app
   (`live/cache.mjs`), kept outside the repo and recorded once per SudokuPad version. The sibling renderer shares the file; a
   refresh merges into it and a missing request is added (#1680).
