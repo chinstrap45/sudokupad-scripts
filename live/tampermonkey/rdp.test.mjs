@@ -15,6 +15,8 @@ async function fakeServer (t, onRequest) {
   const sockets = []
   const server = createServer((socket) => {
     sockets.push(socket)
+    // Each write leaves at once, so a split packet arrives split.
+    socket.setNoDelay(true)
     const send = (bytes) => socket.write(bytes)
     send(packet(GREETING))
     let text = ''
