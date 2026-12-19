@@ -25,7 +25,7 @@ const DETAILS = 'pen-tool-extras.html'
 const DRAW = 'text-anywhere.html'
 const CBD = 'auto-color-cells.html'
 const LABELS = 'adjustable-grid-labels.html'
-// Only a "never says" pin reads this (#1537): no page but the troubleshooting one repeats it.
+// The settings help, said on the troubleshooting page alone (#1537).
 const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
 const TROUBLE = 'troubleshooting.html'
@@ -190,9 +190,9 @@ for (const { page: file, script, name } of DETAIL_PAGES) {
 }
 
 // #1537: install help and the can-break warning are on one page, which the homepage intro, every card and every details page link.
-// None of them repeats its text.
+// None of them repeats its text, but for the homepage intro's one can-break sentence (#1776).
 const TROUBLE_HREF = 'href="troubleshooting.html"'
-// Each is a phrase of the troubleshooting page, pinned only as one no other page says (#1537).
+// Phrases of the troubleshooting page that no other page says (#1537), but for the can-break one in the homepage intro (#1776).
 const TROUBLE_TEXT = {
   allow: /Allow User Scripts/,
   developer: /Developer mode/,
@@ -204,7 +204,8 @@ const TROUBLE_TEXT = {
   scriptsOffFirst: /turn your scripts off in Tampermonkey, reload and check it still happens/
 }
 
-test(`${TROUBLE} links back to the homepage`, () => {
+test(`${TROUBLE} warns that the scripts can break, and links back to the homepage`, () => {
+  assert.match(plain(read(TROUBLE)), /\bbreak\b/i, `site/${TROUBLE} does not warn that the scripts can break`)
   assert.ok(siteLinks(read(TROUBLE)).includes(HOME), `site/${TROUBLE} has no link back to ${HOME}`)
 })
 
@@ -215,8 +216,8 @@ test(`every page but ${TROUBLE} links it, and none repeats its text`, () => {
     const page = read(name)
     assert.ok(page.includes(TROUBLE_HREF), `site/${name} does not link ${TROUBLE}`)
     for (const [what, re] of Object.entries(TROUBLE_TEXT)) {
-      if (name === HOME && what === 'canBreak') continue
-      assert.doesNotMatch(plain(page), re, `site/${name} repeats the ${what} help of ${TROUBLE}`)
+      const said = name === HOME && what === 'canBreak' ? page.replace(/<p class="lede">[\s\S]*?<\/p>/, '') : page
+      assert.doesNotMatch(plain(said), re, `site/${name} repeats the ${what} help of ${TROUBLE}`)
     }
     assert.ok(!plain(page).includes(SETTINGS_SENTENCE), `site/${name} repeats the settings help of ${TROUBLE}`)
     assert.doesNotMatch(page, /class="warning"/, `site/${name} has a warning box`)
@@ -377,17 +378,21 @@ test('slideshows.json names exactly the slideshows the site shows', () => {
   assert.deepEqual(Object.keys(SOURCE).sort(), [...SHOWS.map(s => s.id), FORMATTING].sort())
 })
 
+const assertSlides = (dir, slides) => {
+  for (const { picture, alt, caption } of slides) {
+    assert.ok(fs.existsSync(path.join(ROOT, dir, picture)), `${dir}${picture} is missing`)
+    assert.match(alt, /\S/, `${picture} has no alt text`)
+    assert.match(caption, /\S/, `${picture} has no caption`)
+    // ADR 0009: no page teaches a middle button.
+    assert.doesNotMatch(plain(caption), /middle/i)
+  }
+}
+
 for (const { heading, page: file, id } of SHOWS) {
   const { dir, slides } = SOURCE[id]
   const lead = SOURCE[id].lead ? ' and a lead' : ''
   test(`slideshows.json's ${heading} is ${slides.length} slides${lead}, each a picture of a file that exists with alt text and a caption`, () => {
-    for (const { picture, alt, caption } of slidesOn(SOURCE[id], HOME)) {
-      assert.ok(fs.existsSync(path.join(ROOT, dir, picture)), `${dir}${picture} is missing`)
-      assert.match(alt, /\S/, `${picture} has no alt text`)
-      assert.match(caption, /\S/, `${picture} has no caption`)
-    }
-    // ADR 0009: no page teaches a middle button.
-    assert.doesNotMatch(plain(slidesOn(SOURCE[id], HOME).map(s => s.caption).join(' ')), /middle/i)
+    assertSlides(dir, slidesOn(SOURCE[id], HOME))
   })
 
   for (const page of [HOME, file]) {
@@ -433,7 +438,7 @@ const assertSectionsInOrder = (file, markers) => {
   assert.deepEqual(order, [...order].sort((a, b) => a - b))
 }
 
-const DETAIL_CONTENT = [DETAILS, DRAW, CBD, LABELS]
+const DETAIL_CONTENT = DETAIL_PAGES.map(({ page }) => page)
 
 for (const file of DETAIL_CONTENT) {
   test(`${file} has the slideshow between the install link and "What it adds"`, () => {
@@ -473,7 +478,6 @@ test('the Pages workflow uploads in a build job and deploys in a second job that
   assert.match(deploy, /name:\s*github-pages/)
 })
 
-// Each details page's annotated picture of a panel or dialog.
 const ANNOTATED = [
   [DETAILS, 'docs/research/pen-tool-extras/pen-tool-extras-panel-annotated.png'],
   [CBD, 'docs/research/auto-color-cells/auto-color-cells-dialog-annotated.png'],
@@ -582,13 +586,7 @@ test(`${DRAW} shows one note, every style, as a slideshow of files that exist, e
   assert.match(raw, new RegExp(`<h2>One note, every style</h2>\\s*<!-- slideshow:${FORMATTING} -->`), `site/${DRAW} has no <!-- slideshow:${FORMATTING} --> block under <h2>One note, every style</h2>`)
   assert.deepEqual(syncText(raw, DRAW), { text: raw, problems: [] })
   const { dir, slides } = SOURCE[FORMATTING]
-  for (const { picture, alt, caption } of slides) {
-    assert.ok(fs.existsSync(path.join(ROOT, dir, picture)), `${dir}${picture} is missing`)
-    assert.match(alt, /\S/, `${picture} has no alt text`)
-    assert.match(caption, /\S/, `${picture} has no caption`)
-    // ADR 0009: no page teaches a middle button.
-    assert.doesNotMatch(caption, /middle/i)
-  }
+  assertSlides(dir, slides)
 })
 
 test('the README has a Text Anywhere row with Details and Install links', () => {
@@ -705,8 +703,8 @@ test(`${HOME}'s footer never names Claude: the header holds the AI credit (#1746
 })
 
 const DISCORD = 'https://discord.com/users/184770560356646923'
-test('the footer of every details page and the troubleshooting page links Discord, and the README says how to reach Chris', () => {
-  for (const name of [...DETAIL_CONTENT, TROUBLE]) {
+test('the footer of the homepage, every details page and the troubleshooting page links Discord, and the README says how to reach Chris', () => {
+  for (const name of [HOME, ...DETAIL_CONTENT, TROUBLE]) {
     const footer = read(name).match(/<footer>([\s\S]*?)<\/footer>/)[1]
     assert.ok(footer.includes(`href="${DISCORD}"`), `site/${name}'s footer does not link Discord`)
   }
@@ -722,7 +720,11 @@ test('every details page links its script\'s reference page', () => {
   }
 })
 
-// Spec #1071: "gray", "the Text Anywhere tool", and "white outline" is Pen Tool Extras' setting, never Text Anywhere's.
+// Spec #1071 rules these spellings and names.
+test("the README's Auto Color Cells notes link its reference page", () => {
+  assert.match(README.match(/### Auto Color Cells\n([\s\S]*?)\n### /)[1], /docs\/auto-color-cells\.md/)
+})
+
 test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anywhere tool, and keep "white outline" to Pen Tool Extras', () => {
   const texts = { README, 'GLOSSARY.md': fs.readFileSync(path.join(ROOT, 'GLOSSARY.md'), 'utf8'), 'slideshows.json': fs.readFileSync(path.join(SITE_DIR, 'slideshows.json'), 'utf8') }
   for (const page of PAGES) texts[page] = read(page)
