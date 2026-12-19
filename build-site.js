@@ -12,8 +12,9 @@ const DEV_RAW = RAW.replace(/main\/$/, 'dev/')
 const SUFFIX = ' (dev)'
 const NOINDEX = '<meta name="robots" content="noindex">'
 const HEADER = /^\/\/ ==UserScript==$[\s\S]*?^\/\/ ==\/UserScript==$/m
-// What the dev homepage says under its title, inside the title's card (designer audit 3.4, Chris, 2026-12-05).
-const DEV_NOTE = '<p class="lede dev-note">Not on the homepage yet: these can change or break without notice.</p>'
+// The dev homepage's warning sticker, a box of its own under the title's card (Chris, 2026-12-19, bringing back the old dev page's
+// sticker in place of designer audit 3.4's one sentence).
+const DEV_WARNING = '<p class="warning">These scripts are in development: they can break at any time, change without notice, and are made for testing, so install one only to try it. They aren\'t made or supported by SudokuPad or Logic Masters.</p>'
 const ROW = /[ \t]*<section class="row[\s\S]*?<\/section>\n?/g
 
 const registryOf = (checkout) => require(path.resolve(checkout, 'script-registry.js'))
@@ -50,11 +51,11 @@ function prodPage (html, devScripts) {
 
 function devPage (html, files, name) {
   const home = name === 'index.html'
-  if (home && !html.includes('</h1>')) return { text: html, problems: ['has no title to put the dev sentence under'] }
+  if (home && !html.includes('</header>')) return { text: html, problems: ['has no header to put the dev warning under'] }
   let text = files.reduce((page, file) => page.replaceAll(`"${RAW}${file}"`, `"${file}"`), html).replaceAll(RAW, DEV_RAW)
   if (!text.includes('<head>')) return { text, problems: ['has no <head> to take the noindex line'] }
   if (!text.includes(NOINDEX)) text = text.replace('<head>', `<head>\n${NOINDEX}`)
-  if (home) text = text.replace('</h1>', `</h1>\n    ${DEV_NOTE}`)
+  if (home) text = text.replace('</header>', `</header>\n  ${DEV_WARNING}`)
   return { text, problems: [] }
 }
 
