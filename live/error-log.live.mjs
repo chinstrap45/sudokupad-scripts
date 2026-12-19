@@ -46,7 +46,7 @@ describe('the error log', { concurrency: false }, () => {
     await actButton(p, 'copy-error-log').click()
     await p.locator(STATUS).filter({ hasText: 'Error log copied.' }).waitFor()
     const copied = await p.evaluate(() => navigator.clipboard.readText())
-    assert.match(copied, /dark-page@\d+\.\d+\.\d+ on SudokuPad \d+(\.\d+)+: saved color\n {2}https:\/\/sudokupad\.app\/\S*\n {2}TypeError: planted failure\n {6}(at |\S*@)/)
+    assert.match(copied, /dark-page@\d+\.\d+\.\d+ on SudokuPad \d+(\.\d+)+: saved color\n {2}https:\/\/sudokupad\.app\/\S*\n {2}TypeError: planted failure\n( {6}at | {2}\S*@)/)
   })
 
   it('the bottom row is the homepage link beside both error log links, in one line under the footer', async () => {
