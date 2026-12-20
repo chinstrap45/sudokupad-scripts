@@ -378,3 +378,43 @@ page is not trusted for caught mutants or for the 3 unreached ones.
 | `text-anywhere:1316` `setData(INDEX_KEY, ...)` | 0/3 | 0/3 | no rule reads the index: #927 called it "reload too rare", and 8 of its 300 s lists reloaded after the code ran (`text-anywhere:1303`, the other index save, is the one #927 called rule-blind), so the reload was not what it lacked |
 
 Four of the five are caught within 60 s, and the fifth was never visible to a rule, so a reload was not what it lacked. Lists with a reload went from 6% to about 50% (`reload-after-settings`: 17 of 32, 11 of 21, 11 of 20, 11 of 22, 16 of 29). Three seeds each: the per-mutant counts are small. The method differs from § Why the missed mutants are missed: one budget of 60 s, not 30 s and 300 s, and no `current` run at 60 s beside it; the comparison with `current` is against #927's 300 s hunts, which caught none of these five.
+
+## Boundary flips (#1753)
+
+Question: which boundary flips (`<` to `<=`, `>` to `>=` and back) can a player see, and what catches them? The flips here are the ones the baseline score run sampled and reached
+(GitHub Actions run 50568881359 of `fuzz-score.yml`, commit 5874e62e, `busy-start`, seeds 723 and 724, 30 s a hunt), not every reached flip in the scripts (#927 counted 154 of those).
+All were missed there. Its Pen Tool Extras job had not finished, so that script's one flip was drawn here by the same coverage hunt (40 lists, seed 723) and sample.
+
+| mutant (script, line) | limit it guards | verdict |
+|---|---|---|
+| Adjustable Grid Labels, 1734, `col < cols` | a press one cell past the grid picks no cell | visible: **caught** |
+| Auto Color Cells, 1567, `index < profiles.length` | a saved picked profile past the last | visible: **caught** |
+| Auto Color Cells, 1667, `colored(before) > 0` | an Undo on a board with no colored given | visible: **caught** |
+| Auto Color Cells, 1796, `after > before` | a mode press that leaves no undo step | visible: still missed (below) |
+| Text Anywhere, 1428, `lightness < darkestLightness` | two equally light greys among the note colors | visible: still missed: a player has to set two pen colors to one grey, and no rule can say which of the two should turn black without copying the script's choice |
+| Adjustable Grid Labels, 1703, `index < count` | a pen mark on the grid's far edge | invisible: no label exists past the grid, so the extra cell is dropped |
+| Adjustable Grid Labels, 1703, `< 1e-6` | a float on a grid line | invisible: differs only at exactly 1e-6 |
+| Auto Color Cells, 639; Dark Page, 581, `< DOUBLE_PRESS_PX` | a second press 6 px from the first | invisible: a tolerance; nobody aims at 6 px against 5 |
+| Auto Rules Resizer, 1399, `applied.x > 0` | a drag with no sideways move | invisible: the branch at 0 puts back what it found |
+| Progress Backup, 1153, `waited < PUZZLE_WAIT_MS` | the last poll for the puzzle id | invisible: one poll 100 ms later, after 10 s |
+| Progress Backup, 413, `runs.length > 0` | an off note for no features | invisible: every caller passes one feature |
+| Text Anywhere, 1326, `x <= 31308e-7` | the sRGB curve's join | invisible: both branches give the same color there |
+| Text Anywhere, 3295, `editedLooks().length > 0` | whether the dialog has changes to save | invisible: a Save with none writes nothing |
+| Text Anywhere, 2728, `scrollRoom(element) > 1` | a note that overflows its box by 1 px | invisible: a rounding tolerance |
+| Pen Tool Extras, 2391, `thickness <= THICKNESS.fallback` | the default thickness | invisible: both branches give 1 |
+
+3 of the 5 visible flips are caught. Counting the three tolerance flips (both 6 px ones and the 1 px one) as visible makes it 3 of 8, under half: each shows only at one exact pixel.
+
+What catches them:
+
+- A paste of profiles whose picked one is one past the last (`COLOR_BY_DIGIT_TEXTS`): the paste fails.
+- The rule `undo-keeps-mode`: an Undo moves the Auto Color Cells button only with a coloring it takes back.
+- The action `numbering pick` (the grid's last cell, or one past its bottom or right edge) and the rule `numbering-pick-in-grid`.
+
+**Measured** with `npm run test:fuzz -- --plant <id> --focus <script> --config busy-start --minutes 10`, up to 10 hunts at once on a loaded box: line 1567 caught on seeds 811,
+812 and 813; line 1734 on 811, 812 and 813; line 1667 on 826 and 829 of 821 to 829, and 0 of 3 on 811 to 813, always by an Undo on a board with no colored given. Unplanted
+hunts under the same rules passed. These hunts are longer and focused, so the monthly score (2 seeds of 30 s) will catch these less often.
+
+**Line 1796** was missed by 4 hunts of 10 minutes (seeds 801 to 804), and by the same again with an added action that pressed the button and then Undid, which was
+therefore left out. Its press leaves no undo step only on a board with no given and no entered digit (the empty 9x9, 1 puzzle of 12), and the Undo then needs some other step
+under it.
