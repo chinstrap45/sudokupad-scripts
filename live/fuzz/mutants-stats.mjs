@@ -8,13 +8,15 @@ import { crashSignals } from './signals.mjs'
 
 /** @typedef {{ mutant: { file: string, family: string }, verdict: string, runs: import('./plants-stats.mjs').Run[] }} Outcome */
 
-const VERDICTS = ['caught', 'missed', 'unreachable', 'load-error']
+const VERDICTS = ['caught', 'missed', 'invisible', 'unreachable', 'load-error']
 
+// `invisible`: no player could see the change (`invisible.mjs`), so a miss of it is no miss; a catch shows the marking wrong and counts as caught.
 // `unreachable` is what the hunts showed, not a proof: no seed's hunt ran the mutated code, so the miss says nothing about the rules. `loadError`: the page crashed when it loaded, so no hunt ran.
-/** @param {{ caught: boolean, reached?: boolean }[]} runs @param {{ loadError?: boolean }} [options] */
-export function mutantVerdict (runs, { loadError = false } = {}) {
+/** @param {{ caught: boolean, reached?: boolean }[]} runs @param {{ loadError?: boolean, invisible?: boolean }} [options] */
+export function mutantVerdict (runs, { loadError = false, invisible = false } = {}) {
   if (loadError) return 'load-error'
   if (runs.some((r) => r.caught)) return 'caught'
+  if (invisible) return 'invisible'
   return runs.every((r) => r.reached === false) ? 'unreachable' : 'missed'
 }
 

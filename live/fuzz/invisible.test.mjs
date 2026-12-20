@@ -1,0 +1,122 @@
+// The scripts under test are source text, so their `${}` sits in plain strings.
+/* eslint-disable no-template-curly-in-string */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { SCRIPT_FILES, scriptSource } from '../session.mjs'
+import { REVIEWED } from './invisible.mjs'
+import { mutantsOf } from './mutants.mjs'
+
+// Why the deletion of `statement` is invisible in a script that declares `before` and also runs `after`, or undefined when it is not.
+const why = (statement, after = '', before = '') => {
+  const code = `(function () {
+  const link = document.createElement('a')
+  const box = document.createElementNS(SVG, 'g')
+  link.href = URL
+  box.style.cssText = CSS
+  ${before}
+  ${statement}
+  ${after}
+})()
+`
+  return mutantsOf('one.user.js', code).find((m) => m.family === 'deletion' && code.slice(m.start, m.end) === `${statement}`).invisible
+}
+
+test('rel: a link relation a player never sees is invisible, and a stylesheet relation or a non-element is not', () => {
+  assert.equal(why("link.rel = 'noopener'"), 'rel')
+  assert.equal(why("link.rel = 'noopener noreferrer'"), 'rel')
+  assert.equal(why("link.rel = 'stylesheet'"), undefined)
+  assert.equal(why('link.rel = kind'), undefined)
+  assert.equal(why("saved.rel = 'noopener'", '', 'const saved = load()'), undefined)
+})
+
+test('aria: an aria attribute nothing in the script reads is invisible, and one a stylesheet, selector or call reads is not', () => {
+  assert.equal(why("box.setAttribute('aria-label', 'Close')"), 'aria')
+  assert.equal(why("box.querySelector('b').setAttribute('aria-pressed', String(on === 1))"), 'aria')
+  assert.equal(why("link.ariaLabel = 'Close'"), 'aria')
+  assert.equal(why("box.setAttribute('aria-label', 'Close')", "for (const [name, value] of [['aria-label', title]]) link.setAttribute(name, value)"), 'aria')
+  assert.equal(why("box.setAttribute('aria-label', 'Close')", "for (const name of ['aria-label', 'aria-pressed']) say(box.getAttribute(name))"), undefined)
+  assert.equal(why("box.setAttribute('aria-pressed', 'true')", "css('[aria-pressed=\"true\"] { color: red }')"), undefined)
+  assert.equal(why("box.setAttribute('aria-pressed', 'true')", 'box.matches(`.x[aria-pressed]`)'), undefined)
+  assert.equal(why("box.setAttribute('aria-disabled', 'true')", "box.getAttribute('aria-disabled')"), undefined)
+  assert.equal(why("link.ariaLabel = 'Close'", 'say(link.ariaLabel)'), undefined)
+  assert.equal(why("box.setAttribute('title', 'Close')"), undefined)
+  assert.equal(why("box.setAttribute(name, 'Close')"), undefined)
+})
+
+test('aria: a value that does something when computed is not invisible', () => {
+  assert.equal(why("box.setAttribute('aria-label', label())"), undefined)
+  assert.equal(why("box.setAttribute('aria-label', n++)"), undefined)
+  assert.equal(why("next().setAttribute('aria-label', 'x')"), undefined)
+})
+
+test('id and className: a name nothing else in the script holds is invisible, and one a selector or stylesheet reads is not', () => {
+  const names = "const PREFIX = 'te-'\n  const TRAY = `${PREFIX}tray`"
+  assert.equal(why('box.id = TRAY', '', names), 'name')
+  assert.equal(why('link.className = TRAY', '', names), 'name')
+  assert.equal(why("link.className = 'hook'"), 'name')
+  assert.equal(why('box.id = TRAY', 'document.getElementById(TRAY)', names), undefined)
+  assert.equal(why('link.className = TRAY', 'css(`.${TRAY} { color: red }`)', names), undefined)
+  assert.equal(why('link.className = TRAY', 'css(`.${PREFIX}tray { color: red }`)', names), undefined)
+  assert.equal(why("link.className = 'hook'", "box.querySelector('.hook')"), undefined)
+  assert.equal(why("link.className = 'a hook'", "box.classList.contains('hook')"), undefined)
+  assert.equal(why("link.className = 'hook'", 'box.querySelector(\'[class^="ho"]\')'), undefined)
+  assert.equal(why("box.id = 'hook'", "box.querySelector('[id$=ok]')"), undefined)
+})
+
+test('id and className: a name the code cannot read, or one set on something that is not an element it made, is not invisible', () => {
+  assert.equal(why('box.id = id'), undefined)
+  assert.equal(why('box.id = name()'), undefined)
+  assert.equal(why("record.id = 'hook'", '', 'const record = {}'), undefined)
+  assert.equal(why("host.id = 'hook'"), undefined)
+  assert.equal(why("link.id = 'hook'", '', 'function f (link) {}'), 'name')
+  assert.equal(why('link.className = TRAY', '', "let TRAY = 'a'\n  TRAY = other"), undefined)
+})
+
+test('a parameter that shadows an element of an outer scope is not that element', () => {
+  const code = `(function () {
+  const row = document.createElement('div')
+  function rename (row) { row.id = 'hook' }
+})()
+`
+  const mutant = mutantsOf('one.user.js', code).find((m) => m.original === "row.id = 'hook'")
+  assert.equal(mutant.invisible, undefined)
+})
+
+test('the build\'s test exports: a browser has no `module`, so what only fills or reads them is invisible', () => {
+  const code = `(function () {
+  var __defProp = Object.defineProperty
+  var __export = (target, all) => { for (var name in all) __defProp(target, name, { get: all[name] }) }
+  var __copyProps = (to, from) => { __defProp(to, 'a', { value: from.a }) }
+  __export(exports, { ID: () => ID })
+  var ID = 'te-style'
+  const style = document.createElement('style')
+  style.id = ID
+  __defProp(window, 'seen', { value: 1 })
+  Object.assign(style.exports, made)
+})()
+if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, made)
+`
+  const of = (original) => mutantsOf('one.user.js', code).find((m) => m.family === 'deletion' && m.original.startsWith(original)).invisible
+  assert.equal(of('style.id = ID'), 'name')
+  assert.equal(of('__defProp(target'), 'export')
+  assert.equal(of("__defProp(to, 'a'"), 'export')
+  assert.equal(of('Object.assign(module.exports'), 'export')
+  assert.equal(of('__defProp(window'), undefined)
+  assert.equal(of('Object.assign(style.exports'), undefined)
+})
+
+test('a mutant that is not a deletion is visible', () => {
+  const code = "(function () {\n  const a = document.createElement('a')\n  a.rel = x === 1 ? 'noopener' : ''\n})()\n"
+  for (const m of mutantsOf('one.user.js', code).filter((x) => x.family !== 'deletion')) assert.equal(m.invisible, undefined, m.description)
+})
+
+test('every reviewed entry names exactly one mutant of the scripts as they are', () => {
+  assert.ok(REVIEWED.length > 0)
+  for (const { file, family, original, at } of REVIEWED) {
+    assert.ok(SCRIPT_FILES.includes(file), file)
+    const lines = scriptSource(file).split('\n')
+    const found = mutantsOf(file, scriptSource(file)).filter((m) => m.family === family && m.original === original && lines[m.line - 1].includes(at))
+    assert.equal(found.length, 1, `${file} ${family} ${original} at ${at}`)
+    assert.equal(found[0].invisible, 'reviewed')
+  }
+})

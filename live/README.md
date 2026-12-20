@@ -473,8 +473,15 @@ npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per 
 - **Only code a fuzz run reached.** The run first fuzzes the shipped scripts with coverage for `--coverage-runs` (40) action lists, and samples only mutants whose code ran: the edit, or for an `&&` / `||` swap the whole expression, since V8 counts the operator with its right-hand side. The sample is `--per-script` (30) mutants per script (the ticket's "30-50" read per script, so 210 in all over seven scripts; `--file` takes a script's short name, as `--focus` does), seeded
   by `--sample-seed` (723) and drawn from the code that coverage hunt ran, each family in turn so no family fills it.
 - **Each mutant** is opened once first: one that crashes the page when it loads is a *load error*. Then it is fuzzed on `--seeds` (2) seeds for `--budget` (30) seconds each, over the whole puzzle set. Any failure catches it,
-  since no message belongs to a mutant. A mutant no seed caught whose changed code (judged as above) ran in none of its hunts is *unreachable*: the hunts did not reach it, which is a shortfall of a short budget as much as of the actions, so read it as a lower bound on the misses; one whose code ran is *missed*. Each catch is replayed from its own path, and the run says how many did not repeat.
-- **The table** per script (`mutants-stats.mjs`): per family and in total, the mutants, how many were caught, missed, unreachable or load errors, the seeds that caught the fuzzed ones, and the median time to catch (a miss counts as slower than any catch).
+  since no message belongs to a mutant.
+- **Invisible mutants** (#1752, `invisible.mjs`) change nothing a player sees or SudokuPad keeps (board, undo stack, saved settings), so a miss of one is no miss: one no seed caught is
+  *invisible*, in its own column and out of the caught share. One a seed caught is *caught*, and the run says the marking is wrong. Only statement deletions are marked by rule, each on an
+  element the script made or an attribute, with a value that only reads: a `rel` of `noopener`, `noreferrer` or `nofollow`; an `aria-*` attribute that no selector, stylesheet or call of
+  the script reads; an `id` or `className` whose name nothing else in the script holds, so no selector or stylesheet can read it; and the build's test exports, since a browser has no
+  `module`. `REVIEWED` is the short list of the others, read by a person, each with its reason. **The rules err toward visible**, since a wrong mark hides a real miss: a shape or a
+  value the code cannot read is visible.
+- A mutant no seed caught whose changed code (judged as above) ran in none of its hunts is *unreachable*: the hunts did not reach it, which is a shortfall of a short budget as much as of the actions, so read it as a lower bound on the misses; one whose code ran is *missed*. Each catch is replayed from its own path, and the run says how many did not repeat.
+- **The table** per script (`mutants-stats.mjs`): per family and in total, the mutants, how many were caught, missed, invisible, unreachable or load errors, the seeds that caught the fuzzed ones, and the median time to catch (a miss counts as slower than any catch).
   Worst case it is (scripts x mutants x seeds x budget): the default 7 x 30 x 2 x 30 s is 3.5 hours of hunting; `--file` runs one script.
 
 **The fuzz grows by its score** (Chris, 2026-12-15, #1740): a pull request that adds or changes an action or a rule names, in its description, the mutants

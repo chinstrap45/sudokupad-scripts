@@ -14,11 +14,11 @@ const score = ({ caught = 2, missed = 8, plantCatches = 40, hunts = 70 } = {}) =
 })
 
 test('a score counts each script and family by verdict, and the plant hunts that caught', () => {
-  const mutants = [outcome('a.user.js', 'relational', 'caught'), outcome('a.user.js', 'relational', 'missed'), outcome('a.user.js', 'deletion', 'load-error'), outcome('b.user.js', 'deletion', 'unreachable')]
+  const mutants = [outcome('a.user.js', 'relational', 'caught'), outcome('a.user.js', 'relational', 'missed'), outcome('a.user.js', 'deletion', 'load-error'), outcome('b.user.js', 'deletion', 'unreachable'), outcome('b.user.js', 'deletion', 'invisible')]
   assert.deepEqual(scoreOf({ outcomes: mutants, plantRuns: [{ caught: true }, { caught: false }, { caught: true }] }), {
     scripts: {
-      'a.user.js': { relational: { caught: 1, missed: 1, unreachable: 0, 'load-error': 0 }, deletion: { caught: 0, missed: 0, unreachable: 0, 'load-error': 1 } },
-      'b.user.js': { deletion: { caught: 0, missed: 0, unreachable: 1, 'load-error': 0 } }
+      'a.user.js': { relational: { caught: 1, missed: 1, invisible: 0, unreachable: 0, 'load-error': 0 }, deletion: { caught: 0, missed: 0, invisible: 0, unreachable: 0, 'load-error': 1 } },
+      'b.user.js': { deletion: { caught: 0, missed: 0, invisible: 1, unreachable: 1, 'load-error': 0 } }
     },
     plants: { caught: 2, hunts: 3 }
   })
@@ -32,6 +32,11 @@ describe('the drop decision', () => {
   test('planted-bug catches under half are a drop, 29 of 60', () => {
     assert.match(dropReasons(score({ plantCatches: 29, hunts: 60 }), null).join(), /29 of 60.*30 of 60/)
     assert.match(dropReasons(score({ plantCatches: 34, hunts: 70 }), null).join(), /34 of 70.*35 of 70/)
+  })
+
+  test('invisible mutants are out of the caught share', () => {
+    const withInvisible = (counts, invisible) => ({ ...score(counts), scripts: { 'a.user.js': { deletion: { ...score(counts).scripts['a.user.js'].relational, invisible } } } })
+    assert.deepEqual(dropReasons(withInvisible({ caught: 2, missed: 8 }, 90), score({ caught: 2, missed: 8 })), [])
   })
 
   test('a caught share of fuzzed mutants below the last score is a drop; unreachable and load errors are not fuzzed', () => {
