@@ -18,6 +18,7 @@ import { numberOption } from './cli-number.mjs'
 import { applyPlant, PLANTS, plantById } from './plants.mjs'
 import { compareTable } from './plants-stats.mjs'
 import { seedList, shardPlants, sweep } from './plants-sweep.mjs'
+import { restartable } from './time-limit.mjs'
 
 const DEFAULT_SEEDS = 5
 const DEFAULT_BUDGET_SECONDS = 60
@@ -42,22 +43,24 @@ console.log(`planting ${plants.length} bugs on ${seeds.length} seeds (${seeds.jo
 
 const kinds = Object.fromEntries(plants.map((p) => [p.id, p.kind]))
 let runs = {}
-const browser = await chromium.launch()
+const held = await restartable(() => chromium.launch())
 try {
   runs = await sweep({
-    fuzz: (options) => fuzz({ browser, ...options, coverage: values.coverage ? createCoverage(SCRIPT_FILES) : undefined }),
+    fuzz: (options) => fuzz({ browser: held.browser, ...options, coverage: values.coverage ? createCoverage(SCRIPT_FILES) : undefined }),
     plants,
     configs,
     seeds,
     budgetSeconds: budget,
     shrinkMinutes,
     checkReplay: !values['no-replay-check'],
+    onTimeout: () => held.restart(),
+    onStart: (r) => console.log(`${r.plant} ${r.config} seed ${r.seed}: started`),
     // One line per run, in the order they finish, so a status check or a killed run still has what was found.
     // A failure that is not the plant's is a bug of the shipped scripts, so its error and replay command print in full.
-    onRun: (r) => console.log(`${r.plant} ${r.config} seed ${r.seed}: ${r.caught ? `caught in ${r.seconds} s${r.replayed === undefined ? '' : r.replayed ? ', replays' : ', DID NOT REPLAY'}` : r.other ? `a failure that is not the plant's after ${r.seconds} s: ${r.error}` : 'missed'}${r.replayCommand ? `\n  replay: ${r.replayCommand}` : ''}`)
+    onRun: (r) => console.log(`${r.plant} ${r.config} seed ${r.seed}: ${r.caught ? `caught in ${r.seconds} s${r.replayed === undefined ? '' : r.replayed ? ', replays' : ', DID NOT REPLAY'}` : r.other ? `a failure that is not the plant's after ${r.seconds} s: ${r.error}` : r.timedOut ? 'timed out' : 'missed'}${r.replayCommand ? `\n  replay: ${r.replayCommand}` : ''}`)
   })
 } finally {
-  await browser.close()
+  await held.close()
 }
 console.log(`\n${compareTable(runs, { kinds, budget })}`)
-if (values.json) writeFileSync(values.json, JSON.stringify({ kind: 'plants', budget, config: configs[0], seeds, runs: runs[configs[0]].map(({ plant, caught, seconds, other }) => ({ plant, caught, seconds, other })) }))
+if (values.json) writeFileSync(values.json, JSON.stringify({ kind: 'plants', budget, config: configs[0], seeds, runs: runs[configs[0]].map(({ plant, caught, seconds, other, timedOut }) => ({ plant, caught, seconds, other, timedOut })) }))

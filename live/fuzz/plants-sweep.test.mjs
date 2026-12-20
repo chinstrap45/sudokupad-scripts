@@ -68,6 +68,24 @@ describe('sweep', () => {
     await sweep({ fuzz, plants: [plantA], configs: ['current'], seeds: [1, 2], budgetSeconds: 60, shrinkMinutes: 1, checkReplay: false, onRun: (r) => seen.push(`${r.plant}/${r.config}/${r.seed}`) })
     assert.deepEqual(seen, ['a/current/1', 'a/current/2'])
   })
+
+  it('ends a run that never resolves at its limit, records it as timed out, and goes on to the next', async () => {
+    const events = []
+    const fuzz = async ({ seed }) => (seed === 1 ? new Promise(() => {}) : { failed: false, runs: 3, huntMs: 60000 })
+    const runs = await sweep({ fuzz, plants: [plantA], configs: ['current'], seeds: [1, 2], budgetSeconds: 60, shrinkMinutes: 1, limitSeconds: 0.05, onTimeout: async () => events.push('timeout'), onStart: (r) => events.push(`start ${r.plant}/${r.seed}`), onRun: (r) => events.push(`end ${r.plant}/${r.seed}`) })
+    assert.deepEqual(events, ['start a/1', 'timeout', 'end a/1', 'start a/2', 'end a/2'])
+    assert.deepEqual(runs.current, [
+      { plant: 'a', config: 'current', seed: 1, caught: false, other: false, seconds: 60, timedOut: true },
+      { plant: 'a', config: 'current', seed: 2, caught: false, other: false, seconds: 60 }
+    ])
+  })
+
+  it('a replay that never resolves leaves the catch, not replayed, and marks the run timed out', async () => {
+    let timeouts = 0
+    const fuzz = async ({ path }) => (path == null ? { failed: true, error: 'rule-a', huntMs: 1000, path: 'p' } : new Promise(() => {}))
+    const [run] = (await sweep({ fuzz, plants: [plantA], configs: ['current'], seeds: [1], budgetSeconds: 60, shrinkMinutes: 1, limitSeconds: 0.05, onTimeout: async () => { timeouts++ } })).current
+    assert.deepEqual({ caught: run.caught, replayed: run.replayed, timedOut: run.timedOut, timeouts }, { caught: true, replayed: false, timedOut: true, timeouts: 1 })
+  })
 })
 
 describe('the shards of the plants', () => {

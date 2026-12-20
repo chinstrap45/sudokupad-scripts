@@ -5,17 +5,22 @@
 // `{ mutant: { file, family }, verdict, runs }`, the verdict being one of `VERDICTS`.
 import { layout, medianSeconds, secondsText } from './plants-stats.mjs'
 import { crashSignals } from './signals.mjs'
+import { TIMED_OUT, withinLimit } from './time-limit.mjs'
 
 /** @typedef {{ mutant: { file: string, family: string }, verdict: string, runs: import('./plants-stats.mjs').Run[] }} Outcome */
 
-const VERDICTS = ['caught', 'missed', 'invisible', 'unreachable', 'load-error']
+const VERDICTS = ['caught', 'missed', 'invisible', 'unreachable', 'load-error', 'timed-out']
+// A page opens and answers in seconds; past this it is stuck.
+const LOAD_LIMIT_MS = 120000
 
 // `invisible`: no player could see the change (`invisible.mjs`), so a miss of it is no miss; a catch shows the marking wrong and counts as caught.
 // `unreachable` is what the hunts showed, not a proof: no seed's hunt ran the mutated code, so the miss says nothing about the rules. `loadError`: the page crashed when it loaded, so no hunt ran.
-/** @param {{ caught: boolean, reached?: boolean }[]} runs @param {{ loadError?: boolean, invisible?: boolean }} [options] */
-export function mutantVerdict (runs, { loadError = false, invisible = false } = {}) {
+// `timed-out`: no seed caught it and a run, or the load check (`timedOut`), passed its time limit, so the miss says nothing about the rules.
+/** @param {{ caught: boolean, reached?: boolean, timedOut?: boolean }[]} runs @param {{ loadError?: boolean, invisible?: boolean, timedOut?: boolean }} [options] */
+export function mutantVerdict (runs, { loadError = false, invisible = false, timedOut = false } = {}) {
   if (loadError) return 'load-error'
   if (runs.some((r) => r.caught)) return 'caught'
+  if (timedOut || runs.some((r) => r.timedOut)) return 'timed-out'
   if (invisible) return 'invisible'
   return runs.every((r) => r.reached === false) ? 'unreachable' : 'missed'
 }
@@ -44,42 +49,61 @@ export function mutantTables (outcomes, { files, families, budget }) {
     const own = outcomes.filter((o) => o.mutant.file === file)
     if (own.length === 0) return [`${file}: no mutants sampled`, '']
     const rows = [...families.filter((f) => own.some((o) => o.mutant.family === f)).map((f) => row(f, own.filter((o) => o.mutant.family === f), budget)), row('total', own, budget)]
-    return [file, ...layout(['family', 'mutants', ...VERDICTS, 'seeds caught', 'median'], rows), '']
+    const stuck = own.flatMap((o) => o.runs).filter((r) => r.timedOut && !r.caught).length
+    return [file, ...layout(['family', 'mutants', ...VERDICTS, 'seeds caught', 'median'], rows), ...(stuck > 0 ? [`${stuck} sweep runs timed out`] : []), '']
   })
 }
 
-// Why a mutant's page does not load, or null when it does: the first crash signal of its page, or the message of the error that stopped it opening. `openPage(options)`
+// Why a mutant's page does not load, `TIMED_OUT` when it opens or answers nothing within `limitMs` (the caller then stops it), or null when it does load: the first crash signal of its page, or the message of the error that stopped it opening. `openPage(options)`
 // opens the page with `openTarget`'s options, here `{ plant }` and then `{}`, so the unmutated control is opened here and not left to the caller. A failure the
 // unmutated scripts share (an error opening, or every one of the mutant's crash signals) is the harness's own, so it throws and the table never counts it as a mutant caught at load.
 /**
  * @param {(options: { plant?: any }) => Promise<{ snapshot: () => Promise<{ errors: string[], notices: string[] }>, close: () => Promise<unknown> }>} openPage
  * @param {Partial<import('./plants.mjs').Plant>} plant
+ * @param {{ limitMs?: number }} [options]
  */
-export async function mutantLoadProblem (openPage, plant) {
+export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT_MS } = {}) {
+  // The control is the unmutated scripts, so one past the limit is the harness's failure.
+  const answered = async (promise) => {
+    const value = await withinLimit(promise, limitMs)
+    if (value === TIMED_OUT) throw new Error(`the unmutated scripts timed out after ${limitMs / 1000} s`)
+    return value
+  }
+  const controlLoads = async (failed) => {
+    try {
+      const control = await answered(openPage({}))
+      await answered(control.close())
+    } catch (control) {
+      throw new Error(`harness failure: the unmutated scripts do not load either (${control.message}); ${failed}`, { cause: control })
+    }
+  }
   let mutated
   try {
-    mutated = await openPage({ plant })
+    mutated = await withinLimit(openPage({ plant }), limitMs)
   } catch (error) {
-    try {
-      await (await openPage({})).close()
-    } catch (control) {
-      throw new Error(`harness failure: the unmutated scripts do not load either (${control.message}); the mutant's own error was: ${error.message}`, { cause: error })
-    }
+    await controlLoads(`the mutant's own error was: ${error.message}`)
     return error.message
   }
-  let signals
-  try {
-    signals = crashSignals(await mutated.snapshot())
-  } finally {
-    await mutated.close()
+  let snapshot = TIMED_OUT
+  if (mutated !== TIMED_OUT) {
+    try {
+      snapshot = await withinLimit(mutated.snapshot(), limitMs)
+    } finally {
+      await withinLimit(mutated.close(), limitMs)
+    }
   }
+  if (snapshot === TIMED_OUT) {
+    await controlLoads('the mutant timed out')
+    return TIMED_OUT
+  }
+  const signals = crashSignals(snapshot)
   if (signals.length === 0) return null
-  const control = await openPage({})
+  const control = await answered(openPage({}))
   let shared
   try {
-    shared = new Set(crashSignals(await control.snapshot()))
+    shared = new Set(crashSignals(await answered(control.snapshot())))
   } finally {
-    await control.close()
+    await answered(control.close())
   }
   const own = signals.find((s) => !shared.has(s))
   if (own === undefined) throw new Error(`harness failure: the unmutated scripts show the same crash signals on load: ${signals.join('; ')}`)
