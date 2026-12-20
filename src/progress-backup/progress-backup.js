@@ -10,7 +10,7 @@ import { recordPuzzles } from './record.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.20'
+const VERSION = '0.1.21'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'progress-backup'
 const SCRIPT_NAME = 'Progress Backup'

@@ -1,5 +1,5 @@
 // What Progress Backup records of a puzzle while it is open: its title, setter and link, and that SudokuPad said it is solved.
-import { saveRecord } from './backups.js'
+import { recordOf, saveRecord } from './backups.js'
 
 /** @typedef {ReturnType<typeof import('../../lib/sudokupad.js').createGuard>} Guard */
 
@@ -11,7 +11,12 @@ export function recordPuzzles (guard) {
   const record = (seen) => saveRecord(String(app.puzzle.puzzleId), seen)
   const opened = () => {
     const puzzle = app.puzzle.currentPuzzle
-    if (puzzle) record({ title: String(puzzle.title ?? ''), setter: String(puzzle.author ?? ''), link: window.location.href })
+    if (!puzzle) return
+    const link = window.location.href
+    // Every puzzle with no id shares one record, so another one opened by a different link starts unsolved. A puzzle with an id keeps `solved` through any URL.
+    const before = recordOf(String(app.puzzle.puzzleId))?.link
+    const another = app.puzzle.puzzleId === undefined && before !== undefined && before !== link
+    record({ title: String(puzzle.title ?? ''), setter: String(puzzle.author ?? ''), link, ...(another && { solved: false }) })
   }
   // `dialognoerrors` follows a check that found no error. With no solution and a sudoku conflict the dialog does not claim a solve.
   app.on('dialognoerrors', feature.bind(() => { if (app.puzzle.hasSolution() || !app.puzzle.sudokuConflict) record({ solved: true }) }))

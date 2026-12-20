@@ -141,3 +141,41 @@ test('a row takes the difficulty saved under its short id or its puzzle id, and 
   ], () => undefined, (id) => saved[id])
   assert.deepEqual(rows.map((row) => row.difficulty), [2, 5, undefined])
 })
+
+test('a copy whose text is not JSON leaves the list readable, its row linked by the puzzle id, and an empty short id is no link', () => {
+  const rows = puzzleRows([
+    ['progress_bad id', { text: '{not json', time: 3 }],
+    ['progress_empty', copyAt(2, { shortid: '' })]
+  ], () => undefined, () => undefined)
+  assert.deepEqual(rows.map((row) => row.href), ['https://sudokupad.app/bad%20id', 'https://sudokupad.app/empty'])
+})
+
+test('opening a puzzle with no id by another link resets solved, and a puzzle with an id keeps it', async () => {
+  const store = new Map()
+  globalThis.GM_getValue = (key, fallback) => (store.has(key) ? store.get(key) : fallback)
+  globalThis.GM_setValue = (key, value) => store.set(key, value)
+  const { recordPuzzles } = await import('../src/progress-backup/record.js')
+  const { recordOf } = await import('../src/progress-backup/backups.js')
+  const handlers = {}
+  const app = { on: () => {}, puzzle: { puzzleId: undefined, currentPuzzle: { title: 'T', author: 'A' }, on: (name, fn) => { handlers[name] = fn }, hasSolution: () => true, isCompleted: () => false } }
+  const page = /** @type {any} */ (globalThis)
+  page.Framework = { app, getSetting: () => false }
+  page.window = page.window ?? page
+  const feature = /** @type {any} */ ({ bind: (fn) => fn, run: (fn) => fn() })
+  const open = (href, puzzleId) => {
+    page.window.location = { href }
+    app.puzzle.puzzleId = puzzleId
+    recordPuzzles(/** @type {any} */ ({ features: { records: feature } }))
+  }
+  open('https://sudokupad.app/one', undefined)
+  const { saveRecord } = await import('../src/progress-backup/backups.js')
+  saveRecord('undefined', { solved: true })
+  open('https://sudokupad.app/one', undefined)
+  assert.equal(recordOf('undefined').solved, true)
+  open('https://sudokupad.app/two', undefined)
+  assert.equal(recordOf('undefined').solved, false)
+  open('https://sudokupad.app/x', 'abc')
+  saveRecord('abc', { solved: true })
+  open('https://sudokupad.app/y', 'abc')
+  assert.equal(recordOf('abc').solved, true)
+})
