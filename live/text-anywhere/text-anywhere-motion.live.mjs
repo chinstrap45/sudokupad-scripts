@@ -5,6 +5,7 @@ import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { useBrowser } from '../session.mjs'
 import { gridPoint } from '../board.mjs'
 import { middleOf } from '../input.mjs'
+import { cornerPress } from './corner-press.mjs'
 
 const { CLEAR_BUTTON, HANDLES, TEXTS, TEXT_BOX, pickTextAnywhere } = textAnywhere
 const NOTES = [
@@ -17,7 +18,8 @@ const EMPTY_AT = [7.5, 7.5]
 const FADE_IN_S = '0.08s'
 const FADE_IN_CURVE = 'cubic-bezier(0, 0, 0, 1)'
 const DEVICE_PIXEL_RATIO = 1.25
-const WHOLE_DEVICE_PX = 0.02
+// Firefox lays out in 1/60 px, one of which is 0.021 device px at this ratio.
+const WHOLE_DEVICE_PX = 0.025
 
 const browser = useBrowser()
 
@@ -203,7 +205,7 @@ describe('Text Anywhere\'s motion and precision touches', { concurrency: false }
     it('stays on whole device pixels after a resize while the note is open, once it closes', async () => {
       await p.mouse.dblclick(...await noteMiddle('bravo'))
       await p.locator(TEXT_BOX).waitFor()
-      const [hx, hy] = middleOf(await p.locator(HANDLES).nth(3).boundingBox())
+      const [hx, hy] = cornerPress(await p.locator(HANDLES).nth(3).boundingBox())
       await p.mouse.move(hx, hy)
       await p.mouse.down()
       await p.mouse.move(hx + 37.3, hy + 19.7, { steps: 5 })

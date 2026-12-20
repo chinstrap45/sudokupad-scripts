@@ -33,7 +33,8 @@ describe('the error log', { concurrency: false }, () => {
     const [record, ...rest] = JSON.parse(await p.evaluate((key) => window.localStorage.getItem(key), LOG_KEY))
     assert.deepEqual(rest, [])
     assert.deepEqual({ script: record.script, feature: record.feature, name: record.name, message: record.message, missing: record.missing }, { script: 'dark-page', feature: 'saved color', name: 'TypeError', message: 'planted failure', missing: undefined })
-    assert.match(record.stack, /^TypeError: planted failure\n\s+at /)
+    // V8's stack opens with the error's own line; Firefox's holds only frames, `name@url`.
+    assert.match(record.stack, /^(TypeError: planted failure\n\s+at |Framework\.getData@)/)
     assert.match(record.version, /^\d+\.\d+\.\d+$/)
     assert.match(record.sudokupad, /^\d+(\.\d+)+$/)
     assert.match(record.url, /^https:\/\/sudokupad\.app\//)
@@ -45,7 +46,7 @@ describe('the error log', { concurrency: false }, () => {
     await actButton(p, 'copy-error-log').click()
     await p.locator(STATUS).filter({ hasText: 'Error log copied.' }).waitFor()
     const copied = await p.evaluate(() => navigator.clipboard.readText())
-    assert.match(copied, /dark-page@\d+\.\d+\.\d+ on SudokuPad \d+(\.\d+)+: saved color\n {2}https:\/\/sudokupad\.app\/\S*\n {2}TypeError: planted failure\n {6}at /)
+    assert.match(copied, /dark-page@\d+\.\d+\.\d+ on SudokuPad \d+(\.\d+)+: saved color\n {2}https:\/\/sudokupad\.app\/\S*\n {2}TypeError: planted failure\n( {6}at | {2}\S*@)/)
   })
 
   it('the bottom row is the homepage link beside both error log links, in one line under the footer', async () => {

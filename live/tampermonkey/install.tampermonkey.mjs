@@ -39,6 +39,8 @@ const onMain = (file) => {
   }
 }
 const updated = []
+// The labels of the install pages the checkout's copies got over main's.
+const offers = new Map()
 
 it('every SudokuPad script has a check that it ran', () => {
   assert.deepEqual(SCRIPTS.map((s) => s.file).sort(), SCRIPT_FILES)
@@ -67,10 +69,14 @@ describe('Tampermonkey', { concurrency: false }, () => {
       }
       assert.equal(main.ok, true, `${RAW + file} answered ${main.status}${there ? ', and git shows the file on main' : ''}`)
       assert.equal(await installScript(tm, RAW + file), 'Install')
-      assert.notEqual(await installScript(tm, served.url + file), 'Install', 'Tampermonkey offered the checkout\'s copy as a new script, not an update of main\'s')
+      offers.set(file, await installScript(tm, served.url + file))
       updated.push(file)
     })
   }
+
+  it('the checkout\'s copy was offered as an update of main\'s, not as a new script', () => {
+    assert.deepEqual([...offers].filter(([, label]) => label === 'Install').map(([file]) => file), [])
+  })
 
   it('at least one script took the update path', () => {
     assert.notEqual(updated.length, 0, 'every file answered 404 at RAW: the update path ran for none')

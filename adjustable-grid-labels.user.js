@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Adjustable Grid Labels
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.8.68
+// @version      0.8.71
 // @author       ChinStrap
 // @description  Row and column numbers on the top and left of the grid, or on all four sides. Pick which cell is row 1, column 1, so a puzzle with an outer ring reads right.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/adjustable-grid-labels.html
@@ -922,13 +922,28 @@ ${stack}`;
         /** @type {NodeListOf<HTMLButtonElement>} */
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
       const focused = doc.activeElement;
-      if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
+      const at = stops.indexOf(
+        /** @type {HTMLButtonElement} */
+        focused
+      );
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      start.focus();
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
     };
     doc.addEventListener("keydown", onKey);
+  }
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
+    for (let i = 1; i <= stops.length; i++) {
+      const next = stops[(from + step * i + stops.length) % stops.length];
+      next.focus({ preventScroll: true, focusVisible: true });
+      if (doc.activeElement !== next) continue;
+      if (next.tagName === "INPUT") /** @type {unknown} */
+      next.select();
+      if (!next.closest(".dialog-options")) next.scrollIntoView({ block: "nearest" });
+      return;
+    }
   }
   function actOnKeyClick(button, handler) {
     let pressed = false;
@@ -1631,8 +1646,8 @@ ${stack}`;
   var RUN_SLACK = 64;
   function bandRuns(bands) {
     if (bands.length === SIDES.length) return [];
-    const width = 2 * (Math.max(...bands.map((rect) => Math.max(rect.width, rect.height))) + RUN_SLACK);
-    return bands.map(({ side, x, y, width: w, height: h }) => side === "top" || side === "bottom" ? { side, x1: x + w, y1: y, x2: x + w, y2: y + h, width, paint: { x1: x + w - 1, y1: 0, x2: x + w, y2: 0 } } : { side, x1: x, y1: y + h, x2: x + w, y2: y + h, width, paint: { x1: 0, y1: y + h - 1, x2: 0, y2: y + h } });
+    const reach = Math.max(...bands.map((rect) => Math.max(rect.width, rect.height))) + RUN_SLACK;
+    return bands.map(({ side, x, y, width: w, height: h }) => side === "top" || side === "bottom" ? { side, x1: x + w, y1: y, x2: x + w, y2: y + h, flood: { x: x + w - 1, y, width: reach + 1, height: h } } : { side, x1: x, y1: y + h, x2: x + w, y2: y + h, flood: { x, y: y + h - 1, width: w, height: reach + 1 } });
   }
   var BOARD_SELECTOR = "#svgrenderer";
   var FRAME_ID = `${GROUP_ID}-frame`;
@@ -1881,7 +1896,7 @@ ${stack}`;
     return [
       `#${GROUP_ID} text { font-size: ${rem(PENPA_LABEL_REM * size / 100)}rem; font-weight: ${bold ? "bold" : "normal"}; font-variant-numeric: tabular-nums; fill: ${chosenHex(color) || fixedNumbers(settings, darkPageOn) || "currentColor"}; stroke: none !important; stroke-width: 0 !important; paint-order: normal !important; }`,
       `#${GROUP_ID} rect { fill: ${onDarkFrame ? PAGE_COLOR : band}; }`,
-      `#${GROUP_ID} stop { stop-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
+      `#${GROUP_ID} feFlood { flood-color: ${onDarkFrame ? PAGE_COLOR : band}; }`,
       // The box's own rule in Dark Page's CSS is `body:has(#svgrenderer) #svgrenderer`; this one is more specific, whichever script's style comes last.
       // The box sits at a fraction of a pixel (SudokuPad scales its board), and the hole's light fill showed through the box's last, partly covered pixel column and row, the right and the bottom: a page-colored shadow round the box covers it.
       ...onDarkFrame ? [`#${FRAME_ID} { fill: var(--body-bg); pointer-events: none; }`, `html body:has(#${GROUP_ID}) ${BOARD_SELECTOR} { background-color: ${PAGE_COLOR} !important; box-shadow: 0 0 0 2px ${PAGE_COLOR}; }`] : [],
@@ -2025,35 +2040,29 @@ ${stack}`;
         Object.entries(box).forEach(([name, value]) => rect.setAttribute(name, value));
         return rect;
       });
-      const runs = bandRuns(labelBands).map(({ side, width, paint, ...ends }) => {
+      const runs = bandRuns(labelBands).map(({ side, flood, ...ends }) => {
         const id = `${RUN_CLASS}-${side}`;
-        const gradient = document.createElementNS(SVG_NS, "linearGradient");
-        gradient.id = id;
-        gradient.setAttribute("gradientUnits", "userSpaceOnUse");
-        Object.entries(paint).forEach(([name, value]) => gradient.setAttribute(
+        const filter = document.createElementNS(SVG_NS, "filter");
+        filter.id = id;
+        filter.setAttribute("filterUnits", "userSpaceOnUse");
+        filter.setAttribute("color-interpolation-filters", "sRGB");
+        Object.entries(flood).forEach(([name, value]) => filter.setAttribute(
           name,
           /** @type {any} */
           value
         ));
-        gradient.append(...[0, 1].map((offset) => {
-          const stop = document.createElementNS(SVG_NS, "stop");
-          stop.setAttribute("offset", String(offset));
-          stop.setAttribute("stop-opacity", String(offset));
-          return stop;
-        }));
+        filter.append(document.createElementNS(SVG_NS, "feFlood"));
         const run = document.createElementNS(SVG_NS, "line");
-        run.style.stroke = `url(#${id})`;
+        run.style.filter = `url(#${id})`;
         Object.entries(ends).forEach(([name, value]) => run.setAttribute(
           name,
           /** @type {any} */
           value
         ));
-        run.style.strokeWidth = /** @type {any} */
-        width;
-        return { gradient, run };
+        return { filter, run };
       });
       const defs = runs.length > 0 ? [document.createElementNS(SVG_NS, "defs")] : [];
-      defs.forEach((element) => element.append(...runs.map(({ gradient }) => gradient)));
+      defs.forEach((element) => element.append(...runs.map(({ filter }) => filter)));
       group.replaceChildren(screenshotRule(), ...defs, ...runs.map(({ run }) => run), ...bands, ...labelPlacements(drawnLabels, cellSize, labelBands, inkOf).map(({ text, x, y }) => {
         const label = document.createElementNS(SVG_NS, "text");
         label.setAttribute(
@@ -2647,7 +2656,7 @@ ${stack}`;
   }
 
   // src/adjustable-grid-labels/adjustable-grid-labels.js
-  var VERSION = "0.8.68";
+  var VERSION = "0.8.71";
   var SCRIPT_ID = "adjustable-grid-labels";
   var pageSkips = {};
   var FEATURES = {

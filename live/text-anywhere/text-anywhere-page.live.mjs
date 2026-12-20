@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as textAnywhere from './text-anywhere-fixtures.mjs'
 import { closeDialogWith, closeDialogsAFailedCaseOpens } from '../settings.mjs'
 import { settle, stable } from '../settle.mjs'
-import { useBrowser } from '../session.mjs'
+import { IS_FIREFOX, useBrowser } from '../session.mjs'
 import { menuPrevented } from '../input.mjs'
 import { boxOpen, finishNote, gridPoint } from '../board.mjs'
 
@@ -79,8 +79,10 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     const controls = await p.locator('#controls').boundingBox()
     const undo = await p.locator('#control-undo').boundingBox()
     const topbar = await p.locator('.topbar').boundingBox()
-    // The space between the undo button and the left of the panel, and the middle of the top bar.
-    const spots = [[controls.x + 2, undo.y + undo.height / 2], [topbar.x + topbar.width / 2, topbar.y + topbar.height / 2]]
+    // The space between the undo button and the left of the panel, and the middle of the top bar. Chromium counts a point there as touching the
+    // button, and the press goes to the panel; Firefox hit-tests whole pixels, so there it is the first one inside the button, which undoes.
+    const beside = IS_FIREFOX ? Math.ceil(undo.x) : controls.x + 2
+    const spots = [[beside, undo.y + undo.height / 2], [topbar.x + topbar.width / 2, topbar.y + topbar.height / 2]]
     for (const spot of spots) {
       await p.mouse.click(...spot)
       assert.equal(await boxOpen(p), false, `a click at ${spot} opened no note`)
@@ -90,7 +92,7 @@ describe('Text Anywhere\'s notes off the board', { concurrency: false }, () => {
     await p.mouse.click(dialog.x + 4, dialog.y + dialog.height / 2)
     assert.equal(await boxOpen(p), false, 'a click in the dialog opened no note')
     await closeDialog()
-    // The first spot is the Undo button's edge, whose press takes the last note's undo mark back; Redo brings it back.
+    // In Firefox the first spot's press took the last note's undo mark back; Redo brings it back, and does nothing where none was taken.
     await p.click('#control-redo')
     assert.deepEqual(await settle(saved, before), before)
     assert.deepEqual(await settle(texts, ['R', 'B']), ['R', 'B'], 'the notes are drawn again')

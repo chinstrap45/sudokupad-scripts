@@ -1,7 +1,7 @@
 // Shared by the live checks: SudokuPad served from a recording (a HAR) instead of sudokupad.app on every
 // page load. Test code only; no userscript reads it, and it is not a check, so `live/**/*.live.mjs` skips it.
 //
-// `routeSudokuPad(page or context)` aborts the trackers, answers the solve counter and the replay-test list, and serves everything else from a recording of
+// `routeSudokuPad(page or context)` aborts the trackers, answers the solve counter, the replay-test list and Firefox's home screen icon, and serves everything else from a recording of
 // SudokuPad's app. The first call with no recording or with `LIVE_REFRESH=1` records it from sudokupad.app,
 // once per run, under a lock; every other call replays it.
 // This is the one recording, for this repo's live checks and for a renderer in a sibling checkout alike (#1680): the
@@ -61,14 +61,19 @@ const answerSolveCounter = (route) => route.fulfill({ status: 200, contentType: 
 // the server's own answer is this empty list (#1062).
 const REPLAY_TEST_LIST = /^https:\/\/sudokupad\.app\/assets\/replaytest\.config\.json(\?|$)/
 const answerReplayTestList = (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"puzzleids":[]}' })
+// The home screen icon, which Firefox asks for and Chromium does not. The site has none (404), an error answer is not kept in the recording, and so
+// every Firefox test file needed the network for it (#1791).
+const TOUCH_ICON = /^https:\/\/sudokupad\.app\/apple-touch-icon(-precomposed)?\.png(\?|$)/
+const answerNoTouchIcon = (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: '' })
 // The requests `routeStubs` answers or aborts, which no refresh fetches.
-const STUBBED = [TRACKERS, SOLVE_COUNTER, REPLAY_TEST_LIST]
+const STUBBED = [TRACKERS, SOLVE_COUNTER, REPLAY_TEST_LIST, TOUCH_ICON]
 // What the recorder and the replay both route, so a stub added to one is added to the other. A page that loads from the live site routes only these.
 /** @param {Routable} target */
 export const routeStubs = async (target) => {
   await target.route(TRACKERS, (r) => r.abort())
   await target.route(SOLVE_COUNTER, answerSolveCounter)
   await target.route(REPLAY_TEST_LIST, answerReplayTestList)
+  await target.route(TOUCH_ICON, answerNoTouchIcon)
 }
 // SudokuPad serves its fonts as text/html, which Playwright would store as UTF-8 text and so corrupt.
 const FONT_FILE = /^https:\/\/sudokupad\.app\/.*\.(ttf|otf|woff2?)(\?|$)/

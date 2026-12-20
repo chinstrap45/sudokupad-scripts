@@ -5,7 +5,7 @@ import { closeDialogWith, dialogButton, openScriptDialog, SAVE_SETTINGS_FRAME } 
 import { collectWarnings } from '../page.mjs'
 import { openWith, reloadWith, scriptSource, useBrowser } from '../session.mjs'
 import { settle } from '../settle.mjs'
-import { closeClean, DIALOG, expectedLabels, FILE, fontSize, LABELS, open, readLabels, plantEarlierInstall, savedKeys, sidesOf, withPlant } from './adjustable-grid-labels-fixtures.mjs'
+import { closeClean, DIALOG, expectedLabels, FILE, fontSize, LABELS, open, readLabels, plantEarlierInstall, savedKeys, sidesOf, toTenth, withPlant } from './adjustable-grid-labels-fixtures.mjs'
 
 const NAME = 'Adjustable Grid Labels'
 const ALL_SIDES = expectedLabels({ rows: 9, cols: 9, r1c1: [0, 0] })
@@ -187,10 +187,10 @@ describe('Adjustable Grid Labels on an install from before the quiet look', { co
   beforeEach(async () => { ;({ context, p, errors } = await open(browser(), { seed: plantEarlierInstall })) })
   afterEach(() => closeClean({ context, errors }))
 
-  const look = () => p.evaluate(() => {
+  const look = async () => p.evaluate(() => {
     const text = window.getComputedStyle(document.querySelector('#adjustable-grid-labels text'))
     return { size: text.fontSize, weight: text.fontWeight, number: text.fill, band: window.getComputedStyle(document.querySelector('#adjustable-grid-labels rect')).fill }
-  })
+  }).then((read) => ({ ...read, size: toTenth(read.size) }))
   const EARLIER = { size: '32px', weight: '700', number: 'rgb(0, 0, 0)', band: 'rgb(228, 225, 216)' }
 
   it('keeps its look, saved as its own settings, through a reload; Restore defaults gives the quiet one', async () => {

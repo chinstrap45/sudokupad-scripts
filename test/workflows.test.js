@@ -11,7 +11,10 @@ const ROOT = path.join(__dirname, '..')
 const SCRIPT = path.join(ROOT, '.github', 'actions', 'file-issue-once', 'file-issue-once.sh')
 // Each workflow's filing steps, by title: a step swapped for something else must fail here.
 const WORKFLOWS = {
-  'watch.yml': ['Watch did not run: the live suite could not be checked', 'Tampermonkey test fails: a script does not install or run in real Tampermonkey'],
+  'watch.yml': [
+    'Watch did not run in Chrome: the live suite could not be checked', 'Tampermonkey test fails in Chrome: a script does not install or run in real Tampermonkey',
+    'Watch did not run in Firefox: the live suite could not be checked', 'Tampermonkey test fails in Firefox: a script does not install or run in real Tampermonkey'
+  ],
   'fuzz.yml': ['Fuzz did not run: the nightly fuzz could not be checked']
 }
 
@@ -156,7 +159,23 @@ describe('the setup action', () => {
     assert.deepEqual(order, [...order].sort((x, y) => x - y), 'version, restore, download, save, in that order')
   })
 
-  const USERS = { 'ci.yml': false, 'fuzz-pr.yml': true, 'fuzz.yml': true, 'watch.yml': true }
+  it('installs Firefox and its system packages only when asked, under a cache key of its own, or a Chromium-only cache would hit and leave Firefox out', () => {
+    assert.match(action, /\n {2}firefox:\n(?: {4}.*\n)*? {4}default: 'false'/)
+    const download = actionSteps[stepIndex(/npx playwright install firefox$/m)]
+    assert.match(download, /if: \$\{\{ inputs\.firefox == 'true' && steps\.chromium-cache\.outputs\.cache-hit != 'true' \}\}/)
+    assert.match(actionSteps[stepIndex(/npx playwright install-deps firefox$/m)], /if: \$\{\{ inputs\.firefox == 'true' \}\}/)
+    assert.ok(stepIndex(/npx playwright install firefox$/m) < stepIndex(/actions\/cache\/save@v4/), 'installed before the cache is saved')
+    const keys = action.match(/^ +key: .*$/gm)
+    assert.equal(keys.length, 2)
+    for (const key of keys) assert.ok(/\$\{\{ inputs\.firefox == 'true' && '-firefox' \|\| '' \}\}$/.test(key), key)
+  })
+
+  it('only the Firefox job of the watch asks for Firefox, so the pull-request workflows install Chromium alone', () => {
+    const asking = workflowFiles.flatMap((name) => jobs(read(name)).filter((j) => /^ +firefox: /m.test(j.block)).map((j) => `${name} ${j.name}`))
+    assert.deepEqual(asking, ['watch.yml watch-firefox'])
+  })
+
+  const USERS = { 'ci.yml': false, 'fuzz-pr.yml': true, 'fuzz.yml': true }
   for (const [name, playwright] of Object.entries(USERS)) {
     it(`${name} sets up through the action after its checkout, and repeats none of it${playwright ? ', asking for Chromium' : ', without Chromium'}`, () => {
       const yml = read(name)
@@ -305,27 +324,77 @@ describe('pages.yml (#1531)', () => {
 
 describe('watch.yml (#1026)', () => {
   const yml = read('watch.yml')
+  const all = jobs(yml)
+  const job = (name) => all.find((j) => j.name === name).block
+  const inJob = (name, needle) => {
+    const found = steps(job(name)).filter((s) => s.includes(needle))
+    assert.equal(found.length, 1, `exactly one step of ${name} with ${needle}`)
+    return found[0]
+  }
 
-  it('runs the suite and the timings against dev (#1531)', () => {
-    assert.match(stepWith(yml, 'actions/checkout@'), /ref: dev$/m)
-    assert.equal(yml.split('actions/checkout@').length, 2, 'one checkout, so every step reads dev')
-    assert.ok(stepWith(yml, 'node live/time.mjs'))
+  it('runs one job for Chrome and one for Firefox, neither waiting on the other (#1795)', () => {
+    assert.deepEqual(all.map((j) => j.name), ['watch', 'watch-firefox'])
+    assert.doesNotMatch(yml, /^ +needs:/m)
+    assert.match(job('watch-firefox'), /^ {4}env:\n {6}LIVE_BROWSER: firefox$/m)
+    assert.doesNotMatch(job('watch'), /LIVE_BROWSER|firefox/)
   })
 
-  it('runs the full live suite every night through watch:live, which files the issue and exits 1 when the night is not green', () => {
+  it('neither job repeats what the setup action does', () => {
+    assert.doesNotMatch(yml, /^\s*(- )?(uses|run): .*(setup-node|npm ci|playwright install)/m)
+  })
+
+  for (const [name, playwrightInputs] of [['watch', ['playwright']], ['watch-firefox', ['playwright', 'firefox']]]) {
+    describe(`the ${name} job`, () => {
+      it('sets up through the action after its checkout of dev (#1531), asking for its browsers, and repeats none of it', () => {
+        const setup = inJob(name, `uses: ${SETUP_ACTION}`)
+        for (const input of playwrightInputs) assert.match(setup, new RegExp(`^ +${input}: true$`, 'm'))
+        assert.match(inJob(name, 'actions/checkout@'), /ref: dev$/m)
+        const list = steps(job(name))
+        assert.ok(list.findIndex((s) => s.includes('actions/checkout@')) < list.findIndex((s) => s.includes(SETUP_ACTION)))
+      })
+
+      it('runs the full live suite through watch:live, which files the issue and exits 1 when the night is not green', () => {
+        assert.match(inJob(name, 'run: npm run watch:live'), /id: watch/)
+      })
+
+      // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main (#1624).
+      it('runs the Tampermonkey test unless the watch never ran, fetching origin/main before it, and files its issue', () => {
+        const step = inJob(name, 'npm run test:tampermonkey\n')
+        assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
+        assert.match(step, /if: \$\{\{ !cancelled\(\) && steps\.watch\.outcome != 'skipped' \}\}/)
+        assert.match(inJob(name, "title: 'Tampermonkey test fails"), /if: \$\{\{ failure\(\) && steps\.tampermonkey\.outcome == 'failure' \}\}/)
+        assert.match(inJob(name, "title: 'Watch did not run"), /if: \$\{\{ failure\(\) && steps\.watch\.outcome == 'skipped' \}\}/)
+      })
+
+      it('has the suite save failure evidence to a folder and uploads that folder even when the watch is red (#1211)', () => {
+        const dir = /LIVE_EVIDENCE_DIR: (\$\{\{ runner\.temp \}\}\/[\w-]+)/.exec(inJob(name, 'run: npm run watch:live'))?.[1]
+        assert.ok(dir, 'the watch step sets LIVE_EVIDENCE_DIR under runner.temp')
+        const upload = inJob(name, 'uses: actions/upload-artifact@')
+        assert.ok(upload.split('\n').some((line) => line.trim() === `path: ${dir}`), 'the upload takes that folder')
+        assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
+      })
+    })
+  }
+
+  it('uploads the two jobs\' evidence under two artifact names, which one run cannot share', () => {
+    const names = all.map((j) => /^ +name: (live-evidence[\w-]*)$/m.exec(j.block)?.[1])
+    assert.deepEqual(names, ['live-evidence', 'live-evidence-firefox'])
+  })
+
+  it('says in the Firefox Tampermonkey issue that an outage at addons.mozilla.org fails it too', () => {
+    assert.match(inJob('watch-firefox', "title: 'Tampermonkey test fails"), /addons\.mozilla\.org/)
+  })
+
+  it('times the shipped steps in the Chrome job alone', () => {
+    assert.ok(inJob('watch', 'node live/time.mjs'))
+    assert.doesNotMatch(job('watch-firefox'), /time\.mjs/)
+  })
+
+  it('runs every night, and may file issues and read its earlier runs, which is how it sees a skipped night', () => {
     assert.match(section(yml, 'on'), /schedule:\n {4}- cron: '\d+ \d+ \* \* \*'/)
-    assert.match(stepWith(yml, 'run: npm run watch:live'), /id: watch/)
+    assert.match(section(yml, 'on'), /^ {2}workflow_dispatch:/m)
     assert.match(section(yml, 'permissions'), /issues: write/)
-  })
-
-  it("may read the workflow's earlier runs, which is how it sees a skipped night", () => {
     assert.match(section(yml, 'permissions'), /^ {2}actions: read$/m)
-  })
-
-  // The Tampermonkey test asks git whether origin/main has a script RAW answers 404 for, and the checkout of dev brings no origin/main (#1624).
-  it('fetches origin/main in the Tampermonkey step, before the test', () => {
-    const step = stepWith(yml, 'npm run test:tampermonkey\n')
-    assert.match(step, /^ +git fetch --no-tags --depth=1 origin main:refs\/remotes\/origin\/main\n +npm run test:tampermonkey$/m)
   })
 
   it('never cancels a run in progress, so two nights do not each file the bug', () => {
@@ -334,14 +403,5 @@ describe('watch.yml (#1026)', () => {
 
   it('keeps nothing between nights: the recording is made again each run, so no Actions cache holds a version or a run time', () => {
     assert.doesNotMatch(yml, /actions\/cache/)
-  })
-
-  it('has the suite save failure evidence to a folder and uploads that folder even when the watch is red (#1211)', () => {
-    const watch = stepWith(yml, 'run: npm run watch:live')
-    const dir = /LIVE_EVIDENCE_DIR: (\$\{\{ runner\.temp \}\}\/[\w-]+)/.exec(watch)?.[1]
-    assert.ok(dir, 'the watch step sets LIVE_EVIDENCE_DIR under runner.temp')
-    const upload = stepWith(yml, 'uses: actions/upload-artifact@')
-    assert.ok(upload.split('\n').some((line) => line.trim() === `path: ${dir}`), 'the upload takes that folder')
-    assert.match(upload, /if: \$\{\{ !cancelled\(\) \}\}/)
   })
 })

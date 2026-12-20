@@ -21,6 +21,7 @@ on:
       - live/puzzle-url.txt
       - live/puzzles.mjs
       - live/scripts.mjs
+      - live/run-browser.mjs
       - live/session.mjs
       - live/settings.mjs
       - live/settle.mjs

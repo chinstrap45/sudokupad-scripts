@@ -2,7 +2,7 @@
 // so each page is given some through SudokuPad's own showMetaInfoUI, as a loaded puzzle gets them.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { addScripts, openWith, scriptSource, useBrowser } from '../session.mjs'
+import { addScripts, openWith, scriptSource, chromiumOnly, IS_FIREFOX, useBrowser } from '../session.mjs'
 import { undoDepth } from '../board.mjs'
 import { loadInPlace } from '../puzzles.mjs'
 import { RULES_TEXT } from '../fuzz/puzzle-set.mjs'
@@ -81,6 +81,16 @@ const topOffset = (p, { middle = false } = {}) => p.evaluate((middle) => {
   return { offset: at.offset, onPane: at.offsetNode === rules, inPane: rules.contains(at.offsetNode) }
 }, middle)
 
+// A computed font size as this suite expects it: Firefox holds one in steps of 1/64 px, so 17.6 reads 17.59375 there. A size within
+// that step of a whole number of px from one of SudokuPad's three is that size.
+const asExpected = (/** @type {number} */ px) => {
+  for (const base of [SUDOKUPAD_FONT_PX, MIN_FONT_PX, MAX_FONT_PX]) {
+    const steps = Math.round(px - base)
+    if (Math.abs(px - base - steps) < 1 / 64) return Math.round((base + steps) * 100) / 100
+  }
+  return px
+}
+
 const pane = (p) => p.evaluate(() => {
   const rules = /** @type {HTMLElement} */ (document.querySelector('.puzzle-rules'))
   const r = rules.getBoundingClientRect()
@@ -97,7 +107,7 @@ const pane = (p) => p.evaluate(() => {
     cssHeight: rules.offsetHeight,
     scrolls: rules.scrollHeight > rules.clientHeight
   }
-})
+}).then((at) => ({ ...at, font: asExpected(at.font) }))
 const fontPx = async (p) => (await pane(p)).font
 const controlsMoved = (p) => p.evaluate(() => document.getElementById('controls').style.translate)
 const column = (p) => p.evaluate(() => {
@@ -954,7 +964,7 @@ describe('the text of the fitted pane', { concurrency: false }, () => {
     assert.equal((await pane(p)).scrolls, false)
   })
 
-  it('sets the text with pretty wrapping', async () => {
+  it('sets the text with pretty wrapping', chromiumOnly('Firefox does not support text-wrap: pretty'), async () => {
     const style = await p.evaluate(() => {
       const s = window.getComputedStyle(document.querySelector('.puzzle-rules'))
       return { wrap: s.textWrapStyle }
@@ -1015,7 +1025,7 @@ describe('the scrollbar track (a classic scrollbar, as Windows Chrome draws)', {
     return opened
   }
 
-  it('is gone when the rules fit, and SudokuPad\'s scroll stays when they still scroll', async () => {
+  it('is gone when the rules fit, and SudokuPad\'s scroll stays when they still scroll', chromiumOnly('a scrollbar takes width here only through Chromium\'s --hide-scrollbars switch; headless Firefox draws none'), async () => {
     const short = await classicPage(RULES)
     const longer = await classicPage(VERY_LONG_RULES)
     try {
@@ -1259,7 +1269,10 @@ for (const kase of MISSING) {
     })
 
     it('the other features still work: the rules are fitted, and the settings entry is there only when its feature is on', async () => {
-      assert.equal(await settle(async () => (await fontPx(p)) > SUDOKUPAD_FONT_PX, true), true, 'fitted')
+      // With the refit off the column has next to no spare height: Chromium's text leaves room for a slightly larger font, Firefox's
+      // wider text none, so there the fit's own inline size is what shows it ran.
+      const fitted = async () => IS_FIREFOX ? (await pane(p)).inlineFont !== '' : (await fontPx(p)) > SUDOKUPAD_FONT_PX
+      assert.equal(await settle(fitted, true), true, 'fitted')
       await hoverPane(p)
       assert.equal(await settle(() => p.locator(FONT_BAR).isVisible(), true), true, 'font buttons')
       const dialog = await openSettingsDialog(p)

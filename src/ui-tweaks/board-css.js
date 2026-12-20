@@ -1,4 +1,5 @@
 import { BOTTOM_ROW, BOTTOM_ROW_CSS } from '../../lib/bottom-row.js'
+import { isFirefox } from '../../lib/browser.js'
 import { CLASS_PREFIX } from './names.js'
 import { MARK_HALO, HALO_STRENGTH, DIGIT_SIZE, DIGIT_SIZE_DEFAULT, CENTER_MARK_SIZE, CORNER_MARK_SIZE, MARK_SIZE_DEFAULT } from './options.js'
 
@@ -48,6 +49,9 @@ function haloCss (size, strength) {
 export const CELL_WIDTH = 70.59
 export const CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 61.77, 8: 61.77, 9: 59.56, 10: 66.18 }
 export const LARGE_CENTER_MARK_WIDTHS = { ...CENTER_MARK_WIDTHS, 1: 13.24, 2: 26.47, 3: 39.71, 4: 52.94, 5: 66.18 }
+// Firefox sets the same digits wider from 7, and narrower below it, so it has widths of its own (the same section of that note).
+export const FIREFOX_CENTER_MARK_WIDTHS = { 1: 11.92, 2: 23.83, 3: 35.75, 4: 47.67, 5: 59.56, 6: 57.83, 7: 62.63, 8: 63.58, 9: 62.63, 10: 64.62 }
+export const FIREFOX_LARGE_CENTER_MARK_WIDTHS = { ...FIREFOX_CENTER_MARK_WIDTHS, 1: 12.92, 2: 25.83, 3: 38.75, 4: 51.67, 5: 64.59, 9: 58.16 }
 const CENTER_COUNT_PERCENTS = { 6: 97, 7: 90, 8: 80, 9: 70, 10: 65 }
 const LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 }
 /**
@@ -55,9 +59,12 @@ const LARGE_DIGITS_COUNT_PERCENTS = { 9: 65 }
  * @param {number} percent
  * @param {number} count
  * @param {boolean} [large] under Large digits
+ * @param {boolean} [firefox] by Firefox's widths
  */
-export function centerMarkScale (percent, count, large = false) {
-  const widths = large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS
+export function centerMarkScale (percent, count, large = false, firefox = isFirefox()) {
+  const widths = firefox
+    ? (large ? FIREFOX_LARGE_CENTER_MARK_WIDTHS : FIREFOX_CENTER_MARK_WIDTHS)
+    : (large ? LARGE_CENTER_MARK_WIDTHS : CENTER_MARK_WIDTHS)
   const width = widths[/** @type {keyof typeof CENTER_MARK_WIDTHS} */ (count)]
   return Math.min(percent / 100, Math.floor(CELL_WIDTH / width * 100) / 100)
 }

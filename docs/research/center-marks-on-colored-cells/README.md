@@ -47,6 +47,11 @@ Marks of 1 to 5 digits (1.2rem) are 12.13 px a digit: 12.13, 24.27, 36.40, 48.53
 13.24, 26.47, 39.71, 52.94 and 66.18 px; the 6 to 10 digit widths read the same with Large digits on (the 9-digit mark's 65% under
 Large digits did not change its measured width, so the plain width is used, which can only cap it early).
 
+Playwright's Firefox 157 sets the same digits at other widths (#1813), measured the same way, on the recording's board, at viewports
+from 800x600 to 2560x1440 and every size from 100 to 150% of SudokuPad's own, the widest reading kept: 1 to 10 digits are 11.92,
+23.83, 35.75, 47.67, 59.56, 57.83, 62.63, 63.58, 62.63 and 64.62 px, and under Large digits 1 to 5 are 12.92, 25.83, 38.75, 51.67
+and 64.59 and 9 is 58.16. Chromium's widths above are read at 100%; at some other sizes its hinting sets a 7 to 10 digit mark wider.
+
 ## What each variant does
 
 - **Outline (stroke or halo):** puts white at 0.7 between the digit and the cell, so the ratio rises to at least 3.1:1 on the

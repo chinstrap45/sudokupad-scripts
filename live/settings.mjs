@@ -134,8 +134,8 @@ export async function paste (p, text) {
   return status.textContent()
 }
 
-// The stack frame of SudokuPad's own settings save: a getData stand-in lets a call from it through to the real one.
-export const SAVE_SETTINGS_FRAME = /\bF\.saveSettings \(/
+// The stack frame of SudokuPad's own settings save, as Chromium or Firefox writes it: a getData stand-in lets a call from it through to the real one.
+export const SAVE_SETTINGS_FRAME = /\bF\.saveSettings( \(|@)/
 
 // An `afterStart` for `openWith` that hides `Framework.getData` from a script until a `console.warn` matching `warning` is logged
 // (never, with no `warning`). SudokuPad's own `F.saveSettings` frame still gets the real one: its throttled save runs on a timer.

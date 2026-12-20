@@ -58,7 +58,10 @@ Tampermonkey 5.5.1, the signed xpi from addons.mozilla.org (`firefox@tampermonke
   The script then ran on a page it `@match`es, and again after a relaunch of the profile with no install step. Opening the same URL
   again offers "Reinstall" (the update offer, as the Chromium test reads it). The click's own reply never comes back, since
   the tab closes on install: click in a `setTimeout` and return first.
-- **Untried:** the dashboard's script list (`options.html`) read the same way, and filling Tampermonkey's storage directly.
+- **The dashboard reads the same way** (#1793): the tab descriptor's `navigateTo` (`url` and `waitForLoad`, both required) moves an
+  ordinary tab to `moz-extension://<uuid>/options.html#nav=dashboard`, and `evaluateJSAsync` there reads the `tr.scripttr` rows.
+  Playwright still reports the tab's old URL, and closes it as usual.
+- **Untried:** filling Tampermonkey's storage directly.
 
 ## Tampermonkey on Firefox
 

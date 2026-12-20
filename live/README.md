@@ -1,8 +1,8 @@
 # Live tests
 
-`npm run test:live` runs every `live/**/*.live.mjs` in headless Chromium on a recording of sudokupad.app (§ The recording),
+`npm run test:live` runs every `live/**/*.live.mjs` in headless Chromium (Firefox under `LIVE_BROWSER`) on a recording of sudokupad.app (§ The recording),
 with the script under test injected. `AGENTS.md` § End-to-end seam says when to run it; this file is what you need to write or
-debug one. It needs a Playwright Chromium: `npx playwright install chromium` once per Playwright version.
+debug one. It needs a Playwright Chromium: `npx playwright install chromium` once per Playwright version (§ Running in Firefox for Firefox).
 `npm run test:live` and `npm run test:live:files -- <files>` (a run of some files) give every test a time limit (`--test-timeout` in `package.json`):
 a test that hangs on a promise that never settles fails there, and the watch reports it as a failed check. The limit is per test, so a hang that holds the
 process open (a timer, a hook that never returns) still needs a kill. Run live files through these scripts, never `node --test` directly.
@@ -202,6 +202,35 @@ error, the notice bar) and what a player expects to see. The ones for one script
 - Headless Chromium has no zoom keys, so attack 54 sets the page's CSS size and pixel ratio, which is what zoom changes.
 - Attack 56 makes every key the scripts save under throw and leaves SudokuPad's own keys alone: SudokuPad's own saves throw
   uncaught errors on a page whose whole localStorage is blocked, with no script loaded.
+
+## Running in Firefox
+
+`LIVE_BROWSER=firefox` runs the live tests in Playwright's Firefox; `chromium`, the default, in Chromium (#1792). `useBrowser` and
+`launchPersistent` (`live/session.mjs`) launch the browser it names, so every live file follows it. Any other value stops the run
+with exit 2. It needs the Firefox build of the locked Playwright, `npx playwright install firefox`, beside Chromium's:
+
+```
+LIVE_BROWSER=firefox npm run test:live
+LIVE_BROWSER=firefox npm run test:live:files -- <files>
+```
+
+- **The recording stays Chromium's.** `live/cache.mjs` records with Chromium whatever the variable says, and Firefox replays the
+  same file, so a Firefox run with no recording needs the Chromium install too.
+- **Chromium only, whatever the variable says:** the fuzz, the timing script (`live/time.mjs`) and `npm run look`. The live gate
+  (§ The live gate) is run in Chromium: leave the variable unset for it.
+- **A test that relies on Chromium's own behavior skips in Firefox** through `chromiumOnly(reason)` of `live/session.mjs`, given as
+  the options of its `it` or `describe`; the reason names that behavior and is the test's skip line. It is for a behavior of the
+  browser or of Playwright's driver for it, never for a script that fails in Firefox: that is a bug, filed as a `bug` ticket.
+- **What the harness does for Firefox** (`live/page.mjs`, `live/session.mjs`): the clipboard comes from launch prefs, not from
+  permissions; the errors SudokuPad's own cut-off loads raise are dropped; a console error's `Error` argument is printed as
+  text; a navigation answered with an error status fails at once.
+- **A pointer cannot leave the window.** Playwright's Firefox delivers every move to a point outside it as a `mousemove` on the
+  document at (0, -86), so the harness drops those, and `p.mouse.move` ends such a move at the window's edge. A check that needs
+  the pointer outside the window is Chromium only.
+- **Writing a check that runs in both:** Firefox hit-tests a whole pixel, so press inside an edge or a corner, not on it; lays
+  out in 1/64 and 1/60 px, so compare sizes with a tolerance; takes an SVG shape's stroke into its `getBoundingClientRect`, so
+  read a shape with its stroke off (`live/shape-box.mjs`); and writes a stack as `fn@url` lines with no message line. A limit loosened
+  for Firefox, where a test does not skip, is not in the skip count: `rg IS_FIREFOX live` lists them.
 
 ## The recording
 
@@ -477,12 +506,17 @@ here: they are the code under test, not the harness.
 SudokuPad is recorded again for every run (`LIVE_REFRESH=1`), since `?v=` may not move when its assets do, and nothing is kept between nights.
 A run with `XDG_CACHE_HOME` set moves the recording and Playwright's browser lookup alike, so `suiteEnv` pins `PLAYWRIGHT_BROWSERS_PATH` to `~/.cache/ms-playwright` for the suite (on Linux, unless it or npm's `playwright_browsers_path` is already set, which is how to point the watch at browsers installed under a moved `XDG_CACHE_HOME`).
 
-- **A red night files one `bug` and `needs-info` issue** titled "Live tests fail: the nightly full suite is red", naming every failing test and the SudokuPad version. A night that is red while that issue is still open (whatever the version) comments on it with that night's failing tests instead of filing another.
-- **A night that cannot be called green** files one issue titled "Watch did not run: the live suite could not be checked" and exits 1, so the night is red in Actions too. It files no second one while one is open: a later cause is a comment on it. It does not claim SudokuPad broke. That is a run that cannot reach the checks (no Chromium, a failed recording, a version
+- **Two jobs, one a browser** (#1795): `watch` runs in Chromium and `watch-firefox` in Playwright's Firefox (`LIVE_BROWSER=firefox`, § Running in Firefox),
+  each `watch:live` and then the Tampermonkey test. Neither waits on the other, so one that cannot start does not stop the other's run. The timing step is
+  the Chromium job's alone. Every title filed names its browser, "Chrome" or "Firefox", and each browser's issue is deduped on its own.
+- **A run writes its skips into the job summary**: the number of tests skipped, the whole suites skipped beside them (their tests are not in that
+  number) and each skip line with its reason.
+- **A red night files one `bug` and `needs-info` issue** titled "Live tests fail in Chrome: the nightly full suite is red" (or "in Firefox"), naming every failing test and the SudokuPad version. A night that is red while that issue is still open (whatever the version) comments on it with that night's failing tests instead of filing another.
+- **A night that cannot be called green** files one issue titled "Watch did not run in Chrome: the live suite could not be checked" (or "in Firefox") and exits 1, so the night is red in Actions too. It files no second one while one is open: a later cause is a comment on it. It does not claim SudokuPad broke. That is a run that cannot reach the checks (no Chromium, a failed recording, a version
   that could not be read); a suite that exited 0 having run no tests (`testsRan` reads the TAP summary: no summary or `# tests 0`); and a **skipped night**: the run before this one (read with `gh run list`, which is why the workflow has `actions: read`) started more than 36 hours ago (`MISSED_NIGHT_MS`),
-  so GitHub never started one. A run that never started cannot say so itself, so the next night's run does, and still runs the suite. A `gh run list` that fails or gives a time that does not parse is the same issue (a skipped night cannot be ruled out), and the suite still runs. A workflow step before the watch that fails (`npm ci`, the Chromium install) files the same issue from the workflow.
+  so GitHub never started one. A run that never started cannot say so itself, so the next night's run does, and still runs the suite. A `gh run list` that fails or gives a time that does not parse is the same issue (a skipped night cannot be ruled out), and the suite still runs. A workflow step before the watch that fails (`npm ci`, a browser install) files the same issue from the workflow.
 
-**Failure evidence** (#1211): the watch sets `LIVE_EVIDENCE_DIR`, and a file that uses `live/evidence.mjs` (`attacks-display.live.mjs`) saves a screenshot and a Playwright trace (`<test name>.png`, `<test name>.zip`; open the zip with `npx playwright show-trace`) there for each test that fails. The trace has screenshots and the actions, no page snapshots or sources. The harness serves SudokuPad from its recording with `route.fulfill`, and Playwright records each such call with its body, so `evidence.mjs` rewrites the saved zip with every recorded body emptied (the call, its status and headers stay) and deletes the zip, saying so on stderr, when it cannot or finds no `trace.trace` to scrub (#1318). `live/evidence-trace.live.mjs` witnesses it on a real trace of a replayed recording. SudokuPad's files stay out of the artifact; the trace still names the elements an action touched. `watch.yml` uploads the folder as the `live-evidence` artifact (14 days), also after a red watch. With the variable unset nothing is traced.
+**Failure evidence** (#1211): the watch sets `LIVE_EVIDENCE_DIR`, and a file that uses `live/evidence.mjs` (`attacks-display.live.mjs`) saves a screenshot and a Playwright trace (`<test name>.png`, `<test name>.zip`; open the zip with `npx playwright show-trace`) there for each test that fails. The trace has screenshots and the actions, no page snapshots or sources. The harness serves SudokuPad from its recording with `route.fulfill`, and Playwright records each such call with its body, so `evidence.mjs` rewrites the saved zip with every recorded body emptied (the call, its status and headers stay) and deletes the zip, saying so on stderr, when it cannot or finds no `trace.trace` to scrub (#1318). `live/evidence-trace.live.mjs` witnesses it on a real trace of a replayed recording. SudokuPad's files stay out of the artifact; the trace still names the elements an action touched. `watch.yml` uploads the folder as the `live-evidence` artifact (`live-evidence-firefox` from the Firefox job) (14 days), also after a red watch. With the variable unset nothing is traced.
 
 It runs nightly on GitHub Actions (`.github/workflows/watch.yml`, 06:17 UTC, though GitHub often starts it hours late; `workflow_dispatch` runs it by hand), 120 minutes at most. The recording never goes in the repo, an artifact or the Actions cache.
 
@@ -539,8 +573,13 @@ so they never start. The recipe and its caveats are `docs/research/tooling/tampe
 
 - Tampermonkey is closed-source freeware: its CRX is fetched at run time from Google's update endpoint into
   `tampermonkey/` beside the recording, again once it is a day old, and never committed.
-- It needs `tampermonkey.net`, `raw.githubusercontent.com` and Google's CRX endpoint (`clients2.google.com`), so it
-  stays out of `npm test` and `npm run test:live`.
+- It needs `tampermonkey.net`, `raw.githubusercontent.com` and Google's CRX endpoint (`clients2.google.com`), or
+  `addons.mozilla.org` in Firefox, so it stays out of `npm test` and `npm run test:live`.
+- `LIVE_BROWSER=firefox npm run test:tampermonkey` runs it in Playwright's Firefox (#1793). Tampermonkey is the signed xpi from
+  addons.mozilla.org, fetched into the same folder and again once it is a day old, in a fresh profile. Playwright cannot reach a
+  `moz-extension://` page, so the install page is clicked and the dashboard read over Firefox's remote debugging protocol
+  (`live/tampermonkey/rdp.mjs`, `docs/adr/0014-firefox-tampermonkey-is-driven-over-remote-debugging.md`), as is the dashboard's
+  "Check for updates".
 - It runs when a change touches a `// ==UserScript==` header line other than `@version` or adds a script (`AGENTS.md` § End-to-end seam),
   and every night in the daily watch, after `watch:live`, so a new Tampermonkey shows up within a day. Chromium changes
   only when `package-lock.json`'s Playwright does. A red nightly run files one `bug` issue, and none while it is open.

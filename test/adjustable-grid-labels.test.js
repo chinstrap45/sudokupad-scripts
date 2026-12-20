@@ -190,12 +190,12 @@ test('bandRects: with art past the grid, the corner is filled out to the neighbo
   assert.deepEqual(rects.left, { side: 'left', x: -58, y: -80, width: 48, height: 320 })
 })
 
-test('bandRuns: with 2 sides, a line across each band\'s far end, stroked wider than the board and painted only past that end', () => {
+test('bandRuns: with 2 sides, a line at each band\'s far end and the area past it, to flood wider than the board', () => {
   const runs = Object.fromEntries(bandRuns(bandRects({ rows: 3, cols: 2 }, 64, sidesOn(2), 48)).map((run) => [run.side, run]))
-  const width = 2 * (240 + 64)
-  // The line is a sliver at the band's end, so it adds nothing to what SudokuPad fits the box to; its paint starts at the end and runs on to the box's edge.
-  assert.deepEqual(runs.top, { side: 'top', x1: 128, y1: -48, x2: 128, y2: 0, width, paint: { x1: 127, y1: 0, x2: 128, y2: 0 } })
-  assert.deepEqual(runs.left, { side: 'left', x1: -48, y1: 192, x2: 0, y2: 192, width, paint: { x1: 0, y1: 191, x2: 0, y2: 192 } })
+  const reach = 240 + 64
+  // The line is a sliver at the band's end, so it adds nothing to what SudokuPad fits the box to; the flood starts a unit inside the band and runs on to the box's edge.
+  assert.deepEqual(runs.top, { side: 'top', x1: 128, y1: -48, x2: 128, y2: 0, flood: { x: 127, y: -48, width: reach + 1, height: 48 } })
+  assert.deepEqual(runs.left, { side: 'left', x1: -48, y1: 192, x2: 0, y2: 192, flood: { x: -48, y: 191, width: 48, height: reach + 1 } })
 })
 
 test('bandRuns: with art past the grid, each line is at the far end of its band, which sits past the art', () => {
@@ -477,14 +477,14 @@ test('a malformed frame or color reads as its default and is kept aside under it
 test('buildCss: the band color fills the bands on a normal page, and not on the dark frame', () => {
   const band = { ...DEFAULT_SETTINGS, band: '#ffffff' }
   assert.match(buildCss(band, false), /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
-  assert.match(buildCss(band, false), /stop \{ stop-color: #ffffff; \}/)
+  assert.match(buildCss(band, false), /feFlood \{ flood-color: #ffffff; \}/)
   assert.match(buildCss(band, true), /rect \{ fill: var\(--dark-page-color\); \}/)
 })
 
 test('buildCss: a Light frame under Dark Page is the normal page: the band color, dark numbers, no frame rule, no box background', () => {
   const css = buildCss({ ...DEFAULT_SETTINGS, frame: 'light', band: '#ffffff' }, true)
   assert.match(css, /#adjustable-grid-labels rect \{ fill: #ffffff; \}/)
-  assert.match(css, /stop \{ stop-color: #ffffff; \}/)
+  assert.match(css, /feFlood \{ flood-color: #ffffff; \}/)
   assert.match(css, /text \{[^}]*fill: #8a8a8a;/)
   assert.match(buildCss({ ...EARLIER, frame: 'light' }, true), /text \{[^}]*fill: #222222;/)
   assert.doesNotMatch(css, /-frame|dark-page-color|#svgrenderer/)

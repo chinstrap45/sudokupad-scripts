@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.179
+// @version      0.46.185
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -1020,13 +1020,28 @@ ${stack}`;
         /** @type {NodeListOf<HTMLButtonElement>} */
         dialog.querySelectorAll(TAB_STOPS)
       ).filter((el) => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0);
-      const [end, start] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
       const focused = doc.activeElement;
-      if (focused !== end && focused !== dialog && dialog.contains(focused)) return;
+      const at = stops.indexOf(
+        /** @type {HTMLButtonElement} */
+        focused
+      );
+      if (at < 0 && focused !== dialog && dialog.contains(focused)) return;
       event.preventDefault();
-      start.focus();
+      moveFocus(stops, at, event.shiftKey ? -1 : 1, doc);
     };
     doc.addEventListener("keydown", onKey);
+  }
+  function moveFocus(stops, at, step, doc) {
+    const from = at >= 0 || step > 0 ? at : stops.length;
+    for (let i = 1; i <= stops.length; i++) {
+      const next = stops[(from + step * i + stops.length) % stops.length];
+      next.focus({ preventScroll: true, focusVisible: true });
+      if (doc.activeElement !== next) continue;
+      if (next.tagName === "INPUT") /** @type {unknown} */
+      next.select();
+      if (!next.closest(".dialog-options")) next.scrollIntoView({ block: "nearest" });
+      return;
+    }
   }
   function actOnKeyClick(button, handler) {
     let pressed = false;
@@ -3432,7 +3447,9 @@ ${stack}`;
         parts.saving.releaseHeld();
         parts.textBox.returnFocusToNote();
       }));
-      sliders.addEventListener("input", textTool.bind((event) => parts.looks.slideLook(event.target)));
+      sliders.addEventListener("input", textTool.bind((event) => {
+        if (event.target.isConnected) parts.looks.slideLook(event.target);
+      }));
       panelParts = [tray, clear, backgroundButton, ...settingsUi.off ? [] : [settings], sliders];
       keypad().append(...panelParts);
       showHideAllLook();
@@ -4002,6 +4019,9 @@ ${stack}`;
     return { releaseHeld, saveNotes, writeNotes, startHold, dropHold, forgetParsedTexts, loadMarks, loadSaved, replaceUnreadable, restartMarks, marking, marksLoaded, stepMarks };
   }
 
+  // lib/browser.js
+  var isFirefox = () => globalThis.CSS?.supports("-moz-appearance", "none") === true;
+
   // src/text-anywhere/text-box.js
   function createTextBox({ textTool, state, parts }) {
     let endedByEnter = false;
@@ -4057,12 +4077,13 @@ ${stack}`;
         if (isPanelControl(event.relatedTarget)) state.textBox.caret = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0).cloneRange() : null;
         else finishText();
       }));
+      element.addEventListener("beforeinput", textTool.bind(typeByCommand));
+      let lastEditType = "";
+      let insertingByCommand = false;
       element.addEventListener("input", textTool.bind((event) => {
         if (!state.textBox || state.textBox.element !== element) return;
-        if (event.inputType === "insertText") {
-          state.textBox.swapCaret = replaceTypedSymbol();
-          splitTypingUndo();
-        }
+        lastEditType = event.inputType;
+        if (event.inputType === "insertText" && !insertingByCommand) afterTypedCharacter();
         showTextBox(boardMap());
         clearTimeout(openNoteSaveTimer);
         openNoteSaveTimer = setTimeout(textTool.bind(saveOpenNote), OPEN_NOTE_SAVE_MS);
@@ -4074,6 +4095,18 @@ ${stack}`;
       window.getSelection().selectAllChildren(element);
       window.getSelection().collapseToEnd();
       if (shownIndex !== null && element.firstChild) window.getSelection().collapse(element.firstChild, rawOffset(note.text, shownText, shownIndex));
+      function typeByCommand(event) {
+        if (!isFirefox() || event.inputType !== "insertText" || event.isComposing || lastEditType === "insertLineBreak" || lastEditType === "insertParagraph") return;
+        event.preventDefault();
+        insertingByCommand = true;
+        document.execCommand("insertText", false, event.data);
+        insertingByCommand = false;
+        afterTypedCharacter();
+      }
+    }
+    function afterTypedCharacter() {
+      state.textBox.swapCaret = replaceTypedSymbol();
+      splitTypingUndo();
     }
     function replaceTypedSymbol() {
       const selection = window.getSelection();
@@ -4913,7 +4946,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.179";
+  var VERSION = "0.46.185";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {
