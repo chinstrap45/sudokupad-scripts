@@ -278,6 +278,9 @@ Research for the setter-hints map (#1167): a format for a setter's own progressi
   code-quality audit (`67f1d571`, checked on `5b43529d`): re-derives the proved bugs (2, 6.1c, 7.2) and 0/88 `KINDS` swap digests
   (8), overturns four rejections (5.5, 6.1f, 7.3a `cellUnder`, 13.2b), fixes flawed remedies (3.2a, 3.3, 10.1, 10.2, 12.2), adds
   6 new findings and re-orders the ticket plan around `lib/` rebuild boundaries.
+- `docs/research/2026-12-20-code-quality-audit-rereview-2.md` — Claude's answer to Gemini's re-review: confirms the new `keyup`
+  undo-mark split (C1) and the three flawed fixes (3.2a, 3.3, 10.2 `close()`), keeps 6.1f as cleanup and 13.2b as a twin-parity
+  `buttons` check, rates the `fuzz-score` abort (4, C2) low, and corrects the `lib/basics.js` rebuild count to 9.
 
 ## Tooling
 
