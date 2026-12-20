@@ -1,15 +1,16 @@
-import { onSudokuPad } from '../../lib/boot.js'
+import { onDocumentReady, onSudokuPad } from '../../lib/boot.js'
 import { createGuard } from '../../lib/sudokupad.js'
 import { addSettingsEntry, SETTINGS_DIALOG_NEEDS } from '../../lib/settings-dialog.js'
 import { copier } from './backups.js'
 import { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime } from './copies.js'
 import { createDialog } from './dialog.js'
+import { readPuzzlePage, recordDifficulty } from './logic-masters.js'
 import { filterRows, puzzleRows, rowState } from './puzzle-list.js'
 import { recordPuzzles } from './record.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.17'
+const VERSION = '0.1.19'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'progress-backup'
 const SCRIPT_NAME = 'Progress Backup'
@@ -42,7 +43,7 @@ const FEATURES = {
 const scriptGuard = createGuard({ script: SCRIPT_ID, name: SCRIPT_NAME, version: VERSION, features: FEATURES })
 
 // The script's exports: the built file's module.exports holds the same names.
-export { VERSION, READERS, FEATURES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows }
+export { VERSION, READERS, FEATURES, isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, readPuzzlePage }
 
 function startBackups () {
   const { backup, records, restore, settings } = scriptGuard.features
@@ -60,3 +61,5 @@ function startBackups () {
 }
 
 onSudokuPad(() => scriptGuard.start(startBackups))
+// The header also matches Logic Masters, where there is no SudokuPad and this read is all the script does.
+onDocumentReady(() => recordDifficulty(window, document))

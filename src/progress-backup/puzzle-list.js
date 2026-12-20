@@ -3,7 +3,7 @@ import { isProgress, puzzleIdOf } from './copies.js'
 /** @import { Copy } from './copies.js' */
 
 /** @typedef {{ title?: string, setter?: string, link?: string, solved?: boolean }} PuzzleRecord what was seen of a puzzle while it was open */
-/** @typedef {{ title: string, setter: string, href: string, state: 'Solved' | 'In progress' | 'Not known', time: number }} Row */
+/** @typedef {{ title: string, setter: string, href: string, state: 'Solved' | 'In progress' | 'Not known', time: number, difficulty?: number }} Row */
 
 // A record with a title, the empty title of an untitled puzzle included, was made with the puzzle open.
 /** @param {PuzzleRecord | undefined} record @returns {Row['state']} */
@@ -16,16 +16,21 @@ export function rowState (record) {
 /**
  * @param {[string, Copy][]} copies
  * @param {(puzzleId: string) => PuzzleRecord | undefined} lookUp
+ * @param {(id: string) => number | undefined} saved the Logic Masters difficulty saved under a link's id
  * @returns {Row[]}
  */
-export function puzzleRows (copies, lookUp) {
+export function puzzleRows (copies, lookUp, saved) {
   return copies.filter(([key]) => isProgress(key)).map(([key, copy]) => {
     const puzzleId = puzzleIdOf(key)
     const record = lookUp(puzzleId)
+    // A puzzle opened by a short link saves that link's id as `shortid`, and names itself by an id of its own.
+    const { shortid } = JSON.parse(copy.text)
+    const difficulty = (shortid && saved(shortid)) || saved(puzzleId)
     return {
+      ...(difficulty && { difficulty }),
       title: record?.title ?? '',
       setter: record?.setter ?? '',
-      href: record?.link ?? `https://sudokupad.app/${encodeURI(JSON.parse(copy.text).shortid ?? puzzleId)}`,
+      href: record?.link ?? `https://sudokupad.app/${encodeURI(shortid ?? puzzleId)}`,
       state: rowState(record),
       time: copy.time
     }

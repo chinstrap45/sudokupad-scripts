@@ -2,7 +2,7 @@
 require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows } = require('../src/progress-backup/progress-backup.js')
+const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, readPuzzlePage } = require('../src/progress-backup/progress-backup.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
 const NOTES = 'svencodes_TextAnywhere_notes_abc'
@@ -85,7 +85,7 @@ test('the puzzle list has one row a progress copy, newest last played first, wit
     [NOTES, { text: '[1]', time: 9 }],
     ['progress_new', copyAt(3)],
     ['progress_packed/id', copyAt(2, { shortid: 'short one' })]
-  ], (id) => records[id])
+  ], (id) => records[id], () => undefined)
   assert.deepEqual(rows, [
     { title: '', setter: '', href: 'https://sudokupad.app/new', state: 'Not known', time: 3 },
     { title: '', setter: '', href: 'https://sudokupad.app/short%20one', state: 'Not known', time: 2 },
@@ -102,4 +102,45 @@ test('the search keeps the rows whose title or setter holds the typed text, case
   assert.deepEqual(filterRows(rows, 'two'), [rows[1]])
   assert.deepEqual(filterRows(rows, '  '), rows)
   assert.deepEqual(filterRows(rows, 'zed'), [])
+})
+
+// A Logic Masters puzzle page cut to what the read looks at: the setter's own text, then the comments, then the facts beside them.
+const lmdPage = ({ text = '', level = '<img src="/Raetselportal/bilder/level4.png" alt="4" title="schweres Rätsel">', after = '' } = {}) => `<div class="centercolumn"><div class="rp_html">
+${text}</div>
+<!-- HTML-Code des Raetsels: Ende -->
+${after}</div><div class="rightcolumn"><div class="box"><table><tr><td>Difficulty:<td>${level}<tr><td>Rating:<td>96&nbsp;%</table></div></div>`
+const anchor = (href) => `<a href="${href}">play</a>`
+
+test('a Logic Masters puzzle page gives its difficulty and the id of each SudokuPad link in the setter\'s text', () => {
+  const text = [
+    'https://sudokupad.app/ob4b7gr3zr', 'https://sudokupad.app/pirifjrbnl?setting-nogrid=true&amp;x=1', 'https://beta.sudokupad.app/sudoku/oldId1',
+    'https://app.crackingthecryptic.com/sudoku/ctcId2', 'https://sudokupad.app/?puzzleid=query%20id&amp;x=1', 'https://sudokupad.app/ann/my-puzzle',
+    'https://sudokupad.app/ob4b7gr3zr'
+  ].map(anchor).join('')
+  assert.deepEqual(readPuzzlePage(lmdPage({ text })), { difficulty: 4, ids: ['ob4b7gr3zr', 'pirifjrbnl', 'oldId1', 'ctcId2', 'query id', 'ann/my-puzzle'] })
+})
+
+test('a link to another site, to SudokuPad\'s root or too long to be a short id, and one in a comment, give no id', () => {
+  const text = [
+    'https://tinyurl.com/abc', 'https://notsudokupad.app/abc', 'https://sudokupad.app/', '/Raetselportal/Raetsel/zeigen.php?id=000NDC',
+    `https://sudokupad.app/scl${'x'.repeat(198)}`, 'https://sudokupad.app/bad%'
+  ].map(anchor).join('')
+  assert.deepEqual(readPuzzlePage(lmdPage({ text, after: anchor('https://sudokupad.app/incomment') })), { difficulty: 4, ids: [] })
+})
+
+test('a page with no difficulty picture, or one that is no puzzle page, gives nothing', () => {
+  assert.equal(readPuzzlePage(lmdPage({ text: anchor('https://sudokupad.app/abc'), level: 'N/A' })), null)
+  assert.equal(readPuzzlePage('<div class="rightcolumn"><p>a list</p></div>'), null)
+  // A picture of a level in the setter's own text is not the puzzle's difficulty.
+  assert.equal(readPuzzlePage(lmdPage({ text: '<img src="/Raetselportal/bilder/level2.png">', level: '' })), null)
+})
+
+test('a row takes the difficulty saved under its short id or its puzzle id, and has none when neither is saved', () => {
+  const saved = { short1: 2, byid: 5 }
+  const rows = puzzleRows([
+    ['progress_packed', copyAt(3, { shortid: 'short1' })],
+    ['progress_byid', copyAt(2)],
+    ['progress_neither', copyAt(1, { shortid: 'other' })]
+  ], () => undefined, (id) => saved[id])
+  assert.deepEqual(rows.map((row) => row.difficulty), [2, 5, undefined])
 })

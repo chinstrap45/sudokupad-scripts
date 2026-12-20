@@ -4,7 +4,7 @@ import {
 } from '../../lib/settings-dialog.js'
 import { writeStyle } from '../../lib/basics.js'
 import { SUDOKUPAD_PURPLE } from '../../lib/sudokupad.js'
-import { allCopies, recordOf, reloadWith, savedText, writeSaved } from './backups.js'
+import { allCopies, difficultyOf, recordOf, reloadWith, savedText, writeSaved } from './backups.js'
 import { isProgress, puzzleSavedKeys, restoreWrites } from './copies.js'
 import { filterRows, puzzleRows } from './puzzle-list.js'
 
@@ -38,7 +38,7 @@ const LIST_CSS = [
 ].join('\n')
 
 // A title and a setter are the puzzle's own text, so they go in as text, never as HTML.
-function rowElement ({ title, setter, href, state, time }) {
+function rowElement ({ title, setter, href, difficulty, state, time }) {
   const link = document.createElement('a')
   link.href = href
   const line = (text) => {
@@ -47,7 +47,7 @@ function rowElement ({ title, setter, href, state, time }) {
     link.append(span)
   }
   line(title || href)
-  line([setter && `by ${setter}`, state, new Date(time).toLocaleDateString()].filter(Boolean).join(' · '))
+  line([setter && `by ${setter}`, difficulty && `Logic Masters difficulty ${difficulty}`, state, new Date(time).toLocaleDateString()].filter(Boolean).join(' · '))
   const item = document.createElement('li')
   item.append(link)
   return item
@@ -75,7 +75,7 @@ export function createDialog (guard, { name, version, held }) {
   return function openDialog () {
     writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)))
     writeStyle(`${PREFIX}list-style`, LIST_CSS)
-    const rows = puzzleRows(allCopies(), recordOf)
+    const rows = puzzleRows(allCopies(), recordOf, difficultyOf)
     const close = (press) => closeDialogKeepingGrid(dialogs, press, window)
     const buttons = [
       { content: 'Restore all', role: 'save', handler: () => entry.run(() => restoreAll(document.getElementById(BODY_ID).closest('.dialog'), held)) },

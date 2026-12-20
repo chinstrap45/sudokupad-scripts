@@ -33,6 +33,13 @@ export const recordOf = (puzzleId) => loadEnveloped(gmStore, { key: recordKey(pu
 /** @param {string} puzzleId @param {PuzzleRecord} seen */
 export const saveRecord = (puzzleId, seen) => saveEnveloped(gmStore, recordKey(puzzleId), { ...recordOf(puzzleId), ...seen })
 
+// The Logic Masters difficulty of the puzzle a link's id names, from 1 to 5. Apart from the copies, as a record is.
+const difficultyKey = (id) => `difficulty_${id}`
+/** @param {string} id @returns {number | undefined} */
+export const difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(id), read: (data) => (Number.isInteger(data) ? data : undefined) }).value
+/** @param {string} id @param {number} difficulty */
+export const saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficultyKey(id), difficulty)
+
 export const savedText = (key) => window.localStorage.getItem(key)
 
 // A function that copies every saved value that has changed since its last run, leaving out the keys in `held`.
