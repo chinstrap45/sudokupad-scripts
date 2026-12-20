@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad UI Tweaks
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.137
+// @version      0.1.139
 // @author       ChinStrap
 // @description  Small changes to SudokuPad, each chosen in a settings dialog.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1391,8 +1391,8 @@ ${group} { opacity: ${strength / 100}; }`;
 ` + haloStrokeCss(`#${HALO_LAYER_ID} > .${HALO_CLASS}`, size, strength);
   }
   var CELL_WIDTH = 70.59;
-  var CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 61.77, 8: 61.77, 9: 59.56, 10: 66.18 };
-  var LARGE_CENTER_MARK_WIDTHS = { ...CENTER_MARK_WIDTHS, 1: 13.24, 2: 26.47, 3: 39.71, 4: 52.94, 5: 66.18 };
+  var CENTER_MARK_WIDTHS = { 1: 12.13, 2: 24.27, 3: 36.4, 4: 48.53, 5: 60.67, 6: 59.56, 7: 62.49, 8: 63.56, 9: 62.51, 10: 66.18 };
+  var LARGE_CENTER_MARK_WIDTHS = { ...CENTER_MARK_WIDTHS, 1: 13.24, 2: 26.47, 3: 39.71, 4: 52.94, 5: 66.18, 9: 59.56 };
   var FIREFOX_CENTER_MARK_WIDTHS = { 1: 11.92, 2: 23.83, 3: 35.75, 4: 47.67, 5: 59.56, 6: 57.83, 7: 62.63, 8: 63.58, 9: 62.63, 10: 64.62 };
   var FIREFOX_LARGE_CENTER_MARK_WIDTHS = { ...FIREFOX_CENTER_MARK_WIDTHS, 1: 12.92, 2: 25.83, 3: 38.75, 4: 51.67, 5: 64.59, 9: 58.16 };
   var CENTER_COUNT_PERCENTS = { 6: 97, 7: 90, 8: 80, 9: 70, 10: 65 };
@@ -2075,7 +2075,7 @@ ${editor} .${prefix}divider { margin-left: 0; }
   }
 
   // src/ui-tweaks/ui-tweaks.js
-  var VERSION = "0.1.137";
+  var VERSION = "0.1.139";
   var pageSkips = {};
   var FEATURES = {
     saved: { label: "saved options", needs: { "Framework.getData": "function" } },

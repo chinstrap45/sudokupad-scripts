@@ -504,21 +504,22 @@ const BASE_PX = { candidate: { plain: 19.2, large: 20.8 }, pencilmark: { plain: 
 // SudokuPad's 9-digit center mark at a 16px root without Large digits: 70% of its parent's size.
 const NINE_DIGIT_PX = 11.2
 
-// An empty cell for each mark: a center mark of 1, 5, 6, 9 digits and a corner mark; the recording's puzzle has givens in some cells.
+// An empty cell for each mark: a center mark of 1, 5, 6, 7, 8, 9 digits and a corner mark; the recording's puzzle has givens in some cells.
 const putSizedMarks = (p) => p.evaluate(() => {
   const a = Framework.app
   const cells = []
   for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (!a.grid.getCell(r, c).given) cells.push(a.grid.getCell(r, c))
-  ;['1', '12345', '123456', '123456789'].forEach((digits, i) => {
+  const center = ['1', '12345', '123456', '1234567', '12345678', '123456789']
+  center.forEach((digits, i) => {
     a.deselect()
     a.select(cells[i])
     for (const arg of digits) a.act({ type: 'candidates', arg })
   })
   a.deselect()
-  a.select(cells[4])
+  a.select(cells[center.length])
   for (const arg of '12345678') a.act({ type: 'pencilmarks', arg })
   a.deselect()
-  return cells.slice(0, 5).map((cell) => cell.elem.getBoundingClientRect().width)
+  return cells.slice(0, center.length + 1).map((cell) => cell.elem.getBoundingClientRect().width)
 })
 
 // The computed font-size of each mark by its count, and for a 10-digit mark (a 9x9 holds no tenth digit) the 9-digit mark's element cloned with data-count 10.
@@ -592,6 +593,32 @@ describe('Center mark size and Corner mark size on the recording, with no reload
     const now = await sizes(p)
     assert.ok(Math.abs(now.center[1].font - BASE_PX.candidate.plain) < 0.05, `1-digit mark: ${now.center[1].font}`)
     assert.ok(Math.abs(now.center[9].font - NINE_DIGIT_PX) < 0.05, `9-digit mark: ${now.center[9].font}`)
+  })
+
+  it('no page error', () => { assert.deepEqual(errors, []) })
+})
+
+// Headless Chromium rounds each digit to a whole pixel by default. A real Chrome on Windows does not, and sets a 7 to 9 digit mark wider (#1826).
+describe('Center mark size where Chromium does not round digit widths', { concurrency: false, ...chromiumOnly('--font-render-hinting is a Chromium switch') }, () => {
+  const unhinted = useBrowser({ args: ['--font-render-hinting=none'] })
+  let context, p, errors
+  before(async () => {
+    ;({ context, p, errors } = await openWith(unhinted(), [SCRIPT_FILE]))
+    await p.evaluate(installShapeBox)
+    await putSizedMarks(p)
+  })
+  after(async () => { await context?.close() })
+  closeDialogsAFailedCaseOpens(() => p)
+
+  it('at the largest step, every 6 to 10 digit center mark is no wider than its cell, with and without Large digits', async () => {
+    await chooseSizes(p, 150, 100)
+    for (const large of [false, true]) {
+      await p.evaluate((value) => Framework.setSetting('largedigits', value), large)
+      const { cell, center } = await sizes(p)
+      for (const count of [6, 7, 8, 9, 10]) {
+        assert.ok(center[count].width <= cell + 0.1, `${count} digits, Large digits ${large}: ${center[count].width} in a cell of ${cell}`)
+      }
+    }
   })
 
   it('no page error', () => { assert.deepEqual(errors, []) })

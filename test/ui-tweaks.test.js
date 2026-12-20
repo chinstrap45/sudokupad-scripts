@@ -574,19 +574,25 @@ test('centerMarkScale: every count from 1 to 10, in Chrome and Firefox, with and
   }
 })
 
+test('centerMarkScale: the largest scale Chromium\'s widths allow each count at 150%, without and with Large digits', () => {
+  const caps = (large) => [6, 7, 8, 9, 10].map((count) => centerMarkScale(150, count, large, false))
+  assert.deepEqual(caps(false), [1.18, 1.12, 1.11, 1.12, 1.06])
+  assert.deepEqual(caps(true), [1.18, 1.12, 1.11, 1.18, 1.06])
+})
+
 test('centerMarkScale: the largest scale Firefox\'s measured widths allow each count at 150%, without and with Large digits', () => {
   const caps = (large) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => centerMarkScale(150, count, large, true))
   assert.deepEqual(caps(false), [1.5, 1.5, 1.5, 1.48, 1.18, 1.22, 1.12, 1.11, 1.12, 1.09])
   assert.deepEqual(caps(true), [1.5, 1.5, 1.5, 1.36, 1.09, 1.22, 1.12, 1.11, 1.21, 1.09])
 })
 
-test('buildCss: in Firefox, whose digits are wider, a 9-digit center mark is capped lower than in Chrome', () => {
-  const nine = (css) => css.split('\n').find((rule) => rule.startsWith('.cell-candidate[data-count="9"] '))
+test('buildCss: a center mark is capped by the widths of the browser it runs in, 6 digits lower in Chrome than in Firefox', () => {
+  const six = (css) => css.split('\n').find((rule) => rule.startsWith('.cell-candidate[data-count="6"] '))
   const held = globalThis.CSS
   try {
-    assert.match(nine(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 120 })), /calc\(70% \* 1\.18\)/)
+    assert.match(six(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 130 })), /calc\(97% \* 1\.18\)/)
     globalThis.CSS = /** @type {any} */ ({ supports: (/** @type {string} */ property) => property === '-moz-appearance' })
-    assert.match(nine(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 120 })), /calc\(70% \* 1\.12\)/)
+    assert.match(six(buildCss({ ...DEFAULT_OPTIONS, centerMarkSize: 130 })), /calc\(97% \* 1\.22\)/)
   } finally {
     globalThis.CSS = held
   }
