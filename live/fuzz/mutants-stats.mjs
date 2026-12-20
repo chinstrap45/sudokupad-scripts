@@ -85,6 +85,7 @@ export async function mutantLoadProblem (openPage, plant, { limitMs = LOAD_LIMIT
     await controlLoads(`the mutant's own error was: ${error.message}`)
     return error.message
   }
+  /** @type {{ errors: string[], notices: string[] } | typeof TIMED_OUT} */
   let snapshot = TIMED_OUT
   if (mutated !== TIMED_OUT) {
     let closed

@@ -86,6 +86,7 @@ describe('mutantLoadProblem', () => {
   const PLANT = { id: 'm1' }
   const page = (errors = []) => ({ snapshot: async () => ({ errors, notices: [] }), close: async () => {} })
   // A fake `openTarget` that opens the page `mutated` gives (or throws) with the plant, and the one `unmutated` gives without it, recording the options of every open.
+  /** @param {() => any} mutated @param {() => any} [unmutated] */
   const opener = (mutated, unmutated = () => page()) => {
     const opened = []
     const open = async (options) => {

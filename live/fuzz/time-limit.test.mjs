@@ -20,9 +20,10 @@ test('a restart gives a new browser and drops the old one, routes first, even wh
     const stuck = { setOffline: never, pages: () => [], unrouteAll: never, close: never }
     return { n, contexts: () => (n === 1 ? [healthy, stuck] : []), close: async () => { events.push(`close ${n}`) } }
   }
-  const held = await restartable(launch, { limitMs: 20 })
-  assert.equal(held.browser.n, 1)
+  const held = await restartable(/** @type {any} */ (launch), { limitMs: 20 })
+  const current = () => /** @type {any} */ (held.browser).n
+  assert.equal(current(), 1)
   await held.restart()
-  assert.equal(held.browser.n, 2)
+  assert.equal(current(), 2)
   assert.deepEqual(events, ['unroute', 'context close', 'close 1'])
 })

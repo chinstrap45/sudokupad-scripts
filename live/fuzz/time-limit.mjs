@@ -1,6 +1,7 @@
 // The time limit of the mutant and planted-bug sweeps (#1830): a mutant can freeze its page's main thread, where no Playwright call ever answers, so nothing else ends the run.
 import { closeRouted } from '../cache.mjs'
 
+/** @type {unique symbol} */
 export const TIMED_OUT = Symbol('timed out')
 
 // What `promise` gives, or `TIMED_OUT` once `ms` have passed. The work behind it goes on; `restart` below is what stops it.
