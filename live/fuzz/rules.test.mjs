@@ -332,6 +332,12 @@ describe('the rules', () => {
       assert.deepEqual(check('undo-keeps-mode', shown('Off', [['5', []]]), { before: shown('On', [['5', ['5']]]), action: 'undo' }), [])
       assert.deepEqual(check('undo-keeps-mode', shown('On'), { before: shown('On'), action: 'undo' }), [])
     })
+    it('reports a mode an Undo of an entered digit moved, though the digit took its color with it: a press of the button enters no digit', () => {
+      assert.deepEqual(check('undo-keeps-mode', shown('Off'), { before: shown('On', [['5', ['5']]]), action: 'undo' }), ['an Undo took the mode from On to Off with more than a coloring: it changed a digit'])
+    })
+    it('holds for the Undo straight after a Restart, which brings back the digits of the board before it', () => {
+      assert.deepEqual(check('undo-keeps-mode', shown('Off', [['5', ['5']]]), { before: shown('On'), action: 'undo', earlier: { action: 'restart', page: {} } }), [])
+    })
     it('reads a single Undo alone: a press of the button, and undoing back to the start, which may end on the colors it began with, are not held to it', () => {
       for (const action of ['color mode', 'undo all', 'redo']) assert.deepEqual(check('undo-keeps-mode', shown('Off'), { before: shown('On'), action }), [], action)
     })
