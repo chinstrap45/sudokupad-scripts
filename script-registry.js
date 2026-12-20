@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { headerField } = require('./userscript-header.js')
 
 // A script's old install address, which every copy installed from it still checks for updates, to its new one. The old file stays
 // frozen at one handover version whose @updateURL and @downloadURL name the new file, so those copies' next update leads there (#1620;
@@ -23,6 +24,10 @@ const savesSettings = (file) => !NO_SETTINGS_SCRIPTS.includes(file)
 // Every published script is here; test/build.test.js asserts it.
 const SOURCE_FOLDERS = { 'adjustable-grid-labels.user.js': 'src/adjustable-grid-labels', 'auto-color-cells.user.js': 'src/auto-color-cells', 'auto-rules-resizer.user.js': 'src/auto-rules-resizer', 'dark-page.user.js': 'src/dark-page', 'logic-masters-list-tools.user.js': 'src/logic-masters-list-tools', 'logic-masters-puzzle-preview.user.js': 'src/logic-masters-puzzle-preview', 'pen-tool-extras.user.js': 'src/pen-tool-extras', 'progress-backup.user.js': 'src/progress-backup', 'text-anywhere.user.js': 'src/text-anywhere', 'ui-tweaks.user.js': 'src/ui-tweaks' }
 const publishedScriptFiles = () => fs.readdirSync(__dirname).filter((f) => f.endsWith('.user.js') && !(f in HANDOVERS)).sort()
+// A script's name as a changelog line gives it, from its source: its @name without the "SudokuPad " lead and any "(dev)" suffix, so "SudokuPad UI Tweaks" is "UI Tweaks".
+const nameOf = (source) => headerField(source, 'name').replace(/^SudokuPad /, '').replace(/\s*\(dev\)$/i, '')
+const scriptName = (file) => nameOf(fs.readFileSync(path.join(__dirname, file), 'utf8'))
+const scriptFileByName = (name) => publishedScriptFiles().find((file) => scriptName(file) === name)
 const scriptFiles = () => publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f))
 
 // A source folder's entry file, from the repo root.
@@ -71,4 +76,4 @@ const guardIds = () => scriptFiles().map((file) => guardId(ownCode(file)))
 // The scripts that import the welcome bar (lib/welcome-bar.js).
 const welcomeBarScripts = () => scriptFiles().filter((file) => libsOf(file).includes('welcome-bar'))
 
-module.exports = { SOURCE_FOLDERS, entryIn, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, publishedScriptFiles, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }
+module.exports = { SOURCE_FOLDERS, entryIn, entryOf, srcModules, libsOf, ownCode, HANDOVERS, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, savesSettings, publishedScriptFiles, nameOf, scriptName, scriptFileByName, scriptFiles, scriptSource, guardId, guardIds, welcomeBarScripts }

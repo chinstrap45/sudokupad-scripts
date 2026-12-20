@@ -1993,9 +1993,9 @@ test('noteChanged: a new note changes with any text, and not with none', () => {
 })
 
 // "Draw tool", Text Anywhere's old name, stays only where a rename would lose data: the old stored keys a start copies from. docs/research's notes,
-// its script that pictures the site page under the old name, and the two ADRs about the old install address record history. "drawing", the old name of its notes, is retired in Text Anywhere's own files only:
+// its script that pictures the site page under the old name, the two ADRs about the old install address and changelog-history.json (#1764) record history. "drawing", the old name of its notes, is retired in Text Anywhere's own files only:
 // the other scripts draw.
-const OLD_NAME_RECORDS = ['docs/research/site/site-text-anywhere-fit-screenshot.mjs', 'docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md', 'docs/adr/0011-the-old-install-address-is-removed.md']
+const OLD_NAME_RECORDS = ['docs/research/site/site-text-anywhere-fit-screenshot.mjs', 'docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md', 'docs/adr/0011-the-old-install-address-is-removed.md', 'changelog-history.json']
 const RETIRED_NAME = /draw.?tool/i
 const RETIRED_IN_TEXT_ANYWHERE = /draw.?tool|drawing/i
 const isTextAnywhereFile = (file) => /^(text-anywhere\.user\.js|src\/text-anywhere\/|live\/text-anywhere\/|docs\/research\/text-anywhere\/)/.test(file)

@@ -1,0 +1,2400 @@
+{
+  "cutoff": "1be3a0d9192a61d3612b527aad6d5176c81ca82f",
+  "entries": [
+    {
+      "date": "2026-11-02",
+      "script": "Auto Color Cells",
+      "text": "First release, as Color by Digit: color each cell by the digit in it."
+    },
+    {
+      "date": "2026-11-02",
+      "script": "Auto Color Cells",
+      "text": "The Color by Digit button can be clicked and is easy to see."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Auto Color Cells",
+      "text": "Digit Color (later folded into this script) is released: each digit gets its own color, in entered digits and in marks."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Auto Color Cells",
+      "text": "Digit Color: a mark that conflicts gets a red outline and keeps its digit color."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "First release, as Pen Color: change the pen tool's nine colors."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Auto Color Cells",
+      "text": "Digit Color: a conflicting mark gets a small red circle behind it in place of the outline."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "Pen Color starts from the current cell color page, darkened."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "Edge Marks (later folded into this script) is released: arrow and dot pen marks on cell borders."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Dark Page",
+      "text": "First release: the page around the puzzle turns black."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Auto Color Cells",
+      "text": "Digit Color: a conflict circle sits centred on the digit's ink."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "Pen Color's buttons are laid out like the cell color page, and the darkest gray is now black."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Auto Color Cells",
+      "text": "The script's version shows in SudokuPad's settings."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "The script's version shows in SudokuPad's settings."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Dark Page",
+      "text": "The script's version shows in SudokuPad's settings."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Auto Color Cells",
+      "text": "The version shows as small text in the options dialog, not on the button."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "The version shows as small text in the options dialog, not on the button."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Auto Color Cells",
+      "text": "The palette is picked by page, 3 by 3, and Clear all replaces Custom."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Dark Page",
+      "text": "An options dialog changes the page color."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "Hold a pen color button to edit that color in place."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Auto Color Cells",
+      "text": "A cell whose centre marks all fall in one group is colored too."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Auto Color Cells",
+      "text": "The button moves to the bottom row of controls."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Dark Page",
+      "text": "The control buttons go dark when the page color is dark."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "Pen Color and Edge Marks become one script, Pen Tool Extras, with line and edge mark thickness."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "UI Tweaks",
+      "text": "First release, as No Tab Letters: the Tab key no longer types letters into the grid."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "A right click on an edge steps backwards through the marks."
+    },
+    {
+      "date": "2026-11-03",
+      "script": "Pen Tool Extras",
+      "text": "Corner marks, cycled like edge marks."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A transparency slider for pen marks."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "Thickness and opacity sliders sit in the pen panel."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A press on the options dialog's buttons no longer leaves a pen mark under them."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A press on the options dialog's dimmed background no longer leaves a pen mark."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A second page of nine dotted pens."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A color grid and slider options in the dialog, a dash length for page 2, and thickness up to 16."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A third pen page of directional chevron lines."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "Edge marks stay visible over thick lines."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A SudokuPad colors button, dashed lines on page 2 and full-width chevron lines."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Auto Color Cells",
+      "text": "The preloaded palettes sit in new default positions."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "Pen marks get a white outline, and page 3 has filled arrow lines."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A middle click erases a whole line."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Dark Page",
+      "text": "A bit more margin is kept round the puzzle, so its white outline is cut off less."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Dark Page",
+      "text": "The replay tool's readout takes the page's text color."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Auto Color Cells",
+      "text": "Auto mode keeps the cell colors in step with the digits as you solve."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "When a SudokuPad change breaks one feature, only that feature turns off."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Auto Color Cells",
+      "text": "Profiles, a profile menu on the button, and a new icon."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Auto Color Cells",
+      "text": "The button shows its digit, a click on a profile row picks it, the number pad works, and the dialog has a new look."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Auto Color Cells",
+      "text": "A red x in each group's corner removes it, in place of the Remove button."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A redesigned dialog, line style toggles, arrow spacing and a middle-click switch."
+    },
+    {
+      "date": "2026-11-04",
+      "script": "Pen Tool Extras",
+      "text": "A settings gear on the pen tool button."
+    },
+    {
+      "date": "2026-11-05",
+      "script": "Pen Tool Extras",
+      "text": "The page 1 color buttons show a solid line."
+    },
+    {
+      "date": "2026-11-05",
+      "script": "Pen Tool Extras",
+      "text": "The settings gear stays visible while the pen tool is selected."
+    },
+    {
+      "date": "2026-11-05",
+      "script": "Pen Tool Extras",
+      "text": "Pen color presets, and the pen colors never change on their own."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Auto Rules Resizer",
+      "text": "First release: SudokuPad's rules pane is fitted to the screen."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Auto Color Cells",
+      "text": "Turning auto mode on colors the digits and centre marks already entered."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Pen Tool Extras",
+      "text": "A line mode button in the pen panel, and the sliders are labelled on their tracks."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Auto Color Cells",
+      "text": "Entropic and Modular preloaded profiles, added to every install."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Auto Rules Resizer",
+      "text": "Settings for the largest auto width and height, height fitted first, and f+ and f- buttons on hover."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Auto Rules Resizer",
+      "text": "It no longer stands down when the stream script is running."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Pen Tool Extras",
+      "text": "Arrow spacing and head size follow the line thickness less."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Auto Color Cells",
+      "text": "Copy and paste the script's settings from one browser to another."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Pen Tool Extras",
+      "text": "Copy and paste the script's settings from one browser to another."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Dark Page",
+      "text": "Copy and paste the script's settings from one browser to another."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Auto Rules Resizer",
+      "text": "Copy and paste the script's settings from one browser to another."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Pen Tool Extras",
+      "text": "The panel sliders sit in a button box, and the mode icons stay put on hover."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Pen Tool Extras",
+      "text": "A compact, two-column settings dialog."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Auto Color Cells",
+      "text": "The script's name is title-cased in SudokuPad's settings."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Dark Page",
+      "text": "The script's name is title-cased in SudokuPad's settings."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Auto Rules Resizer",
+      "text": "The script's name is title-cased in SudokuPad's settings."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Pen Tool Extras",
+      "text": "Shorter color buttons and a full-size row of controls."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Pen Tool Extras",
+      "text": "The button box behind the panel sliders is gone."
+    },
+    {
+      "date": "2026-11-06",
+      "script": "Pen Tool Extras",
+      "text": "Thickness moves in half steps."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Pen Tool Extras",
+      "text": "Edit mode's color pickers stay out of the panel grid."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "First release, as Draw Tool: freehand drawing and text on the board."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "Color by Digit takes in Digit Color: Cell, Digit, Both and Off modes."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "The Draw button comes after every other tool button."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "A redesigned settings dialog."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Its own colors, Size and Opacity sliders, a Shape mode and a settings dialog."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "The dialog has Mode, Cell and Digit pulldowns, and the profile list is only for editing."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "The dialog pulldowns have their labels on the left."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Shapes snap to a quarter-cell grid."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Clear all is a trash can icon in the panel."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "Paint digits in the dialog with a palette brush."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "A middle click erases, shapes follow the drag exactly, and strokes are smoother."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "The button shows chips for a run of cells and the mode, with a compact menu and list."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Pen Tool Extras",
+      "text": "A right click erases, and stepping marks backwards is gone."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "The button moves to a second bottom row when the first is full."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Pen Tool Extras",
+      "text": "Middle-click delete is removed."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Middle-click delete is removed."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Edit mode shows no stray button edges."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "The bottom row is capped in width, and the Digit strip shows numbers."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "In the settings dialog, the 0 key sits under 7."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Color Cells",
+      "text": "Each mode picks the button's digits, and Both shows the most color variety."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "The sliders drag like Pen Tool Extras' sliders."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "The Shape button shows the next shape, and the color buttons show the current one."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Drag a line, shape or text to move it."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Draw Tool becomes Text Annotation: text notes only."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Notes can go anywhere on the page except on the controls."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Select notes, drag a rectangle to select several, and the panel edits the selection."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "A halo, multi-line notes and markdown."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "A long note wraps and scrolls in its own box."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "A note stays reachable after the window is resized."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "The panel follows the open note, and notes slide with the solver notes."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Moving a note follows the pointer more smoothly."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Auto Rules Resizer",
+      "text": "The corners and font bar show on hover."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Text Anywhere",
+      "text": "Size and Outline menu buttons replace the size slider."
+    },
+    {
+      "date": "2026-11-07",
+      "script": "Dark Page",
+      "text": "The white box behind the board fits the board exactly."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Four corner handles resize a selected note."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "The tool button icon is outlined, not a solid square."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A background box color and Frame option in the settings dialog."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Size and Transparency sliders; Outline moves to the settings."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Markdown bullet lines, and the arrow keys nudge a note."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Transparency fades the whole note, box and outline too."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Text Annotation is renamed Text Anywhere."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "The digit keys 1 to 9 pick the pen color."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "The Background icon is centred."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "A Save that fails says so and keeps the settings dialog open."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "A Save that fails says so and keeps the settings dialog open."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Dark Page",
+      "text": "A Save that fails says so and keeps the settings dialog open."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A Save that fails says so and keeps the settings dialog open."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Rules Resizer",
+      "text": "A Save that fails says so and keeps the settings dialog open."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Notes are saved under the puzzle they were made on."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "A click SudokuPad queues but never sends switches the marks off."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Notes are saved before they are redrawn, so a redraw error never loses an edit."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "When a SudokuPad change breaks one feature, only that feature turns off."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "When a SudokuPad change breaks one feature, only that feature turns off."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Dark Page",
+      "text": "When a SudokuPad change breaks one feature, only that feature turns off."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "When a SudokuPad change breaks one feature, only that feature turns off."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "UI Tweaks",
+      "text": "When a SudokuPad change breaks one feature, only that feature turns off."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Rules Resizer",
+      "text": "When a SudokuPad change breaks one feature, only that feature turns off."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A held arrow key keeps nudging, speeding up."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "A centre dot joins the cell cycle, and cell marks can be turned off."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Undo after Restart brings the notes back."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A saved note that cannot be read is kept, and the rest still load."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "A click left of the panel buttons no longer marks the grid."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A note moves for good only when you move it."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "The CELL, DIGIT, BOTH or OFF word is back above the chips."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Pick the halo, box color and box border in the settings dialog by sample."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A resized short note can shrink back to its own width."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A hover outline, a move cursor, bigger handles and a solid selection outline."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A dragged note snaps gently to cell and note edges and middles."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Symbols as you type, checklists, and a see-through note while dragging."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "Undo and Redo keep the mode in step with the board."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "UI Tweaks",
+      "text": "A held Tab no longer types letters."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Dark Page",
+      "text": "Readable text on any page color, a focus ring, a live preview, and hover and press states in the dialog."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Rules Resizer",
+      "text": "Better line height, no empty scroll bar, nicer wrapping and hyphens, a readable line length, a refit when the rules change, and the scroll place kept."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Dark Page",
+      "text": "No white flash before the dark page shows on load."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A steady drag cursor, soft fades, a hint in an empty box, and crisp positions."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Escape, Enter or a click away ends a note, spaces at the ends are trimmed, and a drag can be cancelled."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "Focus, hover and press states, bigger targets, and the keyboard works in the dialog."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Text starts where you click, and the caret is where you clicked, in the note color."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "Chips at 60%, a menu fade, empty-profile cells, a row slide, and less motion when the system asks for it."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "Shows what an erase or a click will do, in the pen's style."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Snapping only when the pointer slows, nudging without the frame, restored notes selected, and Shift locks an axis."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "A failed Save puts every setting back as it was."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "A failed Save puts every setting back as it was."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Dark Page",
+      "text": "A failed Save puts every setting back as it was."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A failed Save puts every setting back as it was."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Rules Resizer",
+      "text": "A failed Save puts every setting back as it was."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "Press states, a crosshair, an erase fade, picker motion, less motion when asked, and bigger hit areas."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "The hover preview of a mark is removed."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "The mode word on the button has a light outline, for Dark Page."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "The delete fades and the crosshair cursor are removed."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "The delete fade is removed."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Notes may sit on SudokuPad's controls again."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "The arrow drag hint and the erase preview fade together."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "A see-through white box sits behind every mode word."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A drag inside a note being edited selects text; only its edge moves it."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Checklist syntax is more forgiving, and an empty item keeps its box."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Rules Resizer",
+      "text": "A sideways corner drag keeps the pane's height."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "Every feature switched off by a SudokuPad change is logged, and the settings dialog has Copy error log and Clear."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Pen Tool Extras",
+      "text": "Every feature switched off by a SudokuPad change is logged, and the settings dialog has Copy error log and Clear."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Dark Page",
+      "text": "Every feature switched off by a SudokuPad change is logged, and the settings dialog has Copy error log and Clear."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Every feature switched off by a SudokuPad change is logged, and the settings dialog has Copy error log and Clear."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "UI Tweaks",
+      "text": "Every feature switched off by a SudokuPad change is logged, and the settings dialog has Copy error log and Clear."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Rules Resizer",
+      "text": "Every feature switched off by a SudokuPad change is logged, and the settings dialog has Copy error log and Clear."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "UI Tweaks",
+      "text": "No Tab Letters becomes UI Tweaks, with options to hide Toggle Selection and to wrap the buttons."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "The open note is saved as you type, so a reload keeps it."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Rules Resizer",
+      "text": "The fit tries height first, then width, then smaller text."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "A given hidden by fog gets no color."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Color Cells",
+      "text": "Undo after Restart keeps the mode."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Delete in the middle of a move cancels the move, so the note stays deleted."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Ctrl+Enter finishes the open note, like Escape."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Auto Rules Resizer",
+      "text": "The rules use the page's spare height without SudokuPad shrinking the controls."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Snapping also uses a ring of cells round the board."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "Inline code and code blocks in notes."
+    },
+    {
+      "date": "2026-11-08",
+      "script": "Text Anywhere",
+      "text": "A note can start on empty space inside SudokuPad's controls box."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "Discord formatting in notes."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "Ctrl+C no longer causes an error."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "Notes blur with the grid while SudokuPad is paused."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "Ctrl+Z and Ctrl+Y undo and redo typing inside the open note."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "A Font setting, and narrower pulldowns in the settings dialog."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Auto Color Cells",
+      "text": "Color edit mode ends on Escape, a press outside, letting go of Alt, leaving the window or a page change."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Pen Tool Extras",
+      "text": "Color edit mode ends on Escape, a press outside, letting go of Alt, leaving the window or a page change."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "Color edit mode ends on Escape, a press outside, letting go of Alt, leaving the window or a page change."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "The + and - keys change the text size."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "T switches to the Text tool."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "An eye button beside the sliders shows or hides all notes."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Auto Color Cells",
+      "text": "A full browser storage is reported as such, not as SudokuPad having changed."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Pen Tool Extras",
+      "text": "A full browser storage is reported as such, not as SudokuPad having changed."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Dark Page",
+      "text": "A full browser storage is reported as such, not as SudokuPad having changed."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "A full browser storage is reported as such, not as SudokuPad having changed."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "UI Tweaks",
+      "text": "A full browser storage is reported as such, not as SudokuPad having changed."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Auto Rules Resizer",
+      "text": "A full browser storage is reported as such, not as SudokuPad having changed."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "The halo no longer hides struck-through letters."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Auto Color Cells",
+      "text": "A failed Save or Paste puts every setting back."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Pen Tool Extras",
+      "text": "A failed Save or Paste puts every setting back."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Dark Page",
+      "text": "A failed Save or Paste puts every setting back."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "A failed Save or Paste puts every setting back."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "UI Tweaks",
+      "text": "A failed Save or Paste puts every setting back."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Auto Rules Resizer",
+      "text": "A failed Save or Paste puts every setting back."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Auto Rules Resizer",
+      "text": "A puzzle's font nudge and dragged pane are kept for that puzzle."
+    },
+    {
+      "date": "2026-11-09",
+      "script": "Text Anywhere",
+      "text": "The script is named Text Anywhere everywhere, and keeps the notes and settings saved under its old name."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "UI Tweaks",
+      "text": "Wrap buttons wraps after five even when the bottom row has a set width."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Pen Tool Extras",
+      "text": "The erase preview is removed, and nothing dims during a right press."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Text Anywhere",
+      "text": "A note that scrolls always shows its scroll bar."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Text Anywhere",
+      "text": "The slider is labelled Opacity, and a panel change on a note also sets the next note."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Pen Tool Extras",
+      "text": "The transparency slider is labelled Opacity."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Text Anywhere",
+      "text": "A right-click erase removes notes on release, and Escape cancels it."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Auto Color Cells",
+      "text": "Undo of a profile switch or a dialog Save also restores the profile in use."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Text Anywhere",
+      "text": "The chosen color preset stays in force, Restore defaults, and Paste replaces only the pasted settings."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Pen Tool Extras",
+      "text": "The + and - keys step the Thickness slider."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Auto Color Cells",
+      "text": "The settings dialog lists which features are off."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Pen Tool Extras",
+      "text": "The settings dialog lists which features are off."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Dark Page",
+      "text": "The settings dialog lists which features are off."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Text Anywhere",
+      "text": "The settings dialog lists which features are off."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "UI Tweaks",
+      "text": "The settings dialog lists which features are off."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Auto Rules Resizer",
+      "text": "The settings dialog lists which features are off."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Auto Rules Resizer",
+      "text": "The script is named Auto Rules Resizer in full."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "UI Tweaks",
+      "text": "The Tampermonkey menu command is gone."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Text Anywhere",
+      "text": "The + and - keys step each selected note from its own size, and ignore Ctrl, Alt and Meta."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Text Anywhere",
+      "text": "The Darker page colors a note cannot use are named."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Pen Tool Extras",
+      "text": "The settings button is left out when the settings dialog is off."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Auto Color Cells",
+      "text": "Restore defaults in the settings dialog."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Dark Page",
+      "text": "Restore defaults in the settings dialog."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "UI Tweaks",
+      "text": "Restore defaults in the settings dialog."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Auto Color Cells",
+      "text": "The swatch grid in the settings dialog is as wide as the preset pulldown."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Pen Tool Extras",
+      "text": "The swatch grid in the settings dialog is as wide as the preset pulldown."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Text Anywhere",
+      "text": "The swatch grid in the settings dialog is as wide as the preset pulldown."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Auto Color Cells",
+      "text": "ChinStrap is named in the settings dialog."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Pen Tool Extras",
+      "text": "ChinStrap is named in the settings dialog."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Dark Page",
+      "text": "ChinStrap is named in the settings dialog."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Text Anywhere",
+      "text": "ChinStrap is named in the settings dialog."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "UI Tweaks",
+      "text": "ChinStrap is named in the settings dialog."
+    },
+    {
+      "date": "2026-11-10",
+      "script": "Auto Rules Resizer",
+      "text": "ChinStrap is named in the settings dialog."
+    },
+    {
+      "date": "2026-11-14",
+      "script": "Text Anywhere",
+      "text": "A press on another script's popup menu opens no note."
+    },
+    {
+      "date": "2026-11-14",
+      "script": "Text Anywhere",
+      "text": "A load, Restart or Undo drops a nudge not yet saved."
+    },
+    {
+      "date": "2026-11-16",
+      "script": "Auto Rules Resizer",
+      "text": "A shrunk pane no longer pushes the controls column past the window's edge."
+    },
+    {
+      "date": "2026-11-17",
+      "script": "Auto Color Cells",
+      "text": "Orange low digits and light-blue high cells, a clearer button, a tidier dialog, and Undo into Cell brings back its profile."
+    },
+    {
+      "date": "2026-11-17",
+      "script": "Pen Tool Extras",
+      "text": "A ring on the selected pen, the gear in its own column, a steady dialog height and an honest Clear message."
+    },
+    {
+      "date": "2026-11-17",
+      "script": "Text Anywhere",
+      "text": "Default color 2, a ringed selected swatch, new-note size from the grid, hold + or - to repeat, and a dialog that fits a laptop screen."
+    },
+    {
+      "date": "2026-11-17",
+      "script": "Dark Page",
+      "text": "Dark trays, a black dimming overlay, a bordered readout and a labelled color swatch; notes off the board take the page color."
+    },
+    {
+      "date": "2026-11-17",
+      "script": "Auto Rules Resizer",
+      "text": "Limits refuse values under the drag floor, Restore defaults, a Reset puzzle size button, and the controls stay out of the rules text."
+    },
+    {
+      "date": "2026-11-17",
+      "script": "UI Tweaks",
+      "text": "The option hints name the Select button and say Wrap buttons does nothing with Color by Digit."
+    },
+    {
+      "date": "2026-11-18",
+      "script": "Auto Color Cells",
+      "text": "A failed Copy of the settings says \"Could not copy\"."
+    },
+    {
+      "date": "2026-11-18",
+      "script": "Pen Tool Extras",
+      "text": "A failed Copy of the settings says \"Could not copy\"."
+    },
+    {
+      "date": "2026-11-18",
+      "script": "Dark Page",
+      "text": "A failed Copy of the settings says \"Could not copy\"."
+    },
+    {
+      "date": "2026-11-18",
+      "script": "Text Anywhere",
+      "text": "A failed Copy of the settings says \"Could not copy\"."
+    },
+    {
+      "date": "2026-11-18",
+      "script": "UI Tweaks",
+      "text": "A failed Copy of the settings says \"Could not copy\"."
+    },
+    {
+      "date": "2026-11-18",
+      "script": "Auto Rules Resizer",
+      "text": "A failed Copy of the settings says \"Could not copy\"."
+    },
+    {
+      "date": "2026-11-18",
+      "script": "Auto Rules Resizer",
+      "text": "Only a size you set is saved, never one the fit made."
+    },
+    {
+      "date": "2026-11-18",
+      "script": "Auto Rules Resizer",
+      "text": "Nell Gwyn is credited in the script."
+    },
+    {
+      "date": "2026-11-21",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "First release: puzzle previews in the Logic Masters lists (credit: juggler)."
+    },
+    {
+      "date": "2026-11-21",
+      "script": "UI Tweaks",
+      "text": "A Digit pad size setting."
+    },
+    {
+      "date": "2026-11-21",
+      "script": "Pen Tool Extras",
+      "text": "Holding a thickness key repeats, like Text Anywhere's + and -."
+    },
+    {
+      "date": "2026-11-21",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "Lookups run two at a time, 250 ms apart."
+    },
+    {
+      "date": "2026-11-21",
+      "script": "Auto Rules Resizer",
+      "text": "A shrink held back by the height floor no longer pushes the controls column past the window."
+    },
+    {
+      "date": "2026-11-21",
+      "script": "Text Anywhere",
+      "text": "Backspace right after a symbol swap undoes the swap."
+    },
+    {
+      "date": "2026-11-21",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "Every puzzle link is looked up, one request at a time, and a failed lookup affects only its own link."
+    },
+    {
+      "date": "2026-11-21",
+      "script": "Pen Tool Extras",
+      "text": "Left Alt no longer opens edit mode."
+    },
+    {
+      "date": "2026-11-21",
+      "script": "Text Anywhere",
+      "text": "Left Alt no longer opens edit mode."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Auto Color Cells",
+      "text": "A reload after Restart and Undo to the start keeps the cells uncolored."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Auto Color Cells",
+      "text": "Clearer wording in the script: its description, its settings label and the bar shown when SudokuPad switches a feature off."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Pen Tool Extras",
+      "text": "Clearer wording in the script: its description, its settings label and the bar shown when SudokuPad switches a feature off."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Dark Page",
+      "text": "Clearer wording in the script: its description, its settings label and the bar shown when SudokuPad switches a feature off."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Text Anywhere",
+      "text": "Clearer wording in the script: its description, its settings label and the bar shown when SudokuPad switches a feature off."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "UI Tweaks",
+      "text": "Clearer wording in the script: its description, its settings label and the bar shown when SudokuPad switches a feature off."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Auto Rules Resizer",
+      "text": "Clearer wording in the script: its description, its settings label and the bar shown when SudokuPad switches a feature off."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Text Anywhere",
+      "text": "Tint always mixes into the light page color."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Auto Color Cells",
+      "text": "Updates and support links now come from the chinstrap45/sudokupad-scripts repository."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Pen Tool Extras",
+      "text": "Updates and support links now come from the chinstrap45/sudokupad-scripts repository."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Dark Page",
+      "text": "Updates and support links now come from the chinstrap45/sudokupad-scripts repository."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Text Anywhere",
+      "text": "Updates and support links now come from the chinstrap45/sudokupad-scripts repository."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "UI Tweaks",
+      "text": "Updates and support links now come from the chinstrap45/sudokupad-scripts repository."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Auto Rules Resizer",
+      "text": "Updates and support links now come from the chinstrap45/sudokupad-scripts repository."
+    },
+    {
+      "date": "2026-11-22",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "Updates and support links now come from the chinstrap45/sudokupad-scripts repository."
+    },
+    {
+      "date": "2026-11-23",
+      "script": "UI Tweaks",
+      "text": "Right-drag pans only when zoomed in."
+    },
+    {
+      "date": "2026-11-23",
+      "script": "UI Tweaks",
+      "text": "The mouse wheel changes mode, and Shift+wheel zooms."
+    },
+    {
+      "date": "2026-11-23",
+      "script": "Text Anywhere",
+      "text": "Notes follow a scrolled board."
+    },
+    {
+      "date": "2026-11-23",
+      "script": "Pen Tool Extras",
+      "text": "A press that slides past SudokuPad's click distance still steps the mark cycle."
+    },
+    {
+      "date": "2026-11-24",
+      "script": "UI Tweaks",
+      "text": "A shorter description."
+    },
+    {
+      "date": "2026-11-24",
+      "script": "Text Anywhere",
+      "text": "A double click on a note opens it from any mode."
+    },
+    {
+      "date": "2026-11-26",
+      "script": "Auto Color Cells",
+      "text": "An on/off button, with Cell and Digit checkboxes in the profile menu."
+    },
+    {
+      "date": "2026-11-26",
+      "script": "UI Tweaks",
+      "text": "Right drag works when SudokuPad's Large Puzzle feature loads late."
+    },
+    {
+      "date": "2026-11-26",
+      "script": "Auto Rules Resizer",
+      "text": "The controls column stays in the window after a shrink, f+ or a grow."
+    },
+    {
+      "date": "2026-11-27",
+      "script": "Pen Tool Extras",
+      "text": "Leaving the window or switching tools drops a right-drag erase."
+    },
+    {
+      "date": "2026-11-27",
+      "script": "Text Anywhere",
+      "text": "Restore defaults resets Size and Opacity."
+    },
+    {
+      "date": "2026-11-27",
+      "script": "Auto Color Cells",
+      "text": "Restore defaults resets the On, Cell and Digit boxes."
+    },
+    {
+      "date": "2026-11-27",
+      "script": "Pen Tool Extras",
+      "text": "A new + or - press takes over from a held size key."
+    },
+    {
+      "date": "2026-11-27",
+      "script": "Text Anywhere",
+      "text": "A new + or - press takes over from a held size key."
+    },
+    {
+      "date": "2026-11-27",
+      "script": "Auto Rules Resizer",
+      "text": "Sizings are kept for the last 50 puzzles only."
+    },
+    {
+      "date": "2026-11-27",
+      "script": "Auto Rules Resizer",
+      "text": "Paste refuses a limit below the floor."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Auto Color Cells",
+      "text": "A press outside the profile menu only closes it."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Text Anywhere",
+      "text": "A lost pointer cancels a move or resize, and digit keys wait until a gesture ends."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Text Anywhere",
+      "text": "Opening a puzzle with notes keeps it among the 50 puzzles kept."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Text Anywhere",
+      "text": "Size and Opacity rows in the settings dialog, and opening a dialog stops a held + or -."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Auto Color Cells",
+      "text": "Holding a color button to edit it ends when the pointer moves off it."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Pen Tool Extras",
+      "text": "Holding a color button to edit it ends when the pointer moves off it."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Text Anywhere",
+      "text": "Holding a color button to edit it ends when the pointer moves off it."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Auto Rules Resizer",
+      "text": "A corner drag reverts on Escape, saves once on release, and a double click clears the size."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Auto Color Cells",
+      "text": "A press on the settings dialog's dimmed background leaves no pen mark."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Pen Tool Extras",
+      "text": "A press on the settings dialog's dimmed background leaves no pen mark."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Dark Page",
+      "text": "A press on the settings dialog's dimmed background leaves no pen mark."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Text Anywhere",
+      "text": "A press on the settings dialog's dimmed background leaves no pen mark."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "UI Tweaks",
+      "text": "A press on the settings dialog's dimmed background leaves no pen mark."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Auto Rules Resizer",
+      "text": "A press on the settings dialog's dimmed background leaves no pen mark."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Pen Tool Extras",
+      "text": "A press outside that only closes a menu or dialog no longer draws."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Adjustable Grid Labels",
+      "text": "First release: row and column labels on four sides, with a pickable r1c1."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Adjustable Grid Labels",
+      "text": "Labels sit outside the puzzle's art."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Adjustable Grid Labels",
+      "text": "The board is refitted after the labels move out."
+    },
+    {
+      "date": "2026-11-28",
+      "script": "Adjustable Grid Labels",
+      "text": "A bottom-row button with a menu, and look options in the settings dialog."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "A light band marks the hovered cell's row and column labels."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "A new button icon, and joined label bands with white numbers."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "One dark frame under Dark Page, joined corners, and a choice of 2 or 4 sides."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "Size and Color in the menu, and Highlight on hover in the dialog."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "The hover band covers the whole band cell, square and lighter, and hides while a mouse button is held."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "With 2 sides the bands run the board's whole length."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "The menu's Size slider matches the other scripts' sliders, and the numbers have no outline."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "The menu's look options sit on one row."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Text Anywhere",
+      "text": "Ctrl+Z while pressing a note no longer undoes SudokuPad's moves."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "The label highlight follows the selection, and the last press under the pen tool."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "A preview shows only once it is saved."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "Label size runs from 20% to 120%."
+    },
+    {
+      "date": "2026-11-29",
+      "script": "Adjustable Grid Labels",
+      "text": "The selected cell is named in the top-left band corner."
+    },
+    {
+      "date": "2026-11-30",
+      "script": "Adjustable Grid Labels",
+      "text": "The labels are left out of SudokuPad's screenshot."
+    },
+    {
+      "date": "2026-12-01",
+      "script": "Adjustable Grid Labels",
+      "text": "A light frame under Dark Page, and band and highlight colors."
+    },
+    {
+      "date": "2026-12-01",
+      "script": "Logic Masters List Tools",
+      "text": "First release: a random unsolved puzzle, and unobserve solved puzzles."
+    },
+    {
+      "date": "2026-12-01",
+      "script": "Adjustable Grid Labels",
+      "text": "Letters before label 1, and a labelled range per puzzle."
+    },
+    {
+      "date": "2026-12-02",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "It no longer runs on the statistics overview page."
+    },
+    {
+      "date": "2026-12-02",
+      "script": "Pen Tool Extras",
+      "text": "Outline width from 0.5 to 4 in half steps, default 1."
+    },
+    {
+      "date": "2026-12-02",
+      "script": "Text Anywhere",
+      "text": "Shift then Delete no longer switches the tool off, and held Ctrl+Z, Ctrl+Y and arrow keys wait during a resize or move."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Logic Masters List Tools",
+      "text": "The menu closes on a second click, Escape or a click elsewhere."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "Alt text on previews and readable failure text."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Auto Color Cells",
+      "text": "The profile menu works from the keyboard, and OFF is readable."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Pen Tool Extras",
+      "text": "Restore defaults resets the mark boxes."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Auto Rules Resizer",
+      "text": "The buttons stay clear of the rules text."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Adjustable Grid Labels",
+      "text": "Opposite sides take the same spacing."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Auto Color Cells",
+      "text": "A fresh install starts off."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Auto Color Cells",
+      "text": "Opening the script's settings leaves the board and the selection alone."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Pen Tool Extras",
+      "text": "Opening the script's settings leaves the board and the selection alone."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Dark Page",
+      "text": "Opening the script's settings leaves the board and the selection alone."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Text Anywhere",
+      "text": "Opening the script's settings leaves the board and the selection alone."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "UI Tweaks",
+      "text": "Opening the script's settings leaves the board and the selection alone."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Auto Rules Resizer",
+      "text": "Opening the script's settings leaves the board and the selection alone."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "Adjustable Grid Labels",
+      "text": "Opening the script's settings leaves the board and the selection alone."
+    },
+    {
+      "date": "2026-12-03",
+      "script": "UI Tweaks",
+      "text": "Alt no longer leaves letters, and an option lets only the letter button switch."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Text Anywhere",
+      "text": "Delete released under a held Shift no longer switches to Corner."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Auto Color Cells",
+      "text": "One settings section for all the scripts, and a settings dialog that takes the keyboard focus."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Pen Tool Extras",
+      "text": "One settings section for all the scripts, and a settings dialog that takes the keyboard focus."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Dark Page",
+      "text": "One settings section for all the scripts, and a settings dialog that takes the keyboard focus."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Text Anywhere",
+      "text": "One settings section for all the scripts, and a settings dialog that takes the keyboard focus."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "UI Tweaks",
+      "text": "One settings section for all the scripts, and a settings dialog that takes the keyboard focus."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Auto Rules Resizer",
+      "text": "One settings section for all the scripts, and a settings dialog that takes the keyboard focus."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Adjustable Grid Labels",
+      "text": "One settings section for all the scripts, and a settings dialog that takes the keyboard focus."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Pen Tool Extras",
+      "text": "The first run offers to switch the pen tool on."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "Each preview's space is reserved, so the list stops growing."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Text Anywhere",
+      "text": "A click away from an open note starts the next note there."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Text Anywhere",
+      "text": "Readable starting colors, and readable notes beside the board with Dark Page on."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Auto Color Cells",
+      "text": "Save stays in view in a short window."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Pen Tool Extras",
+      "text": "Save stays in view in a short window."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Dark Page",
+      "text": "Save stays in view in a short window."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Text Anywhere",
+      "text": "Save stays in view in a short window."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "UI Tweaks",
+      "text": "Save stays in view in a short window."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Auto Rules Resizer",
+      "text": "Save stays in view in a short window."
+    },
+    {
+      "date": "2026-12-04",
+      "script": "Adjustable Grid Labels",
+      "text": "Save stays in view in a short window."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Auto Color Cells",
+      "text": "Coloring a newly opened puzzle is not one of the player's moves."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Auto Color Cells",
+      "text": "Room for twenty profiles."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Auto Color Cells",
+      "text": "In Both, a digit reads on its own cell's color."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Auto Color Cells",
+      "text": "The button is grayed when a SudokuPad change has switched its feature off."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Pen Tool Extras",
+      "text": "The button is grayed when a SudokuPad change has switched its feature off."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Text Anywhere",
+      "text": "The button is grayed when a SudokuPad change has switched its feature off."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Auto Rules Resizer",
+      "text": "The button is grayed when a SudokuPad change has switched its feature off."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Adjustable Grid Labels",
+      "text": "The button is grayed when a SudokuPad change has switched its feature off."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Text Anywhere",
+      "text": "A \"Note deleted. Undo\" bar after a delete."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Text Anywhere",
+      "text": "A click away from an open note only finishes it."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Auto Color Cells",
+      "text": "A bad paste of settings says what to do."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Pen Tool Extras",
+      "text": "A bad paste of settings says what to do."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Dark Page",
+      "text": "A bad paste of settings says what to do."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Text Anywhere",
+      "text": "A bad paste of settings says what to do."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "UI Tweaks",
+      "text": "A bad paste of settings says what to do."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Auto Rules Resizer",
+      "text": "A bad paste of settings says what to do."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Adjustable Grid Labels",
+      "text": "A bad paste of settings says what to do."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Auto Rules Resizer",
+      "text": "Larger font buttons that gray out at their limit."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Adjustable Grid Labels",
+      "text": "Pick shows the cell under the pointer on the board."
+    },
+    {
+      "date": "2026-12-05",
+      "script": "Adjustable Grid Labels",
+      "text": "Quiet labels on a new install."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Auto Color Cells",
+      "text": "The profile menu drops Edit profiles while settings are off, and uses the Digit look in Digit mode."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Auto Color Cells",
+      "text": "A refused value in the settings dialog is explained under its box."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Pen Tool Extras",
+      "text": "A refused value in the settings dialog is explained under its box."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Dark Page",
+      "text": "A refused value in the settings dialog is explained under its box."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Text Anywhere",
+      "text": "A refused value in the settings dialog is explained under its box."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "UI Tweaks",
+      "text": "A refused value in the settings dialog is explained under its box."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Auto Rules Resizer",
+      "text": "A refused value in the settings dialog is explained under its box."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Adjustable Grid Labels",
+      "text": "A refused value in the settings dialog is explained under its box."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Text Anywhere",
+      "text": "The size keys follow the Size slider, and the button is grayed when the tool cannot start."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Pen Tool Extras",
+      "text": "The Escape that ends color edit mode no longer reaches SudokuPad."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Text Anywhere",
+      "text": "The Escape that ends color edit mode no longer reaches SudokuPad."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Pen Tool Extras",
+      "text": "The page button stays, grayed, when pen pages are off."
+    },
+    {
+      "date": "2026-12-06",
+      "script": "Dark Page",
+      "text": "Pick the page color from six swatches."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Text Anywhere",
+      "text": "Notes follow SudokuPad's Undo and Redo."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Adjustable Grid Labels",
+      "text": "One list-style menu, labelled look rows, and numbering as rows."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "The list never grows after load, and waiting rows say so."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Auto Color Cells",
+      "text": "A small on/off switch on the button."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Adjustable Grid Labels",
+      "text": "A small on/off switch on the button."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Auto Color Cells",
+      "text": "Undo no longer turns coloring off over a replaced profile's colors."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Auto Color Cells",
+      "text": "The settings dialog shows the version in its footer, uses SudokuPad's own switches and pulldowns, and sits under ChinStrap's Script Settings."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Pen Tool Extras",
+      "text": "The settings dialog shows the version in its footer, uses SudokuPad's own switches and pulldowns, and sits under ChinStrap's Script Settings."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Dark Page",
+      "text": "The settings dialog shows the version in its footer, uses SudokuPad's own switches and pulldowns, and sits under ChinStrap's Script Settings."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Text Anywhere",
+      "text": "The settings dialog shows the version in its footer, uses SudokuPad's own switches and pulldowns, and sits under ChinStrap's Script Settings."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "UI Tweaks",
+      "text": "The settings dialog shows the version in its footer, uses SudokuPad's own switches and pulldowns, and sits under ChinStrap's Script Settings."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Auto Rules Resizer",
+      "text": "The settings dialog shows the version in its footer, uses SudokuPad's own switches and pulldowns, and sits under ChinStrap's Script Settings."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Adjustable Grid Labels",
+      "text": "The settings dialog shows the version in its footer, uses SudokuPad's own switches and pulldowns, and sits under ChinStrap's Script Settings."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Text Anywhere",
+      "text": "A note beside the board keeps its place next to the board."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Pen Tool Extras",
+      "text": "The script switches the pen tool on."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "UI Tweaks",
+      "text": "A welcome bar on first run."
+    },
+    {
+      "date": "2026-12-07",
+      "script": "Auto Rules Resizer",
+      "text": "A welcome bar on first run."
+    },
+    {
+      "date": "2026-12-10",
+      "script": "Auto Color Cells",
+      "text": "Color by Digit becomes Auto Color Cells: it colors cells only, and existing installs move over on their own."
+    },
+    {
+      "date": "2026-12-11",
+      "script": "Auto Color Cells",
+      "text": "The settings dialog drops Mode and says Profile and Colors."
+    },
+    {
+      "date": "2026-12-12",
+      "script": "Logic Masters List Tools",
+      "text": "Unobserve all solveds is its own button, on the observation list only."
+    },
+    {
+      "date": "2026-12-12",
+      "script": "Logic Masters List Tools",
+      "text": "A split Random button, add and manage lists from the menu, in the site's own look."
+    },
+    {
+      "date": "2026-12-12",
+      "script": "Pen Tool Extras",
+      "text": "An option to draw in the color of the line you start on."
+    },
+    {
+      "date": "2026-12-13",
+      "script": "UI Tweaks",
+      "text": "A Marks section: Halo size, Center mark size and Corner mark size."
+    },
+    {
+      "date": "2026-12-13",
+      "script": "UI Tweaks",
+      "text": "Board text: a halo on all board text, Halo strength and a sample board."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "Pen Tool Extras",
+      "text": "A line dragged over a line of another type replaces it."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "Dark Page",
+      "text": "No white first frame on SudokuPad 0.620.0."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "Auto Color Cells",
+      "text": "The script starts even when Tampermonkey runs it before SudokuPad has loaded."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "Pen Tool Extras",
+      "text": "The script starts even when Tampermonkey runs it before SudokuPad has loaded."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "Dark Page",
+      "text": "The script starts even when Tampermonkey runs it before SudokuPad has loaded."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "Text Anywhere",
+      "text": "The script starts even when Tampermonkey runs it before SudokuPad has loaded."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "UI Tweaks",
+      "text": "The script starts even when Tampermonkey runs it before SudokuPad has loaded."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "Auto Rules Resizer",
+      "text": "The script starts even when Tampermonkey runs it before SudokuPad has loaded."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "Adjustable Grid Labels",
+      "text": "The script starts even when Tampermonkey runs it before SudokuPad has loaded."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "UI Tweaks",
+      "text": "More color pages beyond SudokuPad's three."
+    },
+    {
+      "date": "2026-12-14",
+      "script": "UI Tweaks",
+      "text": "Board text: a faithful sample board and a Digit size setting."
+    },
+    {
+      "date": "2026-12-15",
+      "script": "UI Tweaks",
+      "text": "The sample board follows Compact marks and alt marks."
+    },
+    {
+      "date": "2026-12-15",
+      "script": "UI Tweaks",
+      "text": "One halo layer under all board text."
+    },
+    {
+      "date": "2026-12-15",
+      "script": "UI Tweaks",
+      "text": "The halo is drawn faster."
+    },
+    {
+      "date": "2026-12-15",
+      "script": "UI Tweaks",
+      "text": "Pen lines are drawn under the digit halo."
+    },
+    {
+      "date": "2026-12-15",
+      "script": "UI Tweaks",
+      "text": "Sliders replace the size pulldowns, and Digit pad size is removed."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Progress Backup",
+      "text": "New script: keeps backup copies of your saved progress and Text Anywhere notes, and offers a restore on a puzzle whose progress is gone."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "No longer reads the page's style on every board change."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "The script's homepage link opens its details page."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "The settings dialog has two columns, centred in the window."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "Add color page, Remove color page and Restore defaults change a draft that Save applies."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "Wrap buttons is turned off while another script caps the bottom row."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "Halo size no longer carries the slow star."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "UI Tweaks and Auto Rules Resizer share one welcome bar, and a press on the board hides it."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Auto Rules Resizer",
+      "text": "UI Tweaks and Auto Rules Resizer share one welcome bar, and a press on the board hides it."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Auto Color Cells",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Auto Rules Resizer",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Dark Page",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Pen Tool Extras",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Text Anywhere",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "UI Tweaks",
+      "text": "The settings dialog's Copy and Paste status sits on its own line."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "Corner-arrow menus no longer open over the board."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Auto Color Cells",
+      "text": "Corner-arrow menus no longer open over the board."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Dark Page",
+      "text": "Auto Color Cells' Off chips are dark."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Adjustable Grid Labels",
+      "text": "An unset Band color shows as the default color under Dark Page."
+    },
+    {
+      "date": "2026-12-16",
+      "script": "Text Anywhere",
+      "text": "Side notes in the default color have light ink under Dark Page."
+    },
+    {
+      "date": "2026-12-17",
+      "script": "Adjustable Grid Labels",
+      "text": "Bands start outside the puzzle's outer border instead of over it."
+    },
+    {
+      "date": "2026-12-17",
+      "script": "Pen Tool Extras",
+      "text": "A drag that starts on a line takes only that line's color; one that starts on a mark draws in the selected pen."
+    },
+    {
+      "date": "2026-12-19",
+      "script": "Logic Masters List Tools",
+      "text": "A Manage lists dialog and a keyboard menu."
+    },
+    {
+      "date": "2026-12-19",
+      "script": "Logic Masters Puzzle Preview",
+      "text": "A preview still loading holds its place in the box, and the busy button reads \"Busy – retry\"."
+    },
+    {
+      "date": "2026-12-19",
+      "script": "UI Tweaks",
+      "text": "Halo copies sit on their text in SudokuPad's Screenshot, and digits above 100% Digit size no longer show a smaller halo inside."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Adjustable Grid Labels",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Auto Color Cells",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Auto Rules Resizer",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Dark Page",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Pen Tool Extras",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Progress Backup",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "Text Anywhere",
+      "text": "Supported in Firefox."
+    },
+    {
+      "date": "2026-12-20",
+      "script": "UI Tweaks",
+      "text": "Supported in Firefox."
+    }
+  ]
+}

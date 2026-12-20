@@ -9,6 +9,9 @@ Behavior: `docs/shared.md`. The harness words: `live/README.md`.
 - **basics** — `lib/basics.js`, the small helpers and named values that scripts and the other shared modules read.
 - **button switch** — the small on/off switch at the top left of Auto Color Cells' and Adjustable Grid Labels' buttons, in the shape of
   SudokuPad's own settings toggle.
+- **changelog line** — a commit message line `Changelog: <script name>: <one sentence>` saying what users will notice of a change to a script
+  (`<script name>` is the script's `@name` without "SudokuPad "), or `Changelog: none` when they will notice nothing. Several lines may
+  stand in one change. `changelog-check.js` fails a pull request that changes a published script with none.
 - **closing test** — the test a spec's last ticket once added to pin the whole spec's rules against the tree, retired in #1029;
   those rules now live in `test/repo-conventions.test.mjs`.
 - **color block** — the part of a dialog that `lib/color-block.js` draws for Pen Tool Extras, Text Anywhere and Auto Color Cells: a pulldown (the **presets** or the cell color page) above a grid of **swatches**, three to a row.

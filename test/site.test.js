@@ -29,6 +29,8 @@ const LABELS = 'adjustable-grid-labels.html'
 const SETTINGS_SENTENCE = "Each SudokuPad script's settings are in SudokuPad's settings, in the section ChinStrap's Script Settings at the bottom, and every dialog has Restore defaults."
 // The one page that holds the install help and the can-break warning (#1537); it names no script and shows no picture of its own.
 const TROUBLE = 'troubleshooting.html'
+// The page build-site.js writes from the git history (#1763): not in site/, linked from it.
+const GENERATED = 'changelog.html'
 const HTML_FILES = fs.readdirSync(SITE_DIR).filter(f => f.endsWith('.html'))
 // A page that only forwards. The repo has one, at the address Text Anywhere's page had before it was renamed, so links already shared reach it.
 const REDIRECTS = HTML_FILES.filter(f => /<meta http-equiv="refresh"/.test(fs.readFileSync(path.join(SITE_DIR, f), 'utf8')))
@@ -113,6 +115,7 @@ for (const name of PAGES) {
     for (const t of siteLinks(page)) {
       assert.match(t, /^[^/#?]/, `site/${name} links ${JSON.stringify(t)}, which is empty or not relative`)
       const file = path.resolve(SITE_DIR, t.split(/[?#]/)[0])
+      if (file === path.join(SITE_DIR, GENERATED)) continue
       assert.equal(file.startsWith(SITE_DIR + path.sep) && fs.existsSync(file), true, `site/${name} links ${t}, which is not a file in site/`)
     }
   })
@@ -186,6 +189,7 @@ for (const { page: file, script, name } of DETAIL_PAGES) {
     assert.ok(footer, `site/${file} ends with no footer`)
     assert.ok(footer[2].includes('href="index.html"'), `site/${file}'s footer has no link back to ${HOME}`)
     assert.ok(footer[2].includes('href="https://github.com/chinstrap45/sudokupad-scripts"'), `site/${file}'s footer has no link to the source`)
+    assert.ok(footer[2].includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `site/${file}'s footer has no Changelog link beside the source link`)
   })
 }
 
@@ -243,7 +247,7 @@ test(`${HOME}'s intro says the scripts can break, in a link to ${TROUBLE} (#1776
 
 test('every details page links it beside its Install button', () => {
   for (const { page, name } of DETAIL_PAGES) {
-    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${name}</a><a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a></p>`), page)
+    assert.match(read(page), new RegExp(`<p class="actions"><a class="install" href="[^"]*">Install ${name}</a><a class="trouble" ${TROUBLE_HREF}>Troubleshooting</a><a class="trouble" href="changelog.html#${page.replace(/\.html$/, '')}">Changelog</a></p>`), page)
   }
 })
 
@@ -747,4 +751,14 @@ test('site/, the README and GLOSSARY.md spell gray with an a, name the Text Anyw
     assert.doesNotMatch(text, /\bText tool\b/, `${file} says the Text tool`)
   }
   assert.doesNotMatch(plain(read(DRAW)), /white outline/i)
+})
+
+test(`${HOME} and ${TROUBLE} link changelog.html, and each details page links changelog.html#<its script> (#1763)`, () => {
+  const footer = read(HOME).match(/<footer>([\s\S]*?)<\/footer>/)[1]
+  assert.ok(footer.includes('Source on GitHub</a> · <a href="changelog.html">Changelog</a>'), `${HOME}'s footer has no Changelog link beside the source link (Chris, 2026-12-19)`)
+  assert.ok(read(TROUBLE).match(/<footer>([\s\S]*?)<\/footer>/)[1].includes('Source on GitHub</a> &middot; <a href="changelog.html">Changelog</a>'), `${TROUBLE}'s footer has no Changelog link beside the source link`)
+  for (const page of PAGES.filter(f => f !== HOME && f !== TROUBLE)) {
+    const stem = page.replace(/\.html$/, '')
+    assert.ok(read(page).includes(`href="changelog.html#${stem}"`), `site/${page} has no link to changelog.html#${stem}`)
+  }
 })

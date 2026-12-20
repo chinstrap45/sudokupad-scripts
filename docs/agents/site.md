@@ -18,6 +18,19 @@ Read this before you change `site/`, retake a picture, edit a slideshow or touch
   its `@name` and `SCRIPT_NAME` and updates from its own Pages address; `SCRIPT_ID`, `@namespace` and `@version` stay, so both
   copies share saved settings (Chris, 2026-12-05). The builder stops at a script lacking a line to rewrite, and refuses an out
   folder that holds files.
+- **The changelog page** (#1763): the page changelog.html is not in `site/`: `build-site.js` writes it at the root and under `/dev/`, each from
+  its own checkout's git history (prod from `main`, `/dev/` from `dev`; the Pages workflow checks both out with `fetch-depth: 0`) and
+  with that checkout's own scripts and names, one entry per distinct changelog line of a commit (the GLOSSARY's changelog line),
+  newest first under the commit's UTC date. A line naming no published script, or with no sentence, is left out with a warning in the
+  build log. The prod page leaves out a `DEV_SCRIPTS` script's lines and filter. The address with `#<script file stem>` opens it
+  filtered; the homepage, the troubleshooting page and each details page link it (changelog.html). It has the details pages' frame
+  (back link, `<h1>`, footer) and not the homepage's header, since like `site/troubleshooting.html` it is a page under the homepage.
+- **The changelog history** (#1764): `changelog-history.json` at the root holds the changes made before the changelog line existed,
+  2026-11-02 to its `cutoff`, as `{ date, script, text }` entries (the script named as a changelog line names it), oldest first,
+  drafted from the commits and approved by Chris. The builder lists them with the git lines and reads git lines only from commits
+  not in the cutoff's history, so a change is listed once; it stops at an entry naming no published script or with a date that is
+  no `YYYY-MM-DD`, and at a cutoff that is not in the checkout's history. A history entry naming a `DEV_SCRIPTS` script is on
+  `/dev/` only, as a git line is.
 - **Install help** (#1537): `site/troubleshooting.html` holds the Chrome switch, the can-break warning, the install-page fix, where
   settings are and phones. The homepage intro, every card and every details page link it and repeat none of it,
   except the intro's one sentence that the scripts can break (#1776; `test/site.test.js`).

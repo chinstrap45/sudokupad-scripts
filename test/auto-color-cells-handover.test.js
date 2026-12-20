@@ -39,14 +39,14 @@ test('color-by-digit.user.js is the frozen handover: it sends updates to auto-co
   assert.ok(newerThan(headerVersion(script), HANDOVER_VERSION), 'the handover updates to auto-color-cells.user.js')
 })
 
-// "Color by Digit", Auto Color Cells' old name, stays only in the handover, which is its old copy, in the ADRs and docs/research, which record
-// history, and in the glossary's line saying what the script was called. The ColorByDigit_ keys, the script id color-by-digit and the
+// "Color by Digit", Auto Color Cells' old name, stays only in the handover, which is its old copy, in the ADRs, docs/research and changelog-history.json
+// (#1764), which record history, and in the glossary's line saying what the script was called. The ColorByDigit_ keys, the script id color-by-digit and the
 // DOM ids built from it stay too (#1620): renaming them would lose saved data. No tracked path but the handover's and the old details page's
 // redirect (site/color-by-digit.html, so an old copy's help link still lands) is named for the old name.
 const OLD_NAME = /color by digit/i
 const KEPT_LINES = [/Called Color by Digit before 0\.29\.0/]
 const BINARY = /\.(png|jpe?g|gif|webp|ico|har)$/
-const isRecord = (file) => file.startsWith('docs/research/') || file.startsWith('docs/adr/')
+const isRecord = (file) => file.startsWith('docs/research/') || file.startsWith('docs/adr/') || file === 'changelog-history.json'
 
 test('nothing but the handover and the records of the old name says Color by Digit, and no path but the handover\'s and the old page\'s redirect is named for it', () => {
   const root = path.join(__dirname, '..')
