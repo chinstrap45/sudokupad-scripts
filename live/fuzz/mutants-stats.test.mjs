@@ -125,19 +125,28 @@ describe('mutantLoadProblem', () => {
     assert.deepEqual(open.opened, [{ plant: PLANT }, {}])
   })
 
-  const unreadable = (closed) => ({ snapshot: async () => { throw new Error('no mode in its title') }, close: async () => { closed.push('mutant') } })
+  const unreadable = (closed) => ({ snapshot: async () => { throw new Error('no mode in its title') }, close: async () => { closed.push('mutant closed') } })
 
   test('a mutant whose page cannot be read is a load error with the read\'s message: its page is closed and the unmutated scripts are read', async () => {
-    const closed = []
-    const open = opener(() => unreadable(closed), () => ({ ...page(), close: async () => { closed.push('control') } }))
+    const calls = []
+    const control = { snapshot: async () => { calls.push('control read'); return { errors: [], notices: [] } }, close: async () => { calls.push('control closed') } }
+    const open = opener(() => unreadable(calls), () => control)
     assert.equal(await mutantLoadProblem(open, PLANT), 'no mode in its title')
     assert.deepEqual(open.opened, [{ plant: PLANT }, {}])
-    assert.deepEqual(closed, ['mutant', 'control'])
+    assert.deepEqual(calls, ['mutant closed', 'control read', 'control closed'])
   })
 
   test('unmutated scripts whose page cannot be read either are the harness\'s failure', async () => {
     const open = opener(() => unreadable([]), () => unreadable([]))
     await assert.rejects(mutantLoadProblem(open, PLANT), /harness failure.*no mode in its title/)
+  })
+
+  test('whatever is thrown, opening or reading the mutant\'s page, comes back as a non-empty load error', async () => {
+    for (const [thrown, message] of [[new Error(''), 'Error'], ['boom', 'boom'], [undefined, 'threw no value']]) {
+      const fail = async () => { throw thrown }
+      assert.equal(await mutantLoadProblem(opener(fail), PLANT), message)
+      assert.equal(await mutantLoadProblem(opener(() => ({ ...page(), snapshot: fail })), PLANT), message)
+    }
   })
 
   const never = () => new Promise(() => {})
