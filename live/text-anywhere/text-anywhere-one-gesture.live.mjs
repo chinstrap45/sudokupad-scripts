@@ -121,8 +121,9 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     await p.mouse.move(nx, ny)
     await p.mouse.down({ button: 'right' })
     await p.mouse.move(nx + 5, ny + 5, { steps: 3 })
-    await p.mouse.up({ button: 'right' })
+    // The left release ends the resize, so the right one is the erase's, if one began.
     await p.mouse.up()
+    await p.mouse.up({ button: 'right' })
     assert.deepEqual(await textAnywhere.texts(p), ['N'], 'the note was not erased')
     assert.equal(await settle(async () => (await textAnywhere.saved(p)).length, 1), 1)
     assert.equal(await marksAfter(marks) <= 1, true, 'no mark for an erase')
@@ -172,6 +173,18 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
     await closeLeftoverDialog(p)
   })
 
+  it('an Enter in the middle of a resize opens no text box', async () => {
+    await plantAndSelect()
+    const { x, y, width, height } = await p.locator(HANDLES).nth(BOTTOM_RIGHT).boundingBox()
+    await p.mouse.move(x + width / 2, y + height / 2)
+    await p.mouse.down()
+    await p.mouse.move(x + 40, y + 20, { steps: 5 })
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator(TEXT_BOX).count(), 0)
+    await p.mouse.up()
+    await closeLeftoverDialog(p)
+  })
+
   it('a press a layer has claimed leaves an open text box open', async () => {
     await textAnywhere.pickTextAnywhere(p)
     await p.mouse.click(...await gridPoint(p, NOTE_AT))
@@ -191,7 +204,8 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
   it('a board with no screen matrix throws nothing and leaves the tool on', async () => {
     await plantAndSelect()
     const at = await noteMiddle()
-    await p.evaluate(() => { Framework.app.svgRenderer.getElem().style.display = 'none' })
+    // The board has no screen matrix when it is not laid out (a hidden board).
+    await p.evaluate(() => { Framework.app.svgRenderer.getElem().getScreenCTM = () => null })
     try {
       await p.mouse.move(...at)
       await p.mouse.down()
@@ -203,7 +217,7 @@ describe('Text Anywhere runs one gesture at a time and sends one undo mark for e
       await p.keyboard.press('Escape')
       await textAnywhere.frames(p)
     } finally {
-      await p.evaluate(() => { Framework.app.svgRenderer.getElem().style.display = '' })
+      await p.evaluate(() => { delete Framework.app.svgRenderer.getElem().getScreenCTM })
     }
     assert.equal(await textAnywhere.tool(p), 'textanywhere', 'Text Anywhere is still the tool')
     assert.equal(await p.locator(textAnywhere.TOOL_BUTTON).evaluate((button) => button.classList.contains('text-anywhere-off')), false, 'its button is not grayed')
