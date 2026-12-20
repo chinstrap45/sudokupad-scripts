@@ -94,6 +94,8 @@ export async function readyForPicture (p, { keepDialog = false } = {}) {
   await p.evaluate(() => {
     Framework.app.deselect()
     ;/** @type {HTMLElement | null} */ (document.activeElement)?.blur?.()
+    // In December and January SudokuPad's snow button bounces 10 s after a load, once, later than QUIET_MS waits; a press drops this class too.
+    document.getElementById('seasonal-snowtoggle')?.classList.remove('hint')
   })
   await p.mouse.move(0, 0)
   await p.waitForFunction(() => Promise.all(document.getAnimations()
