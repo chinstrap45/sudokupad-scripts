@@ -45,7 +45,7 @@ Page](dark-page.md) and [Adjustable Grid Labels](adjustable-grid-labels.md). UI 
   where a switch's label starts. A label that is hard to understand has one line of small text under it. Row spacing is each
   dialog's own: Pen Tool Extras, Text Anywhere and Adjustable Grid Labels keep close rows, the first two to keep Save in view at
   1366x650 and the third to leave the labels it previews in sight.
-- **The bottom row**: under its buttons, each dialog has one help link, which opens in a new tab: Help: the (script) page for
+- **The help row**: under its buttons, each dialog has one help link, which opens in a new tab: Help: the (script) page for
   a script with its own details page, All scripts and help (the homepage) for one with none. The version and "by ChinStrap"
   are at the right end of the row (#1538). Beside the link, while the error log has entries, are a Copy error log button (the
   whole log, newest first, as text) and a Clear error log button. An empty log shows neither, and a log that cannot be read

@@ -15,7 +15,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   which says where each kind goes and indexes every note; `test/doc-paths.test.js` fails when a path named there or in this file is missing.
 - **Tests**: unit tests are in `test/` (`test/<script name>.test.js`), each shared module's in `lib/<name>.test.js`, and live tests in
   `live/<script name>/`. Every `*.user.js` stays at the root: every installed copy checks that address for updates. Never edit `color-by-digit.user.js`:
-  it is Auto Color Cells' handover, frozen at 0.28.1 (`GLOSSARY.md`), and a change to Auto Color Cells never touches it; `test/auto-color-cells-handover.test.js` fails when its bytes change (#1620).
+  it is Auto Color Cells' handover, frozen at 0.28.1 (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md`), and a change to Auto Color Cells never touches it; `test/auto-color-cells-handover.test.js` fails when its bytes change (#1620).
 - **Module formats**: CommonJS at the root and in `test/` (`require`, `.js`); ES modules in `src/` (`import` and `export`, `.js`, with `src/package.json` saying `"type": "module"`) and in `lib/` (`import` and `export`, `.js`, with `lib/package.json` saying `"type": "module"`; its `*.test.js` are ES modules too) and in `live/` (`.mjs`), and a `test/` file that reads `live/` as one (`.mjs`). A `test/` file reads a `lib/` module with `require('../lib/<name>.js')`, setting the page globals it reads (`Framework`, `document`) on `globalThis` first (#1700, ADR 0013).
 - **The fuzz**: before you run or change the fuzz, read `live/README.md` § The fuzz run.
 - **The PR fuzz smoke** (`.github/workflows/fuzz-pr.yml`) runs `npm run test:fuzz:smoke` on a pull request that changes the fuzz harness or
@@ -57,8 +57,7 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
   one, and the site teaches the right click (`docs/adr/0009-no-feature-relies-on-a-right-button-drag.md`).
 - **Phones and tablets are not supported**, in any script, and never will be (Chris, 2026-11-07): `.out-of-scope/phones-and-tablets.md`.
 - **Text Anywhere's notes follow Undo and Redo through undo marks** (Chris, 2026-12-06): a finished note change sends one invisible pen
-  stroke, and the notes shown are read off the stack; the script wraps no Undo (`docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`,
-  which supersedes `docs/adr/0004-text-anywhere-notes-stay-off-the-undo-stack.md`).
+  stroke, and the notes shown are read off the stack; the script wraps no Undo (`docs/adr/0010-text-anywhere-notes-follow-undo-through-undo-marks.md`).
 - **SudokuPad's own dark mode** is not supported, in any script (Chris, 2026-11-06): `.out-of-scope/sudokupad-dark-mode.md`. A
   dark page means Dark Page.
 - **A SudokuPad page is opened through the harness** (`npm run look`, or the `live/` helpers), never a hand-rolled Playwright page, because the harness is what turns the peeking mascot off (Chris, 2026-11-28; `live/README.md` § Peeking Sven). The scripts under `docs/research/` are left as they are.

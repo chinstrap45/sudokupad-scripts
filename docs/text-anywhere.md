@@ -257,5 +257,5 @@ set them; a saved note keeps its own), starting at the point clicked: its stored
   one for a rolled-back version.
 - Its console lines and error log records name it `text-anywhere`.
 - Its install address changed at 0.45.1, and the old one was removed
-  (`docs/adr/0011-the-old-install-address-is-removed.md`): a copy still checking it gets no more updates, and installing Text
+  (`docs/adr/0012-color-by-digit-hands-over-to-auto-color-cells.md` § Considered Options): a copy still checking it gets no more updates, and installing Text
   Anywhere again brings it up to date.
