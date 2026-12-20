@@ -438,3 +438,26 @@ the sweep on 5874e62e with the limit added). The same two seeds on `dev` with th
 
 The dev sweep of the same command drew another sample (the fuzz's actions and rules changed since), finished all 56 runs and had
 no timeout: 6 caught, 21 missed, 1 unreachable, 2 load errors.
+
+## The first recorded score (#1749, #1829)
+
+The baseline the monthly score compares against: GitHub Actions run 50649527937 of `fuzz-score.yml`, on `dev` at `cb287cce`
+(2026-12-20), the first run to finish every job and record a score, the first comment of the issue "Fuzz score history" (#1840),
+which has the full tables. It ran after #1830 (a time limit on each sweep run) and #1835 (a page whose snapshot throws is a load
+error); every sweep job finished in 12 to 39 minutes.
+
+| script | mutants | caught | missed | invisible | unreachable | load error | timed out |
+|---|---|---|---|---|---|---|---|
+| Adjustable Grid Labels | 30 | 0 | 25 | 0 | 0 | 4 | 1 |
+| Auto Color Cells | 30 | 3 | 22 | 0 | 2 | 3 | 0 |
+| Auto Rules Resizer | 30 | 4 | 22 | 0 | 2 | 2 | 0 |
+| Dark Page | 30 | 4 | 22 | 0 | 0 | 4 | 0 |
+| Pen Tool Extras | 30 | 6 | 21 | 0 | 1 | 2 | 0 |
+| Progress Backup | 30 | 1 | 26 | 1 | 0 | 2 | 0 |
+| Text Anywhere | 30 | 3 | 23 | 0 | 4 | 0 | 0 |
+| UI Tweaks | 30 | 0 | 27 | 0 | 0 | 3 | 0 |
+| total | 240 | 21 | 188 | 1 | 9 | 20 | 1 |
+
+21 of the 209 mutants caught or missed were caught (10%), at 2 seeds of 30 s each under `busy-start`. The planted bugs were caught
+in 39 of 70 hunts, median 53.4 s; `tab-turns-pad-to-letters` and `quick-digit-not-colored` were caught in none of their 5, and
+2 hunts ended on a failure other than their plant's (counted as misses).
