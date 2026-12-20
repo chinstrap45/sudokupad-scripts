@@ -9,7 +9,7 @@ import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 import { SOURCE_FOLDERS, scriptFiles } from '../../script-registry.js'
-import { REPO, fileIssue, issueTrailer, run } from '../issues.mjs'
+import { REPO, fileIssue, issueTrailer, run, runUrlOf } from '../issues.mjs'
 import { neverRunReport, parseNeverRun } from './coverage.mjs'
 import { parseFuzzOutput } from './fuzz-report.mjs'
 import { fuzzImports } from './imports.mjs'
@@ -208,7 +208,7 @@ export function fuzzProcess (seed, { minutes, timeoutMs }, runner = run) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const runUrl = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : undefined
+  const runUrl = runUrlOf(process.env)
   const outcome = await nightly({
     hunts: huntCount(),
     runFuzz: fuzzProcess,
