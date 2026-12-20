@@ -144,8 +144,8 @@ export function runPage (guard, { version, skips = {} }) {
       return true
     },
     handleInputup (event) {
-      // The other button's release is not the end of this press.
-      if (event.type === 'mouseup' && (state.erasing || state.drag) && event.button !== (state.erasing ? SECONDARY_BUTTON : PRIMARY_BUTTON)) return true
+      // The other of the two buttons' release is not the end of this press (a middle click still ends a move, as a release does: live/attacks-input.live.mjs, attack 69).
+      if (event.type === 'mouseup' && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true
       parts.board.flushFrame()
       if (state.erasing) {
         state.erasing.pending.push(eventPoint(event))
@@ -280,8 +280,8 @@ export function runPage (guard, { version, skips = {} }) {
         state.hoverPoint = null
         parts.board.inFrame('hover', parts.board.showHover)
       }), { capture: true })
-      // Only the left button's release ends a resize: the other button's is not the end of this press.
-      window.addEventListener('mouseup', textTool.bind((event) => { if (event.button === PRIMARY_BUTTON) parts.resize.endResize(event) }), { capture: true })
+      // A right release is not the end of a resize (a middle one ends it, as it ends a move).
+      window.addEventListener('mouseup', textTool.bind((event) => { if (event.button !== SECONDARY_BUTTON) parts.resize.endResize(event) }), { capture: true })
       for (const type of ['keydown', 'keypress', 'keyup']) window.addEventListener(type, textTool.bind(parts.textBox.keepBoxKeys), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopCellCopy), { capture: true })
       window.addEventListener('keydown', textTool.bind(stopUndoInGesture), { capture: true })

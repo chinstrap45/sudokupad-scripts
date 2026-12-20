@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Text Anywhere
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.46.187
+// @version      0.46.188
 // @author       ChinStrap
 // @description  Adds a Text Anywhere tool for typed notes on the board or beside it, such as cage sums, in colors of its own. Each puzzle keeps its own notes.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/text-anywhere.html
@@ -4811,7 +4811,7 @@ ${stack}`;
         return true;
       },
       handleInputup(event) {
-        if (event.type === "mouseup" && (state.erasing || state.drag) && event.button !== (state.erasing ? SECONDARY_BUTTON : PRIMARY_BUTTON)) return true;
+        if (event.type === "mouseup" && (state.erasing ? event.button === PRIMARY_BUTTON : state.drag && event.button === SECONDARY_BUTTON)) return true;
         parts.board.flushFrame();
         if (state.erasing) {
           state.erasing.pending.push(eventPoint(event));
@@ -4942,7 +4942,7 @@ ${stack}`;
           parts.board.inFrame("hover", parts.board.showHover);
         }), { capture: true });
         window.addEventListener("mouseup", textTool.bind((event) => {
-          if (event.button === PRIMARY_BUTTON) parts.resize.endResize(event);
+          if (event.button !== SECONDARY_BUTTON) parts.resize.endResize(event);
         }), { capture: true });
         for (const type of ["keydown", "keypress", "keyup"]) window.addEventListener(type, textTool.bind(parts.textBox.keepBoxKeys), { capture: true });
         window.addEventListener("keydown", textTool.bind(stopCellCopy), { capture: true });
@@ -4979,7 +4979,7 @@ ${stack}`;
   }
 
   // src/text-anywhere/text-anywhere.js
-  var VERSION = "0.46.187";
+  var VERSION = "0.46.188";
   var pageSkips = {};
   var BOARD = { "Framework.getApp": "function", "Framework.app.svgRenderer.getElem": "function", "Framework.app.puzzle": "object", "app.puzzle.on": "function", "app.on": "function" };
   var FEATURES = {
