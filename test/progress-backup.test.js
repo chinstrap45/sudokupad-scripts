@@ -3,6 +3,7 @@ require('./fake-page-storage.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { isCopied, nextCopy, puzzleCopies, restoreWrites, savedTime, rowState, puzzleRows, filterRows, readPuzzlePage } = require('../src/progress-backup/progress-backup.js')
+const { lmdPage, anchor } = require('./lmd-page.js')
 
 const INDEX = 'svencodes_TextAnywhere_index'
 const NOTES = 'svencodes_TextAnywhere_notes_abc'
@@ -104,20 +105,13 @@ test('the search keeps the rows whose title or setter holds the typed text, case
   assert.deepEqual(filterRows(rows, 'zed'), [])
 })
 
-// A Logic Masters puzzle page cut to what the read looks at: the setter's own text, then the comments, then the facts beside them.
-const lmdPage = ({ text = '', level = '<img src="/Raetselportal/bilder/level4.png" alt="4" title="schweres Rätsel">', after = '' } = {}) => `<div class="centercolumn"><div class="rp_html">
-${text}</div>
-<!-- HTML-Code des Raetsels: Ende -->
-${after}</div><div class="rightcolumn"><div class="box"><table><tr><td>Difficulty:<td>${level}<tr><td>Rating:<td>96&nbsp;%</table></div></div>`
-const anchor = (href) => `<a href="${href}">play</a>`
-
 test('a Logic Masters puzzle page gives its difficulty and the id of each SudokuPad link in the setter\'s text', () => {
   const text = [
     'https://sudokupad.app/ob4b7gr3zr', 'https://sudokupad.app/pirifjrbnl?setting-nogrid=true&amp;x=1', 'https://beta.sudokupad.app/sudoku/oldId1',
-    'https://app.crackingthecryptic.com/sudoku/ctcId2', 'https://sudokupad.app/?puzzleid=query%20id&amp;x=1', 'https://sudokupad.app/ann/my-puzzle',
+    'https://app.crackingthecryptic.com/sudoku/ctcId2', 'https://sudokupad.app/?puzzleid=query%20id&amp;x=1', 'https://sudokupad.app/ann/my-puzzle', 'https://sudokupad.app/?x=1&amp;puzzleid=later',
     'https://sudokupad.app/ob4b7gr3zr'
   ].map(anchor).join('')
-  assert.deepEqual(readPuzzlePage(lmdPage({ text })), { difficulty: 4, ids: ['ob4b7gr3zr', 'pirifjrbnl', 'oldId1', 'ctcId2', 'query id', 'ann/my-puzzle'] })
+  assert.deepEqual(readPuzzlePage(lmdPage({ text })), { difficulty: 4, ids: ['ob4b7gr3zr', 'pirifjrbnl', 'oldId1', 'ctcId2', 'query id', 'ann/my-puzzle', 'later'] })
 })
 
 test('a link to another site, to SudokuPad\'s root or too long to be a short id, and one in a comment, give no id', () => {
@@ -131,6 +125,9 @@ test('a link to another site, to SudokuPad\'s root or too long to be a short id,
 test('a page with no difficulty picture, or one that is no puzzle page, gives nothing', () => {
   assert.equal(readPuzzlePage(lmdPage({ text: anchor('https://sudokupad.app/abc'), level: 'N/A' })), null)
   assert.equal(readPuzzlePage('<div class="rightcolumn"><p>a list</p></div>'), null)
+  assert.equal(readPuzzlePage(lmdPage().replace('class="rp_html"', '')), null)
+  // A level picture in a comment is not the puzzle's difficulty.
+  assert.equal(readPuzzlePage(lmdPage({ level: '', after: '<img src="/Raetselportal/bilder/level2.png">' })), null)
   // A level picture in the setter's own text is not the puzzle's difficulty, even in a column of its own.
   assert.equal(readPuzzlePage(lmdPage({ text: '<div class="rightcolumn"><img src="/Raetselportal/bilder/level2.png"></div>', level: '' })), null)
 })

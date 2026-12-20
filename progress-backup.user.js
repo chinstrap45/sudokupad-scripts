@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.19
+// @version      0.1.20
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -1182,7 +1182,8 @@ ${stack}`;
       const query = /[?&]puzzleid=([^&]+)/.exec(url.search);
       const id = decodeURIComponent(query ? query[1] : url.pathname.replace(/^\/(sudoku\/)?/, ""));
       return id && id.length <= LONGEST_SHORTID ? id : null;
-    } catch {
+    } catch (error) {
+      if (!(error instanceof TypeError || error instanceof URIError)) throw error;
       return null;
     }
   }
@@ -1196,9 +1197,9 @@ ${stack}`;
     const ids = links.map((link) => linkIdOf(link[1])).filter((id) => id !== null);
     return { difficulty: Number(level[1]), ids: [...new Set(ids)] };
   }
-  function recordDifficulty(win, doc) {
-    if (win.location?.hostname !== HOST || !win.location.pathname.endsWith(PUZZLE_PAGE)) return;
-    const found = readPuzzlePage(doc.documentElement.outerHTML);
+  function recordDifficulty() {
+    if (window.location?.hostname !== HOST || !window.location.pathname.endsWith(PUZZLE_PAGE)) return;
+    const found = readPuzzlePage(document.documentElement.outerHTML);
     found?.ids.forEach((id) => saveDifficulty(id, found.difficulty));
   }
 
@@ -1315,7 +1316,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.19";
+  var VERSION = "0.1.20";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;
@@ -1358,7 +1359,7 @@ ${stack}`;
     backup.run(() => window.setInterval(copy, COPY_EVERY_MS));
   }
   onSudokuPad(() => scriptGuard.start(startBackups));
-  onDocumentReady(() => recordDifficulty(window, document));
+  onDocumentReady(recordDifficulty);
   return __toCommonJS(progress_backup_exports);
 })();
 

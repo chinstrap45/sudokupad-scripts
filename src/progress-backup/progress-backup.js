@@ -10,7 +10,7 @@ import { recordPuzzles } from './record.js'
 import { offerRestore, RESTORE_BAR_CLASS } from './restore-bar.js'
 
 // GM_info is not granted, so the script cannot read @version; keep this equal to it.
-const VERSION = '0.1.19'
+const VERSION = '0.1.20'
 // A plain string constant on its own line, which guardId matches.
 const SCRIPT_ID = 'progress-backup'
 const SCRIPT_NAME = 'Progress Backup'
@@ -61,5 +61,6 @@ function startBackups () {
 }
 
 onSudokuPad(() => scriptGuard.start(startBackups))
-// The header also matches Logic Masters, where there is no SudokuPad and this read is all the script does.
-onDocumentReady(() => recordDifficulty(window, document))
+// The header also matches Logic Masters, where this read is all the script does. It has no FEATURES entry: the guard watches SudokuPad's
+// internals and turns a part off with a notice for a SudokuPad change, and that site has neither.
+onDocumentReady(recordDifficulty)

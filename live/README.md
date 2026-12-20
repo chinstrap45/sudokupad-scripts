@@ -94,6 +94,7 @@ The settings dialogs' buttons are `live/settings.mjs`'s (`STATUS`, `actButton`).
 `live/logic-masters-puzzle-preview/` and `live/logic-masters-list-tools/` check Logic Masters Puzzle Preview and Logic Masters List Tools, which run on another site than SudokuPad. Each answers every request itself, from its own
 routes with synthetic pages, and aborts the rest, so nothing reaches logic-masters.de. It opens its pages through `launchPersistent` (`live/session.mjs`), a context that
 keeps its profile in a directory the check owns, and never loads SudokuPad.
+Progress Backup's Logic Masters test (`live/progress-backup/`) also answers its synthetic puzzle page itself and aborts the rest of that site.
 
 ## Injection time
 

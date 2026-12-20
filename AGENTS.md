@@ -28,8 +28,9 @@ one file (the **A script built from `src/`** bullet), and shared code lives in `
 - **The timing script** (`live/time.mjs`, `perf-baseline.json`): `node live/time.mjs` times the five ruled steps (six metrics)
   against the recorded SudokuPad; the nightly watch runs it on `dev`, never the PR seam. Before you change a step or its baseline:
   read `live/README.md` § The timing script.
-- **Logic Masters Puzzle Preview** and **Logic Masters List Tools** run on logic-masters.de, not SudokuPad, and **Progress Backup** also reads a puzzle page there. Before you change
-  `logic-masters-*.user.js`, `src/progress-backup/logic-masters.js` or query logic-masters.de: read `docs/agents/logic-masters.md` (no test requests the site).
+- **Logic Masters Puzzle Preview** and **Logic Masters List Tools** run on logic-masters.de, not SudokuPad, and **Progress Backup**
+  also reads a puzzle page there. Before you change `logic-masters-*.user.js` or `src/progress-backup/logic-masters.js`, or query
+  logic-masters.de: read `docs/agents/logic-masters.md` (no test requests the site).
 - **`GLOSSARY.md`**: the vocabulary.
 - **A change to what a script shows** (its panel, buttons, dialog or what it draws) updates that script's text in `site/`, in its
   reference page where it has one (`docs/<script name>.md`, as `docs/pen-tool-extras.md`) and in the README's script notes, and

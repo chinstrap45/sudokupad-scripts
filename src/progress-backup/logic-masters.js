@@ -18,8 +18,9 @@ function linkIdOf (href) {
     const query = /[?&]puzzleid=([^&]+)/.exec(url.search)
     const id = decodeURIComponent(query ? query[1] : url.pathname.replace(/^\/(sudoku\/)?/, ''))
     return id && id.length <= LONGEST_SHORTID ? id : null
-  } catch {
-    // A relative link, or an address that cannot be decoded, names no puzzle.
+  } catch (error) {
+    // A relative link (`new URL`'s TypeError) and an address that cannot be decoded (URIError) name no puzzle.
+    if (!(error instanceof TypeError || error instanceof URIError)) throw error
     return null
   }
 }
@@ -38,10 +39,9 @@ export function readPuzzlePage (html) {
   return { difficulty: Number(level[1]), ids: [...new Set(ids)] }
 }
 
-// Saves the difficulty of the Logic Masters puzzle page that is up under each of its links' ids, where the puzzle list reads it.
-/** @param {Window} win @param {Document} doc */
-export function recordDifficulty (win, doc) {
-  if (win.location?.hostname !== HOST || !win.location.pathname.endsWith(PUZZLE_PAGE)) return
-  const found = readPuzzlePage(doc.documentElement.outerHTML)
+// The `?.` is for a page with no location, as the tests' stand-in page is.
+export function recordDifficulty () {
+  if (window.location?.hostname !== HOST || !window.location.pathname.endsWith(PUZZLE_PAGE)) return
+  const found = readPuzzlePage(document.documentElement.outerHTML)
   found?.ids.forEach((id) => saveDifficulty(id, found.difficulty))
 }

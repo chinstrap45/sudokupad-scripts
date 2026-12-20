@@ -3,6 +3,7 @@
 // Tampermonkey's storage is stood in by `withGmStorage` (live/session.mjs), whose keys these checks leave alone when they clear the site.
 /* global Framework */
 import { describe, it } from 'node:test'
+import { anchor, lmdPage } from '../../test/lmd-page.js'
 import assert from 'node:assert/strict'
 import { clickCell, placeNote, texts } from '../board.mjs'
 import { gotoPuzzle, newPage, PICTURE_CONTEXT, saveSettings, startPuzzle } from '../page.mjs'
@@ -19,11 +20,9 @@ const BAR = '.progress-backup-restore-bar'
 const CLASSIC_GIVENS_BUT_ONE = [...CLASSIC_SOLUTION].flatMap((digit, i) => i === 2 ? [] : [[Math.floor(i / 9), i % 9, Number(digit)]])
 const EMPTY_PAGE = 'https://sudokupad.app/progress-backup-empty'
 const LMD_PAGE = 'https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000SYN'
+// Not a puzzle page, though served the same content.
+const LMD_OTHER_PAGE = 'https://logic-masters.de/Raetselportal/Suche/einfach.php'
 const SHORT_ID = 'backupshortid'
-// A synthetic puzzle page, cut to what the script reads: the setter's text with its link, and the level picture in the column beside it.
-const lmdPage = (link) => `<!DOCTYPE html><meta charset="utf-8"><div class="centercolumn"><div class="rp_html"><a href="${link}">play</a></div>
-<!-- HTML-Code des Raetsels: Ende -->
-</div><div class="rightcolumn"><table><tr><td>Difficulty:<td><img src="/Raetselportal/bilder/level4.png" alt="4" title="schweres Rätsel"></table></div>`
 
 const browser = useBrowser()
 
@@ -139,9 +138,12 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     const asked = []
     await p.route('https://logic-masters.de/**', (route) => {
       asked.push(route.request().url())
-      return route.request().url() === LMD_PAGE ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: lmdPage(`https://sudokupad.app/${SHORT_ID}`) }) : route.abort()
+      const body = lmdPage({ text: anchor(`https://sudokupad.app/${SHORT_ID}`) })
+      return [LMD_PAGE, LMD_OTHER_PAGE].includes(route.request().url()) ? route.fulfill({ contentType: 'text/html; charset=utf-8', body }) : route.abort()
     })
     await p.route(`https://sudokupad.app/api/puzzle/${SHORT_ID}`, (route) => route.fulfill({ contentType: 'text/plain', body: ids.first }))
+    await p.goto(LMD_OTHER_PAGE)
+    assert.deepEqual(await p.evaluate((prefix) => Object.keys(window.localStorage).filter((key) => key.startsWith(prefix)), GM_PREFIX), [])
     await p.goto(LMD_PAGE)
     // A saved progress on that site is not SudokuPad's, so the script copies nothing there.
     await p.evaluate(() => window.localStorage.setItem('progress_elsewhere', JSON.stringify({ time: 1 })))
@@ -150,7 +152,7 @@ describe('Progress Backup', { concurrency: 3 }, () => {
     const stored = await p.evaluate((prefix) => Object.entries(window.localStorage).filter(([key]) => key.startsWith(prefix)), GM_PREFIX)
     assert.deepEqual(stored.map(([key]) => key), [`${GM_PREFIX}difficulty_${SHORT_ID}`])
     assert.equal(await p.locator('.dialog, [id^=progress-backup], [class^=progress-backup]').count(), 0)
-    assert.deepEqual(asked.filter((url) => !url.endsWith('.png') && !url.endsWith('favicon.ico')), [LMD_PAGE, LMD_PAGE])
+    assert.deepEqual(asked.filter((url) => !url.endsWith('.png') && !url.endsWith('favicon.ico')), [LMD_OTHER_PAGE, LMD_PAGE, LMD_PAGE])
     await p.goto(EMPTY_PAGE)
     await p.evaluate((entries) => entries.forEach(([key, value]) => window.localStorage.setItem(key, value)), stored)
 

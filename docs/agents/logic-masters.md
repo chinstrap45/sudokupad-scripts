@@ -13,5 +13,5 @@ Read this before you change `logic-masters-puzzle-preview.user.js`, `logic-maste
   (`src/progress-backup/logic-masters.js`). It is a SudokuPad script, so `BOTH_SITE_SCRIPTS` in `script-registry.js` lists it and
   `scriptFiles()` covers it.
 - **No bulk requests**: no test, check or screenshot requests logic-masters.de, which answered a few requests with a 503:
-  `live/logic-masters-puzzle-preview/`, `live/logic-masters-list-tools/` and `live/progress-backup/` serve synthetic pages. Debugging a bug by hand may query
-  it, a few requests at a time and never in bulk (Chris, 2026-11-21): it answers 503 after a few dozen requests in a minute or two.
+  `live/logic-masters-puzzle-preview/`, `live/logic-masters-list-tools/` and
+  `live/progress-backup/` serve synthetic pages. Debugging a bug by hand may query it, a few requests at a time and never in bulk (Chris, 2026-11-21): it answers 503 after a few dozen requests in a minute or two.
