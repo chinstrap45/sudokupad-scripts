@@ -15,13 +15,13 @@ export function rowState (record) {
 // One row a saved progress, newest last played first. With no recorded link, the id of the short link SudokuPad saved, or the puzzle's own.
 /**
  * @param {[string, Copy][]} copies
- * @param {(puzzleId: string) => PuzzleRecord | undefined} recordOf
+ * @param {(puzzleId: string) => PuzzleRecord | undefined} lookUp
  * @returns {Row[]}
  */
-export function puzzleRows (copies, recordOf) {
+export function puzzleRows (copies, lookUp) {
   return copies.filter(([key]) => isProgress(key)).map(([key, copy]) => {
     const puzzleId = puzzleIdOf(key)
-    const record = recordOf(puzzleId)
+    const record = lookUp(puzzleId)
     return {
       title: record?.title ?? '',
       setter: record?.setter ?? '',
