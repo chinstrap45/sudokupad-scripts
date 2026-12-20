@@ -22,7 +22,7 @@ With the pen tool on, its panel is the same size as SudokuPad's, laid out in thr
 
 - **The colors**: the nine pen color buttons, three to a row, 2.5rem tall instead of 4rem.
 - **The controls**: under the colors, one row of three full-size buttons on the same columns, in this order: the line mode button,
-  the line type button (the page button) and the settings button. The settings button, an outline gear, opens the settings dialog
+  the page button and the settings button. The settings button, an outline gear, opens the settings dialog
   and leaves the selected tool and pen color alone.
 - **The sliders**: Thickness and Opacity across the full width, in the row under the controls, on the same tray.
 
@@ -134,7 +134,7 @@ Only lines change with the page. A cell circle, a cross, a dot and the edge and 
 
 **Changing page**, the way the cell color tool does:
 
-- Click the line type button (the page button), the middle one of the three controls. It shows the line the next page draws, with a dot for each page and the current one filled.
+- Click the page button, the middle one of the three controls. It shows the line the next page draws, with a dot for each page and the current one filled.
 - Press Tab. Tab does nothing else in the pen tool with this script on, with or without UI Tweaks' Tab option. Shift+Tab is left to SudokuPad.
 - Turn the mouse wheel over the page button, as SudokuPad's color tool does over its own page button: down for the next page, up for the previous. Over the rest of the pen panel the wheel is left to SudokuPad.
 

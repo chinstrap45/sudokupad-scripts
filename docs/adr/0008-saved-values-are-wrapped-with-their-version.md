@@ -11,7 +11,7 @@ reader refuses is an **unreadable value**: the script goes on with its defaults,
 key with `_unreadable` added (`_unreadable2` and on for a second, never replacing a kept copy) before anything can save over it. A
 copy the browser refuses to store stops saving instead of being forgotten.
 
-Why: #487 found that if Color by Digit could not read its saved profiles (after a downgrade, say), it showed the presets and the next
+Why: #487 found that if Auto Color Cells (then Color by Digit) could not read its saved profiles (after a downgrade, say), it showed the presets and the next
 save threw the solver's profiles away. Loading and pasting also disagreed on what a value is (Auto Rules Resizer accepted a stored
 `'300'` and refused the same value pasted). A save of defaults over data nobody could read is the loss this prevents; a kept copy
 costs a few bytes under a name the script never reads.

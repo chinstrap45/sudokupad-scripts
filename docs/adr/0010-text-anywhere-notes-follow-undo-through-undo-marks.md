@@ -1,17 +1,14 @@
 # Text Anywhere's notes follow SudokuPad's Undo through undo marks
 
-Status: accepted, 2026-12-06 (Chris, 2026-12-06, in the grilling after the prototype of #1572). Supersedes
-`docs/adr/0004-text-anywhere-notes-stay-off-the-undo-stack.md`.
+Status: accepted, 2026-12-06 (Chris, 2026-12-06, in the grilling after the prototype of #1572).
 
 A finished change to the notes puts one **undo mark** on SudokuPad's undo stack: an invisible pen stroke (pen value `ß` on r1c1) in
 a group of its own, sent through `app.act`. SudokuPad stores, undoes, redoes, saves and replays it as it does any pen stroke.
 Text Anywhere wraps no Undo. After each action it shows the starting set of notes with the changes of the undo marks still on
 `undoStack` applied in order (`src/text-anywhere/undo-marks.js`; the prototype is `docs/research/text-anywhere/undo-marker.md`).
 
-Why: ADR 0004 kept the notes off the stack because the only design known then put the script's code in front of every Undo, where
-a bug could damage the solver's digits. This design has no script code in Undo's path: a bug in Text Anywhere's reading of the
-stack shows the wrong notes, and cannot change a digit. Ctrl+Z, the Undo button and Redo now cover a note change, in order with the
-digits.
+Why: this design has no script code in Undo's path: a bug in Text Anywhere's reading of the stack shows the wrong notes, and
+cannot change a digit. Ctrl+Z, the Undo button and Redo now cover a note change, in order with the digits.
 
 Rules this ADR fixes:
 
@@ -42,3 +39,8 @@ Costs, accepted:
 Restart empties the starting set for what follows, and the Undo after Restart brings back the starting set from before it along with
 SudokuPad's stack, so every note returns with the board (Chris, 2026-12-06). Notes that no undo mark carries (saved by an older Text Anywhere, or by a
 reload that came before SudokuPad saved a gesture's mark) are part of the starting set.
+
+## Considered Options
+
+- **Notes kept off SudokuPad's undo stack** (accepted 2026-11-10, Chris; dropped 2026-12-06): the only design known then put the
+  script's code in front of every Undo, where a bug in the interleaving could damage the solver's digits. Undo marks removed that risk.

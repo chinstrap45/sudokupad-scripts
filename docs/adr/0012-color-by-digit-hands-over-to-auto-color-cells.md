@@ -1,8 +1,9 @@
 # Color by Digit hands over to Auto Color Cells at its old install address
 
-Status: accepted, 2026-12-10 (Chris, spec #1618; #1620). Applies the handover of
-`docs/adr/0003-scripts-stay-at-the-root-the-old-install-address-is-a-frozen-handover.md` again, which
-`docs/adr/0011-the-old-install-address-is-removed.md` had retired for Text Anywhere.
+Status: accepted, 2026-12-10 (Chris, spec #1618; #1620). The root rule accepted 2026-11-10 (Chris; #711, #800).
+
+Every `*.user.js` stays at the repo root: each script's `@updateURL` and `@downloadURL` name its raw address on `main`, and moving a
+file would strand every install of it (Chris, 2026-11-10; #711, #800).
 
 Color by Digit lost its digit coloring (#1619) and was renamed Auto Color Cells, at `auto-color-cells.user.js`. Every installed copy
 checks `color-by-digit.user.js` on `main` for updates, so that file stays as the **handover**: Color by Digit 0.28.0 raised to 0.28.1,
@@ -30,4 +31,10 @@ What it costs: one frozen 4,000-line file at the root. Installed copies reach th
 (`docs/agents/promotion.md`). Tampermonkey's own scheduled check, rather than the dashboard's button the test clicks, is not known to
 accept the changed `@updateURL` by itself (`docs/research/tooling/tampermonkey-in-playwright.md` § Driving an update check): the spec
 owed one check in Chris's own Tampermonkey after the promotion, which Chris waived (2026-12-11): the dashboard-button path
-passed in real Tampermonkey, and his own copy is a dev copy, which gets no handover. Removing the handover is a later decision, as ADR 0011 was.
+passed in real Tampermonkey, and his own copy is a dev copy, which gets no handover. Removing the handover is a later decision (#1685 evaluates a sunset).
+
+## Considered Options
+
+- **Text Anywhere's old install address as a handover** (Chris, 2026-11-10; #711, #800): frozen at 0.45.1 after it drifted, then
+  removed (Chris, 2026-12-07; #1605). A copy that had not checked for updates since 2026-11-10 gets a 404 and stops updating;
+  installing Text Anywhere again brings it up to date.
