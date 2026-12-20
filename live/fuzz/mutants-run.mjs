@@ -1,5 +1,5 @@
 // How well the fuzz catches bugs nobody chose (#723): `npm run fuzz:mutants` fuzzes the scripts once for coverage, samples mutants (`mutants.mjs`) of the code that run reached, and fuzzes each
-// mutant in place of its script on K seeds with a short budget, like `fuzz:plants`. A mutant that crashes the page when it loads, or whose changed code no hunt ran, is reported as that and not
+// mutant in place of its script on K seeds with a short budget, like `fuzz:plants`. A mutant that crashes the page when it loads, one past its time limit, or one whose changed code no hunt ran, is reported as that and not
 // counted as a miss. One no player could see (`invisible.mjs`) and no seed caught is reported as invisible, not missed. Prints a table per script (`mutants-stats.mjs`). The shipped `*.user.js` are only read. Not in `npm test`: it runs for (scripts x mutants x seeds x budget).
 //   npm run fuzz:mutants -- [--per-script <n>] [--seeds <k>] [--budget <seconds per hunt>] [--seed <first seed>] [--sample-seed <n>] [--coverage-runs <k>] [--shrink-minutes <m>] [--file <script> ...] [--config <name>] [--json <path>]
 // `--json` also writes the outcomes to a file.
@@ -16,6 +16,7 @@ import { FAMILIES, mutantPlant, mutantReached, mutantsOf, sampleMutants } from '
 import { mutantLoadProblem, mutantTables, outcomeOf, wrongMark, mutantVerdict } from './mutants-stats.mjs'
 import { FUZZ_PUZZLES } from './puzzle-set.mjs'
 import { seedList, sweep } from './plants-sweep.mjs'
+import { restartable, TIMED_OUT } from './time-limit.mjs'
 
 const DEFAULT_PER_SCRIPT = 30
 const DEFAULT_SEEDS = 2
@@ -39,11 +40,11 @@ const files = values.file ? focusFiles(values.file, '--file') : SCRIPT_FILES
 
 const reached = new Map()
 const runKey = (mutantId, seed) => `${mutantId}@${seed}`
-const browser = await chromium.launch()
+const held = await restartable(() => chromium.launch())
 try {
   console.log(`coverage hunt: ${coverageRuns} action lists on the shipped scripts (config ${config})`)
   const baseline = createCoverage(SCRIPT_FILES)
-  const first = await fuzz({ browser, seed: sampleSeed, runs: coverageRuns, shrinkMinutes, config, coverage: baseline })
+  const first = await fuzz({ browser: held.browser, seed: sampleSeed, runs: coverageRuns, shrinkMinutes, config, coverage: baseline })
   if (first.failed) console.log(`the shipped scripts failed the coverage hunt (${first.error}); its coverage still counts`)
   neverRunReport(baseline.neverRun()).filter((line) => !line.startsWith('  ')).forEach((line) => console.log(line))
 
@@ -57,8 +58,12 @@ try {
     const loadable = []
     for (const mutant of sample) {
       console.log(`${mutant.id}: ${mutant.description}`)
-      const problem = await mutantLoadProblem((options) => openTarget(browser, FUZZ_PUZZLES[0], options), mutantPlant(mutant))
-      if (problem) {
+      const problem = await mutantLoadProblem((options) => openTarget(held.browser, FUZZ_PUZZLES[0], options), mutantPlant(mutant))
+      if (problem === TIMED_OUT) {
+        console.log(`${mutant.id}: timed out on load`)
+        outcomes.push({ mutant, verdict: mutantVerdict([], { timedOut: true }), runs: [] })
+        await held.restart()
+      } else if (problem) {
         console.log(`${mutant.id}: load error: ${problem}`)
         outcomes.push({ mutant, verdict: mutantVerdict([], { loadError: true }), runs: [] })
       } else {
@@ -68,7 +73,7 @@ try {
     const byConfig = await sweep({
       fuzz: async (options) => {
         const coverage = createCoverage(SCRIPT_FILES)
-        const result = await fuzz({ browser, ...options, coverage })
+        const result = await fuzz({ browser: held.browser, ...options, coverage })
         if (!result.failed) reached.set(runKey(options.plant.id, options.seed), mutantReached(coverage, options.plant.mutant))
         return result
       },
@@ -78,7 +83,9 @@ try {
       budgetSeconds: budget,
       shrinkMinutes,
       checkReplay: true,
-      onRun: (r) => console.log(`${r.plant} seed ${r.seed}: ${r.caught ? `caught in ${r.seconds} s${r.replayed ? ', replays' : ', DID NOT REPLAY'}` : `not caught${reached.get(runKey(r.plant, r.seed)) === false ? ', its code never ran' : ''}`}${r.replayCommand ? `\n  replay: ${r.replayCommand}` : ''}`)
+      onTimeout: () => held.restart(),
+      onStart: (r) => console.log(`${r.plant} seed ${r.seed}: started`),
+      onRun: (r) => console.log(`${r.plant} seed ${r.seed}: ${r.caught ? `caught in ${r.seconds} s${r.replayed ? ', replays' : ', DID NOT REPLAY'}` : r.timedOut ? 'timed out' : `not caught${reached.get(runKey(r.plant, r.seed)) === false ? ', its code never ran' : ''}`}${r.replayCommand ? `\n  replay: ${r.replayCommand}` : ''}`)
     })
     for (const mutant of loadable) {
       const runs = byConfig[config].filter((r) => r.plant === mutant.id).map((r) => ({ ...r, reached: reached.get(runKey(r.plant, r.seed)) }))
@@ -90,7 +97,7 @@ try {
   console.log(`\n${mutantTables(outcomes, { files, families: FAMILIES, budget }).join('\n')}`)
   const caughtRuns = outcomes.flatMap((o) => o.runs).filter((r) => r.caught)
   console.log(`${caughtRuns.filter((r) => r.replayed === false).length} of ${caughtRuns.length} catches did not replay from their path`)
-  if (values.json) writeFileSync(values.json, JSON.stringify({ kind: 'mutants', files, budget, config, sampleSeed, seeds, outcomes: outcomes.map(({ mutant: { file, family, id }, verdict, runs }) => ({ mutant: { file, family, id }, verdict, runs: runs.map(({ caught, seconds }) => ({ caught, seconds })) })) }))
+  if (values.json) writeFileSync(values.json, JSON.stringify({ kind: 'mutants', files, budget, config, sampleSeed, seeds, outcomes: outcomes.map(({ mutant: { file, family, id }, verdict, runs }) => ({ mutant: { file, family, id }, verdict, runs: runs.map(({ caught, seconds, timedOut }) => ({ caught, seconds, timedOut })) })) }))
 } finally {
-  await browser.close()
+  await held.close()
 }

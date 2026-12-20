@@ -24,7 +24,8 @@ jobs:
   # One job per script, since a whole sweep is over 3 hours of hunting (live/README.md § Measuring the fuzz: mutants). The seeds are fixed, so a month's change is the code's.
   mutants:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    # A script's sweep took 10 to 38 minutes, and a run past its own limit (#1830) costs under 4: this leaves room for about 20 of them.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
