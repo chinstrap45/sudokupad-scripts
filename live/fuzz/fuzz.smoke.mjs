@@ -29,7 +29,7 @@ const PLANTED_SEED = 3
 // A seed the planted Tab bug is caught on: a new action kind changes what each seed makes, so pick another from `npm run test:fuzz -- --seed <n> --runs 150 --plant tab-turns-pad-to-letters` if this one stops reaching Tab.
 const TAB_PLANT_SEED = 1
 const ROOT = new URL('../../', import.meta.url)
-const INTERRUPTED_BY_ESCAPE = /^(?:pen drag|right-click erase held|note drag).* then Escape then release$/
+const INTERRUPTED_BY_ESCAPE = /^(?:(?:pen drag|right-click erase held|note drag).* then Escape then release|drag corner .* then press Escape and let go)$/
 
 const browser = useBrowser()
 
