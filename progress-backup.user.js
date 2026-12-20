@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SudokuPad Progress Backup
 // @namespace    https://github.com/caneff/sudokupad-scripts
-// @version      0.1.17
+// @version      0.1.20
 // @author       ChinStrap
 // @description  Keeps a copy of your saved progress and Text Anywhere notes in Tampermonkey's storage, outside the browser's site data, and offers to restore it.
 // @homepageURL  https://chinstrap45.github.io/sudokupad-scripts/
@@ -11,6 +11,7 @@
 // @match        https://*.sudokupad.app/*
 // @match        https://crackingthecryptic.com/*
 // @match        https://*.crackingthecryptic.com/*
+// @match        https://logic-masters.de/Raetselportal/*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_listValues
@@ -50,6 +51,7 @@ var __exports = (() => {
     nextCopy: () => nextCopy,
     puzzleCopies: () => puzzleCopies,
     puzzleRows: () => puzzleRows,
+    readPuzzlePage: () => readPuzzlePage,
     restoreWrites: () => restoreWrites,
     rowState: () => rowState,
     savedTime: () => savedTime
@@ -65,6 +67,12 @@ var __exports = (() => {
       document.addEventListener("DOMContentLoaded", () => {
         if (typeof Framework !== "undefined") start();
       }, { once: true });
+    });
+  }
+  function onDocumentReady(start) {
+    inBrowser(() => {
+      if (document.readyState !== "loading") return start();
+      document.addEventListener("DOMContentLoaded", () => start(), { once: true });
     });
   }
 
@@ -1011,6 +1019,9 @@ ${stack}`;
   var recordKey = (puzzleId) => `record_${puzzleId}`;
   var recordOf = (puzzleId) => loadEnveloped(gmStore, { key: recordKey(puzzleId), read: (data) => isPlainObject(data) ? data : void 0 }).value;
   var saveRecord = (puzzleId, seen) => saveEnveloped(gmStore, recordKey(puzzleId), { ...recordOf(puzzleId), ...seen });
+  var difficultyKey = (id) => `difficulty_${id}`;
+  var difficultyOf = (id) => loadEnveloped(gmStore, { key: difficultyKey(id), read: (data) => Number.isInteger(data) ? data : void 0 }).value;
+  var saveDifficulty = (id, difficulty) => saveEnveloped(gmStore, difficultyKey(id), difficulty);
   var savedText = (key) => window.localStorage.getItem(key);
   function copier(held) {
     const seen = /* @__PURE__ */ new Map();
@@ -1054,14 +1065,17 @@ ${stack}`;
     if (record?.solved) return "Solved";
     return typeof record?.title === "string" ? "In progress" : "Not known";
   }
-  function puzzleRows(copies, lookUp) {
+  function puzzleRows(copies, lookUp, saved) {
     return copies.filter(([key]) => isProgress(key)).map(([key, copy]) => {
       const puzzleId = puzzleIdOf(key);
       const record = lookUp(puzzleId);
+      const { shortid } = JSON.parse(copy.text);
+      const difficulty = shortid && saved(shortid) || saved(puzzleId);
       return {
+        ...difficulty && { difficulty },
         title: record?.title ?? "",
         setter: record?.setter ?? "",
-        href: record?.link ?? `https://sudokupad.app/${encodeURI(JSON.parse(copy.text).shortid ?? puzzleId)}`,
+        href: record?.link ?? `https://sudokupad.app/${encodeURI(shortid ?? puzzleId)}`,
         state: rowState(record),
         time: copy.time
       };
@@ -1097,7 +1111,7 @@ ${stack}`;
     `#${BODY_ID} li span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }`,
     `#${BODY_ID} li span + span { font-size: .8rem; opacity: .75; }`
   ].join("\n");
-  function rowElement({ title, setter, href, state, time }) {
+  function rowElement({ title, setter, href, difficulty, state, time }) {
     const link = document.createElement("a");
     link.href = href;
     const line = (text) => {
@@ -1106,7 +1120,7 @@ ${stack}`;
       link.append(span);
     };
     line(title || href);
-    line([setter && `by ${setter}`, state, new Date(time).toLocaleDateString()].filter(Boolean).join(" \xB7 "));
+    line([setter && `by ${setter}`, difficulty && `Logic Masters difficulty ${difficulty}`, state, new Date(time).toLocaleDateString()].filter(Boolean).join(" \xB7 "));
     const item = document.createElement("li");
     item.append(link);
     return item;
@@ -1129,7 +1143,7 @@ ${stack}`;
     return function openDialog() {
       writeStyle(`settings-dialog-shell-${BODY_ID}`, dialogShellCss(BODY_ID, hasSwitchPicture(document)));
       writeStyle(`${PREFIX}list-style`, LIST_CSS);
-      const rows = puzzleRows(allCopies(), recordOf);
+      const rows = puzzleRows(allCopies(), recordOf, difficultyOf);
       const close = (press) => closeDialogKeepingGrid(dialogs, press, window);
       const buttons = [
         { content: "Restore all", role: "save", handler: () => entry.run(() => restoreAll(document.getElementById(BODY_ID).closest(".dialog"), held)) },
@@ -1154,6 +1168,39 @@ ${stack}`;
       showList(body, rows);
       wireDialog(dialog, { buttons, off: guard.off, name, acts: { feature: entry } }, { doc: document, win: window });
     };
+  }
+
+  // src/progress-backup/logic-masters.js
+  var HOST = "logic-masters.de";
+  var PUZZLE_PAGE = "/Raetsel/zeigen.php";
+  var SUDOKUPAD_HOST = /(^|\.)(sudokupad\.app|crackingthecryptic\.com)$/;
+  var LONGEST_SHORTID = 200;
+  function linkIdOf(href) {
+    try {
+      const url = new URL(href.replaceAll("&amp;", "&"));
+      if (!SUDOKUPAD_HOST.test(url.hostname)) return null;
+      const query = /[?&]puzzleid=([^&]+)/.exec(url.search);
+      const id = decodeURIComponent(query ? query[1] : url.pathname.replace(/^\/(sudoku\/)?/, ""));
+      return id && id.length <= LONGEST_SHORTID ? id : null;
+    } catch (error) {
+      if (!(error instanceof TypeError || error instanceof URIError)) throw error;
+      return null;
+    }
+  }
+  function readPuzzlePage(html) {
+    const start = html.indexOf('class="rp_html"');
+    const end = html.indexOf("<!-- HTML-Code des Raetsels: Ende -->");
+    if (start < 0 || end < start) return null;
+    const level = /class="rightcolumn"[\s\S]*?bilder\/level([1-5])\.png/.exec(html.slice(end));
+    if (!level) return null;
+    const links = [...html.slice(start, end).matchAll(/<a\s[^>]*?href="([^"]*)"/g)];
+    const ids = links.map((link) => linkIdOf(link[1])).filter((id) => id !== null);
+    return { difficulty: Number(level[1]), ids: [...new Set(ids)] };
+  }
+  function recordDifficulty() {
+    if (window.location?.hostname !== HOST || !window.location.pathname.endsWith(PUZZLE_PAGE)) return;
+    const found = readPuzzlePage(document.documentElement.outerHTML);
+    found?.ids.forEach((id) => saveDifficulty(id, found.difficulty));
   }
 
   // src/progress-backup/record.js
@@ -1269,7 +1316,7 @@ ${stack}`;
   }
 
   // src/progress-backup/progress-backup.js
-  var VERSION = "0.1.17";
+  var VERSION = "0.1.20";
   var SCRIPT_ID = "progress-backup";
   var SCRIPT_NAME = "Progress Backup";
   var COPY_EVERY_MS = 6e4;
@@ -1312,6 +1359,7 @@ ${stack}`;
     backup.run(() => window.setInterval(copy, COPY_EVERY_MS));
   }
   onSudokuPad(() => scriptGuard.start(startBackups));
+  onDocumentReady(recordDifficulty);
   return __toCommonJS(progress_backup_exports);
 })();
 

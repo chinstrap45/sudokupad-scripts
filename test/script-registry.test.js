@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { scriptFiles, publishedScriptFiles, scriptSource, guardId, entryOf, srcModules, libsOf, ownCode, OTHER_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
+const { scriptFiles, publishedScriptFiles, scriptSource, guardId, entryOf, srcModules, libsOf, ownCode, OTHER_SITE_SCRIPTS, BOTH_SITE_SCRIPTS, DEV_SCRIPTS, HANDOVERS } = require('../script-registry.js')
 
 test('scriptFiles lists every *.user.js at the root but a handover and a script of another site, and each handover names a script', () => {
   const root = fs.readdirSync(path.join(__dirname, '..')).filter((f) => f.endsWith('.user.js')).sort()
@@ -13,6 +13,15 @@ test('scriptFiles lists every *.user.js at the root but a handover and a script 
   assert.deepEqual(scriptFiles(), publishedScriptFiles().filter((f) => !OTHER_SITE_SCRIPTS.includes(f)))
   for (const dev of DEV_SCRIPTS) assert.ok(publishedScriptFiles().includes(dev), `${dev} is a dev script and is missing`)
   assert.ok(Object.values(HANDOVERS).every((file) => scriptFiles().includes(file)), 'every handover names a script')
+})
+
+test('a script matches Logic Masters alone, both it and SudokuPad, or SudokuPad alone, as the registry lists it', () => {
+  for (const file of publishedScriptFiles()) {
+    const matches = [...fs.readFileSync(path.join(__dirname, '..', file), 'utf8').matchAll(/^\/\/ @match\s+https:\/\/(?:\*\.)?([^/]+)\//gm)].map((match) => match[1])
+    const sites = [matches.some((host) => host !== 'logic-masters.de') && 'SudokuPad', matches.includes('logic-masters.de') && 'Logic Masters'].filter(Boolean)
+    const listed = OTHER_SITE_SCRIPTS.includes(file) ? ['Logic Masters'] : BOTH_SITE_SCRIPTS.includes(file) ? ['SudokuPad', 'Logic Masters'] : ['SudokuPad']
+    assert.deepEqual(sites, listed, file)
+  }
 })
 
 test('guardId reads the id a script hands its guard, and says so when a script has no such line', () => {
